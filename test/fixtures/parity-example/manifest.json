@@ -1,0 +1,97 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "parity-example",
+  "synthetic": true,
+  "description": "SYNTHETIC example of the parity fixture format. Produced by a toy written for the purpose, not by any BART engine. It supports no parity claim.",
+  "generated_at": "2026-11-27T00:00:00Z",
+  "engine": {
+    "id": "synthetic",
+    "version": "1"
+  },
+  "profile": {
+    "id": "synthetic-toy"
+  },
+  "reference_environment": {
+    "manifest_sha256": null,
+    "runner": null
+  },
+  "generator": {
+    "script": "test/fixtures/parity_example_generator.jl",
+    "sha256": "f10e066abd191ec000cfd09f4be6abed791d5fc13af377123fc6d1641bfad76f"
+  },
+  "platform": {
+    "os": "any",
+    "arch": "any",
+    "libc": null,
+    "compiler": null,
+    "fp_contract": "not_applicable",
+    "note": "The toy's expected values use only + - * sqrt and one correctly rounded logarithm, so they do not depend on the platform. A real set records the reference environment here."
+  },
+  "variate_source": {
+    "kind": "tape",
+    "detail": "Hand-written numbers; no generator was involved."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {
+    "sum": {
+      "class": "exact_bits"
+    },
+    "residuals": {
+      "class": "exact_bits"
+    },
+    "noise": {
+      "class": "exact_bits"
+    },
+    "forests.toy.split_value": {
+      "class": "exact_bits"
+    },
+    "forests.toy.leaf_value": {
+      "class": "exact_bits"
+    },
+    "quantities.residual_sum": {
+      "class": "exact_bits"
+    }
+  },
+  "files": [
+    {
+      "path": "kernel/toy-sequential-sum.json",
+      "role": "kernel",
+      "bytes": 2551,
+      "sha256": "99e568123cb50cb3f0318059f5d63e243b16323de1705815db1fb59664282db7"
+    },
+    {
+      "path": "kernel/toy-log.json",
+      "role": "kernel",
+      "bytes": 2002,
+      "sha256": "9bed17b36796337705afba2ea4e30eb3cc0aa3db111508df9f45274b1c154e2a"
+    },
+    {
+      "path": "kernel/toy-special-values.json",
+      "role": "kernel",
+      "bytes": 2326,
+      "sha256": "03490f688555cfbb6e16fb30193a47aa301a2ab652d00307ffe949d80eae6c52"
+    },
+    {
+      "path": "step/toy-sweep-steps.json",
+      "role": "step",
+      "bytes": 10750,
+      "sha256": "bd1a137f8a852f786e95d7cba94c47a3850a73ae7ffccf3d6e76b910000c5239"
+    },
+    {
+      "path": "trajectory/toy-sweep-trajectory.json",
+      "role": "trajectory",
+      "bytes": 6212,
+      "sha256": "03923983c23d7730ac5add464ce8bf937161e811b9e310889bdbd8b7c7c80a98"
+    },
+    {
+      "path": "blobs/sum-input.f64le",
+      "role": "blob",
+      "bytes": 32,
+      "sha256": "bcbaefb3096d4b79c937d077ac3149f95f2262611865d15b2a1f2ea61c7ad0c0"
+    }
+  ]
+}

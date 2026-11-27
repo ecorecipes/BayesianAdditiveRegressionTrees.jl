@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Write manifest.json for the BART reference image.
+"""Write manifest.json for the BART reference environment.
 
-Run inside the image, after every engine layer:
+Run by setup.sh after every engine layer, with the environment's own Python:
 
-    /opt/venv/bin/python write-manifest.py --output /opt/reference/manifest.json
+    .env/venv/bin/python write-manifest.py --output .env/manifest.json \
+        --reference-dir .env
 
-It records the operating system, compilers, BLAS, R/Python/Java/Julia
-versions, the floating-point contraction settings, every engine component's
-requested and installed version, and the SHA-256 of each downloaded archive.
-It exits non-zero if a required component is missing or its installed version
-differs from the requested one. `--lenient` turns those errors into recorded
-statuses; it exists for dry runs outside the image and its output is not a
-reference manifest.
+It records the machine (in CI, the runner label and its ImageVersion), the operating
+system, compilers, BLAS, R/Python/Java/Julia versions, the floating-point
+contraction settings, every engine component's requested and installed
+version, and the SHA-256 of each downloaded archive. It exits non-zero if a
+required component is missing, an installed version differs from the
+requested one, the platform is not linux/x86_64, or R, Python or Julia
+differ from pins.env. `--lenient` turns those errors into recorded problems;
+it exists for smoke tests on other machines and its output is not a reference
+manifest.
+
+The SHA-256 of this file's output identifies the environment: every parity
+fixture set records it, and fixtures are regenerated when it changes.
 
 Standard library only. The engines are queried for their version metadata and
 nothing else; no engine source is read.
@@ -30,7 +36,7 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # One row per installable component. `engine_id` is the id column of
 # lab/reviews/bart-review/implementation-comparison.csv. `required` components
@@ -58,7 +64,13 @@ COMPONENTS = [
 ]
 
 WHEEL_NOTE = ("prebuilt wheel: floating-point contraction was set by the "
-              "upstream wheel build and is not controlled by this image")
+              "upstream wheel build and is not controlled by this environment")
+
+# Python components are looked up in the running interpreter, so that is only
+# meaningful inside the environment's virtual environment. Outside one (a
+# lenient run on a machine where the lock cannot be installed) nothing about
+# the machine's own Python packages is recorded.
+IN_VENV = sys.prefix != getattr(sys, "base_prefix", sys.prefix)
 
 
 def first_line(cmd, stderr=False):
@@ -113,6 +125,7 @@ kv("version", R.version.string)
 kv("platform", R.version$platform)
 kv("home", R.home())
 kv("repos", getOption("repos"))
+kv("lib_paths", paste(.libPaths(), collapse = " : "))
 kv("blas", tryCatch(extSoftVersion()[["BLAS"]], error = function(e) ""))
 kv("lapack", tryCatch(La_library(), error = function(e) ""))
 kv("lapack_version", tryCatch(La_version(), error = function(e) ""))
@@ -143,8 +156,12 @@ def r_info():
         "platform": values.get("platform"),
         "repos": values.get("repos"),
         "snapshot_date": os.environ.get("REFERENCE_R_SNAPSHOT_DATE"),
+        "snapshot_bin": os.environ.get("REFERENCE_R_SNAPSHOT_BIN"),
+        "pinned_version": os.environ.get("REFERENCE_R_VERSION"),
         "cmd_config": flags,
-        "makevars_user": read_text(Path.home() / ".R" / "Makevars"),
+        "makevars_user": read_text(os.environ["R_MAKEVARS_USER"])
+        if os.environ.get("R_MAKEVARS_USER") else None,
+        "lib_paths": values.get("lib_paths"),
         "makevars_site": read_text(Path(home) / "etc" / "Makevars.site") if home else None,
     }
     blas = {"r_blas": values.get("blas"), "r_lapack": values.get("lapack"),
@@ -153,6 +170,8 @@ def r_info():
 
 
 def numpy_blas():
+    if not IN_VENV:
+        return {"note": "not run from the environment's virtual environment"}
     try:
         import numpy
         config = numpy.show_config(mode="dicts")
@@ -206,14 +225,29 @@ def pip_reports(ref_dir):
 def julia_package(project_dir, package):
     """Version and tree hash of a package in a Julia Manifest.toml, if present."""
     try:
-        import tomllib
-        manifest = tomllib.loads((project_dir / "Manifest.toml").read_text(encoding="utf-8"))
-    except (ImportError, OSError, ValueError):
+        text = (project_dir / "Manifest.toml").read_text(encoding="utf-8")
+    except OSError:
         return None
-    for entry in manifest.get("deps", {}).get(package, []):
-        return {"version": entry.get("version"), "tree": entry.get("git-tree-sha1"),
-                "rev": entry.get("repo-rev"), "url": entry.get("repo-url")}
-    return None
+    try:
+        import tomllib
+        entries = tomllib.loads(text).get("deps", {}).get(package, [])
+        entry = entries[0] if entries else None
+    except ImportError:
+        # Python older than 3.11 (a lenient run outside the environment's own
+        # Python). Read the one [[deps.<package>]] table by hand: its values
+        # are plain quoted strings.
+        entry = None
+        match = re.search(r'^\[\[deps\.%s\]\]\n(.*?)(?=^\[\[|\Z)' % re.escape(package),
+                          text, re.MULTILINE | re.DOTALL)
+        if match:
+            entry = dict(re.findall(r'^([A-Za-z0-9_-]+) = "([^"]*)"$', match.group(1),
+                                    re.MULTILINE))
+    except ValueError:
+        return None
+    if not entry:
+        return None
+    return {"version": entry.get("version"), "tree": entry.get("git-tree-sha1"),
+            "rev": entry.get("repo-rev"), "url": entry.get("repo-url")}
 
 
 def component_record(row, ref_dir, r_packages, reports):
@@ -256,8 +290,8 @@ def component_record(row, ref_dir, r_packages, reports):
         if component == "xbart-py":
             record["requested_version"] = requested = os.environ.get("REFERENCE_XBART_PY_VERSION")
         name = re.sub(r"[-_.]+", "-", package).lower()
-        record["installed_version"] = dist_version(package)
-        record["licence_declared"] = dist_licence(package)
+        record["installed_version"] = dist_version(package) if IN_VENV else None
+        record["licence_declared"] = dist_licence(package) if IN_VENV else None
         download = reports.get(name) if record["installed_version"] else None
         if download:
             # --require-hashes made pip verify this hash before installing.
@@ -286,6 +320,10 @@ def component_record(row, ref_dir, r_packages, reports):
             record["build"]["note"] = "Julia package; compiled by Julia, which does not contract unless asked"
         elif status_file and status_file.strip() == "failed":
             record["status"], record["error"] = "failed", f"see logs/{component}.log"
+        elif status_file:
+            record["status"] = "failed"
+            record["error"] = (f"setup recorded an install ({status_file.strip()}) but "
+                               f"{package} is not in the project's Manifest.toml")
 
     return record
 
@@ -293,10 +331,13 @@ def component_record(row, ref_dir, r_packages, reports):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--output", required=True)
-    parser.add_argument("--reference-dir", default=os.environ.get("REFERENCE_DIR", "/opt/reference"))
+    parser.add_argument("--reference-dir", default=os.environ.get("REFERENCE_DIR"),
+                        help="the environment directory setup.sh installed into")
     parser.add_argument("--lenient", action="store_true",
-                        help="record problems instead of failing (dry runs only)")
+                        help="record problems instead of failing (smoke tests only)")
     args = parser.parse_args()
+    if not args.reference_dir:
+        parser.error("--reference-dir or REFERENCE_DIR is required")
     ref_dir = Path(args.reference_dir)
 
     r_result, r_packages = r_info()
@@ -312,10 +353,8 @@ def main():
                               "sha256": sha256_file(path), "hashed_by": "write-manifest"})
     r_urls = {Path(e["source"]["url"]).name: e["source"]["url"]
               for e in engines if e["language"] == "R" and e["source"]["url"]}
-    fixed = {"python.tar.gz": os.environ.get("REFERENCE_PYTHON_URL"),
-             "julia.tar.gz": os.environ.get("REFERENCE_JULIA_URL")}
     for item in downloads:
-        item["url"] = fixed.get(item["file"]) or next(
+        item["url"] = next(
             (e["source"]["url"] for e in engines
              if e["source"]["sha256"] == item["sha256"]), None) or r_urls.get(item["file"])
     for name, download in sorted(reports.items()):
@@ -323,14 +362,23 @@ def main():
             downloads.append({"file": download["url"].rsplit("/", 1)[-1], "url": download["url"],
                               "bytes": None, "sha256": download["sha256"], "hashed_by": "pip"})
 
+    julia_cmd = (os.environ.get("REFERENCE_JULIA") or "julia").split()
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "lenient": args.lenient,
-        "image": {
-            "base_image": os.environ.get("REFERENCE_BASE_IMAGE"),
+        "environment": {
+            "kind": "direct-install",
             "platform": f"{platform.system().lower()}/{platform.machine()}",
-            "apt_snapshot": os.environ.get("REFERENCE_APT_SNAPSHOT") or None,
+            # In CI: the runner label of the job, and the ImageOS/ImageVersion
+            # GitHub reports for the hosted runner. The toolchain can change
+            # under one label; the version shows when it did.
+            "runner": os.environ.get("REFERENCE_RUNNER") or None,
+            "runner_image_os": os.environ.get("ImageOS") or None,
+            "runner_image_version": os.environ.get("ImageVersion") or None,
+            "pins_sha256": os.environ.get("REFERENCE_PINS_SHA256") or None,
+            "python_lock_sha256": os.environ.get("REFERENCE_LOCK_SHA256") or None,
+            "r_installer_sha256": os.environ.get("REFERENCE_INSTALLER_SHA256") or None,
         },
         "os": os_info(),
         "compilers": {
@@ -344,26 +392,27 @@ def main():
         "blas": blas,
         "fp_contraction": {
             "flag": "-ffp-contract=off",
-            "env": {var: os.environ.get(var) for var in ("CFLAGS", "CXXFLAGS", "FFLAGS")},
-            "note": ("R source builds get the flag from Makevars and are audited per "
-                     "engine in engines[].build; prebuilt wheels are not controlled"),
+            "makevars_file": os.environ.get("R_MAKEVARS_USER") or None,
+            "note": ("R source builds get the flag from the R_MAKEVARS_USER file and are "
+                     "audited per engine in engines[].build; Python source builds get it "
+                     "from CFLAGS/CXXFLAGS/FFLAGS set for that build only; prebuilt wheels "
+                     "are not controlled"),
         },
         "r": r_section,
         "python": {
             "version": platform.python_version(),
             "implementation": platform.python_implementation(),
             "executable": sys.executable,
-            "build_url": os.environ.get("REFERENCE_PYTHON_URL"),
-            "build_sha256": os.environ.get("REFERENCE_PYTHON_SHA256"),
+            "pinned_version": os.environ.get("REFERENCE_PYTHON_VERSION") or None,
+            "in_virtual_environment": IN_VENV,
             "packages": sorted(
                 ({"name": d.metadata["Name"], "version": d.version}
                  for d in metadata.distributions() if d.metadata["Name"]),
-                key=lambda p: p["name"].lower()),
+                key=lambda p: p["name"].lower()) if IN_VENV else [],
         },
         "java": {"version": first_line(["java", "-version"], stderr=True)},
-        "julia": {"version": first_line(["julia", "--version"]),
-                  "build_url": os.environ.get("REFERENCE_JULIA_URL"),
-                  "build_sha256": os.environ.get("REFERENCE_JULIA_SHA256")},
+        "julia": {"version": first_line(julia_cmd + ["--version"]),
+                  "pinned_version": os.environ.get("REFERENCE_JULIA_VERSION") or None},
         "engines": engines,
         "downloads": downloads,
     }
@@ -375,8 +424,25 @@ def main():
             problems.append(f"{engine['component']}: installed {got}, requested {wanted}")
         if engine["required"] and engine["status"] != "installed":
             problems.append(f"{engine['component']}: required but status is {engine['status']}")
-    if manifest["os"]["machine"] != "x86_64":
-        problems.append(f"platform is {manifest['os']['machine']}, not x86_64")
+    if manifest["environment"]["platform"] != "linux/x86_64":
+        problems.append(f"platform is {manifest['environment']['platform']}, not linux/x86_64")
+    r_pin = os.environ.get("REFERENCE_R_VERSION")
+    r_found = (manifest["r"] or {}).get("version") or ""
+    if not r_pin:
+        problems.append("REFERENCE_R_VERSION is not set; run this through setup.sh")
+    elif f"R version {r_pin} " not in r_found:
+        problems.append(f"R is '{r_found}', pinned {r_pin}")
+    python_pin = os.environ.get("REFERENCE_PYTHON_VERSION")
+    if not python_pin:
+        problems.append("REFERENCE_PYTHON_VERSION is not set; run this through setup.sh")
+    elif platform.python_version() != python_pin or not IN_VENV:
+        problems.append(f"Python is {platform.python_version()} "
+                        f"({'virtual environment' if IN_VENV else 'not the virtual environment'}), "
+                        f"pinned {python_pin} in the environment's venv")
+    julia_pin = os.environ.get("REFERENCE_JULIA_VERSION")
+    julia_found = manifest["julia"]["version"] or ""
+    if julia_pin and julia_found != f"julia version {julia_pin}":
+        problems.append(f"Julia is '{julia_found}', pinned {julia_pin}")
     manifest["problems"] = problems
 
     if problems and not args.lenient:

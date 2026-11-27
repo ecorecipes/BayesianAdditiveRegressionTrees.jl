@@ -1,0 +1,677 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bart-parity-fixture:1",
+  "title": "BART parity fixture set, format bart-parity-fixture/1",
+  "description": "One schema for the four documents of a golden parity fixture set: the manifest and the kernel (P0), step (P1a) and trajectory (P1b) fixture files. The document's `kind` selects the definition. Specified in lab/wiki/specs/parity-fixture-format.md. Only the keywords that test/parity_support.jl implements are used.",
+  "type": "object",
+  "required": ["format", "kind"],
+  "properties": {
+    "format": { "const": "bart-parity-fixture/1" },
+    "kind": { "enum": ["manifest", "kernel", "step", "trajectory"] }
+  },
+  "allOf": [
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "manifest" } } },
+      "then": { "$ref": "#/$defs/manifest" }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "kernel" } } },
+      "then": { "$ref": "#/$defs/kernelFixture" }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "step" } } },
+      "then": { "$ref": "#/$defs/stepFixture" }
+    },
+    {
+      "if": { "required": ["kind"], "properties": { "kind": { "const": "trajectory" } } },
+      "then": { "$ref": "#/$defs/trajectoryFixture" }
+    }
+  ],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "nullableSha256": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/sha256" }] },
+    "nullableString": { "type": ["string", "null"] },
+    "nonEmptyString": { "type": "string", "minLength": 1 },
+    "identifier": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "relativePath": {
+      "description": "Forward slashes, relative to the set directory, no empty, '.' or '..' segment.",
+      "type": "string",
+      "pattern": "^(?!.*(^|/)\\.{1,2}(/|$))[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+    },
+    "extensions": {
+      "description": "Free-form members keyed by a name the reader must recognise. A reader that does not recognise a key refuses the set; it never ignores one.",
+      "type": "object"
+    },
+
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "hex32": { "type": "string", "pattern": "^[0-9a-f]{8}$" },
+    "decimal": {
+      "description": "Readable mirror of a float. A JSON number that reads back to exactly the recorded bits, or one of three strings for values JSON has no number for. The bits are authoritative.",
+      "anyOf": [{ "type": "number" }, { "enum": ["NaN", "Infinity", "-Infinity"] }]
+    },
+    "integerValue": {
+      "description": "An Int64. Magnitudes above 2^53 should be written as a decimal string, because not every JSON reader keeps them exact as numbers.",
+      "anyOf": [{ "type": "integer" }, { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" }]
+    },
+    "shape": {
+      "description": "Array dimensions. Elements are stored in column-major order (first index fastest).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 0 }
+    },
+    "blob": {
+      "description": "A file of raw little-endian elements in column-major order, holding exactly this array. It is listed in the manifest with role `blob`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "$ref": "#/$defs/relativePath" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+
+    "f64": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "bits", "decimal"],
+      "properties": {
+        "type": { "const": "f64" },
+        "bits": { "$ref": "#/$defs/hex64" },
+        "decimal": { "$ref": "#/$defs/decimal" }
+      }
+    },
+    "f32": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "bits", "decimal"],
+      "properties": {
+        "type": { "const": "f32" },
+        "bits": { "$ref": "#/$defs/hex32" },
+        "decimal": { "$ref": "#/$defs/decimal" }
+      }
+    },
+    "i64": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "i64" },
+        "value": { "$ref": "#/$defs/integerValue" }
+      }
+    },
+    "u64": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "bits"],
+      "properties": {
+        "type": { "const": "u64" },
+        "bits": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "bool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "bool" },
+        "value": { "type": "boolean" }
+      }
+    },
+    "str": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "const": "str" },
+        "value": { "type": "string" }
+      }
+    },
+    "f64Array": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "shape"],
+      "properties": {
+        "type": { "const": "f64[]" },
+        "shape": { "$ref": "#/$defs/shape" },
+        "bits": { "type": "array", "items": { "$ref": "#/$defs/hex64" } },
+        "decimal": { "type": "array", "items": { "$ref": "#/$defs/decimal" } },
+        "blob": { "$ref": "#/$defs/blob" }
+      },
+      "oneOf": [{ "required": ["bits", "decimal"] }, { "required": ["blob"] }]
+    },
+    "f32Array": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "shape"],
+      "properties": {
+        "type": { "const": "f32[]" },
+        "shape": { "$ref": "#/$defs/shape" },
+        "bits": { "type": "array", "items": { "$ref": "#/$defs/hex32" } },
+        "decimal": { "type": "array", "items": { "$ref": "#/$defs/decimal" } },
+        "blob": { "$ref": "#/$defs/blob" }
+      },
+      "oneOf": [{ "required": ["bits", "decimal"] }, { "required": ["blob"] }]
+    },
+    "i64Array": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "shape"],
+      "properties": {
+        "type": { "const": "i64[]" },
+        "shape": { "$ref": "#/$defs/shape" },
+        "values": { "type": "array", "items": { "$ref": "#/$defs/integerValue" } },
+        "blob": { "$ref": "#/$defs/blob" }
+      },
+      "oneOf": [{ "required": ["values"] }, { "required": ["blob"] }]
+    },
+    "u64Array": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "shape"],
+      "properties": {
+        "type": { "const": "u64[]" },
+        "shape": { "$ref": "#/$defs/shape" },
+        "bits": { "type": "array", "items": { "$ref": "#/$defs/hex64" } },
+        "blob": { "$ref": "#/$defs/blob" }
+      },
+      "oneOf": [{ "required": ["bits"] }, { "required": ["blob"] }]
+    },
+    "floatScalar": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["f64", "f32"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "f64" } } }, "then": { "$ref": "#/$defs/f64" } },
+        { "if": { "properties": { "type": { "const": "f32" } } }, "then": { "$ref": "#/$defs/f32" } }
+      ]
+    },
+    "floatArray": {
+      "type": "object",
+      "required": ["type"],
+      "properties": { "type": { "enum": ["f64[]", "f32[]"] } },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "f64[]" } } }, "then": { "$ref": "#/$defs/f64Array" } },
+        { "if": { "properties": { "type": { "const": "f32[]" } } }, "then": { "$ref": "#/$defs/f32Array" } }
+      ]
+    },
+    "value": {
+      "description": "A typed value. `type` selects the encoding.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": ["f64", "f32", "i64", "u64", "bool", "str", "f64[]", "f32[]", "i64[]", "u64[]"]
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "f64" } } }, "then": { "$ref": "#/$defs/f64" } },
+        { "if": { "properties": { "type": { "const": "f32" } } }, "then": { "$ref": "#/$defs/f32" } },
+        { "if": { "properties": { "type": { "const": "i64" } } }, "then": { "$ref": "#/$defs/i64" } },
+        { "if": { "properties": { "type": { "const": "u64" } } }, "then": { "$ref": "#/$defs/u64" } },
+        { "if": { "properties": { "type": { "const": "bool" } } }, "then": { "$ref": "#/$defs/bool" } },
+        { "if": { "properties": { "type": { "const": "str" } } }, "then": { "$ref": "#/$defs/str" } },
+        { "if": { "properties": { "type": { "const": "f64[]" } } }, "then": { "$ref": "#/$defs/f64Array" } },
+        { "if": { "properties": { "type": { "const": "f32[]" } } }, "then": { "$ref": "#/$defs/f32Array" } },
+        { "if": { "properties": { "type": { "const": "i64[]" } } }, "then": { "$ref": "#/$defs/i64Array" } },
+        { "if": { "properties": { "type": { "const": "u64[]" } } }, "then": { "$ref": "#/$defs/u64Array" } }
+      ]
+    },
+    "valueName": {
+      "description": "`type` and `extensions` are reserved so that a map of values cannot be mistaken for a value or hide an extension.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "not": { "enum": ["type", "extensions"] }
+    },
+    "namedValues": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/valueName" },
+      "additionalProperties": { "$ref": "#/$defs/value" }
+    },
+
+    "tolerance": {
+      "description": "Tolerance class of one continuous quantity. Integers, booleans, strings and tree structure are always compared exactly and take no class.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class"],
+      "properties": {
+        "class": { "enum": ["exact_bits", "ulp_1", "ulp_budget"] },
+        "budget": { "type": "integer", "minimum": 2 },
+        "basis": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "if": { "properties": { "class": { "const": "ulp_budget" } } },
+      "then": { "required": ["budget", "basis"] },
+      "else": { "not": { "anyOf": [{ "required": ["budget"] }, { "required": ["basis"] }] } }
+    },
+    "tolerances": {
+      "description": "Quantity name to tolerance class. A fixture file's entry overrides the manifest's. There is no default class.",
+      "type": "object",
+      "propertyNames": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.]*$" },
+      "additionalProperties": { "$ref": "#/$defs/tolerance" }
+    },
+
+    "tree": {
+      "description": "One tree as arrays indexed by node. Node ids are zero-based; node 0 is the root; -1 means none. Slots that do not apply hold +0.0, and a leaf's split_feature is -1.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n_nodes", "parent", "left", "right", "split_feature", "split_value", "leaf_value"],
+      "properties": {
+        "n_nodes": { "type": "integer", "minimum": 1 },
+        "parent": { "$ref": "#/$defs/i64Array" },
+        "left": { "$ref": "#/$defs/i64Array" },
+        "right": { "$ref": "#/$defs/i64Array" },
+        "split_feature": {
+          "description": "Zero-based feature index of an internal node's rule.",
+          "$ref": "#/$defs/i64Array"
+        },
+        "split_value": {
+          "description": "Threshold of an internal node's rule, in the units the forest's `rule` refers to.",
+          "$ref": "#/$defs/floatArray"
+        },
+        "leaf_value": {
+          "description": "Shape [leaf_dimension, n_nodes].",
+          "$ref": "#/$defs/floatArray"
+        },
+        "payload": {
+          "description": "Further per-node or per-tree values, defined by the profile (for example cutpoint indices or categorical rules).",
+          "$ref": "#/$defs/namedValues"
+        },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+    "forest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "leaf_dimension", "trees"],
+      "properties": {
+        "rule": {
+          "description": "le_left: x[feature] <= split_value goes left. lt_left: x[feature] < split_value goes left.",
+          "enum": ["le_left", "lt_left"]
+        },
+        "leaf_dimension": { "type": "integer", "minimum": 1 },
+        "trees": { "type": "array", "items": { "$ref": "#/$defs/tree" } },
+        "payload": { "$ref": "#/$defs/namedValues" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+    "state": {
+      "description": "A sampler state between two transitions. Only what every tree sampler has is named; the rest goes in `payload`, whose names the profile defines.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["forests", "residuals", "noise", "payload"],
+      "properties": {
+        "forests": {
+          "type": "object",
+          "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "$ref": "#/$defs/forest" }
+        },
+        "residuals": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["convention", "value"],
+              "properties": {
+                "convention": {
+                  "description": "What the vector holds, in words: full or partial residual, on which response scale.",
+                  "$ref": "#/$defs/nonEmptyString"
+                },
+                "value": { "$ref": "#/$defs/floatArray" }
+              }
+            }
+          ]
+        },
+        "noise": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["parameter", "value"],
+              "properties": {
+                "parameter": {
+                  "description": "Whether `value` is the standard deviation or the variance.",
+                  "enum": ["sigma", "sigma2"]
+                },
+                "value": { "$ref": "#/$defs/floatScalar" }
+              }
+            }
+          ]
+        },
+        "payload": { "$ref": "#/$defs/namedValues" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+    "tape": {
+      "description": "The random variates a transition consumes, in order of consumption. Draw i has kind vocabulary[kind[i]] (zero-based) and value value[i].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length", "vocabulary", "kind", "value"],
+      "properties": {
+        "length": { "type": "integer", "minimum": 0 },
+        "vocabulary": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        },
+        "kind": { "$ref": "#/$defs/i64Array" },
+        "value": { "$ref": "#/$defs/floatArray" },
+        "payload": {
+          "description": "Per-draw companions defined by the profile, such as distribution parameters or raw generator output.",
+          "$ref": "#/$defs/namedValues"
+        },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format", "kind", "set_id", "synthetic", "description", "generated_at", "engine",
+        "profile", "reference_environment", "generator", "platform", "variate_source",
+        "fingerprints", "tolerances", "files"
+      ],
+      "properties": {
+        "format": { "const": "bart-parity-fixture/1" },
+        "kind": { "const": "manifest" },
+        "set_id": { "$ref": "#/$defs/identifier" },
+        "synthetic": {
+          "description": "True for a set that no engine produced. Such a set supports no parity claim.",
+          "type": "boolean"
+        },
+        "description": { "$ref": "#/$defs/nonEmptyString" },
+        "generated_at": { "$ref": "#/$defs/timestamp" },
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {
+            "id": {
+              "description": "The id column of implementation-comparison.csv, or `synthetic`.",
+              "enum": [
+                "bart-r", "dbarts", "bayestree", "bartmachine", "xbart", "stochtree",
+                "pymc-bart", "bartpy", "bartz", "softbart", "bcf", "flexbart", "bartbma",
+                "bart-jl", "synthetic"
+              ]
+            },
+            "version": { "$ref": "#/$defs/nonEmptyString" },
+            "component": {
+              "description": "The `component` of the reference-environment manifest entry that produced the set, where the engine has more than one.",
+              "$ref": "#/$defs/nullableString"
+            },
+            "commit": { "$ref": "#/$defs/nullableString" }
+          }
+        },
+        "profile": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": { "id": { "$ref": "#/$defs/identifier" } }
+        },
+        "reference_environment": {
+          "description": "The reference environment the set was produced in. Null hash only for a synthetic set.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["manifest_sha256"],
+          "properties": {
+            "manifest_sha256": {
+              "description": "SHA-256 of the reference environment's manifest.json (test/reference/write-manifest.py).",
+              "$ref": "#/$defs/nullableSha256"
+            },
+            "runner": {
+              "description": "The CI runner label, or a description of the machine.",
+              "$ref": "#/$defs/nullableString"
+            }
+          }
+        },
+        "generator": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["script", "sha256"],
+          "properties": {
+            "script": {
+              "description": "Path of the generating script, relative to the repository root.",
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        },
+        "platform": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["os", "arch", "libc", "compiler", "fp_contract"],
+          "properties": {
+            "os": { "$ref": "#/$defs/nonEmptyString" },
+            "arch": { "$ref": "#/$defs/nonEmptyString" },
+            "libc": { "$ref": "#/$defs/nullableString" },
+            "compiler": { "$ref": "#/$defs/nullableString" },
+            "fp_contract": {
+              "description": "Floating-point contraction in the build that produced the values.",
+              "enum": ["off", "on", "fast", "unknown", "not_applicable"]
+            },
+            "note": { "type": "string" }
+          }
+        },
+        "variate_source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": {
+              "description": "The three sources of the compatibility-mode page, or `none` for a set with kernel fixtures only.",
+              "enum": ["tape", "reimplemented_generator", "live_r", "none"]
+            },
+            "detail": { "type": "string" }
+          }
+        },
+        "fingerprints": {
+          "description": "The package's model_fingerprint and transition_fingerprint for the configuration the set was produced under, or null where they do not apply.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model_fingerprint_sha256", "transition_fingerprint_sha256"],
+          "properties": {
+            "model_fingerprint_sha256": { "$ref": "#/$defs/nullableSha256" },
+            "transition_fingerprint_sha256": { "$ref": "#/$defs/nullableSha256" }
+          }
+        },
+        "tolerances": { "$ref": "#/$defs/tolerances" },
+        "files": {
+          "description": "Every file of the set except manifest.json.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "role", "bytes", "sha256"],
+            "properties": {
+              "path": { "$ref": "#/$defs/relativePath" },
+              "role": { "enum": ["kernel", "step", "trajectory", "blob"] },
+              "bytes": { "type": "integer", "minimum": 0 },
+              "sha256": { "$ref": "#/$defs/sha256" }
+            }
+          }
+        },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      },
+      "if": { "properties": { "synthetic": { "const": false } } },
+      "then": {
+        "properties": {
+          "reference_environment": {
+            "properties": { "manifest_sha256": { "$ref": "#/$defs/sha256" } }
+          }
+        }
+      }
+    },
+
+    "kernelFixture": {
+      "description": "P0: named cases of one pure function, each with inputs and expected outputs.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "kind", "id", "description", "function", "cases"],
+      "properties": {
+        "format": { "const": "bart-parity-fixture/1" },
+        "kind": { "const": "kernel" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "description": { "$ref": "#/$defs/nonEmptyString" },
+        "function": {
+          "description": "The profile's name for the function. The mapping to a Julia function is the consuming test's.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "inputs", "expected"],
+            "properties": {
+              "name": { "$ref": "#/$defs/identifier" },
+              "note": { "type": "string" },
+              "inputs": { "$ref": "#/$defs/namedValues" },
+              "expected": { "$ref": "#/$defs/namedValues" }
+            }
+          }
+        },
+        "tolerances": { "$ref": "#/$defs/tolerances" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+
+    "stepFixture": {
+      "description": "P1a: one transition from a saved state, with the variates it consumes and the state it must reach.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "kind", "id", "description", "transition", "steps"],
+      "properties": {
+        "format": { "const": "bart-parity-fixture/1" },
+        "kind": { "const": "step" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "description": { "$ref": "#/$defs/nonEmptyString" },
+        "transition": {
+          "description": "The profile's name for what one step covers (one tree update, one variance update, one sweep).",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "state_before", "variates", "expected"],
+            "properties": {
+              "name": { "$ref": "#/$defs/identifier" },
+              "note": { "type": "string" },
+              "state_before": { "$ref": "#/$defs/state" },
+              "variates": { "$ref": "#/$defs/tape" },
+              "expected": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["state_after", "variates_consumed", "decisions", "quantities"],
+                "properties": {
+                  "state_after": { "$ref": "#/$defs/state" },
+                  "variates_consumed": {
+                    "description": "How many draws of the tape the transition uses. A port that uses a different number has diverged even if the state agrees.",
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "decisions": {
+                    "description": "Discrete outcomes: move type, accept or reject, chosen node. Never floats.",
+                    "$ref": "#/$defs/namedValues"
+                  },
+                  "quantities": {
+                    "description": "Intermediate values worth pinning, such as a log acceptance ratio.",
+                    "$ref": "#/$defs/namedValues"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tolerances": { "$ref": "#/$defs/tolerances" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    },
+
+    "trajectoryFixture": {
+      "description": "P1b: an initial state, the variate tape of a whole run, and what each sweep must produce.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format", "kind", "id", "description", "transition", "n_sweeps", "initial_state",
+        "variates", "sweeps", "checkpoints"
+      ],
+      "properties": {
+        "format": { "const": "bart-parity-fixture/1" },
+        "kind": { "const": "trajectory" },
+        "id": { "$ref": "#/$defs/identifier" },
+        "description": { "$ref": "#/$defs/nonEmptyString" },
+        "transition": { "$ref": "#/$defs/nonEmptyString" },
+        "n_sweeps": { "type": "integer", "minimum": 1 },
+        "initial_state": { "$ref": "#/$defs/state" },
+        "variates": { "$ref": "#/$defs/tape" },
+        "sweeps": {
+          "description": "Per-sweep records. Every array's last dimension is n_sweeps.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["variates_consumed", "discrete", "continuous", "hashes"],
+          "properties": {
+            "variates_consumed": {
+              "description": "Cumulative number of draws used by the end of each sweep.",
+              "$ref": "#/$defs/i64Array"
+            },
+            "discrete": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/valueName" },
+              "additionalProperties": { "$ref": "#/$defs/i64Array" }
+            },
+            "continuous": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/valueName" },
+              "additionalProperties": { "$ref": "#/$defs/floatArray" }
+            },
+            "hashes": {
+              "description": "Per-sweep SHA-256 of an array's little-endian bytes in column-major order. A hash can only confirm identical bits.",
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/valueName" },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["definition", "gate", "sha256"],
+                "properties": {
+                  "definition": {
+                    "description": "Which array is hashed after each sweep, in words precise enough to rebuild it.",
+                    "$ref": "#/$defs/nonEmptyString"
+                  },
+                  "gate": {
+                    "description": "always: the hashed array is discrete, so it must match everywhere. reference_platform: it holds floats, so it is a gate only where identical bits are claimed.",
+                    "enum": ["always", "reference_platform"]
+                  },
+                  "sha256": { "type": "array", "items": { "$ref": "#/$defs/sha256" } }
+                }
+              }
+            }
+          }
+        },
+        "checkpoints": {
+          "description": "Full states after chosen sweeps, in increasing order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["after_sweep", "state"],
+            "properties": {
+              "after_sweep": { "type": "integer", "minimum": 1 },
+              "state": { "$ref": "#/$defs/state" }
+            }
+          }
+        },
+        "tolerances": { "$ref": "#/$defs/tolerances" },
+        "extensions": { "$ref": "#/$defs/extensions" }
+      }
+    }
+  }
+}

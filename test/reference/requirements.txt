@@ -1,10 +1,10 @@
-# Python lock for the BART reference image. Do not edit by hand.
+# Python lock for the BART reference environment. Do not edit by hand.
 #
 # Target: CPython 3.13, linux x86_64 (manylinux wheels only).
 # Top-level pins (the engines):
 #     stochtree==0.4.5   pymc-bart==0.13.1   bartz==0.14.0
 # plus `seaborn` and `statsmodels`, which BartPy 0.0.2 imports; BartPy itself
-# is installed separately by the Dockerfile (optional layer, --no-deps).
+# is installed separately by setup.sh (optional layer, --no-deps).
 #
 # Resolved on 2026-11-27 with pip 26.0.1:
 #     pip install --dry-run --ignore-installed --report report.json \
@@ -14,7 +14,7 @@
 #         --platform manylinux_2_17_x86_64 --platform manylinux2014_x86_64 \
 #         --target <scratch> -r <top-level pins>
 # Hashes are the SHA-256 values PyPI reported for the selected files.
-# Nothing here has been installed or imported yet; see README.md.
+# See README.md for what has been installed and run.
 #
 # Install with:  pip install --require-hashes --only-binary=:all: -r requirements.txt
 #

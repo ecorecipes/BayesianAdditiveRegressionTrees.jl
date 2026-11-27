@@ -1,0 +1,80 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "kernel",
+  "id": "toy-special-values",
+  "description": "SYNTHETIC. An identity map over values that need the bit encoding: infinities, NaNs with payloads, negative zero, single precision, and integers beyond 2^53.",
+  "function": "toy_identity",
+  "cases": [
+    {
+      "name": "specials",
+      "inputs": {
+        "x": {
+          "type": "f64[]",
+          "shape": [7],
+          "bits": ["7ff0000000000000", "fff0000000000000", "7ff8000000000000", "fff8000000000001", "7ff0000000000001", "8000000000000000", "7fefffffffffffff"],
+          "decimal": ["Infinity", "-Infinity", "NaN", "NaN", "NaN", -0.0, 1.7976931348623157e308]
+        },
+        "single": {
+          "type": "f32[]",
+          "shape": [5],
+          "bits": ["3f800000", "80000000", "00000001", "7f800000", "7fc00001"],
+          "decimal": [1.0, -0.0, 1.0e-45, "Infinity", "NaN"]
+        },
+        "big": {
+          "type": "i64",
+          "value": "9007199254740993"
+        },
+        "word": {
+          "type": "u64",
+          "bits": "fedcba9876543210"
+        },
+        "flag": {
+          "type": "bool",
+          "value": true
+        },
+        "label": {
+          "type": "str",
+          "value": "grow"
+        }
+      },
+      "expected": {
+        "x": {
+          "type": "f64[]",
+          "shape": [7],
+          "bits": ["7ff0000000000000", "fff0000000000000", "7ff8000000000000", "fff8000000000001", "7ff0000000000001", "8000000000000000", "7fefffffffffffff"],
+          "decimal": ["Infinity", "-Infinity", "NaN", "NaN", "NaN", -0.0, 1.7976931348623157e308]
+        },
+        "single": {
+          "type": "f32[]",
+          "shape": [5],
+          "bits": ["3f800000", "80000000", "00000001", "7f800000", "7fc00001"],
+          "decimal": [1.0, -0.0, 1.0e-45, "Infinity", "NaN"]
+        },
+        "big": {
+          "type": "i64",
+          "value": "9007199254740993"
+        },
+        "word": {
+          "type": "u64",
+          "bits": "fedcba9876543210"
+        },
+        "flag": {
+          "type": "bool",
+          "value": true
+        },
+        "label": {
+          "type": "str",
+          "value": "grow"
+        }
+      }
+    }
+  ],
+  "tolerances": {
+    "x": {
+      "class": "exact_bits"
+    },
+    "single": {
+      "class": "exact_bits"
+    }
+  }
+}

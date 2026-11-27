@@ -1,0 +1,49 @@
+name: reference-environment
+
+# Installs the pinned BART reference engines directly on a pinned hosted
+# runner (test/reference/setup.sh) and uploads the manifest. Manual only. It
+# runs no test and produces no fixture; it exists so that the environment can
+# be checked on its own.
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_stochtree_py_source:
+        description: "Rebuild stochtree (Python) from its sdist with contraction off"
+        type: boolean
+        default: false
+      optional_soft_fail:
+        description: "Record a failing optional engine instead of failing the setup"
+        type: boolean
+        default: true
+      strict_fp:
+        description: "Fail if any R engine compile line lacks -ffp-contract=off"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-environment-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install reference engines (ubuntu-24.04, x86-64)
+    # The pinned reference platform. Not ubuntu-latest: that label moves.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reference environment
+        uses: ./.github/actions/reference-environment
+        with:
+          runner-label: ubuntu-24.04
+          optional-soft-fail: ${{ inputs.optional_soft_fail }}
+          strict-fp: ${{ inputs.strict_fp }}
+          stochtree-py-source: ${{ inputs.with_stochtree_py_source }}

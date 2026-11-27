@@ -49,13 +49,19 @@ jobs:
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
   test-reference:
-    # Strict comparison against live reference engines. The pinned reference
-    # image and the reference suites do not exist yet, so this job runs only
-    # when a maintainer dispatches the workflow with `run_reference` set, and
-    # it fails until at least one reference suite is registered in
-    # test/runtests.jl: strict mode rejects an empty comparison.
-    # When the image exists, add `container:` here with its digest.
-    name: Julia 1 - ubuntu-latest - reference engines
+    # Strict comparison against live reference engines. The engines are
+    # installed directly on the runner by test/reference/setup.sh, and the
+    # tests run against that environment.
+    #
+    # No reference suite is registered in test/runtests.jl yet, and strict
+    # mode rejects an empty comparison, so this job fails by design until
+    # milestone M4 adds one. It therefore runs only when a maintainer
+    # dispatches the workflow with `run_reference` set. To check the
+    # environment alone, dispatch reference-environment.yml instead.
+    #
+    # ubuntu-24.04 on x86-64 is the pinned reference platform for parity
+    # fixtures. Not ubuntu-latest: that label moves.
+    name: Julia 1.13 - ubuntu-24.04 - reference engines
     if: github.event_name == 'workflow_dispatch' && inputs.run_reference
     permissions:
       contents: read
@@ -64,15 +70,24 @@ jobs:
       BART_REFERENCE_ONLY: "true"
       BART_REQUIRE_REFERENCE: "true"
       BART_TEST_PROGRESS: "true"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: '1'
-      - uses: julia-actions/julia-buildpkg@v1
+          persist-credentials: false
+      # Sets up R, Python, Java and Julia at the versions in
+      # test/reference/pins.env, installs the engines, validates and uploads
+      # the manifest.
+      - name: Reference environment
+        uses: ./.github/actions/reference-environment
+        with:
+          runner-label: ubuntu-24.04
+      - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
       - name: Run tests
-        run: julia --project=. -e 'using Pkg; Pkg.test()'
+        run: |
+          . test/reference/.env/activate.sh
+          julia --project=. -e 'using Pkg; Pkg.test()'
   docs:
     name: Documentation
     runs-on: ubuntu-latest

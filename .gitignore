@@ -17,3 +17,7 @@ lab/code/*
 
 # Agent worktrees (harness scratch)
 .claude/
+
+# Reference environment installed by test/reference/setup.sh: R library,
+# Python virtual environment, Julia depot, downloads, logs and manifest.
+test/reference/.env/

@@ -1,5 +1,6 @@
 #!/usr/bin/env Rscript
-# Versioned installs of the R reference engines for the BART reference image.
+# Versioned installs of the R reference engines for the BART reference
+# environment. Called by setup.sh, which sets the environment below.
 #
 # Each engine is installed from the exact source archive named below. The
 # archive's SHA-256, its DESCRIPTION (Package, Version) and the version R
@@ -12,18 +13,22 @@
 #                               [--soft] [--download-only]
 #
 #   --soft           record a failed engine in engines.d/ and exit 0, so an
-#                    optional engine cannot block the image
+#                    optional engine cannot block the environment
 #   --download-only  download, hash and check DESCRIPTION; install nothing
 #
 # Environment:
-#   REFERENCE_DIR        output root (default /opt/reference)
+#   REFERENCE_DIR        output root (required): holds r-lib/, downloads/,
+#                        engines.d/ and logs/. Packages are installed into
+#                        REFERENCE_DIR/r-lib and nowhere else; the script
+#                        stops unless that is R's first library.
 #   R_SNAPSHOT_BIN       dated package-manager URL used for dependencies
 #   R_SNAPSHOT_SRC       dated package-manager URL used for source-only deps
 #   REFERENCE_STRICT_FP  "1": fail if a compile line lacks -ffp-contract=off
 #   XBART_COMMIT         40-hex commit of JingyuHe/XBART (group xbart)
 #   XBART_SHA256         optional expected SHA-256 of that commit archive
 #
-# Not yet run inside the image: see README.md.
+# An engine already installed in r-lib from the same archive is kept, so a
+# restored cache is not rebuilt. See README.md for what has been run.
 
 FP_FLAG <- "-ffp-contract=off"
 
@@ -62,9 +67,9 @@ engines <- list(
   # Archived on CRAN; only the Archive URL answers.
   list(id = "bartbma", group = "bartbma", package = "bartBMA", version = "1.0",
        sha256 = "af61cf086ee3c902959f46e47548d6dd9f304898154d7ec2f5ee3f3a54995e97"),
-  # No release exists. The commit comes from XBART_COMMIT; see the TODO-PIN
-  # note in the Dockerfile. Version 1.1 is what DESCRIPTION declared at the
-  # commit examined by the licence audit.
+  # No release exists. The commit comes from XBART_COMMIT, pinned in
+  # pins.env. Version 1.1 is what DESCRIPTION declared at the commit examined
+  # by the licence audit.
   list(id = "xbart-r", group = "xbart", package = "XBART", version = "1.1",
        github = "JingyuHe/XBART", sha256 = NA_character_)
 )
@@ -174,13 +179,17 @@ if (is.na(group) || !group %in% known_groups) {
   stop("--group must be one of: ", paste(known_groups, collapse = ", "))
 }
 
-ref_dir <- Sys.getenv("REFERENCE_DIR", "/opt/reference")
+ref_dir <- Sys.getenv("REFERENCE_DIR", "")
+if (!nzchar(ref_dir)) stop("REFERENCE_DIR must be set; run this through setup.sh")
+dir.create(ref_dir, recursive = TRUE, showWarnings = FALSE)
+ref_dir <- normalizePath(ref_dir)
 snapshot_bin <- Sys.getenv("R_SNAPSHOT_BIN", "")
 snapshot_src <- Sys.getenv("R_SNAPSHOT_SRC", "")
 strict_fp <- identical(Sys.getenv("REFERENCE_STRICT_FP", "0"), "1")
 dir_downloads <- file.path(ref_dir, "downloads")
 dir_records <- file.path(ref_dir, "engines.d")
 dir_logs <- file.path(ref_dir, "logs")
+dir_lib <- file.path(ref_dir, "r-lib")
 for (d in c(dir_downloads, dir_records, dir_logs)) {
   dir.create(d, recursive = TRUE, showWarnings = FALSE)
 }
@@ -190,6 +199,17 @@ options(timeout = 900, warn = 1,
 if (!download_only) {
   if (!nzchar(snapshot_bin) || !nzchar(snapshot_src)) {
     stop("R_SNAPSHOT_BIN and R_SNAPSHOT_SRC must both be set")
+  }
+  # Nothing may land in a system or user library, and no engine may be built
+  # against a dependency from one. setup.sh points R_LIBS_USER and R_LIBS_SITE
+  # at r-lib, which leaves that directory and R's own base library.
+  dir.create(dir_lib, recursive = TRUE, showWarnings = FALSE)
+  lib_paths <- normalizePath(.libPaths())
+  allowed <- normalizePath(c(dir_lib, .Library))
+  if (!identical(lib_paths[[1L]], allowed[[1L]]) || length(setdiff(lib_paths, allowed))) {
+    stop("R's libraries must be ", dir_lib, " and the base library only, got: ",
+         paste(lib_paths, collapse = " , "),
+         ". Run this through setup.sh, which sets R_LIBS_USER and R_LIBS_SITE.")
   }
   options(repos = c(CRAN = snapshot_bin),
           HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(),
@@ -228,7 +248,7 @@ install_engine <- function(e) {
     if (!is.null(e$github)) {
       commit <- Sys.getenv("XBART_COMMIT", "")
       if (!grepl("^[0-9a-f]{40}$", commit)) {
-        stop("XBART_COMMIT must be a full 40-hex commit; none is pinned yet (TODO-PIN)")
+        stop("XBART_COMMIT must be a full 40-hex commit, got '", commit, "'")
       }
       urls <- sprintf("https://github.com/%s/archive/%s.tar.gz", e$github, commit)
       archive <- sprintf("%s-%s.tar.gz", e$package, commit)
@@ -262,18 +282,35 @@ install_engine <- function(e) {
       return(finish(record))
     }
 
+    # Keep an engine that is already installed from this exact archive (a
+    # restored cache). The stamp is written only after a successful install,
+    # next to the record that describes that install.
+    stamp_file <- file.path(dir_records, paste0(e$id, ".stamp"))
+    record_file <- file.path(dir_records, paste0(e$id, ".json"))
+    stamp <- paste(record$sha256, e$version)
+    if (file.exists(stamp_file) && file.exists(record_file) &&
+        identical(readLines(stamp_file, warn = FALSE), stamp) &&
+        identical(installed_version(e$package), e$version)) {
+      message(e$id, ": already installed from this archive; kept")
+      return(list(id = e$id, status = "installed", requested_version = e$version,
+                  installed_version = e$version, sha256 = record$sha256,
+                  error = NA_character_))
+    }
+    unlink(stamp_file)
+
     for (dep in setdiff(e$source_deps, names(which(is_installed(e$source_deps))))) {
-      utils::install.packages(dep, repos = snapshot_src, type = "source")
+      utils::install.packages(dep, lib = dir_lib, repos = snapshot_src, type = "source")
     }
     deps <- dependency_names(desc)
     missing <- deps[!is_installed(deps)]
-    if (length(missing)) utils::install.packages(missing)
+    if (length(missing)) utils::install.packages(missing, lib = dir_lib)
     still <- deps[!is_installed(deps)]
     if (length(still)) stop("dependencies not installed: ", paste(still, collapse = ", "))
 
     log_file <- file.path(dir_logs, paste0(e$id, ".install.log"))
     record$log <- log_file
-    status <- system2(r_bin, c("CMD", "INSTALL", "--no-docs", shQuote(tarball)),
+    status <- system2(r_bin, c("CMD", "INSTALL", "--no-docs", "-l", shQuote(dir_lib),
+                               shQuote(tarball)),
                       stdout = log_file, stderr = log_file)
     if (!identical(status, 0L)) stop("R CMD INSTALL failed; see ", log_file)
 
@@ -291,6 +328,7 @@ install_engine <- function(e) {
                    audit$compile_lines_missing_flag, FP_FLAG))
     }
     record$status <- "installed"
+    writeLines(stamp, stamp_file)
     finish(record)
   }, error = function(err) {
     record$error <- conditionMessage(err)
@@ -313,7 +351,7 @@ if (any(failed)) {
   msg <- paste0("engine(s) failed in group '", group, "': ",
                 paste(vapply(records[failed], function(r) r$id, ""), collapse = ", "))
   if (soft) {
-    message("SOFT FAILURE (recorded, build continues): ", msg)
+    message("SOFT FAILURE (recorded, setup continues): ", msg)
   } else {
     message("FAILURE: ", msg)
     quit(status = 1L, save = "no")

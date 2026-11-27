@@ -1,30 +1,45 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:bart-reference:manifest:1",
-  "title": "BART reference image manifest",
-  "description": "What write-manifest.py records inside the reference image: platform, toolchain, numerical libraries, language runtimes, every engine component's requested and installed version, and the SHA-256 of each downloaded archive.",
+  "$id": "urn:bart-reference:manifest:2",
+  "title": "BART reference environment manifest",
+  "description": "What write-manifest.py records about the directly installed reference environment: machine, platform, toolchain, numerical libraries, language runtimes, every engine component's requested and installed version, and the SHA-256 of each downloaded archive.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "generated_at", "lenient", "image", "os", "compilers",
+    "schema_version", "generated_at", "lenient", "environment", "os", "compilers",
     "blas", "fp_contraction", "r", "python", "java", "julia", "engines",
     "downloads", "problems"
   ],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
     "generated_at": { "type": "string", "format": "date-time" },
     "lenient": {
       "type": "boolean",
-      "description": "True only for dry runs outside the image. A manifest with lenient=true is not a reference manifest."
+      "description": "True only for smoke tests on a machine that is not the pinned reference environment. A manifest with lenient=true is not a reference manifest."
     },
-    "image": {
+    "environment": {
+      "description": "How and where the engines were installed: setup.sh installs into one project-local directory on the machine itself.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["base_image", "platform", "apt_snapshot"],
+      "required": [
+        "kind", "platform", "runner", "runner_image_os", "runner_image_version",
+        "pins_sha256", "python_lock_sha256", "r_installer_sha256"
+      ],
       "properties": {
-        "base_image": { "$ref": "#/$defs/nullableString" },
+        "kind": { "const": "direct-install" },
         "platform": { "type": "string" },
-        "apt_snapshot": { "$ref": "#/$defs/nullableString" }
+        "runner": {
+          "description": "The CI runner label, or `local`.",
+          "$ref": "#/$defs/nullableString"
+        },
+        "runner_image_os": { "$ref": "#/$defs/nullableString" },
+        "runner_image_version": {
+          "description": "The ImageVersion a hosted runner reports. The toolchain can change under one runner label; this shows when it did.",
+          "$ref": "#/$defs/nullableString"
+        },
+        "pins_sha256": { "$ref": "#/$defs/nullableSha256" },
+        "python_lock_sha256": { "$ref": "#/$defs/nullableSha256" },
+        "r_installer_sha256": { "$ref": "#/$defs/nullableSha256" }
       }
     },
     "os": {
@@ -67,13 +82,10 @@
     "fp_contraction": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["flag", "env", "note"],
+      "required": ["flag", "makevars_file", "note"],
       "properties": {
         "flag": { "const": "-ffp-contract=off" },
-        "env": {
-          "type": "object",
-          "additionalProperties": { "$ref": "#/$defs/nullableString" }
-        },
+        "makevars_file": { "$ref": "#/$defs/nullableString" },
         "note": { "type": "string" }
       }
     },
@@ -83,12 +95,18 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["version", "platform", "repos", "snapshot_date", "cmd_config", "makevars_user", "makevars_site"],
+          "required": [
+            "version", "pinned_version", "platform", "repos", "snapshot_date", "snapshot_bin",
+            "lib_paths", "cmd_config", "makevars_user", "makevars_site"
+          ],
           "properties": {
             "version": { "$ref": "#/$defs/nullableString" },
             "platform": { "$ref": "#/$defs/nullableString" },
             "repos": { "$ref": "#/$defs/nullableString" },
             "snapshot_date": { "$ref": "#/$defs/nullableString" },
+            "snapshot_bin": { "$ref": "#/$defs/nullableString" },
+            "pinned_version": { "$ref": "#/$defs/nullableString" },
+            "lib_paths": { "$ref": "#/$defs/nullableString" },
             "cmd_config": {
               "type": "object",
               "additionalProperties": { "$ref": "#/$defs/nullableString" }
@@ -102,13 +120,16 @@
     "python": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "implementation", "executable", "build_url", "build_sha256", "packages"],
+      "required": ["version", "pinned_version", "implementation", "executable", "in_virtual_environment", "packages"],
       "properties": {
         "version": { "type": "string" },
         "implementation": { "type": "string" },
         "executable": { "type": "string" },
-        "build_url": { "$ref": "#/$defs/nullableString" },
-        "build_sha256": { "$ref": "#/$defs/nullableSha256" },
+        "pinned_version": { "$ref": "#/$defs/nullableString" },
+        "in_virtual_environment": {
+          "description": "False only in a lenient run where the lock could not be installed; no package is then recorded.",
+          "type": "boolean"
+        },
         "packages": {
           "type": "array",
           "items": {
@@ -132,11 +153,10 @@
     "julia": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["version", "build_url", "build_sha256"],
+      "required": ["version", "pinned_version"],
       "properties": {
         "version": { "$ref": "#/$defs/nullableString" },
-        "build_url": { "$ref": "#/$defs/nullableString" },
-        "build_sha256": { "$ref": "#/$defs/nullableSha256" }
+        "pinned_version": { "$ref": "#/$defs/nullableString" }
       }
     },
     "engines": {

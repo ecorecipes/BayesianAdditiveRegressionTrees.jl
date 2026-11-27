@@ -1,0 +1,358 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "step",
+  "id": "toy-sweep-steps",
+  "description": "SYNTHETIC. Two single sweeps of the toy transition, each from a saved state.",
+  "transition": "toy_sweep",
+  "steps": [
+    {
+      "name": "accepting_sweep",
+      "state_before": {
+        "forests": {
+          "toy": {
+            "rule": "le_left",
+            "leaf_dimension": 1,
+            "trees": [
+              {
+                "n_nodes": 3,
+                "parent": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [-1, 0, 0]
+                },
+                "left": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [1, -1, -1]
+                },
+                "right": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [2, -1, -1]
+                },
+                "split_feature": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [0, -1, -1]
+                },
+                "split_value": {
+                  "type": "f64[]",
+                  "shape": [3],
+                  "bits": ["3fe0000000000000", "0000000000000000", "0000000000000000"],
+                  "decimal": [0.5, 0.0, 0.0]
+                },
+                "leaf_value": {
+                  "type": "f64[]",
+                  "shape": [1, 3],
+                  "bits": ["0000000000000000", "bfc0000000000000", "3fd8000000000000"],
+                  "decimal": [0.0, -0.125, 0.375]
+                }
+              }
+            ]
+          }
+        },
+        "residuals": {
+          "convention": "toy residual: nothing is being modelled",
+          "value": {
+            "type": "f64[]",
+            "shape": [4],
+            "bits": ["3fb999999999999a", "bfc999999999999a", "3fd3333333333333", "3fe6666666666666"],
+            "decimal": [0.1, -0.2, 0.3, 0.7]
+          }
+        },
+        "noise": {
+          "parameter": "sigma2",
+          "value": {
+            "type": "f64",
+            "bits": "3fd0000000000000",
+            "decimal": 0.25
+          }
+        },
+        "payload": {
+          "leaf_of_observation": {
+            "type": "i64[]",
+            "shape": [4],
+            "values": [1, 1, 2, 2]
+          }
+        }
+      },
+      "variates": {
+        "length": 3,
+        "vocabulary": ["standard_normal", "uniform"],
+        "kind": {
+          "type": "i64[]",
+          "shape": [3],
+          "values": [0, 0, 1]
+        },
+        "value": {
+          "type": "f64[]",
+          "shape": [3],
+          "bits": ["3fd0000000000000", "bff8000000000000", "3fd3333333333333"],
+          "decimal": [0.25, -1.5, 0.3]
+        }
+      },
+      "expected": {
+        "state_after": {
+          "forests": {
+            "toy": {
+              "rule": "le_left",
+              "leaf_dimension": 1,
+              "trees": [
+                {
+                  "n_nodes": 3,
+                  "parent": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [-1, 0, 0]
+                  },
+                  "left": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [1, -1, -1]
+                  },
+                  "right": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [2, -1, -1]
+                  },
+                  "split_feature": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [0, -1, -1]
+                  },
+                  "split_value": {
+                    "type": "f64[]",
+                    "shape": [3],
+                    "bits": ["3fe0000000000000", "0000000000000000", "0000000000000000"],
+                    "decimal": [0.5, 0.0, 0.0]
+                  },
+                  "leaf_value": {
+                    "type": "f64[]",
+                    "shape": [1, 3],
+                    "bits": ["0000000000000000", "0000000000000000", "bfd8000000000000"],
+                    "decimal": [0.0, 0.0, -0.375]
+                  }
+                }
+              ]
+            }
+          },
+          "residuals": {
+            "convention": "toy residual: nothing is being modelled",
+            "value": {
+              "type": "f64[]",
+              "shape": [4],
+              "bits": ["bf99999999999998", "bfd4cccccccccccd", "3ff0cccccccccccd", "3ff7333333333333"],
+              "decimal": [-0.024999999999999994, -0.325, 1.05, 1.45]
+            }
+          },
+          "noise": {
+            "parameter": "sigma2",
+            "value": {
+              "type": "f64",
+              "bits": "3fc999999999999a",
+              "decimal": 0.2
+            }
+          },
+          "payload": {
+            "leaf_of_observation": {
+              "type": "i64[]",
+              "shape": [4],
+              "values": [1, 1, 2, 2]
+            }
+          }
+        },
+        "variates_consumed": 3,
+        "decisions": {
+          "accepted": {
+            "type": "bool",
+            "value": true
+          }
+        },
+        "quantities": {
+          "residual_sum": {
+            "type": "f64",
+            "bits": "4001333333333333",
+            "decimal": 2.15
+          }
+        }
+      }
+    },
+    {
+      "name": "rejecting_sweep",
+      "state_before": {
+        "forests": {
+          "toy": {
+            "rule": "le_left",
+            "leaf_dimension": 1,
+            "trees": [
+              {
+                "n_nodes": 3,
+                "parent": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [-1, 0, 0]
+                },
+                "left": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [1, -1, -1]
+                },
+                "right": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [2, -1, -1]
+                },
+                "split_feature": {
+                  "type": "i64[]",
+                  "shape": [3],
+                  "values": [0, -1, -1]
+                },
+                "split_value": {
+                  "type": "f64[]",
+                  "shape": [3],
+                  "bits": ["3fe0000000000000", "0000000000000000", "0000000000000000"],
+                  "decimal": [0.5, 0.0, 0.0]
+                },
+                "leaf_value": {
+                  "type": "f64[]",
+                  "shape": [1, 3],
+                  "bits": ["0000000000000000", "0000000000000000", "bfd8000000000000"],
+                  "decimal": [0.0, 0.0, -0.375]
+                }
+              }
+            ]
+          }
+        },
+        "residuals": {
+          "convention": "toy residual: nothing is being modelled",
+          "value": {
+            "type": "f64[]",
+            "shape": [4],
+            "bits": ["bf99999999999998", "bfd4cccccccccccd", "3ff0cccccccccccd", "3ff7333333333333"],
+            "decimal": [-0.024999999999999994, -0.325, 1.05, 1.45]
+          }
+        },
+        "noise": {
+          "parameter": "sigma2",
+          "value": {
+            "type": "f64",
+            "bits": "3fc999999999999a",
+            "decimal": 0.2
+          }
+        },
+        "payload": {
+          "leaf_of_observation": {
+            "type": "i64[]",
+            "shape": [4],
+            "values": [1, 1, 2, 2]
+          }
+        }
+      },
+      "variates": {
+        "length": 3,
+        "vocabulary": ["standard_normal", "uniform"],
+        "kind": {
+          "type": "i64[]",
+          "shape": [3],
+          "values": [0, 0, 1]
+        },
+        "value": {
+          "type": "f64[]",
+          "shape": [3],
+          "bits": ["3fe8000000000000", "4000000000000000", "3fe999999999999a"],
+          "decimal": [0.75, 2.0, 0.8]
+        }
+      },
+      "expected": {
+        "state_after": {
+          "forests": {
+            "toy": {
+              "rule": "le_left",
+              "leaf_dimension": 1,
+              "trees": [
+                {
+                  "n_nodes": 3,
+                  "parent": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [-1, 0, 0]
+                  },
+                  "left": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [1, -1, -1]
+                  },
+                  "right": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [2, -1, -1]
+                  },
+                  "split_feature": {
+                    "type": "i64[]",
+                    "shape": [3],
+                    "values": [0, -1, -1]
+                  },
+                  "split_value": {
+                    "type": "f64[]",
+                    "shape": [3],
+                    "bits": ["3fe0000000000000", "0000000000000000", "0000000000000000"],
+                    "decimal": [0.5, 0.0, 0.0]
+                  },
+                  "leaf_value": {
+                    "type": "f64[]",
+                    "shape": [1, 3],
+                    "bits": ["0000000000000000", "3fd5775c544ff263", "3fe09f25c5bfedd9"],
+                    "decimal": [0.0, 0.33541019662496846, 0.5194271909999159]
+                  }
+                }
+              ]
+            }
+          },
+          "residuals": {
+            "convention": "toy residual: nothing is being modelled",
+            "value": {
+              "type": "f64[]",
+              "shape": [4],
+              "bits": ["bfd710f5ede98bfc", "bfe52214908e5f98", "3fc3e9cf4f66af04", "3fe1c740a0a6788d"],
+              "decimal": [-0.3604101966249684, -0.6604101966249685, 0.1555728090000842, 0.5555728090000841]
+            }
+          },
+          "noise": {
+            "parameter": "sigma2",
+            "value": {
+              "type": "f64",
+              "bits": "3fc999999999999a",
+              "decimal": 0.2
+            }
+          },
+          "payload": {
+            "leaf_of_observation": {
+              "type": "i64[]",
+              "shape": [4],
+              "values": [1, 1, 2, 2]
+            }
+          }
+        },
+        "variates_consumed": 3,
+        "decisions": {
+          "accepted": {
+            "type": "bool",
+            "value": false
+          }
+        },
+        "quantities": {
+          "residual_sum": {
+            "type": "f64",
+            "bits": "bfd3d1b626060290",
+            "decimal": -0.3096747752497686
+          }
+        }
+      }
+    }
+  ],
+  "extensions": {
+    "toy": {
+      "note": "Shows where engine-specific material goes. A reader must know the key `toy` to load this file."
+    }
+  }
+}

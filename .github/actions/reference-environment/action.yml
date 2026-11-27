@@ -1,0 +1,121 @@
+name: Reference environment
+description: >-
+  Install the pinned BART reference engines directly on the runner with
+  test/reference/setup.sh, validate the manifest and upload it. The calling
+  job must have checked the repository out and must run on the pinned runner
+  label (ubuntu-24.04, x86-64).
+
+inputs:
+  runner-label:
+    description: The `runs-on` label of the calling job; recorded in the manifest.
+    required: true
+  optional-soft-fail:
+    description: Record a failing optional engine instead of failing the setup
+    default: 'true'
+  strict-fp:
+    description: Fail if any R engine compile line lacks -ffp-contract=off
+    default: 'false'
+  stochtree-py-source:
+    description: Rebuild stochtree (Python) from its sdist with contraction off
+    default: 'false'
+
+outputs:
+  manifest-sha256:
+    description: SHA-256 of the manifest.json that setup.sh wrote
+    value: ${{ steps.manifest.outputs.sha256 }}
+
+runs:
+  using: composite
+  steps:
+    # test/reference/pins.env is the single place the versions are written.
+    - name: Read pins
+      id: pins
+      shell: bash
+      run: |
+        set -euo pipefail
+        . test/reference/pins.env
+        {
+          echo "r=$R_VERSION"
+          echo "python=$PYTHON_VERSION"
+          echo "julia=$JULIA_VERSION"
+          echo "java=$JAVA_VERSION"
+          echo "runner-version=${ImageOS:-unknown}-${ImageVersion:-unknown}"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Set up R
+      uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2.14.0
+      with:
+        r-version: ${{ steps.pins.outputs.r }}
+        # setup.sh chooses the dated package snapshot itself.
+        use-public-rspm: false
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ steps.pins.outputs.python }}
+
+    # Only bartMachine needs a JDK.
+    - name: Set up Java
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: ${{ steps.pins.outputs.java }}
+
+    - name: Set up Julia
+      uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+      with:
+        version: ${{ steps.pins.outputs.julia }}
+
+    # The key carries the hosted runner's version: the compiler can change
+    # under one runner label, and engines built by an older toolchain must not
+    # be reported under a manifest that names the newer one.
+    - name: Restore the installed environment
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: test/reference/.env
+        key: >-
+          reference-env-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.runner-version }}-${{
+          inputs.optional-soft-fail }}-${{ inputs.strict-fp }}-${{ inputs.stochtree-py-source }}-${{
+          hashFiles('test/reference/pins.env', 'test/reference/requirements.txt',
+          'test/reference/install-r-engines.R', 'test/reference/setup.sh') }}
+
+    - name: Install the reference engines
+      shell: bash
+      env:
+        REFERENCE_RUNNER: ${{ inputs.runner-label }}
+        REFERENCE_PYTHON: python
+        OPTIONAL_SOFT_FAIL: ${{ inputs.optional-soft-fail == 'true' && '1' || '0' }}
+        REFERENCE_STRICT_FP: ${{ inputs.strict-fp == 'true' && '1' || '0' }}
+        WITH_STOCHTREE_PY_SOURCE: ${{ inputs.stochtree-py-source == 'true' && '1' || '0' }}
+      run: test/reference/setup.sh
+
+    - name: Validate manifest against schema
+      id: manifest
+      shell: bash
+      run: |
+        set -euo pipefail
+        manifest=test/reference/.env/manifest.json
+        pipx run check-jsonschema==0.39.0 \
+          --schemafile test/reference/manifest.schema.json "$manifest"
+        jq -r '.engines[] | [.component, .status, (.requested_version // "-"), (.installed_version // "-")] | @tsv' "$manifest"
+        jq -e '.lenient == false and (.problems | length == 0) and .environment.platform == "linux/x86_64"' "$manifest"
+        echo "sha256=$(sha256sum "$manifest" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+    - name: Collect manifest and logs
+      if: always()
+      shell: bash
+      run: |
+        mkdir -p reference-out
+        for item in manifest.json logs engines.d status; do
+          if [[ -e "test/reference/.env/$item" ]]; then cp -R "test/reference/.env/$item" reference-out/; fi
+        done
+        ls -la reference-out
+
+    - name: Upload manifest
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: reference-manifest-${{ github.job }}-${{ github.sha }}
+        path: reference-out/
+        if-no-files-found: error
+        retention-days: 90

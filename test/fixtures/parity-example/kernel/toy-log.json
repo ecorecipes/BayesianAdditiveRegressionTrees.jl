@@ -1,0 +1,99 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "kernel",
+  "id": "toy-log",
+  "description": "SYNTHETIC. Natural logarithm: one transcendental call, so the declared class is at most 1 ULP. Expected values are correctly rounded.",
+  "function": "toy_log",
+  "cases": [
+    {
+      "name": "x1",
+      "inputs": {
+        "x": {
+          "type": "f64",
+          "bits": "3fe0000000000000",
+          "decimal": 0.5
+        }
+      },
+      "expected": {
+        "log": {
+          "type": "f64",
+          "bits": "bfe62e42fefa39ef",
+          "decimal": -0.6931471805599453
+        }
+      }
+    },
+    {
+      "name": "x2",
+      "inputs": {
+        "x": {
+          "type": "f64",
+          "bits": "4008000000000000",
+          "decimal": 3.0
+        }
+      },
+      "expected": {
+        "log": {
+          "type": "f64",
+          "bits": "3ff193ea7aad030b",
+          "decimal": 1.0986122886681098
+        }
+      }
+    },
+    {
+      "name": "x3",
+      "inputs": {
+        "x": {
+          "type": "f64",
+          "bits": "4024000000000000",
+          "decimal": 10.0
+        }
+      },
+      "expected": {
+        "log": {
+          "type": "f64",
+          "bits": "40026bb1bbb55516",
+          "decimal": 2.302585092994046
+        }
+      }
+    },
+    {
+      "name": "x4",
+      "inputs": {
+        "x": {
+          "type": "f64",
+          "bits": "3fb999999999999a",
+          "decimal": 0.1
+        }
+      },
+      "expected": {
+        "log": {
+          "type": "f64",
+          "bits": "c0026bb1bbb55515",
+          "decimal": -2.3025850929940455
+        }
+      }
+    },
+    {
+      "name": "x5",
+      "inputs": {
+        "x": {
+          "type": "f64",
+          "bits": "01a56e1fc2f8f359",
+          "decimal": 1.0e-300
+        }
+      },
+      "expected": {
+        "log": {
+          "type": "f64",
+          "bits": "c085963447f87fb5",
+          "decimal": -690.7755278982137
+        }
+      }
+    }
+  ],
+  "tolerances": {
+    "log": {
+      "class": "ulp_1"
+    }
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "kernel",
+  "id": "toy-sequential-sum",
+  "description": "SYNTHETIC. Left-to-right sum of a vector; additions only.",
+  "function": "toy_sequential_sum",
+  "cases": [
+    {
+      "name": "empty",
+      "note": "The empty sum is +0.0.",
+      "inputs": {
+        "x": {
+          "type": "f64[]",
+          "shape": [0],
+          "bits": [],
+          "decimal": []
+        }
+      },
+      "expected": {
+        "sum": {
+          "type": "f64",
+          "bits": "0000000000000000",
+          "decimal": 0.0
+        },
+        "n": {
+          "type": "i64",
+          "value": 0
+        }
+      }
+    },
+    {
+      "name": "negative_zero",
+      "note": "A sum that starts at +0.0 cannot return -0.0.",
+      "inputs": {
+        "x": {
+          "type": "f64[]",
+          "shape": [1],
+          "bits": ["8000000000000000"],
+          "decimal": [-0.0]
+        }
+      },
+      "expected": {
+        "sum": {
+          "type": "f64",
+          "bits": "0000000000000000",
+          "decimal": 0.0
+        },
+        "n": {
+          "type": "i64",
+          "value": 1
+        }
+      }
+    },
+    {
+      "name": "awkward",
+      "note": "Signed zero, the two smallest subnormals, the smallest normal, and decimals that are not exact in binary.",
+      "inputs": {
+        "x": {
+          "type": "f64[]",
+          "shape": [7],
+          "bits": ["8000000000000000", "0000000000000001", "8000000000000001", "0010000000000000", "3fb999999999999a", "3fc999999999999a", "3fd3333333333333"],
+          "decimal": [-0.0, 5.0e-324, -5.0e-324, 2.2250738585072014e-308, 0.1, 0.2, 0.3]
+        }
+      },
+      "expected": {
+        "sum": {
+          "type": "f64",
+          "bits": "3fe3333333333334",
+          "decimal": 0.6000000000000001
+        },
+        "n": {
+          "type": "i64",
+          "value": 7
+        }
+      }
+    },
+    {
+      "name": "blob_input",
+      "note": "The same encoding with the input stored as a raw little-endian blob. Order matters: the result is 3.0, not 4.0.",
+      "inputs": {
+        "x": {
+          "type": "f64[]",
+          "shape": [4],
+          "blob": {
+            "path": "blobs/sum-input.f64le",
+            "sha256": "bcbaefb3096d4b79c937d077ac3149f95f2262611865d15b2a1f2ea61c7ad0c0"
+          }
+        }
+      },
+      "expected": {
+        "sum": {
+          "type": "f64",
+          "bits": "4008000000000000",
+          "decimal": 3.0
+        },
+        "n": {
+          "type": "i64",
+          "value": 4
+        }
+      }
+    }
+  ]
+}
