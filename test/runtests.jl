@@ -11,6 +11,11 @@ const BART = BayesianAdditiveRegressionTrees
 const _TESTDIR = @__DIR__
 const _REPO = dirname(_TESTDIR)
 
+# M2 test support: an independent enumeration of bounded tree supports (it
+# does not use the package) and the helpers shared by the M2 test files.
+include("tree_reference.jl")
+include("tree_test_support.jl")
+
 # Test files that need a live reference engine. None exists yet: the
 # reference environment and its adapters are later M0 and M4 work. A file is
 # added here only together with the suite it names.
@@ -65,6 +70,13 @@ reference_transition(; kwargs...) =
     _inc("test_priors.jl")
     _inc("test_leafmodels.jl")
     _inc("test_conditional_draws.jl")
+    # M2: trees, partitions, tree prior, grow and prune proposals (layers
+    # T2, T3, T4 and T8).
+    _inc("test_trees.jl")
+    _inc("test_partitions.jl")
+    _inc("test_treeprior.jl")
+    _inc("test_proposals.jl")
+    _inc("test_structure_chain.jl")
     _inc("test_benchmark_kit.jl")
     _inc("test_parity_support.jl")
 

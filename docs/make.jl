@@ -42,6 +42,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "API Reference" => "api.md",
+        "API Reference: trees and moves" => "api_trees.md",
     ],
 )
 

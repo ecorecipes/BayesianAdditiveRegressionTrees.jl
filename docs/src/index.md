@@ -5,10 +5,11 @@ under construction.
 
 ## Status
 
-The package is at milestone M1 ("Data layer and analytic kernels") of its
+The package is at milestone M2 ("Trees, prior and local moves") of its
 [roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md).
-**It does not fit a model yet.** There are no trees, no sampler and no
-prediction. What exists is:
+**It does not fit a model yet.** There is no sampler and no prediction: a
+single tree can be proposed a grow or a prune move at fixed variances, and
+nothing more. What exists is:
 
 - [`GaussianModelConfig`](@ref): a validated, immutable description of one
   realized Gaussian BART posterior target.
@@ -25,6 +26,15 @@ prediction. What exists is:
   [`noise_variance_conditional`](@ref) and their draws: the closed-form
   kernels of the Gaussian constant-leaf model, listed in the
   [API Reference](api.md).
+- [`Tree`](@ref) and [`TreeState`](@ref): a node-pool tree and the partition
+  of the training rows it induces, with [`legal_rules`](@ref) for the legal
+  split rules of a node.
+- [`TreePrior`](@ref) and [`logprior`](@ref): the prior of one tree given the
+  training design, with forced terminal nodes, and [`draw_tree`](@ref) to
+  simulate from it.
+- [`structure_step!`](@ref): one grow or prune Metropolis-Hastings update of
+  one tree at fixed variances, returning a [`ProposalTrace`](@ref) with every
+  term of the acceptance ratio.
 
 Options that the roadmap plans but the package does not implement (probit
 outcomes, soft routing, change and swap proposals, and others) are rejected

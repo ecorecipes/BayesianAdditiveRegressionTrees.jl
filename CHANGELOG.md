@@ -92,5 +92,39 @@ Every behaviour change adds an entry here. Released sections are not edited.
 - **Dependencies.** `SpecialFunctions` and the standard library `Random` are
   new runtime dependencies; `StableRNGs` and `LinearAlgebra` are new test
   dependencies.
+- **Trees and routing (roadmap M2).** `Tree` stores a binary tree as a pool
+  of nodes in parallel arrays with `Int32` ids and a free list; a rule is a
+  predictor index and a cutpoint index. `grow!` and `prune!` edit it without
+  allocating once capacity is reserved (`sizehint!`). `leaves`,
+  `internal_nodes` and `cherries` iterate node ids, `tree_key` gives a
+  canonical description of shape and rules, and `validate_tree` checks the
+  invariants. `leaf_node` and `leaf_nodes` route training rows or new rows
+  on bin indices; `leaf_node_reference` routes raw values with `x <= c`.
+- **Observation partitions and legal rules.** `TreeState` holds a tree with
+  the training rows of each node as a contiguous range, the sufficient
+  statistics of each leaf (`refresh_leaf_stats!`) and whether each node has
+  a legal rule. `legal_rules` enumerates the legal labelled
+  `(variable, cutpoint)` rules of a node under `min_leaf_n`, `max_depth` and
+  the variable weights, without deduplicating rules that split the rows
+  identically; `legal_rules_reference` is the slow form.
+  `validate_state` compares a state with a full routing of every row.
+- **Tree prior.** `TreePrior` (alpha, beta, maximum depth, minimum leaf
+  size, variable weights), `split_probability`, `node_split_probability`
+  (zero for a node that is forced terminal), `rule_log_prior` (variable by
+  weight among those with a legal rule, then uniform over that variable's
+  legal cutpoints), `logprior` for a whole tree and `draw_tree` to simulate
+  from the prior.
+- **Grow and prune proposals.** `GrowPruneProposal` holds the move weights,
+  renormalized over the moves available in each tree
+  (`move_probabilities`). `propose!`, `propose_grow!` and `propose_prune!`
+  return a `ProposalTrace` with the forward and reverse proposal
+  probabilities, each factor of the prior ratio, the change in integrated
+  log likelihood and the log acceptance ratio as separate fields. A proposal
+  is pending in a `ProposalWorkspace` until `commit!` or `rollback!`; a
+  rejection changes nothing. `structure_step!` performs one
+  Metropolis-Hastings update of one tree at fixed variances. A state with no
+  available move is a self-loop, and a NaN acceptance ratio raises
+  `NumericalStateError`. There is still no sampler: leaf values are not
+  drawn and no ensemble is updated.
 
 Nothing in this version fits a model.

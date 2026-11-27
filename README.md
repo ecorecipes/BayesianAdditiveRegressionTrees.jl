@@ -5,11 +5,13 @@
 An MIT-licensed Julia package for Bayesian additive regression trees (BART),
 under construction.
 
-## Status: milestone M1, nothing fits a model yet
+## Status: milestone M2, nothing fits a model yet
 
-The package is at M1 ("Data layer and analytic kernels") of its
-[roadmap](lab/wiki/plan/roadmap.md). There are **no trees, no sampler and no
-prediction**, so it still cannot fit a model. Do not use it for analysis.
+The package is at M2 ("Trees, prior and local moves") of its
+[roadmap](lab/wiki/plan/roadmap.md). There is **no sampler and no
+prediction**, so it still cannot fit a model. A single tree can be proposed a
+grow or a prune move at fixed variances; nothing draws leaf values, sweeps
+over an ensemble or updates the noise variance. Do not use it for analysis.
 
 What exists and is tested:
 
@@ -26,6 +28,19 @@ What exists and is tested:
   noise-variance conditional with their draws. Each has a slow reference
   form; the tests compare both forms with the supplied analytic fixtures, a
   dense-covariance calculation and a 512-bit calculation.
+- `Tree` and `TreeState`: a binary tree stored as a pool of nodes, and the
+  partition of the training rows it induces with the sufficient statistics
+  of each leaf. `legal_rules` lists the split rules a node may take; every
+  `(variable, cutpoint)` pair is counted as its own rule.
+- `TreePrior`, `logprior` and `draw_tree`: the prior of one tree given the
+  training design. A node with no legal rule, or at the maximum depth, is
+  forced terminal.
+- `structure_step!`: one grow or prune Metropolis-Hastings update of one
+  tree at fixed variances, with `propose!`, `commit!` and `rollback!`
+  underneath. Every proposal returns a `ProposalTrace` holding each term of
+  the acceptance ratio separately. The tests enumerate small tree supports
+  completely and check detailed balance for every pair of trees against an
+  independently written kernel.
 
 - `GaussianModelConfig`: a validated, immutable description of one realized
   Gaussian BART posterior target (likelihood, priors and their numeric

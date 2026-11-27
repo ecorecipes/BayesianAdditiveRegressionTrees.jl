@@ -66,6 +66,11 @@ noise_variance_conditional
 draw_noise_variance
 ```
 
+## Trees, prior and moves
+
+Trees, observation partitions, the tree prior and the grow and prune
+proposals are on their own page: [API Reference: trees and moves](api_trees.md).
+
 ## Internals
 
 Not exported, and not covered by any stability promise.

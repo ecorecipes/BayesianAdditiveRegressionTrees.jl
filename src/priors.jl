@@ -263,3 +263,155 @@ function gaussian_model_config(data::BARTData;
         ntrees = ntrees, k = k_checked, nu = nu, calibration_q = calibration_q,
         kwargs...)
 end
+
+# ─── Tree prior ─────────────────────────────────────────────────────────────
+# Written from lab/reviews/bart-review/AGENTS.md, section "Tree prior, rule
+# measure and legal support". The type and the nominal split probability are
+# here; the quantities that need a tree and data (`p_u`, the rule mass, the
+# full log prior and prior simulation) are in treeprior.jl.
+
+"""
+    TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
+              variable_weights = nothing)
+    TreePrior(config::GaussianModelConfig)
+
+The prior of one tree given the training design: the local legal-rule prior
+with forced terminal nodes.
+
+A node `u` at depth `d` (the root has depth 0) has a set of legal rules: the
+labelled `(variable, cutpoint)` pairs that leave at least `min_leaf_n`
+training observations of `u` in each child, where the variable has positive
+weight and `d < max_depth`. If the set is empty the node is forced terminal
+and contributes a factor of one. Otherwise it splits with probability
+`alpha / (1 + d)^beta` ([`split_probability`](@ref)), and its rule has mass
+
+```math
+\\pi_u(v, c) = \\frac{w_v}{\\sum_{h \\in V_u} w_h} \\, \\frac{1}{K_{uv}},
+```
+
+with `V_u` the variables that have a legal rule at `u` and `K_uv` the number
+of legal cutpoints of `v`: a variable is chosen first, then one of its
+cutpoints. Cutpoints are counted as labelled rules, so two cutpoints (or two
+variables) that split the training rows of `u` identically are still
+different rules. See [`logprior`](@ref) for the product over a whole tree.
+
+# Arguments
+
+- `alpha`, `beta`: `0 < alpha < 1`, `beta >= 0`.
+- `max_depth`: `nothing` for no limit, or an integer `D >= 0`; nodes at depth
+  `D` are forced terminal, and `D = 0` allows the root only.
+- `min_leaf_n`: at least 1. Empty leaves are a different support policy and
+  are not implemented.
+- `variable_weights`: `nothing` for equal weights, or one finite nonnegative
+  weight per predictor. A variable of weight zero has no rule anywhere.
+
+The limits are part of the prior support, not speed settings. The second
+method takes `alpha`, `beta`, `max_depth` and `min_leaf_n` from a
+[`GaussianModelConfig`](@ref), with equal weights.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia> prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n
+(0.8, 2.0, 1, 1)
+
+julia> TreePrior(; alpha = 1.0)
+ERROR: ArgumentError: alpha must satisfy 0 < alpha < 1, got 1.0
+[...]
+```
+"""
+struct TreePrior
+    alpha::Float64
+    beta::Float64
+    max_depth::Union{Nothing,Int}
+    min_leaf_n::Int
+    variable_weights::Union{Nothing,Vector{Float64}}
+
+    function TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
+        variable_weights = nothing)
+        min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
+        # Same rule as `GaussianModelConfig`: the contract disallows empty
+        # training leaves (AGENTS.md, "MVP contract").
+        min_leaf_checked >= 1 ||
+            throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
+        max_depth_checked =
+            max_depth === nothing ? nothing : _check_integer("max_depth", max_depth; min = 0)
+        weights = if variable_weights === nothing
+            nothing
+        else
+            variable_weights isa AbstractVector || throw(ArgumentError(
+                "variable_weights must be nothing or a vector of nonnegative numbers, got " *
+                "$(repr(variable_weights)) of type $(typeof(variable_weights))"))
+            Float64[_check_nonnegative("variable_weights[$j]", w)
+                    for (j, w) in enumerate(variable_weights)]
+        end
+        return new(_check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
+            max_depth_checked, min_leaf_checked, weights)
+    end
+end
+
+TreePrior(config::GaussianModelConfig) = TreePrior(; alpha = config.alpha,
+    beta = config.beta, max_depth = config.max_depth, min_leaf_n = config.min_leaf_n)
+
+function Base.show(io::IO, prior::TreePrior)
+    print(io, "TreePrior(alpha = ", prior.alpha, ", beta = ", prior.beta, ", max_depth = ",
+        prior.max_depth, ", min_leaf_n = ", prior.min_leaf_n, ", variable_weights = ",
+        prior.variable_weights === nothing ? "nothing" : prior.variable_weights, ")")
+    return nothing
+end
+
+@inline function _variable_weight(prior::TreePrior, variable::Integer)
+    weights = prior.variable_weights
+    return weights === nothing ? 1.0 : weights[variable]
+end
+
+# AGENTS.md, "MVP contract": a finite `max_depth = D` means nodes at depth `D`
+# are forced terminal.
+@inline function _depth_permits(prior::TreePrior, depth::Integer)
+    max_depth = prior.max_depth
+    return max_depth === nothing || depth < max_depth
+end
+
+function _check_prior_weights(prior::TreePrior, p::Integer)
+    weights = prior.variable_weights
+    (weights === nothing || length(weights) == p) || throw(ArgumentError(
+        "variable_weights must have one weight per predictor ($p), got " *
+        "$(length(weights)) weights"))
+    return nothing
+end
+
+"""
+    split_probability(prior::TreePrior, depth) -> Float64
+
+Return the nominal probability `alpha / (1 + depth)^beta` that a node at
+`depth` splits, the root having depth 0. This is the probability for a node
+that has a legal rule. A node with no legal rule, or at the maximum depth,
+is forced terminal and splits with probability zero whatever this function
+returns; [`node_split_probability`](@ref) accounts for that.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> prior = TreePrior(; alpha = 0.95, beta = 2.0);
+
+julia> split_probability(prior, 0), split_probability(prior, 1)
+(0.95, 0.2375)
+
+julia> split_probability(prior, -1)
+ERROR: ArgumentError: depth must be a nonnegative integer, got -1
+[...]
+```
+"""
+@inline function split_probability(prior::TreePrior, depth::Integer)
+    depth >= 0 || _throw_depth(depth)
+    return prior.alpha / (1.0 + depth)^prior.beta
+end
+
+@noinline _throw_depth(depth) = throw(ArgumentError(
+    "depth must be a nonnegative integer, got $(repr(depth))"))
