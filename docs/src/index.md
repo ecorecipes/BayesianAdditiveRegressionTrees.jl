@@ -1,0 +1,56 @@
+# BayesianAdditiveRegressionTrees.jl
+
+An MIT-licensed Julia package for Bayesian additive regression trees (BART),
+under construction.
+
+## Status
+
+The package is at milestone M0 ("Foundations") of its
+[roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md).
+**It does not fit a model yet.** There is no sampler, no prediction and no
+data handling. What exists is:
+
+- [`GaussianModelConfig`](@ref): a validated, immutable description of one
+  realized Gaussian BART posterior target.
+- [`TransitionConfig`](@ref): a validated, immutable description of one
+  sampler run (kernel, proposal weights, initial state, schedule, seed).
+- [`model_fingerprint`](@ref) and [`transition_fingerprint`](@ref): SHA-256
+  digests of a canonical serialization of each.
+
+Options that the roadmap plans but the package does not implement (probit
+outcomes, soft routing, change and swap proposals, and others) are rejected
+with an error that states what was received. Nothing is substituted silently.
+
+## Why two fingerprints
+
+A BART fit has two separate identities. The *model* is the posterior target:
+likelihood, priors with their numeric calibration, tree support, cutpoint grid
+and routing rule. The *transition* is how that target is sampled: the kernel,
+the proposal mix, the initial state, the run length and the seed. Two runs
+with the same model fingerprint and different transition fingerprints target
+the same posterior and can be compared statistically. Two runs with different
+model fingerprints are different models, and a difference between them is not
+a sampler defect.
+
+```@example
+using BayesianAdditiveRegressionTrees
+
+model = GaussianModelConfig(; response_offset = 0.0, response_scale = 1.0,
+    sigest_transformed = 0.25, lambda = 0.012,
+    cutpoints_sha256 = "0"^64, features_sha256 = "f"^64)
+short = TransitionConfig(; seed = 1, initial_sigma2 = 0.0625, nsave = 100)
+long = TransitionConfig(; seed = 2, initial_sigma2 = 0.0625, nsave = 5000)
+
+(model_fingerprint(model), transition_fingerprint(short) == transition_fingerprint(long))
+```
+
+## Installation
+
+The package is not registered. From a clone of the repository:
+
+```julia
+using Pkg
+Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
+```
+
+Julia 1.13 or later is required.

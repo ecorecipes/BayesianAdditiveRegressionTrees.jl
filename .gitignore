@@ -1,0 +1,19 @@
+.DS_Store
+docs/build/
+docs/Manifest.toml
+vignettes/Manifest.toml
+Manifest.toml
+*.cov
+*.mem
+# Rendered vignette outputs: GFM (.md) renders and their figure dirs are
+# checked in for browsing on GitHub; html/pdf renders are local-only.
+vignettes/**/*.html
+vignettes/**/*.pdf
+
+# Reference-engine checkouts (lab/code/permissive, lab/code/restricted) are
+# never committed; only the README explaining the split is tracked.
+lab/code/*
+!lab/code/README.md
+
+# Agent worktrees (harness scratch)
+.claude/

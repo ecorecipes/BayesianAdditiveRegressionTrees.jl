@@ -1,0 +1,22 @@
+name = "BayesianAdditiveRegressionTrees"
+uuid = "e29c7508-f4c5-4b16-af77-a4fecfb7735a"
+version = "0.1.0-DEV"
+authors = ["Simon Frost <2164195+sdwfrost@users.noreply.github.com>"]
+
+[deps]
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+
+[compat]
+Aqua = "0.8"
+JSON = "0.21, 1"
+SHA = "0.7, 1"
+Test = "1"
+julia = "1.13"
+
+[extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Aqua", "JSON", "Test"]

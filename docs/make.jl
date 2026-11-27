@@ -1,0 +1,51 @@
+using Documenter
+using BayesianAdditiveRegressionTrees
+
+DocMeta.setdocmeta!(
+    BayesianAdditiveRegressionTrees,
+    :DocTestSetup,
+    :(using BayesianAdditiveRegressionTrees);
+    recursive = true,
+)
+
+# The repository is named explicitly so that the build does not depend on a
+# configured `origin`. Source links also need a commit to point at; in a tree
+# without one (an unpacked tarball, or a repository before its first commit)
+# they are disabled instead of failing the build.
+const _ROOT = dirname(@__DIR__)
+const _HAS_COMMIT = try
+    success(pipeline(`git -C $_ROOT rev-parse --verify HEAD`; stdout = devnull, stderr = devnull))
+catch
+    false
+end
+const _remote_kwargs = if _HAS_COMMIT
+    (; repo = Remotes.GitHub("ecorecipes", "BayesianAdditiveRegressionTrees.jl"))
+else
+    @info "No git commit found: building without remote source links"
+    (; remotes = nothing)
+end
+
+makedocs(;
+    modules = [BayesianAdditiveRegressionTrees],
+    sitename = "BayesianAdditiveRegressionTrees.jl",
+    # No `warnonly`: a failing doctest, a broken cross-reference or a docstring
+    # missing from the manual is a build error. Keep it that way.
+    _remote_kwargs...,
+    format = Documenter.HTML(;
+        edit_link = "main",
+        repolink = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
+        prettyurls = get(ENV, "CI", "false") == "true",
+        canonical = "https://ecorecipes.github.io/BayesianAdditiveRegressionTrees.jl",
+    ),
+    # Pages are added as their features land; the site does not document an
+    # unbuilt feature (lab/wiki/plan/package-style.md).
+    pages = [
+        "Home" => "index.md",
+        "API Reference" => "api.md",
+    ],
+)
+
+deploydocs(;
+    repo = "github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl.git",
+    devbranch = "main",
+)

@@ -1,0 +1,159 @@
+# CLAUDE.md
+
+BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
+Bayesian additive regression trees. It is at milestone M0 of
+`lab/wiki/plan/roadmap.md`: configuration types and fingerprints exist, and
+nothing fits a model. Julia 1.13 is the minimum (`Project.toml`). Read the
+roadmap and the design pages under `lab/wiki/plan/` before changing anything;
+`lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
+contract.
+
+Correctness here means, in this order: **the analytic and exhaustive tests
+pass** (closed-form kernels, complete enumeration of small state spaces,
+detailed balance), and then **parity or statistical equivalence with a named
+reference engine**. Parity shows a port is faithful; only the mathematics
+shows it is right. Where a reference engine disagrees with an analytic test,
+the divergence is recorded, not copied.
+
+Three rules hold everywhere:
+
+- Nothing is exported before it is implemented and tested.
+- Nothing is silent. An unsupported option raises an error stating what was
+  received; no algorithm is substituted on the caller's behalf.
+- No claim without evidence. No speed claim, coverage claim or benchmark
+  number appears in the README, docs or wiki unless a recorded run supports
+  it. A planned adapter is not described as implemented, and a passing
+  fixture test is not described as a benchmark.
+
+## Verifying
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.test()'
+```
+
+**This is the only run that counts as "the suite passes."** It is what CI runs
+(`.github/workflows/CI.yml` → `julia-actions/julia-runtest`), and it differs
+from an ad-hoc invocation:
+
+- `Pkg.test()` uses `--check-bounds=yes`, which inhibits vectorization and
+  changes floating-point reduction order.
+- One process exposes load-order bugs a per-file harness hides.
+- `julia --project=. test/runtests.jl` does not work: test-only dependencies
+  live in `[extras]`, not the main project.
+
+Use a Julia that satisfies the `julia` compat entry. If the default `julia`
+on the machine is older, select the version explicitly, for example
+`julia +1.13 --project=. -e 'using Pkg; Pkg.test()'`.
+
+Read the log for `Some tests did not pass` rather than trusting an exit code;
+wrapping a command as `( cmd; echo $? )` or piping it to `tail` reports the
+wrapper's status, not the run's.
+
+Environment switches for tests that need a live R or Python engine:
+
+| Variable | Effect |
+| :---- | :---- |
+| `BART_SKIP_REFERENCE=true` | Skip tests that need a live reference engine |
+| `BART_REQUIRE_REFERENCE=true` | A missing, empty or skipped reference suite is an error |
+| `BART_REFERENCE_ONLY=true` | Run only the reference suites |
+| `BART_TEST_PROGRESS=true` | Print each test file before it runs |
+
+No reference suite exists yet, so `BART_REQUIRE_REFERENCE=true` currently
+fails by design. A green run with engines absent is a weaker claim than the
+reference job's; say which one you mean.
+
+Deterministic fixtures are compared at `atol = rtol = 1e-11`. That is not a
+sampling tolerance. An assertion is not loosened to make it pass and not
+tightened because it looks loose.
+
+The digests in `test/test_fingerprints.jl` are pinned on purpose. If a change
+moves one, either the change is wrong or the serialization format changed, in
+which case bump the `format` string in `src/fingerprints.jl` and say so in
+`CHANGELOG.md`. Do not just re-pin.
+
+## Docs
+
+```bash
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs docs/make.jl        # output: docs/build/ (gitignored)
+```
+
+Run this after touching any docstring. Doctests run in the build, and a
+failing doctest, a broken cross-reference or a docstring missing from the
+manual is an error. Julia attaches a docstring to the *immediately following*
+expression, so inserting a definition between a docstring and its function
+silently orphans it. `test/test_docstrings.jl` separately requires every
+export to carry a docstring with an example.
+
+The site documents only what exists. Add a page when its feature lands.
+
+## Vignettes and benchmarks
+
+Neither exists yet; `vignettes/README.md` and `benchmark/README.md` say what
+will go there. Do not add placeholder analyses or invented numbers.
+
+## Clean-room roles
+
+The package is MIT. Several reference engines are GPL or have an unconfirmed
+licence. `lab/wiki/plan/licensing-and-clean-room.md` is the policy; the route
+table there says, engine by engine, whether code may be ported or must be
+reimplemented from published material. **Declare your role at the start of a
+session**, and do not hold both roles in one session.
+
+- **Implementer** (the default for any session that edits `src/`). Works from
+  specifications under `lab/wiki/specs/`, papers, manuals and black-box runs
+  of the engines. Does not open `lab/code/restricted/`, and does not download
+  or read the source of a restricted engine (R BART, dbarts, BayesTree,
+  SoftBart, bcf, flexBART, bartBMA, bartMachine, XBART; PyMC-BART is
+  reimplemented from its paper). Writes from the cited derivation, not from
+  recollection of an engine's code. A step that cannot be derived from the
+  cited material is a gap in the specification: stop and request a
+  specification entry rather than filling it from memory.
+- **Specifier.** Reads restricted source and writes a functional
+  specification: mathematics, defaults, documented and edge-case behaviour,
+  observed outputs. No code, no pseudocode mirroring the source's structure,
+  no identifiers or comments taken from the source. Cites the file and
+  version examined without quoting it. Does not edit `src/`. The maintainer
+  reads each specification and records a `verified` entry before an
+  implementer uses it.
+
+Permissively licensed engines (StochTree, bartz, Butcher's BART.jl, BartPy)
+may be ported from `lab/code/permissive/`. A ported file carries a header
+naming the upstream project, commit and licence, gets a provenance record in
+the wiki, and its notice is added to `THIRD_PARTY_NOTICES.md` in the same
+change.
+
+Dependencies follow the same rule: a runtime dependency must be permissively
+licensed including the binaries it loads. `Rmath` (loads GPL `libRmath`) and
+`RCall` are never runtime dependencies; they may appear only in test and
+vignette environments.
+
+## Files that are inputs
+
+Do not modify anything under `lab/reviews/`. The review, the benchmark
+specification, the output schema and `gaussian-kernel-fixtures.json` are
+retained as delivered; the test suite checks the fixture file's SHA-256. New
+fixtures are added as new versioned files elsewhere.
+
+## Wiki upkeep
+
+`lab/wiki/` is the project's working memory (`lab/wiki/conventions.md`). Every
+session that changes code or evidence ends with three actions:
+
+1. Update the milestone page under `lab/wiki/milestones/` with what was
+   implemented, which tests were run and their output, what is unresolved and
+   the next work item.
+2. Add or update the pages the work touched, including a provenance record
+   for every new algorithm.
+3. Add a dated line to `lab/wiki/log.md`.
+
+## Randomness
+
+> Randomness that is an implementation detail of a reported quantity is seeded
+> by default; randomness the caller explicitly asked for is not.
+
+Sampling functions will be unseeded unless given `rng` or `seed`, and a seed
+alone must reproduce a multi-chain threaded run. Verify threaded
+reproducibility with `JULIA_NUM_THREADS=2`; a single-threaded run cannot see
+the difference. A `TransitionConfig` always declares its seed, because it is
+the record of one particular run.
