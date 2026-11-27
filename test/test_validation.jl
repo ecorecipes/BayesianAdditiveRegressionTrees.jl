@@ -112,9 +112,24 @@
     # Every option value listed as planned or supported behaves as listed, so
     # the tables cannot drift from the constructors.
     @testset "option tables are enforced" begin
+        # Since M1 two options record how the data were prepared and have
+        # more than one implemented value; every other option has one.
+        multi_valued = (
+            response_transform = (:training_range_half_unit, :constant_response_unit_scale,
+                :supplied_affine),
+            cutpoints = (:training_midpoints, :supplied_grid),
+        )
         for (name, (supported, planned)) in pairs(BART._MODEL_OPTIONS)
-            @test length(supported) == 1
-            @test getfield(reference_model(; name => only(supported)), name) === only(supported)
+            if haskey(multi_valued, name)
+                @test supported == getfield(multi_valued, name)
+            else
+                @test length(supported) == 1
+            end
+            # The first supported value is the default.
+            @test getfield(reference_model(), name) === first(supported)
+            for value in supported
+                @test getfield(reference_model(; name => value), name) === value
+            end
             for value in planned
                 @test_throws NotImplementedError reference_model(; name => value)
             end

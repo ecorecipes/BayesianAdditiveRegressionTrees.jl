@@ -1,5 +1,6 @@
 using Test
 include("reference_mode.jl")
+include("parity_support.jl")
 const REFERENCE_MODE = ReferenceMode.mode()
 
 using BayesianAdditiveRegressionTrees
@@ -58,7 +59,14 @@ reference_transition(; kwargs...) =
     _inc("test_docstrings.jl")
     _inc("test_validation.jl")
     _inc("test_fingerprints.jl")
+    # M1: data layer, prior calibration, Gaussian leaf kernels (layers T1,
+    # T3 and T8 of lab/wiki/plan/testing-and-validation.md).
+    _inc("test_data.jl")
+    _inc("test_priors.jl")
+    _inc("test_leafmodels.jl")
+    _inc("test_conditional_draws.jl")
     _inc("test_benchmark_kit.jl")
+    _inc("test_parity_support.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

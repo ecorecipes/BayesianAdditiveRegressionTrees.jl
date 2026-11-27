@@ -1,0 +1,579 @@
+# Gaussian constant-leaf model: sufficient statistics, the integrated
+# likelihood of one leaf, the conditional of the leaf value and the
+# conditional of the noise variance.
+#
+# Written from lab/reviews/bart-review/AGENTS.md, section "Integrated leaf
+# likelihood and conditional draws". `v` is the noise variance and `tau2` the
+# leaf prior variance, both on the transformed response scale; both are
+# variances, never standard deviations.
+
+"""
+    NumericalStateError(message)
+
+Thrown when a computation reaches a state that is numerically invalid for
+valid-looking inputs: a centered sum of squares that is substantially
+negative, or a variance draw that is not a positive finite number. It is not
+exported; refer to it as
+`BayesianAdditiveRegressionTrees.NumericalStateError`.
+
+Such a state is reported, never repaired by clamping, because a sampler that
+continues from it no longer targets the stated posterior.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> stats = LeafSufficientStats(4, 4.0, 3.0);  # impossible: Q < S^2 / n
+
+julia> leaf_log_marginal(stats, 1.0, 0.25)
+ERROR: NumericalStateError: centered sum of squares is substantially negative: m2 = -1.0 with n = 4, sum = 4.0, sum of squares = 3.0
+[...]
+```
+"""
+struct NumericalStateError <: Exception
+    message::String
+end
+
+function Base.showerror(io::IO, err::NumericalStateError)
+    print(io, "NumericalStateError: ", err.message)
+    return nothing
+end
+
+# ─── Sufficient statistics ──────────────────────────────────────────────────
+
+"""
+    LeafSufficientStats{T}
+
+Sufficient statistics of the residuals `r` in one leaf, in two equivalent
+forms: the count `n`, sum `sum` and sum of squares `sumsq`, and the mean
+`mean` with the centered sum of squares `m2 = Σ (r - mean)^2`. The centered
+form is what [`leaf_log_marginal`](@ref) uses, because `sumsq - sum^2 / n`
+cancels catastrophically for residuals that are nearly constant.
+
+Build it with [`leaf_sufficient_stats`](@ref), which accumulates both forms
+stably from the residuals. The constructor `LeafSufficientStats(n, sum,
+sumsq)` builds it from the sums alone and derives `mean = sum / n` and
+`m2 = sumsq - sum^2 / n`, which is exact only up to that cancellation; it is
+meant for fixtures and tests. An empty leaf has every field zero.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> stats = LeafSufficientStats(4, 0.0, 2.5);
+
+julia> stats.n, stats.mean, stats.m2
+(4, 0.0, 2.5)
+
+julia> LeafSufficientStats(0, 1.0, 1.0)
+ERROR: ArgumentError: an empty leaf must have sum = 0 and sum of squares = 0, got 1.0 and 1.0
+[...]
+```
+"""
+struct LeafSufficientStats{T<:AbstractFloat}
+    n::Int
+    sum::T
+    sumsq::T
+    mean::T
+    m2::T
+
+    # Unchecked: for `leaf_sufficient_stats`, which constructs consistent
+    # values.
+    global function _leaf_stats_unchecked(
+        n::Int, sum::T, sumsq::T, mean::T, m2::T) where {T<:AbstractFloat}
+        return new{T}(n, sum, sumsq, mean, m2)
+    end
+end
+
+function LeafSufficientStats{T}(n::Integer, sum::Real, sumsq::Real) where {T<:AbstractFloat}
+    n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
+    s, q = T(sum), T(sumsq)
+    (isfinite(s) && isfinite(q)) || throw(ArgumentError(
+        "sum and sum of squares must be finite, got $(repr(sum)) and $(repr(sumsq))"))
+    q >= 0 || throw(ArgumentError("sum of squares must be nonnegative, got $(repr(sumsq))"))
+    if n == 0
+        (s == 0 && q == 0) || throw(ArgumentError(
+            "an empty leaf must have sum = 0 and sum of squares = 0, got " *
+            "$(repr(sum)) and $(repr(sumsq))"))
+        return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
+    end
+    mean = s / n
+    # Not clamped: a negative value here is either rounding, which
+    # `leaf_log_marginal` tolerates, or an invalid state, which it reports.
+    return _leaf_stats_unchecked(Int(n), s, q, mean, q - s * mean)
+end
+
+LeafSufficientStats(n::Integer, sum::Real, sumsq::Real) =
+    LeafSufficientStats{float(promote_type(typeof(sum), typeof(sumsq)))}(n, sum, sumsq)
+
+# One step of Neumaier's compensated summation (Neumaier 1974, an improvement
+# of Kahan's algorithm that also handles a term larger than the running sum).
+# The running sum is `s`, the accumulated rounding error is `c`, and the
+# result is `s + c` at the end.
+@inline function _compensated_add(s::T, c::T, x::T) where {T<:AbstractFloat}
+    t = s + x
+    c += ifelse(abs(s) >= abs(x), (s - t) + x, (x - t) + s)
+    return t, c
+end
+
+"""
+    leaf_sufficient_stats(r::AbstractVector{T}) -> LeafSufficientStats{T}
+    leaf_sufficient_stats(r::AbstractVector{T}, indices) -> LeafSufficientStats{T}
+
+Accumulate the sufficient statistics of the residuals of one leaf: all of `r`,
+or the elements `r[i]` for `i` in `indices` (a vector or range of integer
+indices into `r`, such as the observation indices of a tree node). The
+residuals are read in place; nothing is copied and nothing is allocated.
+
+Sums are compensated (Neumaier), so the result does not degrade with the
+number of observations. The mean and the centered sum of squares come from a
+second pass over deviations from the first-pass mean, which keeps them
+accurate when the residuals are large and nearly constant. The loops are
+sequential, so the result does not depend on vectorization or on the number
+of threads. The residuals are assumed finite.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> r = [1.0, 2.0, -0.5, 10.0];
+
+julia> stats = leaf_sufficient_stats(r, 1:3);
+
+julia> stats.n, stats.sum, stats.sumsq
+(3, 2.5, 5.25)
+
+julia> leaf_sufficient_stats(Float64[]).n
+0
+```
+"""
+leaf_sufficient_stats(r::AbstractVector{T}) where {T<:AbstractFloat} =
+    _leaf_sufficient_stats(r, eachindex(r))
+
+leaf_sufficient_stats(r::AbstractVector{T},
+    indices::AbstractVector{<:Integer}) where {T<:AbstractFloat} =
+    _leaf_sufficient_stats(r, indices)
+
+@inline function _leaf_sufficient_stats(r::AbstractVector{T}, indices) where {T<:AbstractFloat}
+    n = length(indices)
+    n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
+    s = zero(T)
+    s_err = zero(T)
+    q = zero(T)
+    q_err = zero(T)
+    for i in indices
+        x = r[i]
+        s, s_err = _compensated_add(s, s_err, x)
+        q, q_err = _compensated_add(q, q_err, x * x)
+    end
+    total = s + s_err
+    total_sq = q + q_err
+    mean = total / n
+    # Second pass on deviations from the first-pass mean. `d1 = Σ d` is zero
+    # in exact arithmetic and of rounding size otherwise; it corrects both the
+    # mean and the centered sum of squares (Σ (d - d1/n)^2 = Σ d^2 - d1^2/n).
+    d1 = zero(T)
+    d1_err = zero(T)
+    d2 = zero(T)
+    d2_err = zero(T)
+    for i in indices
+        d = r[i] - mean
+        d1, d1_err = _compensated_add(d1, d1_err, d)
+        d2, d2_err = _compensated_add(d2, d2_err, d * d)
+    end
+    dev = d1 + d1_err
+    dev_sq = d2 + d2_err
+    # By the Cauchy-Schwarz inequality Σ d^2 >= (Σ d)^2 / n for the computed
+    # deviations, so a negative difference can only be rounding of size
+    # eps * Σ d^2 (it occurs for exactly constant residuals). That is not the
+    # substantially negative state AGENTS.md says must not be clamped.
+    m2 = max(dev_sq - dev * (dev / n), zero(T))
+    return _leaf_stats_unchecked(n, total, total_sq, mean + dev / n, m2)
+end
+
+# ─── Integrated likelihood ──────────────────────────────────────────────────
+
+@noinline _throw_variances(v, tau2) = throw(ArgumentError(
+    "the noise variance and the leaf variance must be positive and finite, got " *
+    "v = $(repr(v)) and tau2 = $(repr(tau2))"))
+
+@inline function _check_variances(v::T, tau2::T) where {T<:AbstractFloat}
+    # A NaN fails both comparisons and is rejected.
+    ((v > 0) & (tau2 > 0) & (v < T(Inf)) & (tau2 < T(Inf))) || _throw_variances(v, tau2)
+    return nothing
+end
+
+@noinline _throw_negative_bracket(name, value, n, sum, sumsq) = throw(NumericalStateError(
+    "$name is substantially negative: $value with n = $n, sum = $sum, " *
+    "sum of squares = $sumsq"))
+
+# A sum of squares that is negative by more than this is an invalid numerical
+# state. Rounding in a difference of two quantities of size `sumsq` is of
+# order `n * eps * sumsq` even for naively accumulated sums, far below
+# `sqrt(eps) * sumsq`; anything larger cannot be explained by rounding.
+@inline _negative_tolerance(sumsq::T) where {T<:AbstractFloat} = sqrt(eps(T)) * sumsq
+
+# log(2π), to full Float64 precision.
+const _LOG_TWO_PI = 1.8378770664093454835606594728112
+
+"""
+    leaf_log_marginal(stats::LeafSufficientStats, v, tau2)
+
+Return the log marginal likelihood of the residuals of one leaf, with the
+leaf value integrated out under its prior `μ ~ N(0, tau2)` and noise variance
+`v`, including every constant:
+
+```math
+\\ell = -\\frac n2 \\log(2\\pi v) - \\frac12 \\log\\!\\left(1 + \\frac{n\\tau^2}{v}\\right)
+       - \\frac{1}{2v}\\left[M_2 + n\\bar r^2 \\frac{v}{v + n\\tau^2}\\right].
+```
+
+This is the optimized form: it reads the mean `r̄` and the centered sum of
+squares `M₂` of `stats`, uses `log1p`, and does not allocate. The bracket is
+algebraically `Q - τ²S² / (v + nτ²)`, written as a sum of two nonnegative
+terms so that nearly constant residuals do not cancel. An empty leaf
+contributes exactly zero. `v` and `tau2` must be positive and finite.
+
+A centered sum of squares that is negative by more than rounding, which only
+statistics built from inconsistent sums can produce, raises the internal
+`NumericalStateError`; it is not clamped.
+
+[`leaf_log_marginal_reference`](@ref) is an independent slow form of the same
+quantity.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> stats = leaf_sufficient_stats([-1.0, -0.5, 0.5, 1.0]);
+
+julia> leaf_log_marginal(stats, 0.5, 0.0625) ≈ -4.992192325752883
+true
+
+julia> leaf_log_marginal(leaf_sufficient_stats(Float64[]), 0.5, 0.0625)
+0.0
+```
+"""
+@inline function leaf_log_marginal(
+    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+    _check_variances(v, tau2)
+    n = stats.n
+    n == 0 && return zero(T)
+    m2 = stats.m2
+    if m2 < 0
+        m2 < -_negative_tolerance(stats.sumsq) && _throw_negative_bracket(
+            "centered sum of squares", "m2 = $m2", n, stats.sum, stats.sumsq)
+        m2 = zero(T)
+    end
+    count = T(n)
+    ratio = count * tau2 / v
+    # v / (v + n tau2), the factor by which the leaf prior shrinks the
+    # between-mean term.
+    shrink = inv(one(T) + ratio)
+    bracket = m2 + count * stats.mean * stats.mean * shrink
+    return -(count * (T(_LOG_TWO_PI) + log(v)) + log1p(ratio) + bracket / v) / 2
+end
+
+@inline leaf_log_marginal(stats::LeafSufficientStats{T}, v::Real, tau2::Real) where {T} =
+    leaf_log_marginal(stats, T(v), T(tau2))
+
+# The formula exactly as printed in AGENTS.md, from `n`, `S` and `Q`. Kept for
+# the fixtures, which state those three numbers, and to show in the tests what
+# the centered form avoids: the bracket `Q - tau2 S^2 / (v + n tau2)` is a
+# difference of nearly equal numbers when the residuals are nearly constant.
+function _leaf_log_marginal_sums(n::Integer, sum::T, sumsq::T, v::T, tau2::T) where {T<:AbstractFloat}
+    _check_variances(v, tau2)
+    n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
+    n == 0 && return zero(T)
+    count = T(n)
+    bracket = sumsq - tau2 * sum * sum / (v + count * tau2)
+    if bracket < 0
+        bracket < -_negative_tolerance(sumsq) && _throw_negative_bracket(
+            "likelihood bracket", "Q - tau2 S^2 / (v + n tau2) = $bracket", n, sum, sumsq)
+        bracket = zero(T)
+    end
+    return -(count * log(2 * T(pi) * v) + log1p(count * tau2 / v) + bracket / v) / 2
+end
+
+"""
+    leaf_log_marginal_reference(r::AbstractVector, v, tau2)
+
+Return the same log marginal likelihood as [`leaf_log_marginal`](@ref),
+computed from the residuals `r` by a slow, independent route: the chain rule
+`p(r) = Π p(r_i | r_1, …, r_{i-1})`. Each factor is a normal density whose
+mean and variance are the current conditional mean and variance of the leaf
+value plus the noise variance, and the conditional is updated one observation
+at a time. No sufficient statistic and no closed-form bracket is used, so it
+shares no intermediate quantity with the optimized form.
+
+It is the reference the optimized form is tested against and is not meant for
+use inside a sampler.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> r = [1.0, 2.0, -0.5];
+
+julia> leaf_log_marginal_reference(r, 0.7, 0.2) ≈ leaf_log_marginal(leaf_sufficient_stats(r), 0.7, 0.2)
+true
+```
+"""
+function leaf_log_marginal_reference(r::AbstractVector{<:Real}, v::Real, tau2::Real)
+    T = float(promote_type(eltype(r), typeof(v), typeof(tau2)))
+    noise = T(v)
+    _check_variances(noise, T(tau2))
+    # Conditional mean of the leaf value given r[1:i-1], kept as a compensated
+    # sum `mu_mean + mu_err`: for residuals that are large and nearly constant
+    # the deviation `x - mean` is small, and a mean carried to working
+    # precision only would lose it.
+    mu_mean = zero(T)
+    mu_err = zero(T)
+    mu_var = T(tau2)     # conditional variance of the leaf value
+    loglik = zero(T)
+    loglik_err = zero(T)
+    for x in r
+        predictive_var = noise + mu_var
+        deviation = (T(x) - mu_mean) - mu_err
+        term = -(log(2 * T(pi) * predictive_var) + deviation * deviation / predictive_var) / 2
+        loglik, loglik_err = _compensated_add(loglik, loglik_err, term)
+        # The updated mean is `mean + gain * deviation`, which is also
+        # `x - (1 - gain) * deviation`. Whichever form adds the smaller
+        # correction is used, so that the rounding error of the product is
+        # small relative to the next deviation.
+        keep = noise / predictive_var    # 1 - gain
+        if keep < T(0.5)
+            mu_mean, mu_err = _compensated_add(T(x), zero(T), -keep * deviation)
+        else
+            gain = mu_var / predictive_var
+            mu_mean, mu_err = _compensated_add(mu_mean, mu_err, gain * deviation)
+        end
+        mu_var *= keep
+    end
+    return loglik + loglik_err
+end
+
+# ─── Leaf conditional ───────────────────────────────────────────────────────
+
+"""
+    leaf_conditional(stats::LeafSufficientStats, v, tau2) -> (; mean, variance)
+
+Return the mean and variance of the conditional distribution of a leaf value
+given the residuals in the leaf, the noise variance `v` and the leaf prior
+variance `tau2`:
+
+```math
+V_\\mu = \\frac{v\\tau^2}{v + n\\tau^2}, \\qquad m_\\mu = \\frac{\\tau^2 S}{v + n\\tau^2}.
+```
+
+The conditional is normal. For an empty leaf it is the prior, with mean zero
+and variance `tau2`. `tau2` is the variance of one leaf; no further factor of
+the number of trees enters.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> conditional = leaf_conditional(leaf_sufficient_stats([0.75]), 1.0, 0.25);
+
+julia> conditional.mean ≈ 0.15 && conditional.variance ≈ 0.2
+true
+
+julia> leaf_conditional(leaf_sufficient_stats(Float64[]), 1.0, 0.25)
+(mean = 0.0, variance = 0.25)
+```
+"""
+@inline function leaf_conditional(
+    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+    _check_variances(v, tau2)
+    ratio = T(stats.n) * tau2 / v
+    shrink = inv(one(T) + ratio)   # v / (v + n tau2)
+    # tau2 S / (v + n tau2) = mean * (n tau2 / v) * shrink, which stays
+    # accurate when the ratio is tiny (a weak leaf prior).
+    return (mean = stats.mean * ratio * shrink, variance = tau2 * shrink)
+end
+
+@inline leaf_conditional(stats::LeafSufficientStats{T}, v::Real, tau2::Real) where {T} =
+    leaf_conditional(stats, T(v), T(tau2))
+
+"""
+    leaf_conditional_reference(r::AbstractVector, v, tau2) -> (; mean, variance)
+
+Return the same conditional mean and variance as [`leaf_conditional`](@ref),
+computed from the residuals `r` in the precision form
+`V = (n / v + 1 / tau2)^(-1)`, `m = V * sum(r) / v`. It is the slow reference
+for the optimized form.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> conditional = leaf_conditional_reference([0.75], 1.0, 0.25);
+
+julia> conditional.mean ≈ 0.15 && conditional.variance ≈ 0.2
+true
+```
+"""
+function leaf_conditional_reference(r::AbstractVector{<:Real}, v::Real, tau2::Real)
+    T = float(promote_type(eltype(r), typeof(v), typeof(tau2)))
+    noise, leaf_var = T(v), T(tau2)
+    _check_variances(noise, leaf_var)
+    variance = inv(length(r) / noise + inv(leaf_var))
+    total = zero(T)
+    for x in r
+        total += T(x)
+    end
+    # `total / noise` first: the product `variance * total` can overflow or
+    # underflow at extreme scales where the result is representable.
+    return (mean = variance * (total / noise), variance = variance)
+end
+
+"""
+    draw_leaf_mean(rng, stats::LeafSufficientStats, v, tau2)
+
+Draw a leaf value from its conditional distribution
+`N(m_μ, V_μ)` ([`leaf_conditional`](@ref)) as `m_μ + sqrt(V_μ) * z` with one
+standard normal variate `z` from `rng`. For an empty leaf this is a draw from
+the prior `N(0, tau2)`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> stats = leaf_sufficient_stats([0.2, 0.3, 0.1]);
+
+julia> draw = draw_leaf_mean(Xoshiro(1), stats, 0.01, 0.25);
+
+julia> draw isa Float64 && isfinite(draw)
+true
+```
+"""
+@inline function draw_leaf_mean(rng::AbstractRNG,
+    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+    conditional = leaf_conditional(stats, v, tau2)
+    return conditional.mean + sqrt(conditional.variance) * randn(rng, T)
+end
+
+@inline draw_leaf_mean(rng::AbstractRNG,
+    stats::LeafSufficientStats{T}, v::Real, tau2::Real) where {T} =
+    draw_leaf_mean(rng, stats, T(v), T(tau2))
+
+# ─── Noise variance conditional ─────────────────────────────────────────────
+
+"""
+    noise_variance_conditional(nu, lambda, n, rss) -> (; shape, scale)
+
+Return the parameters of the conditional distribution of the noise variance
+given the sampled ensemble: with prior `v ~ InverseGamma(ν/2, νλ/2)` and
+residual sum of squares `rss = Σ (y* - f)^2` over `n` observations,
+
+```math
+v \\mid \\cdot \\sim \\mathrm{InverseGamma}\\!\\left(\\frac{\\nu + n}{2}, \\frac{\\nu\\lambda + \\mathrm{rss}}{2}\\right),
+```
+
+with density proportional to `v^(-shape - 1) * exp(-scale / v)`. `scale` is
+the inverse-gamma scale, which is the *rate* of the gamma distribution of the
+precision `1 / v`. `nu` and `lambda` must be positive, `n` a nonnegative
+integer and `rss` nonnegative and finite.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> noise_variance_conditional(3.0, 0.5, 4, 2.5)
+(shape = 3.5, scale = 2.0)
+```
+"""
+function noise_variance_conditional(nu::Real, lambda::Real, n::Integer, rss::Real)
+    T = float(promote_type(typeof(nu), typeof(lambda), typeof(rss)))
+    nu_t, lambda_t, rss_t = T(nu), T(lambda), T(rss)
+    (nu_t > 0 && isfinite(nu_t)) ||
+        throw(ArgumentError("nu must be positive and finite, got $(repr(nu))"))
+    (lambda_t > 0 && isfinite(lambda_t)) ||
+        throw(ArgumentError("lambda must be positive and finite, got $(repr(lambda))"))
+    n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
+    (rss_t >= 0 && isfinite(rss_t)) ||
+        throw(ArgumentError("rss must be nonnegative and finite, got $(repr(rss))"))
+    shape = (nu_t + T(n)) / 2
+    scale = (nu_t * lambda_t + rss_t) / 2
+    (isfinite(shape) && isfinite(scale) && scale > 0) || throw(ArgumentError(
+        "nu, lambda, n and rss must give a finite shape and a positive finite scale, got " *
+        "nu = $(repr(nu)), lambda = $(repr(lambda)), n = $(repr(n)), rss = $(repr(rss))"))
+    return (shape = shape, scale = scale)
+end
+
+# A Gamma(shape, 1) variate by the method of Marsaglia and Tsang, "A simple
+# method for generating gamma variables", ACM Transactions on Mathematical
+# Software 26(3), 2000, 363-372, written from the paper.
+#
+# For shape a >= 1: with d = a - 1/3 and c = 1 / sqrt(9 d), draw a standard
+# normal x and set w = (1 + c x)^3; reject w <= 0; accept d w when a uniform u
+# satisfies the cheap squeeze u < 1 - 0.0331 x^4, or else the exact test
+# log(u) < x^2 / 2 + d (1 - w + log(w)).
+#
+# For a < 1 the paper's closing remark applies: if g ~ Gamma(a + 1, 1) and
+# u ~ Uniform(0, 1) then g u^(1/a) ~ Gamma(a, 1). `u^(1/a)` is computed as
+# exp(-e / a) with e a standard exponential variate, which has the same
+# distribution and cannot be exactly zero from a zero uniform.
+function _rand_gamma(rng::AbstractRNG, shape::T) where {T<:AbstractFloat}
+    if shape < 1
+        boost = exp(-randexp(rng, T) / shape)
+        return _rand_gamma(rng, shape + one(T)) * boost
+    end
+    d = shape - one(T) / 3
+    c = inv(sqrt(9 * d))
+    while true
+        x = randn(rng, T)
+        w = one(T) + c * x
+        w > 0 || continue
+        w = w * w * w
+        u = rand(rng, T)
+        x2 = x * x
+        u < one(T) - T(0.0331) * x2 * x2 && return d * w
+        log(u) < x2 / 2 + d * (one(T) - w + log(w)) && return d * w
+    end
+end
+
+"""
+    draw_noise_variance(rng, nu, lambda, n, rss)
+
+Draw the noise variance from its conditional distribution
+([`noise_variance_conditional`](@ref)). The draw is the reciprocal of a gamma
+variate: the precision `1 / v` is `Gamma(shape, rate = scale)`, so
+`v = scale / g` with `g ~ Gamma(shape, 1)`. The variance, not the standard
+deviation, is what is drawn.
+
+The gamma variate is generated by the method of Marsaglia and Tsang (2000)
+from normal, uniform and exponential variates of `rng`. A draw that is not a
+positive finite number, which a very small shape can produce by underflow,
+raises the internal `NumericalStateError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> draw = draw_noise_variance(Xoshiro(1), 3.0, 0.5, 4, 2.5);
+
+julia> draw > 0 && isfinite(draw)
+true
+```
+"""
+function draw_noise_variance(rng::AbstractRNG, nu::Real, lambda::Real, n::Integer, rss::Real)
+    conditional = noise_variance_conditional(nu, lambda, n, rss)
+    precision_unit = _rand_gamma(rng, conditional.shape)
+    draw = conditional.scale / precision_unit
+    (isfinite(draw) && draw > 0) || throw(NumericalStateError(
+        "noise variance draw is not a positive finite number: $draw from shape = " *
+        "$(conditional.shape), scale = $(conditional.scale), gamma variate = $precision_unit"))
+    return draw
+end

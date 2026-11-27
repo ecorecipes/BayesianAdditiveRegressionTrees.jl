@@ -5,10 +5,10 @@ under construction.
 
 ## Status
 
-The package is at milestone M0 ("Foundations") of its
+The package is at milestone M1 ("Data layer and analytic kernels") of its
 [roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md).
-**It does not fit a model yet.** There is no sampler, no prediction and no
-data handling. What exists is:
+**It does not fit a model yet.** There are no trees, no sampler and no
+prediction. What exists is:
 
 - [`GaussianModelConfig`](@ref): a validated, immutable description of one
   realized Gaussian BART posterior target.
@@ -16,6 +16,15 @@ data handling. What exists is:
   sampler run (kernel, proposal weights, initial state, schedule, seed).
 - [`model_fingerprint`](@ref) and [`transition_fingerprint`](@ref): SHA-256
   digests of a canonical serialization of each.
+- [`BARTData`](@ref): validated training data with the response transform,
+  frozen cutpoint grids and predictors stored as bin indices.
+- [`calibrate_lambda`](@ref), [`leaf_scale`](@ref) and
+  [`gaussian_model_config`](@ref): prior calibration, and a configuration
+  realized from the data.
+- [`leaf_log_marginal`](@ref), [`leaf_conditional`](@ref),
+  [`noise_variance_conditional`](@ref) and their draws: the closed-form
+  kernels of the Gaussian constant-leaf model, listed in the
+  [API Reference](api.md).
 
 Options that the roadmap plans but the package does not implement (probit
 outcomes, soft routing, change and swap proposals, and others) are rejected

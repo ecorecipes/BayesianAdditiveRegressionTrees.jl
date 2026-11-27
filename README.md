@@ -5,13 +5,27 @@
 An MIT-licensed Julia package for Bayesian additive regression trees (BART),
 under construction.
 
-## Status: milestone M0, nothing fits a model yet
+## Status: milestone M1, nothing fits a model yet
 
-The package is at M0 ("Foundations") of its
-[roadmap](lab/wiki/plan/roadmap.md). There is **no sampler, no prediction and
-no data handling**. Do not use it for analysis.
+The package is at M1 ("Data layer and analytic kernels") of its
+[roadmap](lab/wiki/plan/roadmap.md). There are **no trees, no sampler and no
+prediction**, so it still cannot fit a model. Do not use it for analysis.
 
 What exists and is tested:
+
+- `BARTData`: validated training data. It holds the transformed response,
+  the frozen cutpoint grid of each predictor (midpoints of adjacent distinct
+  training values, or grids you supply) and the predictors as bin indices, on
+  which `x <= c` is decided by an integer comparison. Missing values,
+  non-real element types and nonfinite values are errors.
+- Prior calibration: `leaf_scale`, `calibrate_lambda`, `check_calibration`,
+  and `gaussian_model_config`, which builds a fully realized
+  `GaussianModelConfig` from a `BARTData` and a supplied noise scale.
+- The closed-form kernels of the Gaussian constant-leaf model: sufficient
+  statistics, the integrated leaf likelihood, the leaf conditional and the
+  noise-variance conditional with their draws. Each has a slow reference
+  form; the tests compare both forms with the supplied analytic fixtures, a
+  dense-covariance calculation and a 512-bit calculation.
 
 - `GaussianModelConfig`: a validated, immutable description of one realized
   Gaussian BART posterior target (likelihood, priors and their numeric
@@ -61,13 +75,13 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 
 ## Scope and limitations
 
-Not implemented, in roadmap order: training-data validation and cutpoint
-grids, prior calibration, the analytic Gaussian kernels (M1); trees, the tree
-prior and grow/prune proposals (M2); the sampler, `fit` and `predict` (M3);
-the parity harness and reference-engine adapters (M4); and everything after.
-The `lambda` supplied to `GaussianModelConfig` is stored as given and is not
-checked against `sigest_transformed`, `nu` and `calibration_q`, because prior
-calibration is M1 work.
+Not implemented, in roadmap order: trees, the tree prior and grow/prune
+proposals (M2); the sampler, `fit` and `predict` (M3); the parity harness and
+reference-engine adapters (M4); and everything after. The noise scale used
+for calibration must be supplied; no estimate is derived from the data. The
+`GaussianModelConfig` constructor stores `lambda` as given;
+`check_calibration` verifies it against `sigest_transformed`, `nu` and
+`calibration_q`.
 
 ## Repository layout
 

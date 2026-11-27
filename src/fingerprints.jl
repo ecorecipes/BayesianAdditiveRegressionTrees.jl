@@ -19,8 +19,11 @@
 const _MODEL_OPTIONS = (
     likelihood = ((:gaussian_identity,), (:probit_bernoulli, :logit_bernoulli)),
     routing = ((:hard_le_left_gt_right,), (:soft,)),
-    response_transform = ((:training_range_half_unit,), ()),
-    cutpoints = ((:training_midpoints,), (:supplied_grid, :equally_spaced)),
+    # The three kinds a `ResponseTransform` records and the two cutpoint
+    # sources a `BARTData` records (data.jl).
+    response_transform = ((:training_range_half_unit, :constant_response_unit_scale,
+            :supplied_affine), ()),
+    cutpoints = ((:training_midpoints, :supplied_grid), (:equally_spaced,)),
     variable_mass = ((:uniform_eligible_variables,),
         (:fixed_eligible_weights, :explicit_profile)),
     cutpoint_mass = ((:uniform_eligible_cuts,), (:explicit_profile,)),
@@ -69,7 +72,7 @@ the record that [`model_fingerprint`](@ref) hashes.
 The six keywords in the signature have no default because they depend on the
 training data. The rest default to the package's finite-grid contract, which
 is a target of its own and not a claim of equivalence with any other engine's
-defaults. Every option accepts only the value listed; a value planned for a
+defaults. Every option accepts only the values listed; a value planned for a
 later milestone raises `NotImplementedError` and any other value raises
 `ArgumentError`.
 
@@ -82,9 +85,10 @@ Realized from the training data (required):
 - `sigest_transformed`: positive noise standard deviation used for
   calibration, on the transformed response scale.
 - `lambda`: positive scale parameter of the noise prior on the transformed
-  scale. It is stored as supplied. Computing it from `sigest_transformed`,
-  `nu` and `calibration_q` needs a chi-squared quantile and is not part of
-  this type, so the three values are not cross-checked here.
+  scale. It is stored as supplied; the constructor does not cross-check it
+  against `sigest_transformed`, `nu` and `calibration_q`.
+  [`check_calibration`](@ref) does, and [`gaussian_model_config`](@ref)
+  builds a configuration in which the four agree.
 - `cutpoints_sha256`: SHA-256 (64 lowercase hex characters) of the frozen
   cutpoint artifact.
 - `features_sha256`: SHA-256 of the ordered feature names.
@@ -104,14 +108,21 @@ Hyperparameters:
 - `max_depth = nothing`: `nothing` for no limit, or an integer `D >= 0` at
   which nodes are forced terminal. The root has depth 0.
 
+Options recording how the data were prepared:
+
+- `response_transform = :training_range_half_unit`: the training range of the
+  response mapped to `[-0.5, 0.5]`. Also `:constant_response_unit_scale` (the
+  fallback for a constant response) and `:supplied_affine` (a transform
+  chosen by the caller); see [`ResponseTransform`](@ref).
+- `cutpoints = :training_midpoints`: midpoints of adjacent sorted distinct
+  training values. Also `:supplied_grid` for grids chosen by the caller; see
+  [`BARTData`](@ref).
+
 Options with one supported value:
 
 - `model_id = "julia_mvp_local_legal_finite_grid"`: a nonempty label.
 - `likelihood = :gaussian_identity`
 - `routing = :hard_le_left_gt_right`: `x[v] <= c` goes left.
-- `response_transform = :training_range_half_unit`
-- `cutpoints = :training_midpoints`: midpoints of adjacent sorted distinct
-  training values.
 - `variable_mass = :uniform_eligible_variables`
 - `cutpoint_mass = :uniform_eligible_cuts`
 - `labelled_rule_multiplicity = :retain_labelled_rules`

@@ -1,9 +1,10 @@
 # CLAUDE.md
 
 BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
-Bayesian additive regression trees. It is at milestone M0 of
-`lab/wiki/plan/roadmap.md`: configuration types and fingerprints exist, and
-nothing fits a model. Julia 1.13 is the minimum (`Project.toml`). Read the
+Bayesian additive regression trees. It is at milestone M1 of
+`lab/wiki/plan/roadmap.md`: configuration types and fingerprints, the
+training-data layer, prior calibration and the analytic Gaussian leaf kernels
+exist; there are no trees and no sampler, and nothing fits a model. Julia 1.13 is the minimum (`Project.toml`). Read the
 roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
