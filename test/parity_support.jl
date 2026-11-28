@@ -904,8 +904,8 @@ end
 const _ANNOTATIONS = ("\$schema", "\$id", "\$defs", "\$comment", "title", "description")
 const _ASSERTIONS = ("\$ref", "type", "const", "enum", "required", "properties",
     "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems",
-    "minimum", "maximum", "minLength", "pattern", "allOf", "anyOf", "oneOf", "not",
-    "if", "then", "else")
+    "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "pattern",
+    "allOf", "anyOf", "oneOf", "not", "if", "then", "else")
 
 _is_number(x) = x isa Real && !(x isa Bool)
 
@@ -1020,6 +1020,12 @@ function _check_schema!(errors, x, schema, root, path)
             push!(errors, "$path: $x is below the minimum $(schema["minimum"])")
         haskey(schema, "maximum") && x > schema["maximum"] &&
             push!(errors, "$path: $x is above the maximum $(schema["maximum"])")
+        haskey(schema, "exclusiveMinimum") && !(x > schema["exclusiveMinimum"]) &&
+            push!(errors, "$path: $x is not above the exclusive minimum " *
+                          "$(schema["exclusiveMinimum"])")
+        haskey(schema, "exclusiveMaximum") && !(x < schema["exclusiveMaximum"]) &&
+            push!(errors, "$path: $x is not below the exclusive maximum " *
+                          "$(schema["exclusiveMaximum"])")
     end
     if x isa AbstractString
         haskey(schema, "minLength") && length(x) < schema["minLength"] &&
@@ -1060,7 +1066,8 @@ Check a parsed JSON value against a parsed JSON Schema and return a vector of
 error strings, empty when the instance is valid. Supports the draft 2020-12
 keywords `\$ref` (to `#/\$defs/...`), `type`, `const`, `enum`, `required`,
 `properties`, `additionalProperties`, `propertyNames`, `items`, `minItems`,
-`maxItems`, `uniqueItems`, `minimum`, `maximum`, `minLength`, `pattern`,
+`maxItems`, `uniqueItems`, `minimum`, `maximum`, `exclusiveMinimum`,
+`exclusiveMaximum`, `minLength`, `pattern`,
 `allOf`, `anyOf`, `oneOf`, `not` and `if`/`then`/`else`. Any other assertion
 keyword throws `ArgumentError`.
 """

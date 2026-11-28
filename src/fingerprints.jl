@@ -24,13 +24,13 @@ const _MODEL_OPTIONS = (
     response_transform = ((:training_range_half_unit, :constant_response_unit_scale,
             :supplied_affine), ()),
     cutpoints = ((:training_midpoints, :supplied_grid), (:equally_spaced,)),
-    variable_mass = ((:uniform_eligible_variables,),
+    variable_mass = ((:uniform_eligible_variables, :uniform_all_variables),
         (:fixed_eligible_weights, :explicit_profile)),
     cutpoint_mass = ((:uniform_eligible_cuts,), (:explicit_profile,)),
     labelled_rule_multiplicity = ((:retain_labelled_rules,), ()),
-    forced_terminal_policy = ((:no_legal_rule_or_max_depth,), ()),
-    constraint_policy = ((:local_legal_rule_prior,),
-        (:globally_conditioned_prior, :proposal_only_constraints)),
+    forced_terminal_policy = ((:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth), ()),
+    constraint_policy = ((:local_legal_rule_prior, :globally_conditioned_prior),
+        (:proposal_only_constraints,)),
     missing_predictors = ((:reject,), (:explicit_missing_level, :missing_in_attributes)),
     categorical_predictors = ((:reject,), (:one_hot_train_fitted, :subset_rules)),
     weights = ((:none,), (:observation_weights,)),
@@ -57,6 +57,38 @@ _model_option(name::Symbol, value) =
     _check_option(String(name), value, getfield(_MODEL_OPTIONS, name)...)
 _transition_option(name::Symbol, value) =
     _check_option(String(name), value, getfield(_TRANSITION_OPTIONS, name)...)
+
+# The alternative tree-prior policies are declared by several fields that
+# must agree. The forced-terminal convention follows the constraint policy,
+# and the two policies that refer to the grid (the all-variables mass and the
+# small-node factor) exist only under the globally conditioned prior.
+function _check_tree_policies(constraint_policy::Symbol, forced_terminal_policy::Symbol,
+    variable_mass::Symbol, small_node_n, small_node_split_factor)
+    expected = constraint_policy === :globally_conditioned_prior ?
+               :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
+    forced_terminal_policy === expected || throw(ArgumentError(
+        "forced_terminal_policy must be $(repr(expected)) with constraint_policy = " *
+        "$(repr(constraint_policy)), got $(repr(forced_terminal_policy))"))
+    conditioned = constraint_policy === :globally_conditioned_prior
+    (variable_mass === :uniform_all_variables && !conditioned) && throw(ArgumentError(
+        "variable_mass = :uniform_all_variables requires constraint_policy = " *
+        ":globally_conditioned_prior, got constraint_policy = $(repr(constraint_policy))"))
+    small_n = _check_integer("small_node_n", small_node_n; min = 0)
+    factor = _check_positive("small_node_split_factor", small_node_split_factor)
+    factor <= 1 || throw(ArgumentError(
+        "small_node_split_factor must satisfy 0 < factor <= 1, got " *
+        "$(repr(small_node_split_factor))"))
+    (small_n > 0 && !conditioned) && throw(ArgumentError(
+        "small_node_n > 0 requires constraint_policy = :globally_conditioned_prior, got " *
+        "small_node_n = $(repr(small_node_n)) with constraint_policy = " *
+        "$(repr(constraint_policy))"))
+    (small_n > 0) == (factor < 1) || throw(ArgumentError(
+        "small_node_n and small_node_split_factor must be given together (a positive " *
+        "small_node_n with a factor below one) or both left at their defaults, got " *
+        "small_node_n = $(repr(small_node_n)) and small_node_split_factor = " *
+        "$(repr(small_node_split_factor))"))
+    return (small_n, factor)
+end
 
 # ─── Model target ───────────────────────────────────────────────────────────
 
@@ -118,16 +150,39 @@ Options recording how the data were prepared:
   training values. Also `:supplied_grid` for grids chosen by the caller; see
   [`BARTData`](@ref).
 
+Alternative tree-prior policies. The defaults are the package's contract; the
+other values exist so that the target of a classic reference engine can be
+stated, and each changes the model fingerprint. [`TreePrior`](@ref) defines
+them.
+
+- `constraint_policy = :local_legal_rule_prior`: at every node the rule
+  measure is normalized over the rules that leave `min_leaf_n` training rows
+  on both sides. With `:globally_conditioned_prior` the rule measure is
+  normalized over the cutpoints of the grid that the node's ancestors leave
+  available, whatever the training rows, and the prior is then restricted to
+  trees whose leaves each hold at least `min_leaf_n` training rows.
+- `forced_terminal_policy = :no_legal_rule_or_max_depth`, or
+  `:no_grid_rule_or_max_depth`. It follows the constraint policy and must be
+  given consistently: the first with `:local_legal_rule_prior`, the second
+  with `:globally_conditioned_prior`.
+- `variable_mass = :uniform_eligible_variables`: the variable of a rule is
+  uniform over the variables that have an eligible rule at the node.
+  `:uniform_all_variables` (only with `:globally_conditioned_prior`) gives
+  every predictor that has a cutpoint the mass `1 / p'`, with `p'` the number
+  of such predictors, at every node, so the rule masses of a node sum to less
+  than one where a predictor has no cutpoint left.
+- `small_node_n = 0`, `small_node_split_factor = 1.0`: with
+  `small_node_n = s > 0` (only with `:globally_conditioned_prior`) a node that
+  holds fewer than `s` training rows has its split probability multiplied by
+  `small_node_split_factor`, a number in `(0, 1)`.
+
 Options with one supported value:
 
 - `model_id = "julia_mvp_local_legal_finite_grid"`: a nonempty label.
 - `likelihood = :gaussian_identity`
 - `routing = :hard_le_left_gt_right`: `x[v] <= c` goes left.
-- `variable_mass = :uniform_eligible_variables`
 - `cutpoint_mass = :uniform_eligible_cuts`
 - `labelled_rule_multiplicity = :retain_labelled_rules`
-- `forced_terminal_policy = :no_legal_rule_or_max_depth`
-- `constraint_policy = :local_legal_rule_prior`
 - `missing_predictors = :reject`
 - `categorical_predictors = :reject`
 - `weights = :none`
@@ -178,6 +233,8 @@ struct GaussianModelConfig
     max_depth::Union{Nothing,Int}
     forced_terminal_policy::Symbol
     constraint_policy::Symbol
+    small_node_n::Int
+    small_node_split_factor::Float64
     missing_predictors::Symbol
     categorical_predictors::Symbol
     weights::Symbol
@@ -211,6 +268,8 @@ struct GaussianModelConfig
         max_depth = nothing,
         forced_terminal_policy = :no_legal_rule_or_max_depth,
         constraint_policy = :local_legal_rule_prior,
+        small_node_n = 0,
+        small_node_split_factor = 1.0,
         missing_predictors = :reject,
         categorical_predictors = :reject,
         weights = :none,
@@ -238,6 +297,11 @@ struct GaussianModelConfig
             throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
         max_depth_checked =
             max_depth === nothing ? nothing : _check_integer("max_depth", max_depth; min = 0)
+        variable_mass_checked = _model_option(:variable_mass, variable_mass)
+        forced_checked = _model_option(:forced_terminal_policy, forced_terminal_policy)
+        constraint_checked = _model_option(:constraint_policy, constraint_policy)
+        small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
+            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
         return new(
             _check_label("model_id", model_id),
             _model_option(:likelihood, likelihood),
@@ -256,13 +320,15 @@ struct GaussianModelConfig
             _model_option(:cutpoints, cutpoints),
             _check_sha256_hex("cutpoints_sha256", cutpoints_sha256),
             _check_sha256_hex("features_sha256", features_sha256),
-            _model_option(:variable_mass, variable_mass),
+            variable_mass_checked,
             _model_option(:cutpoint_mass, cutpoint_mass),
             _model_option(:labelled_rule_multiplicity, labelled_rule_multiplicity),
             min_leaf_checked,
             max_depth_checked,
-            _model_option(:forced_terminal_policy, forced_terminal_policy),
-            _model_option(:constraint_policy, constraint_policy),
+            forced_checked,
+            constraint_checked,
+            small_n_checked,
+            small_factor_checked,
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors),
             _model_option(:weights, weights),
@@ -432,7 +498,7 @@ end
 # struct or on field layout. The leading "format" entry versions the layout:
 # any change to keys, order or number formatting must bump it.
 
-const _MODEL_FORMAT = "bart-gaussian-model/1"
+const _MODEL_FORMAT = "bart-gaussian-model/2"
 const _TRANSITION_FORMAT = "bart-transition/1"
 
 function _write_json_string(io::IO, s::AbstractString)
@@ -513,6 +579,8 @@ function _canonical_string(c::GaussianModelConfig)
         "max_depth" => c.max_depth,
         "forced_terminal_policy" => c.forced_terminal_policy,
         "constraint_policy" => c.constraint_policy,
+        "small_node_n" => c.small_node_n,
+        "small_node_split_factor" => c.small_node_split_factor,
         "missing_predictors" => c.missing_predictors,
         "categorical_predictors" => c.categorical_predictors,
         "weights" => c.weights,
@@ -575,7 +643,7 @@ julia> config = GaussianModelConfig(; response_offset = 0.0, response_scale = 1.
            cutpoints_sha256 = "0"^64, features_sha256 = "f"^64);
 
 julia> model_fingerprint(config)
-"64a83fb9f34e7511e28f99236ac5bb371f78cf8347c379b64a29f3f756153516"
+"ce99ae4d978a7514aba82991212e28d442e60f9c336ee67e42bfde5d0b3d70b1"
 ```
 """
 model_fingerprint(config::GaussianModelConfig) = bytes2hex(sha256(_canonical_string(config)))

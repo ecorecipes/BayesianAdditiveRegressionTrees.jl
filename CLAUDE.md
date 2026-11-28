@@ -7,8 +7,9 @@ analytic Gaussian leaf kernels, trees, the tree prior and grow and prune
 proposals, there is now a Gaussian backfitting sampler (`bart`,
 `BARTSampler`), prediction and intervals in original units, retention
 policies and a first vignette. It fits one model, Gaussian regression on
-numeric predictors; nothing has been compared with a reference engine yet
-(M4), and there is no classification, no categorical or missing predictors,
+numeric predictors. Milestone M4 is in progress: a compatibility profile for
+StochTree and statistical comparisons with dbarts, BART and BayesTree exist
+(`lab/wiki/parity/`), on a development machine only. There is no classification, no categorical or missing predictors,
 no change or swap moves and no convergence diagnostics. Julia 1.13 is the minimum (`Project.toml`). Read the
 roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
@@ -65,9 +66,24 @@ Environment switches for tests that need a live R or Python engine:
 | `BART_TEST_PROGRESS=true` | Print each test file before it runs, and the worst z-scores of the sampler tests |
 | `BART_TEST_LONG=true` | Run the long statistical checks: the Friedman sanity test on 20 seeds instead of 3 |
 
-No reference suite exists yet, so `BART_REQUIRE_REFERENCE=true` currently
-fails by design. A green run with engines absent is a weaker claim than the
-reference job's; say which one you mean.
+One reference suite is registered, `test/reference/test_classic_oracles.jl`:
+black-box adapters for dbarts, BART `wbart` and BayesTree and the short plans
+of `test/reference/equivalence-manifest.json`. It needs the three engines at
+their pinned releases, which `test/reference/setup.sh` installs into the
+git-ignored `test/reference/.env/`; it finds that directory by itself, with
+no `activate.sh`. Without the engines it is skipped, and with
+`BART_REQUIRE_REFERENCE=true` their absence is an error. A green run with
+engines absent is a weaker claim than the reference job's; say which one you
+mean.
+
+The equivalence screen is declared in that manifest before it is run:
+workloads, functionals, margins, chains, lengths and seeds. Do not change a
+margin after a result; lengthen a chain, and record the change under the
+manifest's `amendments`. A failed or inconclusive screen is a result to
+report, never a pass, and a recorded divergence of an engine from its
+specification is not a defect to fix in the package. The long runs are made
+by `test/reference/run_equivalence.jl`, outside `Pkg.test()`; the reports
+are under `lab/wiki/parity/`.
 
 Deterministic fixtures are compared at `atol = rtol = 1e-11`. That is not a
 sampling tolerance. An assertion is not loosened to make it pass and not

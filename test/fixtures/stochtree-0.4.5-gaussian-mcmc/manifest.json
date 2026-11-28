@@ -1,0 +1,205 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-gaussian-mcmc",
+  "synthetic": false,
+  "description": "Golden fixtures from StochTree 0.4.5 (R package, instrumented build), Gaussian BART by pure MCMC: kernels, single transitions and whole runs, with the engine's own random variates recorded. Mode: compact.",
+  "generated_at": "2026-11-28T02:10:41Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (instrumented build)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local macOS arm64 (development machine)"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/make-fixtures.jl",
+    "sha256": "c9d0a23ce3309c000c9e8edaf77543bbfe42622ea7b2942f13962657df263efe"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest). The record is the set the CI workflow parity-fixtures produces on ubuntu-24.04."
+  },
+  "variate_source": {
+    "kind": "tape",
+    "detail": "Every uniform, standard normal and gamma variate the engine's sampler consumed, logged where the engine produced it."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "kernel/calibration.json",
+      "role": "kernel",
+      "bytes": 17716,
+      "sha256": "0d909135d3db3c8f8c1feaccc6704821897c1a1f9af608686e168995d7d5e7aa"
+    },
+    {
+      "path": "kernel/initial-state.json",
+      "role": "kernel",
+      "bytes": 13918,
+      "sha256": "4f547b9417d310e8babafea9e3105c2c13857a181f957fec7ea7f05680d03c07"
+    },
+    {
+      "path": "kernel/uniform53.json",
+      "role": "kernel",
+      "bytes": 5880,
+      "sha256": "e55a48160997428a11329463d7e7323b1ab498330433e04407df15ac219969f0"
+    },
+    {
+      "path": "kernel/polar-normal.json",
+      "role": "kernel",
+      "bytes": 6819,
+      "sha256": "10320800822c1fc264327b20677262a56d27c381fd8c3bf6d54ba77d87ffc8c2"
+    },
+    {
+      "path": "kernel/gamma.json",
+      "role": "kernel",
+      "bytes": 11370,
+      "sha256": "2e0e4a2a88dc674b2c1a57fc990c4f4c6d73ce17aa7d7e97bbc3eb2a388d6080"
+    },
+    {
+      "path": "kernel/libm-log.json",
+      "role": "kernel",
+      "bytes": 13742,
+      "sha256": "11ed8b84093d39ba436ddd0006936955b23edec3babcb8512b05968ac44bc802"
+    },
+    {
+      "path": "kernel/libm-pow.json",
+      "role": "kernel",
+      "bytes": 1754,
+      "sha256": "136f21afb17a6677d84a6ed9e40094d5a32b8d88651188878416519ec0950378"
+    },
+    {
+      "path": "kernel/log-marginal.json",
+      "role": "kernel",
+      "bytes": 10608,
+      "sha256": "8f67847f8552bcb7bdf81e8791ab94c7a8027dd7703e341b2452c8ffb336d0fe"
+    },
+    {
+      "path": "kernel/leaf-draw.json",
+      "role": "kernel",
+      "bytes": 9718,
+      "sha256": "43787aa594bbe435e2b75e43c3a718ae9b00500080ba68dbd14604508baa19cb"
+    },
+    {
+      "path": "kernel/split-range.json",
+      "role": "kernel",
+      "bytes": 14815,
+      "sha256": "b14e81727767210dd8c7533d7d6137207d9cc32802f56b481a51c9ffacfb55ec"
+    },
+    {
+      "path": "kernel/split-point.json",
+      "role": "kernel",
+      "bytes": 6397,
+      "sha256": "b95e59d3b08167d636613228aa0372e7065d42d4a8632be9acbd9527f8ffa96e"
+    },
+    {
+      "path": "kernel/alias-draw.json",
+      "role": "kernel",
+      "bytes": 7363,
+      "sha256": "43b0ae40ea547ee5ea0327b71a6088ed5893c870eabc01985342e4d379e7c052"
+    },
+    {
+      "path": "kernel/global-variance.json",
+      "role": "kernel",
+      "bytes": 9380,
+      "sha256": "a6fcb611825ac16ceb4f4466664e26d0ddc3a5f833c4ad629e42d0b19b7f9d45"
+    },
+    {
+      "path": "kernel/leaf-scale.json",
+      "role": "kernel",
+      "bytes": 5835,
+      "sha256": "e7a851c09cc7b313b62aa371902597c7937fcb27a1f9dc5812c3a80c2b66b6a1"
+    },
+    {
+      "path": "blobs/small-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "ed110b45dc06ebe0e2c1113a056c211539653a00a7f0c7dce231e51e4244708a"
+    },
+    {
+      "path": "step/small-tree-updates.json",
+      "role": "step",
+      "bytes": 34973,
+      "sha256": "842c3810f7870d3ade11e63982e0c8dd804210adc3467e55317ce3a7fa413711"
+    },
+    {
+      "path": "blobs/shallow-X.f64le",
+      "role": "blob",
+      "bytes": 496,
+      "sha256": "60b774a0561ced74ce5f3b6c8adec7a06939c2990df56d334e81955d9ba6efa5"
+    },
+    {
+      "path": "step/shallow-tree-updates.json",
+      "role": "step",
+      "bytes": 67533,
+      "sha256": "e6d115ddf4fa73a1ed2c3b1f53845578480d86cb01598e235836c331287f828b"
+    },
+    {
+      "path": "step/shallow-variance-updates.json",
+      "role": "step",
+      "bytes": 18538,
+      "sha256": "eb90fffea60b946c90fb6c48725018d971e86dd892ca36ee25913fe3ac9ae473"
+    },
+    {
+      "path": "blobs/signed-X.f64le",
+      "role": "blob",
+      "bytes": 864,
+      "sha256": "85c9c2d954d3aab8a26fbada738afbf4669f5e2bb4f36892f908f1c2de62e1a8"
+    },
+    {
+      "path": "step/signed-tree-updates.json",
+      "role": "step",
+      "bytes": 32274,
+      "sha256": "bcfcf699d81a6cc7a7c71d2e63406c1bf9f5893cb78ec64fb0d24815e46e90c0"
+    },
+    {
+      "path": "blobs/small-tape-value.f64le",
+      "role": "blob",
+      "bytes": 52176,
+      "sha256": "4f53e762519bae5fa7e51577aae98f87bd1133be51dbf1a817811a3ea3976442"
+    },
+    {
+      "path": "blobs/small-y.f64le",
+      "role": "blob",
+      "bytes": 320,
+      "sha256": "8dcde21ae339cea08013f756fef30bef021324a882f1bfdedef965e905c6e332"
+    },
+    {
+      "path": "trajectory/small.json",
+      "role": "trajectory",
+      "bytes": 106148,
+      "sha256": "1fc8d034b48032b3541bb6eed545e081d0d2e68c457f8cd7080628e804434132"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "instrumentation_patch": "test/reference/stochtree/instrumentation.patch",
+      "instrumentation_patch_sha256": "ea28bb0d6824ca570bff83925added5147a9ce909968c3820aba5d3eb95d7b13",
+      "compile_lines": 17,
+      "compile_lines_without_fp_contract_off": 0,
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "reference_manifest_lenient": true,
+      "mode": "compact",
+      "cases": ["small", "shallow", "signed", "unstandardized", "fixed-variances", "moderate"],
+      "unpatched_engine_compared": 6,
+      "unpatched_engine_output_identical": true
+    }
+  }
+}

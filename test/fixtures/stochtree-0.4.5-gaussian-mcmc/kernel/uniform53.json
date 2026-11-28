@@ -1,0 +1,494 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-uniform53",
+"description": "The engine's 53-bit uniform from the top 27 bits of one generator output and the top 26 of the next: the first draws of case `small`.",
+"function": "stochtree_uniform53",
+"cases": [
+{
+"name": "draw_1",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 69309850
+},
+"low": {
+"type": "i64",
+"value": 37080344
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe086566a35cd18",
+"decimal": 0.5163986277024462
+}
+}
+},
+{
+"name": "draw_2",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 76593706
+},
+"low": {
+"type": "i64",
+"value": 63933565
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe242e8abcf8c7d",
+"decimal": 0.5706675868681398
+}
+}
+},
+{
+"name": "draw_3",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 3821745
+},
+"low": {
+"type": "i64",
+"value": 66065161
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3f9d2858fe026120",
+"decimal": 0.028474226478096942
+}
+}
+},
+{
+"name": "draw_4",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 23021247
+},
+"low": {
+"type": "i64",
+"value": 89281
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fc5f46bf0057304",
+"decimal": 0.17152165622510307
+}
+}
+},
+{
+"name": "draw_5",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 91976319
+},
+"low": {
+"type": "i64",
+"value": 35843574
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe5edc9fe22edf6",
+"decimal": 0.6852769816973125
+}
+}
+},
+{
+"name": "draw_6",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 111923742
+},
+"low": {
+"type": "i64",
+"value": 19417432
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3feaaf4879284958",
+"decimal": 0.8338968626360765
+}
+}
+},
+{
+"name": "draw_7",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 41200308
+},
+"low": {
+"type": "i64",
+"value": 38732328
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd3a555a49e0450",
+"decimal": 0.3069662196722378
+}
+}
+},
+{
+"name": "draw_8",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 119938717
+},
+"low": {
+"type": "i64",
+"value": 17863611
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fec987a751093bb",
+"decimal": 0.8936130796833973
+}
+}
+},
+{
+"name": "draw_9",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 96843977
+},
+"low": {
+"type": "i64",
+"value": 52270283
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe716e3271d94cb",
+"decimal": 0.7215438617683047
+}
+}
+},
+{
+"name": "draw_10",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 25493174
+},
+"low": {
+"type": "i64",
+"value": 59865393
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fc84feb6e45e4c4",
+"decimal": 0.18993895420479678
+}
+}
+},
+{
+"name": "draw_11",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 74387168
+},
+"low": {
+"type": "i64",
+"value": 5078926
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe1bc3b804d7f8e",
+"decimal": 0.5542275911247871
+}
+}
+},
+{
+"name": "draw_12",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 47262350
+},
+"low": {
+"type": "i64",
+"value": 55408608
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd68954769aefc0",
+"decimal": 0.3521319540266141
+}
+}
+},
+{
+"name": "draw_13",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 24413185
+},
+"low": {
+"type": "i64",
+"value": 1711069
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fc7484010686f74",
+"decimal": 0.18189240266007867
+}
+}
+},
+{
+"name": "draw_14",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 105441683
+},
+"low": {
+"type": "i64",
+"value": 39609751
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe923a64e5c6597",
+"decimal": 0.7856017618643588
+}
+}
+},
+{
+"name": "draw_15",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 129584964
+},
+"low": {
+"type": "i64",
+"value": 35853125
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3feee53d12231345",
+"decimal": 0.9654832224119693
+}
+}
+},
+{
+"name": "draw_16",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 31185980
+},
+"low": {
+"type": "i64",
+"value": 39007533
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fcdbdc3c94cd4b4",
+"decimal": 0.2323536618147607
+}
+}
+},
+{
+"name": "draw_17",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 11215425
+},
+"low": {
+"type": "i64",
+"value": 51990358
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fb5644838ca7ab0",
+"decimal": 0.08356143366334368
+}
+}
+},
+{
+"name": "draw_18",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 81006897
+},
+"low": {
+"type": "i64",
+"value": 65626557
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe35044c7e961bd",
+"decimal": 0.6035484222912185
+}
+}
+},
+{
+"name": "draw_19",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 97843751
+},
+"low": {
+"type": "i64",
+"value": 41043748
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe753e89e724724",
+"decimal": 0.7289927572876178
+}
+}
+},
+{
+"name": "draw_20",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 37076147
+},
+"low": {
+"type": "i64",
+"value": 63504062
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd1ade59f91fd7c",
+"decimal": 0.2762388284972628
+}
+}
+},
+{
+"name": "draw_21",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 91980258
+},
+"low": {
+"type": "i64",
+"value": 29051195
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe5ee0789bb493b",
+"decimal": 0.6853063287801783
+}
+}
+},
+{
+"name": "draw_22",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 69506995
+},
+"low": {
+"type": "i64",
+"value": 53138565
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe0925ecf2ad485",
+"decimal": 0.5178674741970474
+}
+}
+},
+{
+"name": "draw_23",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 6507484
+},
+"low": {
+"type": "i64",
+"value": 30635361
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fa8d2f71d375610",
+"decimal": 0.048484537426400576
+}
+}
+},
+{
+"name": "draw_24",
+"inputs": {
+"high": {
+"type": "i64",
+"value": 18504495
+},
+"low": {
+"type": "i64",
+"value": 55477431
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fc1a5b2fd3a12dc",
+"decimal": 0.13786923756210612
+}
+}
+}
+],
+"tolerances": {
+"value": {
+"class": "exact_bits"
+}
+}
+}

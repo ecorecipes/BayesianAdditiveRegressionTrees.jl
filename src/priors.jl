@@ -306,8 +306,39 @@ different rules. See [`logprior`](@ref) for the product over a whole tree.
   weight per predictor. A variable of weight zero has no rule anywhere.
 
 The limits are part of the prior support, not speed settings. The second
-method takes `alpha`, `beta`, `max_depth` and `min_leaf_n` from a
+method takes every field except the weights from a
 [`GaussianModelConfig`](@ref), with equal weights.
+
+# Alternative policies
+
+The prior above is the default, `constraint_policy = :local_legal_rule_prior`.
+Three further keywords state the tree priors that the classic reference
+engines target, so that a matched comparison can be made. They change the
+posterior target; none is a speed setting.
+
+- `constraint_policy = :globally_conditioned_prior`. Eligibility is decided by
+  the cutpoint grid and the ancestors of the node alone. The eligible
+  cutpoints of variable `v` at node `u` are those of its grid that lie
+  strictly between the cutpoints used on `v` by the ancestors of `u` (above
+  the cut of an ancestor whose right subtree holds `u`, below the cut of one
+  whose left subtree holds it), whatever the training rows; `V_u` and `K_uv`
+  are counted from that set, a node is forced terminal only when the set is
+  empty for every variable or the node sits at `max_depth`, and the product
+  over the nodes is formed as before. That product is then multiplied by the
+  indicator that every leaf holds at least `min_leaf_n` training rows (the
+  root-only tree always passes). The result is the grid-normalized prior
+  conditioned on that event, known up to its normalizing constant:
+  [`logprior`](@ref) returns the logarithm of the unnormalized mass, and
+  [`draw_tree`](@ref) is not implemented for it.
+- `variable_mass = :uniform_all_variables`, with the policy above only. The
+  variable mass of a rule is `w_v / Σ w_h` with the sum over every variable
+  that has at least one cutpoint in its grid, at every node, in place of the
+  sum over `V_u`. Where some variable has no eligible cutpoint left at a node
+  the rule masses of that node sum to less than one.
+- `small_node_n = s` and `small_node_split_factor = c`, with the policy above
+  only: a node holding fewer than `s` training rows splits with probability
+  `c * alpha / (1 + d)^beta`, `0 < c < 1`. The defaults `0` and `1.0` switch
+  this off.
 
 # Example
 
@@ -330,9 +361,25 @@ struct TreePrior
     max_depth::Union{Nothing,Int}
     min_leaf_n::Int
     variable_weights::Union{Nothing,Vector{Float64}}
+    constraint_policy::Symbol
+    variable_mass::Symbol
+    small_node_n::Int
+    small_node_split_factor::Float64
+    # `constraint_policy === :globally_conditioned_prior` and
+    # `variable_mass === :uniform_all_variables`, read in the hot loops.
+    grid::Bool
+    all_variables::Bool
 
     function TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
-        variable_weights = nothing)
+        variable_weights = nothing, constraint_policy = :local_legal_rule_prior,
+        variable_mass = :uniform_eligible_variables, small_node_n = 0,
+        small_node_split_factor = 1.0)
+        constraint_checked = _model_option(:constraint_policy, constraint_policy)
+        mass_checked = _model_option(:variable_mass, variable_mass)
+        grid = constraint_checked === :globally_conditioned_prior
+        small_n, small_factor = _check_tree_policies(constraint_checked,
+            grid ? :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth, mass_checked,
+            small_node_n, small_node_split_factor)
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
         # Same rule as `GaussianModelConfig`: the contract disallows empty
         # training leaves (AGENTS.md, "MVP contract").
@@ -350,18 +397,38 @@ struct TreePrior
                     for (j, w) in enumerate(variable_weights)]
         end
         return new(_check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
-            max_depth_checked, min_leaf_checked, weights)
+            max_depth_checked, min_leaf_checked, weights, constraint_checked, mass_checked,
+            small_n, small_factor, grid, mass_checked === :uniform_all_variables)
     end
 end
 
 TreePrior(config::GaussianModelConfig) = TreePrior(; alpha = config.alpha,
-    beta = config.beta, max_depth = config.max_depth, min_leaf_n = config.min_leaf_n)
+    beta = config.beta, max_depth = config.max_depth, min_leaf_n = config.min_leaf_n,
+    constraint_policy = config.constraint_policy, variable_mass = config.variable_mass,
+    small_node_n = config.small_node_n,
+    small_node_split_factor = config.small_node_split_factor)
 
 function Base.show(io::IO, prior::TreePrior)
     print(io, "TreePrior(alpha = ", prior.alpha, ", beta = ", prior.beta, ", max_depth = ",
         prior.max_depth, ", min_leaf_n = ", prior.min_leaf_n, ", variable_weights = ",
-        prior.variable_weights === nothing ? "nothing" : prior.variable_weights, ")")
+        prior.variable_weights === nothing ? "nothing" : prior.variable_weights)
+    # The alternative policies are printed only when one is in force.
+    if prior.grid
+        print(io, ", constraint_policy = :", prior.constraint_policy, ", variable_mass = :",
+            prior.variable_mass)
+        prior.small_node_n > 0 && print(io, ", small_node_n = ", prior.small_node_n,
+            ", small_node_split_factor = ", prior.small_node_split_factor)
+    end
+    print(io, ")")
     return nothing
+end
+
+# The split probability of a node that has an eligible rule: the nominal value
+# of its depth, times the small-node factor when that policy is in force and
+# the node holds fewer than `small_node_n` training rows.
+@inline function _node_split(prior::TreePrior, depth::Integer, count::Integer)
+    nominal = split_probability(prior, depth)
+    return count < prior.small_node_n ? prior.small_node_split_factor * nominal : nominal
 end
 
 @inline function _variable_weight(prior::TreePrior, variable::Integer)

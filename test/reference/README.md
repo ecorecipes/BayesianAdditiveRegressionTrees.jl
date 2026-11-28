@@ -5,7 +5,10 @@ installed directly on a machine by `setup.sh`. What has and has not been run is 
 the script has been smoke-tested on a development machine that is not the
 reference platform, and its first run on the pinned CI runner is the first
 run of `.github/workflows/reference-environment.yml`. Expect that run to need
-fixes. No engine has been run to fit a model, and no fixture exists.
+fixes. On a development machine three of the engines (dbarts, BART and
+BayesTree) are run through black-box adapters by the classic-engine oracle
+suite described under "Classic-engine oracles"; nothing has been run on the
+reference platform.
 
 ## What it is for
 
@@ -61,6 +64,14 @@ position of each engine is in `lab/wiki/engines/licence-audit.md`.
 | `write-manifest.py` | Writes `manifest.json` and fails on any mismatch with the pins |
 | `manifest.schema.json` | JSON Schema (2020-12) for `manifest.json`, schema version 2 |
 | `parity-fixture.schema.json` | JSON Schema for golden parity fixture sets; see `lab/wiki/specs/parity-fixture-format.md` |
+| `adapters/` | Black-box R adapters for dbarts, BART `wbart` and BayesTree, with their shared code; see "Classic-engine oracles" |
+| `oracle_runner.jl` | Julia side of the oracles: workload preparation, adapter subprocesses, record validation, diagnostics and the equivalence screen |
+| `equivalence-manifest.json` | The predeclared workloads, functionals, margins, chains, run lengths and seeds of the equivalence screen |
+| `equivalence.jl`, `run_equivalence.jl`, `runner/` | One declared run; the script for the full plans; its Julia environment |
+| `test_classic_oracles.jl` | The reference suite `Pkg.test()` runs when the engines are present |
+| `data/` | Fixed saved data of the Friedman workload |
+| `results/` | Output of `run_equivalence.jl`: records (git-ignored) and `summary-*.json` (tracked) |
+| `make_fixture_records.jl` | Regenerates the four small stored records under `test/fixtures/oracle-records/` |
 
 ## Running it
 
@@ -227,8 +238,11 @@ variables.
 - The `test-reference` job in `.github/workflows/CI.yml` runs the action,
   sources `activate.sh`, and runs the test suite with
   `BART_REFERENCE_ONLY=true BART_REQUIRE_REFERENCE=true`. It is dispatched
-  manually. No reference suite is registered yet, so it fails by design until
-  milestone M4 adds one to `REFERENCE_FILES` in `test/runtests.jl`.
+  manually, with `run_reference` set. The suites it runs are those in
+  `REFERENCE_FILES` in `test/runtests.jl`; with `run_equivalence` set it also
+  runs the full plans of `equivalence-manifest.json`. It uploads the result
+  records and summaries, which hold draws and numbers only. It is not run on
+  pushes until the environment setup has completed once on the runner.
 
 Third-party actions in these files are pinned by commit hash.
 
@@ -260,10 +274,101 @@ for smoke tests on other machines and its output is not a reference manifest.
    it came from.
 4. The ordinary test job reads fixtures from the artifact and needs no engine.
 
-No adapter or fixture generator exists yet. None should be described as
-working until its code, a smoke test and schema validation exist. The only
-fixture set in the repository, `test/fixtures/parity-example/`, is synthetic
-and comes from no engine.
+A generator is not described as working until its code, a smoke test and
+schema validation exist. One parity generator exists, for StochTree; it is
+described next. `test/fixtures/parity-example/` is synthetic and comes from
+no engine.
+
+## Classic-engine oracles
+
+dbarts 0.9-34, BART 2.9.10 (`wbart`) and BayesTree 0.3-1.5 are restricted
+engines: they are run, never read. Each has an adapter in `adapters/`, an R
+script that takes a prepared workload directory and writes one record in the
+benchmark kit's output schema
+(`lab/reviews/bart-review/benchmark-kit/reference-output.schema.json`):
+
+```bash
+Rscript test/reference/adapters/dbarts.R <workload directory> <output.json>
+Rscript test/reference/adapters/dbarts.R --capabilities
+```
+
+The adapters use base R and the engine only, so the reference environment
+needs nothing more than `setup.sh` installs. A workload directory is written
+by `OracleRunner.prepare_workload` (`oracle_runner.jl`): the data as canonical
+TSV with their SHA-256, the frozen cutpoints, the dataset manifest, and
+`settings.tsv` with every number of the realized model (response offset and
+scale, leaf variance, inverse-gamma shape and scale, tree prior, the name of
+the target profile and the model fingerprint), the kernel, the schedule and
+one seed per chain.
+
+An adapter states one target and checks the request against it before the
+engine is called; a request it cannot honour is answered with
+`unsupported_configuration`, `model_mismatch` or `input_error` and no draws.
+It reads the realized settings back from the engine where the public
+interface exposes them, and returns per-chain draws of `sigma2`, the
+regression function at the frozen probes, the split count per feature, the
+mean tree size derived from those counts and the Gaussian log likelihood, in
+original units with chain and draw axes separate. Burn-in and sampling are
+one engine call, so only its total wall time is reported. The Julia side
+validates each record against the schema and makes the semantic checks the
+kit lists (`OracleRunner.semantic_errors`).
+
+| Adapter | Target it states | Reported as |
+| :---- | :---- | :---- |
+| `dbarts.R`, kernel `grow_prune_only` | Rule measure normalized over the grid, leaves non-empty; supplied cutpoints through `setCutPoints`; change and swap at total probability 1e-12 | `target_match = verified` |
+| `dbarts.R`, kernel `engine_default` | The same, with the default move mixture | unverified; exact-predictive regime only |
+| `bart-r.R` | Variable mass `1/p` over all columns, leaves of at least five rows; cutpoints through `xinfo`; scales through `fmean`, `sigmaf`, `lambda` | unverified; exact-predictive regime only |
+| `bayestree.R` | Grid-normalized rule measure, split probability times 0.001 below five rows; all adjacent midpoints through `usequants` | unverified; exact-predictive regime only |
+
+Why three of the four are unverified, and what was measured, is in
+`lab/wiki/parity/`.
+
+The screen is declared in `equivalence-manifest.json` before it is run. The
+short plans run inside `Pkg.test()` (`test_classic_oracles.jl`); the full
+plans are run by
+
+```bash
+julia +1.13 --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
+julia +1.13 -t 8 --project=test/reference/runner test/reference/run_equivalence.jl
+```
+
+which writes every record under `results/records/` and every comparison,
+with its per-functional differences, standard errors, margins and
+diagnostics, to `results/summary-full.json`. A run made on a development
+machine, with a lenient environment manifest, is development evidence; the
+record for the reference platform is the `test-reference` job dispatched with
+`run_equivalence`.
+
+## StochTree parity fixtures (`stochtree/`)
+
+StochTree is MIT-licensed and on the port route, so its source may be read
+and patched; this is the one place in this directory where an engine's
+source is touched. Nothing here applies to any other engine.
+
+| File | Purpose |
+| :---- | :---- |
+| `stochtree/instrumentation.patch` | Adds a logging header and calls to it to StochTree 0.4.5. Changes no arithmetic; touches none of the headers StochTree attributes to Apache-2.0 projects and nothing vendored |
+| `stochtree/build-instrumented.sh` | Checks the pinned CRAN archive's SHA-256, applies the patch, installs into `.env/stochtree-instrumented/r-lib` with contraction off and audits the compile lines |
+| `stochtree/make-cases.jl` | Writes the cases (data from integer arithmetic, identical on every platform) |
+| `stochtree/run-engine.R` | Runs one case through the engine's public `bart()` and writes what it returned |
+| `stochtree/generate-fixtures.sh` | The whole pipeline; also runs the unpatched engine and requires byte-identical results |
+| `stochtree/make-fixtures.jl` | Transcribes the engine's event streams into the fixture format. Does not load the package |
+| `stochtree/fixture_layout.jl` | Layout shared by the generator and the tests |
+| `stochtree/check-fixtures.jl` | Runs the parity tests against a directory of sets and prints the maximum ULP distances |
+
+```bash
+test/reference/stochtree/generate-fixtures.sh <output directory> [compact|full]
+julia test/reference/stochtree/check-fixtures.jl <output directory>
+```
+
+`compact` is what `test/fixtures/` holds; `full` keeps every tree update as a
+step. The engine library is built under `.env/` and is never published; only
+the data it produces is. The workflow `.github/workflows/parity-fixtures.yml`
+(manual dispatch) does all of this on the reference runner and uploads the
+sets, their hashes and the check logs. **It has not been run.** The sets in
+`test/fixtures/` were generated on a development machine (macOS arm64) with
+a lenient reference manifest, and say so in their manifests; see
+`lab/wiki/parity/stochtree-gaussian-mcmc.md`.
 
 ## What was checked
 

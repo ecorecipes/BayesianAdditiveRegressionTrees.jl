@@ -1,0 +1,626 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-gamma",
+"description": "Gamma variates as the engine drew them for its two variance updates: shape, scale, the 53-bit uniforms consumed and the values its log calls returned. Every shape here is above 1 (Marsaglia-Tsang); the engine's paths for shape 1 and below are not reached by this model.",
+"function": "stochtree_gamma",
+"cases": [
+{
+"name": "small_1",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4034000000000000",
+"decimal": 20.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fc0e553d18857d7",
+"decimal": 0.13199851733287346
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5fe0f4d3af890", "3febaee5cf5b9c45", "3fea91a2908fbaa4"],
+"decimal": [0.3436315778925598, 0.865099816318328, 0.830277712198797]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe4311e2e9a6170"],
+"decimal": [0.6309958372321898]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfdd781c7fdee433"],
+"decimal": [-0.460456013559056]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40030c59bea936ab",
+"decimal": 2.381030549563396
+}
+}
+},
+{
+"name": "small_2",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "401e000000000000",
+"decimal": 7.5
+},
+"scale": {
+"type": "f64",
+"bits": "3ff24782e8ec2666",
+"decimal": 1.1424588297399167
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fdd2632165af7ec", "3f6183555871a200", "3feafb28631a32c8"],
+"decimal": [0.455456277686493, 0.002137819948576203, 0.8431589065163161]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3feffb1d34476f76"],
+"decimal": [0.9994035740923966]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bf438cacfdc93c1c"],
+"decimal": [-0.0005966038402877047]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40205b3e6b2e122e",
+"decimal": 8.178210591672805
+}
+}
+},
+{
+"name": "small_3",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4034000000000000",
+"decimal": 20.0
+},
+"scale": {
+"type": "f64",
+"bits": "3ff44d41f7596e67",
+"decimal": 1.2688617384036662
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fdf193328986084", "3fe7ec41a12b6fe3", "3fe49fa38f90220e"],
+"decimal": [0.4859130760610315, 0.7475898883671984, 0.6444871715512492]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fcf7cd2880c7fbd"],
+"decimal": [0.24599677699097625]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bff670619df1d376"],
+"decimal": [-1.4024368447983]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40386c3af117e82f",
+"decimal": 24.42277438005129
+}
+}
+},
+{
+"name": "small_4",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "401c000000000000",
+"decimal": 7.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fe8d58cca6afef2",
+"decimal": 0.7760681107974661
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fe5a4fb782cbd03", "3fba9f6f90fdfe08", "3fb532e076641350"],
+"decimal": [0.6763894412196411, 0.10399529733512491, 0.08280756845858872]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe80e2fed75dc9f"],
+"decimal": [0.7517318380258934]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfd2439817856219"],
+"decimal": [-0.2853756169984379]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4017420eafdf0483",
+"decimal": 5.814509151446262
+}
+}
+},
+{
+"name": "shallow_1",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "402f000000000000",
+"decimal": 15.5
+},
+"scale": {
+"type": "f64",
+"bits": "3fb00e2126f1bbb7",
+"decimal": 0.06271559906757217
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fe1af09b7bc92b9", "3fc8ca9abf9bb168", "3fdba26a1416126c"],
+"decimal": [0.5526169384580363, 0.1936829982363506, 0.4317879863886336]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fd8bab0610feeb4"],
+"decimal": [0.38639459112867347]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfee6dbdd09cbab8"],
+"decimal": [-0.9508961748559477]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ff02652102a1aae",
+"decimal": 1.009355605261287
+}
+}
+},
+{
+"name": "shallow_2",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "402f000000000000",
+"decimal": 15.5
+},
+"scale": {
+"type": "f64",
+"bits": "3fe6c49200022279",
+"decimal": 0.7114953994906293
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fc7b581f5829028", "3fe26fc91c00def8", "3fb592dd8124e868"],
+"decimal": [0.18522667396348536, 0.5761457011167002, 0.08427223589834087]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fdad9715e9f959a"],
+"decimal": [0.4195216583305751]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfebcbe6605f4004"],
+"decimal": [-0.8686401254908565]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "401e77076507d1bf",
+"decimal": 7.616239145853284
+}
+}
+},
+{
+"name": "shallow_3",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "402f000000000000",
+"decimal": 15.5
+},
+"scale": {
+"type": "f64",
+"bits": "4021cd6448c7bc2c",
+"decimal": 8.901155733472557
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fef20658fab2b73", "3febcff6233339be", "3fc549bb7a84fcf8", "3fe312b028c9433a", "3fdca0e0493f25da"],
+"decimal": [0.9727046781566585, 0.8691359221937132, 0.1663126323928521, 0.5960312649350279, 0.44731909897799726]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fdedda0921cfb5b"],
+"decimal": [0.4822770525824375]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfe755e7da17c718"],
+"decimal": [-0.7292365321756931]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4058a89005a69035",
+"decimal": 98.63379040971707
+}
+}
+},
+{
+"name": "shallow_4",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4018000000000000",
+"decimal": 6.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fc6b8d1772407fc",
+"decimal": 0.17751520459574965
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fc1aa99d9f6cc38", "3fd68b90f0d8a486", "3fcbe8e328c35a6c"],
+"decimal": [0.13801882879997307, 0.3522684432997, 0.21804465761552494]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe390c08488180e"],
+"decimal": [0.6114199245937486]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfdf7c751d3d975c"],
+"decimal": [-0.4919712815811772]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe54c998a54fd03",
+"decimal": 0.6656005574986071
+}
+}
+},
+{
+"name": "signed_1",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4032000000000000",
+"decimal": 18.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fc1684572a0cbaf",
+"decimal": 0.13599460694385132
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [9],
+"bits": ["3fe846564e08e6ed", "3f9f19a0917b4f60", "3fe13b1cce158093", "3feff6f46aac940a", "3f85b1a5d0e1cd40", "3fee75dbff814c8c", "3fb099094bb45250", "3fda0aa9298f813a", "3fe0655e609bac7d"],
+"decimal": [0.7585860752216981, 0.030371197585579934, 0.5384658837392798, 0.9988958438376596, 0.010592742383073728, 0.9518871298154337, 0.06483514879466523, 0.4069006830086611, 0.5123741042019813]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe9593dca91ee64"],
+"decimal": [0.7921437221952599]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfcdd359fc8c1fd4"],
+"decimal": [-0.2330124362126741]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400053a1e59f0501",
+"decimal": 2.0408361376909174
+}
+}
+},
+{
+"name": "signed_2",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4032000000000000",
+"decimal": 18.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fce4a166b6377db",
+"decimal": 0.23663597339230943
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fe7486dba4478a0", "3fed3dd81dd6d477", "3fea7b8a84389440"],
+"decimal": [0.7275913847004354, 0.9137993414684747, 0.8275806982461589]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fec8c2c3a8132b9"],
+"decimal": [0.8921109335584197]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfbd39e753caeb66"],
+"decimal": [-0.11416478915900327]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4011a7c046fc395c",
+"decimal": 4.413819417137656
+}
+}
+},
+{
+"name": "signed_3",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4032000000000000",
+"decimal": 18.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fe0d714b076e7e1",
+"decimal": 0.5262549826213637
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [7],
+"bits": ["3fec63c88aca7767", "3f51c151e1194e00", "3feca96c7bb9513d", "3fb7f435ae486a20", "3fe381fc49dff061", "3fcaebe23f4266ac", "3fd154d68365ff32"],
+"decimal": [0.8871805868873083, 0.0010836886980499782, 0.8956816116793004, 0.09357009415581574, 0.6096173708788336, 0.2103236016162574, 0.2708030970752474]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fd88ec33716bae8"],
+"decimal": [0.38371353511585804]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfeea6c7eeb4df4a"],
+"decimal": [-0.9578590070950466]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4024d8c16d3e4b4f",
+"decimal": 10.423350728849668
+}
+}
+},
+{
+"name": "signed_4",
+"inputs": {
+"shape": {
+"type": "f64",
+"bits": "4018000000000000",
+"decimal": 6.0
+},
+"scale": {
+"type": "f64",
+"bits": "3fd849502b9f27de",
+"decimal": 0.379474680518454
+},
+"uniforms": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fe607df0c13eac5", "3fe560cf6cb5f378", "3fc9a5b631b9f874"],
+"decimal": [0.6884608493704368, 0.6680676577812923, 0.20036961963700473]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fd052da3fa8c643"],
+"decimal": [0.25505691735006425]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bff5dc3c6a28f820"],
+"decimal": [-1.366268553435937]
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400bbf559c8606ef",
+"decimal": 3.4684250095750637
+}
+}
+}
+],
+"tolerances": {
+"value": {
+"class": "exact_bits"
+}
+}
+}

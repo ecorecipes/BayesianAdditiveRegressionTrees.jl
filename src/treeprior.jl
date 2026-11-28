@@ -21,6 +21,9 @@
 # uniformly. Not `1 / (number of legal pairs)`.
 @inline _log_rule_prior(prior::TreePrior, variable::Integer, count::Integer,
     weight_sum::Float64) = log(_variable_weight(prior, variable) / weight_sum) - log(count)
+# `weight_sum` is the denominator of the variable mass: the weight of the
+# variables eligible at the node, or of every variable that has a cutpoint
+# under `variable_mass = :uniform_all_variables` (`_prior_weight_sum`).
 
 """
     node_split_probability(state::TreeState, prior::TreePrior, node) -> Float64
@@ -29,7 +32,9 @@ Return `p_u`, the prior probability that `node` is internal:
 [`split_probability`](@ref) at its depth when it has at least one legal rule,
 and zero when it has none or sits at the maximum depth. A leaf contributes
 `1 - p_u` to the prior of the tree, so a forced terminal node contributes
-one, not the nominal probability of its depth.
+one, not the nominal probability of its depth. Under the alternative
+policies of [`TreePrior`](@ref) "legal" reads "eligible", and the small-node
+factor, when set, is applied.
 
 `prior` must be the prior `state` was built with.
 
@@ -57,7 +62,8 @@ julia> split_probability(prior, 1)     # nominal value at depth 1, not used at t
 """
 function node_split_probability(state::TreeState, prior::TreePrior, node::Integer)
     _in_use(state.tree, node) || _throw_state_node(node)
-    return state.splittable[node] ? split_probability(prior, state.tree.depth[node]) : 0.0
+    return state.splittable[node] ?
+           _node_split(prior, state.tree.depth[node], state.count[node]) : 0.0
 end
 
 """
@@ -74,6 +80,10 @@ The masses of the legal rules of a node sum to one. The mass is that of a
 uniform draw over all legal `(variable, cutpoint)` pairs only when every
 eligible variable has the same weight and the same number of legal
 cutpoints.
+
+Under `constraint_policy = :globally_conditioned_prior` the eligible rules are
+those of that policy, and with `variable_mass = :uniform_all_variables` the
+masses of a node can sum to less than one ([`TreePrior`](@ref)).
 
 # Example
 
@@ -107,12 +117,13 @@ function rule_log_prior(state::TreeState, data::BARTData, prior::TreePrior, node
         "variable must be a predictor index in 1:$p, got $(repr(variable))"))
     legal_first = zeros(Int32, p)
     legal_count = zeros(Int32, p)
-    _, weight_sum = _enumerate_legal!(legal_first, legal_count, _histogram_scratch(data),
-        data.bins, _node_rows(state, node), prior, state.tree.depth[node])
+    ncuts = _grid_sizes(data)
+    _, weight_sum = _enumerate_node!(legal_first, legal_count, _histogram_scratch(data),
+        data.bins, ncuts, state.tree, node, _node_rows(state, node), prior)
     count = Int(legal_count[variable])
     first = Int(legal_first[variable])
     (count > 0 && first <= cutpoint < first + count) || return -Inf
-    return _log_rule_prior(prior, variable, count, weight_sum)
+    return _log_rule_prior(prior, variable, count, _prior_weight_sum(prior, ncuts, weight_sum))
 end
 
 """
@@ -135,6 +146,13 @@ rows in a child, a variable of weight zero, or a depth at or beyond
 
 The second method builds the [`TreeState`](@ref) first, routing every
 training row.
+
+Under `constraint_policy = :globally_conditioned_prior` the result is the
+logarithm of an unnormalized mass: the product above with the eligible rules
+of that policy, for a tree whose leaves each hold at least `min_leaf_n`
+training rows (or the root-only tree), and `-Inf` for any other tree. The
+normalizing constant, the probability of that event under the grid prior, is
+not computed; it cancels in every ratio the sampler uses.
 
 # Example
 
@@ -165,33 +183,37 @@ function logprior(state::TreeState, data::BARTData, prior::TreePrior)
     p = size(data.bins, 2)
     _check_prior_weights(prior, p)
     return _logprior!(zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data), state,
-        data.bins, prior)
+        data.bins, prior, _grid_sizes(data))
 end
 
 logprior(tree::Tree, data::BARTData, prior::TreePrior) =
     logprior(TreeState(tree, data, prior), data, prior)
 
 function _logprior!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, state::TreeState, bins::AbstractMatrix, prior::TreePrior)
+    hist::Vector{Int32}, state::TreeState, bins::AbstractMatrix, prior::TreePrior,
+    ncuts::Vector{Int32})
     tree = state.tree
+    # The globally conditioned prior is zero outside its support.
+    _in_support(state, prior) || return -Inf
     total = 0.0
     for node in _node_ids(tree)
         tree.used[node] || continue
         depth = tree.depth[node]
+        split = _node_split(prior, depth, state.count[node])
         if _is_leaf(tree, node)
             # A forced terminal node contributes log(1) = 0.
-            state.splittable[node] && (total += log1p(-split_probability(prior, depth)))
+            state.splittable[node] && (total += log1p(-split))
             continue
         end
         state.splittable[node] || return -Inf
-        _, weight_sum = _enumerate_legal!(legal_first, legal_count, hist, bins,
-            _node_rows(state, node), prior, depth)
+        _, weight_sum = _enumerate_node!(legal_first, legal_count, hist, bins, ncuts, tree,
+            node, _node_rows(state, node), prior)
         variable = tree.variable[node]
         count = Int(legal_count[variable])
         first = Int(legal_first[variable])
         (count > 0 && first <= tree.cutpoint[node] < first + count) || return -Inf
-        total += log(split_probability(prior, depth)) +
-                 _log_rule_prior(prior, variable, count, weight_sum)
+        total += log(split) + _log_rule_prior(prior, variable, count,
+            _prior_weight_sum(prior, ncuts, weight_sum))
     end
     return total
 end
@@ -242,6 +264,10 @@ The probability of each tree is `exp(logprior(tree, data, prior))`.
 Leaf values are left at zero: they are not part of the tree prior. `capacity`
 is passed to `TreeState`.
 
+Only the default `constraint_policy = :local_legal_rule_prior` is supported.
+The globally conditioned prior is not a product of local draws, and asking
+for a draw from it raises `NotImplementedError`.
+
 # Example
 
 ```jldoctest
@@ -264,6 +290,8 @@ true
 """
 function draw_tree(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior;
     capacity = nothing) where {T}
+    prior.grid && throw(NotImplementedError("constraint_policy of draw_tree",
+        repr(prior.constraint_policy), ":local_legal_rule_prior"))
     state = TreeState(data, prior; capacity = capacity)
     tree = state.tree
     bins = data.bins

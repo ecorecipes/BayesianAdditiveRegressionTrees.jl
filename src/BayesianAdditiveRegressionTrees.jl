@@ -110,5 +110,8 @@ include("predict.jl")
 include("diagnostics.jl")
 include("statsapi.jl")
 include("show.jl")
+# Compatibility mode: reference profiles checked against other engines bit
+# for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
+include("compat/Compat.jl")
 
 end # module

@@ -1,0 +1,446 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-split-point",
+"description": "The threshold made of a uniform and the interval: one multiplication, one subtraction, one addition.",
+"function": "stochtree_split_point",
+"cases": [
+{
+"name": "small_1",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fc5f46bf0057304",
+"decimal": 0.17152165622510307
+},
+"var_min": {
+"type": "f64",
+"bits": "3fa8000000000000",
+"decimal": 0.046875
+},
+"var_max": {
+"type": "f64",
+"bits": "3fef000000000000",
+"decimal": 0.96875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fca3d5381450608",
+"decimal": 0.2049965268325169
+}
+}
+},
+{
+"name": "small_2",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe56e321cce45f2",
+"decimal": 0.6697016298878096
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3fdd000000000000",
+"decimal": 0.453125
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd36bdd6a1aef63",
+"decimal": 0.3034585510429137
+}
+}
+},
+{
+"name": "small_3",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fdb396cae5310c0",
+"decimal": 0.4253799154651112
+},
+"var_min": {
+"type": "f64",
+"bits": "3fe3800000000000",
+"decimal": 0.609375
+},
+"var_max": {
+"type": "f64",
+"bits": "3fe8000000000000",
+"decimal": 0.75
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe56a09a441d72e",
+"decimal": 0.6691940506122813
+}
+}
+},
+{
+"name": "small_4",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe11dcabe95f8bd",
+"decimal": 0.5348867151622226
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3fe7000000000000",
+"decimal": 0.71875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd89ad371f79590",
+"decimal": 0.38444982652284754
+}
+}
+},
+{
+"name": "small_5",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe1f35bc37467bc",
+"decimal": 0.56095684218166
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3fef800000000000",
+"decimal": 0.984375
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe1ab8e5466961d",
+"decimal": 0.5521918915225715
+}
+}
+},
+{
+"name": "small_6",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fa1c369b78a4a50",
+"decimal": 0.03469400754433549
+},
+"var_min": {
+"type": "f64",
+"bits": "3fa8000000000000",
+"decimal": 0.046875
+},
+"var_max": {
+"type": "f64",
+"bits": "3fc8000000000000",
+"decimal": 0.1875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3faa7f7addcf7273",
+"decimal": 0.05175384481092218
+}
+}
+},
+{
+"name": "small_7",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fde802270d5ce94",
+"decimal": 0.47657071131764295
+},
+"var_min": {
+"type": "f64",
+"bits": "3f90000000000000",
+"decimal": 0.015625
+},
+"var_max": {
+"type": "f64",
+"bits": "3fee800000000000",
+"decimal": 0.953125
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fdd982049c871ab",
+"decimal": 0.4624100418602903
+}
+}
+},
+{
+"name": "small_8",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe172ba912ab951",
+"decimal": 0.5452549777308296
+},
+"var_min": {
+"type": "f64",
+"bits": "3fa0000000000000",
+"decimal": 0.03125
+},
+"var_max": {
+"type": "f64",
+"bits": "3fed800000000000",
+"decimal": 0.921875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe08a2e294a0d0c",
+"decimal": 0.5168677145415201
+}
+}
+},
+{
+"name": "small_9",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe5fdbe638a497e",
+"decimal": 0.6872245735305993
+},
+"var_min": {
+"type": "f64",
+"bits": "3fa8000000000000",
+"decimal": 0.046875
+},
+"var_max": {
+"type": "f64",
+"bits": "3fe8000000000000",
+"decimal": 0.75
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe0f669ddfd3bac",
+"decimal": 0.5300797782637026
+}
+}
+},
+{
+"name": "small_10",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3feb3364752ad741",
+"decimal": 0.8500234878945109
+},
+"var_min": {
+"type": "f64",
+"bits": "3fbc000000000000",
+"decimal": 0.109375
+},
+"var_max": {
+"type": "f64",
+"bits": "3fef800000000000",
+"decimal": 0.984375
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3feb4cf7e6857c59",
+"decimal": 0.853145551907697
+}
+}
+},
+{
+"name": "small_11",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe3351ef2cc4083",
+"decimal": 0.6002344839235011
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3fef800000000000",
+"decimal": 0.984375
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe2e84a77010f81",
+"decimal": 0.5908558201121964
+}
+}
+},
+{
+"name": "shallow_12",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe272badad40bdf",
+"decimal": 0.5765051149359087
+},
+"var_min": {
+"type": "f64",
+"bits": "3fd0000000000000",
+"decimal": 0.25
+},
+"var_max": {
+"type": "f64",
+"bits": "3fee000000000000",
+"decimal": 0.9375
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe4aee07671c82a",
+"decimal": 0.6463472665184373
+}
+}
+},
+{
+"name": "shallow_13",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fdbea77b4ece646",
+"decimal": 0.4361857668733119
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3fec000000000000",
+"decimal": 0.875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd86d28be4f497d",
+"decimal": 0.3816625460141479
+}
+}
+},
+{
+"name": "signed_14",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fe2c89de25705a7",
+"decimal": 0.5869893475248106
+},
+"var_min": {
+"type": "f64",
+"bits": "bfef000000000000",
+"decimal": -0.96875
+},
+"var_max": {
+"type": "f64",
+"bits": "0010000000000000",
+"decimal": 2.2250738585072014e-308
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfd99b4e1977650c",
+"decimal": -0.40010406958533973
+}
+}
+},
+{
+"name": "signed_15",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fee4eb552f4716e",
+"decimal": 0.9471079464160945
+},
+"var_min": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3ff0000000000000",
+"decimal": 1.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fee4eb552f4716e",
+"decimal": 0.9471079464160945
+}
+}
+},
+{
+"name": "signed_16",
+"inputs": {
+"u": {
+"type": "f64",
+"bits": "3fdadfe063e28776",
+"decimal": 0.41991433863051186
+},
+"var_min": {
+"type": "f64",
+"bits": "bfee000000000000",
+"decimal": -0.9375
+},
+"var_max": {
+"type": "f64",
+"bits": "0010000000000000",
+"decimal": 2.2250738585072014e-308
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe1670ed12dd080",
+"decimal": -0.543830307533895
+}
+}
+}
+],
+"tolerances": {
+"value": {
+"class": "exact_bits"
+}
+}
+}

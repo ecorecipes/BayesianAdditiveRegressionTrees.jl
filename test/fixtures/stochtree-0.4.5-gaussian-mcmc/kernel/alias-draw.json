@@ -1,0 +1,493 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-alias-draw",
+"description": "Discrete draws by the engine's alias method: the weights it built the table from, the uniform it drew, and the zero-based index it returned (grow or prune; the position of the chosen leaf or leaf parent in the engine's list; the split variable).",
+"function": "stochtree_alias_draw",
+"cases": [
+{
+"name": "small_step_1",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3ff0000000000000", "0000000000000000"],
+"decimal": [1.0, 0.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe086566a35cd18",
+"decimal": 0.5163986277024462
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_leaf_2",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3ff0000000000000"],
+"decimal": [1.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe242e8abcf8c7d",
+"decimal": 0.5706675868681398
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_variable_3",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5555555555555", "3fd5555555555555", "3fd5555555555555"],
+"decimal": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
+},
+"u": {
+"type": "f64",
+"bits": "3f9d2858fe026120",
+"decimal": 0.028474226478096942
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_step_4",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fba54369b99db50",
+"decimal": 0.10284749316074948
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_leaf_5",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [4],
+"bits": ["3fd0000000000000", "3fd0000000000000", "3fd0000000000000", "3fd0000000000000"],
+"decimal": [0.25, 0.25, 0.25, 0.25]
+},
+"u": {
+"type": "f64",
+"bits": "3fe32a79b14eca72",
+"decimal": 0.5989349806826125
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 2
+}
+}
+},
+{
+"name": "small_leaf_6",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fc999999999999a", "3fc999999999999a", "3fc999999999999a", "3fc999999999999a", "3fc999999999999a"],
+"decimal": [0.2, 0.2, 0.2, 0.2, 0.2]
+},
+"u": {
+"type": "f64",
+"bits": "3fda0868bb25fbf4",
+"decimal": 0.4067632510777337
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 2
+}
+}
+},
+{
+"name": "small_step_7",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3ff0000000000000", "0000000000000000"],
+"decimal": [1.0, 0.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe086566a35cd18",
+"decimal": 0.5163986277024462
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_step_8",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fd8e83d2a4250c8",
+"decimal": 0.3891747391401279
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_variable_9",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5555555555555", "3fd5555555555555", "3fd5555555555555"],
+"decimal": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
+},
+"u": {
+"type": "f64",
+"bits": "3fca391d6a1d1870",
+"decimal": 0.20486800843554276
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_step_10",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fdf8d75619a5faa",
+"decimal": 0.4930089429049028
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_step_11",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fee1806cd1a2a2f",
+"decimal": 0.9404329305555786
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 1
+}
+}
+},
+{
+"name": "small_variable_12",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5555555555555", "3fd5555555555555", "3fd5555555555555"],
+"decimal": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
+},
+"u": {
+"type": "f64",
+"bits": "3fe24ce105ebed22",
+"decimal": 0.5718846431404112
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 1
+}
+}
+},
+{
+"name": "small_leaf_parent_13",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3ff0000000000000"],
+"decimal": [1.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe8c1cec52bc9bf",
+"decimal": 0.7736581660267844
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_variable_14",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5555555555555", "3fd5555555555555", "3fd5555555555555"],
+"decimal": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
+},
+"u": {
+"type": "f64",
+"bits": "3fee5041313fcbd7",
+"decimal": 0.9472967111490743
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 2
+}
+}
+},
+{
+"name": "small_step_15",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fbf9315fe1c2718",
+"decimal": 0.12333810285431601
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "small_step_16",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fe300c80694e161",
+"decimal": 0.5938453796907589
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 1
+}
+}
+},
+{
+"name": "shallow_leaf_parent_17",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3ff0000000000000"],
+"decimal": [1.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe2324a33a7eb0c",
+"decimal": 0.568638897791375
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "shallow_step_18",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fe531efd3daa60a",
+"decimal": 0.6623458040023149
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 1
+}
+}
+},
+{
+"name": "shallow_leaf_parent_19",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3ff0000000000000"],
+"decimal": [1.0]
+},
+"u": {
+"type": "f64",
+"bits": "3fe293be6706f022",
+"decimal": 0.5805351269004897
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "signed_step_20",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fe058c65dfd8e62",
+"decimal": 0.5108367763281871
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 1
+}
+}
+},
+{
+"name": "signed_leaf_parent_21",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"u": {
+"type": "f64",
+"bits": "3fccfeeda3e8fb38",
+"decimal": 0.22652979377195392
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+},
+{
+"name": "signed_leaf_parent_22",
+"inputs": {
+"weights": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3ff0000000000000"],
+"decimal": [1.0]
+},
+"u": {
+"type": "f64",
+"bits": "3f82809421b86f00",
+"decimal": 0.009034306792322422
+}
+},
+"expected": {
+"index": {
+"type": "i64",
+"value": 0
+}
+}
+}
+]
+}

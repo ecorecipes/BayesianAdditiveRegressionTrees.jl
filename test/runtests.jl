@@ -20,11 +20,29 @@ include("tree_test_support.jl")
 # helpers shared by the sampler test files.
 include("ensemble_reference.jl")
 include("sampler_test_support.jl")
+# M4 test support for the alternative tree-prior policies and the classic
+# engines: an independent enumeration under the globally conditioned prior,
+# the two tiny problems and their exact posteriors.
+include("grid_tree_reference.jl")
+include("m4_tiny_problems.jl")
+include("m4_exact_support.jl")
+# The Julia side of the classic-engine oracles: workload preparation, record
+# validation, diagnostics and the equivalence screen. Loading it needs no
+# engine.
+include(joinpath("reference", "oracle_runner.jl"))
+include(joinpath("reference", "equivalence.jl"))
+# M4 parity support for the StochTree profile: the layout shared with the
+# fixture generator, and the helpers that read the stored fixtures. Neither
+# needs the engine.
+include(joinpath("reference", "stochtree", "fixture_layout.jl"))
+include("compat_stochtree_support.jl")
 
-# Test files that need a live reference engine. None exists yet: the
-# reference environment and its adapters are later M0 and M4 work. A file is
-# added here only together with the suite it names.
+# Test files that need a live reference engine (test/reference/setup.sh). A
+# file is added here only together with the suite it names.
 const REFERENCE_FILES = String[]
+# M4: the black-box adapters for dbarts, BART `wbart` and BayesTree, and the
+# short plans of test/reference/equivalence-manifest.json.
+push!(REFERENCE_FILES, joinpath("reference", "test_classic_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -93,8 +111,23 @@ reference_transition(; kwargs...) =
     _inc("test_predict.jl")
     _inc("test_sampler_friedman.jl")
     _inc("test_sampler_quality.jl")
+    # M4: the alternative tree-prior policies that state the targets of the
+    # classic engines (layers T2 to T4 and T8). No engine is needed.
+    _inc("test_grid_policy.jl")
+    # M4: diagnostics, the screen, workload preparation and record
+    # validation of the classic-engine oracles, without any engine.
+    _inc("test_oracle_support.jl")
     _inc("test_benchmark_kit.jl")
     _inc("test_parity_support.jl")
+    # M4: compatibility mode. The harness, then the StochTree 0.4.5 profile
+    # against golden fixtures the instrumented engine produced (P0 kernels,
+    # P1a single transitions, P1b whole runs, and a statistical check). The
+    # fixtures are stored, so these run without the engine.
+    _inc("test_compat_harness.jl")
+    _inc("test_compat_stochtree_kernels.jl")
+    _inc("test_compat_stochtree_steps.jl")
+    _inc("test_compat_stochtree_trajectory.jl")
+    _inc("test_compat_stochtree_posterior.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

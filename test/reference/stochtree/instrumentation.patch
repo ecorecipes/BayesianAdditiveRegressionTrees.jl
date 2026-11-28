@@ -1,0 +1,787 @@
+diff -ruN a b
+--- a/src/forest.cpp
++++ b/src/forest.cpp
+@@ -6,6 +6,7 @@
+ #include <stochtree/meta.h>
+ #include <stochtree/partition_tracker.h>
+ #include <stochtree/tree_sampler.h>
++#include <stochtree/parity_log.h>
+ #include <stochtree/variance_model.h>
+ #include <memory>
+ 
+@@ -830,9 +831,23 @@
+     double leaf_init_val;
+     if (model_type == StochTree::ModelType::kConstantLeafGaussian) {
+         leaf_init_val = init_val / static_cast<double>(num_trees);
++        StochTree::ParityLog::Refresh();
++        if (StochTree::ParityLog::On()) {
++            double pb[2] = {init_val, static_cast<double>(num_trees)};
++            StochTree::ParityLog::Emit(StochTree::ParityLog::kInitBegin, pb, 2);
++            StochTree::ParityLog::Emit(StochTree::ParityLog::kResidual, residual->GetData().data(), residual->NumRows());
++        }
+         active_forest->SetLeafValue(leaf_init_val);
+         UpdateResidualEntireForest(*tracker, *data, *residual, active_forest.get(), false, std::minus<double>());
+         tracker->UpdatePredictions(active_forest.get(), *data);
++        if (StochTree::ParityLog::On()) {
++            StochTree::ParityLog::Emit(StochTree::ParityLog::kInitEnd, &leaf_init_val, 1);
++            StochTree::ParityLog::Emit(StochTree::ParityLog::kResidual, residual->GetData().data(), residual->NumRows());
++            std::vector<double> parity_pred(residual->NumRows());
++            for (int parity_i = 0; parity_i < residual->NumRows(); parity_i++) parity_pred[parity_i] = tracker->GetSamplePrediction(parity_i);
++            StochTree::ParityLog::Emit(StochTree::ParityLog::kPrediction, parity_pred);
++            StochTree::ParityLog::Flush();
++        }
+     } else if (model_type == StochTree::ModelType::kUnivariateRegressionLeafGaussian) {
+         leaf_init_val = init_val / static_cast<double>(num_trees);
+         active_forest->SetLeafValue(leaf_init_val);
+diff -ruN a b
+--- a/src/include/stochtree/distributions.h
++++ b/src/include/stochtree/distributions.h
+@@ -2,6 +2,7 @@
+ #define STOCHTREE_DISTRIBUTIONS_H
+ #include <numeric>
+ #include <random>
++#include <stochtree/parity_log.h>
+ /*!
+  * \brief A collection of random number generation utilities.
+  *
+@@ -19,7 +20,9 @@
+ inline double standard_uniform_draw_53bit(std::mt19937& gen) {
+   int32_t a = gen() >> 5;
+   int32_t b = gen() >> 6;
+-  return (a * 67108864.0 + b) / 9007199254740992.0;
++  double parity_value = (a * 67108864.0 + b) / 9007199254740992.0;
++  ParityLog::RawUniform(a, b, parity_value);
++  return parity_value;
+ }
+ 
+ /*!
+@@ -45,21 +48,28 @@
+   inline double operator()(std::mt19937& gen) {
+     if (has_cached_value_) {
+       has_cached_value_ = false;
++      ParityLog::Normal(cached_value_, true);
+       return cached_value_;
+     } else {
++      ParityLog::Scope parity_scope;
+       double u, v, r, s;
+       do {
+         u = standard_uniform_draw_53bit(gen) * 2.0 - 1.0;
+         v = standard_uniform_draw_53bit(gen) * 2.0 - 1.0;
+         s = u * u + v * v;
+       } while (s >= 1.0 || s == 0.0);
+-      r = std::sqrt(-2.0 * std::log(s) / s);
++      r = std::sqrt(-2.0 * ParityLog::inner_log_(s) / s);
+       has_cached_value_ = true;
+       cached_value_ = v * r;
+-      return u * r;
++      double parity_value = u * r;
++      ParityLog::Normal(parity_value, false);
++      return parity_value;
+     }
+   }
+ 
++  bool ParityHasCachedValue() const { return has_cached_value_; }
++  double ParityCachedValue() const { return cached_value_; }
++
+  private:
+   bool has_cached_value_;
+   double cached_value_;
+@@ -80,7 +90,7 @@
+     v = standard_uniform_draw_53bit(gen) * 2.0 - 1.0;
+     s = u * u + v * v;
+   } while (s >= 1.0 || s == 0.0);
+-  r = std::sqrt(-2.0 * std::log(s) / s);
++  r = std::sqrt(-2.0 * ParityLog::inner_log_(s) / s);
+   return u * r * sd + mean;
+ };
+ 
+@@ -96,22 +106,22 @@
+ 
+   inline double operator()(std::mt19937& gen, double shape, double scale) {
+     if (shape == 1.0) {
+-      return -std::log(standard_uniform_draw_53bit(gen)) * scale;
++      return -ParityLog::inner_log_(standard_uniform_draw_53bit(gen)) * scale;
+     } else if (shape < 1.0) {
+       // Modified Ahrens-Dieter used by numpy:
+       // https://github.com/numpy/numpy/blob/main/numpy/random/src/distributions/distributions.c
+       while (true) {
+         double u = standard_uniform_draw_53bit(gen);
+         double v0 = standard_uniform_draw_53bit(gen);
+-        double v = -std::log(v0);
++        double v = -ParityLog::inner_log_(v0);
+         if (u <= 1.0 - shape) {
+-          double x = std::pow(u, 1.0 / shape);
++          double x = ParityLog::inner_pow_(u, 1.0 / shape);
+           if (x <= v) {
+             return x * scale;
+           }
+         } else {
+-          double y = -std::log((1 - u) / shape);
+-          double x = std::pow(1.0 - shape + shape * y, 1.0 / shape);
++          double y = -ParityLog::inner_log_((1 - u) / shape);
++          double x = ParityLog::inner_pow_(1.0 - shape + shape * y, 1.0 / shape);
+           if (x <= v + y) {
+             return x * scale;
+           }
+@@ -132,7 +142,7 @@
+         if (u < 1.0 - 0.0331 * (x * x) * (x * x)) {
+             return b * v * scale;
+         }
+-        if (std::log(u) < 0.5 * x * x + b * (1.0 - v + std::log(v))) {
++        if (ParityLog::inner_log_(u) < 0.5 * x * x + b * (1.0 - v + ParityLog::inner_log_(v))) {
+             return b * v * scale;
+         }
+       }
+@@ -152,7 +162,7 @@
+         v = standard_uniform_draw_53bit(gen) * 2.0 - 1.0;
+         s = u * u + v * v;
+       } while (s >= 1.0 || s == 0.0);
+-      r = std::sqrt(-2.0 * std::log(s) / s);
++      r = std::sqrt(-2.0 * ParityLog::inner_log_(s) / s);
+       has_cached_normal_value_ = true;
+       cached_normal_value_ = v * r;
+       return u * r;
+@@ -172,24 +182,24 @@
+  * When shape == 0.0, return 0.0
+  * https://en.wikipedia.org/wiki/Gamma_distribution#Random_variate_generation
+  */
+-inline double sample_gamma(std::mt19937& gen, double shape, double scale) {
++inline double sample_gamma_unlogged(std::mt19937& gen, double shape, double scale) {
+   if (shape == 1.0) {
+-    return -std::log(standard_uniform_draw_53bit(gen)) * scale;
++    return -ParityLog::inner_log_(standard_uniform_draw_53bit(gen)) * scale;
+   } else if (shape < 1.0) {
+     // Modified Ahrens-Dieter used by numpy:
+     // https://github.com/numpy/numpy/blob/main/numpy/random/src/distributions/distributions.c
+     while (true) {
+       double u = standard_uniform_draw_53bit(gen);
+       double v0 = standard_uniform_draw_53bit(gen);
+-      double v = -std::log(v0);
++      double v = -ParityLog::inner_log_(v0);
+       if (u <= 1.0 - shape) {
+-        double x = std::pow(u, 1.0 / shape);
++        double x = ParityLog::inner_pow_(u, 1.0 / shape);
+         if (x <= v) {
+           return x * scale;
+         }
+       } else {
+-        double y = -std::log((1 - u) / shape);
+-        double x = std::pow(1.0 - shape + shape * y, 1.0 / shape);
++        double y = -ParityLog::inner_log_((1 - u) / shape);
++        double x = ParityLog::inner_pow_(1.0 - shape + shape * y, 1.0 / shape);
+         if (x <= v + y) {
+           return x * scale;
+         }
+@@ -209,7 +219,7 @@
+           u2 = standard_uniform_draw_53bit(gen) * 2.0 - 1.0;
+           s = u1 * u1 + u2 * u2;
+         } while (s >= 1.0 || s == 0.0);
+-        x = u1 * std::sqrt(-2.0 * std::log(s) / s);            
++        x = u1 * std::sqrt(-2.0 * ParityLog::inner_log_(s) / s);            
+         v = 1.0 + c * x;
+       } while (v <= 0.0);
+       v = v * v * v;
+@@ -217,13 +227,21 @@
+       if (u < 1.0 - 0.0331 * (x * x) * (x * x)) {
+           return b * v * scale;
+       }
+-      if (std::log(u) < 0.5 * x * x + b * (1.0 - v + std::log(v))) {
++      if (ParityLog::inner_log_(u) < 0.5 * x * x + b * (1.0 - v + ParityLog::inner_log_(v))) {
+           return b * v * scale;
+       }
+     }
+   } else {
+     return 0.0;
+   }
++}
++
++/*! The engine's sample_gamma, unchanged above under another name, with its result logged. */
++inline double sample_gamma(std::mt19937& gen, double shape, double scale) {
++  ParityLog::Scope parity_scope;
++  double parity_value = sample_gamma_unlogged(gen, shape, scale);
++  ParityLog::Gamma(shape, scale, parity_value);
++  return parity_value;
+ }
+ 
+ /*!
+diff -ruN a b
+--- a/src/include/stochtree/leaf_model.h
++++ b/src/include/stochtree/leaf_model.h
+@@ -516,6 +516,8 @@
+    * \brief Whether this model requires a basis vector for posterior inference and prediction
+    */
+   inline bool RequiresBasis() {return false;}
++  double ParityScale() { return tau_; }
++  UnivariateNormalSampler& ParityNormalSampler() { return normal_sampler_; }
+  private:
+   double tau_;
+   UnivariateNormalSampler normal_sampler_;
+diff -ruN a b
+--- a/src/include/stochtree/normal_sampler.h
++++ b/src/include/stochtree/normal_sampler.h
+@@ -17,6 +17,7 @@
+   double Sample(double mean, double variance, std::mt19937& gen) {
+     return mean + std::sqrt(variance) * std_normal_dist_(gen);
+   }
++  standard_normal& ParityDistribution() { return std_normal_dist_; }
+  private:
+   /*! \brief Standard normal distribution */
+   standard_normal std_normal_dist_;
+diff -ruN a b
+--- a/src/include/stochtree/parity_log.h
++++ b/src/include/stochtree/parity_log.h
+@@ -0,0 +1,171 @@
++/*
++ * Parity instrumentation for the BayesianAdditiveRegressionTrees.jl reference
++ * build of StochTree 0.4.5. This file is NOT part of StochTree: it is added by
++ * test/reference/stochtree/instrumentation.patch of
++ * https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl (MIT).
++ *
++ * It writes an event stream to the file named by the environment variable
++ * STOCHTREE_PARITY_LOG. With the variable unset nothing is written. No call
++ * here takes part in the engine's arithmetic: values are computed by the
++ * engine's own expressions and passed in afterwards, and the two wrappers
++ * log_ and pow_ call std::log and std::pow and return their results unchanged.
++ *
++ * Record layout (native byte order, 8-byte words): tag, count, then `count`
++ * payload words, every word an IEEE-754 double. Integers are stored as
++ * doubles; all of them are far below 2^53.
++ */
++#ifndef STOCHTREE_PARITY_LOG_H_
++#define STOCHTREE_PARITY_LOG_H_
++
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++namespace StochTree {
++namespace ParityLog {
++
++enum Tag : int {
++  kRawUniform = 1,     // a, b, value: every 53-bit uniform, whoever asked
++  kUniform = 2,        // value: a uniform the sampler itself consumed
++  kNormal = 3,         // value, was_cached
++  kGamma = 4,          // shape, scale, value
++  kMath = 5,           // kind (0 log, 1 pow), x, y, value: a call the sampler itself makes
++  kMathInner = 6,      // the same for a call inside a variate transform
++  kLogMl = 10,         // tau, sum_w, sum_yw, sigma2, value
++  kPosterior = 11,     // tau, sum_w, sum_yw, sigma2, mean, variance, n
++  kLeafDraw = 12,      // node, mean, variance, value
++  kSplitPoint = 13,    // u, var_min, var_max, value
++  kSigma2 = 15,        // a, b, n, shape, scale, value
++  kTau = 16,           // a, b, num_leaves, sum_sq, shape, scale, value
++  kVarRange = 17,      // var_min, var_max, k, v_1 .. v_k
++  kTreeBegin = 20,     // tree
++  kTreeEnd = 21,       // tree
++  kStep = 22,          // step, prob_grow, grow_possible, prune_possible
++  kGrow = 23,          // see tree_sampler.h
++  kPrune = 24,         // see tree_sampler.h
++  kTreeState = 30,     // see DumpTree in tree_sampler.h
++  kResidual = 31,      // n values
++  kScalars = 32,       // sigma2, tau, cache_has, cache_value
++  kSweepBegin = 33,    // alpha, beta, min_samples_leaf, max_depth, sigma2, tau, num_trees, p, weights
++  kSweepEnd = 34,      // (none)
++  kInitBegin = 35,     // init_val, num_trees
++  kInitEnd = 36,       // leaf_init_val
++  kPrediction = 37,    // n values: the tracker's running forest prediction
++  kTreePrediction = 38 // tree, n values: the tracker's prediction of one tree
++};
++
++struct Logger {
++  std::FILE* file = nullptr;
++  std::string path;
++  int depth = 0;
++};
++
++inline Logger& Get() {
++  static Logger logger;
++  return logger;
++}
++
++/*! Re-read the environment variable. Called where a sampler entry point starts. */
++inline void Refresh() {
++  Logger& logger = Get();
++  const char* p = std::getenv("STOCHTREE_PARITY_LOG");
++  std::string wanted = (p == nullptr) ? std::string() : std::string(p);
++  if (wanted == logger.path) return;
++  if (logger.file != nullptr) {
++    std::fclose(logger.file);
++    logger.file = nullptr;
++  }
++  logger.path = wanted;
++  if (!wanted.empty()) logger.file = std::fopen(wanted.c_str(), "ab");
++}
++
++inline bool On() { return Get().file != nullptr; }
++
++inline void Emit(int tag, const double* values, std::size_t count) {
++  Logger& logger = Get();
++  if (logger.file == nullptr) return;
++  double header[2] = {static_cast<double>(tag), static_cast<double>(count)};
++  std::fwrite(header, sizeof(double), 2, logger.file);
++  if (count > 0) std::fwrite(values, sizeof(double), count, logger.file);
++}
++
++inline void Emit(int tag, const std::vector<double>& values) {
++  Emit(tag, values.data(), values.size());
++}
++
++inline void Flush() {
++  Logger& logger = Get();
++  if (logger.file != nullptr) std::fflush(logger.file);
++}
++
++/*! Marks code whose uniforms belong to a variate transform, not to the sampler. */
++struct Scope {
++  Scope() { Get().depth++; }
++  ~Scope() { Get().depth--; }
++};
++
++inline void RawUniform(double a, double b, double value) {
++  if (!On()) return;
++  double raw[3] = {a, b, value};
++  Emit(kRawUniform, raw, 3);
++  if (Get().depth == 0) Emit(kUniform, &value, 1);
++}
++
++inline void Normal(double value, bool was_cached) {
++  if (!On()) return;
++  double v[2] = {value, was_cached ? 1.0 : 0.0};
++  Emit(kNormal, v, 2);
++}
++
++inline void Gamma(double shape, double scale, double value) {
++  if (!On()) return;
++  double v[3] = {shape, scale, value};
++  Emit(kGamma, v, 3);
++}
++
++/*! std::log, logged. */
++inline double log_(double x) {
++  double value = std::log(x);
++  if (On()) {
++    double v[4] = {0.0, x, 0.0, value};
++    Emit(kMath, v, 4);
++  }
++  return value;
++}
++
++/*! std::log inside a variate transform, logged. */
++inline double inner_log_(double x) {
++  double value = std::log(x);
++  if (On()) {
++    double v[4] = {0.0, x, 0.0, value};
++    Emit(kMathInner, v, 4);
++  }
++  return value;
++}
++
++/*! std::pow inside a variate transform, logged. */
++inline double inner_pow_(double x, double y) {
++  double value = std::pow(x, y);
++  if (On()) {
++    double v[4] = {1.0, x, y, value};
++    Emit(kMathInner, v, 4);
++  }
++  return value;
++}
++
++/*! std::pow, logged. */
++inline double pow_(double x, double y) {
++  double value = std::pow(x, y);
++  if (On()) {
++    double v[4] = {1.0, x, y, value};
++    Emit(kMath, v, 4);
++  }
++  return value;
++}
++
++}  // namespace ParityLog
++}  // namespace StochTree
++
++#endif  // STOCHTREE_PARITY_LOG_H_
+diff -ruN a b
+--- a/src/include/stochtree/tree_sampler.h
++++ b/src/include/stochtree/tree_sampler.h
+@@ -10,6 +10,7 @@
+ #include <stochtree/ensemble.h>
+ #include <stochtree/leaf_model.h>
+ #include <stochtree/openmp_utils.h>
++#include <stochtree/parity_log.h>
+ #include <stochtree/partition_tracker.h>
+ #include <stochtree/prior.h>
+ 
+@@ -859,6 +860,73 @@
+   }
+ }
+ 
++/*! Parity instrumentation (not part of StochTree): the state of one tree, of its partition and of its predictions. */
++static inline void ParityDumpTree(Tree* tree, ForestTracker& tracker, int tree_num, bool with_predictions) {
++  if (!ParityLog::On()) return;
++  std::vector<double> out;
++  int num_nodes = tree->NumNodes();
++  out.push_back(tree_num);
++  out.push_back(num_nodes);
++  for (int i = 0; i < num_nodes; i++) {
++    bool deleted = tree->IsDeleted(i);
++    bool leaf = deleted || tree->IsLeaf(i);
++    out.push_back(deleted ? 1.0 : 0.0);
++    out.push_back(deleted ? -1.0 : tree->Parent(i));
++    out.push_back(leaf ? -1.0 : tree->LeftChild(i));
++    out.push_back(leaf ? -1.0 : tree->RightChild(i));
++    out.push_back(leaf ? -1.0 : tree->SplitIndex(i));
++    out.push_back(leaf ? 0.0 : tree->Threshold(i));
++    out.push_back((deleted || !leaf) ? 0.0 : tree->LeafValue(i));
++    out.push_back(deleted ? 0.0 : static_cast<double>(tracker.UnsortedNodeBegin(tree_num, i)));
++    out.push_back(deleted ? 0.0 : static_cast<double>(tracker.UnsortedNodeSize(tree_num, i)));
++  }
++  out.push_back(tree->leaves_.size());
++  for (auto& v : tree->leaves_) out.push_back(v);
++  out.push_back(tree->leaf_parents_.size());
++  for (auto& v : tree->leaf_parents_) out.push_back(v);
++  out.push_back(tree->deleted_nodes_.size());
++  for (auto& v : tree->deleted_nodes_) out.push_back(v);
++  std::vector<data_size_t>& indices = tracker.GetUnsortedNodeSampleTracker()->GetFeaturePartition(tree_num)->indices_;
++  out.push_back(indices.size());
++  for (auto& v : indices) out.push_back(v);
++  ParityLog::Emit(ParityLog::kTreeState, out);
++  if (with_predictions) {
++    int n = tracker.GetNumObservations();
++    std::vector<double> pred(n + 1);
++    pred[0] = tree_num;
++    for (int i = 0; i < n; i++) pred[i + 1] = tracker.GetTreeSamplePrediction(i, tree_num);
++    ParityLog::Emit(ParityLog::kTreePrediction, pred);
++  }
++}
++
++/*! Parity instrumentation (not part of StochTree): the residual and the tracker's running forest prediction. */
++static inline void ParityDumpResidual(ForestTracker& tracker, ColumnVector& residual) {
++  if (!ParityLog::On()) return;
++  int n = residual.NumRows();
++  ParityLog::Emit(ParityLog::kResidual, residual.GetData().data(), n);
++  std::vector<double> pred(n);
++  for (int i = 0; i < n; i++) pred[i] = tracker.GetSamplePrediction(i);
++  ParityLog::Emit(ParityLog::kPrediction, pred);
++}
++
++/*! Parity instrumentation (not part of StochTree): everything one tree update reads. */
++template <typename LeafModel>
++static inline void ParityDumpTreeUpdate(int tag, Tree* tree, ForestTracker& tracker, LeafModel& leaf_model, ColumnVector& residual, int tree_num, double global_variance) {
++  if (!ParityLog::On()) return;
++  if (std::getenv("STOCHTREE_PARITY_STEPS") == nullptr) return;
++  double t = tree_num;
++  ParityLog::Emit(tag, &t, 1);
++  ParityDumpResidual(tracker, residual);
++  ParityDumpTree(tree, tracker, tree_num, true);
++  double scalars[4] = {global_variance, std::nan(""), 0.0, 0.0};
++  if constexpr (std::is_same_v<LeafModel, GaussianConstantLeafModel>) {
++    scalars[1] = leaf_model.ParityScale();
++    scalars[2] = leaf_model.ParityNormalSampler().ParityDistribution().ParityHasCachedValue() ? 1.0 : 0.0;
++    scalars[3] = leaf_model.ParityNormalSampler().ParityDistribution().ParityCachedValue();
++  }
++  ParityLog::Emit(ParityLog::kScalars, scalars, 4);
++}
++
+ template <typename LeafModel, typename LeafSuffStat, typename... LeafSuffStatConstructorArgs>
+ static inline void MCMCGrowTreeOneIter(Tree* tree, ForestTracker& tracker, LeafModel& leaf_model, ForestDataset& dataset, ColumnVector& residual, 
+                                        TreePrior& tree_prior, std::mt19937& gen, int tree_num, std::vector<double>& variable_weights, 
+@@ -880,8 +948,12 @@
+ 
+   // Terminate early if cannot be split
+   bool accept;
++  const double parity_nan = std::nan("");
++  double parity_grow[20] = {0.0, static_cast<double>(leaf_chosen), static_cast<double>(leaf_depth), parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, parity_nan, static_cast<double>(num_leaves), static_cast<double>(tree->NumLeafParents()), prob_grow_old};
+   if ((leaf_depth >= max_depth) && (max_depth != -1)) {
+     accept = false;
++    parity_grow[0] = 1.0;
++    ParityLog::Emit(ParityLog::kGrow, parity_grow, 20);
+   } else {
+ 
+     // Select a split variable at random
+@@ -894,13 +966,32 @@
+     // TODO: specialize this for binary / ordered categorical / unordered categorical variables
+     double var_min, var_max;
+     VarSplitRange(tracker, dataset, tree_num, leaf_chosen, var_chosen, var_min, var_max);
++    parity_grow[3] = var_chosen;
++    parity_grow[4] = var_min;
++    parity_grow[5] = var_max;
++    if (ParityLog::On()) {
++      std::vector<double> parity_range = {var_min, var_max, 0.0};
++      for (auto parity_it = tracker.UnsortedNodeBeginIterator(tree_num, leaf_chosen); parity_it != tracker.UnsortedNodeEndIterator(tree_num, leaf_chosen); parity_it++) {
++        parity_range.push_back(dataset.CovariateValue(*parity_it, var_chosen));
++      }
++      parity_range[2] = static_cast<double>(parity_range.size() - 3);
++      ParityLog::Emit(ParityLog::kVarRange, parity_range);
++    }
+     if (var_max <= var_min) {
++      parity_grow[0] = 2.0;
++      ParityLog::Emit(ParityLog::kGrow, parity_grow, 20);
+       return;
+     }
+     
+     // Split based on var_min to var_max in a given node
+     double split_point_chosen = standard_uniform_draw_53bit(gen) * (var_max - var_min) + var_min;
+ 
++    parity_grow[6] = split_point_chosen;
++    if (ParityLog::On()) {
++      double parity_split[3] = {var_min, var_max, split_point_chosen};
++      ParityLog::Emit(ParityLog::kSplitPoint, parity_split, 3);
++    }
++
+     // Create a split object
+     TreeSplit split = TreeSplit(split_point_chosen);
+ 
+@@ -913,15 +1004,20 @@
+     int32_t left_n = std::get<2>(split_eval);
+     int32_t right_n = std::get<3>(split_eval);
+ 
++    parity_grow[7] = left_n;
++    parity_grow[8] = right_n;
++    parity_grow[13] = split_log_marginal_likelihood;
++    parity_grow[14] = no_split_log_marginal_likelihood;
++
+     // Reject the split if either of the left and right nodes are smaller than tree_prior.GetMinSamplesLeaf()
+     bool left_node_sample_cutoff = left_n >= tree_prior.GetMinSamplesLeaf();
+     bool right_node_sample_cutoff = right_n >= tree_prior.GetMinSamplesLeaf();
+     if ((left_node_sample_cutoff) && (right_node_sample_cutoff)) {
+       
+       // Determine probability of growing the split node and its two new left and right nodes
+-      double pg = tree_prior.GetAlpha() * std::pow(1+leaf_depth, -tree_prior.GetBeta());
+-      double pgl = tree_prior.GetAlpha() * std::pow(1+leaf_depth+1, -tree_prior.GetBeta());
+-      double pgr = tree_prior.GetAlpha() * std::pow(1+leaf_depth+1, -tree_prior.GetBeta());
++      double pg = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_depth, -tree_prior.GetBeta());
++      double pgl = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_depth+1, -tree_prior.GetBeta());
++      double pgr = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_depth+1, -tree_prior.GetBeta());
+ 
+       // Determine whether a "grow" move is possible from the newly formed tree
+       // in order to compute the probability of choosing "prune" from the new tree
+@@ -943,8 +1039,8 @@
+ 
+       // Compute the final MH ratio
+       double log_mh_ratio = (
+-        std::log(pg) + std::log(1-pgl) + std::log(1-pgr) - std::log(1-pg) + std::log(prob_prune_new) +
+-        std::log(p_leaf_parent) - std::log(prob_grow_old) - std::log(p_leaf) - no_split_log_marginal_likelihood + split_log_marginal_likelihood
++        ParityLog::log_(pg) + ParityLog::log_(1-pgl) + ParityLog::log_(1-pgr) - ParityLog::log_(1-pg) + ParityLog::log_(prob_prune_new) +
++        ParityLog::log_(p_leaf_parent) - ParityLog::log_(prob_grow_old) - ParityLog::log_(p_leaf) - no_split_log_marginal_likelihood + split_log_marginal_likelihood
+       );
+       // Threshold at 0
+       if (log_mh_ratio > 0) {
+@@ -952,7 +1048,15 @@
+       }
+ 
+       // Draw a uniform random variable and accept/reject the proposal on this basis
+-      double log_acceptance_prob = std::log(standard_uniform_draw_53bit(gen));
++      double log_acceptance_prob = ParityLog::log_(standard_uniform_draw_53bit(gen));
++      parity_grow[9] = non_constant ? 1.0 : 0.0;
++      parity_grow[10] = prob_prune_new;
++      parity_grow[11] = pg;
++      parity_grow[12] = pgl;
++      parity_grow[15] = log_mh_ratio;
++      parity_grow[16] = log_acceptance_prob;
++      parity_grow[0] = (log_acceptance_prob <= log_mh_ratio) ? 5.0 : 4.0;
++      ParityLog::Emit(ParityLog::kGrow, parity_grow, 20);
+       if (log_acceptance_prob <= log_mh_ratio) {
+         accept = true;
+         AddSplitToModel(tracker, dataset, tree_prior, split, gen, tree, tree_num, leaf_chosen, var_chosen, false, num_threads);
+@@ -962,6 +1066,8 @@
+ 
+     } else {
+       accept = false;
++      parity_grow[0] = 3.0;
++      ParityLog::Emit(ParityLog::kGrow, parity_grow, 20);
+     }
+   }
+ }
+@@ -993,9 +1099,9 @@
+   int32_t right_n = std::get<3>(split_eval);
+   
+   // Determine probability of growing the split node and its two new left and right nodes
+-  double pg = tree_prior.GetAlpha() * std::pow(1+leaf_parent_depth, -tree_prior.GetBeta());
+-  double pgl = tree_prior.GetAlpha() * std::pow(1+leaf_parent_depth+1, -tree_prior.GetBeta());
+-  double pgr = tree_prior.GetAlpha() * std::pow(1+leaf_parent_depth+1, -tree_prior.GetBeta());
++  double pg = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_parent_depth, -tree_prior.GetBeta());
++  double pgl = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_parent_depth+1, -tree_prior.GetBeta());
++  double pgr = tree_prior.GetAlpha() * ParityLog::pow_(1+leaf_parent_depth+1, -tree_prior.GetBeta());
+ 
+   // Determine whether a "prune" move is possible from the new tree,
+   // in order to compute the probability of choosing "grow" from the new tree
+@@ -1025,8 +1131,8 @@
+ 
+   // Compute the final MH ratio
+   double log_mh_ratio = (
+-    std::log(1-pg) - std::log(pg) - std::log(1-pgl) - std::log(1-pgr) + std::log(prob_prune_old) +
+-    std::log(p_leaf) - std::log(prob_grow_new) - std::log(p_leaf_parent) + no_split_log_marginal_likelihood - split_log_marginal_likelihood
++    ParityLog::log_(1-pg) - ParityLog::log_(pg) - ParityLog::log_(1-pgl) - ParityLog::log_(1-pgr) + ParityLog::log_(prob_prune_old) +
++    ParityLog::log_(p_leaf) - ParityLog::log_(prob_grow_new) - ParityLog::log_(p_leaf_parent) + no_split_log_marginal_likelihood - split_log_marginal_likelihood
+   );
+   // Threshold at 0
+   if (log_mh_ratio > 0) {
+@@ -1035,7 +1141,11 @@
+ 
+   // Draw a uniform random variable and accept/reject the proposal on this basis
+   bool accept;
+-  double log_acceptance_prob = std::log(standard_uniform_draw_53bit(gen));
++  double log_acceptance_prob = ParityLog::log_(standard_uniform_draw_53bit(gen));
++  if (ParityLog::On()) {
++    double parity_prune[17] = {static_cast<double>(leaf_parent_chosen), static_cast<double>(leaf_parent_depth), static_cast<double>(left_node), static_cast<double>(right_node), static_cast<double>(left_n), static_cast<double>(right_n), prob_grow_new, prob_prune_old, pg, pgl, split_log_marginal_likelihood, no_split_log_marginal_likelihood, log_mh_ratio, log_acceptance_prob, (log_acceptance_prob <= log_mh_ratio) ? 1.0 : 0.0, static_cast<double>(num_leaves), static_cast<double>(num_leaf_parents)};
++    ParityLog::Emit(ParityLog::kPrune, parity_prune, 17);
++  }
+   if (log_acceptance_prob <= log_mh_ratio) {
+     accept = true;
+     RemoveSplitFromModel(tracker, dataset, tree_prior, gen, tree, tree_num, leaf_parent_chosen, left_node, right_node, false);
+@@ -1084,6 +1194,10 @@
+   // Draw a split rule at random
+   data_size_t step_chosen = step_dist(gen);
+   bool accept;
++  if (ParityLog::On()) {
++    double parity_step[4] = {static_cast<double>(step_chosen), prob_grow, grow_possible ? 1.0 : 0.0, prune_possible ? 1.0 : 0.0};
++    ParityLog::Emit(ParityLog::kStep, parity_step, 4);
++  }
+   
+   if (step_chosen == 0) {
+     MCMCGrowTreeOneIter<LeafModel, LeafSuffStat, LeafSuffStatConstructorArgs...>(
+@@ -1131,12 +1245,22 @@
+                                      LeafSuffStatConstructorArgs&... leaf_suff_stat_args) {
+   // Run the MCMC algorithm for each tree
+   int num_trees = forests.NumTrees();
++  ParityLog::Refresh();
++  if (ParityLog::On()) {
++    std::vector<double> parity_sweep = {tree_prior.GetAlpha(), tree_prior.GetBeta(), static_cast<double>(tree_prior.GetMinSamplesLeaf()), static_cast<double>(tree_prior.GetMaxDepth()), global_variance, std::nan(""), static_cast<double>(active_forest.NumTrees()), static_cast<double>(variable_weights.size())};
++    if constexpr (std::is_same_v<LeafModel, GaussianConstantLeafModel>) {
++      parity_sweep[5] = leaf_model.ParityScale();
++    }
++    for (auto& parity_w : variable_weights) parity_sweep.push_back(parity_w);
++    ParityLog::Emit(ParityLog::kSweepBegin, parity_sweep);
++  }
+   for (const int& i : sweep_update_indices) {
+     // Adjust any model state needed to run a tree sampler
+     // For models that involve Bayesian backfitting, this amounts to adding tree i's 
+     // predictions back to the residual (thus, training a model on the "partial residual")
+     // For more general "blocked MCMC" models, this might require changes to a ForestTracker or Dataset object
+     Tree* tree = active_forest.GetTree(i);
++    ParityDumpTreeUpdate<LeafModel>(ParityLog::kTreeBegin, tree, tracker, leaf_model, residual, i, global_variance);
+     AdjustStateBeforeTreeSampling<LeafModel>(tracker, leaf_model, dataset, residual, tree_prior, backfitting, tree, i);
+     
+     // Sample tree i
+@@ -1155,6 +1279,15 @@
+     // predictions back out of the residual (thus, using an updated "partial residual" in the following interation).
+     // For more general "blocked MCMC" models, this might require changes to a ForestTracker or Dataset object
+     AdjustStateAfterTreeSampling<LeafModel>(tracker, leaf_model, dataset, residual, tree_prior, backfitting, tree, i);
++    ParityDumpTreeUpdate<LeafModel>(ParityLog::kTreeEnd, tree, tracker, leaf_model, residual, i, global_variance);
++  }
++  if (ParityLog::On()) {
++    ParityLog::Emit(ParityLog::kSweepEnd, nullptr, 0);
++    ParityDumpResidual(tracker, residual);
++    for (int parity_j = 0; parity_j < active_forest.NumTrees(); parity_j++) {
++      ParityDumpTree(active_forest.GetTree(parity_j), tracker, parity_j, false);
++    }
++    ParityLog::Flush();
+   }
+ 
+   if (keep_forest) {
+diff -ruN a b
+--- a/src/include/stochtree/variance_model.h
++++ b/src/include/stochtree/variance_model.h
+@@ -11,6 +11,7 @@
+ #include <stochtree/gamma_sampler.h>
+ #include <stochtree/ig_sampler.h>
+ #include <stochtree/meta.h>
++#include <stochtree/parity_log.h>
+ 
+ #include <random>
+ 
+@@ -46,9 +47,16 @@
+     return b + (0.5 * sum_sq_resid);
+   }
+   double SampleVarianceParameter(Eigen::VectorXd& residuals, double a, double b, std::mt19937& gen) {
++    ParityLog::Refresh();
+     double ig_shape = PosteriorShape(residuals, a, b);
+     double ig_scale = PosteriorScale(residuals, a, b);
+-    return ig_sampler_.Sample(ig_shape, ig_scale, gen);
++    double parity_value = ig_sampler_.Sample(ig_shape, ig_scale, gen);
++    if (ParityLog::On()) {
++      double ps[6] = {a, b, static_cast<double>(residuals.rows()), ig_shape, ig_scale, parity_value};
++      ParityLog::Emit(ParityLog::kSigma2, ps, 6);
++      ParityLog::Flush();
++    }
++    return parity_value;
+   }
+   double SampleVarianceParameter(Eigen::VectorXd& residuals, Eigen::VectorXd& weights, double a, double b, std::mt19937& gen) {
+     double ig_shape = PosteriorShape(residuals, weights, a, b);
+@@ -73,9 +81,16 @@
+     return (b/2.0) + (mu_sq/2.0);
+   }
+   double SampleVarianceParameter(TreeEnsemble* ensemble, double a, double b, std::mt19937& gen) {
++    ParityLog::Refresh();
+     double ig_shape = PosteriorShape(ensemble, a, b);
+     double ig_scale = PosteriorScale(ensemble, a, b);
+-    return ig_sampler_.Sample(ig_shape, ig_scale, gen);
++    double parity_value = ig_sampler_.Sample(ig_shape, ig_scale, gen);
++    if (ParityLog::On()) {
++      double pt[7] = {a, b, static_cast<double>(ensemble->NumLeaves()), ensemble->SumLeafSquared(), ig_shape, ig_scale, parity_value};
++      ParityLog::Emit(ParityLog::kTau, pt, 7);
++      ParityLog::Flush();
++    }
++    return parity_value;
+   }
+  private:
+   InverseGammaSampler ig_sampler_;
+diff -ruN a b
+--- a/src/leaf_model.cpp
++++ b/src/leaf_model.cpp
+@@ -1,26 +1,37 @@
+ #include <stochtree/distributions.h>
+ #include <stochtree/leaf_model.h>
++#include <stochtree/parity_log.h>
+ #include <boost/math/special_functions/gamma.hpp>
+ 
+ namespace StochTree {
+ 
+ double GaussianConstantLeafModel::SplitLogMarginalLikelihood(GaussianConstantSuffStat& left_stat, GaussianConstantSuffStat& right_stat, double global_variance) {
+   double left_log_ml = (
+-    -0.5*std::log(1 + tau_*(left_stat.sum_w/global_variance)) + ((tau_*left_stat.sum_yw*left_stat.sum_yw)/(2.0*global_variance*(tau_*left_stat.sum_w + global_variance)))
++    -0.5*ParityLog::log_(1 + tau_*(left_stat.sum_w/global_variance)) + ((tau_*left_stat.sum_yw*left_stat.sum_yw)/(2.0*global_variance*(tau_*left_stat.sum_w + global_variance)))
+   );
+ 
+   double right_log_ml = (
+-    -0.5*std::log(1 + tau_*(right_stat.sum_w/global_variance)) + ((tau_*right_stat.sum_yw*right_stat.sum_yw)/(2.0*global_variance*(tau_*right_stat.sum_w + global_variance)))
++    -0.5*ParityLog::log_(1 + tau_*(right_stat.sum_w/global_variance)) + ((tau_*right_stat.sum_yw*right_stat.sum_yw)/(2.0*global_variance*(tau_*right_stat.sum_w + global_variance)))
+   );
+ 
++  if (ParityLog::On()) {
++    double pl[5] = {tau_, left_stat.sum_w, left_stat.sum_yw, global_variance, left_log_ml};
++    ParityLog::Emit(ParityLog::kLogMl, pl, 5);
++    double pr[5] = {tau_, right_stat.sum_w, right_stat.sum_yw, global_variance, right_log_ml};
++    ParityLog::Emit(ParityLog::kLogMl, pr, 5);
++  }
+   return left_log_ml + right_log_ml;
+ }
+ 
+ double GaussianConstantLeafModel::NoSplitLogMarginalLikelihood(GaussianConstantSuffStat& suff_stat, double global_variance) {
+   double log_ml = (
+-    -0.5*std::log(1 + tau_*(suff_stat.sum_w/global_variance)) + ((tau_*suff_stat.sum_yw*suff_stat.sum_yw)/(2.0*global_variance*(tau_*suff_stat.sum_w + global_variance)))
++    -0.5*ParityLog::log_(1 + tau_*(suff_stat.sum_w/global_variance)) + ((tau_*suff_stat.sum_yw*suff_stat.sum_yw)/(2.0*global_variance*(tau_*suff_stat.sum_w + global_variance)))
+   );
+ 
++  if (ParityLog::On()) {
++    double pn[5] = {tau_, suff_stat.sum_w, suff_stat.sum_yw, global_variance, log_ml};
++    ParityLog::Emit(ParityLog::kLogMl, pn, 5);
++  }
+   return log_ml;
+ }
+ 
+@@ -56,6 +67,12 @@
+     
+     // Draw from N(mean, stddev^2) and set the leaf parameter with each draw
+     node_mu = normal_sampler_.Sample(node_mean, node_variance, gen);
++    if (ParityLog::On()) {
++      double pp[7] = {tau_, node_suff_stat.sum_w, node_suff_stat.sum_yw, global_variance, node_mean, node_variance, static_cast<double>(node_suff_stat.n)};
++      ParityLog::Emit(ParityLog::kPosterior, pp, 7);
++      double pd[4] = {static_cast<double>(leaf_id), node_mean, node_variance, node_mu};
++      ParityLog::Emit(ParityLog::kLeafDraw, pd, 4);
++    }
+     tree->SetLeaf(leaf_id, node_mu);
+   }
+ }

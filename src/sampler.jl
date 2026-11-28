@@ -137,7 +137,9 @@ state between sweeps.
 
 The model is the one described under [`bart`](@ref), and the keywords that
 define it are the same: `ntrees`, `k`, `nu`, `calibration_q`, `alpha`,
-`beta`, `min_leaf_n`, `max_depth`, `sigest`, and, for the first method,
+`beta`, `min_leaf_n`, `max_depth`, `sigest`, the alternative tree-prior
+policies `constraint_policy`, `variable_mass`, `small_node_n` and
+`small_node_split_factor` with the label `model_id`, and, for the first method,
 `float_type`, `cutpoints`, `response_transform` and `feature_names`, which
 are passed to [`BARTData`](@ref). The second method takes prepared data and
 then requires `sigest`, in the original units of the response, because a
@@ -235,10 +237,22 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
     min_leaf_n = 1, max_depth = nothing, grow_weight = 0.5, prune_weight = 0.5,
     initial_sigma2 = nothing, check_every = 100, prior_only = false, seed = nothing,
-    rng = nothing, chain = 1) where {T,B}
+    rng = nothing, chain = 1, constraint_policy = :local_legal_rule_prior,
+    forced_terminal_policy = nothing, variable_mass = :uniform_eligible_variables,
+    small_node_n = 0, small_node_split_factor = 1.0,
+    model_id = nothing) where {T,B}
+    # The forced-terminal convention follows the constraint policy unless the
+    # caller states it, in which case the configuration checks the pair.
+    forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
+             constraint_policy === :globally_conditioned_prior ?
+             :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
+    label = model_id !== nothing ? (; model_id = model_id) : (;)
     model = gaussian_model_config(data; sigest = sigest_value, ntrees = ntrees, k = k,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
-        min_leaf_n = min_leaf_n, max_depth = max_depth)
+        min_leaf_n = min_leaf_n, max_depth = max_depth,
+        constraint_policy = constraint_policy, forced_terminal_policy = forced,
+        variable_mass = variable_mass, small_node_n = small_node_n,
+        small_node_split_factor = small_node_split_factor, label...)
     prior_only isa Bool || throw(ArgumentError(
         "prior_only must be true or false, got $(repr(prior_only))"))
     check = _check_integer("check_every", check_every; min = 0)

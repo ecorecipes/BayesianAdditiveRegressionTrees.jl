@@ -49,6 +49,8 @@ makedocs(;
         "API Reference" => "api.md",
         "API Reference: fitting and prediction" => "api_sampler.md",
         "API Reference: trees and moves" => "api_trees.md",
+        "Compatibility Mode" => "compat.md",
+        "Comparison with Other Engines" => "comparison.md",
     ],
 )
 

@@ -68,13 +68,20 @@ Returns the joint states (tuples of indices into `trees`), their posterior
 probabilities, and the posterior means of `v`, of `1 / v`, and of `f(x)` and
 `f(x)^2` at each row of `probes`. `intervals` is the number of Simpson
 intervals over `log v` in `[lower, upper]`.
+
+`enumerated` is the one-tree support as `(tree, mass)` pairs. The default is
+the locally normalized legal-rule prior of `TreeReference`. Any other support
+with positive masses may be passed, normalized or not (the masses of the
+globally conditioned prior of grid_tree_reference.jl are not): only ratios of
+masses enter the posterior, and `log_evidence` is then relative to that
+unnormalized prior.
 """
 function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::Float64,
     nu::Float64, lambda::Float64, probes::Matrix{Float64};
-    intervals::Int = 1000, lower::Float64 = -30.0, upper::Float64 = 20.0)
+    intervals::Int = 1000, lower::Float64 = -30.0, upper::Float64 = 20.0,
+    enumerated = TreeReference.enumerate_trees(s))
     iseven(intervals) || error("Simpson's rule needs an even number of intervals")
     n = length(y)
-    enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
     ntrees = length(trees)

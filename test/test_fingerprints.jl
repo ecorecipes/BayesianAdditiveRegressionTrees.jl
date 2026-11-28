@@ -4,7 +4,7 @@
     # thing in a later session and on another platform. The digests were also
     # checked once against `shasum -a 256` of the pinned strings.
     model_string =
-        "{\"format\":\"bart-gaussian-model/1\"," *
+        "{\"format\":\"bart-gaussian-model/2\"," *
         "\"model_id\":\"julia_mvp_local_legal_finite_grid\"," *
         "\"likelihood\":\"gaussian_identity\",\"routing\":\"hard_le_left_gt_right\"," *
         "\"m\":200,\"alpha\":0.95,\"beta\":2.0,\"k\":2.0,\"nu\":3.0,\"calibration_q\":0.9," *
@@ -22,9 +22,10 @@
         "\"min_leaf_n\":1,\"max_depth\":null," *
         "\"forced_terminal_policy\":\"no_legal_rule_or_max_depth\"," *
         "\"constraint_policy\":\"local_legal_rule_prior\"," *
+        "\"small_node_n\":0,\"small_node_split_factor\":1.0," *
         "\"missing_predictors\":\"reject\",\"categorical_predictors\":\"reject\"," *
         "\"weights\":\"none\",\"sparsity\":\"off\",\"leaf_model\":\"constant\"}"
-    model_digest = "64a83fb9f34e7511e28f99236ac5bb371f78cf8347c379b64a29f3f756153516"
+    model_digest = "ce99ae4d978a7514aba82991212e28d442e60f9c336ee67e42bfde5d0b3d70b1"
 
     transition_string =
         "{\"format\":\"bart-transition/1\",\"algorithm\":\"local_mh_gibbs\"," *
@@ -132,12 +133,18 @@
         # The smallest representable change is visible.
         @test model_fingerprint(reference_model(; alpha = nextfloat(0.95))) != model_digest
 
-        # Every field is either varied above or an option with exactly one
-        # supported value. A new field must join one of the two groups.
+        # Every field is either varied above, an option checked against a
+        # list of supported values, or one of the two small-node fields. The
+        # last two, and the options that have more than one supported value
+        # since M4 (`variable_mass`, `forced_terminal_policy`,
+        # `constraint_policy`), can only be changed together, so their effect
+        # on the fingerprint is checked in test_grid_policy.jl. A new field
+        # must join one of the groups.
         varied = Set(Symbol(only(keys(kw))) for kw in changes)
-        single_valued = Set(keys(BART._MODEL_OPTIONS))
-        @test isempty(intersect(varied, single_valued))
-        @test union(varied, single_valued) == Set(fieldnames(GaussianModelConfig))
+        options = Set(keys(BART._MODEL_OPTIONS))
+        policy_fields = Set([:small_node_n, :small_node_split_factor])
+        @test isempty(intersect(varied, options))
+        @test union(varied, options, policy_fields) == Set(fieldnames(GaussianModelConfig))
     end
 
     @testset "model fingerprint does not see the transition" begin

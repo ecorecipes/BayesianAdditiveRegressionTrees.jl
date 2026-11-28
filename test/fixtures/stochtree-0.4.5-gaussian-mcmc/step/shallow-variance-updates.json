@@ -1,0 +1,732 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "step",
+"id": "stochtree-shallow-variance-updates",
+"description": "The two variance updates at the end of a sweep of case `shallow`: the whole forest and the residual before, the two gamma variates, the shapes and scales of the two inverse-gamma conditionals, and the variances after.",
+"transition": "stochtree_variance_updates",
+"steps": [
+{
+"name": "sweep_100",
+"note": "Case shallow, after the trees of sweep 100.",
+"state_before": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 1, 1]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 4, -1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 3, -1, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 1, -1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fedcd6002e2a3c6", "3fe3d74fd7d033c2", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.9313201958039989, 0.6200331893065754, 0.0, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "0000000000000000", "3fed871cd6b6720a", "3fe4dcdd67f62004", "bff97563d53cbd29"],
+"decimal": [0.0, 0.0, 0.9227432435614571, 0.6519610434052088, -1.5911596612530252]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [1, 2, 5, 12, 14, 17, 20, 24, 28, 3, 8, 9, 16, 30, 0, 4, 6, 7, 11, 13, 18, 22, 23, 25, 27, 19, 10, 15, 21, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [1]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, 4, 3]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 26, 14, 0]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 26, 5, 12, 14]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+},
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 2, 2]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, -1, 3, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 4, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fe16373103bd462", "0000000000000000", "3fd8de318f64958e", "0000000000000000", "0000000000000000"],
+"decimal": [0.5433898274483335, 0.0, 0.3885616207429273, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "bfe45e7d97f4fe88", "0000000000000000", "3ff25b44446f5b24", "3ff69d903f304c68"],
+"decimal": [0.0, -0.6365344970617608, 0.0, 1.1472819016686993, 1.4134676426226864]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [28, 24, 1, 8, 9, 12, 14, 16, 30, 17, 20, 2, 3, 6, 27, 5, 4, 7, 11, 13, 15, 0, 21, 22, 23, 10, 18, 19, 25, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [2]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [1, 3, 4]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 13, 0, 0, 9]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 18, 13, 9, 4]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+},
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 1, 1]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 4, -1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 3, -1, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, -1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fdfd15029917bd9", "3fcba20fa30beefc", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.4971504598560706, 0.21588321172009006, 0.0, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "0000000000000000", "bfea88cb7e700ff2", "3ff4d7e35a33d8a0", "3ff16ff59e899cd1"],
+"decimal": [0.0, 0.0, -0.8291985959517645, 1.3027070544754125, 1.089833850180913]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [24, 28, 0, 4, 6, 7, 10, 11, 13, 15, 17, 20, 21, 22, 23, 27, 8, 12, 14, 30, 1, 9, 16, 2, 3, 5, 19, 18, 25, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [1]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, 4, 3]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 16, 0, 20, 16]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 15, 16, 11, 4]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+}
+]
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [31],
+"bits": ["3fb28b6584b3c318", "bfa26f4447a7d9e0", "bfb920f773328490", "bf9f0c387b6ddbc0", "bf8385f8b45614c0", "bf962e8729a90480", "bfad7bde0f3b8370", "bf9f1354e495e0c0", "bf8bbd1ef5243e00", "3fb3ba381367d4f0", "bfb4b6718ce2c588", "3fbb8e8e1e0b9b58", "3fb9ce6a47c38b30", "bfb0414453d00160", "bf98a86a1f72dc00", "bf93f62f91a52c40", "bf96ec54f25f1d40", "3f703e92dded7d80", "3fbcd8326803c2a0", "3f924819d4285480", "bf9f32e76fe008a0", "bfa266afb3a77470", "3fb3121f036112b8", "3fa09088bd00a850", "3fb012510f63d1b8", "3fb7a5caa5146140", "bfb1d8a0c6e2b320", "bfc1feb83119761c", "bf9299db321032a0", "bf938c23dddc4880", "bfa34d4ede31b340"],
+"decimal": [0.07243952264594744, -0.036005147692708794, -0.09815928041872923, -0.030320055516735556, -0.009532874110627865, -0.021661865155924165, -0.05758565841620722, -0.030347181751012142, -0.013544313293578192, 0.07706022714394911, -0.0809088677367723, 0.10764396890190875, 0.10080589534804285, -0.06349589391903043, -0.024079950494265034, -0.01949381185958665, -0.022385909360108203, 0.003965924929473785, 0.11267390288754564, 0.017853168081348958, -0.030467621043506754, -0.035939684563097596, 0.07449525673389246, 0.032352707931139535, 0.06277948976259651, 0.09237352876914873, -0.06971173148731369, -0.14058592221674437, -0.018165039950008066, -0.019089279571808948, -0.03769918882685497]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3f732a5ff088ba88",
+"decimal": 0.004679083599099194
+}
+},
+"payload": {
+"forest_prediction": {
+"type": "f64[]",
+"shape": [31],
+"bits": ["bfea0a6bae6eee7b", "3feb7b8792cced36", "3ff2000fc42767e1", "3ff2000fc42767df", "bfea0a6bae6eee7f", "bfed997e8e06c799", "bfea0a6bae6eee7a", "bfea0a6bae6eee7f", "3fe4abac1b787599", "3feb7b8792cced36", "bfe1602c3fae9c6d", "bfea0a6bae6eee7f", "3fe4abac1b787599", "bfea0a6bae6eee7f", "3fe4abac1b787599", "bfe1602c3fae9c6d", "3feb7b8792cced36", "bff01c39554478be", "3ff5171342346961", "3ff517134234695d", "bff01c39554478bc", "bfe1602c3fae9c6d", "bfea0a6bae6eee7b", "bfea0a6bae6eee7b", "bff45e8550056a00", "3ff5171342346961", "3ff96c32f9949263", "bfea0a6bae6eee7a", "bff45e8550056a04", "3ff96c32f9949263", "3fe4abac1b787599"],
+"decimal": [-0.8137720496083171, 0.8588292948910865, 1.1250150358450741, 1.1250150358450737, -0.8137720496083175, -0.9249871038393734, -0.813772049608317, -0.8137720496083175, 0.6459560905965872, 0.8588292948910865, -0.5429898494520679, -0.8137720496083175, 0.6459560905965872, -0.8137720496083175, 0.6459560905965872, -0.5429898494520679, 0.8588292948910865, -1.0068906145821042, 1.318133600818861, 1.3181336008188602, -1.0068906145821037, -0.5429898494520679, -0.8137720496083171, -0.8137720496083171, -1.2730763555360909, 1.318133600818861, 1.5889158009751092, -0.813772049608317, -1.2730763555360918, 1.5889158009751092, 0.6459560905965872]
+},
+"leaf_scale": {
+"type": "f64",
+"bits": "3fe23096b6409f63",
+"decimal": 0.568431240045339
+}
+}
+},
+"variates": {
+"length": 2,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [2],
+"values": [2, 2]
+},
+"value": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["407072115f29afe9", "3fe54c998a54fd03"],
+"decimal": [263.1292411449818, 0.6656005574986071]
+},
+"payload": {
+"math_kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"math_value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+},
+"math_x": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+},
+"math_y": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+}
+},
+"expected": {
+"state_after": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 1, 1]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 4, -1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 3, -1, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 1, -1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fedcd6002e2a3c6", "3fe3d74fd7d033c2", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.9313201958039989, 0.6200331893065754, 0.0, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "0000000000000000", "3fed871cd6b6720a", "3fe4dcdd67f62004", "bff97563d53cbd29"],
+"decimal": [0.0, 0.0, 0.9227432435614571, 0.6519610434052088, -1.5911596612530252]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [1, 2, 5, 12, 14, 17, 20, 24, 28, 3, 8, 9, 16, 30, 0, 4, 6, 7, 11, 13, 18, 22, 23, 25, 27, 19, 10, 15, 21, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [1]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, 4, 3]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 26, 14, 0]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 26, 5, 12, 14]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+},
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 2, 2]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, -1, 3, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 4, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fe16373103bd462", "0000000000000000", "3fd8de318f64958e", "0000000000000000", "0000000000000000"],
+"decimal": [0.5433898274483335, 0.0, 0.3885616207429273, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "bfe45e7d97f4fe88", "0000000000000000", "3ff25b44446f5b24", "3ff69d903f304c68"],
+"decimal": [0.0, -0.6365344970617608, 0.0, 1.1472819016686993, 1.4134676426226864]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [28, 24, 1, 8, 9, 12, 14, 16, 30, 17, 20, 2, 3, 6, 27, 5, 4, 7, 11, 13, 15, 0, 21, 22, 23, 10, 18, 19, 25, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [2]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [1, 3, 4]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 13, 0, 0, 9]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 18, 13, 9, 4]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+},
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 1, 1]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 4, -1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 3, -1, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, -1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fdfd15029917bd9", "3fcba20fa30beefc", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.4971504598560706, 0.21588321172009006, 0.0, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "0000000000000000", "bfea88cb7e700ff2", "3ff4d7e35a33d8a0", "3ff16ff59e899cd1"],
+"decimal": [0.0, 0.0, -0.8291985959517645, 1.3027070544754125, 1.089833850180913]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [31],
+"values": [24, 28, 0, 4, 6, 7, 10, 11, 13, 15, 17, 20, 21, 22, 23, 27, 8, 12, 14, 30, 1, 9, 16, 2, 3, 5, 19, 18, 25, 26, 29]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [1]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, 4, 3]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 16, 0, 20, 16]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [31, 15, 16, 11, 4]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+}
+]
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [31],
+"bits": ["3fb28b6584b3c318", "bfa26f4447a7d9e0", "bfb920f773328490", "bf9f0c387b6ddbc0", "bf8385f8b45614c0", "bf962e8729a90480", "bfad7bde0f3b8370", "bf9f1354e495e0c0", "bf8bbd1ef5243e00", "3fb3ba381367d4f0", "bfb4b6718ce2c588", "3fbb8e8e1e0b9b58", "3fb9ce6a47c38b30", "bfb0414453d00160", "bf98a86a1f72dc00", "bf93f62f91a52c40", "bf96ec54f25f1d40", "3f703e92dded7d80", "3fbcd8326803c2a0", "3f924819d4285480", "bf9f32e76fe008a0", "bfa266afb3a77470", "3fb3121f036112b8", "3fa09088bd00a850", "3fb012510f63d1b8", "3fb7a5caa5146140", "bfb1d8a0c6e2b320", "bfc1feb83119761c", "bf9299db321032a0", "bf938c23dddc4880", "bfa34d4ede31b340"],
+"decimal": [0.07243952264594744, -0.036005147692708794, -0.09815928041872923, -0.030320055516735556, -0.009532874110627865, -0.021661865155924165, -0.05758565841620722, -0.030347181751012142, -0.013544313293578192, 0.07706022714394911, -0.0809088677367723, 0.10764396890190875, 0.10080589534804285, -0.06349589391903043, -0.024079950494265034, -0.01949381185958665, -0.022385909360108203, 0.003965924929473785, 0.11267390288754564, 0.017853168081348958, -0.030467621043506754, -0.035939684563097596, 0.07449525673389246, 0.032352707931139535, 0.06277948976259651, 0.09237352876914873, -0.06971173148731369, -0.14058592221674437, -0.018165039950008066, -0.019089279571808948, -0.03769918882685497]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3f6f220b9fd591f1",
+"decimal": 0.0038004138029228353
+}
+},
+"payload": {
+"forest_prediction": {
+"type": "f64[]",
+"shape": [31],
+"bits": ["bfea0a6bae6eee7b", "3feb7b8792cced36", "3ff2000fc42767e1", "3ff2000fc42767df", "bfea0a6bae6eee7f", "bfed997e8e06c799", "bfea0a6bae6eee7a", "bfea0a6bae6eee7f", "3fe4abac1b787599", "3feb7b8792cced36", "bfe1602c3fae9c6d", "bfea0a6bae6eee7f", "3fe4abac1b787599", "bfea0a6bae6eee7f", "3fe4abac1b787599", "bfe1602c3fae9c6d", "3feb7b8792cced36", "bff01c39554478be", "3ff5171342346961", "3ff517134234695d", "bff01c39554478bc", "bfe1602c3fae9c6d", "bfea0a6bae6eee7b", "bfea0a6bae6eee7b", "bff45e8550056a00", "3ff5171342346961", "3ff96c32f9949263", "bfea0a6bae6eee7a", "bff45e8550056a04", "3ff96c32f9949263", "3fe4abac1b787599"],
+"decimal": [-0.8137720496083171, 0.8588292948910865, 1.1250150358450741, 1.1250150358450737, -0.8137720496083175, -0.9249871038393734, -0.813772049608317, -0.8137720496083175, 0.6459560905965872, 0.8588292948910865, -0.5429898494520679, -0.8137720496083175, 0.6459560905965872, -0.8137720496083175, 0.6459560905965872, -0.5429898494520679, 0.8588292948910865, -1.0068906145821042, 1.318133600818861, 1.3181336008188602, -1.0068906145821037, -0.5429898494520679, -0.8137720496083171, -0.8137720496083171, -1.2730763555360909, 1.318133600818861, 1.5889158009751092, -0.813772049608317, -1.2730763555360918, 1.5889158009751092, 0.6459560905965872]
+},
+"leaf_scale": {
+"type": "f64",
+"bits": "3ff809d74bbda33a",
+"decimal": 1.50240258775939
+}
+}
+},
+"variates_consumed": 2,
+"decisions": {},
+"quantities": {
+"sigma2_shape": {
+"type": "f64",
+"bits": "402f000000000000",
+"decimal": 15.5
+},
+"sigma2_scale": {
+"type": "f64",
+"bits": "3faf741856765f0d",
+"decimal": 0.06143261008690901
+},
+"leaf_scale_shape": {
+"type": "f64",
+"bits": "4018000000000000",
+"decimal": 6.0
+},
+"leaf_scale_scale": {
+"type": "f64",
+"bits": "401688851bc2d77a",
+"decimal": 5.63332026840896
+}
+}
+}
+}
+],
+"tolerances": {
+"residuals": {
+"class": "exact_bits"
+},
+"noise": {
+"class": "exact_bits"
+},
+"payload.leaf_scale": {
+"class": "exact_bits"
+},
+"payload.forest_prediction": {
+"class": "exact_bits"
+},
+"forests.mean.split_value": {
+"class": "exact_bits"
+},
+"forests.mean.leaf_value": {
+"class": "exact_bits"
+},
+"quantities.sigma2_shape": {
+"class": "exact_bits"
+},
+"quantities.sigma2_scale": {
+"class": "exact_bits"
+},
+"quantities.leaf_scale_shape": {
+"class": "exact_bits"
+},
+"quantities.leaf_scale_scale": {
+"class": "exact_bits"
+}
+},
+"extensions": {
+"stochtree": {
+"case": "shallow",
+"note": "Depth limit 2 and minimum leaf size 3 on 31 observations, so that proposals stop at the depth limit and at the leaf-size check; an odd n gives a half-integer gamma shape.",
+"config": {
+"num_trees": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 100
+},
+"seed": {
+"type": "i64",
+"value": 202
+},
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 3
+},
+"max_depth": {
+"type": "i64",
+"value": 2
+},
+"standardize": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sigma2_global_shape": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sigma2_global_scale": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sample_sigma2_leaf": {
+"type": "bool",
+"value": true
+},
+"sigma2_leaf_shape": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"sigma2_leaf_scale": {
+"type": "f64",
+"bits": "3fc5555555555555",
+"decimal": 0.16666666666666666
+},
+"variable_weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [31, 2],
+"blob": {
+"path": "blobs/shallow-X.f64le",
+"sha256": "60b774a0561ced74ce5f3b6c8adec7a06939c2990df56d334e81955d9ba6efa5"
+}
+},
+"unpatched_engine_output_identical": true
+}
+}
+}

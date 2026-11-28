@@ -45,7 +45,10 @@ training row through it and checks that each rule exists in the grids of
   whenever the residual vector changes.
 - `splittable`: for each node, whether it has at least one legal rule under
   `prior` (which includes the depth limit). It depends on the node's rows and
-  depth only, so it is computed once when the node is created.
+  depth only, so it is computed once when the node is created. Under
+  `constraint_policy = :globally_conditioned_prior` it is whether the node
+  has an eligible rule of that policy, which depends on the rules of its
+  ancestors and its depth.
 - `ngrowable`: the number of leaves that are splittable, `|G(T)|` of the
   grow move. The number of prunable nodes is `tree.ncherries`.
 
@@ -273,6 +276,120 @@ end
 
 _histogram_scratch(data::BARTData) = zeros(Int32, maximum(length, data.cutpoints; init = 0) + 1)
 
+# ─── Eligible rules under the globally conditioned prior ────────────────────
+# `constraint_policy = :globally_conditioned_prior` (see `TreePrior`): the
+# eligible cutpoints of variable `v` at node `u` are those of the grid of `v`
+# that the ancestors of `u` leave available, whatever the training rows. An
+# ancestor with rule `(v, k)` sends bins below `k` left, so in its left
+# subtree the indices `1:k-1` remain and in its right subtree `k+1:end`. The
+# eligible set is therefore the contiguous range between the tightest such
+# bounds, found by walking from the node to the root.
+#
+# Written from the definitions of the grid-available cut set and the
+# grid-available variables in lab/wiki/specs/dbarts-gaussian.md, section
+# "Notation" (the same definitions are in the two other classic
+# specifications).
+
+# The number of cutpoints of every variable.
+_grid_sizes(data::BARTData) = Int32[length(c) for c in data.cutpoints]
+
+# Fill `legal_first[v]` and `legal_count[v]` with the eligible range of every
+# variable at `node` and return the number of variables that have one and the
+# sum of their weights, as `_enumerate_legal!` does for the default policy.
+function _enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    ncuts::Vector{Int32}, tree::Tree, node::Integer, prior::TreePrior)
+    # `legal_count` holds the last eligible index until the final loop.
+    for v in eachindex(ncuts)
+        legal_first[v] = 1
+        legal_count[v] = ncuts[v]
+    end
+    child = Int32(node)
+    parent = tree.parent[child]
+    while parent != NO_NODE
+        v = tree.variable[parent]
+        k = tree.cutpoint[parent]
+        if tree.left[parent] == child
+            legal_count[v] = min(legal_count[v], k - Int32(1))
+        else
+            legal_first[v] = max(legal_first[v], k + Int32(1))
+        end
+        child = parent
+        parent = tree.parent[child]
+    end
+    open = _depth_permits(prior, tree.depth[node])
+    nvariables = 0
+    weight_sum = 0.0
+    for v in eachindex(ncuts)
+        weight = _variable_weight(prior, v)
+        count = Int(legal_count[v]) - Int(legal_first[v]) + 1
+        if open && weight > 0 && count > 0
+            legal_count[v] = count
+            nvariables += 1
+            weight_sum += weight
+        else
+            legal_first[v] = 0
+            legal_count[v] = 0
+        end
+    end
+    return (nvariables, weight_sum)
+end
+
+# The rules that are eligible at `node` under the policy of `prior`. `rows`
+# are the training rows of the node, which only the default policy reads.
+@inline function _enumerate_node!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    hist::Vector{Int32}, bins::AbstractMatrix, ncuts::Vector{Int32}, tree::Tree,
+    node::Integer, rows, prior::TreePrior)
+    prior.grid && return _enumerate_grid!(legal_first, legal_count, ncuts, tree, node, prior)
+    return _enumerate_legal!(legal_first, legal_count, hist, bins, rows, prior,
+        tree.depth[node])
+end
+
+# Whether the two children that the rule `(variable, cutpoint)` would give a
+# node have an eligible rule, under the globally conditioned prior, from the
+# enumeration of the node itself in `legal_first` and `legal_count`. A child
+# keeps every other variable's range and one side of the split variable's.
+function _grid_children_splittable(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    prior::TreePrior, child_depth::Integer, variable::Integer, cutpoint::Integer)
+    _depth_permits(prior, child_depth) || return (false, false)
+    other = false
+    for v in eachindex(legal_count)
+        if v != variable && legal_count[v] > 0
+            other = true
+            break
+        end
+    end
+    first = Int(legal_first[variable])
+    last = first + Int(legal_count[variable]) - 1
+    return (other || cutpoint > first, other || cutpoint < last)
+end
+
+# The denominator of the variable mass in the prior. Under
+# `variable_mass = :uniform_all_variables` it is the weight of every variable
+# that has a cutpoint in its grid, at every node; otherwise it is the weight
+# of the variables eligible at the node, `eligible_sum`.
+@inline function _prior_weight_sum(prior::TreePrior, ncuts::Vector{Int32},
+    eligible_sum::Float64)
+    prior.all_variables || return eligible_sum
+    total = 0.0
+    for v in eachindex(ncuts)
+        ncuts[v] > 0 && (total += _variable_weight(prior, v))
+    end
+    return total
+end
+
+# The support of the globally conditioned prior: the root-only tree, and
+# every tree whose leaves each hold at least `min_leaf_n` training rows.
+function _in_support(state::TreeState, prior::TreePrior)
+    prior.grid || return true
+    tree = state.tree
+    tree.nleaves == 1 && return true
+    for node in _node_ids(tree)
+        (tree.used[node] && _is_leaf(tree, node)) || continue
+        state.count[node] >= prior.min_leaf_n || return false
+    end
+    return true
+end
+
 @noinline _throw_state_node(node) = throw(ArgumentError(
     "node must be the id of a node in use in the tree of the state, got $(repr(node))"))
 
@@ -292,6 +409,11 @@ the node is below `prior.max_depth`. Every cutpoint index in a range is
 counted as its own labelled rule, including indices that split the rows of
 this node identically. The result is empty for a node that is forced
 terminal. `node` may be a leaf or an internal node.
+
+Under `constraint_policy = :globally_conditioned_prior` the rules returned are
+the eligible ones of that policy instead: for each variable of positive
+weight, the cutpoints of its grid that the ancestors of the node leave
+available, whatever the training rows ([`TreePrior`](@ref)).
 
 The function reads the bins of the node's rows once per variable. It is
 checked against [`legal_rules_reference`](@ref) in the test suite.
@@ -327,8 +449,8 @@ function legal_rules(state::TreeState, data::BARTData, prior::TreePrior, node::I
     _check_prior_weights(prior, p)
     legal_first = zeros(Int32, p)
     legal_count = zeros(Int32, p)
-    _enumerate_legal!(legal_first, legal_count, _histogram_scratch(data), data.bins,
-        _node_rows(state, node), prior, state.tree.depth[node])
+    _enumerate_node!(legal_first, legal_count, _histogram_scratch(data), data.bins,
+        _grid_sizes(data), state.tree, node, _node_rows(state, node), prior)
     rules = @NamedTuple{variable::Int, cutpoints::UnitRange{Int}}[]
     for v in 1:p
         legal_count[v] > 0 || continue
@@ -360,7 +482,10 @@ that has a legal rule, the cutpoints being the legal one-based indices in
 increasing order.
 
 It uses no partition and no shortcut, and exists to check
-[`legal_rules`](@ref), whose ranges must list the same indices.
+[`legal_rules`](@ref), whose ranges must list the same indices. Under
+`constraint_policy = :globally_conditioned_prior` it lists the eligible rules
+of that policy, by descending from the root to `node` and testing every
+cutpoint of every grid against every rule on the way.
 
 # Example
 
@@ -384,6 +509,24 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
     _check_prior_weights(prior, p)
     rules = @NamedTuple{variable::Int, cutpoints::Vector{Int}}[]
     _depth_permits(prior, tree.depth[node]) || return rules
+    if prior.grid
+        # The path from the root: (variable, cutpoint, went left) per step.
+        steps = Tuple{Int,Int,Bool}[]
+        child = Int32(node)
+        while tree.parent[child] != NO_NODE
+            parent = tree.parent[child]
+            pushfirst!(steps, (Int(tree.variable[parent]), Int(tree.cutpoint[parent]),
+                tree.left[parent] == child))
+            child = parent
+        end
+        for v in 1:p
+            _variable_weight(prior, v) > 0 || continue
+            eligible = [k for k in eachindex(data.cutpoints[v]) if all(
+                step -> step[1] != v || (step[3] ? k < step[2] : k > step[2]), steps)]
+            isempty(eligible) || push!(rules, (variable = v, cutpoints = eligible))
+        end
+        return rules
+    end
     rows = [i for i in 1:n if _passes_through(tree, data.bins, i, node)]
     for v in 1:p
         _variable_weight(prior, v) > 0 || continue
@@ -506,6 +649,9 @@ function _build_partition!(state::TreeState{T}, data::BARTData, prior::TreePrior
     n = length(state.indices)
     hist = _histogram_scratch(data)
     scratch = Vector{Int32}(undef, n)
+    ncuts = _grid_sizes(data)
+    grid_first = zeros(Int32, length(ncuts))
+    grid_count = zeros(Int32, length(ncuts))
     state.first[ROOT_NODE] = 1
     state.count[ROOT_NODE] = n
     state.ngrowable = 0
@@ -514,8 +660,11 @@ function _build_partition!(state::TreeState{T}, data::BARTData, prior::TreePrior
         node = pop!(stack)
         # The rows of `node` are ascending here: its range has not been
         # partitioned yet.
-        state.splittable[node] =
-            _has_legal_rule(bins, _node_rows(state, node), prior, tree.depth[node], hist)
+        state.splittable[node] = prior.grid ?
+                                 _enumerate_grid!(grid_first, grid_count, ncuts, tree, node,
+            prior)[1] > 0 :
+                                 _has_legal_rule(bins, _node_rows(state, node), prior,
+            tree.depth[node], hist)
         if _is_leaf(tree, node)
             state.ngrowable += state.splittable[node]
             continue

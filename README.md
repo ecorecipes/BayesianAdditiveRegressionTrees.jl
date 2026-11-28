@@ -11,9 +11,13 @@ from them.
 The package is at M3 ("Native Gaussian sampler") of its
 [roadmap](lab/wiki/plan/roadmap.md). It fits **one model**: regression with
 Gaussian noise on numeric predictors, by Markov chain Monte Carlo with grow
-and prune moves. It is not registered, has had no release, and its results
-have not yet been compared systematically with any other BART implementation
-(that is milestone M4). Treat it as work in progress.
+and prune moves. It is not registered and has had no release. Its sampler
+has been compared with three classic R implementations on matched models
+(milestone M4, in progress): it agrees with dbarts restricted to grow and
+prune moves, and the other two were found not to sample the targets their
+specifications state; see "Comparison with Other Engines" in the
+documentation. Those runs were made on one development machine. Treat the
+package as work in progress.
 
 ## Features
 
@@ -113,7 +117,9 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
   leave training rows on both sides, and a node that cannot split is a leaf
   with prior probability one. These choices are stated in the documentation
   and differ in detail from other implementations' defaults; no equivalence
-  with any of them is claimed, and no matched comparison has been made yet.
+  with any of them is claimed. Options of `bart` can state the tree priors
+  of dbarts, BART and BayesTree for a matched comparison; they are not the
+  defaults.
 - **Noise calibration.** When `sigest` is not supplied it is estimated by
   least squares, with the sample standard deviation of the response as the
   fallback when no residual degree of freedom is left or the residual is

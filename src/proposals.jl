@@ -34,7 +34,8 @@ The weights `a_g` and `a_p` of the grow and prune move types, both positive.
 They are renormalized over the move types available in the current tree
 ([`move_probabilities`](@ref)), so only their ratio matters, and only in a
 tree where both moves are available. The rule of a grow is proposed from the
-prior rule measure of the node (see [`TreePrior`](@ref)).
+prior rule measure of the node (see [`TreePrior`](@ref)), normalized over the
+variables eligible at the node.
 
 The weights change the transition kernel, not the posterior target. The
 second method takes them from a [`TransitionConfig`](@ref).
@@ -155,7 +156,12 @@ one. All logarithms are natural and all fields are plain numbers.
   terminal) and `log_node_terminal = log(1 - p_u)`.
 - `log_prior_ratio = log p(T') - log p(T)`: for a grow,
   `log_split + log_rule_prior + log_left_terminal + log_right_terminal -
-  log_node_terminal`; for a prune, the negative of that.
+  log_node_terminal`; for a prune, the negative of that. Under
+  `constraint_policy = :globally_conditioned_prior` ([`TreePrior`](@ref)) it
+  is `-Inf` for a grow that would leave a child with fewer than `min_leaf_n`
+  training rows: the proposed tree is outside the support, `log_accept` is
+  `-Inf` and the move is always rejected. The five factors keep their
+  values.
 - `loglik_from`, `loglik_to`: the integrated log likelihood of the leaves the
   move replaces and of those it creates. `loglik_delta` is their difference.
 - `log_accept = loglik_delta + log_prior_ratio + log_q_reverse -
@@ -165,6 +171,9 @@ one. All logarithms are natural and all fields are plain numbers.
 The rule mass under the prior (`log_rule_prior`) and under the proposal
 (`log_rule_forward` or `log_rule_reverse`) are separate fields. They are
 equal while the rule is proposed from the prior, and then cancel in
+`log_accept`. They differ under `variable_mass = :uniform_all_variables`:
+the proposal draws the variable among those eligible at the node, the prior
+gives it its share of all variables, and the difference stays in
 `log_accept`.
 
 # Example
@@ -264,6 +273,7 @@ mutable struct ProposalWorkspace{T<:AbstractFloat}
     legal_first::Vector{Int32}
     legal_count::Vector{Int32}
     hist::Vector{Int32}
+    ncuts::Vector{Int32}
     pending::UInt8
     owner::Union{Nothing,TreeState{T}}
     node::Int32
@@ -282,7 +292,7 @@ mutable struct ProposalWorkspace{T<:AbstractFloat}
             "the number of training rows must be at most $(typemax(Int32)), got $n"))
         empty = _empty_leaf_stats(T)
         return new{T}(zeros(Int32, n), zeros(Int32, p), zeros(Int32, p),
-            _histogram_scratch(data), _PENDING_NONE, nothing, NO_NODE, NO_NODE, NO_NODE, 0,
+            _histogram_scratch(data), _grid_sizes(data), _PENDING_NONE, nothing, NO_NODE, NO_NODE, NO_NODE, 0,
             false, false, empty, empty, empty)
     end
 end
@@ -327,11 +337,14 @@ end
 @inline function _assemble_trace(move::Symbol, sign::Int, node::Int32, variable::Int32,
     cutpoint::Int32, counts::NTuple{4,Int}, forward::NTuple{3,Float64},
     reverse::NTuple{3,Float64}, prior_terms::NTuple{5,Float64}, loglik_from::Float64,
-    loglik_to::Float64)
+    loglik_to::Float64, in_support::Bool = true)
     log_q_forward = forward[1] + forward[2] + forward[3]
     log_q_reverse = reverse[1] + reverse[2] + reverse[3]
     log_split, log_rule, log_left, log_right, log_node = prior_terms
-    log_prior_ratio = sign * (log_split + log_rule + log_left + log_right - log_node)
+    # A proposed tree outside the support of the globally conditioned prior
+    # has prior mass zero.
+    log_prior_ratio = in_support ?
+                      sign * (log_split + log_rule + log_left + log_right - log_node) : -Inf
     loglik_delta = loglik_to - loglik_from
     log_accept = loglik_delta + log_prior_ratio + log_q_reverse - log_q_forward
     isnan(log_accept) && _throw_nan_accept(move, node)
@@ -341,9 +354,10 @@ end
         log_prior_ratio, loglik_from, loglik_to, loglik_delta, log_accept)
 end
 
-# log(1 - p) for a child at `depth`: zero when it is forced terminal.
-@inline _log_terminal(prior::TreePrior, splittable::Bool, depth::Integer) =
-    splittable ? log1p(-split_probability(prior, depth)) : 0.0
+# log(1 - p) for a child at `depth` holding `count` training rows: zero when
+# it is forced terminal.
+@inline _log_terminal(prior::TreePrior, splittable::Bool, depth::Integer, count::Integer) =
+    splittable ? log1p(-_node_split(prior, depth, count)) : 0.0
 
 # The grow of leaf `node` with a rule that is legal there. The enumeration of
 # the node is in the workspace: `legal_count[variable]` and `weight_sum`.
@@ -353,7 +367,8 @@ function _grow_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     weight_sum::Float64) where {T}
     tree = state.tree
     nlegal = Int(workspace.legal_count[variable])
-    log_rule_prior = _log_rule_prior(prior, variable, nlegal, weight_sum)
+    log_rule_prior = _log_rule_prior(prior, variable, nlegal,
+        _prior_weight_sum(prior, workspace.ncuts, weight_sum))
     log_rule_proposal = _log_rule_proposal(proposal, prior, variable, nlegal, weight_sum)
 
     count = Int(state.count[node])
@@ -365,8 +380,17 @@ function _grow_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     left_stats = _leaf_sufficient_stats(r, left_rows)
     right_stats = _leaf_sufficient_stats(r, right_rows)
     depth = Int(tree.depth[node])
-    left_splittable = _has_legal_rule(bins, left_rows, prior, depth + 1, workspace.hist)
-    right_splittable = _has_legal_rule(bins, right_rows, prior, depth + 1, workspace.hist)
+    left_splittable, right_splittable = if prior.grid
+        _grid_children_splittable(workspace.legal_first, workspace.legal_count, prior,
+            depth + 1, variable, cutpoint)
+    else
+        (_has_legal_rule(bins, left_rows, prior, depth + 1, workspace.hist),
+            _has_legal_rule(bins, right_rows, prior, depth + 1, workspace.hist))
+    end
+    # Under the globally conditioned prior a child may hold too few rows;
+    # the proposed tree is then outside the support.
+    in_support = !prior.grid ||
+                 (nleft >= prior.min_leaf_n && count - nleft >= prior.min_leaf_n)
 
     # Counts in T, and in T' = T with `node` internal. In T' the node is a
     # cherry, and its parent, if it was one, no longer is.
@@ -378,7 +402,7 @@ function _grow_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     grow_probability, _ = _move_probabilities(ngrow, nprune, proposal)
     _, prune_probability_to = _move_probabilities(ngrow_to, nprune_to, proposal)
 
-    split = split_probability(prior, depth)
+    split = _node_split(prior, depth, count)
     loglik_from = Float64(leaf_log_marginal(state.stats[node], v, tau2))
     loglik_to = Float64(leaf_log_marginal(left_stats, v, tau2)) +
                 Float64(leaf_log_marginal(right_stats, v, tau2))
@@ -398,9 +422,11 @@ function _grow_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
         (ngrow, nprune, ngrow_to, nprune_to),
         (log(grow_probability), -log(ngrow), log_rule_proposal),
         (log(prune_probability_to), -log(nprune_to), 0.0),
-        (log(split), log_rule_prior, _log_terminal(prior, left_splittable, depth + 1),
-            _log_terminal(prior, right_splittable, depth + 1), log1p(-split)),
-        loglik_from, loglik_to)
+        (log(split), log_rule_prior,
+            _log_terminal(prior, left_splittable, depth + 1, nleft),
+            _log_terminal(prior, right_splittable, depth + 1, count - nleft),
+            log1p(-split)),
+        loglik_from, loglik_to, in_support)
 end
 
 # The prune of the cherry `node`: the exact reverse of the grow that would
@@ -419,15 +445,16 @@ function _prune_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     # The rule measure of `node` as a leaf of T', which the reverse grow
     # draws from and the prior of T contains.
     depth = Int(tree.depth[node])
-    _, weight_sum = _enumerate_legal!(workspace.legal_first, workspace.legal_count,
-        workspace.hist, bins, rows, prior, depth)
+    _, weight_sum = _enumerate_node!(workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
     variable = tree.variable[node]
     cutpoint = tree.cutpoint[node]
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
         _throw_rule_node(node, variable, cutpoint)
-    log_rule_prior = _log_rule_prior(prior, variable, nlegal, weight_sum)
+    log_rule_prior = _log_rule_prior(prior, variable, nlegal,
+        _prior_weight_sum(prior, workspace.ncuts, weight_sum))
     log_rule_proposal = _log_rule_proposal(proposal, prior, variable, nlegal, weight_sum)
 
     # Counts in T, and in T' = T with `node` a leaf. In T' the node is
@@ -444,7 +471,7 @@ function _prune_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     _, prune_probability = _move_probabilities(ngrow, nprune, proposal)
     grow_probability_to, _ = _move_probabilities(ngrow_to, nprune_to, proposal)
 
-    split = split_probability(prior, depth)
+    split = _node_split(prior, depth, count)
     loglik_from = Float64(leaf_log_marginal(state.stats[l], v, tau2)) +
                   Float64(leaf_log_marginal(state.stats[rgt], v, tau2))
     loglik_to = Float64(leaf_log_marginal(node_stats, v, tau2))
@@ -460,8 +487,10 @@ function _prune_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
         (ngrow, nprune, ngrow_to, nprune_to),
         (log(prune_probability), -log(nprune), 0.0),
         (log(grow_probability_to), -log(ngrow_to), log_rule_proposal),
-        (log(split), log_rule_prior, _log_terminal(prior, left_splittable, depth + 1),
-            _log_terminal(prior, right_splittable, depth + 1), log1p(-split)),
+        (log(split), log_rule_prior,
+            _log_terminal(prior, left_splittable, depth + 1, state.count[l]),
+            _log_terminal(prior, right_splittable, depth + 1, state.count[rgt]),
+            log1p(-split)),
         loglik_from, loglik_to)
 end
 
@@ -527,8 +556,8 @@ function propose_grow!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     (_in_use(tree, node) && _is_leaf(tree, node) && state.splittable[node]) ||
         _throw_not_growable(node)
     (1 <= variable <= size(bins, 2)) || _throw_illegal_rule(node, variable, cutpoint)
-    _, weight_sum = _enumerate_legal!(workspace.legal_first, workspace.legal_count,
-        workspace.hist, bins, _node_rows(state, node), prior, tree.depth[node])
+    _, weight_sum = _enumerate_node!(workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, workspace.ncuts, tree, node, _node_rows(state, node), prior)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
@@ -677,9 +706,9 @@ function propose!(rng::AbstractRNG, state::TreeState{T}, workspace::ProposalWork
     grow = prune_probability == 0 || (grow_probability > 0 && rand(rng) < grow_probability)
     if grow
         node = _select_node(state, rand(rng, 1:ngrow), false)
-        nvariables, weight_sum = _enumerate_legal!(workspace.legal_first,
-            workspace.legal_count, workspace.hist, bins, _node_rows(state, node), prior,
-            tree.depth[node])
+        nvariables, weight_sum = _enumerate_node!(workspace.legal_first,
+            workspace.legal_count, workspace.hist, bins, workspace.ncuts, tree, node,
+            _node_rows(state, node), prior)
         variable, cutpoint = _draw_rule(rng, prior, workspace.legal_first,
             workspace.legal_count, nvariables, weight_sum)
         return _grow_trace!(state, workspace, bins, prior, proposal, r, T(v), T(tau2), node,

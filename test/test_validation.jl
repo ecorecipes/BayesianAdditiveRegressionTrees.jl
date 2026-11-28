@@ -90,7 +90,7 @@
             (; cutpoints = :equally_spaced),
             (; variable_mass = :fixed_eligible_weights),
             (; cutpoint_mass = :explicit_profile),
-            (; constraint_policy = :globally_conditioned_prior),
+            (; constraint_policy = :proposal_only_constraints),
             (; missing_predictors = :missing_in_attributes),
             (; categorical_predictors = :one_hot_train_fitted),
             (; weights = :observation_weights),
@@ -113,11 +113,25 @@
     # the tables cannot drift from the constructors.
     @testset "option tables are enforced" begin
         # Since M1 two options record how the data were prepared and have
-        # more than one implemented value; every other option has one.
+        # more than one implemented value. Since M4 three more do: the
+        # alternative tree-prior policies, which state the targets of the
+        # classic engines. Every other option has one.
         multi_valued = (
             response_transform = (:training_range_half_unit, :constant_response_unit_scale,
                 :supplied_affine),
             cutpoints = (:training_midpoints, :supplied_grid),
+            variable_mass = (:uniform_eligible_variables, :uniform_all_variables),
+            forced_terminal_policy = (:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth),
+            constraint_policy = (:local_legal_rule_prior, :globally_conditioned_prior),
+        )
+        # The three policy options must agree with one another, so a second
+        # value is accepted only together with its companions.
+        conditioned = (constraint_policy = :globally_conditioned_prior,
+            forced_terminal_policy = :no_grid_rule_or_max_depth)
+        companions = (
+            variable_mass = Dict(:uniform_all_variables => conditioned),
+            forced_terminal_policy = Dict(:no_grid_rule_or_max_depth => conditioned),
+            constraint_policy = Dict(:globally_conditioned_prior => conditioned),
         )
         for (name, (supported, planned)) in pairs(BART._MODEL_OPTIONS)
             if haskey(multi_valued, name)
@@ -128,7 +142,10 @@
             # The first supported value is the default.
             @test getfield(reference_model(), name) === first(supported)
             for value in supported
-                @test getfield(reference_model(; name => value), name) === value
+                extra = haskey(companions, name) ? get(getfield(companions, name), value, (;)) : (;)
+                @test getfield(reference_model(; extra..., name => value), name) === value
+                # Without its companions the value is refused.
+                isempty(extra) || @test_throws ArgumentError reference_model(; name => value)
             end
             for value in planned
                 @test_throws NotImplementedError reference_model(; name => value)

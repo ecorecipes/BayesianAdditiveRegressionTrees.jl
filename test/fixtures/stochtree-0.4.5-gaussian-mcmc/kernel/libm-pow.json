@@ -1,0 +1,124 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-libm-pow",
+"description": "std::pow. One call of the C library the engine was built against, with its argument and result. This is the only kind of quantity in the set that depends on the mathematics library: a different correct library may return the neighbouring double.",
+"function": "libm_pow",
+"cases": [
+{
+"name": "pow_1",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3ff0000000000000",
+"decimal": 1.0
+},
+"y": {
+"type": "f64",
+"bits": "c000000000000000",
+"decimal": -2.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ff0000000000000",
+"decimal": 1.0
+}
+}
+},
+{
+"name": "pow_2",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"y": {
+"type": "f64",
+"bits": "c000000000000000",
+"decimal": -2.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd0000000000000",
+"decimal": 0.25
+}
+}
+},
+{
+"name": "pow_3",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"y": {
+"type": "f64",
+"bits": "c000000000000000",
+"decimal": -2.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fbc71c71c71c71c",
+"decimal": 0.1111111111111111
+}
+}
+},
+{
+"name": "pow_4",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4010000000000000",
+"decimal": 4.0
+},
+"y": {
+"type": "f64",
+"bits": "c000000000000000",
+"decimal": -2.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fb0000000000000",
+"decimal": 0.0625
+}
+}
+},
+{
+"name": "pow_5",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4014000000000000",
+"decimal": 5.0
+},
+"y": {
+"type": "f64",
+"bits": "c000000000000000",
+"decimal": -2.0
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fa47ae147ae147b",
+"decimal": 0.04
+}
+}
+}
+],
+"tolerances": {
+"value": {
+"class": "ulp_1"
+}
+}
+}

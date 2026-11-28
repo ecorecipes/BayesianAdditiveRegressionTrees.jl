@@ -1,0 +1,1034 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-libm-log",
+"description": "std::log. One call of the C library the engine was built against, with its argument and result. This is the only kind of quantity in the set that depends on the mathematics library: a different correct library may return the neighbouring double.",
+"function": "libm_log",
+"cases": [
+{
+"name": "log_1",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4015999999999999",
+"decimal": 5.3999999999999995
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ffafb7d78197bec",
+"decimal": 1.6863989535702286
+}
+}
+},
+{
+"name": "log_2",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "400dd07774d6ef8d",
+"decimal": 3.7267903450101074
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ff50c7b650e01aa",
+"decimal": 1.3155473658990595
+}
+}
+},
+{
+"name": "log_3",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3ff61f50bdd1fc82",
+"decimal": 1.3826453604558826
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fd4bc64973a20fe",
+"decimal": 0.32399859207409054
+}
+}
+},
+{
+"name": "log_4",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "40405998abc01370",
+"decimal": 32.69997164610584
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400be6247342c91e",
+"decimal": 3.487374210811267
+}
+}
+},
+{
+"name": "log_5",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe24315c81dcc36",
+"decimal": 0.5706890972636589
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe1f2fb02280acf",
+"decimal": -0.5609107057683448
+}
+}
+},
+{
+"name": "log_6",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fb60bb41f7c9e82",
+"decimal": 0.0861160828468375
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "c0039dd1284be0d6",
+"decimal": -2.45205909234583
+}
+}
+},
+{
+"name": "log_7",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fdd6d24e45260cc",
+"decimal": 0.4597866277413345
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe8dd1fe63a7750",
+"decimal": -0.7769927498481852
+}
+}
+},
+{
+"name": "log_8",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "403cc225b13779c4",
+"decimal": 28.75838763813387
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400adf1669caac74",
+"decimal": 3.358929468629464
+}
+}
+},
+{
+"name": "log_9",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "400a4002433ad1fd",
+"decimal": 3.2812543155980607
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ff302f90469335d",
+"decimal": 1.1882257625868171
+}
+}
+},
+{
+"name": "log_10",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fdb65e2ca1b58ea",
+"decimal": 0.428093621606776
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfeb2633c9277aae",
+"decimal": -0.8484133652489925
+}
+}
+},
+{
+"name": "log_11",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "40514ddfd1314629",
+"decimal": 69.21678571521683
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4010f2efef27ebb4",
+"decimal": 4.237243401347701
+}
+}
+},
+{
+"name": "log_12",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe528cb082e49bb",
+"decimal": 0.661229625681066
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfda794f148bbbb0",
+"decimal": -0.41365410810879677
+}
+}
+},
+{
+"name": "log_13",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "404247e6f8eabd8b",
+"decimal": 36.56173621618208
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400ccac1af0b1326",
+"decimal": 3.5990022349600563
+}
+}
+},
+{
+"name": "log_14",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fdd652eb47d5208",
+"decimal": 0.4593006861298652
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe8e5c9851f66ad",
+"decimal": -0.7780501937915766
+}
+}
+},
+{
+"name": "log_15",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4026cdc549b1c98a",
+"decimal": 11.401895811989352
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4003786175d9b646",
+"decimal": 2.433779640871566
+}
+}
+},
+{
+"name": "log_16",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4037d87d63621076",
+"decimal": 23.84566327232502
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40095f710fdda709",
+"decimal": 3.171602367355153
+}
+}
+},
+{
+"name": "log_17",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fc8fcd8fc532714",
+"decimal": 0.19521629639194116
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bffa236b2a5f222b",
+"decimal": -1.6336471228734222
+}
+}
+},
+{
+"name": "log_18",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4034bc140114ef39",
+"decimal": 20.73468024026008
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400841246183223a",
+"decimal": 3.031807672323592
+}
+}
+},
+{
+"name": "log_19",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4042a0afdce50ce2",
+"decimal": 37.255366908875445
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400cf13f092b98d7",
+"decimal": 3.617796012537933
+}
+}
+},
+{
+"name": "log_20",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "404900b4a1c7270d",
+"decimal": 50.00551244949575
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400f4c0c8439c0f5",
+"decimal": 3.9121332483410876
+}
+}
+},
+{
+"name": "log_21",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4056523d2572f850",
+"decimal": 89.2849820730928
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4011f7a3260808e0",
+"decimal": 4.4918332998661015
+}
+}
+},
+{
+"name": "log_22",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4079f2653e6c6eee",
+"decimal": 415.1497177348782
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40181d539992d166",
+"decimal": 6.02863922079664
+}
+}
+},
+{
+"name": "log_23",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fcb0204f11ad0cc",
+"decimal": 0.21099912426655576
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff8e4f8c1dbcf61",
+"decimal": -1.555901295910154
+}
+}
+},
+{
+"name": "log_24",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe7e201784bef00",
+"decimal": 0.7463385915320657
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfd2b9904aa53a73",
+"decimal": -0.29257590570060826
+}
+}
+},
+{
+"name": "log_25",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4015e7fc67383042",
+"decimal": 5.476548779301142
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ffb352565a744e4",
+"decimal": 1.700475117763113
+}
+}
+},
+{
+"name": "log_26",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4044375227529122",
+"decimal": 40.43219462901676
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400d98d5b513273e",
+"decimal": 3.699626364371311
+}
+}
+},
+{
+"name": "log_27",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4043850d9421757d",
+"decimal": 39.03947688707101
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400d510bd6be3ecf",
+"decimal": 3.664573362046077
+}
+}
+},
+{
+"name": "log_28",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4049217e1d71edf4",
+"decimal": 50.26166122496571
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "400f568347aceca0",
+"decimal": 3.917242584194881
+}
+}
+},
+{
+"name": "log_29",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fb1b0795a0e6f3c",
+"decimal": 0.06909903000490386
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "c00560b20a716558",
+"decimal": -2.672214585862701
+}
+}
+},
+{
+"name": "log_30",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4067a46752e05556",
+"decimal": 189.1376127606879
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4014f84b54668aaf",
+"decimal": 5.242474859961177
+}
+}
+},
+{
+"name": "log_31",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4082cf00bc29781e",
+"decimal": 601.8753588905126
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "401999a6ce7779a3",
+"decimal": 6.400050378839668
+}
+}
+},
+{
+"name": "log_32",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "401b86f2d7814a91",
+"decimal": 6.881785743013681
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ffedcaf5c3072de",
+"decimal": 1.9288781739371
+}
+}
+},
+{
+"name": "log_33",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fc463de1e69bdc0",
+"decimal": 0.15929771885883603
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bffd64458a7de66f",
+"decimal": -1.8369803819499813
+}
+}
+},
+{
+"name": "log_34",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fd72832b01f6989",
+"decimal": 0.3618284912060053
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff043ee9777d6ae",
+"decimal": -1.0165849606250208
+}
+}
+},
+{
+"name": "log_35",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fd2fb4f34f2de81",
+"decimal": 0.29658870859882575
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff372509f859bdd",
+"decimal": -1.2154089194607345
+}
+}
+},
+{
+"name": "log_36",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fd51ae519e5c602",
+"decimal": 0.32976653603608963
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff1bffb1d7afba2",
+"decimal": -1.109370341451474
+}
+}
+},
+{
+"name": "log_37",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3feedd20fb4b0364",
+"decimal": 0.9644932659212881
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfa2829235002b3e",
+"decimal": -0.036152428598219974
+}
+}
+},
+{
+"name": "log_38",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4095ade31d3cd740",
+"decimal": 1387.4717912203196
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "401cf0e25d7ea5d9",
+"decimal": 7.235238514761897
+}
+}
+},
+{
+"name": "log_39",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fec8078267f8f45",
+"decimal": 0.8906822921676186
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfbda2f02d8a8405",
+"decimal": -0.11576748954622935
+}
+}
+},
+{
+"name": "log_40",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fdbc67601a6f126",
+"decimal": 0.43398809586848797
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfeab62cd4d3e146",
+"decimal": -0.8347381741323623
+}
+}
+},
+{
+"name": "log_41",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "40194947c8e86bf9",
+"decimal": 6.321562899766826
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ffd80e2fcb87fd5",
+"decimal": 1.8439664718534818
+}
+}
+},
+{
+"name": "log_42",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "40111d39973efd17",
+"decimal": 4.278540003985902
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3ff741fe7aa83a21",
+"decimal": 1.4536118308348096
+}
+}
+},
+{
+"name": "log_43",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "4034254815e4bfbc",
+"decimal": 20.14563118776981
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "4008061e48cd85dc",
+"decimal": 3.0029874503822906
+}
+}
+},
+{
+"name": "log_44",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "40291a23eb083441",
+"decimal": 12.55105528330944
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40043d0a459bd989",
+"decimal": 2.529804748362214
+}
+}
+},
+{
+"name": "log_45",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe117b142fddd2d",
+"decimal": 0.5341421421461853
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe41125f3657103",
+"decimal": -0.6270932916482085
+}
+}
+},
+{
+"name": "log_46",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fd56c802d6c460a",
+"decimal": 0.3347473567565379
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff18293c111bd61",
+"decimal": -1.0943791906136868
+}
+}
+},
+{
+"name": "log_47",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "405a1c75c3ef3962",
+"decimal": 104.44468782769903
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "40129839b48d836d",
+"decimal": 4.6486576281903185
+}
+}
+},
+{
+"name": "log_48",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3feb2bb19a9185ad",
+"decimal": 0.8490837115206681
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfc4f0c3467f5047",
+"decimal": -0.16359749738933457
+}
+}
+},
+{
+"name": "log_49",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fcf85bbe84535b4",
+"decimal": 0.2462687381870815
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff66bdb01a42543",
+"decimal": -1.4013319076642154
+}
+}
+},
+{
+"name": "log_50",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3f69df89d7efbbc6",
+"decimal": 0.003158349252309264
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "c01707e405e64368",
+"decimal": -5.757705776385457
+}
+}
+},
+{
+"name": "log_51",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fd052da3fa8c643",
+"decimal": 0.25505691735006425
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bff5dc3c6a28f820",
+"decimal": -1.366268553435937
+}
+}
+},
+{
+"name": "log_52",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe7cff7231cc992",
+"decimal": 0.7441363988676122
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfd2e9fa8ee77ba8",
+"decimal": -0.29553092914096135
+}
+}
+},
+{
+"name": "log_53",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3ff268072e635374",
+"decimal": 1.150397473528952
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fc1ef0afe958d6d",
+"decimal": 0.1401075118147718
+}
+}
+},
+{
+"name": "log_54",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3feb8c7ff2e6562a",
+"decimal": 0.8609008545051371
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfc32bdb967011f8",
+"decimal": -0.1497759327468342
+}
+}
+},
+{
+"name": "log_55",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3ff163a8b5abb1da",
+"decimal": 1.0868308159361875
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fb550eae0a11481",
+"decimal": 0.08326595291244311
+}
+}
+},
+{
+"name": "log_56",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3ffb0cb847d75658",
+"decimal": 1.6906054312033998
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "3fe0cd82a3dae14e",
+"decimal": 0.525086708096788
+}
+}
+},
+{
+"name": "log_57",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fbed9624cbe49a0",
+"decimal": 0.12050451634994497
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "c000edb51584825c",
+"decimal": -2.1160680466712574
+}
+}
+},
+{
+"name": "log_58",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe7163f720e53a4",
+"decimal": 0.7214658000617544
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfd4e4e3b2aeb797",
+"decimal": -0.3264703030534916
+}
+}
+},
+{
+"name": "log_59",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe7b4fd1416c65b",
+"decimal": 0.740843333469637
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfd332a505587db3",
+"decimal": -0.29996610185659306
+}
+}
+},
+{
+"name": "log_60",
+"inputs": {
+"x": {
+"type": "f64",
+"bits": "3fe22960d65c1a3a",
+"decimal": 0.5675510584558829
+}
+},
+"expected": {
+"value": {
+"type": "f64",
+"bits": "bfe22026679fb008",
+"decimal": -0.5664245628263425
+}
+}
+}
+],
+"tolerances": {
+"value": {
+"class": "ulp_1"
+}
+}
+}

@@ -1,0 +1,181 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-gaussian-mcmc-seed",
+  "synthetic": false,
+  "description": "Golden trajectories from StochTree 0.4.5 (R package, instrumented build), Gaussian BART by pure MCMC, that carry the engine's seed and no variate.",
+  "generated_at": "2026-11-28T02:10:41Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (instrumented build)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local macOS arm64 (development machine)"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/make-fixtures.jl",
+    "sha256": "c9d0a23ce3309c000c9e8edaf77543bbfe42622ea7b2942f13962657df263efe"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest). The record is the set the CI workflow parity-fixtures produces on ubuntu-24.04."
+  },
+  "variate_source": {
+    "kind": "reimplemented_generator",
+    "detail": "std::mt19937 seeded with random_seed, and the engine's own transforms to 53-bit uniforms, polar-method normals and Marsaglia-Tsang gammas."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "blobs/shallow-X.f64le",
+      "role": "blob",
+      "bytes": 496,
+      "sha256": "60b774a0561ced74ce5f3b6c8adec7a06939c2990df56d334e81955d9ba6efa5"
+    },
+    {
+      "path": "blobs/shallow-y.f64le",
+      "role": "blob",
+      "bytes": 248,
+      "sha256": "34769be91ddc987fe9b806f19e42fdfe9cd2dad206b3909a829341e04fba25b7"
+    },
+    {
+      "path": "trajectory/shallow.json",
+      "role": "trajectory",
+      "bytes": 35591,
+      "sha256": "ec46d9b4cf24ec75d33022111d1b125943e836a99eb3141f63faf843c4f99bea"
+    },
+    {
+      "path": "blobs/signed-X.f64le",
+      "role": "blob",
+      "bytes": 864,
+      "sha256": "85c9c2d954d3aab8a26fbada738afbf4669f5e2bb4f36892f908f1c2de62e1a8"
+    },
+    {
+      "path": "blobs/signed-y.f64le",
+      "role": "blob",
+      "bytes": 288,
+      "sha256": "8cc6c38c952f5ec96128088636f2e5c50312c0bb8891c346440be27fd6b3906b"
+    },
+    {
+      "path": "trajectory/signed.json",
+      "role": "trajectory",
+      "bytes": 35579,
+      "sha256": "fc71583c25524bf5c9c55c207df400f54b3ff7559507b17ad08c39066a506e96"
+    },
+    {
+      "path": "blobs/unstandardized-X.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "d2ea023b777e3c06ca8003602a7429ca55f8909b63ddb17516da5a2f3cf3ef72"
+    },
+    {
+      "path": "blobs/unstandardized-y.f64le",
+      "role": "blob",
+      "bytes": 240,
+      "sha256": "70e04b12e821a1d07907ca1dbcefe5706e7ac03cc9aa4fa73dc27e2fa110dc0e"
+    },
+    {
+      "path": "trajectory/unstandardized.json",
+      "role": "trajectory",
+      "bytes": 23461,
+      "sha256": "fc4d4b511d1c2be8f999259df5514f0cfa05479ee91456b21acc106c3e408e45"
+    },
+    {
+      "path": "blobs/fixed-variances-X.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "4e66148ad1d15eb1bb2ede94bdc24a1ff75c6e80e732cf31dfb883b60274f26f"
+    },
+    {
+      "path": "blobs/fixed-variances-y.f64le",
+      "role": "blob",
+      "bytes": 240,
+      "sha256": "4fcd2fbe39887385a6ce766c00b03785d42e6f26cf6414f03fa0343996653467"
+    },
+    {
+      "path": "trajectory/fixed-variances.json",
+      "role": "trajectory",
+      "bytes": 22985,
+      "sha256": "603423298a0945deb8d361ad2957cb751677d75b8f2b6efce64f018d3e9dda85"
+    },
+    {
+      "path": "blobs/moderate-X.f64le",
+      "role": "blob",
+      "bytes": 10000,
+      "sha256": "3c9d8db00b001803f5b7736a343d9d79558aaab222f1cc2f1afcf66c9f498e57"
+    },
+    {
+      "path": "blobs/moderate-y.f64le",
+      "role": "blob",
+      "bytes": 2000,
+      "sha256": "5c0e3d0f33d60b302cd969567a3d386a29ab465ae71471e63f9e22eb5c7bb55c"
+    },
+    {
+      "path": "trajectory/moderate.json",
+      "role": "trajectory",
+      "bytes": 58963,
+      "sha256": "4008cc9aad8041f89ac5e81ffdfa769f0e877f6c3eb5140cf1ad411c24c45795"
+    },
+    {
+      "path": "blobs/small-replicates-sigma2.f64le",
+      "role": "blob",
+      "bytes": 38400,
+      "sha256": "066c288922f2301031ebc06fcd5d78806252ef2b54c6e8f4327b3d22ba30167e"
+    },
+    {
+      "path": "blobs/small-replicates-leaf-scale.f64le",
+      "role": "blob",
+      "bytes": 38400,
+      "sha256": "3c440c6c08b1fd858145d0981f5c91407c537fcb867905afc9127fcb9b3e59ba"
+    },
+    {
+      "path": "blobs/small-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "ed110b45dc06ebe0e2c1113a056c211539653a00a7f0c7dce231e51e4244708a"
+    },
+    {
+      "path": "blobs/small-y.f64le",
+      "role": "blob",
+      "bytes": 320,
+      "sha256": "8dcde21ae339cea08013f756fef30bef021324a882f1bfdedef965e905c6e332"
+    },
+    {
+      "path": "kernel/replicates.json",
+      "role": "kernel",
+      "bytes": 3567,
+      "sha256": "ce7ec9da352b1eda469218477086d2d578106f4ef69d164df75723dd3ccc4787"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "instrumentation_patch": "test/reference/stochtree/instrumentation.patch",
+      "instrumentation_patch_sha256": "ea28bb0d6824ca570bff83925added5147a9ce909968c3820aba5d3eb95d7b13",
+      "compile_lines": 17,
+      "compile_lines_without_fp_contract_off": 0,
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "reference_manifest_lenient": true,
+      "mode": "compact",
+      "cases": ["small", "shallow", "signed", "unstandardized", "fixed-variances", "moderate"],
+      "unpatched_engine_compared": 6,
+      "unpatched_engine_output_identical": true
+    }
+  }
+}

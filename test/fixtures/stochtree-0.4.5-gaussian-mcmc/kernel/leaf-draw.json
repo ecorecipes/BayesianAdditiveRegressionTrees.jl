@@ -1,0 +1,632 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-leaf-draw",
+"description": "Conditional mean and variance of a leaf value and the value drawn from the standard normal variate `z`. Arithmetic and one square root.",
+"function": "stochtree_leaf_draw",
+"cases": [
+{
+"name": "small_1",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fd9999999999997",
+"decimal": 0.39999999999999986
+},
+"sum_w": {
+"type": "f64",
+"bits": "4026000000000000",
+"decimal": 11.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "c028daf53f5afbb2",
+"decimal": -12.427652339798303
+},
+"sigma2": {
+"type": "f64",
+"bits": "3feffffffffffffd",
+"decimal": 0.9999999999999997
+},
+"n": {
+"type": "i64",
+"value": 11
+},
+"z": {
+"type": "f64",
+"bits": "3fec3afc46ba6f13",
+"decimal": 0.8822003728305127
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfed754896f09299",
+"decimal": -0.9205668399850594
+},
+"variance": {
+"type": "f64",
+"bits": "3fb2f684bda12f66",
+"decimal": 0.07407407407407404
+},
+"value": {
+"type": "f64",
+"bits": "bfe5c658e5481b16",
+"decimal": -0.6804623106152998
+}
+}
+},
+{
+"name": "small_2",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fc6eae5d217a720",
+"decimal": 0.17904351004045171
+},
+"sum_w": {
+"type": "f64",
+"bits": "4018000000000000",
+"decimal": 6.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "c00273dc50d3b6d4",
+"decimal": -2.30657256265736
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fb1db31e208b512",
+"decimal": 0.06975089805992621
+},
+"n": {
+"type": "i64",
+"value": 6
+},
+"z": {
+"type": "f64",
+"bits": "3fdeb5e08239d76c",
+"decimal": 0.47985089032532957
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfd71a75b1c88e90",
+"decimal": -0.3609899746099723
+},
+"variance": {
+"type": "f64",
+"bits": "3f865b50f2958d99",
+"decimal": 0.010916359332162883
+},
+"value": {
+"type": "f64",
+"bits": "bfd3e50a3b31c029",
+"decimal": -0.31085449009606464
+}
+}
+},
+{
+"name": "small_3",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fb158a55cdaf614",
+"decimal": 0.06775887982345125
+},
+"sum_w": {
+"type": "f64",
+"bits": "4026000000000000",
+"decimal": 11.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "c00b977e3cfedc2e",
+"decimal": -3.4489712491299747
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fb888a108dff60c",
+"decimal": 0.09583479372664544
+},
+"n": {
+"type": "i64",
+"value": 11
+},
+"z": {
+"type": "f64",
+"bits": "bfe0e598cbbc5290",
+"decimal": -0.5280269602977388
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfd1c7d3179f1984",
+"decimal": -0.2778213244131609
+},
+"variance": {
+"type": "f64",
+"bits": "3f7f9eab6d75eb3c",
+"decimal": 0.007719678534494897
+},
+"value": {
+"type": "f64",
+"bits": "bfd4bfeee4a6f9f2",
+"decimal": -0.3242146714145796
+}
+}
+},
+{
+"name": "small_4",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fb49a9a47f8a186",
+"decimal": 0.08048404938802464
+},
+"sum_w": {
+"type": "f64",
+"bits": "4041000000000000",
+"decimal": 34.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "4029232f71ed350e",
+"decimal": 12.568721351819956
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fb3cecf18c641fd",
+"decimal": 0.07737440447659334
+},
+"n": {
+"type": "i64",
+"value": 34
+},
+"z": {
+"type": "f64",
+"bits": "bffe7500cf555a4c",
+"decimal": -1.9035652255021374
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3fd70219a3439cda",
+"decimal": 0.3595031828285308
+},
+"variance": {
+"type": "f64",
+"bits": "3f62214ab0f31c27",
+"decimal": 0.0022131403744398872
+},
+"value": {
+"type": "f64",
+"bits": "3fd146e3f5f69939",
+"decimal": 0.26995181102610705
+}
+}
+},
+{
+"name": "small_5",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fc2209252484aa6",
+"decimal": 0.14161900537199762
+},
+"sum_w": {
+"type": "f64",
+"bits": "4024000000000000",
+"decimal": 10.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "c00e47cea6332182",
+"decimal": -3.785062120852843
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fae94986dca4a9b",
+"decimal": 0.0597274431248895
+},
+"n": {
+"type": "i64",
+"value": 10
+},
+"z": {
+"type": "f64",
+"bits": "3fddc02c24f37917",
+"decimal": 0.4648542748308428
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfd73e7c511e86e0",
+"decimal": -0.3631888191394932
+},
+"variance": {
+"type": "f64",
+"bits": "3f77796e21b20c6f",
+"decimal": 0.005731039239552079
+},
+"value": {
+"type": "f64",
+"bits": "bfd4fde9ea3b5d3c",
+"decimal": -0.3279976642056288
+}
+}
+},
+{
+"name": "small_6",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fd202cb3a04a5a0",
+"decimal": 0.28142052331767253
+},
+"sum_w": {
+"type": "f64",
+"bits": "402e000000000000",
+"decimal": 15.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "4027b039b4a52354",
+"decimal": 11.844190259130905
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fb2da187857e818",
+"decimal": 0.07364037454672745
+},
+"n": {
+"type": "i64",
+"value": 15
+},
+"z": {
+"type": "f64",
+"bits": "bfa67a1f7b609f5a",
+"decimal": -0.043900474367829914
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3fe8d5996bc15cce",
+"decimal": 0.7760741333576335
+},
+"variance": {
+"type": "f64",
+"bits": "3f73c3924c442a81",
+"decimal": 0.004825183368903142
+},
+"value": {
+"type": "f64",
+"bits": "3fe8bc9e31626f76",
+"decimal": 0.7730246510068202
+}
+}
+},
+{
+"name": "small_7",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fc802d6f6ef85d4",
+"decimal": 0.18758666093257992
+},
+"sum_w": {
+"type": "f64",
+"bits": "4041000000000000",
+"decimal": 34.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "4034f0c7d7ad2e82",
+"decimal": 20.940549354344064
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fa8711628578eb2",
+"decimal": 0.04773778192955315
+},
+"n": {
+"type": "i64",
+"value": 34
+},
+"z": {
+"type": "f64",
+"bits": "3fbfa3765cebb689",
+"decimal": 0.12358798760006996
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3fe38ff4fa0f81f0",
+"decimal": 0.6113228687282213
+},
+"variance": {
+"type": "f64",
+"bits": "3f56d54596a89648",
+"decimal": 0.0013936214041988682
+},
+"value": {
+"type": "f64",
+"bits": "3fe3b5c09777f406",
+"decimal": 0.615936561429067
+}
+}
+},
+{
+"name": "shallow_8",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fd3aa6cdc7eb191",
+"decimal": 0.3072769311209181
+},
+"sum_w": {
+"type": "f64",
+"bits": "402e000000000000",
+"decimal": 15.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "402202e75612a290",
+"decimal": 9.005671205305845
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fcabe90c17b0990",
+"decimal": 0.2089405960778774
+},
+"n": {
+"type": "i64",
+"value": 15
+},
+"z": {
+"type": "f64",
+"bits": "bfeb22441e3ee253",
+"decimal": -0.8479328718886542
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3fe26102e270a1e6",
+"decimal": 0.5743421957641288
+},
+"variance": {
+"type": "f64",
+"bits": "3f8b4a4d6e85dd03",
+"decimal": 0.013325314460173937
+},
+"value": {
+"type": "f64",
+"bits": "3fde7e5563f9cbd2",
+"decimal": 0.4764607883764117
+}
+}
+},
+{
+"name": "shallow_9",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3ff06554e630e2a5",
+"decimal": 1.024739169295722
+},
+"sum_w": {
+"type": "f64",
+"bits": "4014000000000000",
+"decimal": 5.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "4013ebc6eee06594",
+"decimal": 4.98025105709657
+},
+"sigma2": {
+"type": "f64",
+"bits": "3f7b3f021870fc4e",
+"decimal": 0.006651886163182642
+},
+"n": {
+"type": "i64",
+"value": 5
+},
+"z": {
+"type": "f64",
+"bits": "3fe8d1bd26f48b0b",
+"decimal": 0.7756028900952016
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3fefd51050d7c54c",
+"decimal": 0.9947587565385816
+},
+"variance": {
+"type": "f64",
+"bits": "3f55c4c58a8c55fd",
+"decimal": 0.0013286522973364738
+},
+"value": {
+"type": "f64",
+"bits": "3ff05e54b7b0370a",
+"decimal": 1.0230300116849684
+}
+}
+},
+{
+"name": "signed_10",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3fc3463678bb540f",
+"decimal": 0.1505802239904885
+},
+"sum_w": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "bff11d85d926fbee",
+"decimal": -1.0697077257643701
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fdc19b0a4a38d34",
+"decimal": 0.4390679939080713
+},
+"n": {
+"type": "i64",
+"value": 2
+},
+"z": {
+"type": "f64",
+"bits": "3fe5d360874130ac",
+"decimal": 0.6820528642361032
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfcbda7475404b14",
+"decimal": -0.2176042149081573
+},
+"variance": {
+"type": "f64",
+"bits": "3fb6dd79fe0b9698",
+"decimal": 0.08931696369435327
+},
+"value": {
+"type": "f64",
+"bits": "bf8c317eb7acb640",
+"decimal": -0.01376627920179907
+}
+}
+},
+{
+"name": "signed_11",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3ff2f8ccbf8307b8",
+"decimal": 1.1857421379977335
+},
+"sum_w": {
+"type": "f64",
+"bits": "4031000000000000",
+"decimal": 17.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "403940deeab032ae",
+"decimal": 25.25340143968304
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fb9363978863981",
+"decimal": 0.09848365013588102
+},
+"n": {
+"type": "i64",
+"value": 17
+},
+"z": {
+"type": "f64",
+"bits": "bfe4031ef8ac952d",
+"decimal": -0.6253809792439476
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "3ff7a7005f7e5617",
+"decimal": 1.4782718401160133
+},
+"variance": {
+"type": "f64",
+"bits": "3f779d07b807c29a",
+"decimal": 0.005764989997701387
+},
+"value": {
+"type": "f64",
+"bits": "3ff6e4822c982451",
+"decimal": 1.4307882062878614
+}
+}
+},
+{
+"name": "signed_12",
+"inputs": {
+"tau": {
+"type": "f64",
+"bits": "3ff277c548c41987",
+"decimal": 1.15424087928986
+},
+"sum_w": {
+"type": "f64",
+"bits": "4014000000000000",
+"decimal": 5.0
+},
+"sum_yw": {
+"type": "f64",
+"bits": "bfdaaac491e2aa04",
+"decimal": -0.4166728424703765
+},
+"sigma2": {
+"type": "f64",
+"bits": "3fba687ed5eb95c2",
+"decimal": 0.1031569740549321
+},
+"n": {
+"type": "i64",
+"value": 5
+},
+"z": {
+"type": "f64",
+"bits": "3fd85efb62877f34",
+"decimal": 0.3807972395134016
+}
+},
+"expected": {
+"mean": {
+"type": "f64",
+"bits": "bfb4f5824613e100",
+"decimal": -0.08187116824035812
+},
+"variance": {
+"type": "f64",
+"bits": "3f94c16c07420327",
+"decimal": 0.02026909632013765
+},
+"value": {
+"type": "f64",
+"bits": "bf9c522d0d6921c2",
+"decimal": -0.027657226508638784
+}
+}
+}
+],
+"tolerances": {
+"mean": {
+"class": "exact_bits"
+},
+"variance": {
+"class": "exact_bits"
+},
+"value": {
+"class": "exact_bits"
+}
+}
+}

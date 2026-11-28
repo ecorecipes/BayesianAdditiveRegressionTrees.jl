@@ -1,0 +1,138 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-11-27",
+  "declaration": "Workloads, functionals, margins, chains, run lengths and seeds for the statistical-equivalence screen of the native sampler against the classic R engines (milestone M4). Written before any comparison was computed on the Friedman workload and before any run with the seed labels below. What was looked at beforehand (adapter smoke runs on the tiny problems, pilot runs on a separate Friedman data set) is listed in lab/wiki/parity/index.md.",
+  "amendments": [
+    {
+      "when": "2026-11-27, after the first run of the short plans (seed label 2026112703) and before any run of a full plan",
+      "what": "short plans of tiny_p1 and tiny_p2: nsave 2500 -> 5000; full plans of tiny_p1 and tiny_p2: thin 400, nsave 5000 -> thin 200, nsave 10000 (the same number of sweeps)",
+      "why": "with two Monte Carlo sides the combined standard error is sqrt(2) times one side's; at the first run lengths the comparison of the package with an engine was inconclusive by the precision gate. Chains were lengthened; no margin was changed."
+    },
+    {
+      "when": "2026-11-27, after the first run of the short plans and before any run of a full plan",
+      "what": "bart-r: regime exact_target_equivalence -> exact_predictive, label changed; the adapter no longer reports its target as verified",
+      "why": "in the first short run the wbart draws failed the screen against the exact posterior of tiny_p1 under the specification's target (statistic 1.69 on the split count; trees with three or more leaves are about half as frequent as that target gives). The specification does not account for this, so the target cannot be called matched. The comparison is still run and reported."
+    },
+    {
+      "when": "2026-11-27, after the full plans had been run once (results/summary-full.json)",
+      "what": "friedman1_n200_p10 gains a plan 'extended' for dbarts only: 16 chains, thin 200, nsave 2000, a new seed label; the margins are those of the full plan",
+      "why": "against dbarts no functional failed the rule in either seed or in the predeclared doubling (worst statistic 0.23), but the comparison was inconclusive each time: a rank-normalized split R-hat of 1.0101 to 1.0139 on one or two functionals of the package's chains, and a combined standard error of 0.28 to 0.32 of the margin for the log likelihood. The extended plan retains eight times as many sweeps. Every earlier run stays in results/summary-full.json. BayesTree (one functional imprecise, none failed) is not extended because the engine would need several hours; wbart is not extended because it failed."
+    },
+    {
+      "when": "2026-11-27, after the full plans had been run once",
+      "what": "the four dbarts runs on the tiny problems were run again after a correction to the adapter (results/summary-full-rerun.json)",
+      "why": "in the first full run they ended in engine_error before sampling: with thinning above 100 the engine refuses its default print interval. The adapter now passes a print interval of 100 thinning intervals. No draw had been produced, so no result was seen before the correction."
+    }
+  ],
+  "policy_note": "amendments are listed first so that a reader meets them before the plans they changed",
+  "policy": {
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "precision_gate": "sqrt(mcse_a^2 + mcse_b^2) <= precision_fraction * margin; otherwise the functional is inconclusive whatever the difference",
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "diagnostics": "rank-normalized split R-hat, bulk and tail effective sample size and the Monte Carlo standard error of the mean (Vehtari et al. 2021), computed by MCMCDiagnosticTools.jl from the retained draws of all chains",
+    "tail_rule": "for a discrete functional with at least 5 % of its draws at its smallest or largest value the tail effective sample size is undefined; the tail gate is then recorded as not applicable and the R-hat and bulk gates still apply",
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "verdict_per_comparison": "fail if any functional fails; otherwise inconclusive if any functional is inconclusive or diagnostics_failed; otherwise pass",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence",
+    "samplewise_equality": false
+  },
+  "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed; the package receives seed = seed_label and derives its chain streams itself",
+  "engines": {
+    "dbarts": {"kernel": "grow_prune_only", "regime": "exact_target_equivalence",
+               "label": "matched target; engine restricted to grow and prune moves"},
+    "bart-r": {"kernel": "grow_prune_only", "regime": "exact_predictive",
+               "label": "stated target not verified: the tree frequencies the engine produces on the tiny problems are not those of the specification's target"},
+    "bayestree": {"kernel": "engine_default", "regime": "exact_predictive",
+                  "label": "stated target not verified: the change and swap moves cannot be disabled and their invariance is not established"}
+  },
+  "secondary": [
+    {"engine": "dbarts", "kernel": "engine_default", "regime": "exact_predictive",
+     "label": "dbarts with its default move mixture; stated target not verified for the same reason as BayesTree",
+     "workloads": ["tiny_p1", "tiny_p2"]}
+  ],
+  "workloads": [
+    {
+      "id": "tiny_p1",
+      "kind": "exact_truth",
+      "source": "test/m4_tiny_problems.jl, M4Tiny.P1",
+      "description": "20 rows, one predictor with four distinct values repeated five times, two trees; the package's default prior and the three engine policies define the same posterior",
+      "data_sha256": {
+        "X_train": "3686e4697ba4ed2900def88e8ff6d798fd941ad003b7cdbb64d01b4d68d4bfc4",
+        "y_train": "6fe0191f5d1e5185d9948cd9dd4c76fae945e359268564aaaed428ce6301da1e",
+        "X_probe": "961c461500dd7782068e080d8bfc5b15346615c596598fbf40a9a9a65e1a45bf"
+      },
+      "truth": "exact posterior by complete enumeration (test/m4_exact_support.jl), noise variance integrated numerically",
+      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size"],
+      "full": {
+        "chains": 8, "burn": 10000, "thin": 200, "nsave": 10000,
+        "seed_labels": ["2026112701"],
+        "margins": {"sigma2": 0.02, "mean_function_probe": 0.02, "tree_size": 0.02, "variable_counts": 0.02}
+      },
+      "short": {
+        "chains": 4, "burn": 5000, "thin": 100, "nsave": 5000,
+        "seed_labels": ["2026112703"],
+        "margins": {"sigma2": 0.05, "mean_function_probe": 0.05, "tree_size": 0.05, "variable_counts": 0.05}
+      }
+    },
+    {
+      "id": "tiny_p2",
+      "kind": "exact_truth",
+      "source": "test/m4_tiny_problems.jl, M4Tiny.P2",
+      "description": "18 rows on a 3-by-2 lattice with two empty cells, one tree; the default prior and the three engine policies define four different posteriors",
+      "data_sha256": {
+        "X_train": "f180b09fca9dfa5ea6764d8a55e6c21e123e2fdc8aa7c4f7c89b139b44ec6d14",
+        "y_train": "fecc5e71a24cbec645b60a88c74474a5e6c570bf51a217890a21ad1e0e1adc85",
+        "X_probe": "71d2d994e60cdde22f874019214ddf7b28be555bf537a784c9030c805570ddf7"
+      },
+      "truth": "exact posterior by complete enumeration under each engine's policy (test/m4_exact_support.jl), noise variance integrated numerically",
+      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size"],
+      "full": {
+        "chains": 8, "burn": 10000, "thin": 200, "nsave": 10000,
+        "seed_labels": ["2026112701"],
+        "margins": {"sigma2": 0.02, "mean_function_probe": 0.02, "tree_size": 0.01, "variable_counts": 0.01}
+      },
+      "short": {
+        "chains": 4, "burn": 5000, "thin": 100, "nsave": 5000,
+        "seed_labels": ["2026112703"],
+        "margins": {"sigma2": 0.05, "mean_function_probe": 0.05, "tree_size": 0.05, "variable_counts": 0.05}
+      }
+    },
+    {
+      "id": "friedman1_n200_p10",
+      "kind": "engine_vs_julia",
+      "source": "test/reference/data/friedman1_n200_p10",
+      "description": "Friedman's five-dimensional test function on ten uniform predictors, 200 training rows, unit noise; the ten saved test rows are the probes",
+      "generator": "m3_friedman_data(2026112701; n = 200, ntest = 10, p = 10, noise_sd = 1.0) of test/sampler_test_support.jl (StableRNGs); test responses add StableRNG(2026112702) standard normal noise to the test truth. The saved files are the data; the generator is recorded for provenance only.",
+      "data_sha256": {
+        "X_train": "d02dd55ad43f3e0a97ff07a6dd3531b131b15527af21ec4c9d264eef96be40f3",
+        "y_train": "c306f7b1aba30cd45a2f3c1627e7836a9e42a2a9bd677791fcddfaf1e3576852",
+        "X_test": "d0199976de25225d48486a5c7f6fd78222cd162e7f35a0c9ac724b303724593d",
+        "y_test": "fcf5fc1f7de5c94ae0865be65cde844fa7059464116afa5c746ea8f33facfd78"
+      },
+      "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": 2.0},
+      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size", "log_likelihood"],
+      "full": {
+        "chains": 8, "burn": 10000, "thin": 50, "nsave": 2000,
+        "seed_labels": ["2026112701", "2026112702"],
+        "seed_labels_by_engine": {"bayestree": ["2026112701"]},
+        "margins": {"sigma2": 0.05, "mean_function_probe": 0.2, "tree_size": 0.02, "variable_counts": 0.5, "log_likelihood": 4.0},
+        "extension_on_diagnostic_failure": "double thin (same chains, burn and nsave) once and report both runs; no functional is dropped"
+      },
+      "extended": {
+        "chains": 16, "burn": 10000, "thin": 200, "nsave": 2000,
+        "seed_labels": ["2026112704"],
+        "seed_labels_by_engine": {"bart-r": [], "bayestree": []},
+        "margins": {"sigma2": 0.05, "mean_function_probe": 0.2, "tree_size": 0.02, "variable_counts": 0.5, "log_likelihood": 4.0}
+      },
+      "smoke": {
+        "chains": 2, "burn": 100, "thin": 2, "nsave": 50,
+        "seed_labels": ["2026112703"],
+        "purpose": "adapter smoke test and record validation inside Pkg.test(); no equivalence claim is made from it"
+      }
+    }
+  ]
+}

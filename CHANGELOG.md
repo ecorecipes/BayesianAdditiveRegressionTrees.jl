@@ -187,6 +187,66 @@ Every behaviour change adds an entry here. Released sections are not edited.
 - **Tests.** `BART_TEST_LONG=true` extends the Friedman sanity check from 3
   seeds to 20.
 - Fingerprint formats and the pinned digests are unchanged.
+- **Compatibility mode (roadmap M4, experimental).** A new unexported
+  submodule, `BayesianAdditiveRegressionTrees.Compat`, holds reference
+  profiles: reimplementations of another engine's transition that can be
+  compared with that engine bit for bit. It provides variate sources
+  (`RNGSource`, `TapeSource`, `RecordingSource`, `StochTreeGenerator`),
+  strict arithmetic (`JuliaMath`, `SystemLibm`, `ReplayMath`) and the first
+  profile, `Compat.StochTree(v"0.4.5")`: StochTree's Gaussian BART by pure
+  MCMC, run with `Compat.sample`. The profile is ported from StochTree (MIT;
+  see `THIRD_PARTY_NOTICES.md`) and reproduces that engine's defects, which
+  `Compat.divergences` lists. Nothing is exported, `bart` is unchanged, and
+  the profile is not reachable through it.
+- **Golden fixtures from StochTree 0.4.5.** `test/fixtures/` holds two sets
+  written by an instrumented build of the engine
+  (`test/reference/stochtree/`), and `test/test_compat_*.jl` compare the
+  profile with them at kernel, single-transition and whole-run level. The
+  checked-in sets were generated on a development machine (macOS arm64); the
+  manual workflow `parity-fixtures` generates and checks them on the pinned
+  reference runner and has not been run yet.
+- **Documentation.** A page "Compatibility Mode", marked experimental.
+- **Alternative tree-prior policies (roadmap M4).** `TreePrior`,
+  `GaussianModelConfig`, `BARTSampler` and `bart` accept three options that
+  state the tree priors classic reference engines target, so that a matched
+  comparison can be made. The defaults are unchanged and remain the
+  package's own model. `constraint_policy = :globally_conditioned_prior`
+  takes the eligible rules of a node from the cutpoint grid and the node's
+  ancestors alone and restricts the prior to trees whose leaves each hold at
+  least `min_leaf_n` training rows; `variable_mass = :uniform_all_variables`
+  gives every predictor that has a cutpoint the same mass at every node;
+  `small_node_n` with `small_node_split_factor` scales the split probability
+  of nodes holding few rows. `forced_terminal_policy` gains
+  `:no_grid_rule_or_max_depth`, which follows the constraint policy, and
+  `model_id` can be passed to the fitting functions. Under the conditioned
+  policy `logprior` returns an unnormalized log mass and `draw_tree` raises
+  `NotImplementedError`. `ProposalTrace.log_prior_ratio` is `-Inf` for a
+  proposal that leaves the support.
+- **Model fingerprint format `bart-gaussian-model/2`.** The canonical
+  serialization gains `small_node_n` and `small_node_split_factor`, so every
+  model fingerprint changes; the pinned digest in `test/test_fingerprints.jl`
+  was replaced with the format. `constraint_policy = :globally_conditioned_prior`
+  no longer raises `NotImplementedError`. The transition format is unchanged.
+- **Classic-engine oracles (roadmap M4).** Black-box adapters for dbarts
+  0.9-34, BART 2.9.10 `wbart` and BayesTree 0.3-1.5
+  (`test/reference/adapters/`, base R only) write records in the benchmark
+  kit's output schema; `test/reference/oracle_runner.jl` prepares workloads,
+  runs the adapters, validates records and applies the equivalence screen
+  declared in `test/reference/equivalence-manifest.json`. The reference suite
+  `test/reference/test_classic_oracles.jl` is registered, so strict mode
+  (`BART_REQUIRE_REFERENCE=true`) now has a suite to run; without the engines
+  it is skipped. `test/reference/run_equivalence.jl` runs the long plans
+  outside `Pkg.test()`. Results are in `lab/wiki/parity/`.
+- **Test-only dependencies.** `MCMCDiagnosticTools` (MIT) and the standard
+  library `Statistics`, for rank-normalized split R-hat, effective sample
+  sizes and Monte Carlo standard errors in the equivalence screen. No
+  runtime dependency changes.
+- **Test support.** The JSON Schema checker in `test/parity_support.jl`
+  supports `exclusiveMinimum` and `exclusiveMaximum`.
+- **Documentation.** A page "Comparison with Other Engines".
 
-The package fits one model, Gaussian regression on numeric predictors. No
-comparison with another BART implementation has been made.
+The package fits one model, Gaussian regression on numeric predictors. One
+deterministic comparison with another implementation exists (the StochTree
+profile of the compatibility mode), and statistical comparisons with dbarts,
+BART `wbart` and BayesTree on matched models, of which the one with dbarts
+restricted to grow and prune moves passes; see `lab/wiki/parity/`.

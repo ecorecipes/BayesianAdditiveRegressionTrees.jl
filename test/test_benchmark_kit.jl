@@ -152,7 +152,10 @@
             "min_leaf_n" => ["min_leaf_n"],
             "max_depth" => ["max_depth"],
             "forced_terminal_policy" => ["forced_terminal_policy"],
-            "constraint_policy" => ["constraint_policy"],
+            # The small-node split factor is part of the constraint policy
+            # of one reference engine (see `TreePrior`).
+            "constraint_policy" =>
+                ["constraint_policy", "small_node_n", "small_node_split_factor"],
             "missing_predictors" => ["missing_predictors"],
             "categorical_predictors" => ["categorical_predictors"],
             "weights" => ["weights"],

@@ -1,0 +1,274 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-leaf-scale",
+"description": "The inverse-gamma conditional of the leaf scale: every tree's leaf values in the order of its leaf list, the prior shape and scale, what the engine computed, and the scale it made of its gamma variate. Arithmetic only.",
+"function": "stochtree_leaf_scale",
+"cases": [
+{
+"name": "small_sweep_1",
+"inputs": {
+"leaf_values": {
+"type": "f64[]",
+"shape": [10],
+"bits": ["bfe5c658e5481b16", "3fd36f19c8139826", "bfe0e03671ff553d", "3fe2da141c7ee941", "bfcab85b7ce4957b", "3fd0826771d1db50", "3fd8ba485152dfc0", "3fdc66d5c7f7fad0", "bfd5885aa2c3a244", "bfd087d25a4230ef"],
+"decimal": [-0.6804623106152998, 0.3036560491440262, -0.5273697115432366, 0.5891209179456284, -0.20875114057814045, 0.2579592334290526, 0.3863697809388178, 0.443776555330186, -0.33644739050808803, -0.25828989805519503]
+},
+"leaves_per_tree": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 2, 2, 2, 2]
+},
+"a": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"b": {
+"type": "f64",
+"bits": "3fb9999999999997",
+"decimal": 0.09999999999999996
+},
+"gamma": {
+"type": "f64",
+"bits": "401a80b56d41b8bf",
+"decimal": 6.625692088257153
+}
+},
+"expected": {
+"num_leaves": {
+"type": "i64",
+"value": 10
+},
+"sum_squares": {
+"type": "f64",
+"bits": "3ffd1112724646ce",
+"decimal": 1.8166679824684482
+},
+"shape": {
+"type": "f64",
+"bits": "401a000000000000",
+"decimal": 6.5
+},
+"scale": {
+"type": "f64",
+"bits": "3feeaaac0bdfe067",
+"decimal": 0.958333991234224
+},
+"gamma_scale": {
+"type": "f64",
+"bits": "3ff0b215827cf497",
+"decimal": 1.0434775445167241
+},
+"value": {
+"type": "f64",
+"bits": "3fc35198b829bd68",
+"decimal": 0.15092762939773796
+}
+}
+},
+{
+"name": "small_sweep_134",
+"inputs": {
+"leaf_values": {
+"type": "f64[]",
+"shape": [11],
+"bits": ["bfd8555756015144", "3fd160a12906a953", "3fe407fb2848b3a4", "bfe303f54541007c", "bfe95d853e789d62", "3fd4cbadfa87c19f", "bfdf4a623010be27", "3feee48153e97494", "bfe2c788a5f5f7ae", "3fefcf7ba7c4beee", "bfc6f5d8901a275c"],
+"decimal": [-0.3802088107961661, 0.271522798599695, 0.6259742533489896, -0.5942331650367261, -0.7926660747661283, 0.3249316164574569, -0.4889150113476454, 0.9653936995415671, -0.5868571511671143, 0.9940775181512131, -0.17937762294996673]
+},
+"leaves_per_tree": {
+"type": "i64[]",
+"shape": [5],
+"values": [3, 2, 3, 1, 2]
+},
+"a": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"b": {
+"type": "f64",
+"bits": "3fb9999999999997",
+"decimal": 0.09999999999999996
+},
+"gamma": {
+"type": "f64",
+"bits": "3ffc4e5790c77591",
+"decimal": 1.7691264777598443
+}
+},
+"expected": {
+"num_leaves": {
+"type": "i64",
+"value": 11
+},
+"sum_squares": {
+"type": "f64",
+"bits": "4010ee856fbc6469",
+"decimal": 4.2329308947310915
+},
+"shape": {
+"type": "f64",
+"bits": "401c000000000000",
+"decimal": 7.0
+},
+"scale": {
+"type": "f64",
+"bits": "400154ebd622cacf",
+"decimal": 2.1664654473655456
+},
+"gamma_scale": {
+"type": "f64",
+"bits": "3fdd8a8c69e9b35e",
+"decimal": 0.4615813288026426
+},
+"value": {
+"type": "f64",
+"bits": "3fe21688a8e78c62",
+"decimal": 0.5652507113376368
+}
+}
+},
+{
+"name": "shallow_sweep_67",
+"inputs": {
+"leaf_values": {
+"type": "f64[]",
+"shape": [8],
+"bits": ["3fed867a1cabfe42", "bff8a4bf3b9db853", "3fe68e104eba794b", "3ff270616c29070a", "bfe6b77a6abaea2b", "bfe8668effe07395", "3ff0b319715dcccc", "3ff5c9e9e38c3c34"],
+"decimal": [0.9226656494137802, -1.5402214363816895, 0.7048417604126284, 1.1524366593370723, -0.7098972401211702, -0.7625193593590774, 1.0437254360556834, 1.3617953194223107]
+},
+"leaves_per_tree": {
+"type": "i64[]",
+"shape": [3],
+"values": [3, 2, 3]
+},
+"a": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"b": {
+"type": "f64",
+"bits": "3fc5555555555555",
+"decimal": 0.16666666666666666
+},
+"gamma": {
+"type": "f64",
+"bits": "3ff7c5c38a9dab0b",
+"decimal": 1.4857821860011338
+}
+},
+"expected": {
+"num_leaves": {
+"type": "i64",
+"value": 8
+},
+"sum_squares": {
+"type": "f64",
+"bits": "402227ce3aa0957c",
+"decimal": 9.077745277502565
+},
+"shape": {
+"type": "f64",
+"bits": "4016000000000000",
+"decimal": 5.5
+},
+"scale": {
+"type": "f64",
+"bits": "40127d238ff5ead1",
+"decimal": 4.622205972084616
+},
+"gamma_scale": {
+"type": "f64",
+"bits": "3fcbb1417512162b",
+"decimal": 0.21634691444721574
+},
+"value": {
+"type": "f64",
+"bits": "3fe589981b95f2f3",
+"decimal": 0.6730461634429886
+}
+}
+},
+{
+"name": "signed_sweep_100",
+"inputs": {
+"leaf_values": {
+"type": "f64[]",
+"shape": [9],
+"bits": ["3fd25dec32199aa9", "bfd91e15a7835921", "3fe019aa4f493fc3", "3fc40c847aa16b85", "bff9611cabaa3500", "bfe306a62f36d173", "3ff33b2da7972b6d", "3fe0c5a7b9349b90", "bf9c522d0d6921c2"],
+"decimal": [0.286982582975194, -0.3924612174863729, 0.5031329678113184, 0.15663200366801902, -1.5862089830073387, -0.5945616647864383, 1.2019478365425258, 0.5241278283400437, -0.027657226508638784]
+},
+"leaves_per_tree": {
+"type": "i64[]",
+"shape": [3],
+"values": [3, 2, 4]
+},
+"a": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"b": {
+"type": "f64",
+"bits": "3fc5555555555554",
+"decimal": 0.16666666666666663
+},
+"gamma": {
+"type": "f64",
+"bits": "400bbf559c8606ef",
+"decimal": 3.4684250095750637
+}
+},
+"expected": {
+"num_leaves": {
+"type": "i64",
+"value": 9
+},
+"sum_squares": {
+"type": "f64",
+"bits": "40146a44918f61ac",
+"decimal": 5.103777193428339
+},
+"shape": {
+"type": "f64",
+"bits": "4018000000000000",
+"decimal": 6.0
+},
+"scale": {
+"type": "f64",
+"bits": "400514ef3c3a0c57",
+"decimal": 2.635221930047503
+},
+"gamma_scale": {
+"type": "f64",
+"bits": "3fd849502b9f27de",
+"decimal": 0.379474680518454
+},
+"value": {
+"type": "f64",
+"bits": "3fd273c204fcc1d0",
+"decimal": 0.2883153008179109
+}
+}
+}
+],
+"tolerances": {
+"sum_squares": {
+"class": "exact_bits"
+},
+"shape": {
+"class": "exact_bits"
+},
+"scale": {
+"class": "exact_bits"
+},
+"gamma_scale": {
+"class": "exact_bits"
+},
+"value": {
+"class": "exact_bits"
+}
+}
+}

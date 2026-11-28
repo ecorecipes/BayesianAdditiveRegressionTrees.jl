@@ -1,0 +1,19 @@
+# Environment of test/reference/run_equivalence.jl and
+# test/reference/make_fixture_records.jl: the package and the test-only
+# dependencies the oracle runner needs. `Pkg.test()` does not use it.
+[deps]
+BayesianAdditiveRegressionTrees = "e29c7508-f4c5-4b16-af77-a4fecfb7735a"
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+MCMCDiagnosticTools = "be115224-59cd-429b-ad48-344e309966f0"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+
+[sources]
+BayesianAdditiveRegressionTrees = {path = "../../.."}
+
+[compat]
+JSON = "0.21, 1"
+MCMCDiagnosticTools = "0.3"

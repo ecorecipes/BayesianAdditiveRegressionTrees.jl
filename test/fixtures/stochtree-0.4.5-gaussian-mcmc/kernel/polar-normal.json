@@ -1,0 +1,385 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-polar-normal",
+"description": "Pairs of standard normal variates from Marsaglia's polar method as the engine made them in case `small`: the 53-bit uniforms each pair consumed, rejected points included, and the value its one log call returned. With that value supplied, the rest is arithmetic and a square root.",
+"function": "stochtree_polar_pair",
+"cases": [
+{
+"name": "pair_1",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3feaaf4879284958", "3fd3a555a49e0450"],
+"decimal": [0.8338968626360765, 0.3069662196722378]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe30a365a8055c7"],
+"decimal": [0.5949966209033669]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfe09d4861516317"],
+"decimal": [-0.519199552606639]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "3fec3afc46ba6f13",
+"decimal": 0.8822003728305127
+},
+"second": {
+"type": "f64",
+"bits": "bfe05217f1ce1a61",
+"decimal": -0.5100211832767166
+}
+}
+},
+{
+"name": "pair_2",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe543c3de8ba17a", "3fe1103cd8c08606"],
+"decimal": [0.6645221087065203, 0.5332321389616375]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fbcd91828dd9e09"],
+"decimal": [0.11268759725282264]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["c001770ff66cc414"],
+"decimal": [-2.1831359149878242]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "400062b4c5012bf4",
+"decimal": 2.0481963530523846
+},
+"second": {
+"type": "f64",
+"bits": "3fda7a5fdb45c4d5",
+"decimal": 0.4137191430409762
+}
+}
+},
+{
+"name": "pair_3",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fbabd4ba7939dc0", "3fe1b5f3e79a46e9"],
+"decimal": [0.1044509204981443, 0.5534610293854857]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe464812b43dbc0"],
+"decimal": [0.6372686238308845]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfdcd60a6ed3e844"],
+"decimal": [-0.45056401083968844]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "bfee1a69cdeed567",
+"decimal": -0.9407242796066101
+},
+"second": {
+"type": "f64",
+"bits": "3fc0464993e9aaf7",
+"decimal": 0.12714500162413575
+}
+}
+},
+{
+"name": "pair_4",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fc957861346464c", "3fde1ffd8d7b3e60"],
+"decimal": [0.197983512317068, 0.4707025415091035]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fd7920cdcf71f55"],
+"decimal": [0.36828919962544165]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfeff6e1690bbf60"],
+"decimal": [-0.9988867808988111]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "bff682583f90cfbf",
+"decimal": -1.4068224413904173
+},
+"second": {
+"type": "f64",
+"bits": "bfc177dd0012d36f",
+"decimal": -0.13647043708410986
+}
+}
+},
+{
+"name": "pair_5",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [4],
+"bits": ["3f996249ba38be80", "3fc08bae877aac6c", "3fca36b9b34a61d8", "3fbf9bc179975d00"],
+"decimal": [0.024789001456325455, 0.12926274886317246, 0.20479508642598776, 0.12347039431130113]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fed4d443623e698"],
+"decimal": [0.9156819398333083]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfb68cd13c396975"],
+"decimal": [-0.08808620186156253]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "bfd092f8bfae3fbc",
+"decimal": -0.25897043913664297
+},
+"second": {
+"type": "f64",
+"bits": "bfd523d95fe92ad2",
+"decimal": -0.3303130566243172
+}
+}
+},
+{
+"name": "pair_6",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [4],
+"bits": ["3fecce5a556ca447", "3fea1facd659d682", "3fe9d67cf9fe88e0", "3fe7ae2b23c2d094"],
+"decimal": [0.9001895588345484, 0.8163665949384298, 0.8074326403332428, 0.7400108049828469]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fe378ab2c6cf26c"],
+"decimal": [0.6084800594031328]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bfdfcb6d0dc77915"],
+"decimal": [-0.496791137176744]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "3fe9247bc305b9f2",
+"decimal": 0.7857035454779278
+},
+"second": {
+"type": "f64",
+"bits": "3fe3a0ec7a356b1d",
+"decimal": 0.6133940112007142
+}
+}
+},
+{
+"name": "pair_7",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [4],
+"bits": ["3fe7c69067e88527", "3fee314bf184c850", "3fe71330b59c26d9", "3fdb2be6ee02a0f4"],
+"decimal": [0.7429887799700382, 0.9435176579629658, 0.7210925623960193, 0.42455456965627936]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3fcbf11d5c6758d4"],
+"decimal": [0.21829573642634748]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["bff859b894e7ead9"],
+"decimal": [-1.5219045464170249]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "3ffa6b2aecfaccec",
+"decimal": 1.6511639840144268
+},
+"second": {
+"type": "f64",
+"bits": "bfe207b6f7134b09",
+"decimal": -0.5634417367640207
+}
+}
+},
+{
+"name": "pair_8",
+"inputs": {
+"uniforms": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fdecbac285fe800", "3fe271bc0c4181a0"],
+"decimal": [0.48118118231616336, 0.5763836135266054]
+},
+"math_kind": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["3f995938d236301d"],
+"decimal": [0.024754417257597184]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["0000000000000000"],
+"decimal": [0.0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [1],
+"bits": ["c00d970af00fe0c9"],
+"decimal": [-3.698751330837784]
+}
+},
+"expected": {
+"first": {
+"type": "f64",
+"bits": "bfe4d20402cc2f26",
+"decimal": -0.6506366781845585
+},
+"second": {
+"type": "f64",
+"bits": "4005207e7ca4e17b",
+"decimal": 2.6408662545983907
+}
+}
+}
+],
+"tolerances": {
+"first": {
+"class": "exact_bits"
+},
+"second": {
+"class": "exact_bits"
+}
+}
+}

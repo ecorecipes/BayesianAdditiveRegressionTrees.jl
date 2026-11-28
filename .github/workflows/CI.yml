@@ -6,6 +6,10 @@ on:
         description: 'Run the strict reference-engine job'
         type: boolean
         default: false
+      run_equivalence:
+        description: 'In the reference job, also run the full equivalence plans (long)'
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -53,11 +57,24 @@ jobs:
     # installed directly on the runner by test/reference/setup.sh, and the
     # tests run against that environment.
     #
-    # No reference suite is registered in test/runtests.jl yet, and strict
-    # mode rejects an empty comparison, so this job fails by design until
-    # milestone M4 adds one. It therefore runs only when a maintainer
-    # dispatches the workflow with `run_reference` set. To check the
-    # environment alone, dispatch reference-environment.yml instead.
+    # The reference suites registered in test/runtests.jl run here in strict
+    # mode: a missing engine or a skipped suite is an error. The classic-engine
+    # suite (test/reference/test_classic_oracles.jl) runs the adapters for
+    # dbarts, BART and BayesTree and the short plans of
+    # test/reference/equivalence-manifest.json; with `run_equivalence` the
+    # full plans are run as well by test/reference/run_equivalence.jl.
+    #
+    # The job runs only when a maintainer dispatches the workflow with
+    # `run_reference` set, not on pushes. The suite itself takes a few minutes,
+    # but it needs the whole reference environment, whose setup has not yet
+    # completed once on this runner (test/reference/README.md, "What was
+    # checked"); until it has, a push to main must not be able to turn red for
+    # that reason. Adding `|| github.event_name == 'push'` to the condition
+    # below is the whole change once it has. To check the environment alone,
+    # dispatch reference-environment.yml instead.
+    #
+    # Only result JSON is uploaded: records of draws and summaries. No engine
+    # binary or source leaves the runner (decision 0009).
     #
     # ubuntu-24.04 on x86-64 is the pinned reference platform for parity
     # fixtures. Not ubuntu-latest: that label moves.
@@ -70,6 +87,7 @@ jobs:
       BART_REFERENCE_ONLY: "true"
       BART_REQUIRE_REFERENCE: "true"
       BART_TEST_PROGRESS: "true"
+      BART_REFERENCE_OUTPUT: ${{ github.workspace }}/reference-results/short
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -88,6 +106,21 @@ jobs:
         run: |
           . test/reference/.env/activate.sh
           julia --project=. -e 'using Pkg; Pkg.test()'
+      - name: Full equivalence plans
+        if: inputs.run_equivalence
+        run: |
+          . test/reference/.env/activate.sh
+          julia --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
+          julia -t 4 --project=test/reference/runner test/reference/run_equivalence.jl \
+            --out "$GITHUB_WORKSPACE/reference-results/full" --jobs 3
+      - name: Upload result records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reference-results-${{ github.sha }}
+          path: reference-results/
+          if-no-files-found: warn
+          retention-days: 90
   docs:
     name: Documentation
     runs-on: ubuntu-latest

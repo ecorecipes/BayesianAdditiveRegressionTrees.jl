@@ -373,6 +373,13 @@ Model:
 - `ntrees = 200`, `k = 2.0`, `nu = 3.0`, `calibration_q = 0.9`,
   `alpha = 0.95`, `beta = 2.0`, `min_leaf_n = 1`, `max_depth = nothing`: as
   in [`GaussianModelConfig`](@ref).
+- `constraint_policy = :local_legal_rule_prior`,
+  `variable_mass = :uniform_eligible_variables`, `small_node_n = 0`,
+  `small_node_split_factor = 1.0`: alternative tree-prior policies, described
+  under [`TreePrior`](@ref). The defaults are the package's model. The other
+  values state the tree priors that classic reference engines target; they
+  change the posterior and the model fingerprint. `model_id` sets the label
+  recorded in the configuration.
 - `sigest = nothing`: the noise standard deviation used to calibrate the
   noise prior, in the original units of `y`. With `nothing` it is estimated
   by [`noise_scale_estimate`](@ref) (ordinary least squares with written

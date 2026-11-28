@@ -1,0 +1,107 @@
+name: parity-fixtures
+
+# Builds the instrumented StochTree 0.4.5 on the pinned reference runner,
+# generates the golden parity fixtures there (lab/wiki/plan/parity-mode.md),
+# runs the parity tests against them on that same platform, and uploads the
+# fixtures as an artifact. Manual only.
+#
+# The artifact holds data: the fixture sets, their hashes, the build record
+# and the test log. No engine binary is uploaded.
+#
+# The sets checked into test/fixtures/ are a compact selection; the record is
+# what this workflow produces. See lab/wiki/parity/stochtree-gaussian-mcmc.md.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-fixtures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stochtree:
+    name: StochTree 0.4.5 fixtures (ubuntu-24.04, x86-64)
+    # The pinned reference platform. Not ubuntu-latest: that label moves.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    # An explicit shell gives `pipefail`, so a failing check is not hidden by
+    # the `tee` that keeps its log.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Sets up R, Python, Java and Julia at the versions in
+      # test/reference/pins.env, installs the engines (the unpatched StochTree
+      # among them, which the generator compares the instrumented build with),
+      # validates and uploads the manifest.
+      - name: Reference environment
+        id: reference
+        uses: ./.github/actions/reference-environment
+        with:
+          runner-label: ubuntu-24.04
+
+      - name: Build the instrumented engine
+        run: |
+          . test/reference/.env/activate.sh
+          test/reference/stochtree/build-instrumented.sh
+
+      - name: Generate fixtures
+        env:
+          REFERENCE_RUNNER: ubuntu-24.04
+        run: |
+          . test/reference/.env/activate.sh
+          mkdir -p parity-out
+          test/reference/stochtree/generate-fixtures.sh "$PWD/parity-out/full" full
+          test/reference/stochtree/generate-fixtures.sh "$PWD/parity-out/compact" compact
+          cp test/reference/.env/stochtree-instrumented/build-info.txt parity-out/
+          ( cd parity-out && find . -name manifest.json -exec sha256sum {} + | sort -k2 ) | tee parity-out/manifest-hashes.txt
+          du -sh parity-out/*
+
+      # The parity tests against the sets just generated, on the platform
+      # that generated them: here the hashes gated on the reference platform
+      # apply, with the system library.
+      - name: Check the full sets
+        run: julia --color=no test/reference/stochtree/check-fixtures.jl "$PWD/parity-out/full" 2>&1 | tee parity-out/check-full.log
+
+      - name: Check the compact sets
+        run: julia --color=no test/reference/stochtree/check-fixtures.jl "$PWD/parity-out/compact" 2>&1 | tee parity-out/check-compact.log
+
+      # What the repository holds was generated elsewhere; say how it fares here.
+      - name: Check the sets in the repository
+        run: julia --color=no test/reference/stochtree/check-fixtures.jl 2>&1 | tee parity-out/check-repository.log
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### StochTree parity fixtures"
+            echo
+            echo "Reference manifest SHA-256: \`${{ steps.reference.outputs.manifest-sha256 }}\`"
+            echo
+            echo '```'
+            cat parity-out/build-info.txt 2>/dev/null || true
+            cat parity-out/manifest-hashes.txt 2>/dev/null || true
+            for log in parity-out/check-*.log; do
+              [ -f "$log" ] || continue
+              echo "--- $log"
+              grep -E "^platform:|ULP over|bit-identical|identical over|worst \|z\||Test Summary|^StochTree parity fixtures|Some tests did not pass" "$log" || true
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload fixtures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stochtree-parity-fixtures-${{ github.sha }}
+          path: parity-out/
+          if-no-files-found: error
+          retention-days: 90

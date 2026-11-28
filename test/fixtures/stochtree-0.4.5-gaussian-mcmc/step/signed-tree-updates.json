@@ -1,0 +1,1175 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "step",
+"id": "stochtree-signed-tree-updates",
+"description": "Single tree updates of case `signed`: the engine's state before, the variates it consumed and the values its log and pow calls returned, its decision, and its state after. The state holds the one tree being updated; the other trees enter only through the residual.",
+"transition": "stochtree_tree_update",
+"steps": [
+{
+"name": "sweep_98_tree_0_grow_constant_feature",
+"note": "Case signed, sweep 98, tree 0.",
+"state_before": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 2, 2]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 3, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, -1, 4, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 2, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fe9f2d37c1f9255", "0000000000000000", "bfc8221c955430b7", "0000000000000000", "0000000000000000"],
+"decimal": [0.8108918594630931, 0.0, -0.18854100505303048, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "3fdb81f251d4e060", "0000000000000000", "3fcd0dbbdce37f3e", "bfe056a356c81e48"],
+"decimal": [0.0, 0.4298063086639612, 0.0, 0.2269816235120689, -0.5105759329753221]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [2],
+"values": [5, 6]
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [1, 18, 19, 32, 14, 16, 23, 26, 27, 28, 0, 2, 8, 12, 20, 22, 6, 25, 9, 10, 17, 30, 35, 13, 7, 3, 11, 15, 34, 5, 4, 21, 24, 29, 31, 33]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [2]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [3, 4, 1]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 16, 16, 23]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [36, 16, 20, 7, 13]
+},
+"slots": {
+"type": "i64",
+"value": 7
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 0
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["3fb167a801dc4df8", "3fe2183658a0881c", "bfe910be60d3c5d8", "3fc4b4dfd4737dc4", "bfb018f54e1b5d30", "3fe753187f464c74", "3fc3530a5f8f7498", "3fd84d3ece1b214d", "bfe4b4a73ad64048", "bfc8972fc62c04a0", "3fbec06a524fbac0", "bfbe250f8abb6de0", "bfbb1eb6c8ef2668", "bfcd43167caf5f66", "3fd3f2c8763566cc", "3fd3de290c1cfe5b", "3fc2d7aa74c45a1e", "bfc198039efd6b00", "3fe2a7652f96ef02", "3fe4ff244bc9ada6", "3f7dffbf5f18f100", "bfca8c3b06e40aa0", "bfd9d3e07b7ee491", "bfcd6f53237a3c38", "3fa20df565e966a0", "3fd66fc458496a1d", "bfdbc9f2ad443281", "3fbfaa09667605e0", "3fe06a159959f526", "bf9fd388ed208bb0", "bfd4e1d9b61504a8", "bfd0cc7c7c088710", "3feba98144823172", "bfcd9f42ca880850", "bfc5aea6a7923936", "3fe11f3571bc9524"],
+"decimal": [0.06798791928695624, 0.5654556017873378, -0.783293904414843, 0.16176984666434013, -0.0628808322611476, 0.7288935170967208, 0.15097169557603674, 0.37971468093430333, -0.6470523976477205, -0.19211384941448717, 0.12012352475697252, -0.11775300156607882, -0.10593740850085853, -0.22860985839974574, 0.3116933016186578, 0.3104345911305921, 0.1472065992499702, -0.13745160353831665, 0.5829339913829872, 0.6561452369909844, 0.0073239779899803015, -0.2074044974943563, -0.4035569387447789, -0.22995986206339736, 0.03526274556197717, 0.3505717146087209, -0.43420092506929825, 0.12368830443849488, 0.5129497523445579, -0.0310803789835849, -0.32628481656508734, -0.26248085129383103, 0.8644415224130582, -0.231422757046007, -0.16939242536722937, 0.5350596639079055]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fc09d15a37a07fc",
+"decimal": 0.12979383928546884
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3feb4e7d1e8ef692",
+"decimal": 0.8533311459393238
+}
+}
+},
+"variates": {
+"length": 6,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [6],
+"values": [0, 0, 0, 1, 1, 1]
+},
+"value": {
+"type": "f64[]",
+"shape": [6],
+"bits": ["3fc0334cd5d8ed34", "3fb4004bf8affab8", "3fdff54373b05f66", "3fda647e90cd7010", "bff137bce31ba97e", "bf917bbd8b4c570b"],
+"decimal": [0.1265655559708222, 0.07812952825041009, 0.49934469506978585, 0.4123836912237957, -1.0761078711899184, -0.017073594691360088]
+},
+"payload": {
+"math_kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"math_value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+},
+"math_x": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+},
+"math_y": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+}
+},
+"expected": {
+"state_after": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 2, 2]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 3, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, -1, 4, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 2, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fe9f2d37c1f9255", "0000000000000000", "bfc8221c955430b7", "0000000000000000", "0000000000000000"],
+"decimal": [0.8108918594630931, 0.0, -0.18854100505303048, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "3fe0061000cf31c1", "0000000000000000", "3fd6415f53de07e3", "bfe2d4002251e5b0"],
+"decimal": [0.0, 0.5007400527770686, 0.0, 0.3477400130287817, -0.5883789701758158]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [2],
+"values": [5, 6]
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [1, 18, 19, 32, 14, 16, 23, 26, 27, 28, 0, 2, 8, 12, 20, 22, 6, 25, 9, 10, 17, 30, 35, 13, 7, 3, 11, 15, 34, 5, 4, 21, 24, 29, 31, 33]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [2]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [3, 4, 1]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 16, 16, 23]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [36, 16, 20, 7, 13]
+},
+"slots": {
+"type": "i64",
+"value": 7
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 0
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["bf6821d7a937d200", "3fdfa63f01778d16", "bfeb55d538b88769", "3fceaa53029a9b64", "3f8e8f887196f080", "3fe9d0754ad013dc", "3f9ef03ca5b72080", "3fdd47f8652eb01d", "bfe6f9be12bb01d9", "bfd4061948824a94", "bf44cda1b0b32800", "bfa474525cda6540", "bfc6a3b6c40a9978", "bfc34da34e8841c8", "3fced1358cd7c754", "3fd8d8e2a3308d2b", "3fb3869e2a62a7b8", "bfd0868334eafdc4", "3fe0624e57b22d71", "3fe2ba0d73e4ec15", "bfb048bac9347d78", "bfc096c7d8bced00", "bfde5e0e2b4867b3", "bfd341d74186a13e", "3fbcf1e10f42ee90", "3fcd6a85e5ba43b2", "bfe02a102e86dad2", "3fab02a54e9ff2b0", "3fdc49fd82ea672a", "3fa7ec08420c30a0", "bfdc9c5b1b814cec", "bfc7a385c9e9f080", "3fe9646a6c9d6fe1", "bfc3a9cf9c60eab0", "bfb77266f2d63730", "3fda83e97e0ce205"],
+"decimal": [-0.0029458248261511333, 0.4945218576742304, -0.8542276485279504, 0.23957288386483377, 0.01492220493934604, 0.8066965542972144, 0.03021330605932393, 0.45751771813479697, -0.7179861417608279, -0.3128722389312, -0.0006348647597402834, -0.03994996436558518, -0.1768711526139659, -0.15080682119925215, 0.24075955750555045, 0.3882376283310857, 0.07627285513686288, -0.25820999305502945, 0.5120002472698798, 0.585211492877877, -0.06360976612312708, -0.12960146029386266, -0.47449068285788626, -0.30089360617650474, 0.11306578276247081, 0.22981332509200808, -0.5051346691824057, 0.0527545603253875, 0.4420160082314505, 0.046722658216908686, -0.44704320608180015, -0.1846778140933374, 0.7935077782999508, -0.15361971984551337, -0.09158938816673579, 0.41430127439119274]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fc09d15a37a07fc",
+"decimal": 0.12979383928546884
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3feb4e7d1e8ef692",
+"decimal": 0.8533311459393238
+}
+}
+},
+"variates_consumed": 6,
+"decisions": {
+"step": {
+"type": "str",
+"value": "grow"
+},
+"outcome": {
+"type": "str",
+"value": "grow_constant_feature"
+},
+"node": {
+"type": "i64",
+"value": 3
+},
+"depth": {
+"type": "i64",
+"value": 2
+},
+"variable": {
+"type": "i64",
+"value": 1
+},
+"left_n": {
+"type": "i64",
+"value": -1
+},
+"right_n": {
+"type": "i64",
+"value": -1
+},
+"accepted": {
+"type": "bool",
+"value": false
+},
+"math_consumed": {
+"type": "i64",
+"value": 0
+}
+},
+"quantities": {
+"prob_grow": {
+"type": "f64",
+"bits": "3fe0000000000000",
+"decimal": 0.5
+},
+"var_min": {
+"type": "f64",
+"bits": "3ff0000000000000",
+"decimal": 1.0
+},
+"var_max": {
+"type": "f64",
+"bits": "3ff0000000000000",
+"decimal": 1.0
+}
+}
+}
+},
+{
+"name": "sweep_99_tree_2_grow_accepted",
+"note": "Case signed, sweep 99, tree 2.",
+"state_before": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 2, 2]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, -1, 4, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, -1, 3, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, -1, 0, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["bfeb190eabecf413", "0000000000000000", "bfe0be599d0f9490", "0000000000000000", "0000000000000000"],
+"decimal": [-0.8468087537690984, 0.0, -0.5232360904307303, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "bfe60c10119141d9", "0000000000000000", "3fecde8ff3a12496", "3fd326c9efc24252"],
+"decimal": [0.0, -0.6889725058663841, 0.0, 0.9021682508838633, 0.2992424813647051]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [4],
+"values": [7, 8, 6, 5]
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [0, 12, 6, 25, 3, 11, 15, 1, 16, 19, 26, 32, 13, 34, 2, 8, 22, 7, 29, 14, 18, 23, 28, 5, 9, 10, 17, 30, 35, 20, 27, 4, 21, 24, 31, 33]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [2]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [1, 3, 4]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 7, 19, 7]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [36, 7, 29, 17, 12]
+},
+"slots": {
+"type": "i64",
+"value": 9
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 2
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["bfad3643526e6100", "3fe4fd0419098543", "bfe62bf0a06ac8b4", "bfb37a2943fa681a", "3f8da1c920efaa70", "3fe9ccbe4d8d76c4", "bfb82fc6849bb616", "3fd6de927e79a24e", "bfe1cfd97a6d4324", "bfbf532370f7f25e", "3fc84dd336d7e8d1", "bfd6c23e1de73462", "bfcd90c03a015270", "bfd010378df92eb2", "3fc66fe7edcde610", "3fb294bb439295c6", "3fce6ae176684ec0", "bfb154cb229abf1e", "3fdc93f5dfdf6a42", "3fe7e3f20c32aacb", "bfc085ab03a42000", "bfc0a5a3cdc76161", "bfd40a44faacea44", "bfd7727e110b91e0", "3fbcd429252e05ce", "3fbae9361d6b0932", "bfd600572c72383c", "bf8a0a44b61e4900", "3fd81956b365768a", "bfab5f26f39c3dd4", "bfd06b0aaf3cfef0", "bfc7b261bef464e1", "3fee8e4f04eb2e97", "bfc3b8ab916b5f11", "bfc88bff46d53735", "3fe35a9cf5289803"],
+"decimal": [-0.05705461865653838, 0.6558857430465327, -0.6928637631556485, -0.07608278188345743, 0.014468737905152212, 0.8062430872630206, -0.09447899568086657, 0.35733473158919515, -0.5566222563885259, -0.12236234195729298, 0.1898750322141667, -0.35560563011387647, -0.23097994644435316, -0.2509898077448539, 0.17529009925401384, 0.07258196258279445, 0.23763674050916528, -0.06770009608112246, 0.4465307890183433, 0.7465753782501791, -0.12907922437466368, -0.13005492732805649, -0.31312679748558403, -0.36636306442804134, 0.11261231572827698, 0.10512102335181764, -0.34377078381010384, -0.012714897926148883, 0.376546549979914, -0.0534603283286931, -0.2565333091078932, -0.18513128112753122, 0.9548716636722528, -0.1540731868797072, -0.19177237471233757, 0.6048111713651]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fbc82fc5d68efc5",
+"decimal": 0.11137368469729754
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3ffb04f1cc933835",
+"decimal": 1.6887071601118013
+}
+}
+},
+"variates": {
+"length": 9,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [9],
+"values": [0, 0, 0, 0, 0, 1, 1, 1, 1]
+},
+"value": {
+"type": "f64[]",
+"shape": [9],
+"bits": ["3fabc30545364b40", "3feacbf04c0a44d8", "3fe5f52df8766e66", "3fe5ec107ac11ec7", "3fee5f88148ec7e5", "3fda70ffa678e525", "3ffa35df50790723", "3fe56fbae1e1d608", "3f9fe39ce025111b"],
+"decimal": [0.05422226400255292, 0.8373948559912163, 0.6861791470323169, 0.685066451792374, 0.9491615678327859, 0.4131468892770321, 1.6381524222819699, 0.669888917137258, 0.03114171140738718]
+},
+"payload": {
+"math_kind": {
+"type": "i64[]",
+"shape": [15],
+"values": [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["4012b24b41bb9da6", "40115d8ff95af738", "4014d63c785dabda", "3fbc71c71c71c71c", "3fb0000000000000", "3fb0000000000000", "c001fcf6f01c3370", "bfaf5703500110ea", "bfaf5703500110ea", "bfbc8eb426c0b003", "bfe62e42fefa39ef", "bfe62e42fefa39ef", "bfe62e42fefa39ef", "bff193ea7aad030b", "bfaab6d83d5b1f03"],
+"decimal": [4.674115206791077, 4.341369529893022, 5.209215050427668, 0.1111111111111111, 0.0625, 0.0625, -2.24851787172377, -0.06121073104489645, -0.06121073104489645, -0.11155248590574733, -0.6931471805599453, -0.6931471805599453, -0.6931471805599453, -1.0986122886681098, -0.05217624424909497]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["405ac8d09331eaf7", "40533402b2483a1e", "4066de69a2bd128a", "4008000000000000", "4010000000000000", "4010000000000000", "3fbb05b05b05b05a", "3fee19999999999a", "3fee19999999999a", "3fec9f49f49f49f5", "3fe0000000000000", "3fe0000000000000", "3fe0000000000000", "3fd5555555555555", "3fee5f88148ec7e5"],
+"decimal": [107.13773040652073, 76.81266457608623, 182.95039498260695, 3.0, 4.0, 4.0, 0.10555555555555554, 0.940625, 0.940625, 0.8944444444444445, 0.5, 0.5, 0.5, 0.3333333333333333, 0.9491615678327859]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["0000000000000000", "0000000000000000", "0000000000000000", "c000000000000000", "c000000000000000", "c000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.0, 0.0, 0.0, -2.0, -2.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+}
+}
+},
+"expected": {
+"state_after": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 7,
+"parent": {
+"type": "i64[]",
+"shape": [7],
+"values": [-1, 0, 0, 2, 2, 4, 4]
+},
+"left": {
+"type": "i64[]",
+"shape": [7],
+"values": [1, -1, 4, -1, 5, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [7],
+"values": [2, -1, 3, -1, 6, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [7],
+"values": [0, -1, 0, -1, 2, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [7],
+"bits": ["bfeb190eabecf413", "0000000000000000", "bfe0be599d0f9490", "0000000000000000", "3fa206cdfe6e00b0", "0000000000000000", "0000000000000000"],
+"decimal": [-0.8468087537690984, 0.0, -0.5232360904307303, 0.0, 0.03520816546279215, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 7],
+"bits": ["0000000000000000", "bfe71066ec66e28b", "0000000000000000", "3ff1b7a1f00560ee", "0000000000000000", "3fe6daba94b804f4", "bfad21b3b6da9f53"],
+"decimal": [0.0, -0.7207522027229784, 0.0, 1.1073321700878824, 0.0, 0.7142002968468248, -0.05689775092224516]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [2],
+"values": [7, 8]
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [7],
+"values": [0, 1, 2, 3, 4, 5, 6]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [0, 12, 6, 25, 3, 11, 15, 1, 16, 19, 26, 32, 13, 7, 34, 2, 8, 22, 29, 14, 18, 23, 28, 5, 9, 10, 17, 30, 35, 20, 27, 4, 21, 24, 31, 33]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [4]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [4],
+"values": [1, 3, 5, 6]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [7],
+"values": [0, 0, 7, 19, 7, 7, 14]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [7],
+"values": [36, 7, 29, 17, 12, 7, 5]
+},
+"slots": {
+"type": "i64",
+"value": 9
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 2
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["bf99e1ab4a28abc0", "3fced6b9f0ca85e0", "bfd58ce0da37fb2c", "bfa6aee4da9ac510", "bfc868b31f977a70", "3fe33c0a6123d97e", "bfb00d0fadeeb088", "bfad80c5d9a12a40", "bfc9a9651c79e017", "bfd4f630b5113724", "bf8f4fc7ace8c480", "bfd4b990683bf2fe", "bfc97f64ceaacfa8", "bfe54f7163d37b24", "bf9e973e1ec47840", "3fbab7721a3f9b58", "bfc6b274fcf3406c", "bfd1769aa179ea54", "3fcee51c0e185f70", "3fd53938deb78e00", "bfd5643d5aa54a8c", "bfd57439bfb6eb3c", "3fa605db5f855fc3", "bfe249f2f4ef6636", "bfb7b1763e1ee460", "3fc185f67a0c0760", "bfe84781330fffe9", "bfcbe373fd0859a8", "3fc5efddb5247800", "3fd35f1b882a0e82", "bfdd8c728810397c", "bfd8fa98b84d6cfc", "3fe146f968144acc", "bfd6fdbda188ea14", "3fc50a018665f544", "3fd993d2117df578"],
+"decimal": [-0.025274921799944172, 0.24092792756441295, -0.3367235308686982, -0.0443030850268632, -0.19069518129886687, 0.6010791680590015, -0.06269929882427239, -0.05762308389292459, -0.20048202410157565, -0.3275262611613121, -0.015288886989852424, -0.32382593325728226, -0.19920024958775895, -0.6659476232269737, -0.029873819950005265, 0.10436165943938869, -0.17732107497295446, -0.2728640152851416, 0.24136686981432431, 0.3316175627680593, -0.3342431435786828, -0.33521884653207557, 0.043013434801366233, -0.5715269836320604, -0.0925516034757421, 0.13690072020841182, -0.7587285992922236, -0.217878817130168, 0.171382630775895, 0.30267990395825717, -0.4616972283119123, -0.3902952003315503, 0.5399138481901331, -0.3592371060837263, 0.1643678575746127, 0.39964725216108077]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fbc82fc5d68efc5",
+"decimal": 0.11137368469729754
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3ffb04f1cc933835",
+"decimal": 1.6887071601118013
+}
+}
+},
+"variates_consumed": 9,
+"decisions": {
+"step": {
+"type": "str",
+"value": "grow"
+},
+"outcome": {
+"type": "str",
+"value": "grow_accepted"
+},
+"node": {
+"type": "i64",
+"value": 4
+},
+"depth": {
+"type": "i64",
+"value": 2
+},
+"variable": {
+"type": "i64",
+"value": 2
+},
+"left_n": {
+"type": "i64",
+"value": 7
+},
+"right_n": {
+"type": "i64",
+"value": 5
+},
+"accepted": {
+"type": "bool",
+"value": true
+},
+"math_consumed": {
+"type": "i64",
+"value": 15
+}
+},
+"quantities": {
+"prob_grow": {
+"type": "f64",
+"bits": "3fe0000000000000",
+"decimal": 0.5
+},
+"var_min": {
+"type": "f64",
+"bits": "bfe0000000000000",
+"decimal": -0.5
+},
+"var_max": {
+"type": "f64",
+"bits": "3fd2000000000000",
+"decimal": 0.28125
+},
+"split_value": {
+"type": "f64",
+"bits": "3fa206cdfe6e00b0",
+"decimal": 0.03520816546279215
+},
+"split_log_ml": {
+"type": "f64",
+"bits": "40205861c7a55c0b",
+"decimal": 8.17262100118207
+},
+"no_split_log_ml": {
+"type": "f64",
+"bits": "400e31ffbeb9db58",
+"decimal": 3.7744135761708257
+},
+"log_mh": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"log_u": {
+"type": "f64",
+"bits": "bfaab6d83d5b1f03",
+"decimal": -0.05217624424909497
+}
+}
+}
+},
+{
+"name": "sweep_100_tree_1_prune_accepted",
+"note": "Case signed, sweep 100, tree 1.",
+"state_before": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 5,
+"parent": {
+"type": "i64[]",
+"shape": [5],
+"values": [-1, 0, 0, 1, 1]
+},
+"left": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 4, -1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [5],
+"values": [2, 3, -1, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [5],
+"values": [1, 0, -1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fe4f8e55cbd808e", "bfe1e9223d523c26", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.655382805951392, -0.559708709495571, 0.0, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 5],
+"bits": ["0000000000000000", "0000000000000000", "3fc6489dfe94a0b1", "bff4f954edb2b5ab", "bffa32eee8c6c616"],
+"decimal": [0.0, 0.0, 0.17409110003177866, -1.3108720097619464, -1.637434872897193]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 1, 2, 3, 4]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [1, 19, 32, 0, 2, 8, 12, 16, 22, 26, 18, 14, 23, 20, 27, 28, 3, 6, 11, 13, 15, 25, 7, 29, 30, 34, 4, 5, 9, 10, 17, 21, 24, 31, 33, 35]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [1]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, 4, 3]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 16, 10, 0]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [5],
+"values": [36, 16, 20, 6, 10]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 1
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["bf9153acf280ec40", "3fcfe879bbbf7dd0", "bfd50400f4bd7f34", "bfa9964070957698", "bfc9228a051626d2", "3fe30d94a7c42e66", "bf65c8030fd58380", "bfb03410b7cdede4", "bfc897a55184e828", "bfd11e7ccfb53609", "3fa6e9ad3fa5d7b8", "bfd5167bdafb492f", "bfc86da503b5d7b8", "bfe57de71d33263c", "bf96093fc71cb8c0", "3fb943c44f424294", "bfc5a0b531fe487c", "bfcb3dcd783bd272", "3fcff6dbd90d5760", "3fd5c218c43209f8", "bfd4db5d752ace94", "bfd5d1253276416d", "3faa4cda8b593f80", "bfe205830232283a", "bfb92524091c3d24", "3fc9355e44c40996", "bfe803114052c1ed", "bfcad1b4321361b8", "3fc7019d80196ff0", "3fd30230156ab851", "bfd9b4bea2b43861", "bfd957842b0cc32d", "3fe18b695ad188c9", "bfd75aa914484045", "3fc4502aa0e748e2", "3fdd6b85f6d9f693"],
+"decimal": [-0.01692075948833982, 0.2492820898760173, -0.32836936855709387, -0.04997445463480438, -0.19636655090680805, 0.5954077984510604, -0.0026588496972838604, -0.06329445350086577, -0.19212786178997132, -0.2674858120343236, 0.0447515621371361, -0.32949730286522344, -0.1908460872761546, -0.6716189928349148, -0.021519657638400913, 0.09869028983144751, -0.1689669126613501, -0.21282356615815307, 0.24972103212592867, 0.33997172507966367, -0.32588898126707844, -0.34089021614001674, 0.051367597112970564, -0.5631728213204561, -0.09822297308368327, 0.19694116933540035, -0.7503744369806192, -0.20952465481856364, 0.17973679308749935, 0.297008534350316, -0.40165677918492376, -0.3959665699394915, 0.5482680105017376, -0.36490847569166746, 0.15869648796667152, 0.4596877012880693]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fba687ed5eb95c2",
+"decimal": 0.1031569740549321
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3ff277c548c41987",
+"decimal": 1.15424087928986
+}
+}
+},
+"variates": {
+"length": 5,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [5],
+"values": [0, 0, 0, 1, 1]
+},
+"value": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fed02623379d2ae", "3fe502d0e5f67b57", "3fd175c932913e7a", "3feadfea3a500860", "bfba430c0e2d2615"],
+"decimal": [0.9065409665477853, 0.6565937510930365, 0.2728140825101729, 0.8398333681982528, -0.10258555742361637]
+},
+"payload": {
+"math_kind": {
+"type": "i64[]",
+"shape": [15],
+"values": [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"math_value": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["4012e7dcfb7077c5", "4010e2ce9ce4536e", "4014c5bd61f1d5f4", "3fd0000000000000", "3fbc71c71c71c71c", "3fbc71c71c71c71c", "bfd15a912661437a", "bff7005be9d89ab9", "bfbc8eb426c0b003", "bfbc8eb426c0b003", "bfe62e42fefa39ef", "bfe62e42fefa39ef", "bfe62e42fefa39ef", "0000000000000000", "bff4c88f3e3a1549"],
+"decimal": [4.726428917636388, 4.221491290508181, 5.1931052497725325, 0.25, 0.1111111111111111, 0.1111111111111111, -0.2711527705005704, -1.4375876555074412, -0.11155248590574733, -0.11155248590574733, -0.6931471805599453, -0.6931471805599453, -0.6931471805599453, 0.0, -1.2989647322404656]
+},
+"math_x": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["405c39118c92e78f", "405108a42124f156", "406680dad6dbec72", "4000000000000000", "4008000000000000", "4008000000000000", "3fe8666666666666", "3fce666666666666", "3fec9f49f49f49f5", "3fec9f49f49f49f5", "3fe0000000000000", "3fe0000000000000", "3fe0000000000000", "3ff0000000000000", "3fd175c932913e7a"],
+"decimal": [112.89169611307283, 68.1350176678437, 180.0267137809165, 2.0, 3.0, 3.0, 0.7625, 0.2375, 0.8944444444444445, 0.8944444444444445, 0.5, 0.5, 0.5, 1.0, 0.2728140825101729]
+},
+"math_y": {
+"type": "f64[]",
+"shape": [15],
+"bits": ["0000000000000000", "0000000000000000", "0000000000000000", "c000000000000000", "c000000000000000", "c000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000", "0000000000000000"],
+"decimal": [0.0, 0.0, 0.0, -2.0, -2.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+}
+}
+},
+"expected": {
+"state_after": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": [
+{
+"n_nodes": 3,
+"parent": {
+"type": "i64[]",
+"shape": [3],
+"values": [-1, 0, 0]
+},
+"left": {
+"type": "i64[]",
+"shape": [3],
+"values": [1, -1, -1]
+},
+"right": {
+"type": "i64[]",
+"shape": [3],
+"values": [2, -1, -1]
+},
+"split_feature": {
+"type": "i64[]",
+"shape": [3],
+"values": [1, -1, -1]
+},
+"split_value": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fe4f8e55cbd808e", "0000000000000000", "0000000000000000"],
+"decimal": [0.655382805951392, 0.0, 0.0]
+},
+"leaf_value": {
+"type": "f64[]",
+"shape": [1, 3],
+"bits": ["0000000000000000", "bff9611cabaa3500", "3fc40c847aa16b85"],
+"decimal": [0.0, -1.5862089830073387, 0.15663200366801902]
+},
+"payload": {
+"deleted_stack": {
+"type": "i64[]",
+"shape": [2],
+"values": [4, 3]
+},
+"engine_node": {
+"type": "i64[]",
+"shape": [3],
+"values": [0, 1, 2]
+},
+"indices": {
+"type": "i64[]",
+"shape": [36],
+"values": [1, 19, 32, 0, 2, 8, 12, 16, 22, 26, 18, 14, 23, 20, 27, 28, 3, 6, 11, 13, 15, 25, 7, 29, 30, 34, 4, 5, 9, 10, 17, 21, 24, 31, 33, 35]
+},
+"leaf_parents": {
+"type": "i64[]",
+"shape": [1],
+"values": [0]
+},
+"leaves": {
+"type": "i64[]",
+"shape": [2],
+"values": [2, 1]
+},
+"node_begin": {
+"type": "i64[]",
+"shape": [3],
+"values": [0, 0, 16]
+},
+"node_length": {
+"type": "i64[]",
+"shape": [3],
+"values": [36, 16, 20]
+},
+"slots": {
+"type": "i64",
+"value": 5
+}
+}
+}
+],
+"payload": {
+"tree_index": {
+"type": "i64",
+"value": 1
+}
+}
+}
+},
+"residuals": {
+"convention": "Standardized response minus the stored predictions of every tree (full residual).",
+"value": {
+"type": "f64[]",
+"shape": [36],
+"bits": ["bfb1720f0e694c70", "3fc959e7d2daf520", "bfd84b49e92fc38c", "bfa0a5da60c8a1e8", "bfc6e6708122f1a6", "3fe39c9b08c0fbb1", "3f8e4f977b3df1e0", "bfa777bb5fcf0718", "bfcf26373a6970d8", "bfd000700dbb9b73", "3fafda134f72ac68", "bfd3f86f1901ae99", "bfcefc36ec9a6068", "bfe4eee0bc3658f1", "3fd03e8afb6c31c8", "3fbdbbf75728acee", "bfcc2f471ae2d130", "bfc901b3f4489d46", "3fe0cd4672325482", "3fd27acfcfbfc5a0", "bfa9e1f3ea668a00", "bfd4b318707ca6d7", "3f2292e7c71cc000", "bfd26be70c865320", "bfb4acf10135d2cc", "3fcb7177c8b73ec3", "bfe9a6b5ba8be418", "3fb0d9137b5131e0", "3fdd1fedb7eab54c", "3fd4203cd76452e8", "bfd896b1e0ba9dcb", "bfd8397769132897", "3fdfcf89c130cd38", "bfd63c9c524ea5af", "3fc68c4424da7e0f", "3fde8992b8d3912a"],
+"decimal": [-0.06814664937819415, 0.19805619998616297, -0.3795952584469482, -0.032515358271044736, -0.1789074545430484, 0.61286689481482, 0.01480024666647578, -0.045835357137106125, -0.24335375167982565, -0.25002671567056395, 0.062210658500895744, -0.3120382065014638, -0.24207197716600892, -0.6541598964711551, 0.2538173156069914, 0.11614938619520718, -0.22019280255120455, -0.19536446979439342, 0.525058005371321, 0.28874583518980934, -0.050552008021686134, -0.3234311197762571, 0.00014170722311623862, -0.2878358480750638, -0.08076387671992363, 0.21440026569916001, -0.8016003268704734, 0.06581231842682866, 0.45507376633289165, 0.3144676307140757, -0.3841976828211641, -0.37850747357573183, 0.49704212061188313, -0.3474493793279078, 0.1761555843304312, 0.477146797651829]
+}
+},
+"noise": {
+"parameter": "sigma2",
+"value": {
+"type": "f64",
+"bits": "3fba687ed5eb95c2",
+"decimal": 0.1031569740549321
+}
+},
+"payload": {
+"leaf_scale": {
+"type": "f64",
+"bits": "3ff277c548c41987",
+"decimal": 1.15424087928986
+}
+}
+},
+"variates_consumed": 5,
+"decisions": {
+"step": {
+"type": "str",
+"value": "prune"
+},
+"outcome": {
+"type": "str",
+"value": "prune_accepted"
+},
+"node": {
+"type": "i64",
+"value": 1
+},
+"depth": {
+"type": "i64",
+"value": 1
+},
+"variable": {
+"type": "i64",
+"value": -1
+},
+"left_n": {
+"type": "i64",
+"value": 10
+},
+"right_n": {
+"type": "i64",
+"value": 6
+},
+"accepted": {
+"type": "bool",
+"value": true
+},
+"math_consumed": {
+"type": "i64",
+"value": 15
+}
+},
+"quantities": {
+"prob_grow": {
+"type": "f64",
+"bits": "3fe0000000000000",
+"decimal": 0.5
+},
+"split_log_ml": {
+"type": "f64",
+"bits": "4067bd5be7a3e315",
+"decimal": 189.91746885308444
+},
+"no_split_log_ml": {
+"type": "f64",
+"bits": "4067f2ea57604cb4",
+"decimal": 191.5911061173298
+},
+"log_mh": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"log_u": {
+"type": "f64",
+"bits": "bff4c88f3e3a1549",
+"decimal": -1.2989647322404656
+}
+}
+}
+}
+],
+"tolerances": {
+"residuals": {
+"class": "exact_bits"
+},
+"noise": {
+"class": "exact_bits"
+},
+"payload.leaf_scale": {
+"class": "exact_bits"
+},
+"payload.forest_prediction": {
+"class": "exact_bits"
+},
+"forests.mean.split_value": {
+"class": "exact_bits"
+},
+"forests.mean.leaf_value": {
+"class": "exact_bits"
+},
+"quantities.prob_grow": {
+"class": "exact_bits"
+},
+"quantities.var_min": {
+"class": "exact_bits"
+},
+"quantities.var_max": {
+"class": "exact_bits"
+},
+"quantities.split_value": {
+"class": "exact_bits"
+},
+"quantities.split_log_ml": {
+"class": "exact_bits"
+},
+"quantities.no_split_log_ml": {
+"class": "exact_bits"
+},
+"quantities.log_mh": {
+"class": "exact_bits"
+},
+"quantities.log_u": {
+"class": "exact_bits"
+}
+},
+"extensions": {
+"stochtree": {
+"case": "signed",
+"note": "A negative predictor, a binary one and one of both signs, with minimum leaf size 2: the engine's split-range and non-constancy tests depend on signs and on order.",
+"config": {
+"num_trees": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 100
+},
+"seed": {
+"type": "i64",
+"value": 303
+},
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 2
+},
+"max_depth": {
+"type": "i64",
+"value": 10
+},
+"standardize": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sigma2_global_shape": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sigma2_global_scale": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sample_sigma2_leaf": {
+"type": "bool",
+"value": true
+},
+"sigma2_leaf_shape": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"sigma2_leaf_scale": {
+"type": "f64",
+"bits": "3fc5555555555554",
+"decimal": 0.16666666666666663
+},
+"variable_weights": {
+"type": "f64[]",
+"shape": [3],
+"bits": ["3fd5555555555555", "3fd5555555555555", "3fd5555555555555"],
+"decimal": [0.3333333333333333, 0.3333333333333333, 0.3333333333333333]
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [36, 3],
+"blob": {
+"path": "blobs/signed-X.f64le",
+"sha256": "85c9c2d954d3aab8a26fbada738afbf4669f5e2bb4f36892f908f1c2de62e1a8"
+}
+},
+"unpatched_engine_output_identical": true
+}
+}
+}
