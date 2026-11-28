@@ -169,7 +169,8 @@ end
 # Keywords of `GaussianModelConfig` that `gaussian_model_config` realizes
 # itself; a caller who passes one is asking for an inconsistent record.
 const _REALIZED_CONFIG_KEYWORDS = (:response_offset, :response_scale, :response_transform,
-    :lambda, :cutpoints, :cutpoints_sha256, :features_sha256)
+    :lambda, :cutpoints, :cutpoints_sha256, :features_sha256, :missing_predictors,
+    :categorical_predictors)
 
 """
     gaussian_model_config(data::BARTData; sigest = nothing, sigest_transformed = nothing,
@@ -184,8 +185,10 @@ passes [`check_calibration`](@ref).
 The noise scale used for calibration must be supplied, as exactly one of
 `sigest` (in the original units of the response; it is divided by the
 response scale) or `sigest_transformed`. No estimate is derived from the
-data. Further keywords (`alpha`, `beta`, `min_leaf_n`, `max_depth`,
-`model_id`) are passed to `GaussianModelConfig`.
+data. `split_prior` (default [`UniformSplitPrior`](@ref)) is realized for
+the number of predictors of `data`. Further keywords (`alpha`, `beta`,
+`min_leaf_n`, `max_depth`, `model_id`, `weights`, `weights_sha256`) are
+passed to `GaussianModelConfig`.
 
 When `data` carries a caller-supplied response transform, the default `k`
 would silently assume a response range of one unit, so `k` must then be
@@ -212,7 +215,8 @@ true
 """
 function gaussian_model_config(data::BARTData;
     sigest = nothing, sigest_transformed = nothing,
-    ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9, kwargs...)
+    ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9,
+    split_prior = UniformSplitPrior(), kwargs...)
     for key in keys(kwargs)
         key in _REALIZED_CONFIG_KEYWORDS && throw(ArgumentError(
             "$key is realized from the data and the calibration and cannot be passed to " *
@@ -260,8 +264,10 @@ function gaussian_model_config(data::BARTData;
         cutpoints = data.cutpoint_source,
         cutpoints_sha256 = data.cutpoints_sha256,
         features_sha256 = data.features_sha256,
+        missing_predictors = _missing_predictors_option(data.preprocessing),
+        categorical_predictors = _categorical_predictors_option(data.preprocessing),
         ntrees = ntrees, k = k_checked, nu = nu, calibration_q = calibration_q,
-        kwargs...)
+        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...)
 end
 
 # ─── Tree prior ─────────────────────────────────────────────────────────────
@@ -274,6 +280,7 @@ end
     TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
               variable_weights = nothing)
     TreePrior(config::GaussianModelConfig)
+    TreePrior(config::ProbitModelConfig)
 
 The prior of one tree given the training design: the local legal-rule prior
 with forced terminal nodes.
@@ -369,6 +376,21 @@ struct TreePrior
     # `variable_mass === :uniform_all_variables`, read in the hot loops.
     grid::Bool
     all_variables::Bool
+    # The logarithms of the variable weights (-Inf for a weight of zero), or
+    # `nothing` for equal weights. Every computation with unequal weights
+    # reads these, so that weights spanning more than the range of a float
+    # (the Dirichlet split prior, splitpriors.jl) neither underflow to zero
+    # nor change which variables are eligible. Under a Dirichlet split prior
+    # the vector is the sampler's current state and changes between sweeps.
+    log_weights::Union{Nothing,Vector{Float64}}
+
+    global function _tree_prior_unchecked(prior::TreePrior, variable_weights,
+        log_weights::Union{Nothing,Vector{Float64}})
+        return new(prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
+            variable_weights, prior.constraint_policy, prior.variable_mass,
+            prior.small_node_n, prior.small_node_split_factor, prior.grid,
+            prior.all_variables, log_weights)
+    end
 
     function TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
         variable_weights = nothing, constraint_policy = :local_legal_rule_prior,
@@ -396,13 +418,14 @@ struct TreePrior
             Float64[_check_nonnegative("variable_weights[$j]", w)
                     for (j, w) in enumerate(variable_weights)]
         end
+        log_weights = weights === nothing ? nothing : Float64[log(w) for w in weights]
         return new(_check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
             max_depth_checked, min_leaf_checked, weights, constraint_checked, mass_checked,
-            small_n, small_factor, grid, mass_checked === :uniform_all_variables)
+            small_n, small_factor, grid, mass_checked === :uniform_all_variables, log_weights)
     end
 end
 
-TreePrior(config::GaussianModelConfig) = TreePrior(; alpha = config.alpha,
+TreePrior(config::AbstractModelConfig) = TreePrior(; alpha = config.alpha,
     beta = config.beta, max_depth = config.max_depth, min_leaf_n = config.min_leaf_n,
     constraint_policy = config.constraint_policy, variable_mass = config.variable_mass,
     small_node_n = config.small_node_n,
@@ -411,7 +434,8 @@ TreePrior(config::GaussianModelConfig) = TreePrior(; alpha = config.alpha,
 function Base.show(io::IO, prior::TreePrior)
     print(io, "TreePrior(alpha = ", prior.alpha, ", beta = ", prior.beta, ", max_depth = ",
         prior.max_depth, ", min_leaf_n = ", prior.min_leaf_n, ", variable_weights = ",
-        prior.variable_weights === nothing ? "nothing" : prior.variable_weights)
+        prior.variable_weights !== nothing ? prior.variable_weights :
+        prior.log_weights === nothing ? "nothing" : "the state of a Dirichlet split prior")
     # The alternative policies are printed only when one is in force.
     if prior.grid
         print(io, ", constraint_policy = :", prior.constraint_policy, ", variable_mass = :",
@@ -431,9 +455,17 @@ end
     return count < prior.small_node_n ? prior.small_node_split_factor * nominal : nominal
 end
 
-@inline function _variable_weight(prior::TreePrior, variable::Integer)
-    weights = prior.variable_weights
-    return weights === nothing ? 1.0 : weights[variable]
+# Whether `variable` has positive weight, the condition for it to have any
+# rule.
+@inline function _has_weight(prior::TreePrior, variable::Integer)
+    lw = prior.log_weights
+    return lw === nothing || lw[variable] > -Inf
+end
+
+# The logarithm of the weight of `variable`.
+@inline function _log_weight(prior::TreePrior, variable::Integer)
+    lw = prior.log_weights
+    return lw === nothing ? 0.0 : lw[variable]
 end
 
 # AGENTS.md, "MVP contract": a finite `max_depth = D` means nodes at depth `D`
@@ -444,7 +476,7 @@ end
 end
 
 function _check_prior_weights(prior::TreePrior, p::Integer)
-    weights = prior.variable_weights
+    weights = prior.log_weights
     (weights === nothing || length(weights) == p) || throw(ArgumentError(
         "variable_weights must have one weight per predictor ($p), got " *
         "$(length(weights)) weights"))

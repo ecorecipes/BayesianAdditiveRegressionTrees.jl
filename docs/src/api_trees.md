@@ -72,3 +72,14 @@ commit!
 rollback!
 structure_step!
 ```
+
+## Change and swap proposals
+
+Listed here so that the manual includes every exported docstring; the
+moves are the milestone M5 sampler work and their docstrings describe them.
+
+```@docs
+MoveProposal
+propose_change!
+propose_swap!
+```

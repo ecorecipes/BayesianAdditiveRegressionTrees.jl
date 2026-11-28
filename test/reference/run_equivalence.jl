@@ -14,6 +14,11 @@
 #                           rerun that must not replace an earlier summary
 #     --out DIR             output directory (default test/reference/results)
 #     --jobs N              engine processes run at the same time (default 3)
+#     --suite NAME          classic (default): the workloads above; kernels:
+#                           section kernel_stationary, each engine against the
+#                           stationary law of its specified kernel
+#                           (summary-kernels-<plan>.json, records under
+#                           DIR/records/kernels/)
 #
 # The engines must be installed by test/reference/setup.sh. Every record the
 # adapters write goes to DIR/records/ (git-ignored); DIR/summary-<plan>.json
@@ -36,6 +41,8 @@ include(joinpath(_TESTDIR, "m4_tiny_problems.jl"))
 include(joinpath(_TESTDIR, "m4_exact_support.jl"))
 include(joinpath(@__DIR__, "oracle_runner.jl"))
 include(joinpath(@__DIR__, "equivalence.jl"))
+include(joinpath(@__DIR__, "engine_kernels.jl"))
+include(joinpath(@__DIR__, "kernel_equivalence.jl"))
 
 function option(name::AbstractString, default)
     index = findfirst(==(name), ARGS)
@@ -54,6 +61,12 @@ function main()
     tag = option("--tag", "")
     outdir = abspath(option("--out", joinpath(@__DIR__, "results")))
     jobs = parse(Int, option("--jobs", "3"))
+    # The engines against the stationary laws of their specified kernels
+    # (manifest section kernel_stationary): summary-kernels-<plan>.json.
+    if option("--suite", "classic") == "kernels"
+        m4k_main(plan_name; outdir = outdir, jobs = jobs, tag = tag, only_engines = only_engines)
+        return nothing
+    end
     records = joinpath(outdir, "records")
     mkpath(records)
 

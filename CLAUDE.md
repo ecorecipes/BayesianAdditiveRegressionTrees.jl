@@ -1,16 +1,25 @@
 # CLAUDE.md
 
 BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
-Bayesian additive regression trees. It is at milestone M3 of
-`lab/wiki/plan/roadmap.md`: on top of the data layer, prior calibration, the
-analytic Gaussian leaf kernels, trees, the tree prior and grow and prune
-proposals, there is now a Gaussian backfitting sampler (`bart`,
-`BARTSampler`), prediction and intervals in original units, retention
-policies and a first vignette. It fits one model, Gaussian regression on
-numeric predictors. Milestone M4 is in progress: a compatibility profile for
-StochTree and statistical comparisons with dbarts, BART and BayesTree exist
-(`lab/wiki/parity/`), on a development machine only. There is no classification, no categorical or missing predictors,
-no change or swap moves and no convergence diagnostics. Julia 1.13 is the minimum (`Project.toml`). Read the
+Bayesian additive regression trees. Milestones M0 to M3 of
+`lab/wiki/plan/roadmap.md` are done: the data layer, prior calibration, the
+analytic Gaussian leaf kernels, trees, the tree prior, grow and prune
+proposals, a Gaussian backfitting sampler (`bart`, `BARTSampler`),
+prediction and intervals in original units, retention policies. M4 is
+recorded on a development machine only: a compatibility profile for
+StochTree and statistical comparisons with dbarts, BART and BayesTree
+(`lab/wiki/parity/`). M5 is in progress in two strands
+(`lab/wiki/milestones/m5-classic-completeness.md`). The interface strand has
+added table input with a train-fitted preprocessing map (dummy and ordered
+coding, missing-value imputation and indicators), capped cutpoint grids,
+variable inclusion, partial dependence, convergence diagnostics through
+MCMCDiagnosticTools, versioned save and load, and extensions for
+StatsModels, CategoricalArrays, MLJ, MCMCChains, Plots (RecipesBase) and
+JSON. The sampler-core strand has added change and swap moves, a probit
+outcome (`ProbitOutcome`), known observation weights in two conventions,
+split priors including the Dirichlet sparse prior, and an embeddable
+sampler (`set_response!`, `set_offset!`, `set_weights!`); its state is on
+that page. Julia 1.13 is the minimum (`Project.toml`). Read the
 roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
@@ -122,7 +131,7 @@ chain rather than widen a bound.
 cd vignettes
 julia +1.13 --project=. -e 'using Pkg; Pkg.instantiate()'
 julia +1.13 --project=. generate_data.jl          # only if a generator changed
-julia +1.13 --project=. -e 'using BayesianAdditiveRegressionTrees, CSV, DataFrames, Plots'   # warm the cache
+julia +1.13 --project=. -e 'using BayesianAdditiveRegressionTrees, CSV, DataFrames, Plots, MCMCChains, MCMCDiagnosticTools, StatsModels'   # warm the cache
 export QUARTO_JULIA="$(julia +1.13 -e 'print(joinpath(Sys.BINDIR, "julia"))')"
 quarto render 01_introduction/01_introduction.qmd --to gfm
 (cd 01_introduction/R && quarto render 01_introduction.qmd --to gfm)

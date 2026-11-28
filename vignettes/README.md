@@ -12,6 +12,10 @@ package. HTML and PDF renders are local-only build artifacts.
 | No. | Vignette | Companion |
 | :---- | :---- | :---- |
 | 01 | [Introduction: regression on Friedman data](01_introduction/01_introduction.md) | [dbarts](01_introduction/R/01_introduction.md) |
+| 02 | [Priors and calibration](02_priors_and_calibration/02_priors_and_calibration.md) | [BART](02_priors_and_calibration/R/02_priors_and_calibration.md) |
+| 03 | [Convergence and diagnostics](03_convergence_and_diagnostics/03_convergence_and_diagnostics.md) | [BART, coda](03_convergence_and_diagnostics/R/03_convergence_and_diagnostics.md) |
+| 06 | [Categorical predictors and missing data](06_categorical_and_missing/06_categorical_and_missing.md) | [dbarts](06_categorical_and_missing/R/06_categorical_and_missing.md) |
+| 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.
@@ -30,7 +34,7 @@ Julia environment). The package needs Julia 1.13 or later; Quarto runs the
 
 ```bash
 julia +1.13 --project=. -e 'using Pkg; Pkg.instantiate()'
-julia +1.13 --project=. -e 'using BayesianAdditiveRegressionTrees, CSV, DataFrames, Plots'   # warm the cache; see below
+julia +1.13 --project=. -e 'using BayesianAdditiveRegressionTrees, CSV, DataFrames, Plots, MCMCChains, MCMCDiagnosticTools, StatsModels'   # warm the cache; see below
 export QUARTO_JULIA="$(julia +1.13 -e 'print(joinpath(Sys.BINDIR, "julia"))')"
 quarto render 01_introduction/01_introduction.qmd --to gfm
 ```
@@ -42,14 +46,20 @@ the first vignette rendered after the package changes, which makes it easy to
 miss.
 
 The R companions are rendered the same way from each `R/` subdirectory and
-require R with `knitr`, `rmarkdown` and the reference package:
+require R with `knitr`, `rmarkdown` and the reference package. dbarts and
+coda come from the R library; BART and StochTree are taken from the
+project-local library that `test/reference/setup.sh` installs
+(`test/reference/.env/r-lib`), which the companions add to the search path
+when it exists:
 
 ```bash
 cd 01_introduction/R && quarto render 01_introduction.qmd --to gfm
 ```
 
-The checked-in renders were made with Julia 1.13.4, R 4.6.0, dbarts 0.9-34
-and Quarto 1.9.38 on aarch64 macOS. A fit is reproducible from its seed on
+The checked-in renders were made with Julia 1.13.4, R 4.6.0, dbarts 0.9-34,
+BART 2.9.10, StochTree 0.4.5, coda 0.19-4.1 and Quarto 1.9.38 on aarch64
+macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
+2026-11-28 while milestone M5 was in progress. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 
@@ -63,8 +73,10 @@ from the narrative. The CSV files are checked in and never edited by hand.
 julia +1.13 --project=. generate_data.jl
 ```
 
-Currently that covers `01_introduction/data.csv` and
-`01_introduction/data_test.csv`.
+Currently that covers `01_introduction/data.csv` and `data_test.csv`,
+`02_priors_and_calibration/data.csv`, `03_convergence_and_diagnostics/data.csv`,
+`06_categorical_and_missing/data.csv` and `data_test.csv` (missing values are
+empty fields), and `07_migrating/data.csv`.
 
 A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV

@@ -427,11 +427,33 @@ resources_block <- function() {
        allocation_count = unmeasured("count"), peak_device_memory = unmeasured("bytes"))
 }
 
-timing <- function(phase, wall, boundaries, reason = NULL) {
+# `cpu`, when given, is user plus system CPU seconds of this R process over
+# the phase (proc.time user.self + sys.self; child processes excluded).
+timing <- function(phase, wall, boundaries, reason = NULL, cpu = NULL) {
   list(phase = phase,
        wall = measurement(wall, "s", if (is.null(wall)) "none" else "proc.time elapsed", reason),
-       cpu = measurement(NULL, "s", "none", "not separated from the wall measurement"),
+       cpu = if (is.null(cpu)) {
+         measurement(NULL, "s", "none",
+                     if (is.null(wall)) reason else "not separated from the wall measurement")
+       } else {
+         measurement(cpu, "s", "proc.time user.self + sys.self of the R process", NULL)
+       },
        boundaries = boundaries, compilation_included = FALSE)
+}
+
+# Elapsed and CPU seconds of this R process so far.
+clock <- function() {
+  t <- proc.time()
+  c(wall = t[["elapsed"]], cpu = t[["user.self"]] + t[["sys.self"]])
+}
+
+# The per-chain phase times an adapter may return from run_chain as
+# `phases = list(burnin = clock difference, sampling_hot = ...)`, summed over
+# the chains. NULL when any chain does not report the phase.
+sum_phase <- function(chains, phase) {
+  parts <- lapply(chains, function(r) if (is.null(r$phases)) NULL else r$phases[[phase]])
+  if (length(parts) == 0L || any(vapply(parts, is.null, TRUE))) return(NULL)
+  Reduce(`+`, parts)
 }
 
 engine_block <- function(info, script, status = "implemented") {
@@ -554,20 +576,28 @@ adapter_main <- function(impl, script) {
   out <- args[2]
   started <- now_utc()
   t_start <- proc.time()[["elapsed"]]
+  # proc.time's elapsed time counts from the start of the R process, so this
+  # is R's startup, the sourcing of this file and the loading of the engine
+  # package, which the adapter script does before calling adapter_main.
+  startup <- clock()
   settings <- tryCatch(read_settings(dir), error = function(e) list())
   info <- NULL
-  timings <- list()
+  timings <- list(timing("process_startup", startup[["wall"]],
+    "from the start of the R process to the entry of adapter_main: R startup, sourcing common.R and loading the engine package",
+    cpu = startup[["cpu"]]))
   record <- tryCatch({
     info <- impl$info()
     hardware <- hardware_block()
-    t0 <- proc.time()[["elapsed"]]
+    t0 <- clock()
     w <- read_workload(dir)
-    timings[[length(timings) + 1L]] <- timing("ingestion", proc.time()[["elapsed"]] - t0,
-      "reading and hashing the workload files")
+    t1 <- clock() - t0
+    timings[[length(timings) + 1L]] <- timing("ingestion", t1[["wall"]],
+      "reading and hashing the workload files", cpu = t1[["cpu"]])
     plan <- impl$validate(w)
     limit <- setting_int(w$settings, "time_limit_s")
 
     t0 <- proc.time()[["elapsed"]]
+    engine_t0 <- clock()
     setTimeLimit(elapsed = limit, transient = TRUE)
     chains <- tryCatch(
       lapply(seq_len(w$chains), function(chain) {
@@ -584,6 +614,7 @@ adapter_main <- function(impl, script) {
       })
     setTimeLimit(elapsed = Inf)
     engine_wall <- proc.time()[["elapsed"]] - t0
+    engine_clock <- clock() - engine_t0
 
     npr <- nrow(w$probes)
     sigma2 <- matrix(NA_real_, w$chains, w$nsave)
@@ -637,12 +668,26 @@ adapter_main <- function(impl, script) {
                       "float64", "nats, Gaussian log likelihood of the training response in original units"))
     }
 
-    timings[[length(timings) + 1L]] <- timing("burnin", NULL,
-      "not reported: the engine runs burn-in and sampling in one call",
-      "not separable through the public interface")
-    timings[[length(timings) + 1L]] <- timing("sampling_hot", NULL,
-      "not reported: the engine runs burn-in and sampling in one call",
-      "not separable through the public interface")
+    # Burn-in and sampling are reported separately only when the adapter's
+    # run_chain timed them as separate engine calls (see sum_phase).
+    burnin <- sum_phase(chains, "burnin")
+    sampling <- sum_phase(chains, "sampling_hot")
+    if (is.null(burnin) || is.null(sampling)) {
+      timings[[length(timings) + 1L]] <- timing("burnin", NULL,
+        "not reported: the engine runs burn-in and sampling in one call",
+        "not separable through the public interface")
+      timings[[length(timings) + 1L]] <- timing("sampling_hot", NULL,
+        "not reported: the engine runs burn-in and sampling in one call",
+        "not separable through the public interface")
+    } else {
+      timings[[length(timings) + 1L]] <- timing("burnin", burnin[["wall"]],
+        paste("burn-in engine calls of all chains, summed; chains run one after another;",
+              "engine construction and setup excluded"), cpu = burnin[["cpu"]])
+      timings[[length(timings) + 1L]] <- timing("sampling_hot", sampling[["wall"]],
+        paste("retained-draw engine calls of all chains, summed, including the engine's",
+              "own storage of draws and its prediction at the probe rows (not separable)"),
+        cpu = sampling[["cpu"]])
+    }
     t0 <- proc.time()[["elapsed"]]
     record <- base_record(w$settings, started, info, script)
     body <- list(
@@ -665,6 +710,10 @@ adapter_main <- function(impl, script) {
       metrics = jarr(list(list(name = "engine_call_wall_s", value = engine_wall, units = "s",
         quantity = "initialization, burn-in, sampling and probe prediction of all chains together",
         interval_level = jnull, method = "proc.time elapsed around the engine calls",
+        reason = jnull),
+        list(name = "engine_call_cpu_s", value = engine_clock[["cpu"]], units = "s",
+        quantity = "initialization, burn-in, sampling and probe prediction of all chains together",
+        interval_level = jnull, method = "proc.time user.self + sys.self around the engine calls",
         reason = jnull))),
       proposal_counts = jarr(list()), artifacts = jarr(list()),
       matching = list(target_match = plan$matching$target_match,
@@ -679,7 +728,7 @@ adapter_main <- function(impl, script) {
     timings[[length(timings) + 1L]] <- timing("serialization",
       proc.time()[["elapsed"]] - t0, "assembling the record, excluding the file write")
     timings[[length(timings) + 1L]] <- timing("total", proc.time()[["elapsed"]] - t_start,
-      "from the start of the adapter to the assembled record; R startup excluded")
+      "from the start of the adapter to the assembled record; R startup excluded (see process_startup)")
     record$finished_at <- now_utc()
     text <- to_json(record)
     sub("\"__TIMINGS__\"", to_json(jarr(timings)), text, fixed = TRUE)

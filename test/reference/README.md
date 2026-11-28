@@ -69,6 +69,8 @@ position of each engine is in `lab/wiki/engines/licence-audit.md`.
 | `equivalence-manifest.json` | The predeclared workloads, functionals, margins, chains, run lengths and seeds of the equivalence screen |
 | `equivalence.jl`, `run_equivalence.jl`, `runner/` | One declared run; the script for the full plans; its Julia environment |
 | `test_classic_oracles.jl` | The reference suite `Pkg.test()` runs when the engines are present |
+| `engine_kernels.jl` | The engines' actual structure kernels (wbart grow/prune with kappa; dbarts and BayesTree change, swap and mixtures), rebuilt from the approved addenda as transition matrices on the tiny supports, with their stationary laws |
+| `kernel_equivalence.jl`, `test_engine_kernels.jl` | Manifest section `kernel_stationary`: each engine against the stationary law of its specified kernel; the short plan and the addenda checks run from `test_classic_oracles.jl`, the full plan by `run_equivalence.jl --suite kernels` (`results/summary-kernels-full.json`) |
 | `data/` | Fixed saved data of the Friedman workload |
 | `results/` | Output of `run_equivalence.jl`: records (git-ignored) and `summary-*.json` (tracked) |
 | `make_fixture_records.jl` | Regenerates the four small stored records under `test/fixtures/oracle-records/` |
@@ -322,6 +324,28 @@ kit lists (`OracleRunner.semantic_errors`).
 
 Why three of the four are unverified, and what was measured, is in
 `lab/wiki/parity/`.
+
+### Use by the benchmark kit (milestone M6)
+
+The benchmark runner (`benchmark/run.jl`) drives the same adapters. For it
+the adapters report more than the M4 runs need, without changing what those
+runs do:
+
+- every record has a `process_startup` timing (R's elapsed time at the entry
+  of `adapter_main`: R startup, `common.R` and the engine package) and CPU
+  seconds (`proc.time` user + system) for every timed phase, and the metric
+  `engine_call_cpu_s`;
+- `dbarts.R` times burn-in and retained sampling as two engine calls on the
+  same sampler object when `settings.tsv` holds `benchmark_phases = split`,
+  which only the benchmark runner writes; without it the adapter makes one
+  call, as before;
+- `stochtree.R` is a benchmark adapter for StochTree 0.4.5 (R), MCMC only,
+  exact-predictive regime only, target unverified (it cannot take the frozen
+  cutpoint grid). It is not one of the M4 oracles and is not in
+  `oracle_runner.jl`'s `ENGINES`.
+
+Peak resident memory of the R process is measured from outside by the
+runner (`/usr/bin/time`), not by the adapters.
 
 The screen is declared in `equivalence-manifest.json` before it is run. The
 short plans run inside `Pkg.test()` (`test_classic_oracles.jl`); the full

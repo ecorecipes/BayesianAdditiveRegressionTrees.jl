@@ -1,0 +1,12 @@
+# Benchmark kit (milestone M6). Downloaded source archives and prepared
+# matrices are reproducible from data/prepare.jl and are never committed;
+# their SHA-256 digests are in data/manifests/*.json, which are committed.
+data/cache/
+# Full per-run records and workload directories hold draws (megabytes per
+# run). The summaries next to them are tracked.
+results/*/records/
+results/*/work/
+results/*/logs/
+# The environment is resolved from Project.toml; the Manifest is local, as
+# for the package itself.
+Manifest.toml

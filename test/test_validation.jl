@@ -71,7 +71,7 @@
         @test_throws "positive finite leaf variance" reference_model(; k = 1e200)
         @test_throws "likelihood must be a Symbol, got \"gaussian_identity\"" reference_model(;
             likelihood = "gaussian_identity")
-        @test_throws "likelihood must be one of :gaussian_identity, got :gausian" reference_model(;
+        @test_throws "likelihood must be one of :gaussian_identity, :probit_bernoulli, got :gausian" reference_model(;
             likelihood = :gausian)
 
         for bad in (
@@ -84,7 +84,6 @@
 
     @testset "model: planned options raise NotImplementedError" begin
         planned = (
-            (; likelihood = :probit_bernoulli),
             (; likelihood = :logit_bernoulli),
             (; routing = :soft),
             (; cutpoints = :equally_spaced),
@@ -92,16 +91,18 @@
             (; cutpoint_mass = :explicit_profile),
             (; constraint_policy = :proposal_only_constraints),
             (; missing_predictors = :missing_in_attributes),
-            (; categorical_predictors = :one_hot_train_fitted),
+            (; categorical_predictors = :subset_rules),
             (; weights = :observation_weights),
-            (; sparsity = :dirichlet),
             (; leaf_model = :linear_basis),
             (; min_leaf_n = 0),
         )
         for kw in planned
             @test_throws NotImplementedError reference_model(; kw...)
         end
-        @test_throws "likelihood = :probit_bernoulli is not implemented; supported: :gaussian_identity" reference_model(;
+        @test_throws "likelihood = :logit_bernoulli is not implemented; supported: :gaussian_identity, :probit_bernoulli" reference_model(;
+            likelihood = :logit_bernoulli)
+        # M5: probit is implemented, as its own configuration type.
+        @test_throws "a probit model is a ProbitModelConfig" reference_model(;
             likelihood = :probit_bernoulli)
         @test_throws "routing = :soft is not implemented; supported: :hard_le_left_gt_right" reference_model(;
             routing = :soft)
@@ -119,10 +120,20 @@
         multi_valued = (
             response_transform = (:training_range_half_unit, :constant_response_unit_scale,
                 :supplied_affine),
-            cutpoints = (:training_midpoints, :supplied_grid),
+            cutpoints = (:training_midpoints, :training_quantiles, :training_uniform,
+                :supplied_grid),
+            # M5: the preprocessing map of a table records these two.
+            missing_predictors = (:reject, :impute_train_fitted,
+                :indicator_and_impute_train_fitted),
+            categorical_predictors = (:reject, :one_hot_train_fitted),
             variable_mass = (:uniform_eligible_variables, :uniform_all_variables),
             forced_terminal_policy = (:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth),
             constraint_policy = (:local_legal_rule_prior, :globally_conditioned_prior),
+            # M5 sampler core: probit (its own configuration type), known
+            # observation weights, and the Dirichlet split prior.
+            likelihood = (:gaussian_identity, :probit_bernoulli),
+            weights = (:none, :precision, :sd_multiplier),
+            sparsity = (:off, :dirichlet),
         )
         # The three policy options must agree with one another, so a second
         # value is accepted only together with its companions.
@@ -132,6 +143,10 @@
             variable_mass = Dict(:uniform_all_variables => conditioned),
             forced_terminal_policy = Dict(:no_grid_rule_or_max_depth => conditioned),
             constraint_policy = Dict(:globally_conditioned_prior => conditioned),
+            weights = Dict(:precision => (; weights_sha256 = "a"^64),
+                :sd_multiplier => (; weights_sha256 = "a"^64)),
+            sparsity = Dict(:dirichlet => (; split_prior = DirichletSplitPrior(;
+                groups = [1], rho = 1.0))),
         )
         for (name, (supported, planned)) in pairs(BART._MODEL_OPTIONS)
             if haskey(multi_valued, name)
@@ -142,6 +157,11 @@
             # The first supported value is the default.
             @test getfield(reference_model(), name) === first(supported)
             for value in supported
+                # A probit likelihood is a `ProbitModelConfig`, not a Gaussian one.
+                if name === :likelihood && value === :probit_bernoulli
+                    @test_throws ArgumentError reference_model(; name => value)
+                    continue
+                end
                 extra = haskey(companions, name) ? get(getfield(companions, name), value, (;)) : (;)
                 @test getfield(reference_model(; extra..., name => value), name) === value
                 # Without its companions the value is refused.
@@ -189,15 +209,14 @@
     end
 
     @testset "transition: planned options raise NotImplementedError" begin
-        @test_throws NotImplementedError reference_transition(; change_weight = 0.1)
-        @test_throws NotImplementedError reference_transition(; swap_weight = 0.1)
+        # M5: change and swap moves are implemented.
+        @test reference_transition(; change_weight = 0.1).change_weight == 0.1
+        @test reference_transition(; swap_weight = 0.1).swap_weight == 0.1
         @test_throws NotImplementedError reference_transition(; algorithm = :particle_gibbs)
         @test_throws NotImplementedError reference_transition(;
             algorithm = :grow_from_root_approximate)
         @test_throws NotImplementedError reference_transition(;
             adaptation = :grow_from_root_warm_start)
-        @test_throws "change_weight = 0.1 is not implemented; supported: 0.0" reference_transition(;
-            change_weight = 0.1)
         @test_throws "algorithm = :particle_gibbs is not implemented; supported: :local_mh_gibbs" reference_transition(;
             algorithm = :particle_gibbs)
     end

@@ -1,0 +1,75 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-11-28T16:29:51Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths and seeds for the M5 sampler-core oracle comparisons: dbarts 0.9-34 restricted to grow and prune moves against the exact posterior of tiny problems, for the probit outcome and for precision observation weights. Written before any engine run on these workloads or with these seed labels. Seen beforehand: one black-box run of dbarts::bart on the data of tiny_probit_p1 (other seed, 2000 draws, one chain) to establish that its test fits are on the latent scale and include binaryOffset; the dbarts help page (bart.Rd) for the meaning of binaryOffset, k for binary responses and weights. Kept separate from equivalence-manifest.json, which other work edits.",
+  "policy": {
+    "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * mcse + margin, the exact value having no Monte Carlo error",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400
+  },
+  "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed",
+  "engine": {
+    "id": "dbarts",
+    "version": "0.9-34",
+    "kernel": "grow_prune_only (proposalprobs birth_death = 1 - 1e-12, change = swap = 5e-13, birth = 0.5)",
+    "regime": "exact_target_equivalence",
+    "target": "dbarts_grid_conditioned (lab/wiki/specs/dbarts-gaussian.md): rule measure normalized over the grid cutpoints the ancestors leave available, every leaf non-empty; probit as documented in the dbarts help page: P(y = 1) = Phi(f(x) + binaryOffset), leaf standard deviation 3 / (k sqrt(ntree)), no residual variance; weights as documented: y | x ~ N(f(x), sigma^2 / w)"
+  },
+  "workloads": [
+    {
+      "id": "tiny_probit_p1",
+      "kind": "exact_truth",
+      "outcome": "probit",
+      "description": "one predictor with three values, three rows each; every grid cutpoint separates rows at every node, so the dbarts target and the package's default prior coincide",
+      "X": [[0.0], [0.0], [0.0], [1.0], [1.0], [1.0], [2.0], [2.0], [2.0]],
+      "y": [0, 0, 1, 0, 1, 1, 1, 1, 0],
+      "probes": [[-1.0], [1.2], [5.0]],
+      "model": {"ntrees": 1, "k": 1.0, "alpha": 0.95, "beta": 1.0, "offset": 0.3},
+      "exact": "test/m5_probit_reference.jl under the dbarts policy (test/grid_tree_reference.jl, min_leaf_n 1), 40 quadrature panels",
+      "functionals": ["f(probability at each probe)", "tree_size (mean leaves per tree)"]
+    },
+    {
+      "id": "tiny_probit_p2",
+      "kind": "exact_truth",
+      "outcome": "probit",
+      "description": "the 3-by-2 lattice of tiny_p2 (test/m4_tiny_problems.jl) with two empty cells and binary labels; the grid offers rules that leave a child empty, so the dbarts target differs from the package's default prior and the package's grid policy must be used",
+      "X": "M4Tiny.P2.X",
+      "y": [0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1],
+      "probes": "M4Tiny.P2.probes",
+      "model": {"ntrees": 1, "k": 1.0, "alpha": 0.5, "beta": 2.0, "offset": -0.2},
+      "exact": "test/m5_probit_reference.jl under the dbarts policy, 40 quadrature panels",
+      "functionals": ["f(probability at each probe)", "tree_size (mean leaves per tree)"]
+    },
+    {
+      "id": "tiny_weights_p1",
+      "kind": "exact_truth",
+      "outcome": "gaussian with precision weights",
+      "description": "one predictor with three values, two rows each, six precision weights; dbarts target and the package's default prior coincide",
+      "X": [[0.0], [0.0], [1.0], [1.0], [2.0], [2.0]],
+      "y": [0.2, -0.4, 1.3, 0.7, -0.6, 0.1],
+      "weights": [0.5, 2.0, 1.0, 4.0, 0.25, 1.5],
+      "probes": [[-1.0], [1.0], [3.0]],
+      "model": {"ntrees": 2, "k": 1.5, "alpha": 0.95, "beta": 1.0, "sigest": 0.6, "nu": 3.0, "q": 0.9},
+      "exact": "test/m5_ensemble_reference.jl with the weights, 1000 Simpson intervals",
+      "functionals": ["f(each probe, original units)", "sigma2 (original units squared)", "tree_size (mean leaves per tree)"]
+    }
+  ],
+  "short": {
+    "chains": 4, "burn": 2000, "thin": 10, "nsave": 2500,
+    "seed_labels": ["2026112821"],
+    "margins": {"mean_function_probe": 0.03, "sigma2": 0.02, "tree_size": 0.03}
+  },
+  "expected": {"tiny_probit_p1": "pass", "tiny_probit_p2": "pass", "tiny_weights_p1": "pass"},
+  "not_run": [
+    {"engine": "bart-r (BART 2.9.10)", "features": "wbart with w (standard-deviation multipliers); pbart; sparse = TRUE",
+     "reason": "no matched target: wbart's grow and prune kernel does not sample the target of its approved specification (wbart addendum 1, factor kappa = 1/2), and its sparse prior is defined under the globally conditioned grid prior, whose normalizing constant depends on the split weights; the package refuses a Dirichlet prior under that policy"},
+    {"engine": "bayestree", "features": "binary response",
+     "reason": "no matched target: the change move cannot be switched off and accepts without its proposal ratio (BayesTree addendum 1)"},
+    {"engine": "dbarts", "features": "split.probs (fixed weights) and the default move mixture",
+     "reason": "fixed split weights are covered exactly by enumeration in test/test_split_priors.jl; the default mixture's change move omits its proposal ratio (dbarts addendum 1)"}
+  ]
+}

@@ -25,7 +25,7 @@ quantities, and so are the intervals built from them. Everything is in the
 original units of the response.
 
 ```@docs
-predict(::BARTFit, ::Any)
+predict(::BARTFit{T}, ::Any) where {T}
 predict!(::AbstractArray, ::BARTFit, ::Any)
 posterior_predictive
 posterior_predictive!
@@ -54,10 +54,34 @@ sample!
 validate_sampler
 ```
 
+### Embedding the sampler
+
+```@docs
+set_response!
+set_offset!
+set_weights!
+split_state
+fitted(::BARTSampler{T}) where {T}
+predict(::BARTSampler{T}, ::AbstractMatrix) where {T}
+```
+
+## Outcomes and split priors in a fit
+
+```@docs
+AbstractOutcome
+GaussianOutcome
+ProbitOutcome
+predict_latent
+class_probabilities
+split_probabilities
+posterior_inclusion_probabilities
+```
+
 ## Diagnostics
 
-Simple functionals of the chain. Convergence diagnostics (R-hat, effective
-sample size) are not implemented yet.
+Simple functionals of the chain. Convergence diagnostics, variable
+inclusion and partial dependence are on the [Diagnostics](diagnostics.md)
+page.
 
 ```@docs
 move_counts
@@ -66,3 +90,9 @@ tree_sizes
 tree_depths
 varcount
 ```
+
+## Predictors, summaries and saved fits
+
+The preprocessing map and the cutpoint rules are documented on
+[Predictors](predictors.md), the summaries on [Diagnostics](diagnostics.md),
+and saving, loading and the MLJ model on [Integrations](integrations.md).

@@ -50,4 +50,104 @@ function gen_friedman()
         vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
 end
 
-gen_friedman()
+# Missing values are written as empty fields, which CSV.jl reads as
+# `missing` and R's read.csv reads as NA with na.strings = "".
+csv_value(x) = ismissing(x) ? "" : string(x)
+
+function write_csv_missing(path::String, columns)
+    open(path, "w") do io
+        println(io, join((first(column) for column in columns), ","))
+        for i in eachindex(last(first(columns)))
+            println(io, join((csv_value(last(column)[i]) for column in columns), ","))
+        end
+    end
+    println("wrote ", path)
+end
+
+# ── 02_priors_and_calibration: data.csv ─────────────────────────────────────
+#   x ~ U(0, 1); f(x) = sin(2 pi x) + 2 x^2; y = f(x) + e, e ~ N(0, 0.3^2).
+#   150 rows (x, y and the true f).
+function gen_priors()
+    rng = Xoshiro(20261202)
+    n = 150
+    x = rand(rng, n)
+    noise = randn(rng, n)
+    f = sin.(2pi .* x) .+ 2 .* x .^ 2
+    write_csv(joinpath(VIGNETTES, "02_priors_and_calibration", "data.csv"),
+        ["x" => x, "y" => f .+ 0.3 .* noise, "f" => f])
+end
+
+# ── 03_convergence_and_diagnostics: data.csv ────────────────────────────────
+#   The Friedman function of 01 on ten U(0, 1) predictors, of which x1..x5
+#   matter, with N(0, 1) noise; 300 rows (predictors, y and the true f).
+function gen_convergence()
+    rng = Xoshiro(20261203)
+    n, p = 300, 10
+    X = rand(rng, n, p)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "03_convergence_and_diagnostics", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+end
+
+# ── 06_categorical_and_missing: data.csv, data_test.csv ─────────────────────
+#   x ~ U(0, 1); colour in {red, green, blue} with probabilities
+#   0.5, 0.3, 0.2; size in {S, M, L} (ordered) with equal probabilities;
+#   w ~ U(0, 1); z ~ U(0, 1) is irrelevant.
+#   f = 2 sin(2 pi x) + 1.5 [colour = red] - 1 [colour = blue]
+#       + 0.75 (code(size) - 1) + 2 w,      code(S, M, L) = 1, 2, 3
+#   y = f + e, e ~ N(0, 0.5^2).
+#   w is then made missing with probability 0.5 when colour = blue and 0.1
+#   otherwise, so its missingness depends on another predictor (missing at
+#   random given colour). 400 training rows (y and f included) and 200 test
+#   rows (f only), from the same process.
+function gen_categorical()
+    rng = Xoshiro(20261206)
+    sizes = ["S", "M", "L"]
+    function draw(n)
+        x = rand(rng, n)
+        u = rand(rng, n)
+        colour = [ui < 0.5 ? "red" : ui < 0.8 ? "green" : "blue" for ui in u]
+        size_code = rand(rng, 1:3, n)
+        w = rand(rng, n)
+        z = rand(rng, n)
+        noise = randn(rng, n)
+        hide = rand(rng, n)
+        f = 2 .* sin.(2pi .* x) .+ 1.5 .* (colour .== "red") .- 1.0 .* (colour .== "blue") .+
+            0.75 .* (size_code .- 1) .+ 2 .* w
+        w_observed = Union{Missing,Float64}[hide[i] < (colour[i] == "blue" ? 0.5 : 0.1) ?
+                                            missing : w[i] for i in 1:n]
+        return (x = x, colour = colour, size = sizes[size_code], w = w_observed, z = z,
+            y = f .+ 0.5 .* noise, f = f)
+    end
+    train = draw(400)
+    test = draw(200)
+    columns(data, keep) = [String(k) => data[k] for k in keep]
+    write_csv_missing(joinpath(VIGNETTES, "06_categorical_and_missing", "data.csv"),
+        columns(train, (:x, :colour, :size, :w, :z, :y, :f)))
+    write_csv_missing(joinpath(VIGNETTES, "06_categorical_and_missing", "data_test.csv"),
+        columns(test, (:x, :colour, :size, :w, :z, :f)))
+end
+
+# ── 07_migrating: data.csv ──────────────────────────────────────────────────
+#   The Friedman function on five U(0, 1) predictors (all of which matter)
+#   with N(0, 1) noise; 200 rows (predictors, y and the true f).
+function gen_migrating()
+    rng = Xoshiro(20261207)
+    n, p = 200, 5
+    X = rand(rng, n, p)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "07_migrating", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+end
+
+for (generator, directory) in ((gen_friedman, "01_introduction"),
+    (gen_priors, "02_priors_and_calibration"),
+    (gen_convergence, "03_convergence_and_diagnostics"),
+    (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end

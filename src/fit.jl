@@ -131,20 +131,23 @@ unless the caller mixes them.
 
 # Fields
 
-- `model`: the realized [`GaussianModelConfig`](@ref), and
-  `model_fingerprint`, its [`model_fingerprint`](@ref).
+- `model`: the realized [`GaussianModelConfig`](@ref) or
+  [`ProbitModelConfig`](@ref), and `model_fingerprint`, its
+  [`model_fingerprint`](@ref). The type parameter `M` is its type.
 - `transition`: the [`TransitionConfig`](@ref) of the run, including the
   realized seed, and `transition_fingerprint`.
 - `data`: the [`BARTData`](@ref) (transformed response, bins, cutpoint
   grids, response transform). `y` is the response in original units.
 - `sigest`, `sigest_method`: the noise scale used for calibration, in
   original units, and how it was obtained (`:supplied` or a method of
-  [`noise_scale_estimate`](@ref)).
+  [`noise_scale_estimate`](@ref)); `NaN` and `:not_applicable` for probit.
 - `retain`: the retention policy, a tuple of symbols (see [`bart`](@ref)).
-- `sigma`: `nsave × nchains` draws of the noise standard deviation.
+- `sigma`: `nsave × nchains` draws of the noise standard deviation; empty
+  (`0 × 0`) for probit, which has no noise variance.
 - `fitted_mean`, `fitted_sd`: posterior mean and standard deviation of the
   regression function at each training row, pooled over chains. Always
-  present.
+  present. For probit the function is the probability `Φ(o + f(x))`, and
+  `fitted_draws` and `probe_draws` hold probabilities too.
 - `fitted_draws`: `nsave × nchains × n` draws of the regression function at
   the training rows, or `nothing` unless `:fitted` is retained.
 - `probes`, `probe_draws`, `probe_mean`, `probe_sd`: the probe matrix, the
@@ -159,6 +162,13 @@ unless the caller mixes them.
 - `move_counts`: see [`move_counts`](@ref).
 - `nsweeps`: the total number of sweeps each chain performed,
   `nburn + nthin * nsave`.
+- `split_probabilities`, `concentration`: under a
+  [`DirichletSplitPrior`](@ref), the `nsave × nchains × G` draws of the group
+  probabilities and the `nsave × nchains` draws of the concentration;
+  `nothing` otherwise.
+- `weights`, `weight_convention`: the observation weights as supplied and
+  their convention (`:precision` or `:sd_multiplier`), or `nothing` and
+  `:none`.
 
 Retained trees are held in an internal compact form and are used through
 [`predict`](@ref predict(::BARTFit, ::Any)).
@@ -179,8 +189,8 @@ julia> fit.model_fingerprint == model_fingerprint(fit.model)
 true
 ```
 """
-struct BARTFit{T<:AbstractFloat,B<:Unsigned}
-    model::GaussianModelConfig
+struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
+    model::M
     transition::TransitionConfig
     model_fingerprint::String
     transition_fingerprint::String
@@ -201,14 +211,23 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned}
     nleaves::Matrix{Int}
     depth_sum::Matrix{Int}
     varcounts::Array{Int,3}
-    move_counts::NamedTuple{_MOVE_COUNT_NAMES,NTuple{8,Vector{Int}}}
+    move_counts::NamedTuple{_MOVE_COUNT_NAMES,NTuple{12,Vector{Int}}}
     nsweeps::Vector{Int}
+    split_probabilities::Union{Nothing,Array{Float64,3}}
+    concentration::Union{Nothing,Matrix{Float64}}
+    weights::Union{Nothing,Vector{T}}
+    weight_convention::Symbol
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
 # slices of its own index, so the chains can run on different threads.
 struct _Output{T<:AbstractFloat,B<:Unsigned}
     transform::ResponseTransform{T}
+    # Probit: values are stored as probabilities Phi(offset + f).
+    probit::Bool
+    offset::Float64
+    split::Array{Float64,3}
+    concentration::Matrix{Float64}
     keep_trees::Bool
     keep_fitted::Bool
     keep_probes::Bool
@@ -226,15 +245,19 @@ struct _Output{T<:AbstractFloat,B<:Unsigned}
     varcounts::Array{Int,3}
 end
 
-function _Output(data::BARTData{T,B}, ntrees::Int, nsave::Int, nchains::Int,
-    retain::Tuple, probe_bins::Matrix{B}) where {T,B}
+function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
+    nchains::Int, retain::Tuple, probe_bins::Matrix{B}, ngroups::Int) where {T,B}
     n, p = size(data.bins)
+    ntrees = model.ntrees
     nprobes = size(probe_bins, 1)
     keep_trees = :trees in retain
     keep_fitted = :fitted in retain
     keep_probes = :probes in retain
-    return _Output{T,B}(data.transform, keep_trees, keep_fitted, keep_probes,
-        zeros(T, nsave, nchains), zeros(n, nchains), zeros(n, nchains),
+    probit = model isa ProbitModelConfig
+    return _Output{T,B}(data.transform, probit, probit ? model.offset : 0.0,
+        zeros(nsave, nchains, ngroups), zeros(ngroups > 0 ? nsave : 0, nchains),
+        keep_trees, keep_fitted, keep_probes,
+        zeros(T, probit ? 0 : nsave, probit ? 0 : nchains), zeros(n, nchains), zeros(n, nchains),
         zeros(T, keep_fitted ? nsave : 0, keep_fitted ? nchains : 0, keep_fitted ? n : 0),
         probe_bins, zeros(nprobes, nchains), zeros(nprobes, nchains),
         zeros(T, keep_probes ? nsave : 0, keep_probes ? nchains : 0, nprobes),
@@ -257,18 +280,26 @@ end
 function _save_draw!(output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
     chain::Int) where {T}
     transform = output.transform
-    output.sigma[draw, chain] = sigma_to_original(transform, sqrt(sampler.sigma2))
+    output.probit ||
+        (output.sigma[draw, chain] = sigma_to_original(transform, sqrt(sampler.sigma2)))
 
     f = _ensemble_fit!(sampler.scratch, sampler.trees)
     for i in eachindex(f)
-        value = Float64(f[i])
+        value = _stored_value(output, f[i])
         output.fit_sum[i, chain] += value
         output.fit_sumsq[i, chain] += value * value
     end
     if output.keep_fitted
         for i in eachindex(f)
-            output.fitted_draws[draw, chain, i] = mean_to_original(transform, f[i])
+            output.fitted_draws[draw, chain, i] = _original_value(output, f[i])
         end
+    end
+    split = sampler.split
+    if split.dirichlet
+        for g in eachindex(split.log_s)
+            output.split[draw, chain, g] = exp(split.log_s[g])
+        end
+        output.concentration[draw, chain] = split.concentration
     end
 
     nleaves = 0
@@ -298,14 +329,23 @@ function _save_draw!(output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
             for state in sampler.trees
                 g += state.tree.value[leaf_node(state.tree, bins, i)]
             end
-            value = Float64(g)
+            value = _stored_value(output, g)
             output.probe_sum[i, chain] += value
             output.probe_sumsq[i, chain] += value * value
-            output.probe_draws[draw, chain, i] = mean_to_original(transform, g)
+            output.probe_draws[draw, chain, i] = _original_value(output, g)
         end
     end
     return nothing
 end
+
+# The value accumulated for the pooled moments: the fit on the transformed
+# scale, or the probability for probit.
+@inline _stored_value(output::_Output, f) =
+    output.probit ? _normal_cdf(output.offset + Float64(f)) : Float64(f)
+# The value of a stored draw: original units, or the probability.
+@inline _original_value(output::_Output{T}, f) where {T} =
+    output.probit ? T(_normal_cdf(output.offset + Float64(f))) :
+    mean_to_original(output.transform, f)
 
 # Pooled mean and standard deviation, in original units, from per-chain sums
 # accumulated on the transformed scale (where magnitudes are of order one, so
@@ -346,8 +386,9 @@ end
 """
     bart(X, y; kwargs...) -> BARTFit
 
-Fit a Gaussian Bayesian additive regression tree model by Markov chain Monte
-Carlo and return a [`BARTFit`](@ref). `X` is a real matrix with observations
+Fit a Bayesian additive regression tree model by Markov chain Monte Carlo
+and return a [`BARTFit`](@ref). The default is Gaussian regression; a binary
+response is fitted with `outcome = ProbitOutcome()`. `X` is a real matrix with observations
 in rows and predictors in columns (zero columns give an intercept-only
 model); `y` is a real vector with one continuous response per row.
 
@@ -388,6 +429,21 @@ Model:
 - `float_type`, `cutpoints`, `response_transform`, `feature_names`: passed to
   [`BARTData`](@ref). A supplied response transform requires an explicit
   `k`.
+- `outcome = GaussianOutcome()`: or [`ProbitOutcome`](@ref) for a binary
+  response of exact 0/1 labels. A probit model has no noise variance, no
+  `sigest` and no response transform, uses `ntrees = 50` by default and the
+  leaf prior `N(0, (3 / (k sqrt(ntrees)))²)` on the latent scale
+  ([`ProbitModelConfig`](@ref)); its fitted values and predictions are
+  probabilities.
+- `split_prior = UniformSplitPrior()`: the weights of the split variables;
+  [`FixedSplitPrior`](@ref) or the sparse [`DirichletSplitPrior`](@ref),
+  whose draws are kept in the fit.
+- `weights = nothing`, `weight_convention = :precision`: known observation
+  weights for a Gaussian model, one positive value per row. With
+  `:precision`, observation `i` has noise variance `σ² / weights[i]`; with
+  `:sd_multiplier` it has standard deviation `σ weights[i]`. The convention
+  and a digest of the weights enter the model fingerprint. The default
+  `sigest` estimate ignores the weights.
 
 Run:
 
@@ -401,8 +457,11 @@ Run:
   `0:typemax(UInt64)`) determines every chain. With `rng`, the seed is one
   `UInt64` drawn from it; with neither, one drawn from the default generator.
   The realized seed is in `fit.transition.seed`.
-- `grow_weight = 0.5`, `prune_weight = 0.5`, `initial_sigma2 = nothing`,
-  `check_every = 100`: as in [`BARTSampler`](@ref).
+- `grow_weight = 0.5`, `prune_weight = 0.5`, `change_weight = 0.0`,
+  `swap_weight = 0.0`: the move weights of the tree kernel
+  ([`MoveProposal`](@ref)); they change the transition, not the posterior.
+- `initial_sigma2 = nothing`, `check_every = 100`: as in
+  [`BARTSampler`](@ref).
 
 Retention:
 
@@ -443,31 +502,53 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing,
     retain = :trees, probes = nothing, sigest = nothing, float_type = Float64,
     cutpoints = nothing, response_transform = nothing, feature_names = nothing,
-    grow_weight = 0.5, prune_weight = 0.5, initial_sigma2 = nothing, kwargs...)
+    preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
+    grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
+    initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
+    kwargs...)
     for key in keys(kwargs)
-        key in (:chain, :prior_only) && throw(ArgumentError(
+        key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
             "$(repr(kwargs[key]))"))
     end
     retained = _check_retain(retain, probes)
-    data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints,
-        response_transform = response_transform, feature_names = feature_names)
+    probit = outcome isa ProbitOutcome
+    labels = nothing
+    if probit
+        sigest === nothing || throw(ArgumentError(
+            "a probit model has no noise scale; sigest must not be given, got $(repr(sigest))"))
+        response_transform === nothing || throw(ArgumentError(
+            "a probit model has no response transform, got $(repr(response_transform))"))
+        labels = _check_binary_labels(y)
+        F = _check_float_type(float_type)
+        data = BARTData(X, F[b ? one(F) : zero(F) for b in labels]; float_type = float_type,
+            cutpoints = cutpoints, response_transform = ResponseTransform{F}(0, 1),
+            feature_names = feature_names, preprocessing = preprocessing)
+        sigest_value, sigest_method = (NaN, :not_applicable)
+    else
+        data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints,
+            response_transform = response_transform, feature_names = feature_names,
+            preprocessing = preprocessing)
+        sigest_value, sigest_method = _resolve_sigest(X, y, sigest)
+    end
     T = typeof(data.transform.offset)
-    sigest_value, sigest_method = _resolve_sigest(X, y, sigest)
     realized_seed = _resolve_seed(seed, rng)
+    chain_keywords = (; outcome = outcome, labels = labels, grow_weight = grow_weight,
+        prune_weight = prune_weight, change_weight = change_weight,
+        swap_weight = swap_weight, initial_sigma2 = initial_sigma2, weights = weights,
+        weight_convention = weight_convention)
     first_sampler = _sampler(data, sigest_value, sigest_method; seed = realized_seed,
-        chain = 1, grow_weight = grow_weight, prune_weight = prune_weight,
-        initial_sigma2 = initial_sigma2, kwargs...)
+        chain = 1, chain_keywords..., kwargs...)
     model = first_sampler.model
     transition = TransitionConfig(; seed = realized_seed,
         initial_sigma2 = Float64(first_sampler.sigma2), grow_weight = grow_weight,
-        prune_weight = prune_weight, nburn = nburn, nsave = nsave, nthin = nthin,
+        prune_weight = prune_weight, change_weight = change_weight,
+        swap_weight = swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = nchains)
     samplers = [first_sampler]
     for chain in 2:transition.nchains
         push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
-            chain = chain, grow_weight = grow_weight, prune_weight = prune_weight,
-            initial_sigma2 = initial_sigma2, kwargs...))
+            chain = chain, chain_keywords..., kwargs...))
     end
 
     probe_matrix = probes === nothing ? nothing : begin
@@ -480,8 +561,9 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     end
     probe_bins = probe_matrix === nothing ?
                  similar(data.bins, 0, size(data.bins, 2)) : bin_predictors(data, probe_matrix)
-    output = _Output(data, model.ntrees, transition.nsave, transition.nchains, retained,
-        probe_bins)
+    ngroups = first_sampler.split.dirichlet ? length(first_sampler.split.log_s) : 0
+    output = _Output(data, model, transition.nsave, transition.nchains, retained,
+        probe_bins, ngroups)
 
     counts = _run_chains!(output, samplers, transition)
 
@@ -492,21 +574,25 @@ function bart(X::AbstractMatrix, y::AbstractVector;
                            _pooled_moments(data.transform, output.probe_sum,
         output.probe_sumsq, ndraws)
     move_totals = NamedTuple{_MOVE_COUNT_NAMES}(ntuple(
-        index -> [counts[chain][index] for chain in eachindex(counts)], 8))
-    y_original = _materialize_vector(T, "y", y)
-    return BARTFit{T,eltype(data.bins)}(model, transition, model_fingerprint(model),
+        index -> [counts[chain][index] for chain in eachindex(counts)],
+        length(_MOVE_COUNT_NAMES)))
+    y_original = probit ? copy(data.y) : _materialize_vector(T, "y", y)
+    return BARTFit{T,eltype(data.bins),typeof(model)}(model, transition,
+        model_fingerprint(model),
         transition_fingerprint(transition), data, y_original, sigest_value, sigest_method,
         retained, output.sigma, fitted_mean, fitted_sd,
         output.keep_fitted ? output.fitted_draws : nothing,
         probe_matrix, output.keep_probes ? output.probe_draws : nothing, probe_mean,
         probe_sd, output.keep_trees ? output.forests : nothing, output.nleaves,
         output.depth_sum, output.varcounts, move_totals,
-        [sampler.nsweeps for sampler in samplers])
+        [sampler.nsweeps for sampler in samplers],
+        ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
+        weights === nothing ? nothing : copy(first_sampler.raw_weights),
+        first_sampler.weight_convention)
 end
 
-bart(X, y; kwargs...) = throw(ArgumentError(
-    "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-    "$(typeof(X)) and $(typeof(y))"))
+# A Tables.jl table, or a clear error (src/preprocessing.jl).
+bart(X, y; kwargs...) = _bart_nonmatrix(X, y; kwargs...)
 
 # Run the chains, on separate threads when there are several of each. A chain
 # reads the shared immutable data and writes only its own sampler and its own
@@ -545,7 +631,7 @@ _same_optional(a, b) = (a === nothing) == (b === nothing) && (a === nothing || i
 function Base.:(==)(a::BARTFit, b::BARTFit)
     return a.model_fingerprint == b.model_fingerprint &&
            a.transition_fingerprint == b.transition_fingerprint &&
-           a.retain == b.retain && a.sigest == b.sigest &&
+           a.retain == b.retain && isequal(a.sigest, b.sigest) &&
            a.sigest_method == b.sigest_method && isequal(a.y, b.y) &&
            isequal(a.data.y, b.data.y) && a.data.bins == b.data.bins &&
            isequal(a.sigma, b.sigma) &&
@@ -560,7 +646,10 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
              all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests)))) &&
            a.nleaves == b.nleaves && a.depth_sum == b.depth_sum &&
            a.varcounts == b.varcounts && a.move_counts == b.move_counts &&
-           a.nsweeps == b.nsweeps
+           a.nsweeps == b.nsweeps &&
+           _same_optional(a.split_probabilities, b.split_probabilities) &&
+           _same_optional(a.concentration, b.concentration) &&
+           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention
 end
 
 Base.hash(fit::BARTFit, h::UInt) =

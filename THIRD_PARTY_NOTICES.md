@@ -12,6 +12,8 @@ in tests.
 | Upstream project | Version or commit | Licence | Files in this repository | Provenance record |
 | :---- | :---- | :---- | :---- | :---- |
 | StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
+| NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
+| Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 
 ## StochTree
 
@@ -27,9 +29,9 @@ in tests.
 Only StochTree's own code was translated. Nothing was taken from the headers
 its dependency notice (`CPP_DEPS_LICENSE.md`) attributes to Apache-2.0
 projects, nor from its vendored dependencies. The upstream file
-`include/stochtree/distributions.h` credits numpy and Boost.Random in its
-comments for algorithms it implements; whether that calls for further
-notices here is open (decision D16 in `lab/wiki/plan/open-decisions.md`).
+`include/stochtree/distributions.h` credits NumPy and Boost.Random in its
+comments for algorithms it implements; their notices are reproduced below
+as a precaution (decision D16 in `lab/wiki/plan/open-decisions.md`).
 
 `test/reference/stochtree/instrumentation.patch` is a patch to StochTree's
 source used to build a reference copy of the engine for tests. Its context
@@ -57,6 +59,107 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## NumPy (credited by StochTree's `distributions.h`)
+
+- Source: https://github.com/numpy/numpy
+- Version or commit: the licence file `LICENSE.txt` at branch `main`,
+  commit `0b31b9b33b276e5d4886729532c51e3785f06bdd`, fetched on
+  2026-11-28. No NumPy source was read or copied for this package.
+- Licence: BSD-3-Clause
+- What it covers: StochTree's `include/stochtree/distributions.h`, which
+  `src/compat/stochtree/transforms.jl` translates, says in its comments that
+  its 53-bit uniform draw follows NumPy's `mt19937.h`
+  (`numpy/random/src/mt19937/mt19937.h`) and that its two gamma samplers
+  (the modified Ahrens-Dieter method below shape 1 and the Marsaglia-Tsang
+  method above it) are those of NumPy's `distributions.c`
+  (`numpy/random/src/distributions/distributions.c`). In
+  `transforms.jl` these are the uniform, the gamma variate and the polar
+  normals used inside the gamma sampler (`StochTreeGenerator`). The
+  translation was made from StochTree's text, which StochTree licenses
+  under MIT; this notice is reproduced in case any expression in that text
+  derives from NumPy's.
+- Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
+
+```text
+Copyright (c) 2005-2026, NumPy Developers.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above
+       copyright notice, this list of conditions and the following
+       disclaimer in the documentation and/or other materials provided
+       with the distribution.
+
+    * Neither the name of the NumPy Developers nor the names of any
+       contributors may be used to endorse or promote products derived
+       from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## Boost.Random (credited by StochTree's `distributions.h`)
+
+- Source: https://github.com/boostorg/random
+- Version or commit: Boost.Random has no licence file of its own; the
+  Boost Software License text is the file `LICENSE_1_0.txt` of
+  https://github.com/boostorg/boost at branch `master`, commit
+  `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b`, fetched on 2026-11-28. No
+  Boost source was read or copied for this package.
+- Licence: BSL-1.0
+- What it covers: StochTree's `distributions.h` says its Walker-Vose alias
+  table is "simplified from" Boost.Random's
+  `include/boost/random/discrete_distribution.hpp`. In `transforms.jl` this
+  is the alias-table sampler (`walker_vose` upstream). The translation was
+  made from StochTree's text under its MIT licence; this notice is
+  reproduced as a precaution.
+- Copyright line: the licence file carries none; the copyright notice is in
+  the header `discrete_distribution.hpp` itself, which was not fetched
+  (only licence files were read). It is to be added here once taken from
+  that header.
+- Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
+
+```text
+Boost Software License - Version 1.0 - August 17th, 2003
+
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
+
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 ```
 
 ## Format of an entry

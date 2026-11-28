@@ -10,9 +10,12 @@ the regression function, so every prediction comes with an uncertainty.
 
 ## Status
 
-The package is at milestone M3 ("Native Gaussian sampler") of its
-[roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md).
-It fits one model: regression with Gaussian noise on numeric predictors.
+Milestones M0 to M3 of the
+[roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md)
+are done, M4 (comparisons with other engines) is recorded on a development
+machine, and M5 ("Classic completeness") is in progress. The package fits
+regression with Gaussian noise; its predictors can be a matrix or a table
+with categorical and missing values.
 
 ```@example
 using BayesianAdditiveRegressionTrees
@@ -36,6 +39,17 @@ What exists:
 - Retention policies (trees, fitted draws, draws at fixed probes, summaries
   only) and simple diagnostics ([`acceptance_rates`](@ref),
   [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref)).
+- Tables as predictors, with a train-fitted preprocessing map for
+  categorical and missing values ([`PredictorMap`](@ref)), and capped
+  cutpoint grids ([`QuantileGrid`](@ref), [`UniformGrid`](@ref)). See
+  [Predictors](predictors.md).
+- Convergence diagnostics, variable inclusion and partial dependence
+  ([`convergence_diagnostics`](@ref), [`variable_inclusion`](@ref),
+  [`partial_dependence`](@ref)). See [Diagnostics](diagnostics.md).
+- Saving and loading fits ([`save_fit`](@ref), [`load_fit`](@ref)) and
+  extensions for StatsModels formulas, CategoricalArrays, MLJ
+  ([`BARTRegressor`](@ref)), MCMCChains, MCMCDiagnosticTools, Plots and
+  JSON. See [Integrations](integrations.md).
 - The layers underneath, each usable and tested on its own: validated
   training data ([`BARTData`](@ref)), prior calibration
   ([`calibrate_lambda`](@ref), [`noise_scale_estimate`](@ref)), the
@@ -47,12 +61,13 @@ What exists:
   [`TransitionConfig`](@ref), [`model_fingerprint`](@ref),
   [`transition_fingerprint`](@ref)).
 
-What does not exist yet: classification and other outcome models,
-categorical predictors, missing values, observation weights, sparsity
-priors, change and swap proposals, convergence diagnostics, table and formula
-input, saving a fit to disk, and any comparison with other BART
-implementations. Options that the roadmap plans but the package does not
-implement are rejected with an error that states what was received. Nothing
+What does not exist in the parts documented here: outcome models other than
+Gaussian, observation weights, sparsity priors and change and swap
+proposals (all being added in milestone M5's sampler work and documented
+when they land), missing values routed inside splits, and categorical subset
+rules. Comparisons with other BART implementations are on
+[Comparison with Other Engines](comparison.md). Options that the roadmap
+plans but the package does not implement are rejected with an error that states what was received. Nothing
 is substituted silently.
 
 The model is the package's own; [The BART Model](model.md) states it and

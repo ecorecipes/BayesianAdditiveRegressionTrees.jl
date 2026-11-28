@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "declared": "2026-11-28",
+  "note": "Benchmark workloads of milestone M6. Each names a prepared dataset (benchmark/data/manifests/<dataset>.json), the model every engine is given, and the rule that fixes the probe rows. The model is the benchmark kit's canonical Gaussian template (benchmark-spec.json, canonical_gaussian_template) realized by the package under the tree-prior policy of the engine compared with (test/reference/oracle_runner.jl, ENGINES). sigest 'package_default' is the package's noise_scale_estimate on the training rows, computed once by the runner and passed to every engine as a number.",
+  "probe_rule": "count probe rows taken from the test rows (sorted by source row ID) at positions round.(Int, range(1, n_test; length = count)); their source row IDs are recorded in each workload's settings (probe_source_row_ids)",
+  "functionals": ["sigma2", "f(probe_i) at the probe rows", "log_likelihood (original units)", "tree_size (mean leaves per tree)", "variable split counts"],
+  "plans": {
+    "smoke": {"chains": 2, "burn": 20, "nsave": 20, "thin": 1, "seed_labels": ["2026112801"], "time_limit_s": 600,
+      "purpose": "checks that the apparatus runs end to end; its numbers mean nothing"},
+    "baseline": {"chains": 4, "burn": 500, "nsave": 500, "thin": 1, "seed_labels": ["2026112801", "2026112802", "2026112803"], "time_limit_s": 1800,
+      "purpose": "first baseline on one machine: shorter than the kit's run plan; not a convergence or speed claim"},
+    "kit": {"chains": 4, "burn": 1000, "nsave": 1000, "thin": 1, "seed_labels": ["2026112701", "2026112702", "2026112703", "2026112704", "2026112705"], "time_limit_s": 7200,
+      "purpose": "the run plan of benchmark-spec.json"}
+  },
+  "workloads": [
+    {"id": "friedman1_n1000", "dataset": "friedman1_n1000", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}},
+    {"id": "friedman1_n10000", "dataset": "friedman1_n10000", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}},
+    {"id": "p_gt_n", "dataset": "p_gt_n", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}},
+    {"id": "concrete_canonical", "dataset": "concrete_canonical", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}},
+    {"id": "california_canonical", "dataset": "california_canonical", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}},
+    {"id": "yearprediction_scale", "dataset": "yearprediction_scale", "regime": "exact_predictive",
+     "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": "package_default"},
+     "probes": {"count": 5}}
+  ]
+}

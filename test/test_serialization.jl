@@ -1,0 +1,186 @@
+# M5: the on-disk format of a fit (src/serialization.jl and the JSON
+# extension). A round trip must give an equal fit whose predictions are
+# bit-identical, in both codecs, for every retention policy, both float
+# types, several chains and a table fit with a preprocessing map. A record
+# of another version, or one whose contents do not match its fingerprints,
+# must be rejected.
+
+@testset "Serialization" begin
+    message_of(f) = try
+        f()
+        ""
+    catch err
+        sprint(showerror, err)
+    end
+
+    rng = StableRNG(11)
+    n = 30
+    x = rand(rng, n)
+    g = rand(rng, ["a", "b", "c"], n)
+    w = Union{Missing,Float64}[rand(rng) < 0.2 ? missing : rand(rng) for _ in 1:n]
+    y = sin.(3 .* x) .+ (g .== "b")
+    table = (x = x, g = g, w = w)
+    X = hcat(x, rand(rng, n))
+    probes = X[1:4, :]
+    fits = [
+        "matrix, trees" => bart(X, y; ntrees = 6, nburn = 10, nsave = 8, seed = 1),
+        "two chains, all retained" => bart(X, y; ntrees = 6, nburn = 10, nsave = 8,
+            nchains = 2, seed = 2, retain = (:trees, :fitted, :probes), probes = probes),
+        "summary only" => bart(X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 3,
+            retain = :summary),
+        "Float32, quantile grid" => bart(X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 4,
+            float_type = Float32, cutpoints = QuantileGrid(5)),
+        "table with preprocessing" => bart(table, y; missing_values = :indicator,
+            unseen_levels = :other, ntrees = 6, nburn = 10, nsave = 8, seed = 5),
+    ]
+
+    # Field by field with `isequal`, so that NaN fields (a probit model's
+    # `sigest`) compare equal, and the compact forests by their arrays.
+    function same_fit(a, b)
+        typeof(a) == typeof(b) || return false
+        # Distinct local names: a closure shares the test's own `x` and `y`.
+        for name in fieldnames(typeof(a))
+            left, right = getfield(a, name), getfield(b, name)
+            if name === :forests
+                (left === nothing) == (right === nothing) || return false
+                left === nothing && continue
+                length(left) == length(right) || return false
+                all(BART._same_forest(u, v) for (u, v) in zip(left, right)) || return false
+            elseif name === :data
+                for field in fieldnames(typeof(left))
+                    isequal(getfield(left, field), getfield(right, field)) || return false
+                end
+            else
+                isequal(left, right) || return false
+            end
+        end
+        return true
+    end
+
+    function roundtrip(fit, format)
+        io = IOBuffer()
+        save_fit(io, fit; format = format)
+        bytes = take!(io)
+        return load_fit(IOBuffer(bytes)), bytes
+    end
+
+    @testset "round trip: $name, $format" for (name, fit) in fits, format in (:binary, :json)
+        loaded, bytes = roundtrip(fit, format)
+        @test loaded == fit
+        @test same_fit(loaded, fit)
+        @test typeof(loaded) == typeof(fit)
+        @test loaded.data.preprocessing == fit.data.preprocessing
+        @test loaded.data.cutpoints == fit.data.cutpoints
+        @test loaded.data.lower_endpoint_cutpoints == fit.data.lower_endpoint_cutpoints
+        @test loaded.model_fingerprint == model_fingerprint(loaded.model)
+        @test loaded.transition.seed == fit.transition.seed
+        # Bit-identical floats.
+        @test reinterpret(UInt8, vec(loaded.sigma)) == reinterpret(UInt8, vec(fit.sigma))
+        @test isequal(loaded.fitted_sd, fit.fitted_sd)
+        if :trees in fit.retain
+            newX = name == "table with preprocessing" ?
+                   (x = [0.1, 0.9, 0.5], g = ["a", "zz", "c"], w = [missing, 0.3, 0.6]) :
+                   X[1:5, :] .+ 0.01
+            @test predict(loaded, newX; draws = true) == predict(fit, newX; draws = true)
+            @test credible_interval(loaded, newX) == credible_interval(fit, newX)
+            @test posterior_predictive(loaded, newX; rng = StableRNG(1)) ==
+                  posterior_predictive(fit, newX; rng = StableRNG(1))
+            first_variable = fit.data.preprocessing.variables[1].name
+            @test partial_dependence(loaded, first_variable; grid = [0.5]).draws ==
+                  partial_dependence(fit, first_variable; grid = [0.5]).draws
+        end
+        @test variable_inclusion(loaded).counts == variable_inclusion(fit).counts
+        # Writing is deterministic.
+        @test roundtrip(fit, format)[2] == bytes
+        # A second round trip changes nothing.
+        @test roundtrip(loaded, format)[2] == bytes
+    end
+
+    @testset "files and format detection" begin
+        fit = last(fits[1])
+        mktempdir() do dir
+            binary = joinpath(dir, "fit.bart")
+            text = joinpath(dir, "fit.json")
+            @test save_fit(binary, fit) == binary
+            save_fit(text, fit; format = :json)
+            @test read(binary)[1:8] == BART._BINARY_MAGIC
+            @test startswith(read(text, String), "{")
+            @test load_fit(binary) == fit
+            @test load_fit(text) == fit
+            document = JSON.parse(read(text, String))
+            @test document["format"] == "BayesianAdditiveRegressionTrees.jl fit"
+            @test document["version"] == 1
+        end
+    end
+
+    @testset "floats survive the JSON codec bit for bit" begin
+        for x in (0.1, -0.0, 5e-324, prevfloat(1.0), 1.0e308, Inf, -Inf, NaN,
+            reinterpret(Float64, 0x7ff8000000000123), 0.1f0, nextfloat(0.0f0),
+            reinterpret(Float32, 0x7fc00123))
+            s = BART._json_float_string(x)
+            y = BART._parse_float(typeof(x), s)
+            @test reinterpret(Unsigned, y) == reinterpret(Unsigned, x)
+        end
+    end
+
+    @testset "versions and damaged records" begin
+        fit = last(fits[1])
+        document = BART._fit_document(fit)
+        @test BART._fit_from_document(document) == fit
+        future = deepcopy(document)
+        future["version"] = 2
+        @test occursin("unsupported fit format version 2",
+            message_of(() -> BART._fit_from_document(future)))
+        # The version check also runs through both codecs.
+        io = IOBuffer()
+        write(io, BART._BINARY_MAGIC)
+        BART._write_binary(io, future)
+        @test occursin("unsupported fit format version 2",
+            message_of(() -> load_fit(seekstart(io))))
+        text = IOBuffer()
+        BART._write_json_document(text, future)
+        @test occursin("unsupported fit format version 2",
+            message_of(() -> load_fit(seekstart(text))))
+        other = deepcopy(document)
+        other["format"] = "something else"
+        @test occursin("not a BayesianAdditiveRegressionTrees fit record",
+            message_of(() -> BART._fit_from_document(other)))
+        # An edited value no longer matches the fingerprint.
+        edited = deepcopy(document)
+        edited["fit"]["fields"]["model"]["fields"]["k"]["v"] = 3.0
+        @test occursin("does not match its fingerprint",
+            message_of(() -> BART._fit_from_document(edited)))
+        # An edited cutpoint no longer matches its digest.
+        edited = deepcopy(document)
+        cut = edited["fit"]["fields"]["data"]["fields"]["cutpoints"]["items"][1]
+        cut["data"][1] += 0.001
+        @test occursin("cutpoints do not match their recorded digest",
+            message_of(() -> BART._fit_from_document(edited)))
+        # Truncated and foreign data.
+        bytes = take!(let io = IOBuffer()
+            save_fit(io, fit)
+            io
+        end)
+        @test occursin("corrupt fit record", message_of(() ->
+            load_fit(IOBuffer(bytes[1:end-10]))))
+        @test occursin("trailing bytes", message_of(() ->
+            load_fit(IOBuffer(vcat(bytes, UInt8[0])))))
+        @test occursin("neither the binary marker nor", message_of(() ->
+            load_fit(IOBuffer("hello"))))
+        @test occursin("format must be one of", message_of(() ->
+            save_fit(IOBuffer(), fit; format = :xml)))
+    end
+
+    @testset "a probit fit (sampler-core strand)" begin
+        binary = Float64.((x .> 0.5) .| (g .== "b"))
+        probit = bart((x = x, g = g), binary; outcome = ProbitOutcome(), ntrees = 6,
+            nburn = 10, nsave = 8, nchains = 2, seed = 6)
+        newX = (x = [0.2, 0.7], g = ["a", "b"])
+        for format in (:binary, :json)
+            loaded, _ = roundtrip(probit, format)
+            @test same_fit(loaded, probit)
+            @test predict(loaded, newX; draws = true) == predict(probit, newX; draws = true)
+            @test partial_dependence(loaded, :g).draws == partial_dependence(probit, :g).draws
+        end
+    end
+end

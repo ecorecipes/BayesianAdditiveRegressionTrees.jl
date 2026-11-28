@@ -22,6 +22,12 @@
       "when": "2026-11-27, after the full plans had been run once",
       "what": "the four dbarts runs on the tiny problems were run again after a correction to the adapter (results/summary-full-rerun.json)",
       "why": "in the first full run they ended in engine_error before sampling: with thinning above 100 the engine refuses its default print interval. The adapter now passes a print interval of 100 thinning intervals. No draw had been produced, so no result was seen before the correction."
+    },
+    {
+      "when": "2026-11-28, after the maintainer approved the three addenda (lab/wiki/specs/*-gaussian-addendum-1.md) and before any engine run on the workloads of this section",
+      "what": "this section is added: each engine against the exact stationary law of the structure kernel its addendum specifies, at a nearly fixed noise variance, on one-tree versions of the two tiny problems; plans short (reference suite) and full (run_equivalence.jl --suite kernels). Nothing outside this section is changed. Recorded here rather than in the top-level amendments list, which lists changes made after a run to plans already declared.",
+      "why": "the addenda explain the M4 mismatches of wbart, dbarts' default mixture and BayesTree as properties of their kernels; the prediction to test is that each engine agrees with the stationary law of its specified kernel. Seen before this declaration: the black-box tables of the addenda (the specifier's runs, other seeds and lengths, no standard errors); the exact laws, separations and asymptotic variances computed by test/reference/engine_kernels.jl; engine timings on unrelated synthetic data. No engine output on these workloads or with these seed labels.",
+      "section": "kernel_stationary"
     }
   ],
   "policy_note": "amendments are listed first so that a reader meets them before the plans they changed",
@@ -42,17 +48,225 @@
   },
   "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed; the package receives seed = seed_label and derives its chain streams itself",
   "engines": {
-    "dbarts": {"kernel": "grow_prune_only", "regime": "exact_target_equivalence",
-               "label": "matched target; engine restricted to grow and prune moves"},
-    "bart-r": {"kernel": "grow_prune_only", "regime": "exact_predictive",
-               "label": "stated target not verified: the tree frequencies the engine produces on the tiny problems are not those of the specification's target"},
-    "bayestree": {"kernel": "engine_default", "regime": "exact_predictive",
-                  "label": "stated target not verified: the change and swap moves cannot be disabled and their invariance is not established"}
+    "dbarts": {
+      "kernel": "grow_prune_only",
+      "regime": "exact_target_equivalence",
+      "label": "matched target; engine restricted to grow and prune moves"
+    },
+    "bart-r": {
+      "kernel": "grow_prune_only",
+      "regime": "exact_predictive",
+      "label": "stated target not verified: the tree frequencies the engine produces on the tiny problems are not those of the specification's target"
+    },
+    "bayestree": {
+      "kernel": "engine_default",
+      "regime": "exact_predictive",
+      "label": "stated target not verified: the change and swap moves cannot be disabled and their invariance is not established"
+    }
+  },
+  "kernel_stationary": {
+    "declared": "2026-11-28",
+    "declaration": "Each classic engine against the stationary distribution of the structure kernel its approved addendum specifies (wbart: grow and prune with the factor kappa = 1/2 on grows from single-split trees; dbarts and BayesTree: the move mixture with the change acceptance lacking the proposal ratio, and the exact swap), computed exactly from the full transition matrix on the enumerated one-tree support by test/reference/engine_kernels.jl (left eigenvector, irreducibility and aperiodicity checked). The stated target of each approved page (tree prior times integrated likelihood on the same support) is compared as a control. Written before any engine run on these workloads.",
+    "noise_variance": {
+      "nu": 10000000,
+      "why": "no engine can hold the noise variance fixed through its documented interface (approved pages, 'Fixed sigma: none'); sigdf = 1e7 concentrates its full conditional at lambda with relative standard deviation 4.5e-4. The kernels are evaluated at the realized lambda on the transformed scale.",
+      "validation": "the stationary law of the kernel averaged over the noise variance's conditional law (normal approximation, Gauss-Hermite quadrature, 20 nodes; 10 and 20 nodes agree) must give every functional within 0.001 of the fixed-variance value, a tenth of the smallest margin; otherwise the run is reported as not_comparable and no verdict is drawn"
+    },
+    "screen": "the manifest policy above, with the exact value as side b (no Monte Carlo error)",
+    "quantities": [
+      "sigma2",
+      "mean_function_probe",
+      "variable_counts",
+      "tree_size"
+    ],
+    "workloads": [
+      {
+        "id": "tiny_p1_m1_fixed_noise",
+        "base": "tiny_p1",
+        "source": "test/m4_tiny_problems.jl, M4Tiny.P1, with ntrees = 1 and nu = 1e7; data, probes and every other model number unchanged",
+        "data_sha256": {
+          "X_train": "3686e4697ba4ed2900def88e8ff6d798fd941ad003b7cdbb64d01b4d68d4bfc4",
+          "y_train": "6fe0191f5d1e5185d9948cd9dd4c76fae945e359268564aaaed428ce6301da1e",
+          "X_probe": "961c461500dd7782068e080d8bfc5b15346615c596598fbf40a9a9a65e1a45bf"
+        },
+        "model": {
+          "ntrees": 1,
+          "nu": 10000000
+        }
+      },
+      {
+        "id": "tiny_p2_fixed_noise",
+        "base": "tiny_p2",
+        "source": "test/m4_tiny_problems.jl, M4Tiny.P2, with nu = 1e7 (it already has one tree); data, probes and every other model number unchanged",
+        "data_sha256": {
+          "X_train": "f180b09fca9dfa5ea6764d8a55e6c21e123e2fdc8aa7c4f7c89b139b44ec6d14",
+          "y_train": "fecc5e71a24cbec645b60a88c74474a5e6c570bf51a217890a21ad1e0e1adc85",
+          "X_probe": "71d2d994e60cdde22f874019214ddf7b28be555bf537a784c9030c805570ddf7"
+        },
+        "model": {
+          "ntrees": 1,
+          "nu": 10000000
+        }
+      }
+    ],
+    "runs": [
+      {
+        "id": "dbarts_grow_prune",
+        "engine": "dbarts",
+        "kernel": "grow_prune_only",
+        "regime": "exact_target_equivalence",
+        "specified_kernel": {
+          "kind": "grow_prune"
+        },
+        "label": "dbarts restricted to grow and prune: the specified kernel is exact for the stated target, so the two laws coincide",
+        "expected": {
+          "specified_kernel": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "pass"
+          },
+          "stated_target": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "pass"
+          }
+        }
+      },
+      {
+        "id": "dbarts_default",
+        "engine": "dbarts",
+        "kernel": "engine_default",
+        "regime": "exact_predictive",
+        "specified_kernel": {
+          "kind": "mixture",
+          "probabilities": {
+            "grow_prune": 0.5,
+            "change": 0.4,
+            "swap": 0.1
+          }
+        },
+        "label": "dbarts default mixture; change accepted without the proposal ratio (dbarts addendum 1)",
+        "expected": {
+          "specified_kernel": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "pass"
+          },
+          "stated_target": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "fail"
+          }
+        }
+      },
+      {
+        "id": "bayestree_default",
+        "engine": "bayestree",
+        "kernel": "engine_default",
+        "regime": "exact_predictive",
+        "specified_kernel": {
+          "kind": "mixture",
+          "probabilities": {
+            "grow_prune": 0.5,
+            "change": 0.4,
+            "swap": 0.1
+          }
+        },
+        "label": "BayesTree fixed mixture; change accepted without the proposal ratio (BayesTree addendum 1)",
+        "expected": {
+          "specified_kernel": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "pass"
+          },
+          "stated_target": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "fail"
+          }
+        }
+      },
+      {
+        "id": "wbart_kappa",
+        "engine": "bart-r",
+        "kernel": "grow_prune_only",
+        "regime": "exact_predictive",
+        "specified_kernel": {
+          "kind": "wbart_kappa"
+        },
+        "label": "wbart grow and prune; grows from single-split trees accepted with half the stated ratio (wbart addendum 1)",
+        "expected": {
+          "specified_kernel": {
+            "tiny_p1_m1_fixed_noise": "pass",
+            "tiny_p2_fixed_noise": "pass"
+          },
+          "stated_target": {
+            "tiny_p1_m1_fixed_noise": "fail",
+            "tiny_p2_fixed_noise": "fail"
+          }
+        }
+      }
+    ],
+    "expectation_rule": "fail against the stated target is predicted only where the exact separation of the two laws exceeds 1.5 times (margin + 4 * predicted MCSE) on some functional at the short plan; where the laws coincide (one predictor for dbarts and BayesTree; grow and prune only) pass is predicted against both",
+    "short": {
+      "chains": 4,
+      "burn": 10000,
+      "thin": 200,
+      "nsave": 5000,
+      "seed_labels": [
+        "2026112813"
+      ],
+      "runs": [
+        [
+          "tiny_p2_fixed_noise",
+          "dbarts_grow_prune"
+        ],
+        [
+          "tiny_p2_fixed_noise",
+          "dbarts_default"
+        ],
+        [
+          "tiny_p2_fixed_noise",
+          "bayestree_default"
+        ],
+        [
+          "tiny_p2_fixed_noise",
+          "wbart_kappa"
+        ],
+        [
+          "tiny_p1_m1_fixed_noise",
+          "wbart_kappa"
+        ]
+      ],
+      "margins": {
+        "sigma2": 0.02,
+        "mean_function_probe": 0.05,
+        "tree_size": 0.02,
+        "variable_counts": 0.02
+      }
+    },
+    "full": {
+      "chains": 8,
+      "burn": 10000,
+      "thin": 200,
+      "nsave": 10000,
+      "seed_labels": [
+        "2026112811"
+      ],
+      "runs": "all",
+      "margins": {
+        "sigma2": 0.02,
+        "mean_function_probe": 0.02,
+        "tree_size": 0.01,
+        "variable_counts": 0.01
+      }
+    }
   },
   "secondary": [
-    {"engine": "dbarts", "kernel": "engine_default", "regime": "exact_predictive",
-     "label": "dbarts with its default move mixture; stated target not verified for the same reason as BayesTree",
-     "workloads": ["tiny_p1", "tiny_p2"]}
+    {
+      "engine": "dbarts",
+      "kernel": "engine_default",
+      "regime": "exact_predictive",
+      "label": "dbarts with its default move mixture; stated target not verified for the same reason as BayesTree",
+      "workloads": [
+        "tiny_p1",
+        "tiny_p2"
+      ]
+    }
   ],
   "workloads": [
     {
@@ -66,16 +280,41 @@
         "X_probe": "961c461500dd7782068e080d8bfc5b15346615c596598fbf40a9a9a65e1a45bf"
       },
       "truth": "exact posterior by complete enumeration (test/m4_exact_support.jl), noise variance integrated numerically",
-      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size"],
+      "quantities": [
+        "sigma2",
+        "mean_function_probe",
+        "variable_counts",
+        "tree_size"
+      ],
       "full": {
-        "chains": 8, "burn": 10000, "thin": 200, "nsave": 10000,
-        "seed_labels": ["2026112701"],
-        "margins": {"sigma2": 0.02, "mean_function_probe": 0.02, "tree_size": 0.02, "variable_counts": 0.02}
+        "chains": 8,
+        "burn": 10000,
+        "thin": 200,
+        "nsave": 10000,
+        "seed_labels": [
+          "2026112701"
+        ],
+        "margins": {
+          "sigma2": 0.02,
+          "mean_function_probe": 0.02,
+          "tree_size": 0.02,
+          "variable_counts": 0.02
+        }
       },
       "short": {
-        "chains": 4, "burn": 5000, "thin": 100, "nsave": 5000,
-        "seed_labels": ["2026112703"],
-        "margins": {"sigma2": 0.05, "mean_function_probe": 0.05, "tree_size": 0.05, "variable_counts": 0.05}
+        "chains": 4,
+        "burn": 5000,
+        "thin": 100,
+        "nsave": 5000,
+        "seed_labels": [
+          "2026112703"
+        ],
+        "margins": {
+          "sigma2": 0.05,
+          "mean_function_probe": 0.05,
+          "tree_size": 0.05,
+          "variable_counts": 0.05
+        }
       }
     },
     {
@@ -89,16 +328,41 @@
         "X_probe": "71d2d994e60cdde22f874019214ddf7b28be555bf537a784c9030c805570ddf7"
       },
       "truth": "exact posterior by complete enumeration under each engine's policy (test/m4_exact_support.jl), noise variance integrated numerically",
-      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size"],
+      "quantities": [
+        "sigma2",
+        "mean_function_probe",
+        "variable_counts",
+        "tree_size"
+      ],
       "full": {
-        "chains": 8, "burn": 10000, "thin": 200, "nsave": 10000,
-        "seed_labels": ["2026112701"],
-        "margins": {"sigma2": 0.02, "mean_function_probe": 0.02, "tree_size": 0.01, "variable_counts": 0.01}
+        "chains": 8,
+        "burn": 10000,
+        "thin": 200,
+        "nsave": 10000,
+        "seed_labels": [
+          "2026112701"
+        ],
+        "margins": {
+          "sigma2": 0.02,
+          "mean_function_probe": 0.02,
+          "tree_size": 0.01,
+          "variable_counts": 0.01
+        }
       },
       "short": {
-        "chains": 4, "burn": 5000, "thin": 100, "nsave": 5000,
-        "seed_labels": ["2026112703"],
-        "margins": {"sigma2": 0.05, "mean_function_probe": 0.05, "tree_size": 0.05, "variable_counts": 0.05}
+        "chains": 4,
+        "burn": 5000,
+        "thin": 100,
+        "nsave": 5000,
+        "seed_labels": [
+          "2026112703"
+        ],
+        "margins": {
+          "sigma2": 0.05,
+          "mean_function_probe": 0.05,
+          "tree_size": 0.05,
+          "variable_counts": 0.05
+        }
       }
     },
     {
@@ -113,24 +377,73 @@
         "X_test": "d0199976de25225d48486a5c7f6fd78222cd162e7f35a0c9ac724b303724593d",
         "y_test": "fcf5fc1f7de5c94ae0865be65cde844fa7059464116afa5c746ea8f33facfd78"
       },
-      "model": {"ntrees": 200, "k": 2.0, "nu": 3.0, "calibration_q": 0.9, "alpha": 0.95, "beta": 2.0, "sigest": 2.0},
-      "quantities": ["sigma2", "mean_function_probe", "variable_counts", "tree_size", "log_likelihood"],
+      "model": {
+        "ntrees": 200,
+        "k": 2.0,
+        "nu": 3.0,
+        "calibration_q": 0.9,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigest": 2.0
+      },
+      "quantities": [
+        "sigma2",
+        "mean_function_probe",
+        "variable_counts",
+        "tree_size",
+        "log_likelihood"
+      ],
       "full": {
-        "chains": 8, "burn": 10000, "thin": 50, "nsave": 2000,
-        "seed_labels": ["2026112701", "2026112702"],
-        "seed_labels_by_engine": {"bayestree": ["2026112701"]},
-        "margins": {"sigma2": 0.05, "mean_function_probe": 0.2, "tree_size": 0.02, "variable_counts": 0.5, "log_likelihood": 4.0},
+        "chains": 8,
+        "burn": 10000,
+        "thin": 50,
+        "nsave": 2000,
+        "seed_labels": [
+          "2026112701",
+          "2026112702"
+        ],
+        "seed_labels_by_engine": {
+          "bayestree": [
+            "2026112701"
+          ]
+        },
+        "margins": {
+          "sigma2": 0.05,
+          "mean_function_probe": 0.2,
+          "tree_size": 0.02,
+          "variable_counts": 0.5,
+          "log_likelihood": 4.0
+        },
         "extension_on_diagnostic_failure": "double thin (same chains, burn and nsave) once and report both runs; no functional is dropped"
       },
       "extended": {
-        "chains": 16, "burn": 10000, "thin": 200, "nsave": 2000,
-        "seed_labels": ["2026112704"],
-        "seed_labels_by_engine": {"bart-r": [], "bayestree": []},
-        "margins": {"sigma2": 0.05, "mean_function_probe": 0.2, "tree_size": 0.02, "variable_counts": 0.5, "log_likelihood": 4.0}
+        "chains": 16,
+        "burn": 10000,
+        "thin": 200,
+        "nsave": 2000,
+        "seed_labels": [
+          "2026112704"
+        ],
+        "seed_labels_by_engine": {
+          "bart-r": [],
+          "bayestree": []
+        },
+        "margins": {
+          "sigma2": 0.05,
+          "mean_function_probe": 0.2,
+          "tree_size": 0.02,
+          "variable_counts": 0.5,
+          "log_likelihood": 4.0
+        }
       },
       "smoke": {
-        "chains": 2, "burn": 100, "thin": 2, "nsave": 50,
-        "seed_labels": ["2026112703"],
+        "chains": 2,
+        "burn": 100,
+        "thin": 2,
+        "nsave": 50,
+        "seed_labels": [
+          "2026112703"
+        ],
         "purpose": "adapter smoke test and record validation inside Pkg.test(); no equivalence claim is made from it"
       }
     }

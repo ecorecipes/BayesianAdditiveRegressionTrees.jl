@@ -119,7 +119,9 @@ function m4_run(entry::AbstractDict, plan::AbstractDict, policy::AbstractDict;
     summary["julia"] = Dict{String,Any}(
         "transition_fingerprint_sha256" => julia.fit.transition_fingerprint,
         "seed" => string(julia.fit.transition.seed),
-        "acceptance" => Dict(String(k) => v for (k, v) in pairs(acceptance_rates(julia.fit))),
+        # A move never attempted has no rate (NaN); JSON gets null.
+        "acceptance" => Dict(String(k) => OracleRunner._json_number.(v)
+                             for (k, v) in pairs(acceptance_rates(julia.fit))),
         "diagnostics" => OracleRunner.diagnostic_entries(julia_series, policy))
 
     comparisons = summary["comparisons"]

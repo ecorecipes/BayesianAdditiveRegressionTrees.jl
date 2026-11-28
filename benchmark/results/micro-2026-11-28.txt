@@ -1,0 +1,19 @@
+BayesianAdditiveRegressionTrees.jl micro-benchmarks (benchmark/benchmarks.jl)
+date (UTC): 2026-11-28T16:30:38Z
+machine: Apple M3 Pro, 12 cores (6 performance + 6 efficiency), 18.0 GiB, Darwin 25.6.0 aarch64
+julia: 1.13.4, threads 1, BLAS threads 1
+package: 0.1.0-DEV at commit 96c593a76166f9a8cdb4d636b58137a5a58d1667 with uncommitted changes in src/; src tree sha256 a6ed6310cd5227aec89cf3988a9a4e6940fcb9ed9c61d19e34308309de1344f3
+data: friedman1_n1000 and friedman1_n10000 (benchmark/data/manifests), 200 trees, sampler state after 200 sweeps
+BenchmarkTools: minimum and median time, memory and allocations per evaluation
+
+benchmark                                  min      median      memory  allocs  samples
+n1000/leaf/marginal                  10.750 ns   10.833 ns     0 bytes       0    10000
+n1000/leaf/stats                      2.199 μs    2.218 μs     0 bytes       0    10000
+n1000/partition/grow_root            11.166 μs   11.250 μs     0 bytes       0    10000
+n1000/structure/step                407.333 ns    8.356 μs     0 bytes       0    10000
+n1000/sweep/full                      1.926 ms    2.168 ms     0 bytes       0     1361
+n10000/leaf/marginal                 10.750 ns   10.833 ns     0 bytes       0    10000
+n10000/leaf/stats                    21.916 μs   22.541 μs     0 bytes       0    10000
+n10000/partition/grow_root          110.542 μs  113.208 μs     0 bytes       0    10000
+n10000/structure/step               250.000 ns  111.167 μs     0 bytes       0    10000
+n10000/sweep/full                    20.272 ms   21.696 ms     0 bytes       0      138

@@ -17,13 +17,14 @@
 # implemented, rejected with `NotImplementedError`.
 
 const _MODEL_OPTIONS = (
-    likelihood = ((:gaussian_identity,), (:probit_bernoulli, :logit_bernoulli)),
+    likelihood = ((:gaussian_identity, :probit_bernoulli), (:logit_bernoulli,)),
     routing = ((:hard_le_left_gt_right,), (:soft,)),
     # The three kinds a `ResponseTransform` records and the two cutpoint
     # sources a `BARTData` records (data.jl).
     response_transform = ((:training_range_half_unit, :constant_response_unit_scale,
             :supplied_affine), ()),
-    cutpoints = ((:training_midpoints, :supplied_grid), (:equally_spaced,)),
+    cutpoints = ((:training_midpoints, :training_quantiles, :training_uniform, :supplied_grid),
+        (:equally_spaced,)),
     variable_mass = ((:uniform_eligible_variables, :uniform_all_variables),
         (:fixed_eligible_weights, :explicit_profile)),
     cutpoint_mass = ((:uniform_eligible_cuts,), (:explicit_profile,)),
@@ -31,10 +32,15 @@ const _MODEL_OPTIONS = (
     forced_terminal_policy = ((:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth), ()),
     constraint_policy = ((:local_legal_rule_prior, :globally_conditioned_prior),
         (:proposal_only_constraints,)),
-    missing_predictors = ((:reject,), (:explicit_missing_level, :missing_in_attributes)),
-    categorical_predictors = ((:reject,), (:one_hot_train_fitted, :subset_rules)),
-    weights = ((:none,), (:observation_weights,)),
-    sparsity = ((:off,), (:dirichlet,)),
+    # The preprocessing map of preprocessing.jl (M5 interface strand).
+    missing_predictors = ((:reject, :impute_train_fitted, :indicator_and_impute_train_fitted),
+        (:explicit_missing_level, :missing_in_attributes)),
+    categorical_predictors = ((:reject, :one_hot_train_fitted), (:subset_rules,)),
+    # M5: known observation weights, as precision weights (variance
+    # sigma2 / w) or standard-deviation multipliers (standard deviation
+    # sigma * w), and the Dirichlet sparse split prior.
+    weights = ((:none, :precision, :sd_multiplier), (:observation_weights,)),
+    sparsity = ((:off, :dirichlet), ()),
     leaf_model = ((:constant,), (:linear_basis,)),
 )
 
@@ -93,6 +99,25 @@ end
 # ─── Model target ───────────────────────────────────────────────────────────
 
 """
+    AbstractModelConfig
+
+The supertype of the realized model configurations:
+[`GaussianModelConfig`](@ref) and [`ProbitModelConfig`](@ref). A
+configuration holds no data; it is the record of one posterior target that
+[`model_fingerprint`](@ref) hashes.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> GaussianModelConfig <: AbstractModelConfig
+true
+```
+"""
+abstract type AbstractModelConfig end
+
+"""
     GaussianModelConfig(; response_offset, response_scale, sigest_transformed,
                         lambda, cutpoints_sha256, features_sha256, kwargs...)
 
@@ -147,8 +172,9 @@ Options recording how the data were prepared:
   fallback for a constant response) and `:supplied_affine` (a transform
   chosen by the caller); see [`ResponseTransform`](@ref).
 - `cutpoints = :training_midpoints`: midpoints of adjacent sorted distinct
-  training values. Also `:supplied_grid` for grids chosen by the caller; see
-  [`BARTData`](@ref).
+  training values. Also `:training_quantiles` and `:training_uniform`
+  ([`QuantileGrid`](@ref), [`UniformGrid`](@ref)) and `:supplied_grid` for
+  grids chosen by the caller; see [`BARTData`](@ref).
 
 Alternative tree-prior policies. The defaults are the package's contract; the
 other values exist so that the target of a classic reference engine can be
@@ -183,11 +209,31 @@ Options with one supported value:
 - `routing = :hard_le_left_gt_right`: `x[v] <= c` goes left.
 - `cutpoint_mass = :uniform_eligible_cuts`
 - `labelled_rule_multiplicity = :retain_labelled_rules`
-- `missing_predictors = :reject`
-- `categorical_predictors = :reject`
-- `weights = :none`
-- `sparsity = :off`
+- `missing_predictors = :reject`: also `:impute_train_fitted` and
+  `:indicator_and_impute_train_fitted`, realized from the
+  [`PredictorMap`](@ref) of the data.
+- `categorical_predictors = :reject`: also `:one_hot_train_fitted` (dummy
+  coding of unordered and integer codes of ordered categoricals), realized
+  from the [`PredictorMap`](@ref) of the data.
 - `leaf_model = :constant`
+
+Split prior and observation weights (M5):
+
+- `split_prior = UniformSplitPrior()`: the weights of the split variables,
+  an [`AbstractSplitPrior`](@ref) realized for the number of predictors
+  (a [`DirichletSplitPrior`](@ref) must have its `groups` and `rho` filled
+  in, as [`gaussian_model_config`](@ref) does). `sparsity` is `:off`, or
+  `:dirichlet` for the Dirichlet prior; it follows `split_prior` and need not
+  be given.
+- `weights = :none`: or `:precision` (observation `i` has noise variance
+  `σ² / w_i`) or `:sd_multiplier` (noise standard deviation `σ w_i`), with
+  `weights_sha256` the SHA-256 of the weight vector
+  ([`BARTSampler`](@ref) describes the digest).
+
+A configuration with a split prior other than the uniform one, or with
+weights, is serialized in the format `bart-gaussian-model/3`; every other
+configuration keeps the format and the fingerprint it had before these
+options existed.
 
 # Example
 
@@ -208,7 +254,7 @@ ERROR: ArgumentError: alpha must satisfy 0 < alpha < 1, got 1.5
 [...]
 ```
 """
-struct GaussianModelConfig
+struct GaussianModelConfig <: AbstractModelConfig
     model_id::String
     likelihood::Symbol
     routing::Symbol
@@ -240,6 +286,8 @@ struct GaussianModelConfig
     weights::Symbol
     sparsity::Symbol
     leaf_model::Symbol
+    split_prior::AbstractSplitPrior
+    weights_sha256::Union{Nothing,String}
 
     # The only constructor: an instance cannot exist without passing
     # validation.
@@ -273,8 +321,10 @@ struct GaussianModelConfig
         missing_predictors = :reject,
         categorical_predictors = :reject,
         weights = :none,
-        sparsity = :off,
+        sparsity = nothing,
         leaf_model = :constant,
+        split_prior = UniformSplitPrior(),
+        weights_sha256 = nothing,
     )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
@@ -302,6 +352,12 @@ struct GaussianModelConfig
         constraint_checked = _model_option(:constraint_policy, constraint_policy)
         small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
             forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
+        split_prior_checked, sparsity_checked, weights_checked, weights_digest =
+            _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
+                constraint_checked)
+        _model_option(:likelihood, likelihood) === :gaussian_identity || throw(ArgumentError(
+            "a GaussianModelConfig has likelihood = :gaussian_identity, got " *
+            "$(repr(likelihood)); a probit model is a ProbitModelConfig"))
         return new(
             _check_label("model_id", model_id),
             _model_option(:likelihood, likelihood),
@@ -331,11 +387,45 @@ struct GaussianModelConfig
             small_factor_checked,
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors),
-            _model_option(:weights, weights),
-            _model_option(:sparsity, sparsity),
+            weights_checked,
+            sparsity_checked,
             _model_option(:leaf_model, leaf_model),
+            split_prior_checked,
+            weights_digest,
         )
     end
+end
+
+
+# The split prior, the sparsity flag that follows it, and the weights with
+# their digest, checked together. Shared by the Gaussian and probit
+# configurations.
+function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
+    constraint_policy::Symbol)
+    split_prior isa AbstractSplitPrior || throw(ArgumentError(
+        "split_prior must be an AbstractSplitPrior, got $(repr(split_prior))"))
+    if split_prior isa DirichletSplitPrior
+        (split_prior.groups !== nothing && split_prior.rho !== nothing) || throw(ArgumentError(
+            "a DirichletSplitPrior in a model configuration must be realized (groups and " *
+            "rho given), got $(repr(split_prior))"))
+        constraint_policy === :local_legal_rule_prior || throw(NotImplementedError(
+            "split_prior", "DirichletSplitPrior with constraint_policy = $(repr(constraint_policy))",
+            "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior"))
+    end
+    expected = split_prior isa DirichletSplitPrior ? :dirichlet : :off
+    sparsity_checked = sparsity === nothing ? expected : _model_option(:sparsity, sparsity)
+    sparsity_checked === expected || throw(ArgumentError(
+        "sparsity must be $(repr(expected)) with split_prior = $(repr(split_prior)), got " *
+        "$(repr(sparsity))"))
+    weights_checked = _model_option(:weights, weights)
+    digest = if weights_checked === :none
+        weights_sha256 === nothing || throw(ArgumentError(
+            "weights_sha256 must be nothing with weights = :none, got $(repr(weights_sha256))"))
+        nothing
+    else
+        _check_sha256_hex("weights_sha256", weights_sha256)
+    end
+    return (split_prior, sparsity_checked, weights_checked, digest)
 end
 
 # Derived prior parameters on the transformed response scale (AGENTS.md,
@@ -345,6 +435,142 @@ end
 _leaf_variance(c::GaussianModelConfig) = 0.25 / (c.k * c.k * c.ntrees)
 _noise_shape(c::GaussianModelConfig) = c.nu / 2
 _noise_scale(c::GaussianModelConfig) = c.nu * c.lambda / 2
+
+"""
+    ProbitModelConfig(; offset, cutpoints_sha256, features_sha256, kwargs...)
+
+Immutable, validated description of one realized probit BART posterior
+target, the binary counterpart of [`GaussianModelConfig`](@ref): an outcome
+`y ∈ {0, 1}` with
+
+```math
+P(y_i = 1 \\mid f) = \\Phi(o + f(x_i)), \\qquad f = \\sum_{j=1}^m g(x; T_j, M_j),
+```
+
+`Φ` the standard normal distribution function and `o` a fixed offset. It is
+sampled through the latent `z_i = o + f(x_i) + ε_i`, `ε_i ~ N(0, 1)`,
+`y_i = [z_i > 0]` (Albert and Chib 1993): the latent variance is one and is
+not sampled, and nothing is rescaled by the range of the response. Each leaf
+value has the prior `N(0, τ²)` on the latent scale with
+`τ = 3 / (k * sqrt(ntrees))`, so that the prior of `f` at a point has
+standard deviation `3 / k`.
+
+# Arguments
+
+- `offset`: the fixed offset `o`, finite. `offset_source` records how it was
+  chosen: `:supplied`, or `:normal_quantile_of_mean`, `Φ⁻¹(mean(y))` on the
+  training labels ([`ProbitOutcome`](@ref)).
+- `cutpoints_sha256`, `features_sha256`: as in `GaussianModelConfig`.
+- `ntrees = 50`, `k = 2.0`, `alpha = 0.95`, `beta = 2.0`, `min_leaf_n = 1`,
+  `max_depth = nothing`, `cutpoints`, the tree-prior policies, `model_id`,
+  `missing_predictors`, `categorical_predictors`, `split_prior` and
+  `sparsity`: as in `GaussianModelConfig`.
+- `leaf_scale = :three_over_k_sqrt_ntrees`: the one supported calibration of
+  the leaf scale.
+
+Observation weights are not part of the probit model. The canonical
+serialization has the format `bart-probit-model/1`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> config = ProbitModelConfig(; offset = 0.0, cutpoints_sha256 = "0"^64,
+           features_sha256 = "f"^64, ntrees = 4);
+
+julia> config.likelihood, config.offset, BayesianAdditiveRegressionTrees._leaf_variance(config)
+(:probit_bernoulli, 0.0, 0.5625)
+
+julia> ProbitModelConfig(; offset = Inf, cutpoints_sha256 = "0"^64, features_sha256 = "f"^64)
+ERROR: ArgumentError: offset must be finite, got Inf
+[...]
+```
+"""
+struct ProbitModelConfig <: AbstractModelConfig
+    model_id::String
+    likelihood::Symbol
+    routing::Symbol
+    ntrees::Int
+    alpha::Float64
+    beta::Float64
+    k::Float64
+    leaf_scale::Symbol
+    offset::Float64
+    offset_source::Symbol
+    cutpoints::Symbol
+    cutpoints_sha256::String
+    features_sha256::String
+    variable_mass::Symbol
+    cutpoint_mass::Symbol
+    labelled_rule_multiplicity::Symbol
+    min_leaf_n::Int
+    max_depth::Union{Nothing,Int}
+    forced_terminal_policy::Symbol
+    constraint_policy::Symbol
+    small_node_n::Int
+    small_node_split_factor::Float64
+    missing_predictors::Symbol
+    categorical_predictors::Symbol
+    sparsity::Symbol
+    leaf_model::Symbol
+    split_prior::AbstractSplitPrior
+
+    function ProbitModelConfig(; offset, cutpoints_sha256, features_sha256,
+        model_id = "julia_probit_local_legal_finite_grid", likelihood = :probit_bernoulli,
+        routing = :hard_le_left_gt_right, ntrees = 50, alpha = 0.95, beta = 2.0, k = 2.0,
+        leaf_scale = :three_over_k_sqrt_ntrees, offset_source = :supplied,
+        cutpoints = :training_midpoints, variable_mass = :uniform_eligible_variables,
+        cutpoint_mass = :uniform_eligible_cuts,
+        labelled_rule_multiplicity = :retain_labelled_rules, min_leaf_n = 1,
+        max_depth = nothing, forced_terminal_policy = :no_legal_rule_or_max_depth,
+        constraint_policy = :local_legal_rule_prior, small_node_n = 0,
+        small_node_split_factor = 1.0, missing_predictors = :reject,
+        categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
+        split_prior = UniformSplitPrior())
+        _model_option(:likelihood, likelihood) === :probit_bernoulli || throw(ArgumentError(
+            "a ProbitModelConfig has likelihood = :probit_bernoulli, got $(repr(likelihood))"))
+        ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
+        k_checked = _check_positive("k", k)
+        leaf_sd = 3 / (k_checked * sqrt(ntrees_checked))
+        (isfinite(leaf_sd) && leaf_sd * leaf_sd > 0) || throw(ArgumentError(
+            "k and ntrees must give a positive finite leaf variance (3 / (k sqrt(ntrees)))^2, " *
+            "got k = $(repr(k)), ntrees = $(repr(ntrees))"))
+        leaf_scale === :three_over_k_sqrt_ntrees || throw(ArgumentError(
+            "leaf_scale must be :three_over_k_sqrt_ntrees, got $(repr(leaf_scale))"))
+        offset_source in (:supplied, :normal_quantile_of_mean) || throw(ArgumentError(
+            "offset_source must be :supplied or :normal_quantile_of_mean, got " *
+            "$(repr(offset_source))"))
+        min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
+        min_leaf_checked >= 1 ||
+            throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
+        max_depth_checked =
+            max_depth === nothing ? nothing : _check_integer("max_depth", max_depth; min = 0)
+        variable_mass_checked = _model_option(:variable_mass, variable_mass)
+        forced_checked = _model_option(:forced_terminal_policy, forced_terminal_policy)
+        constraint_checked = _model_option(:constraint_policy, constraint_policy)
+        small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
+            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
+        split_checked, sparsity_checked, _, _ = _check_split_and_weights(split_prior,
+            sparsity, :none, nothing, constraint_checked)
+        return new(_check_label("model_id", model_id), :probit_bernoulli,
+            _model_option(:routing, routing), ntrees_checked, _check_open_unit("alpha", alpha),
+            _check_nonnegative("beta", beta), k_checked, leaf_scale,
+            _check_finite("offset", offset), offset_source, _model_option(:cutpoints, cutpoints),
+            _check_sha256_hex("cutpoints_sha256", cutpoints_sha256),
+            _check_sha256_hex("features_sha256", features_sha256), variable_mass_checked,
+            _model_option(:cutpoint_mass, cutpoint_mass),
+            _model_option(:labelled_rule_multiplicity, labelled_rule_multiplicity),
+            min_leaf_checked, max_depth_checked, forced_checked, constraint_checked,
+            small_n_checked, small_factor_checked,
+            _model_option(:missing_predictors, missing_predictors),
+            _model_option(:categorical_predictors, categorical_predictors), sparsity_checked,
+            _model_option(:leaf_model, leaf_model), split_checked)
+    end
+end
+
+# The leaf variance on the latent scale, (3 / (k sqrt(m)))^2.
+_leaf_variance(c::ProbitModelConfig) = (3 / (c.k * sqrt(c.ntrees)))^2
 
 # ─── Transition and schedule ────────────────────────────────────────────────
 
@@ -368,8 +594,10 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `grow_weight = 0.5`, `prune_weight = 0.5`: positive weights of the grow and
   prune proposals, stored as given and renormalized over the moves available
   in each state.
-- `change_weight = 0.0`, `swap_weight = 0.0`: must be zero; change and swap
-  moves are not implemented.
+- `change_weight = 0.0`, `swap_weight = 0.0`: nonnegative weights of the
+  change and swap moves ([`MoveProposal`](@ref)), renormalized with the grow
+  and prune weights over the moves available in each state. Zero switches a
+  move type off.
 - `nburn = 1000`: discarded sweeps, at least 0.
 - `nsave = 1000`: retained draws per chain, at least 1.
 - `nthin = 1`: after `nburn` sweeps the sampler runs `nthin * nsave` sweeps
@@ -402,8 +630,11 @@ julia> transition = TransitionConfig(; seed = 2026112701, initial_sigma2 = 0.062
 julia> transition.grow_weight, transition.nburn, transition.nsave, transition.nthin
 (0.5, 1000, 1000, 1)
 
-julia> TransitionConfig(; seed = 1, initial_sigma2 = 0.0625, swap_weight = 0.1)
-ERROR: NotImplementedError: swap_weight = 0.1 is not implemented; supported: 0.0
+julia> TransitionConfig(; seed = 1, initial_sigma2 = 0.0625, swap_weight = 0.1).swap_weight
+0.1
+
+julia> TransitionConfig(; seed = 1, initial_sigma2 = 0.0625, swap_weight = -0.1)
+ERROR: ArgumentError: swap_weight must be nonnegative, got -0.1
 [...]
 ```
 """
@@ -455,12 +686,6 @@ struct TransitionConfig
     )
         change_checked = _check_nonnegative("change_weight", change_weight)
         swap_checked = _check_nonnegative("swap_weight", swap_weight)
-        # AGENTS.md, "Grow/prune Metropolis-Hastings": the first kernel is
-        # grow/prune only.
-        change_checked == 0 ||
-            throw(NotImplementedError("change_weight", repr(change_weight), "0.0"))
-        swap_checked == 0 ||
-            throw(NotImplementedError("swap_weight", repr(swap_weight), "0.0"))
         nsave_checked = _check_integer("nsave", nsave; min = 1)
         nthin_checked = _check_integer("nthin", nthin; min = 1)
         _, overflowed = Base.Checked.mul_with_overflow(nsave_checked, nthin_checked)
@@ -499,6 +724,11 @@ end
 # any change to keys, order or number formatting must bump it.
 
 const _MODEL_FORMAT = "bart-gaussian-model/2"
+# Models with a split prior other than the uniform one or with observation
+# weights: the keys of format 2 followed by those of the new options. Every
+# other model keeps format 2 and its digest.
+const _MODEL_FORMAT_V3 = "bart-gaussian-model/3"
+const _PROBIT_FORMAT = "bart-probit-model/1"
 const _TRANSITION_FORMAT = "bart-transition/1"
 
 function _write_json_string(io::IO, s::AbstractString)
@@ -522,6 +752,15 @@ _write_json_value(io::IO, x::AbstractString) = _write_json_string(io, x)
 _write_json_value(io::IO, x::Symbol) = _write_json_string(io, String(x))
 _write_json_value(io::IO, ::Nothing) = (print(io, "null"); nothing)
 _write_json_value(io::IO, x::Int) = (print(io, x); nothing)
+function _write_json_value(io::IO, x::Vector{<:Union{Int,Float64}})
+    print(io, '[')
+    for (i, value) in enumerate(x)
+        i > 1 && print(io, ',')
+        _write_json_value(io, value)
+    end
+    print(io, ']')
+    return nothing
+end
 # A 64-bit seed does not fit a JSON number that other languages read as a
 # double, so it is written as a decimal string.
 _write_json_value(io::IO, x::UInt64) = _write_json_string(io, string(x; base = 10))
@@ -550,8 +789,9 @@ function _canonical_json(entries)
 end
 
 function _canonical_string(c::GaussianModelConfig)
-    return _canonical_json((
-        "format" => _MODEL_FORMAT,
+    v3 = !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
+    entries = (
+        "format" => v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -586,6 +826,57 @@ function _canonical_string(c::GaussianModelConfig)
         "weights" => c.weights,
         "sparsity" => c.sparsity,
         "leaf_model" => c.leaf_model,
+    )
+    v3 || return _canonical_json(entries)
+    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+        "weights_sha256" => c.weights_sha256))
+end
+
+# The keys that describe a split prior, the same for every prior so that the
+# layout is fixed: unused entries are null.
+function _split_prior_entries(prior::AbstractSplitPrior)
+    fixed = prior isa FixedSplitPrior
+    sparse = prior isa DirichletSplitPrior
+    return ("split_prior" => _split_prior_kind(prior),
+        "split_weights" => fixed ? prior.weights : nothing,
+        "sparse_a" => sparse ? prior.a : nothing,
+        "sparse_b" => sparse ? prior.b : nothing,
+        "sparse_rho" => sparse ? prior.rho : nothing,
+        "sparse_concentration" => sparse ? prior.concentration : nothing,
+        "split_groups" => sparse ? prior.groups : nothing)
+end
+
+function _canonical_string(c::ProbitModelConfig)
+    return _canonical_json((
+        "format" => _PROBIT_FORMAT,
+        "model_id" => c.model_id,
+        "likelihood" => c.likelihood,
+        "routing" => c.routing,
+        "m" => c.ntrees,
+        "alpha" => c.alpha,
+        "beta" => c.beta,
+        "k" => c.k,
+        "leaf_scale" => c.leaf_scale,
+        "leaf_variance" => _leaf_variance(c),
+        "offset" => c.offset,
+        "offset_source" => c.offset_source,
+        "cutpoints" => c.cutpoints,
+        "cutpoints_sha256" => c.cutpoints_sha256,
+        "features_sha256" => c.features_sha256,
+        "variable_mass" => c.variable_mass,
+        "cutpoint_mass" => c.cutpoint_mass,
+        "labelled_rule_multiplicity" => c.labelled_rule_multiplicity,
+        "min_leaf_n" => c.min_leaf_n,
+        "max_depth" => c.max_depth,
+        "forced_terminal_policy" => c.forced_terminal_policy,
+        "constraint_policy" => c.constraint_policy,
+        "small_node_n" => c.small_node_n,
+        "small_node_split_factor" => c.small_node_split_factor,
+        "missing_predictors" => c.missing_predictors,
+        "categorical_predictors" => c.categorical_predictors,
+        "sparsity" => c.sparsity,
+        "leaf_model" => c.leaf_model,
+        _split_prior_entries(c.split_prior)...,
     ))
 end
 
@@ -618,6 +909,7 @@ end
 
 """
     model_fingerprint(config::GaussianModelConfig) -> String
+    model_fingerprint(config::ProbitModelConfig) -> String
 
 Return the SHA-256 of the canonical serialization of `config`, as 64 lowercase
 hexadecimal characters. Two configurations have the same fingerprint exactly
@@ -646,7 +938,7 @@ julia> model_fingerprint(config)
 "ce99ae4d978a7514aba82991212e28d442e60f9c336ee67e42bfde5d0b3d70b1"
 ```
 """
-model_fingerprint(config::GaussianModelConfig) = bytes2hex(sha256(_canonical_string(config)))
+model_fingerprint(config::AbstractModelConfig) = bytes2hex(sha256(_canonical_string(config)))
 
 """
     transition_fingerprint(config::TransitionConfig) -> String

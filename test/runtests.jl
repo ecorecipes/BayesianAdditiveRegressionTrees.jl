@@ -26,6 +26,12 @@ include("sampler_test_support.jl")
 include("grid_tree_reference.jl")
 include("m4_tiny_problems.jl")
 include("m4_exact_support.jl")
+# M5 sampler-core support: the four-move kernel reference (change and swap),
+# the exact probit posterior by quadrature, and the ensemble posterior with
+# weights and extra Gaussian components. None uses the package.
+include("m5_move_reference.jl")
+include("m5_probit_reference.jl")
+include("m5_ensemble_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -43,6 +49,9 @@ const REFERENCE_FILES = String[]
 # M4: the black-box adapters for dbarts, BART `wbart` and BayesTree, and the
 # short plans of test/reference/equivalence-manifest.json.
 push!(REFERENCE_FILES, joinpath("reference", "test_classic_oracles.jl"))
+# M5 sampler core: dbarts probit and precision weights against exact
+# posteriors (test/reference/m5-oracle-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -128,6 +137,20 @@ reference_transition(; kwargs...) =
     _inc("test_compat_stochtree_steps.jl")
     _inc("test_compat_stochtree_trajectory.jl")
     _inc("test_compat_stochtree_posterior.jl")
+    # M5 interface strand: predictors from tables and cutpoint rules,
+    # summaries, serialization, and the package extensions.
+    _inc("test_preprocessing.jl")
+    _inc("test_summaries.jl")
+    _inc("test_serialization.jl")
+    _inc("test_extensions.jl")
+    # M5 sampler-core strand: change and swap moves, the probit outcome,
+    # observation weights, split priors and the embeddable sampler.
+    # `BART_TEST_LONG=true` adds seeds to the probit and sparse simulations.
+    _inc("test_change_swap.jl")
+    _inc("test_probit.jl")
+    _inc("test_weights.jl")
+    _inc("test_split_priors.jl")
+    _inc("test_embedding.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

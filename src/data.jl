@@ -243,8 +243,10 @@ function _check_real_eltype(name::AbstractString, E::Type)
     # column is a category, not a measurement.
     if Missing <: E
         throw(ArgumentError(
-            "$name must not allow missing values (missing predictors and responses are " *
-            "not implemented), got element type $E"))
+            "$name must not allow missing values, got element type $E" *
+            (name == "X" ? " (a matrix cannot carry the missing-value options; pass the " *
+                           "predictors as a Tables.jl table with missing_values = :impute " *
+                           "or :indicator, see PredictorMap)" : "")))
     end
     (E <: Real && E !== Bool) || throw(ArgumentError(
         "$name must have a real, non-Bool element type, got element type $E"))
@@ -363,6 +365,166 @@ function _supplied_cutpoints(::Type{T}, cutpoints, p::Int) where {T}
     return grids
 end
 
+# ─── Grid rules with a maximum count ────────────────────────────────────────
+# Added for roadmap M5. The quantile rule keeps a subset of the midpoint grid
+# chosen by the empirical distribution of the training values; the uniform
+# rule spaces cutpoints evenly over the training range, the convention the
+# manuals of R's BART (`numcut`) and dbarts (`numcut`, `usequants = FALSE`)
+# describe. Both fall back to the full midpoint grid when it has no more than
+# the maximum number of cutpoints, and both depend on the training column
+# alone.
+
+"""
+    MidpointGrid()
+
+The default cutpoint rule of [`BARTData`](@ref): one cutpoint between each
+pair of adjacent distinct training values of a predictor (the midpoint, or
+the lower value when the two are adjacent floating-point numbers). Recorded
+as `:training_midpoints`. Passing it is the same as passing nothing.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> BARTData(reshape([0.0, 1.0, 2.0, 4.0], 4, 1), [1.0, 2.0, 3.0, 4.0];
+                cutpoints = MidpointGrid()).cutpoints[1]
+3-element Vector{Float64}:
+ 0.5
+ 1.5
+ 3.0
+```
+"""
+struct MidpointGrid end
+
+"""
+    QuantileGrid(max_cutpoints)
+
+A cutpoint rule for [`BARTData`](@ref) with at most `max_cutpoints`
+cutpoints per predictor, placed by the empirical distribution of the
+training values. When the midpoint grid of a predictor has at most
+`max_cutpoints` cutpoints it is used whole. Otherwise, for
+`j = 1, ..., max_cutpoints`, let `a` be the training value of rank
+`ceil(j n / (max_cutpoints + 1))` among the `n` sorted training values; the
+cutpoint is the midpoint between `a` and the next larger distinct value
+(none when `a` is the largest). Duplicates are dropped, so the grid is a
+subset of the midpoint grid with roughly equal numbers of training rows
+between consecutive cutpoints, and it can have fewer than `max_cutpoints`
+entries when values repeat. Recorded as `:training_quantiles`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:9.0), 9, 1);
+
+julia> BARTData(X, collect(1.0:9.0); cutpoints = QuantileGrid(2)).cutpoints[1]
+2-element Vector{Float64}:
+ 3.5
+ 6.5
+```
+"""
+struct QuantileGrid
+    max_cutpoints::Int
+    function QuantileGrid(max_cutpoints::Integer)
+        return new(_check_integer("max_cutpoints", max_cutpoints; min = 1))
+    end
+end
+QuantileGrid(max_cutpoints) = throw(ArgumentError(
+    "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"))
+
+"""
+    UniformGrid(max_cutpoints)
+
+A cutpoint rule for [`BARTData`](@ref) with at most `max_cutpoints`
+cutpoints per predictor, evenly spaced over the training range. When the
+midpoint grid of a predictor has at most `max_cutpoints` cutpoints it is
+used whole. Otherwise the cutpoints are `lo + k (hi - lo) / (max_cutpoints + 1)`
+for `k = 1, ..., max_cutpoints`, with `lo` and `hi` the smallest and largest
+training values; some of them may separate no two training values. A
+constant predictor has no cutpoint. Recorded as `:training_uniform`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape([0.0, 1.0, 2.0, 3.0, 4.0, 10.0], 6, 1);
+
+julia> BARTData(X, collect(1.0:6.0); cutpoints = UniformGrid(4)).cutpoints[1]
+4-element Vector{Float64}:
+ 2.0
+ 4.0
+ 6.0
+ 8.0
+```
+"""
+struct UniformGrid
+    max_cutpoints::Int
+    function UniformGrid(max_cutpoints::Integer)
+        return new(_check_integer("max_cutpoints", max_cutpoints; min = 1))
+    end
+end
+UniformGrid(max_cutpoints) = throw(ArgumentError(
+    "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"))
+
+function _quantile_cutpoints(column::AbstractVector{T}, m::Int) where {T<:AbstractFloat}
+    midpoints, lower_endpoint = _midpoint_cutpoints(column)
+    length(midpoints) <= m && return midpoints, lower_endpoint
+    sorted = sort(column)
+    n = length(sorted)
+    distinct = unique(sorted)
+    selected = Int[]
+    for j in 1:m
+        rank = max(cld(j * n, m + 1), 1)
+        # The midpoint grid has one cutpoint per adjacent pair of distinct
+        # values, in order, so the pair starting at `a` has the index of `a`.
+        d = searchsortedfirst(distinct, sorted[rank])
+        d < length(distinct) && push!(selected, d)
+    end
+    unique!(sort!(selected))
+    lower = Int[position for (position, d) in enumerate(selected) if d in lower_endpoint]
+    return midpoints[selected], lower
+end
+
+function _uniform_cutpoints(column::AbstractVector{T}, m::Int) where {T<:AbstractFloat}
+    midpoints, lower_endpoint = _midpoint_cutpoints(column)
+    length(midpoints) <= m && return midpoints, lower_endpoint
+    lo, hi = extrema(column)
+    span = hi - lo
+    step = isfinite(span) ? span / (m + 1) : hi / (m + 1) - lo / (m + 1)
+    cuts = T[]
+    for k in 1:m
+        c = lo + k * step
+        # Rounding can only repeat a value or reach `hi`; neither is a new
+        # cutpoint that separates training values.
+        (lo <= c < hi && (isempty(cuts) || c > cuts[end])) && push!(cuts, c)
+    end
+    return cuts, Int[]
+end
+
+# The cutpoint grids of every column under one rule, with the source a
+# `GaussianModelConfig` records.
+function _training_cutpoints(X::Matrix{T}, rule) where {T}
+    p = size(X, 2)
+    grids = Vector{Vector{T}}(undef, p)
+    lower_endpoint = Vector{Vector{Int}}(undef, p)
+    for j in 1:p
+        column = view(X, :, j)
+        grids[j], lower_endpoint[j] = if rule isa QuantileGrid
+            _quantile_cutpoints(column, rule.max_cutpoints)
+        elseif rule isa UniformGrid
+            _uniform_cutpoints(column, rule.max_cutpoints)
+        else
+            _midpoint_cutpoints(column)
+        end
+    end
+    source = rule isa QuantileGrid ? :training_quantiles :
+             rule isa UniformGrid ? :training_uniform : :training_midpoints
+    return grids, lower_endpoint, source
+end
+
 # ─── Binning ────────────────────────────────────────────────────────────────
 
 # The bin of `x` is the number of cutpoints strictly below it, a value in
@@ -459,7 +621,11 @@ end
 
 """
     BARTData(X, y; float_type = Float64, cutpoints = nothing,
-             response_transform = nothing, feature_names = nothing)
+             response_transform = nothing, feature_names = nothing,
+             preprocessing = nothing)
+    BARTData(table, y; missing_values = :error, impute = :median,
+             unseen_levels = :error, categorical = nothing, ordered = nothing,
+             kwargs...)
 
 Validated, frozen training data for a Gaussian BART model: the transformed
 response, the cutpoint grid of every predictor, and the predictors stored as
@@ -473,6 +639,10 @@ not real (including `Bool`), and any value that is not finite in
 `float_type`. A matrix with zero columns is allowed and describes an
 intercept-only model.
 
+With a Tables.jl `table` in place of `X`, a [`PredictorMap`](@ref) is fitted
+on its columns with the given options and the encoded matrix is used, with
+the map as `preprocessing`.
+
 # Arguments
 
 - `float_type = Float64`: `Float64` or `Float32`. Every stored number and
@@ -481,14 +651,21 @@ intercept-only model.
   sorted distinct training values, one cutpoint between each adjacent pair:
   the midpoint, or the lower value of the pair when the two are adjacent
   floating-point numbers and nothing lies between them. A constant predictor
-  has no cutpoint. Pass a vector with one strictly increasing vector per
-  column to supply the grids instead.
+  has no cutpoint ([`MidpointGrid`](@ref)). [`QuantileGrid`](@ref) and
+  [`UniformGrid`](@ref) cap the number of cutpoints per predictor. Pass a
+  vector with one strictly increasing vector per column to supply the grids
+  instead.
 - `response_transform = nothing`: by default the training range of `y` is
   mapped to `[-0.5, 0.5]`; a constant `y` uses offset `y[1]` and scale 1. A
   range that overflows `float_type` is an error. Pass a
   [`ResponseTransform`](@ref) to supply the affine map instead.
 - `feature_names = nothing`: unique nonempty names, one per column; the
   default is `"x1"`, `"x2"`, and so on.
+- `preprocessing = nothing`: the [`PredictorMap`](@ref) that produced the
+  columns of `X` from a table. Its model column names become the feature
+  names (so `feature_names` must then be `nothing`) and, unless it is a plain
+  map of numeric columns, it enters the feature digest. Without one, a plain
+  map of the numeric columns of `X` is recorded.
 
 # Fields
 
@@ -503,11 +680,14 @@ intercept-only model.
 - `lower_endpoint_cutpoints`: for each column, the indices of the cutpoints
   that are the lower value of an adjacent pair instead of a midpoint.
 - `transform`: the [`ResponseTransform`](@ref).
-- `feature_names`, `cutpoint_source` (`:training_midpoints` or
-  `:supplied_grid`).
+- `feature_names`, `cutpoint_source` (`:training_midpoints`,
+  `:training_quantiles`, `:training_uniform` or `:supplied_grid`).
 - `cutpoints_sha256`, `features_sha256`: SHA-256 digests of canonical
-  serializations of the grids and of the ordered feature layout, in the form
+  serializations of the grids and of the ordered feature layout (including
+  the preprocessing map when it is not plain), in the form
   [`GaussianModelConfig`](@ref) records.
+- `preprocessing`: the [`PredictorMap`](@ref) from input variables to model
+  columns; [`predictor_groups`](@ref) reads the grouping from it.
 
 The original predictor matrix is not kept: the bins and the grids determine
 every routing decision. The struct is immutable; its arrays must not be
@@ -557,10 +737,11 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
     cutpoint_source::Symbol
     cutpoints_sha256::String
     features_sha256::String
+    preprocessing::PredictorMap
 
     function BARTData(X::AbstractMatrix, y::AbstractVector;
         float_type = Float64, cutpoints = nothing, response_transform = nothing,
-        feature_names = nothing)
+        feature_names = nothing, preprocessing = nothing)
         T = _check_float_type(float_type)
         n, p = size(X)
         n >= 1 || throw(ArgumentError(
@@ -569,7 +750,22 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
             "y must have one element per row of X ($n), got length $(length(y))"))
         X_t = _materialize_matrix(T, "X", X)
         y_t = _materialize_vector(T, "y", y)
-        names = _check_feature_names(feature_names, p)
+        map = if preprocessing === nothing
+            _plain_predictor_map(_check_feature_names(feature_names, p), X_t)
+        elseif preprocessing isa PredictorMap
+            feature_names === nothing || throw(ArgumentError(
+                "feature_names must be nothing when a preprocessing map is supplied, whose " *
+                "column names are the feature names; got $(repr(feature_names))"))
+            length(preprocessing.column_names) == p || throw(ArgumentError(
+                "the preprocessing map has $(length(preprocessing.column_names)) model " *
+                "columns, but X has $p"))
+            preprocessing
+        else
+            throw(ArgumentError(
+                "preprocessing must be nothing or a PredictorMap, got " *
+                "$(repr(preprocessing)) of type $(typeof(preprocessing))"))
+        end
+        names = copy(map.column_names)
 
         transform = if response_transform === nothing
             _fit_response_transform(y_t)
@@ -592,13 +788,8 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
             y_star[i] = value
         end
 
-        if cutpoints === nothing
-            grids = Vector{Vector{T}}(undef, p)
-            lower_endpoint = Vector{Vector{Int}}(undef, p)
-            for j in 1:p
-                grids[j], lower_endpoint[j] = _midpoint_cutpoints(view(X_t, :, j))
-            end
-            source = :training_midpoints
+        if cutpoints === nothing || cutpoints isa Union{MidpointGrid,QuantileGrid,UniformGrid}
+            grids, lower_endpoint, source = _training_cutpoints(X_t, cutpoints)
         else
             grids = _supplied_cutpoints(T, cutpoints, p)
             lower_endpoint = [Int[] for _ in 1:p]
@@ -609,15 +800,51 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
         bins = _bin_matrix(B, X_t, grids)
         return new{T,B}(y_star, bins, grids, lower_endpoint, transform, names, source,
             bytes2hex(sha256(_cutpoints_canonical_string(grids))),
-            bytes2hex(sha256(_features_canonical_string(names))))
+            _features_sha256(map), map)
+    end
+
+    # Reassembly from stored fields (serialization.jl). The digests are
+    # recomputed and must equal the stored ones, so a damaged or edited
+    # record is rejected instead of loaded.
+    function BARTData{T,B}(::Val{:restore}, y::Vector{T}, bins::Matrix{B},
+        cutpoints::Vector{Vector{T}}, lower_endpoint::Vector{Vector{Int}},
+        transform::ResponseTransform{T}, names::Vector{String}, source::Symbol,
+        cutpoints_sha256::String, features_sha256::String,
+        map::PredictorMap) where {T<:AbstractFloat,B<:Unsigned}
+        size(bins, 1) == length(y) && size(bins, 2) == length(cutpoints) ==
+            length(lower_endpoint) == length(names) == length(map.column_names) ||
+            throw(ArgumentError("stored training data have inconsistent sizes"))
+        names == map.column_names || throw(ArgumentError(
+            "stored feature names differ from the stored preprocessing map"))
+        bytes2hex(sha256(_cutpoints_canonical_string(cutpoints))) == cutpoints_sha256 ||
+            throw(ArgumentError("stored cutpoints do not match their recorded digest"))
+        _features_sha256(map) == features_sha256 || throw(ArgumentError(
+            "stored preprocessing map does not match its recorded feature digest"))
+        return new{T,B}(y, bins, cutpoints, lower_endpoint, transform, names, source,
+            cutpoints_sha256, features_sha256, map)
     end
 end
 
-# A clear message instead of a `MethodError` for a table, a vector of vectors
-# or a scalar response.
-BARTData(X, y; kwargs...) = throw(ArgumentError(
-    "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-    "$(typeof(X)) and $(typeof(y))"))
+_features_sha256(map::PredictorMap) = bytes2hex(sha256(_is_plain(map) ?
+    _features_canonical_string(map.column_names) : _preprocessing_canonical_string(map)))
+
+# A table is encoded by a map fitted on it. Anything else gets a clear message
+# instead of a `MethodError` (a vector of vectors, a scalar response).
+function BARTData(X, y; kwargs...)
+    if !(X isa AbstractMatrix) && Tables.istable(X) && y isa AbstractVector
+        haskey(kwargs, :preprocessing) && throw(ArgumentError(
+            "preprocessing cannot be passed with a table, whose map is fitted from its " *
+            "columns"))
+        map = PredictorMap(X; (key => kwargs[key] for key in keys(kwargs)
+                               if key in _PREPROCESSING_KEYWORDS)...)
+        return BARTData(encode_predictors(map, X), y; preprocessing = map,
+            (key => kwargs[key] for key in keys(kwargs)
+             if !(key in _PREPROCESSING_KEYWORDS))...)
+    end
+    throw(ArgumentError(
+        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
+        "$(typeof(X)) and $(typeof(y))"))
+end
 
 function Base.show(io::IO, data::BARTData{T,B}) where {T,B}
     n, p = size(data.bins)

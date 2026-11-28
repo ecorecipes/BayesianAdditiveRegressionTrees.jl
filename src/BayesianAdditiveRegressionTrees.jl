@@ -1,10 +1,11 @@
 """
     BayesianAdditiveRegressionTrees
 
-Bayesian additive regression trees in Julia. The package is at milestone M3
-of its roadmap: it fits one model, Gaussian regression on numeric predictors
-with constant leaves, by a backfitting Markov chain with grow and prune
-moves. [`bart`](@ref) fits it and returns a [`BARTFit`](@ref), from which
+Bayesian additive regression trees in Julia. Milestones M0 to M3 of its
+roadmap are done and M5 is in progress: it fits Gaussian regression with
+constant leaves by a backfitting Markov chain, on numeric matrices or on
+tables with categorical and missing values. [`bart`](@ref) fits it and
+returns a [`BARTFit`](@ref), from which
 `predict`, [`posterior_predictive`](@ref), [`credible_interval`](@ref),
 [`predictive_interval`](@ref) and [`sigma`](@ref) produce results in the
 original units of the response. The layers underneath (training data, prior
@@ -54,7 +55,15 @@ Exports:
   `fitted`, `residuals`, `response` and `nobs`. `StatsAPI.fit(BARTFit, X, y)`
   is defined; the name `fit` is not exported.
 - Diagnostics: [`move_counts`](@ref), [`acceptance_rates`](@ref),
-  [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref).
+  [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref),
+  [`convergence_diagnostics`](@ref).
+- Predictors from tables (M5): [`PredictorMap`](@ref),
+  [`PredictorVariable`](@ref), [`encode_predictors`](@ref),
+  [`predictor_groups`](@ref), [`MidpointGrid`](@ref), [`QuantileGrid`](@ref),
+  [`UniformGrid`](@ref).
+- Summaries and saved fits (M5): [`variable_inclusion`](@ref),
+  [`partial_dependence`](@ref), [`save_fit`](@ref), [`load_fit`](@ref), and
+  the MLJ model [`BARTRegressor`](@ref) (with MLJModelInterface loaded).
 """
 module BayesianAdditiveRegressionTrees
 
@@ -65,7 +74,12 @@ using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
 # chi-squared distribution function and quantile for prior calibration.
 using SpecialFunctions: gamma_inc, gamma_inc_inv
+# The normal distribution function and quantile of the probit outcome, and
+# the log-gamma function of the Dirichlet split prior.
+using SpecialFunctions: erfc, erfcinv, loggamma
 using StatsAPI: StatsAPI
+# Table input (roadmap M5, src/preprocessing.jl).
+using Tables: Tables
 import StatsAPI: fitted, nobs, predict, predict!, residuals, response
 
 export GaussianModelConfig, TransitionConfig
@@ -92,9 +106,24 @@ export predict, predict!, posterior_predictive, posterior_predictive!, sigma
 export credible_interval, predictive_interval
 export fitted, residuals, nobs, response
 export acceptance_rates, tree_sizes, tree_depths, varcount
+# M5 interface strand: predictors, summaries, diagnostics, serialization.
+export PredictorMap, PredictorVariable, encode_predictors, predictor_groups
+export MidpointGrid, QuantileGrid, UniformGrid
+export variable_inclusion, partial_dependence, convergence_diagnostics
+export save_fit, load_fit, BARTRegressor
+# M5 sampler-core strand: change and swap moves, outcomes, weights, split
+# priors, the embeddable sampler.
+export MoveProposal, propose_change!, propose_swap!
+export AbstractOutcome, GaussianOutcome, ProbitOutcome, AbstractModelConfig
+export ProbitModelConfig, probit_model_config
+export AbstractSplitPrior, UniformSplitPrior, FixedSplitPrior, DirichletSplitPrior
+export set_response!, set_offset!, set_weights!, split_state
+export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
 
 include("validation.jl")
+include("splitpriors.jl")
 include("fingerprints.jl")
+include("preprocessing.jl")
 include("data.jl")
 include("priors.jl")
 include("leafmodels.jl")
@@ -102,12 +131,18 @@ include("trees.jl")
 include("rules.jl")
 include("partitions.jl")
 include("treeprior.jl")
+include("splitupdates.jl")
 include("proposals.jl")
+include("outcomes.jl")
 include("calibration.jl")
 include("sampler.jl")
 include("fit.jl")
 include("predict.jl")
+include("outcome_predict.jl")
 include("diagnostics.jl")
+include("summaries.jl")
+include("serialization.jl")
+include("integrations.jl")
 include("statsapi.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit

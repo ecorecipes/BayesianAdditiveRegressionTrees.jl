@@ -241,37 +241,56 @@ function _has_legal_rule(bins::AbstractMatrix, rows, prior::TreePrior, depth::In
     m = prior.min_leaf_n
     length(rows) >= 2 * m || return false
     for v in axes(bins, 2)
-        _variable_weight(prior, v) > 0 || continue
+        _has_weight(prior, v) || continue
         _legal_cut_range(bins, v, rows, m, hist)[2] > 0 && return true
     end
     return false
 end
 
+# The total weight of the variables with `legal_count[v] > 0`, as the
+# enumerations return it. With equal weights it is their number as a float
+# (the sum of ones, exactly). With unequal weights it is the *logarithm* of
+# the sum of their weights, formed by subtracting the largest log weight
+# first, so that weights below the smallest float neither vanish nor make
+# the sum zero. `-Inf` when no variable qualifies.
+function _weight_total(prior::TreePrior, legal_count::Vector{Int32}, nvariables::Int)
+    lw = prior.log_weights
+    lw === nothing && return Float64(nvariables)
+    return _log_sum_weights(lw, legal_count)
+end
+
+function _log_sum_weights(lw::Vector{Float64}, mask)
+    top = -Inf
+    for v in eachindex(lw)
+        mask[v] > 0 && (top = max(top, lw[v]))
+    end
+    top == -Inf && return -Inf
+    total = 0.0
+    for v in eachindex(lw)
+        mask[v] > 0 && (total += exp(lw[v] - top))
+    end
+    return top + log(total)
+end
+
 # Fill `legal_first[v]` and `legal_count[v]` for every variable and return
-# the number of variables in `V_u` and the sum of their weights. A variable
-# of weight zero is excluded explicitly (AGENTS.md), with count zero.
+# the number of variables in `V_u` and their total weight (`_weight_total`).
+# A variable of weight zero is excluded explicitly (AGENTS.md), with count
+# zero.
 function _enumerate_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
     hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer)
     m = prior.min_leaf_n
     open = _depth_permits(prior, depth) && length(rows) >= 2 * m
     nvariables = 0
-    weight_sum = 0.0
     for v in axes(bins, 2)
         first, count = 0, 0
-        if open
-            weight = _variable_weight(prior, v)
-            if weight > 0
-                first, count = _legal_cut_range(bins, v, rows, m, hist)
-                if count > 0
-                    nvariables += 1
-                    weight_sum += weight
-                end
-            end
+        if open && _has_weight(prior, v)
+            first, count = _legal_cut_range(bins, v, rows, m, hist)
+            count > 0 && (nvariables += 1)
         end
         legal_first[v] = first
         legal_count[v] = count
     end
-    return (nvariables, weight_sum)
+    return (nvariables, _weight_total(prior, legal_count, nvariables))
 end
 
 _histogram_scratch(data::BARTData) = zeros(Int32, maximum(length, data.cutpoints; init = 0) + 1)
@@ -296,8 +315,18 @@ _grid_sizes(data::BARTData) = Int32[length(c) for c in data.cutpoints]
 # Fill `legal_first[v]` and `legal_count[v]` with the eligible range of every
 # variable at `node` and return the number of variables that have one and the
 # sum of their weights, as `_enumerate_legal!` does for the default policy.
-function _enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    ncuts::Vector{Int32}, tree::Tree, node::Integer, prior::TreePrior)
+_enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    ncuts::Vector{Int32}, tree::Tree, node::Integer, prior::TreePrior) =
+    _enumerate_grid_rules!(legal_first, legal_count, ncuts, tree, tree.variable,
+        tree.cutpoint, node, prior)
+
+# The same with the rules of the tree read from `variable` and `cutpoint`
+# (indexed by node id) instead of the tree's own arrays: the change and swap
+# proposals evaluate the eligible rules of a tree that differs from the
+# current one in the rules of some nodes but not in its shape.
+function _enumerate_grid_rules!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    ncuts::Vector{Int32}, tree::Tree, variable::Vector{Int32}, cutpoint::Vector{Int32},
+    node::Integer, prior::TreePrior)
     # `legal_count` holds the last eligible index until the final loop.
     for v in eachindex(ncuts)
         legal_first[v] = 1
@@ -306,8 +335,8 @@ function _enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32}
     child = Int32(node)
     parent = tree.parent[child]
     while parent != NO_NODE
-        v = tree.variable[parent]
-        k = tree.cutpoint[parent]
+        v = variable[parent]
+        k = cutpoint[parent]
         if tree.left[parent] == child
             legal_count[v] = min(legal_count[v], k - Int32(1))
         else
@@ -318,20 +347,17 @@ function _enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32}
     end
     open = _depth_permits(prior, tree.depth[node])
     nvariables = 0
-    weight_sum = 0.0
     for v in eachindex(ncuts)
-        weight = _variable_weight(prior, v)
         count = Int(legal_count[v]) - Int(legal_first[v]) + 1
-        if open && weight > 0 && count > 0
+        if open && _has_weight(prior, v) && count > 0
             legal_count[v] = count
             nvariables += 1
-            weight_sum += weight
         else
             legal_first[v] = 0
             legal_count[v] = 0
         end
     end
-    return (nvariables, weight_sum)
+    return (nvariables, _weight_total(prior, legal_count, nvariables))
 end
 
 # The rules that are eligible at `node` under the policy of `prior`. `rows`
@@ -363,16 +389,19 @@ function _grid_children_splittable(legal_first::Vector{Int32}, legal_count::Vect
     return (other || cutpoint > first, other || cutpoint < last)
 end
 
-# The denominator of the variable mass in the prior. Under
-# `variable_mass = :uniform_all_variables` it is the weight of every variable
-# that has a cutpoint in its grid, at every node; otherwise it is the weight
-# of the variables eligible at the node, `eligible_sum`.
+# The denominator of the variable mass in the prior, in the form of
+# `_weight_total`. Under `variable_mass = :uniform_all_variables` it is the
+# weight of every variable that has a cutpoint in its grid, at every node;
+# otherwise it is the weight of the variables eligible at the node,
+# `eligible_sum`.
 @inline function _prior_weight_sum(prior::TreePrior, ncuts::Vector{Int32},
     eligible_sum::Float64)
     prior.all_variables || return eligible_sum
+    lw = prior.log_weights
+    lw === nothing || return _log_sum_weights(lw, ncuts)
     total = 0.0
     for v in eachindex(ncuts)
-        ncuts[v] > 0 && (total += _variable_weight(prior, v))
+        ncuts[v] > 0 && (total += 1.0)
     end
     return total
 end
@@ -520,7 +549,7 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
             child = parent
         end
         for v in 1:p
-            _variable_weight(prior, v) > 0 || continue
+            _has_weight(prior, v) || continue
             eligible = [k for k in eachindex(data.cutpoints[v]) if all(
                 step -> step[1] != v || (step[3] ? k < step[2] : k > step[2]), steps)]
             isempty(eligible) || push!(rules, (variable = v, cutpoints = eligible))
@@ -529,7 +558,7 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
     end
     rows = [i for i in 1:n if _passes_through(tree, data.bins, i, node)]
     for v in 1:p
-        _variable_weight(prior, v) > 0 || continue
+        _has_weight(prior, v) || continue
         legal = Int[]
         for k in eachindex(data.cutpoints[v])
             nleft = count(i -> _routes_left(data.bins[i, v], k), rows)
@@ -691,10 +720,11 @@ end
     "the residual vector must have one element per training row ($n), got length $received"))
 
 """
-    refresh_leaf_stats!(state::TreeState, r::AbstractVector) -> state
+    refresh_leaf_stats!(state::TreeState, r::AbstractVector, weights = nothing) -> state
 
 Recompute the cached [`LeafSufficientStats`](@ref) of every leaf of `state`
-from the residuals `r`, one per training row. Call it whenever the residual
+from the residuals `r`, one per training row, with the precision weights
+`weights` when given (one per row; an empty vector means none). Call it whenever the residual
 vector has changed, before proposing a move: the proposal functions read the
 statistics of existing leaves from the cache and compute only those of the
 leaves a move would create. Nothing is allocated.
@@ -722,13 +752,16 @@ julia> state.stats[2].n, state.stats[2].sum, state.stats[3].sum
 (2, -1.5, 1.5)
 ```
 """
-function refresh_leaf_stats!(state::TreeState{T}, r::AbstractVector{T}) where {T}
+function refresh_leaf_stats!(state::TreeState{T}, r::AbstractVector{T},
+    weights::Union{Nothing,AbstractVector{T}} = nothing) where {T}
     length(r) == length(state.indices) ||
         _throw_residual_length(length(state.indices), length(r))
+    (weights === nothing || isempty(weights) || length(weights) == length(r)) ||
+        _throw_residual_length(length(state.indices), length(weights))
     tree = state.tree
     for node in _node_ids(tree)
         (tree.used[node] && _is_leaf(tree, node)) || continue
-        state.stats[node] = _leaf_sufficient_stats(r, _node_rows(state, node))
+        state.stats[node] = _stats_of(r, weights, _node_rows(state, node))
     end
     return state
 end
@@ -737,7 +770,8 @@ end
 
 """
     validate_state(state::TreeState, data::BARTData, prior::TreePrior) -> true
-    validate_state(state::TreeState, data::BARTData, prior::TreePrior, r) -> true
+    validate_state(state::TreeState, data::BARTData, prior::TreePrior, r, weights = nothing)
+        -> true
 
 Check `state` against a slow full recomputation and return `true`, or raise
 an error that names the first disagreement. Every training row is routed
@@ -752,7 +786,8 @@ from the root by [`leaf_node`](@ref), and the following are compared:
   [`legal_rules_reference`](@ref) finds a rule, and `ngrowable` is the number
   of splittable leaves;
 - with a residual vector `r`: the cached statistics of every leaf are
-  bit-identical to [`leaf_sufficient_stats`](@ref) over the routed rows.
+  bit-identical to [`leaf_sufficient_stats`](@ref) over the routed rows,
+  with the precision `weights` when they are given.
 
 The cost is far above that of a move; use it in tests and for periodic
 checks.
@@ -777,7 +812,9 @@ ERROR: node 1 owns 3 rows but 4 are routed to it
 ```
 """
 function validate_state(state::TreeState{T}, data::BARTData{T}, prior::TreePrior,
-    r::Union{Nothing,AbstractVector} = nothing) where {T}
+    r::Union{Nothing,AbstractVector} = nothing,
+    weights::Union{Nothing,AbstractVector} = nothing) where {T}
+    unit = weights === nothing || isempty(weights)
     tree = state.tree
     validate_tree(tree)
     _check_tree_rules(tree, data.cutpoints)
@@ -810,7 +847,8 @@ function validate_state(state::TreeState{T}, data::BARTData{T}, prior::TreePrior
                 error("the rows of leaf $node are not the routed rows in increasing order")
             ngrowable += legal
             if r !== nothing
-                expected = leaf_sufficient_stats(r, rows)
+                expected = unit ? leaf_sufficient_stats(r, rows) :
+                           leaf_sufficient_stats(r, rows; weights = weights)
                 state.stats[node] === expected || error(
                     "the cached statistics of leaf $node are $(state.stats[node]), " *
                     "recomputed $expected")

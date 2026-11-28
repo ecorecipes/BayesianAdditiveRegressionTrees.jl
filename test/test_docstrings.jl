@@ -31,7 +31,19 @@
         :sigma_to_original, :sigma_to_transformed, :split_probability,
         Symbol("structure_step!"), :transform_response, :transition_fingerprint, :tree_depths,
         :tree_key, :tree_sizes, :validate_sampler, :validate_state, :validate_tree, :varcount,
-        :variance_to_original])
+        :variance_to_original,
+        # M5 interface strand.
+        :BARTRegressor, :MidpointGrid, :PredictorMap, :PredictorVariable, :QuantileGrid,
+        :UniformGrid, :convergence_diagnostics, :encode_predictors, :load_fit,
+        :partial_dependence, :predictor_groups, :save_fit, :variable_inclusion,
+        # M5 sampler core: change and swap, outcomes, split priors, the
+        # embeddable sampler.
+        :MoveProposal, Symbol("propose_change!"), Symbol("propose_swap!"),
+        :AbstractOutcome, :GaussianOutcome, :ProbitOutcome, :AbstractModelConfig,
+        :ProbitModelConfig, :probit_model_config, :AbstractSplitPrior, :UniformSplitPrior,
+        :FixedSplitPrior, :DirichletSplitPrior, Symbol("set_response!"),
+        Symbol("set_offset!"), Symbol("set_weights!"), :split_state, :predict_latent,
+        :class_probabilities, :split_probabilities, :posterior_inclusion_probabilities])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

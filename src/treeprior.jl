@@ -19,11 +19,16 @@
 # log pi_u(v, c) for a legal rule: variable `v` with probability
 # `w_v / sum of the weights of V_u`, then one of its `count` legal cutpoints
 # uniformly. Not `1 / (number of legal pairs)`.
-@inline _log_rule_prior(prior::TreePrior, variable::Integer, count::Integer,
-    weight_sum::Float64) = log(_variable_weight(prior, variable) / weight_sum) - log(count)
+@inline function _log_rule_prior(prior::TreePrior, variable::Integer, count::Integer,
+    weight_sum::Float64)
+    lw = prior.log_weights
+    lw === nothing && return log(1.0 / weight_sum) - log(count)
+    return (lw[variable] - weight_sum) - log(count)
+end
 # `weight_sum` is the denominator of the variable mass: the weight of the
 # variables eligible at the node, or of every variable that has a cutpoint
-# under `variable_mass = :uniform_all_variables` (`_prior_weight_sum`).
+# under `variable_mass = :uniform_all_variables` (`_prior_weight_sum`). With
+# unequal weights it is the logarithm of that sum (`_weight_total`).
 
 """
     node_split_probability(state::TreeState, prior::TreePrior, node) -> Float64
@@ -222,12 +227,13 @@ end
 # and `legal_count`: a variable of `V_u` in proportion to its weight, then one
 # of its legal cutpoints uniformly. With equal weights the variable is drawn
 # as an integer, which is exactly uniform; otherwise by inversion over the
-# weights in variable order, with the last eligible variable absorbing the
-# rounding of the cumulative sum.
+# normalized weights `exp(log w_v - weight_sum)` in variable order, with the
+# last eligible variable absorbing the rounding of the cumulative sum.
 function _draw_rule(rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int32},
     legal_count::Vector{Int32}, nvariables::Int, weight_sum::Float64)
     variable = 0
-    if prior.variable_weights === nothing
+    lw = prior.log_weights
+    if lw === nothing
         target = rand(rng, 1:nvariables)
         seen = 0
         for v in eachindex(legal_count)
@@ -237,11 +243,11 @@ function _draw_rule(rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int3
             seen == target && break
         end
     else
-        target = rand(rng) * weight_sum
+        target = rand(rng)
         cumulative = 0.0
         for v in eachindex(legal_count)
             legal_count[v] > 0 || continue
-            cumulative += _variable_weight(prior, v)
+            cumulative += exp(lw[v] - weight_sum)
             variable = v
             cumulative > target && break
         end

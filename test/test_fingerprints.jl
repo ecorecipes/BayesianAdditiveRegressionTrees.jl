@@ -67,9 +67,17 @@
         # Every struct field is serialized; `ntrees` is written under the
         # benchmark kit's name `m`.
         model_keys = Set(keys(parsed_model))
+        # Format 2 serializes every field but the two that format 3 adds
+        # (M5), which appear only when a split prior or weights are given.
         for f in fieldnames(GaussianModelConfig)
+            f in (:split_prior, :weights_sha256) && continue
             @test (f === :ntrees ? "m" : String(f)) in model_keys
         end
+        v3 = JSON.parse(BART._canonical_string(reference_model(; weights = :precision,
+            weights_sha256 = "a"^64)))
+        @test v3["format"] == "bart-gaussian-model/3"
+        @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
+        @test issubset(model_keys, Set(keys(v3)))
         transition_keys = Set(keys(parsed_transition))
         for f in fieldnames(TransitionConfig)
             @test String(f) in transition_keys
@@ -126,6 +134,11 @@
             (; min_leaf_n = 5),
             (; max_depth = 3),
             (; max_depth = 0),
+            # M5: the split prior and the digest of the weights.
+            (; split_prior = DirichletSplitPrior(; groups = [1, 2], rho = 2.0)),
+            (; split_prior = FixedSplitPrior([1.0, 2.0])),
+            (; weights_sha256 = "1"^64, weights = :precision),
+            (; weights_sha256 = "2"^64, weights = :precision),
         )
         digests = [model_fingerprint(reference_model(; kw...)) for kw in changes]
         @test all(!=(model_digest), digests)
@@ -140,7 +153,9 @@
         # `constraint_policy`), can only be changed together, so their effect
         # on the fingerprint is checked in test_grid_policy.jl. A new field
         # must join one of the groups.
-        varied = Set(Symbol(only(keys(kw))) for kw in changes)
+        # The first key of each change is the field it varies (the weights
+        # digest needs its option set alongside).
+        varied = Set(Symbol(first(keys(kw))) for kw in changes)
         options = Set(keys(BART._MODEL_OPTIONS))
         policy_fields = Set([:small_node_n, :small_node_split_factor])
         @test isempty(intersect(varied, options))
@@ -151,6 +166,8 @@
         # It takes the model configuration alone, so no seed, initial state,
         # proposal weight or run length can reach it.
         @test length(methods(model_fingerprint)) == 1
+        @test only(methods(model_fingerprint)).sig == Tuple{typeof(model_fingerprint),
+            AbstractModelConfig}
         @test !hasmethod(model_fingerprint, Tuple{TransitionConfig})
         @test !hasmethod(model_fingerprint, Tuple{GaussianModelConfig,TransitionConfig})
         model_keys = Set(keys(JSON.parse(BART._canonical_string(model))))
@@ -170,6 +187,8 @@
             (; initial_sigma2 = 0.125),
             (; grow_weight = 0.25),
             (; prune_weight = 0.25),
+            (; change_weight = 0.25),
+            (; swap_weight = 0.25),
             (; nburn = 0),
             (; nsave = 500),
             (; nthin = 2),
@@ -184,7 +203,6 @@
 
         varied = Set(Symbol(only(keys(kw))) for kw in changes)
         single_valued = Set(keys(BART._TRANSITION_OPTIONS))
-        must_be_zero = Set([:change_weight, :swap_weight])
-        @test union(varied, single_valued, must_be_zero) == Set(fieldnames(TransitionConfig))
+        @test union(varied, single_valued) == Set(fieldnames(TransitionConfig))
     end
 end

@@ -11,6 +11,20 @@ GaussianModelConfig
 TransitionConfig
 ```
 
+## Model configurations for other outcomes and split priors
+
+Exported by milestone M5's sampler work; their docstrings describe them.
+
+```@docs
+AbstractModelConfig
+ProbitModelConfig
+probit_model_config
+AbstractSplitPrior
+UniformSplitPrior
+FixedSplitPrior
+DirichletSplitPrior
+```
+
 ## Fingerprints
 
 ```@docs

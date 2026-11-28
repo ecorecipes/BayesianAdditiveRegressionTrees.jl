@@ -1,0 +1,109 @@
+---
+title: "Categorical predictors and missing data with dbarts"
+author: "Simon Frost"
+format:
+  html:
+    code-fold: false
+    toc: true
+  gfm:
+    toc: true
+  pdf:
+    toc: true
+---
+
+## Overview
+
+This is the R companion of the vignette "Categorical predictors and missing
+data". It fits the same CSV files with `bart` from the R package
+**dbarts**. dbarts accepts a data frame and, as its documentation of
+`makeModelMatrixFromDataFrame` describes, codes a factor with two levels as
+one indicator and a factor with more levels as one indicator per level. It
+does not accept missing predictors, so the two strategies of the Julia
+vignette (train-fitted median imputation, with or without a missingness
+indicator) are built here by hand from the training rows. The size is
+passed as its integer code, as the Julia package does for an ordered
+categorical.
+
+The engines' default models differ (dbarts places 100 equally spaced
+cutpoints per predictor, among other differences), so the numbers are not
+expected to match the Julia vignette's and no equivalence is claimed.
+
+## Setup
+
+```{r}
+#| warning: false
+library(dbarts)
+packageVersion("dbarts")
+```
+
+## Data
+
+```{r}
+train <- read.csv("../data.csv", na.strings = "")
+test <- read.csv("../data_test.csv", na.strings = "")
+head(train)
+aggregate(is.na(w) ~ colour, data = train, FUN = mean)
+```
+
+## Encoding, fitted on the training rows
+
+```{r}
+size_levels <- c("S", "M", "L")
+w_median <- median(train$w, na.rm = TRUE)
+encode <- function(d, indicator) {
+  out <- data.frame(x = d$x,
+                    colour = factor(d$colour, levels = sort(unique(train$colour))),
+                    size = match(d$size, size_levels),
+                    w = ifelse(is.na(d$w), w_median, d$w),
+                    z = d$z)
+  if (indicator) out$w_missing <- as.numeric(is.na(d$w))
+  out
+}
+x_indicator <- encode(train, TRUE)
+head(makeModelMatrixFromDataFrame(x_indicator))
+```
+
+## Fits and test error
+
+```{r}
+fit_one <- function(indicator) {
+  set.seed(1)
+  bart(encode(train, indicator), train$y, x.test = encode(test, indicator),
+       ndpost = 1000, nskip = 1000, verbose = FALSE, keeptrees = TRUE)
+}
+fits <- list(indicator = fit_one(TRUE), impute = fit_one(FALSE))
+missing_rows <- is.na(test$w)
+sapply(fits, function(fit) c(
+  all_rows = sqrt(mean((fit$yhat.test.mean - test$f)^2)),
+  w_observed = sqrt(mean((fit$yhat.test.mean[!missing_rows] - test$f[!missing_rows])^2)),
+  w_missing = sqrt(mean((fit$yhat.test.mean[missing_rows] - test$f[missing_rows])^2))))
+```
+
+## Effect of the colour
+
+Partial dependence on the colour, by brute force: all training rows set to
+each colour, predicted for each saved draw and averaged over rows.
+
+```{r}
+fit <- fits$indicator
+colours <- sort(unique(train$colour))
+pd <- sapply(colours, function(level) {
+  modified <- x_indicator
+  modified$colour <- factor(rep(level, nrow(modified)), levels = colours)
+  rowMeans(predict(fit, modified))
+})
+summary_pd <- rbind(mean = colMeans(pd), apply(pd, 2, quantile, c(0.025, 0.975)))
+round(summary_pd - summary_pd["mean", "green"], 2)
+```
+
+## Split counts
+
+```{r}
+round(colMeans(fit$varcount / rowSums(fit$varcount)), 3)
+```
+
+## Summary
+
+dbarts dummy codes the factor in the same convention, and the missing-value
+strategies are reproduced by hand. The Julia package records the same
+choices in its preprocessing map and in the model fingerprint.

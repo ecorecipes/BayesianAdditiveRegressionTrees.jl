@@ -4,6 +4,23 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Reference-engine kernels (M4 close-out).** The reference suite rebuilds the
+  actual structure kernels of BART `wbart` (grows from single-split trees
+  accepted with half the ratio) and of dbarts and BayesTree (change move without
+  its proposal ratio; exact swap) from the approved specification addenda, and
+  checks each engine against their exact stationary laws on the tiny problems
+  at near-fixed noise variance (manifest section `kernel_stationary`;
+  `run_equivalence.jl --suite kernels`). Oracle records write the acceptance
+  rates of unattempted moves as `null`.
+- **Benchmark kit (M6, apparatus only).** Dataset preparation with hashed
+  manifests and saved splits (`benchmark/data/prepare.jl`), a runner writing one
+  kit-schema record per run with per-phase wall and CPU time, allocations, peak
+  RSS and ESS per second (`benchmark/run.jl`), a BenchmarkTools kernel
+  micro-suite (`benchmark/benchmarks.jl`), and a StochTree 0.4.5 benchmark
+  adapter. No speed claim.
+- **Fix:** `==` on fits no longer reports a probit fit unequal to itself (its
+  `sigest` is `NaN`).
+
 - **Package scaffold (roadmap M0).** Repository layout, MIT licence, CI
   (`test`, `docs`, and a manually dispatched `test-reference` job), TagBot,
   Documenter site skeleton, contributor and agent conventions, and an empty
@@ -245,8 +262,132 @@ Every behaviour change adds an entry here. Released sections are not edited.
   supports `exclusiveMinimum` and `exclusiveMaximum`.
 - **Documentation.** A page "Comparison with Other Engines".
 
-The package fits one model, Gaussian regression on numeric predictors. One
+- **Table input and the preprocessing map (roadmap M5, interface strand).**
+  `bart(table, y)` and `BARTData(table, y)` accept any Tables.jl table. A
+  `PredictorMap`, fitted on the training rows only and kept in the fit
+  (`fit.data.preprocessing`), dummy codes unordered categoricals (one
+  indicator for two levels, one per level otherwise), codes ordered
+  categoricals as integers, and handles missing values by
+  `missing_values = :error` (default), `:impute` (training median or mean,
+  lower-median code, modal level) or `:indicator` (imputation plus
+  `name[missing]` columns). Unseen levels are an error unless
+  `unseen_levels = :other`. `encode_predictors` applies a map; every
+  prediction function accepts a table and applies the fit's map unchanged.
+  `predictor_groups` gives the input variable of each model column. A fit
+  from a table with categorical or missing-value encoding rejects an
+  unencoded matrix at prediction.
+- **Model fingerprint inputs.** A non-plain map is hashed in the new
+  canonical format `bart-features/2` into `features_sha256`; a table of
+  numeric columns with default options keeps the `bart-features/1` digest of
+  the equivalent matrix, so no pinned digest moved. `missing_predictors`
+  gains `:impute_train_fitted` and `:indicator_and_impute_train_fitted`,
+  `categorical_predictors` gains `:one_hot_train_fitted`, and both are
+  realized from the data by `gaussian_model_config`, which now refuses them
+  as keywords. `cutpoints` gains `:training_quantiles` and
+  `:training_uniform`.
+- **Cutpoint rules.** `MidpointGrid()`, `QuantileGrid(m)` and
+  `UniformGrid(m)` for the `cutpoints` keyword, the last two capped at `m`
+  cutpoints per predictor with a fall-back to the midpoint grid.
+- **Summaries.** `variable_inclusion` (split counts and proportions per draw,
+  inclusion probabilities, by input variable or by model column) and
+  `partial_dependence` (posterior partial dependence with credible bands,
+  and ICE curves), both computed on the training bins.
+- **Diagnostics.** `convergence_diagnostics` reports the rank-normalized
+  split R-hat and bulk and tail ESS of sigma, computed by the
+  MCMCDiagnosticTools extension, with plain warnings below the thresholds
+  of Vehtari et al. (2021). The display of a fit reports acceptance rates and
+  these checks. `acceptance_rates` reports change and swap moves when the
+  sampler counts them and stays inferrable.
+- **Serialization.** `save_fit` and `load_fit`: versioned format 1, binary
+  on the standard library (little-endian) or JSON with the JSON extension,
+  bit-exact floats, validation of fingerprints and digests on load, and a
+  clear error for an unknown version.
+- **Extensions.** StatsModels (`bart(@formula(y ~ x1 + x2), table)`),
+  CategoricalArrays (declared levels and order), MLJModelInterface
+  (`BARTRegressor`, deterministic, passing MLJTestInterface's tests), MCMCChains
+  (`Chains(fit)`), MCMCDiagnosticTools, RecipesBase (Plots recipes: sigma
+  trace, fitted against observed, inclusion, partial dependence), JSON.
+- **Dependencies.** `Tables` (MIT) is a new runtime dependency. Weak
+  dependencies: CategoricalArrays, JSON, MCMCChains, MCMCDiagnosticTools,
+  MLJModelInterface, RecipesBase, StatsModels (all MIT). MCMCDiagnosticTools,
+  MCMCChains and StatsModels load Rmath through StatsFuns, which is why they
+  are weak dependencies only. Test-only: DataFrames, MLJTestInterface.
+- **Documentation and vignettes.** New pages Predictors, Diagnostics and
+  Integrations; vignettes 02 (priors and calibration, BART companion), 03
+  (convergence and diagnostics, BART and coda companion), 06 (categorical
+  predictors and missing data, dbarts companion) and 07 (migrating from R and
+  Python, dbarts, BART and StochTree companion).
+- **Notices.** `THIRD_PARTY_NOTICES.md` reproduces the NumPy (BSD-3-Clause)
+  and Boost (BSL-1.0) licences that StochTree's `distributions.h` credits for
+  the variate algorithms translated in `src/compat/stochtree/transforms.jl`.
+
+The package fits Gaussian regression, on numeric matrices or on tables with
+categorical and missing values. One
 deterministic comparison with another implementation exists (the StochTree
 profile of the compatibility mode), and statistical comparisons with dbarts,
 BART `wbart` and BayesTree on matched models, of which the one with dbarts
 restricted to grow and prune moves passes; see `lab/wiki/parity/`.
+- **Change and swap moves (roadmap M5, sampler-core strand).** `MoveProposal`
+  with four composable weights (grow, prune, change, swap), renormalized
+  over the moves available in each tree; `propose_change!`,
+  `propose_swap!`, and `propose!` / `structure_step!` with all four types.
+  The acceptance ratios include the explicit forward and reverse proposal
+  probabilities and the full prior ratio of the affected subtree, so they are
+  exact under the default tree prior and the globally conditioned grid prior,
+  including grid rules that leave a leaf empty or below `min_leaf_n`
+  (rejected). `TransitionConfig` accepts positive `change_weight` and
+  `swap_weight` (no format change: both were already serialized).
+  `ProposalTrace` gains fields (`partner`, `variable_to`, `cutpoint_to`, the
+  change and swap counts, `log_subtree_prior_from`/`_to`); `move_counts`
+  gains `change_*` and `swap_*` entries; `bart` and `BARTSampler` take
+  `change_weight` and `swap_weight`. Defaults are unchanged and the default
+  sampler's draws are bit-identical to before.
+- **Outcome models.** `AbstractOutcome`, `GaussianOutcome`, `ProbitOutcome`:
+  probit BART by data augmentation with exact 0/1 labels, a fixed offset
+  (`Φ⁻¹(mean(y))` or supplied), latent-scale leaf prior
+  `N(0, (3/(k√m))²)` and no residual variance. A probit model's record is the
+  new `ProbitModelConfig` (format `bart-probit-model/1`), built by
+  `probit_model_config`; `AbstractModelConfig` is the supertype of both
+  configurations. `predict` returns probabilities for a probit fit;
+  `predict_latent` the latent mean, `class_probabilities` the probability
+  with a credible interval; `posterior_predictive` draws 0/1 outcomes.
+- **Observation weights.** `weights` with `weight_convention = :precision`
+  (variance `σ²/w`) or `:sd_multiplier` (standard deviation `σw`) for a
+  Gaussian model. `LeafSufficientStats` gains `wsum` and `logw`, and
+  `leaf_sufficient_stats` a `weights` keyword; unit weights reproduce the
+  unweighted path bit for bit.
+- **Split-variable priors.** `AbstractSplitPrior`, `UniformSplitPrior`,
+  `FixedSplitPrior` and the Dirichlet sparse `DirichletSplitPrior` (Linero
+  2018) with groups, an exact Metropolis-Hastings update of the split
+  probabilities that accounts for nodes where some variables have no legal
+  rule, and a slice update of the concentration. Refused (with
+  `NotImplementedError`) under the globally conditioned prior. Rule masses
+  with unequal weights are computed in logarithms. `split_probabilities` and
+  `posterior_inclusion_probabilities` summarize a fit.
+- **Model fingerprint format `bart-gaussian-model/3`.** A Gaussian model with
+  a split prior other than the uniform one or with weights is serialized in
+  the new format 3: the keys of format 2 followed by `split_prior`,
+  `split_weights`, `sparse_a`, `sparse_b`, `sparse_rho`,
+  `sparse_concentration`, `split_groups` and `weights_sha256`. Every other
+  model keeps format 2 and its digest (the pinned digests do not move).
+  `GaussianModelConfig` gains the fields `split_prior` and `weights_sha256`;
+  the options `likelihood = :probit_bernoulli` (as `ProbitModelConfig`),
+  `weights = :precision | :sd_multiplier` and `sparsity = :dirichlet` are
+  implemented.
+- **Embeddable sampler.** `set_response!`, `set_offset!` (per-row offsets),
+  `set_weights!` between sweeps; `fitted(sampler)`, `predict(sampler, X)`
+  and `split_state(sampler)`. `BARTSampler` gains a fourth type parameter
+  (the model configuration) and the fields `target`, `response`, `labels`,
+  `offsets`, `raw_weights`, `split` and `weight_convention`; its `proposal`
+  is a `MoveProposal`.
+- **`BARTFit`.** A third type parameter (the model configuration type) and
+  the fields `split_probabilities`, `concentration`, `weights` and
+  `weight_convention`; `sigma` is empty for a probit fit.
+- **Tests and reference suite.** `test/test_change_swap.jl`,
+  `test_probit.jl`, `test_weights.jl`, `test_split_priors.jl` and
+  `test_embedding.jl` with independent references
+  (`test/m5_move_reference.jl`, `m5_probit_reference.jl`,
+  `m5_ensemble_reference.jl`); a reference suite
+  `test/reference/test_m5_oracles.jl` (dbarts probit and weights against
+  exact posteriors, predeclared in `test/reference/m5-oracle-manifest.json`);
+  `test/investigations/m5_change_swap_mixing.jl`.

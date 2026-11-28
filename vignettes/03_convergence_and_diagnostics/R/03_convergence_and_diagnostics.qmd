@@ -1,0 +1,129 @@
+---
+title: "Convergence and diagnostics with BART"
+author: "Simon Frost"
+format:
+  html:
+    code-fold: false
+    toc: true
+  gfm:
+    toc: true
+  pdf:
+    toc: true
+---
+
+## Overview
+
+This is the R companion of the vignette "Convergence and diagnostics". It
+runs four chains of `wbart` from the R package **BART** on the same CSV
+file, computes R-hat and effective sample sizes of `sigma` with the R
+package **coda**, and summarizes split counts and a partial dependence
+curve. `wbart` has no argument for several chains, so each chain is a
+separate call with its own seed.
+
+The models differ from the Julia vignette's (see the overview of the
+companion "Priors and calibration with BART"; in particular `wbart` uses 100
+equally spaced cutpoints per predictor and was found by the Julia package's
+comparisons not to sample the target its specification describes). coda's
+`gelman.diag` computes the original potential scale reduction factor of
+Gelman and Rubin, not the rank-normalized split R-hat that the Julia
+package reports, so the two numbers are not the same statistic either.
+
+## Setup
+
+```{r}
+#| warning: false
+lib <- normalizePath("../../../test/reference/.env/r-lib", mustWork = FALSE)
+if (dir.exists(lib)) .libPaths(c(lib, .libPaths()))
+library(BART)
+library(coda)
+packageVersion("BART")
+packageVersion("coda")
+quiet_wbart <- function(...) {
+  fit <- NULL
+  invisible(capture.output(fit <- wbart(...)))
+  fit
+}
+```
+
+## Data
+
+```{r}
+df <- read.csv("../data.csv")
+x <- as.matrix(df[, paste0("x", 1:10)])
+y <- df$y
+dim(x)
+```
+
+## A short run
+
+```{r}
+set.seed(1)
+short <- quiet_wbart(x, y, nskip = 20, ndpost = 100)
+effectiveSize(mcmc(short$sigma))
+```
+
+## Four chains
+
+```{r}
+chains <- lapply(1:4, function(chain) {
+  set.seed(100 + chain)
+  quiet_wbart(x, y, x.test = x[1:5, ], nskip = 1000, ndpost = 1000)
+})
+sigma_chains <- mcmc.list(lapply(chains, function(fit) mcmc(fit$sigma)))
+gelman.diag(sigma_chains)
+effectiveSize(sigma_chains)
+```
+
+```{r}
+matplot(sapply(chains, function(fit) fit$sigma), type = "l", lty = 1,
+        xlab = "saved draw", ylab = "sigma")
+```
+
+The fitted function at the first probe row, by chain:
+
+```{r}
+probe_chains <- mcmc.list(lapply(chains, function(fit) mcmc(fit$yhat.test[, 1])))
+gelman.diag(probe_chains)
+effectiveSize(probe_chains)
+```
+
+## Which variables are used
+
+`varcount` holds, for each saved draw, the number of rules that split on
+each variable; `varprob` the proportions.
+
+```{r}
+counts <- do.call(rbind, lapply(chains, function(fit) fit$varcount))
+proportions <- counts / rowSums(counts)
+data.frame(variable = colnames(x), mean_count = round(colMeans(counts), 1),
+           mean_proportion = round(colMeans(proportions), 3))
+```
+
+## Partial dependence
+
+Partial dependence on $x_4$, by brute force: the training rows with $x_4$
+set to each grid value, predicted for every saved draw of the first chain
+and averaged over the rows.
+
+```{r}
+grid <- seq(0.05, 0.95, by = 0.05)
+fit <- chains[[1]]
+pd <- sapply(grid, function(value) {
+  modified <- x
+  modified[, 4] <- value
+  draws <- NULL
+  invisible(capture.output(draws <- predict(fit, modified)))
+  rowMeans(draws)
+})
+band <- apply(pd, 2, quantile, c(0.025, 0.975))
+plot(grid, colMeans(pd), type = "l", lwd = 2, ylim = range(band), xlab = "x4",
+     ylab = "partial dependence")
+lines(grid, band[1, ], lty = 2)
+lines(grid, band[2, ], lty = 2)
+```
+
+## Summary
+
+The same checks are run here with coda and by hand. They are not computed
+the same way as in the Julia package and the models differ, so only the
+procedure, not the numbers, is comparable.

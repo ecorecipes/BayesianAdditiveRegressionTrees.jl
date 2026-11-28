@@ -51,6 +51,12 @@ forms: the count `n`, sum `sum` and sum of squares `sumsq`, and the mean
 form is what [`leaf_log_marginal`](@ref) uses, because `sumsq - sum^2 / n`
 cancels catastrophically for residuals that are nearly constant.
 
+With known precision weights `ω` (observation `i` has noise variance
+`v / ω_i`) every sum is weighted: `sum = Σ ω r`, `sumsq = Σ ω r²`,
+`mean = sum / wsum` and `m2 = Σ ω (r - mean)²`, with `wsum = Σ ω` and
+`logw = Σ log ω`. Without weights `wsum = n` and `logw = 0`, and every
+formula reduces to the unweighted one exactly.
+
 Build it with [`leaf_sufficient_stats`](@ref), which accumulates both forms
 stably from the residuals. The constructor `LeafSufficientStats(n, sum,
 sumsq)` builds it from the sums alone and derives `mean = sum / n` and
@@ -64,8 +70,8 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> stats = LeafSufficientStats(4, 0.0, 2.5);
 
-julia> stats.n, stats.mean, stats.m2
-(4, 0.0, 2.5)
+julia> stats.n, stats.mean, stats.m2, stats.wsum
+(4, 0.0, 2.5, 4.0)
 
 julia> LeafSufficientStats(0, 1.0, 1.0)
 ERROR: ArgumentError: an empty leaf must have sum = 0 and sum of squares = 0, got 1.0 and 1.0
@@ -78,12 +84,18 @@ struct LeafSufficientStats{T<:AbstractFloat}
     sumsq::T
     mean::T
     m2::T
+    wsum::T
+    logw::T
 
     # Unchecked: for `leaf_sufficient_stats`, which constructs consistent
     # values.
     global function _leaf_stats_unchecked(
         n::Int, sum::T, sumsq::T, mean::T, m2::T) where {T<:AbstractFloat}
-        return new{T}(n, sum, sumsq, mean, m2)
+        return new{T}(n, sum, sumsq, mean, m2, T(n), zero(T))
+    end
+    global function _leaf_stats_unchecked(n::Int, sum::T, sumsq::T, mean::T, m2::T,
+        wsum::T, logw::T) where {T<:AbstractFloat}
+        return new{T}(n, sum, sumsq, mean, m2, wsum, logw)
     end
 end
 
@@ -119,13 +131,20 @@ LeafSufficientStats(n::Integer, sum::Real, sumsq::Real) =
 end
 
 """
-    leaf_sufficient_stats(r::AbstractVector{T}) -> LeafSufficientStats{T}
-    leaf_sufficient_stats(r::AbstractVector{T}, indices) -> LeafSufficientStats{T}
+    leaf_sufficient_stats(r::AbstractVector{T}; weights = nothing) -> LeafSufficientStats{T}
+    leaf_sufficient_stats(r::AbstractVector{T}, indices; weights = nothing)
+        -> LeafSufficientStats{T}
 
 Accumulate the sufficient statistics of the residuals of one leaf: all of `r`,
 or the elements `r[i]` for `i` in `indices` (a vector or range of integer
 indices into `r`, such as the observation indices of a tree node). The
-residuals are read in place; nothing is copied and nothing is allocated.
+residuals are read in place; without weights nothing is copied and nothing
+is allocated.
+
+`weights`, when given, are known precision weights, one per element of `r`
+and each positive: observation `i` has noise variance `v / weights[i]` (see
+[`LeafSufficientStats`](@ref)). Weights of exactly one give the unweighted
+statistics bit for bit.
 
 Sums are compensated (Neumaier), so the result does not degrade with the
 number of observations. The mean and the centered sum of squares come from a
@@ -148,14 +167,88 @@ julia> stats.n, stats.sum, stats.sumsq
 
 julia> leaf_sufficient_stats(Float64[]).n
 0
+
+julia> weighted = leaf_sufficient_stats(r, 1:3; weights = [2.0, 1.0, 1.0, 1.0]);
+
+julia> weighted.wsum, weighted.sum
+(4.0, 3.5)
+
+julia> leaf_sufficient_stats(r; weights = ones(4)) === leaf_sufficient_stats(r)
+true
 ```
 """
-leaf_sufficient_stats(r::AbstractVector{T}) where {T<:AbstractFloat} =
-    _leaf_sufficient_stats(r, eachindex(r))
+leaf_sufficient_stats(r::AbstractVector{T}; weights = nothing) where {T<:AbstractFloat} =
+    leaf_sufficient_stats(r, eachindex(r); weights = weights)
 
-leaf_sufficient_stats(r::AbstractVector{T},
-    indices::AbstractVector{<:Integer}) where {T<:AbstractFloat} =
-    _leaf_sufficient_stats(r, indices)
+function leaf_sufficient_stats(r::AbstractVector{T}, indices::AbstractVector{<:Integer};
+    weights = nothing) where {T<:AbstractFloat}
+    weights === nothing && return _leaf_sufficient_stats(r, indices)
+    w = _check_precision_weights(T, weights, length(r))
+    return _leaf_sufficient_stats(r, w, indices)
+end
+
+# Precision weights as a vector of `T`, checked: one per element of `r`,
+# each positive and finite.
+function _check_precision_weights(::Type{T}, weights, n::Int) where {T}
+    weights isa AbstractVector{<:Real} || throw(ArgumentError(
+        "weights must be a vector of positive numbers, got $(typeof(weights))"))
+    length(weights) == n || throw(ArgumentError(
+        "weights must have one element per observation ($n), got length $(length(weights))"))
+    w = Vector{T}(undef, n)
+    for (i, x) in enumerate(weights)
+        value = T(x)
+        (value > 0 && isfinite(value)) || throw(ArgumentError(
+            "weights must be positive and finite, got $(repr(x)) at $i"))
+        w[i] = value
+    end
+    return w
+end
+
+# The weighted form: the same passes with each term multiplied by its
+# weight. Every product is written so that a weight of exactly one leaves
+# the term unchanged (`(w * x) * x` is `x * x` when `w == 1`), and the
+# weight total and log-weight total of unit weights are `n` and `0` exactly,
+# so unit weights reproduce the unweighted statistics bit for bit.
+@inline function _leaf_sufficient_stats(r::AbstractVector{T}, w::AbstractVector{T},
+    indices) where {T<:AbstractFloat}
+    n = length(indices)
+    n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
+    s = zero(T)
+    s_err = zero(T)
+    q = zero(T)
+    q_err = zero(T)
+    W = zero(T)
+    W_err = zero(T)
+    L = zero(T)
+    L_err = zero(T)
+    for i in indices
+        x = r[i]
+        wi = w[i]
+        wx = wi * x
+        s, s_err = _compensated_add(s, s_err, wx)
+        q, q_err = _compensated_add(q, q_err, wx * x)
+        W, W_err = _compensated_add(W, W_err, wi)
+        L, L_err = _compensated_add(L, L_err, log(wi))
+    end
+    total = s + s_err
+    total_sq = q + q_err
+    wsum = W + W_err
+    mean = total / wsum
+    d1 = zero(T)
+    d1_err = zero(T)
+    d2 = zero(T)
+    d2_err = zero(T)
+    for i in indices
+        d = r[i] - mean
+        wd = w[i] * d
+        d1, d1_err = _compensated_add(d1, d1_err, wd)
+        d2, d2_err = _compensated_add(d2, d2_err, wd * d)
+    end
+    dev = d1 + d1_err
+    dev_sq = d2 + d2_err
+    m2 = max(dev_sq - dev * (dev / wsum), zero(T))
+    return _leaf_stats_unchecked(n, total, total_sq, mean + dev / wsum, m2, wsum, L + L_err)
+end
 
 @inline function _leaf_sufficient_stats(r::AbstractVector{T}, indices) where {T<:AbstractFloat}
     n = length(indices)
@@ -193,6 +286,13 @@ leaf_sufficient_stats(r::AbstractVector{T},
     m2 = max(dev_sq - dev * (dev / n), zero(T))
     return _leaf_stats_unchecked(n, total, total_sq, mean + dev / n, m2)
 end
+
+# The statistics of `rows` with optional precision weights. The samplers
+# hold the weights as a vector that is empty when there are none, so that
+# the type does not change with the option.
+@inline _stats_of(r::AbstractVector, ::Nothing, rows) = _leaf_sufficient_stats(r, rows)
+@inline _stats_of(r::AbstractVector{T}, w::AbstractVector{T}, rows) where {T} =
+    isempty(w) ? _leaf_sufficient_stats(r, rows) : _leaf_sufficient_stats(r, w, rows)
 
 # ─── Integrated likelihood ──────────────────────────────────────────────────
 
@@ -241,6 +341,12 @@ A centered sum of squares that is negative by more than rounding, which only
 statistics built from inconsistent sums can produce, raises the internal
 `NumericalStateError`; it is not clamped.
 
+With precision weights (statistics from `leaf_sufficient_stats` with
+`weights`, observation `i` having variance `v / ω_i`) the same formula holds
+with `n` replaced by `W = Σ ω` in the two places where it multiplies `τ²` or
+`r̄²`, the weighted mean and centered sum of squares, and the Jacobian
+`+ Σ log(ω) / 2`.
+
 [`leaf_log_marginal_reference`](@ref) is an independent slow form of the same
 quantity.
 
@@ -270,12 +376,15 @@ julia> leaf_log_marginal(leaf_sufficient_stats(Float64[]), 0.5, 0.0625)
         m2 = zero(T)
     end
     count = T(n)
-    ratio = count * tau2 / v
-    # v / (v + n tau2), the factor by which the leaf prior shrinks the
+    # The weight total: `n` without weights.
+    weight = stats.wsum
+    ratio = weight * tau2 / v
+    # v / (v + W tau2), the factor by which the leaf prior shrinks the
     # between-mean term.
     shrink = inv(one(T) + ratio)
-    bracket = m2 + count * stats.mean * stats.mean * shrink
-    return -(count * (T(_LOG_TWO_PI) + log(v)) + log1p(ratio) + bracket / v) / 2
+    bracket = m2 + weight * stats.mean * stats.mean * shrink
+    # `- logw` is the Jacobian of the precision weights, zero without them.
+    return -(count * (T(_LOG_TWO_PI) + log(v)) - stats.logw + log1p(ratio) + bracket / v) / 2
 end
 
 @inline leaf_log_marginal(stats::LeafSufficientStats{T}, v::Real, tau2::Real) where {T} =
@@ -373,7 +482,8 @@ V_\\mu = \\frac{v\\tau^2}{v + n\\tau^2}, \\qquad m_\\mu = \\frac{\\tau^2 S}{v + 
 
 The conditional is normal. For an empty leaf it is the prior, with mean zero
 and variance `tau2`. `tau2` is the variance of one leaf; no further factor of
-the number of trees enters.
+the number of trees enters. With precision weights `n` is replaced by the
+weight total `W = Σ ω` and `S` is the weighted sum `Σ ω r`.
 
 # Example
 
@@ -392,8 +502,8 @@ julia> leaf_conditional(leaf_sufficient_stats(Float64[]), 1.0, 0.25)
 @inline function leaf_conditional(
     stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
     _check_variances(v, tau2)
-    ratio = T(stats.n) * tau2 / v
-    shrink = inv(one(T) + ratio)   # v / (v + n tau2)
+    ratio = stats.wsum * tau2 / v  # n tau2 / v without weights
+    shrink = inv(one(T) + ratio)   # v / (v + W tau2)
     # tau2 S / (v + n tau2) = mean * (n tau2 / v) * shrink, which stays
     # accurate when the ratio is tiny (a weak leaf prior).
     return (mean = stats.mean * ratio * shrink, variance = tau2 * shrink)

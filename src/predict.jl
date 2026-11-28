@@ -38,8 +38,9 @@ function _predict_draws_chunk!(dest::AbstractArray{<:Any,3}, fit::BARTFit{T},
     nsave = fit.transition.nsave
     for (chain, forest) in enumerate(forests)
         for draw in 1:nsave, i in axes(bins, 1)
+            # Original units, or the probability for probit (outcome_predict.jl).
             dest[draw, chain, first_row+i-1] =
-                mean_to_original(transform, _retained_fit(forest, draw, bins, i))
+                _draw_value(fit, _retained_fit(forest, draw, bins, i))
         end
     end
     return dest
@@ -55,9 +56,9 @@ function _predict_mean_chunk!(dest::AbstractVector, fit::BARTFit{T},
     for i in axes(bins, 1)
         total = 0.0
         for forest in forests, draw in 1:nsave
-            total += Float64(_retained_fit(forest, draw, bins, i))
+            total += _mean_term(fit, _retained_fit(forest, draw, bins, i))
         end
-        dest[first_row+i-1] = mean_to_original(transform, total / ndraws)
+        dest[first_row+i-1] = _mean_value(fit, total / ndraws)
     end
     return dest
 end
@@ -94,7 +95,10 @@ julia> predict!(draws, fit, Xnew) == predict(fit, Xnew; draws = true)
 true
 ```
 """
-function predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
+predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024) =
+    _predict!(dest, fit, _model_matrix(fit.data, Xnew); chunk_size = chunk_size)
+
+function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
     nrows = _check_new_matrix(fit, Xnew)
     chunk = _check_chunk_size(chunk_size)
     forests = _forests(fit)
@@ -135,8 +139,11 @@ draws of `f`, of size `(nsave, nchains, nrows)`. These are draws of the mean
 function; for draws of new outcomes, which add noise, see
 [`posterior_predictive`](@ref).
 
-`Xnew` is binned on the cutpoint grids frozen at training and routed by the
-training rule: `x <= c` goes left, including a value equal to a cutpoint,
+`Xnew` is a matrix with the model columns, or a Tables.jl table, which is
+encoded by the fit's [`PredictorMap`](@ref) exactly as the training table was
+(a fit from a table with categorical or missing-value encoding accepts only
+a table). It is binned on the cutpoint grids frozen at training and routed
+by the training rule: `x <= c` goes left, including a value equal to a cutpoint,
 and values outside the training range follow the same rule with no clamping.
 The fit must have retained trees (`retain = :trees`); otherwise an
 `ArgumentError` says what it retained.
@@ -174,11 +181,12 @@ ERROR: ArgumentError: prediction at new points needs retained trees, but this fi
 ```
 """
 function predict(fit::BARTFit{T}, Xnew; draws::Bool = false, chunk_size = 1024) where {T}
+    Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
     dest = draws ? Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows) :
            Vector{T}(undef, nrows)
-    return predict!(dest, fit, Xnew; chunk_size = chunk_size)
+    return _predict!(dest, fit, Xnew; chunk_size = chunk_size)
 end
 
 predict(fit::BARTFit) = copy(fit.fitted_mean)
@@ -206,12 +214,19 @@ julia> posterior_predictive!(dest, fit, X[1:2, :]; rng = Xoshiro(1)) ==
 true
 ```
 """
-function posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
+posterior_predictive!(dest::AbstractArray, fit::BARTFit, Xnew;
+    rng::AbstractRNG = default_rng(), chunk_size = 1024) =
+    _posterior_predictive!(dest, fit, _model_matrix(fit.data, Xnew); rng = rng,
+        chunk_size = chunk_size)
+
+function _posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
     rng::AbstractRNG = default_rng(), chunk_size = 1024) where {T}
     ndims(dest) == 3 || throw(ArgumentError(
         "dest must be a three-dimensional array of size (nsave, nchains, nrows), got an " *
         "array with $(ndims(dest)) dimensions"))
-    predict!(dest, fit, Xnew; chunk_size = chunk_size)
+    _predict!(dest, fit, Xnew; chunk_size = chunk_size)
+    # Probit: Bernoulli outcomes from the predicted probabilities.
+    fit.model isa ProbitModelConfig && return _bernoulli_draws!(dest, rng)
     sigma = fit.sigma
     # The variates are taken in the storage order of `dest` (draw fastest,
     # then chain, then row), so the result does not depend on `chunk_size`.
@@ -256,10 +271,11 @@ true
 """
 function posterior_predictive(fit::BARTFit{T}, Xnew; rng::AbstractRNG = default_rng(),
     chunk_size = 1024) where {T}
+    Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
     dest = Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows)
-    return posterior_predictive!(dest, fit, Xnew; rng = rng, chunk_size = chunk_size)
+    return _posterior_predictive!(dest, fit, Xnew; rng = rng, chunk_size = chunk_size)
 end
 
 """
@@ -284,7 +300,11 @@ julia> size(sigma(fit)), all(>(0), sigma(fit))
 ((20, 2), true)
 ```
 """
-sigma(fit::BARTFit) = copy(fit.sigma)
+function sigma(fit::BARTFit)
+    fit.model isa ProbitModelConfig && throw(ArgumentError(
+        "a probit model has no noise standard deviation: its latent variance is one"))
+    return copy(fit.sigma)
+end
 
 # ─── Intervals ──────────────────────────────────────────────────────────────
 
@@ -307,6 +327,7 @@ function _sorted_quantile(sorted::AbstractVector{T}, p::Float64) where {T}
 end
 
 function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng) where {T}
+    Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     probability = _check_level(level)
     chunk = _check_chunk_size(chunk_size)
@@ -405,5 +426,8 @@ true
 """
 function predictive_interval(fit::BARTFit, Xnew; level = 0.95,
     rng::AbstractRNG = default_rng(), chunk_size = 1024)
+    fit.model isa ProbitModelConfig && throw(ArgumentError(
+        "a predictive interval of a 0/1 outcome is not informative; use " *
+        "class_probabilities or credible_interval of the probability"))
     return _interval(fit, Xnew, level, chunk_size, rng)
 end

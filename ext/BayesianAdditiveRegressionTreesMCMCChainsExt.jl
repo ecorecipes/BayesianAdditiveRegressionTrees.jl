@@ -1,0 +1,52 @@
+# Conversion of a fit's scalar functionals to an MCMCChains `Chains`.
+module BayesianAdditiveRegressionTreesMCMCChainsExt
+
+using BayesianAdditiveRegressionTrees: BayesianAdditiveRegressionTrees, BARTFit
+using MCMCChains: MCMCChains, Chains
+
+const BART = BayesianAdditiveRegressionTrees
+
+"""
+    Chains(fit::BARTFit; probes = true)
+
+The scalar functionals of a fit as an MCMCChains `Chains`, with the chains
+of the fit kept as separate chains and the iteration numbers of the saved
+sweeps (`nburn + nthin`, `nburn + 2 nthin`, ...). Parameters: `sigma` (for a
+model that has one) and,
+when the fit retained probes and `probes = true`, the regression function
+at each probe row, `f_probe[i]`. Internals: `mean_tree_size` (leaves per
+tree), `mean_tree_depth` and `total_leaves`.
+"""
+function MCMCChains.Chains(fit::BARTFit; probes::Bool = true)
+    nprobes = (probes && fit.probe_draws !== nothing) ? size(fit.probe_draws, 3) : 0
+    # A model without a noise standard deviation (probit) has no `sigma`.
+    has_sigma = !isempty(fit.sigma)
+    nsave, nchains = fit.transition.nsave, fit.transition.nchains
+    parameters = vcat(has_sigma ? ["sigma"] : String[], ["f_probe[$i]" for i in 1:nprobes])
+    internals = ["mean_tree_size", "mean_tree_depth", "total_leaves"]
+    names = vcat(parameters, internals)
+    values = Array{Float64,3}(undef, nsave, length(names), nchains)
+    sizes = BART.tree_sizes(fit)
+    depths = BART.tree_depths(fit)
+    first_probe = has_sigma ? 1 : 0
+    for chain in 1:nchains, draw in 1:nsave
+        has_sigma && (values[draw, 1, chain] = fit.sigma[draw, chain])
+        for i in 1:nprobes
+            values[draw, first_probe+i, chain] = fit.probe_draws[draw, chain, i]
+        end
+        last_parameter = first_probe + nprobes
+        values[draw, last_parameter+1, chain] = sizes[draw, chain]
+        values[draw, last_parameter+2, chain] = depths[draw, chain]
+        values[draw, last_parameter+3, chain] = fit.nleaves[draw, chain]
+    end
+    transition = fit.transition
+    iterations = range(transition.nburn + transition.nthin; step = transition.nthin,
+        length = nsave)
+    return Chains(values, Symbol.(names),
+        (parameters = Symbol.(parameters), internals = Symbol.(internals));
+        iterations = collect(iterations),
+        info = (model_fingerprint = fit.model_fingerprint,
+            transition_fingerprint = fit.transition_fingerprint))
+end
+
+end # module

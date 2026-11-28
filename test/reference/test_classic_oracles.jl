@@ -289,3 +289,9 @@ end
         REFERENCE_MODE.progress && println(stderr, "  oracle records written to ", outdir)
     end
 end
+
+# The engines against the kernels their approved addenda specify (manifest
+# section kernel_stationary, short plan); see test_engine_kernels.jl.
+include(joinpath(@__DIR__, "engine_kernels.jl"))
+include(joinpath(@__DIR__, "kernel_equivalence.jl"))
+include(joinpath(@__DIR__, "test_engine_kernels.jl"))

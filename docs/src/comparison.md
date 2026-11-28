@@ -155,14 +155,36 @@ a slightly different ensemble: 2.515 leaves per tree under the default prior
 against 2.482 under the dbarts target (standard error 0.0007), and about 0.5
 to 0.9 more splits on each predictor out of 25 to 38.
 
+### Why the three engines differ
+
+A later review of the engines (28 November 2026) found the reasons, stated
+as mathematics. `wbart` accepts every grow from a tree with a single split
+with half the probability its stated target needs; this answers "the cause
+is not established" above. dbarts and BayesTree accept a change of a split's
+variable without the proposal ratio that move needs; their swap moves are
+correct. With their default moves, therefore, these engines do not sample a
+posterior of any stated prior, except dbarts and BayesTree on a single
+predictor.
+
+To test this, the engines' actual structure kernels were rebuilt in the test
+suite, on the two enumerable problems with one tree and the noise variance
+held nearly fixed (`sigdf = 1e7`), and their exact stationary distributions
+computed. Each engine agrees with the stationary distribution of its own
+kernel within the predeclared margins (largest difference 0.23 of its bound
+in 8 runs), and still differs from the stated target where predicted (for
+instance 0.312 against 0.212 expected splits on one predictor for dbarts'
+default moves). This explains the mismatches; it does not make these
+engines references for a stated model. dbarts restricted to grow and prune
+moves remains the one engine matched to a stated target.
+
 ### Summary
 
 | Engine | Kernel | Exact problems | Friedman, 200 rows | Standing |
 | :---- | :---- | :---- | :---- | :---- |
 | dbarts 0.9-34 | grow and prune only | pass, both | pass (after three inconclusive shorter runs) | matched target |
-| dbarts 0.9-34 | default mixture | pass one, fail one | not run | target not verified |
-| BayesTree 0.3-1.5 | fixed mixture | pass one, fail one | inconclusive, no failure | target not verified |
-| BART 2.9.10 `wbart` | grow and prune | fail, both | fail | target not matched |
+| dbarts 0.9-34 | default mixture | pass one, fail one | not run | no stated target; matches its own kernel |
+| BayesTree 0.3-1.5 | fixed mixture | pass one, fail one | inconclusive, no failure | no stated target; matches its own kernel |
+| BART 2.9.10 `wbart` | grow and prune | fail, both | fail | not the stated target; matches its own kernel |
 
 The full tables, with every difference, standard error, margin and
 diagnostic, are in the project's parity reports
@@ -180,6 +202,7 @@ julia +1.13 --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
 julia +1.13 -t 8 --project=test/reference/runner test/reference/run_equivalence.jl
 ```
 
-runs the full ones. The package has no convergence diagnostics of its own
-yet; the screen computes them with MCMCDiagnosticTools.jl in the test
-environment.
+runs the full ones. The screen computes its convergence diagnostics with
+MCMCDiagnosticTools.jl in the test environment; the package reports the same
+statistics for `sigma` through its MCMCDiagnosticTools extension
+([Diagnostics](diagnostics.md)).

@@ -168,7 +168,7 @@ end
             @test allunique(reduce(vcat, labels))
         end
         # Every change made to the manifest after a run is recorded in it.
-        @test length(manifest["amendments"]) == 4
+        @test length(manifest["amendments"]) == 5
         @test all(a -> all(haskey(a, key) for key in ("when", "what", "why")),
             manifest["amendments"])
 

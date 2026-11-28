@@ -35,7 +35,7 @@ GROW_PRUNE <- c(birth_death = 1 - 1e-12, swap = 5e-13, change = 5e-13, birth = 0
 
 info <- function() {
   list(id = "dbarts", version = utils::packageDescription("dbarts")$Version,
-       adapter_revision = "m4-2", license = "GPL (>= 2)",
+       adapter_revision = "m6-1", license = "GPL (>= 2)",
        source_urls = c("https://cran.r-project.org/src/contrib/Archive/dbarts/dbarts_0.9-34.tar.gz"),
        capabilities = c("likelihood:gaussian_identity",
                         "target_profile:dbarts_grid_conditioned",
@@ -46,7 +46,8 @@ info <- function() {
                         "tree_size:derived_from_variable_counts",
                         "chains:sequential,set.seed per chain",
                         "thinning:native(n.thin)",
-                        "timing:engine_call_wall"))
+                        "timing:engine_call_wall",
+                        "timing:burnin_sampling_split(opt-in setting benchmark_phases = split)"))
 }
 
 validate <- function(w) {
@@ -161,7 +162,21 @@ run_chain <- function(w, seed, plan) {
                  "the sampler does not report the settings that were requested", "initialization")
   }
 
-  run <- sampler$run(w$burn %/% w$thin, w$nsave)
+  # With the opt-in setting benchmark_phases = split (written by the benchmark
+  # runner, benchmark/run.jl) burn-in and retained sampling are two calls on
+  # the same sampler object, which continues one chain, so that each can be
+  # timed; otherwise one call, as in the M4 equivalence runs.
+  phases <- NULL
+  if (identical(w$settings[["benchmark_phases"]], "split")) {
+    c0 <- clock()
+    if (w$burn > 0L) sampler$run(w$burn %/% w$thin, 0L)
+    c1 <- clock()
+    run <- sampler$run(0L, w$nsave)
+    c2 <- clock()
+    phases <- list(burnin = c1 - c0, sampling_hot = c2 - c1)
+  } else {
+    run <- sampler$run(w$burn %/% w$thin, w$nsave)
+  }
 
   trees <- sampler$getTrees()
   splits <- trees[trees$var > 0, , drop = FALSE]
@@ -181,7 +196,8 @@ run_chain <- function(w, seed, plan) {
   list(sigma = as.numeric(run$sigma),
        probe = t(matrix(run$test, nrow = nrow(w$probes), ncol = w$nsave)),
        varcount = t(matrix(run$varcount, nrow = w$p, ncol = w$nsave)),
-       loglik = gaussian_loglik(w$y, fits, as.numeric(run$sigma)))
+       loglik = gaussian_loglik(w$y, fits, as.numeric(run$sigma)),
+       phases = phases)
 }
 
 suppressPackageStartupMessages(library(dbarts))

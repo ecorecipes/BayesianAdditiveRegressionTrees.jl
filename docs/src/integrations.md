@@ -1,0 +1,167 @@
+# Integrations
+
+The core package depends on Tables.jl and a few small packages. Everything
+else is a package extension: it is loaded automatically when you load the
+package it integrates with, and costs nothing otherwise.
+
+| Load | Provides |
+| :---- | :---- |
+| (core) Tables.jl | Any table as predictors: `bart(table, y)`, `predict(fit, table)` ([Predictors](predictors.md)) |
+| StatsModels | `bart(@formula(y ~ x1 + x2), table)` |
+| CategoricalArrays | `CategoricalArray` columns as unordered or ordered categoricals, with their declared levels |
+| MLJModelInterface (or MLJ) | [`BARTRegressor`](@ref), an MLJ model |
+| MCMCChains | `Chains(fit)` |
+| MCMCDiagnosticTools | R-hat and effective sample sizes in [`convergence_diagnostics`](@ref) and the display of a fit |
+| RecipesBase (loaded by Plots) | Plot recipes for a fit |
+| JSON | `save_fit(path, fit; format = :json)` and reading JSON records |
+
+The examples on this page are not run when the manual is built, because the
+documentation environment does not load these packages; each extension is
+tested in the package's test suite.
+
+## Formulas
+
+```julia
+using BayesianAdditiveRegressionTrees, StatsModels, DataFrames
+
+fit = bart(@formula(y ~ x1 + x2 + group), df; ntrees = 100, seed = 1)
+predict(fit, newdf)
+```
+
+The formula names the response and the predictor columns, nothing more.
+Trees find interactions and nonlinear effects themselves, so interaction
+terms and function terms (`x1 & x2`, `log(x1)`) are rejected; an intercept
+term is ignored. Categorical and missing values are handled by the options
+of [`PredictorMap`](@ref) (`ordered`, `missing_values`, `unseen_levels`,
+...), passed as keywords, not by StatsModels contrasts. The fit keeps the
+map, so `predict(fit, newdf)` needs only the predictor columns.
+`StatsAPI.fit(BARTFit, formula, df)` is the same call.
+
+## CategoricalArrays
+
+A `CategoricalArray` column is an unordered categorical, or an ordered one
+if the array is ordered. Its declared levels, in their declared order, are
+the levels of the variable, including levels that do not occur in the
+training rows; each gets an indicator column (or a code) that is constant in
+training and therefore never split on. At prediction a `CategoricalArray`
+column and a column of plain values are both matched by level.
+
+## MLJ
+
+```julia
+using MLJ, BayesianAdditiveRegressionTrees
+
+model = BARTRegressor(ntrees = 100, nburn = 500, nsave = 500, seed = 1)
+mach = machine(model, X, y)
+fit!(mach)
+predict(mach, Xnew)                  # posterior mean
+fitted_params(mach).fit              # the BARTFit, for intervals and draws
+```
+
+[`BARTRegressor`](@ref) is deterministic: `predict` returns the posterior
+mean of the regression function. Credible and predictive intervals come
+from the [`BARTFit`](@ref) in the fitted parameters. The model accepts
+`Continuous`, `Count`, `Multiclass` and `OrderedFactor` columns and, with
+`missing_values` set, missing values. It passes the interface tests of
+MLJTestInterface in the package's test suite.
+
+Because an extension cannot add names to the package, the model type lives
+in the extension and `BARTRegressor` is a function that constructs it; its
+MLJ load path is `BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)`.
+A classifier will be added with the probit outcome.
+
+## MCMCChains
+
+```julia
+using MCMCChains
+
+chains = Chains(fit)                 # draws × parameters × chains
+summarystats(chains)
+```
+
+The chains of the fit stay separate chains and the iterations are the
+sweep numbers of the saved draws. The parameters are `sigma` and, when the
+fit retained probes, the regression function at each probe row
+(`f_probe[i]`); the internals are `mean_tree_size`, `mean_tree_depth` and
+`total_leaves`. The model and transition fingerprints are in `chains.info`.
+`Chains(fit; probes = false)` leaves the probes out.
+
+## Plots
+
+```julia
+using Plots
+
+plot(fit)                                            # sigma trace per chain
+plot(fit; kind = :fitted)                            # posterior mean against observed
+plot(fit; kind = :inclusion)                         # mean split proportion per variable
+plot(fit; kind = :partial_dependence, variable = :x1, ice = true)
+```
+
+The recipes are written with RecipesBase, which Plots loads. A partial
+dependence plot takes the keywords of [`partial_dependence`](@ref) (`ngrid`,
+`level`, `ice`, `rows`), with the grid passed as `pd_grid` because `grid` is
+a Plots attribute; a numeric variable is drawn as a curve with
+a credible ribbon, a categorical one as points with error bars. The
+inclusion plot takes `by = :column` to show model columns.
+
+## Saving and loading fits
+
+[`save_fit`](@ref) writes a fit and [`load_fit`](@ref) reads it back. The
+record holds everything prediction and the summaries need (retained trees,
+cutpoint grids, the binned training predictors, the response transform, the
+preprocessing map), the model and transition configurations with their
+fingerprints, and every draw and statistic of the fit. The loaded fit is
+equal to the original (`==`), and its predictions are bit-identical.
+
+```@example serialization
+using BayesianAdditiveRegressionTrees
+
+X = reshape(collect(0.0:0.05:1.95), 40, 1)
+fit = bart(X, sin.(3 .* vec(X)); ntrees = 10, nburn = 50, nsave = 50, seed = 1)
+path = tempname() * ".bart"
+save_fit(path, fit)
+loaded = load_fit(path)
+loaded == fit, predict(loaded, X) == predict(fit, X)
+```
+
+There are two encodings of one format:
+
+- **Binary** (the default), written with the standard library alone. Every
+  number is stored little-endian with its type, so a file written on one
+  platform reads identically on any other.
+- **JSON** (`format = :json`, with `using JSON`), a portable text document.
+  Floating-point numbers are stored as decimal strings that parse back to
+  the same bits (and as their bits in hexadecimal for a NaN that carries a
+  payload); 64-bit unsigned integers are stored as decimal strings.
+
+A record is a document with `"format"`, `"version"` (currently 1),
+`"package_version"` (informational) and `"fit"`. The fit is a tree of
+tagged nodes: every package struct is written field by field with its type
+name and parameters, arrays with their element type and dimensions. The
+layout is documented at the top of `src/serialization.jl`. Loading rebuilds
+every object through its validating constructor and checks the recorded
+fingerprints and digests, so a damaged or edited record is rejected. A
+record with another format version is rejected with a message naming the
+version; a change to any type a fit contains bumps the version.
+
+A record contains the binned training predictors and the training response,
+so it discloses the training data up to the cutpoint grids.
+
+## AbstractMCMC
+
+The package does not implement the AbstractMCMC interface yet. The design is
+noted in the milestone M5 page of the project wiki
+(`lab/wiki/milestones/m5-classic-completeness.md`): a BART model would be an
+`AbstractMCMC.AbstractModel` wrapping the training data and the model
+configuration, the sampler a `TransitionConfig`, the state a
+[`BARTSampler`](@ref), and a transition the scalar functionals of one sweep.
+It waits on the embeddable sampler being completed in milestone M5, so that
+the interface is written once against its final form.
+
+## API
+
+```@docs
+save_fit
+load_fit
+BARTRegressor
+```

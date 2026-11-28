@@ -6,12 +6,15 @@ An MIT-licensed Julia package for Bayesian additive regression trees (BART),
 under construction. It fits Gaussian BART regression models and predicts
 from them.
 
-## Status: milestone M3, one model
+## Status: milestone M5 in progress
 
-The package is at M3 ("Native Gaussian sampler") of its
-[roadmap](lab/wiki/plan/roadmap.md). It fits **one model**: regression with
-Gaussian noise on numeric predictors, by Markov chain Monte Carlo with grow
-and prune moves. It is not registered and has had no release. Its sampler
+M0 to M3 of the [roadmap](lab/wiki/plan/roadmap.md) are done, M4 (parity and
+oracles) is recorded on a development machine, and M5 ("Classic
+completeness") is in progress. The package fits Gaussian regression by
+Markov chain Monte Carlo. Its predictors can be a matrix or a table with
+categorical and missing values, and a fit can be summarized, diagnosed,
+saved and used through StatsModels, MLJ, MCMCChains and Plots. It is not
+registered and has had no release. Its sampler
 has been compared with three classic R implementations on matched models
 (milestone M4, in progress): it agrees with dbarts restricted to grow and
 prune moves, and the other two were found not to sample the targets their
@@ -34,8 +37,29 @@ package as work in progress.
   prediction at new points and says so.
 - `BARTSampler` and `sample!`: one chain as a mutable object that can be
   advanced, inspected and continued.
-- Simple diagnostics: `acceptance_rates`, `move_counts`, `tree_sizes`,
-  `tree_depths`, `varcount`.
+- Tables and formulas: `bart(table, y)` and, with StatsModels,
+  `bart(@formula(y ~ x1 + x2), table)`. A train-fitted preprocessing map
+  (`PredictorMap`) dummy codes unordered categoricals, codes ordered ones as
+  integers, and handles missing values by explicit options (error, imputation,
+  or imputation with indicator columns). It is kept in the fit, applied
+  unchanged to new tables at prediction, and recorded in the model
+  fingerprint.
+- Cutpoint grids: every training midpoint (default), or at most `m` per
+  predictor by quantiles (`QuantileGrid(m)`) or evenly spaced
+  (`UniformGrid(m)`), or supplied grids.
+- Diagnostics: `acceptance_rates`, `move_counts`, `tree_sizes`,
+  `tree_depths`, `varcount`; `convergence_diagnostics` and the display of a
+  fit report R-hat and effective sample sizes of the noise standard
+  deviation, with plain warnings, when MCMCDiagnosticTools is loaded.
+- Summaries: `variable_inclusion` (split counts and proportions, with a
+  factor's dummy columns counted as one variable) and `partial_dependence`
+  (with credible bands and ICE curves).
+- `save_fit` and `load_fit`: a versioned, platform-independent format, binary
+  on the standard library or JSON text with the JSON extension, with
+  bit-identical predictions after a round trip.
+- Extensions: StatsModels formulas, CategoricalArrays columns, an MLJ model
+  (`BARTRegressor`), `MCMCChains.Chains(fit)`, MCMCDiagnosticTools, Plots
+  recipes, JSON.
 - StatsAPI verbs: `predict`, `predict!`, `fitted`, `residuals`, `response`,
   `nobs`, and `StatsAPI.fit(BARTFit, X, y)`.
 - `Float64` by default, `Float32` on request.
@@ -82,9 +106,9 @@ sigma(fit)                                     # 1000 × 2 draws of the noise SD
 
 The [Getting Started](docs/src/getting_started.md) page of the documentation
 walks through this, [The BART Model](docs/src/model.md) states the model and
-the sampler precisely, and the first
-[vignette](vignettes/01_introduction/01_introduction.md) analyses a simulated
-data set with a known truth.
+the sampler precisely, [Predictors](docs/src/predictors.md) covers tables,
+categorical and missing values, and the [vignettes](vignettes/README.md)
+analyse simulated data sets with a known truth.
 
 ## Aim
 
@@ -109,9 +133,11 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 - **One model.** Gaussian regression with constant leaves. Classification
   and every other outcome model, heteroskedastic noise, survival and causal
   models are not implemented.
-- **Numeric predictors only.** Categorical predictors, missing values and
-  observation weights raise an error. Input is a matrix; tables and formulas
-  are not supported yet.
+- **Predictors.** Categorical predictors are dummy coded or integer coded
+  and missing values imputed (optionally with indicators) by a map fitted on
+  the training rows. Missing values are not routed inside splits (BARTm) and
+  categorical subset rules are not implemented; both are planned for later
+  milestones.
 - **The model is the package's own.** Cutpoints are every midpoint between
   adjacent training values, the rule prior gives mass only to rules that
   leave training rows on both sides, and a node that cannot split is a leaf
@@ -125,24 +151,28 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
   fallback when no residual degree of freedom is left or the residual is
   zero, and an error for a constant response. The value used and how it was
   obtained are recorded in the fit. This rule is the package's own.
-- **Moves.** Grow and prune only. Change and swap moves, which other engines
-  use to improve mixing, are not implemented.
-- **No convergence diagnostics.** R-hat and effective sample size are not
-  computed. Run several chains and look at traces; the first vignette shows
-  a case where chains of the default length do not agree closely.
+- **Moves.** Grow and prune by default. Change and swap moves are available
+  (`change_weight`, `swap_weight`) and are exact for the package's tree
+  priors; on the one workload measured they did not improve the effective
+  sample size per sweep and took about twice as long per sweep.
+- **Convergence.** R-hat and effective sample sizes are computed for the
+  noise standard deviation (with MCMCDiagnosticTools loaded); passing them is
+  necessary, not sufficient. On the Friedman data of vignette 03,
+  chains of the default length, and of ten times that length, fail the
+  thresholds on the noise standard deviation.
 - **Default prior and the noise level.** On data with a strong signal and
   little noise, the default prior with many trees can fit part of the noise,
   and the posterior of the noise standard deviation then sits below the true
   value. The first vignette shows this on simulated data, and the dbarts
   companion beside it shows the same pattern.
-- **No serialization.** A fit cannot be saved to disk in a versioned format.
 - **No performance work and no speed claim.** Nothing has been benchmarked.
   The sampler is written to allocate nothing per sweep, and that is tested;
   how fast it is has not been measured.
 - **Reproducibility** from a seed holds on one machine and Julia version.
   Across platforms the draws can differ.
 
-Everything after M3 on the [roadmap](lab/wiki/plan/roadmap.md) is not
+The parts of M5 and everything after it on the
+[roadmap](lab/wiki/plan/roadmap.md) that this list does not name are not
 implemented.
 
 ## Repository layout
@@ -163,4 +193,4 @@ follow, including the clean-room protocol.
 ## Licence
 
 MIT; see [LICENSE](LICENSE). Notices for ported third-party code are kept in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); there is none yet.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
