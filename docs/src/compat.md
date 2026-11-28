@@ -24,11 +24,12 @@ Parity shows that a port is faithful; it does not show that the engine is
 right.
 
 One profile exists: `Compat.StochTree(v"0.4.5")`, the Gaussian BART of
-[StochTree](https://github.com/StochasticTree/stochtree) 0.4.5 by pure MCMC
-with constant leaves and numeric predictors. It does not cover
-grow-from-root sweeps, variance forests, random effects, leaf regression,
-categorical predictors or more than one chain. It is not wired into
-[`bart`](@ref); it is run with `Compat.sample`.
+[StochTree](https://github.com/StochasticTree/stochtree) 0.4.5 with constant
+leaves and numeric predictors, by MCMC and, since milestone M7, by
+grow-from-root sweeps followed by MCMC from the last of them (`num_gfr` of
+`Compat.sample`). It does not cover variance forests, random effects, leaf
+regression, categorical predictors, predictor subsampling or more than one
+chain. It is not wired into [`bart`](@ref); it is run with `Compat.sample`.
 
 ## What was checked
 
@@ -48,6 +49,18 @@ engine. On the machine that generated the stored fixtures (macOS, arm64):
   of the engine's defaults (200 trees). With Julia's own `log` the decisions
   are identical and the floats drift by a few tens of units in the last
   place.
+
+The grow-from-root sampler has its own fixture set, from a second
+instrumented build: the candidate cutpoints of every node examined, single
+grow-from-root tree updates (every node decision and the next state
+identical, bit for bit, with the engine's function values replayed and with
+both computed ones), and whole runs of grow-from-root then MCMC sweeps, from
+the engine's variates and from its seed, identical in every float with the
+system's C library on three cases including the engine's default schedule
+of five grow-from-root sweeps. The register lists five behaviours of the
+engine found on the way, among them that `bart()` drops the
+`cutpoint_grid_size` and `num_features_subsample` it is given, and that a
+thinned bin which meets a tie never closes.
 
 Those fixtures are development evidence. The record is the set a CI
 workflow generates on the project's pinned reference platform, a Linux
@@ -119,6 +132,7 @@ BayesianAdditiveRegressionTrees.Compat.ReplayMath
 BayesianAdditiveRegressionTrees.Compat.ReplayMismatch
 BayesianAdditiveRegressionTrees.Compat.strict_log
 BayesianAdditiveRegressionTrees.Compat.strict_pow
+BayesianAdditiveRegressionTrees.Compat.strict_exp
 BayesianAdditiveRegressionTrees.Compat.strict_sum
 BayesianAdditiveRegressionTrees.Compat.strict_sum_squares
 ```
@@ -138,5 +152,5 @@ BayesianAdditiveRegressionTrees.Compat.divergences
 
 ```@autodocs
 Modules = [BayesianAdditiveRegressionTrees.Compat]
-Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/moves.jl", "stochtree/sampler.jl"]
+Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl"]
 ```

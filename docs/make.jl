@@ -54,6 +54,7 @@ makedocs(;
         "API Reference: trees and moves" => "api_trees.md",
         "Compatibility Mode" => "compat.md",
         "Comparison with Other Engines" => "comparison.md",
+        "Grow-from-Root Warm Starts" => "gfr.md",
     ],
 )
 

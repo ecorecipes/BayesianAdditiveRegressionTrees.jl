@@ -64,6 +64,8 @@ Exports:
 - Summaries and saved fits (M5): [`variable_inclusion`](@ref),
   [`partial_dependence`](@ref), [`save_fit`](@ref), [`load_fit`](@ref), and
   the MLJ model [`BARTRegressor`](@ref) (with MLJModelInterface loaded).
+- Grow-from-root warm start (M7): [`grow_from_root!`](@ref), an approximate
+  sampler to start the exact chain of a [`BARTSampler`](@ref) from.
 """
 module BayesianAdditiveRegressionTrees
 
@@ -119,6 +121,8 @@ export ProbitModelConfig, probit_model_config
 export AbstractSplitPrior, UniformSplitPrior, FixedSplitPrior, DirichletSplitPrior
 export set_response!, set_offset!, set_weights!, split_state
 export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
+# M7: grow-from-root sweeps (src/gfr.jl).
+export grow_from_root!
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -144,6 +148,7 @@ include("summaries.jl")
 include("serialization.jl")
 include("integrations.jl")
 include("statsapi.jl")
+include("gfr.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

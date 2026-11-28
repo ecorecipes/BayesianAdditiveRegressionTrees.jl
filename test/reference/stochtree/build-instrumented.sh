@@ -37,7 +37,11 @@ REFERENCE_DIR="$(cd "$REFERENCE_DIR" && pwd -P)"
 version=0.4.5
 archive_sha256=9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864
 archive="$REFERENCE_DIR/downloads/stochtree_${version}.tar.gz"
-out="$REFERENCE_DIR/stochtree-instrumented"
+# STOCHTREE_INSTRUMENTED_OUT and STOCHTREE_EXTRA_PATCH (milestone M7) build a
+# second instrumented engine with a further patch applied after the first,
+# without touching the default build.
+out="${STOCHTREE_INSTRUMENTED_OUT:-$REFERENCE_DIR/stochtree-instrumented}"
+extra_patch="${STOCHTREE_EXTRA_PATCH:-}"
 lib="$out/r-lib"
 
 sha256_of() {
@@ -74,6 +78,9 @@ fi
 mkdir -p "$out/src" "$lib"
 tar -xzf "$archive" -C "$out/src"
 patch -d "$out/src/stochtree" -p1 --no-backup-if-mismatch < "$here/instrumentation.patch"
+if [[ -n "$extra_patch" ]]; then
+    patch -d "$out/src/stochtree" -p1 --no-backup-if-mismatch < "$extra_patch"
+fi
 
 # The compiler flags: the reference environment's Makevars if it exists,
 # otherwise one written here. Either way contraction is off.
@@ -115,6 +122,7 @@ engine=stochtree
 version=$version
 archive_sha256=$archive_sha256
 patch_sha256=$(sha256_of "$here/instrumentation.patch")
+extra_patch_sha256=$([[ -n "$extra_patch" ]] && sha256_of "$extra_patch" || echo none)
 compile_lines=$compile_lines
 compile_lines_without_fp_contract_off=$missing
 compile_lines_with_march_fma_or_fast_math=$suspect

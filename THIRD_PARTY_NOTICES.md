@@ -11,7 +11,7 @@ in tests.
 
 | Upstream project | Version or commit | Licence | Files in this repository | Provenance record |
 | :---- | :---- | :---- | :---- | :---- |
-| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
+| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 
@@ -22,9 +22,13 @@ in tests.
 - Licence: MIT
 - Files in this repository: `src/compat/stochtree/profile.jl`,
   `src/compat/stochtree/transforms.jl`, `src/compat/stochtree/kernels.jl`,
-  `src/compat/stochtree/moves.jl`, `src/compat/stochtree/sampler.jl`. The
+  `src/compat/stochtree/moves.jl`, `src/compat/stochtree/sampler.jl`, and,
+  since milestone M7, `src/compat/stochtree/gfr.jl` and
+  `src/compat/stochtree/gfr_sweep.jl` (the grow-from-root sampler; the
+  presorted index structure in `gfr.jl` is written independently). The
   other files under `src/compat/` contain no ported code.
-- Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
+- Provenance records: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`,
+  `lab/wiki/provenance/stochtree-gfr-port.md`
 
 Only StochTree's own code was translated. Nothing was taken from the headers
 its dependency notice (`CPP_DEPS_LICENSE.md`) attributes to Apache-2.0
@@ -33,9 +37,11 @@ projects, nor from its vendored dependencies. The upstream file
 comments for algorithms it implements; their notices are reproduced below
 as a precaution (decision D16 in `lab/wiki/plan/open-decisions.md`).
 
-`test/reference/stochtree/instrumentation.patch` is a patch to StochTree's
-source used to build a reference copy of the engine for tests. Its context
-lines are StochTree's, under the same notice; it is not part of the package.
+`test/reference/stochtree/instrumentation.patch` and
+`test/reference/stochtree/instrumentation-gfr.patch` are patches to
+StochTree's source used to build reference copies of the engine for tests.
+Their context lines are StochTree's, under the same notice; they are not
+part of the package.
 
 ```text
 MIT License

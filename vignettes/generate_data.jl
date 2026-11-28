@@ -144,10 +144,30 @@ function gen_migrating()
         vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
 end
 
+# ── 08_grow_from_root: data.csv, data_test.csv ─────────────────────────────
+#   Friedman's function on ten U(0, 1) predictors (the first five matter)
+#   with N(0, 1) noise; 1000 training rows (predictors, y and the true f) and
+#   500 test rows (predictors and the true f).
+function gen_gfr()
+    rng = Xoshiro(20261208)
+    n, ntest, p = 1000, 500, 10
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    ftest = friedman.(Xtest[:, 1], Xtest[:, 2], Xtest[:, 3], Xtest[:, 4], Xtest[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "08_grow_from_root", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+    write_csv(joinpath(VIGNETTES, "08_grow_from_root", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
+end
+
 for (generator, directory) in ((gen_friedman, "01_introduction"),
     (gen_priors, "02_priors_and_calibration"),
     (gen_convergence, "03_convergence_and_diagnostics"),
-    (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"))
+    (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"),
+    (gen_gfr, "08_grow_from_root"))
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end

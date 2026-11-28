@@ -4,6 +4,25 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Grow-from-root warm start (M7).** New exported `grow_from_root!(sampler,
+  nsweeps)`: grow-from-root (XBART) sweeps of a `BARTSampler` under the
+  package's own tree prior, with histogram sufficient statistics, as an
+  approximate warm start before the exact sweeps of `sample!`. `bart` does
+  not take it yet. No existing draw, fingerprint or format changes; the
+  pinned draws are unchanged.
+- **StochTree profile: grow-from-root (M7).** `Compat.sample` takes
+  `num_gfr` and `gfr = StochTreeGFRConfig(...)`: StochTree 0.4.5's
+  grow-from-root sweeps, then MCMC from the last of them, as `bart()` runs
+  them; bit-identical to the engine on a development machine (fixture set
+  `test/fixtures/stochtree-0.4.5-gfr/`). `StochTreeChain` gained the fields
+  `num_gfr` and `gfr_traces`, and its per-sweep records cover the
+  grow-from-root sweeps first. `Compat.strict_exp` and `ReplayMath` records of
+  kind 2 (`exp`). Five entries added to the divergence register.
+  `test/reference/stochtree/run-engine.R` reads optional `num_gfr` and
+  `cutpoint_grid_size` keys; `build-instrumented.sh` can build a second
+  engine with a further patch (`STOCHTREE_INSTRUMENTED_OUT`,
+  `STOCHTREE_EXTRA_PATCH`). Defaults of both are unchanged.
+
 - **Performance (M6).** Faster sweeps and prediction with the same draws:
   for a given seed every draw, fit and prediction is bit-identical to
   before on the recording platform (`test/test_pinned_draws.jl` pins

@@ -1,0 +1,147 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-gfr",
+  "synthetic": false,
+  "description": "Golden fixtures from StochTree 0.4.5 (R package, instrumented build with the grow-from-root patch): the grow-from-root sampler of the Gaussian constant-leaf model and the MCMC chain started from it. Mode: compact.",
+  "generated_at": "2026-11-28T23:11:19Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (instrumented build)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/make-gfr-fixtures.jl",
+    "sha256": "8e51eeb4183dcccb7fe62a824786dc48b800569ae77116e34e49c54730c6aee9"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest)."
+  },
+  "variate_source": {
+    "kind": "tape",
+    "detail": "Every uniform, standard normal and gamma variate the engine's sampler consumed, logged where the engine produced it; the seed trajectories carry the seed only."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "kernel/cutpoint-strides.json",
+      "role": "kernel",
+      "bytes": 269056,
+      "sha256": "89e716aa56c504e93c36bb174d598dc778680a1ee0efabdae9694e53096662d0"
+    },
+    {
+      "path": "blobs/gfr-small-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "5835b96fa4a59f831a61cf84ee6c5093f0d8139b8ab33da0968e7ad46cc54495"
+    },
+    {
+      "path": "step/gfr-small-gfr-tree-updates.json",
+      "role": "step",
+      "bytes": 106457,
+      "sha256": "71c9e19812e62a95a5f1877a25c5ccdb688b8098ca4b3c70fd57eff09165381e"
+    },
+    {
+      "path": "blobs/gfr-thinned-X.f64le",
+      "role": "blob",
+      "bytes": 3840,
+      "sha256": "18deb8b74ce67dba71a7590ab34e0c0f6511aba90ef292390432099d19ef6d77"
+    },
+    {
+      "path": "step/gfr-thinned-gfr-tree-updates.json",
+      "role": "step",
+      "bytes": 312825,
+      "sha256": "525ac4a924b3123dc00e04d718fdb43c92b43b330adede2030fa3981f7bdee56"
+    },
+    {
+      "path": "blobs/gfr-small-tape-value.f64le",
+      "role": "blob",
+      "bytes": 6920,
+      "sha256": "394c4722fb57ded2ac7023436dd17b5d67ffd69f122f995d07fec8f41ba7599e"
+    },
+    {
+      "path": "blobs/gfr-small-y.f64le",
+      "role": "blob",
+      "bytes": 320,
+      "sha256": "4af33de947520b03eb5ebc7ccf28cf40d1578a017bde365ec1dc4e4c6476c6ff"
+    },
+    {
+      "path": "trajectory/gfr-small-tape.json",
+      "role": "trajectory",
+      "bytes": 40198,
+      "sha256": "86d7cd7e5d84999cd7b3b01c9c18ab67dd9e4dc431c5423cb95bcd3fd44af849"
+    },
+    {
+      "path": "trajectory/gfr-small-seed.json",
+      "role": "trajectory",
+      "bytes": 18553,
+      "sha256": "152ac33dac38629a5d6c4640ba3ad9d35ff23d9eb30e86acc499c74e31c0079d"
+    },
+    {
+      "path": "blobs/gfr-thinned-y.f64le",
+      "role": "blob",
+      "bytes": 1920,
+      "sha256": "f520bff4f283c66572c36a778d79ac59f3253bf968aa72b40e64478c3d8b1098"
+    },
+    {
+      "path": "trajectory/gfr-thinned-seed.json",
+      "role": "trajectory",
+      "bytes": 12594,
+      "sha256": "29a849296e34053ba440858ee600bf47794f5799074f0441549fe80713791204"
+    },
+    {
+      "path": "blobs/gfr-moderate-X.f64le",
+      "role": "blob",
+      "bytes": 10000,
+      "sha256": "4dab209314304f110310829f1f5e2e8309eef272a8f1411bd2b129b7ad5a2202"
+    },
+    {
+      "path": "blobs/gfr-moderate-y.f64le",
+      "role": "blob",
+      "bytes": 2000,
+      "sha256": "22d302d5ab9f96d7b9f6ed41d934fe23ae7d6cf102610980af59d945bd7066b3"
+    },
+    {
+      "path": "trajectory/gfr-moderate-seed.json",
+      "role": "trajectory",
+      "bytes": 22547,
+      "sha256": "e3325752e6bf02a992c18a0d57626d37ef373804245232a32633362ded8ebe5b"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "instrumentation_patch": "test/reference/stochtree/instrumentation.patch",
+      "instrumentation_patch_sha256": "ea28bb0d6824ca570bff83925added5147a9ce909968c3820aba5d3eb95d7b13",
+      "instrumentation_extra_patch": "test/reference/stochtree/instrumentation-gfr.patch",
+      "instrumentation_extra_patch_sha256": "fef93d5cfdcc7420faa4aa1389d6c9768e680abe8135934c450d55535aeb274e",
+      "compile_lines": 17,
+      "compile_lines_without_fp_contract_off": 0,
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "reference_manifest_lenient": true,
+      "mode": "compact",
+      "cases": ["gfr-small", "gfr-thinned", "gfr-moderate"],
+      "unpatched_engine_compared": 3,
+      "unpatched_engine_output_identical": true
+    }
+  }
+}

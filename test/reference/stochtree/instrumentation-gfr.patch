@@ -1,0 +1,169 @@
+Grow-from-root instrumentation for the BayesianAdditiveRegressionTrees.jl
+reference build of StochTree 0.4.5 (milestone M7). Applied after
+instrumentation.patch by build-instrumented.sh when STOCHTREE_EXTRA_PATCH
+names this file. Like the first patch it adds logging only: the engine's
+log, pow and exp calls in SampleSplitRule go through wrappers that call the
+same std functions and return their results unchanged, and the records are
+written after the engine has computed its values.
+
+diff -ruN a b
+--- a/src/include/stochtree/parity_log.h
++++ b/src/include/stochtree/parity_log.h
+@@ -53,7 +53,10 @@
+   kInitBegin = 35,     // init_val, num_trees
+   kInitEnd = 36,       // leaf_init_val
+   kPrediction = 37,    // n values: the tracker's running forest prediction
+-  kTreePrediction = 38 // tree, n values: the tracker's prediction of one tree
++  kTreePrediction = 38, // tree, n values: the tracker's prediction of one tree
++  kGfrSweepBegin = 40,  // as kSweepBegin, then cutpoint_grid_size, num_features_subsample
++  kGfrNode = 41,        // see SampleSplitRule in tree_sampler.h
++  kGfrStrides = 42      // node, feature, k, begin_1 .. begin_k, length_1 .. length_k, value_1 .. value_k
+ };
+ 
+ struct Logger {
+@@ -151,6 +154,16 @@
+   if (On()) {
+     double v[4] = {1.0, x, y, value};
+     Emit(kMathInner, v, 4);
++  }
++  return value;
++}
++
++/*! std::exp, logged (kind 2). Added for the grow-from-root sampler. */
++inline double exp_(double x) {
++  double value = std::exp(x);
++  if (On()) {
++    double v[4] = {2.0, x, 0.0, value};
++    Emit(kMath, v, 4);
+   }
+   return value;
+ }
+diff -ruN a b
+--- a/src/include/stochtree/tree_sampler.h
++++ b/src/include/stochtree/tree_sampler.h
+@@ -507,6 +507,12 @@
+   }
+ }
+ 
++/*! Parity instrumentation (not part of StochTree): declarations of the dump functions defined below. */
++static inline void ParityDumpTree(Tree* tree, ForestTracker& tracker, int tree_num, bool with_predictions);
++static inline void ParityDumpResidual(ForestTracker& tracker, ColumnVector& residual);
++template <typename LeafModel>
++static inline void ParityDumpTreeUpdate(int tag, Tree* tree, ForestTracker& tracker, LeafModel& leaf_model, ColumnVector& residual, int tree_num, double global_variance);
++
+ template <typename LeafModel, typename LeafSuffStat, typename... LeafSuffStatConstructorArgs>
+ static inline void SampleSplitRule(Tree* tree, ForestTracker& tracker, LeafModel& leaf_model, ForestDataset& dataset, ColumnVector& residual, 
+                                    TreePrior& tree_prior, std::mt19937& gen, int tree_num, double global_variance, int cutpoint_grid_size, 
+@@ -564,6 +570,14 @@
+       if ((std::abs(variable_weights.at(j)) > kEpsilon) && (feature_subset[j])) {
+         // Enumerate cutpoint strides
+         cutpoint_grid_container.CalculateStrides(covariates, outcome, tracker.GetSortedNodeSampleTracker(), node_id, node_begin, node_end, j, feature_types);
++        if (ParityLog::On()) {
++          int parity_k = cutpoint_grid_container.NumCutpoints(j);
++          std::vector<double> parity_strides = {static_cast<double>(node_id), static_cast<double>(j), static_cast<double>(parity_k)};
++          for (int parity_i = 0; parity_i < parity_k; parity_i++) parity_strides.push_back(cutpoint_grid_container.BinStartIndex(parity_i, j));
++          for (int parity_i = 0; parity_i < parity_k; parity_i++) parity_strides.push_back(cutpoint_grid_container.BinLength(parity_i, j));
++          for (int parity_i = 0; parity_i < parity_k; parity_i++) parity_strides.push_back(cutpoint_grid_container.CutpointValue(parity_i, j));
++          ParityLog::Emit(ParityLog::kGfrStrides, parity_strides);
++        }
+         
+         // Left and right node sufficient statistics
+         LeafSuffStat left_suff_stat = LeafSuffStat(leaf_suff_stat_args...);
+@@ -616,9 +630,9 @@
+     double beta = tree_prior.GetBeta();
+     int node_depth = tree->GetDepth(node_id);
+     if (valid_cutpoint_count == 0) {
+-      bart_prior_no_split_adj = std::log(((std::pow(1+node_depth, beta))/alpha) - 1.0);
++      bart_prior_no_split_adj = ParityLog::log_(((ParityLog::pow_(1+node_depth, beta))/alpha) - 1.0);
+     } else {
+-      bart_prior_no_split_adj = std::log(((std::pow(1+node_depth, beta))/alpha) - 1.0) + std::log(valid_cutpoint_count);
++      bart_prior_no_split_adj = ParityLog::log_(((ParityLog::pow_(1+node_depth, beta))/alpha) - 1.0) + ParityLog::log_(valid_cutpoint_count);
+     }
+     feature_log_cutpoint_evaluations[covariates.cols()][0] += bart_prior_no_split_adj;
+ 
+@@ -636,7 +650,7 @@
+       if (feature_log_cutpoint_evaluations[j].size() > 0) {
+         feature_cutpoint_evaluations[j].resize(feature_log_cutpoint_evaluations[j].size());
+         for (int i = 0; i < feature_log_cutpoint_evaluations[j].size(); i++) {
+-          feature_cutpoint_evaluations[j][i] = std::exp(feature_log_cutpoint_evaluations[j][i] - largest_ml);
++          feature_cutpoint_evaluations[j][i] = ParityLog::exp_(feature_log_cutpoint_evaluations[j][i] - largest_ml);
+         }
+       }
+     }
+@@ -657,8 +671,13 @@
+     // Then, sample a cutpoint according to feature_cutpoint_evaluations[feature_chosen]
+     int cutpoint_chosen = sample_discrete_stateless(gen, feature_cutpoint_evaluations[feature_chosen], feature_total_cutpoint_evaluations[feature_chosen]);
+     
++    // Parity instrumentation (not part of StochTree): node, depth, outcome (0 depth limit,
++    // 1 no split, 2 split), valid cutpoints, no-split log ML, prior adjustment, largest log
++    // weight, feature, cutpoint, split value, left count, node begin, node end.
++    double parity_node[13] = {static_cast<double>(node_id), static_cast<double>(node_depth), 1.0, static_cast<double>(valid_cutpoint_count), no_split_log_ml, bart_prior_no_split_adj, largest_ml, static_cast<double>(feature_chosen), static_cast<double>(cutpoint_chosen), std::nan(""), -1.0, static_cast<double>(node_begin), static_cast<double>(node_end)};
+     if (feature_chosen == p){
+       // "No split" sampled, don't split or add any nodes to split queue
++      ParityLog::Emit(ParityLog::kGfrNode, parity_node, 13);
+       return;
+     } else {
+       // Split sampled
+@@ -710,6 +729,11 @@
+         left_n += 1;
+       }
+ 
++      parity_node[2] = 2.0;
++      parity_node[9] = split_value_numeric;
++      parity_node[10] = static_cast<double>(left_n);
++      ParityLog::Emit(ParityLog::kGfrNode, parity_node, 13);
++
+       // Add the begin and end indices for the new left and right nodes to node_index_map
+       node_index_map.insert({left_node, std::make_pair(node_begin, node_begin + left_n)});
+       node_index_map.insert({right_node, std::make_pair(node_begin + left_n, node_end)});
+@@ -718,6 +742,9 @@
+       split_queue.push_front(right_node);
+       split_queue.push_front(left_node);      
+     }
++  } else if (ParityLog::On()) {
++    double parity_node[13] = {static_cast<double>(node_id), static_cast<double>(leaf_depth), 0.0, std::nan(""), std::nan(""), std::nan(""), std::nan(""), -1.0, -1.0, std::nan(""), -1.0, static_cast<double>(node_begin), static_cast<double>(node_end)};
++    ParityLog::Emit(ParityLog::kGfrNode, parity_node, 13);
+   }
+ }
+ 
+@@ -824,12 +851,24 @@
+                                     bool keep_forest, bool pre_initialized, bool backfitting, int num_features_subsample, int num_threads, LeafSuffStatConstructorArgs&... leaf_suff_stat_args) {
+   // Run the GFR algorithm for each tree
+   int num_trees = forests.NumTrees();
++  ParityLog::Refresh();
++  if (ParityLog::On()) {
++    std::vector<double> parity_sweep = {tree_prior.GetAlpha(), tree_prior.GetBeta(), static_cast<double>(tree_prior.GetMinSamplesLeaf()), static_cast<double>(tree_prior.GetMaxDepth()), global_variance, std::nan(""), static_cast<double>(active_forest.NumTrees()), static_cast<double>(variable_weights.size())};
++    if constexpr (std::is_same_v<LeafModel, GaussianConstantLeafModel>) {
++      parity_sweep[5] = leaf_model.ParityScale();
++    }
++    for (auto& parity_w : variable_weights) parity_sweep.push_back(parity_w);
++    parity_sweep.push_back(static_cast<double>(cutpoint_grid_size));
++    parity_sweep.push_back(static_cast<double>(num_features_subsample));
++    ParityLog::Emit(ParityLog::kGfrSweepBegin, parity_sweep);
++  }
+   for (const int& i : sweep_update_indices) {
+     // Adjust any model state needed to run a tree sampler
+     // For models that involve Bayesian backfitting, this amounts to adding tree i's 
+     // predictions back to the residual (thus, training a model on the "partial residual")
+     // For more general "blocked MCMC" models, this might require changes to a ForestTracker or Dataset object
+     Tree* tree = active_forest.GetTree(i);
++    ParityDumpTreeUpdate<LeafModel>(ParityLog::kTreeBegin, tree, tracker, leaf_model, residual, i, global_variance);
+     AdjustStateBeforeTreeSampling<LeafModel>(tracker, leaf_model, dataset, residual, tree_prior, backfitting, tree, i);
+     
+     // Reset the tree and sample trackers
+@@ -853,6 +892,15 @@
+     // predictions back out of the residual (thus, using an updated "partial residual" in the following interation).
+     // For more general "blocked MCMC" models, this might require changes to a ForestTracker or Dataset object
+     AdjustStateAfterTreeSampling<LeafModel>(tracker, leaf_model, dataset, residual, tree_prior, backfitting, tree, i);
++    ParityDumpTreeUpdate<LeafModel>(ParityLog::kTreeEnd, tree, tracker, leaf_model, residual, i, global_variance);
++  }
++  if (ParityLog::On()) {
++    ParityLog::Emit(ParityLog::kSweepEnd, nullptr, 0);
++    ParityDumpResidual(tracker, residual);
++    for (int parity_j = 0; parity_j < active_forest.NumTrees(); parity_j++) {
++      ParityDumpTree(active_forest.GetTree(parity_j), tracker, parity_j, false);
++    }
++    ParityLog::Flush();
+   }
+ 
+   if (keep_forest) {

@@ -190,13 +190,19 @@ end
 The result of [`sample`](@ref) for the StochTree profile.
 
 - `calibration`, `state`: the calibration and the final state.
+- `num_gfr`: the number of grow-from-root sweeps that came first (zero for
+  a run of pure MCMC). Every per-sweep record below covers those sweeps
+  first, as `bart(..., general_params = list(keep_gfr = TRUE))` returns
+  them, and then the MCMC sweeps.
 - `sigma2`, `sigma2_leaf`: per sweep, the error variance in the units of the
   response (the standardized value times the squared outcome scale) and the
   leaf scale on the standardized scale, as `bart()` returns them. A quantity
   that is not sampled keeps its starting value.
 - `y_hat`: fitted values per sweep in the units of the response, one column
   per sweep.
-- `traces`: one [`StochTreeSweepTrace`](@ref) per sweep.
+- `traces`: one [`StochTreeSweepTrace`](@ref) per MCMC sweep.
+- `gfr_traces`: one [`StochTreeGFRSweepTrace`](@ref) per grow-from-root
+  sweep.
 """
 struct StochTreeChain
     calibration::StochTreeCalibration
@@ -205,16 +211,23 @@ struct StochTreeChain
     sigma2_leaf::Vector{Float64}
     y_hat::Matrix{Float64}
     traces::Vector{StochTreeSweepTrace}
+    num_gfr::Int
+    gfr_traces::Vector{StochTreeGFRSweepTrace}
 end
 
 """
     Compat.sample(profile::StochTree, X, y; num_mcmc, source, config = StochTreeConfig(),
-                  callback = nothing)
+                  num_gfr = 0, gfr = StochTreeGFRConfig(), callback = nothing)
 
-Run the StochTree 0.4.5 Gaussian MCMC transition for `num_mcmc` sweeps from
-the engine's starting state and return a [`StochTreeChain`](@ref). This is
-`bart(X_train = X, y_train = y, num_gfr = 0, num_burnin = 0, num_mcmc = ...)`
-of the engine for one chain, with every sweep kept.
+Run the StochTree 0.4.5 Gaussian sampler from the engine's starting state and
+return a [`StochTreeChain`](@ref): `num_gfr` grow-from-root sweeps
+([`stochtree_gfr_sweep!`](@ref)), then, from the last of them
+([`stochtree_warm_start!`](@ref)), `num_mcmc` MCMC sweeps. This is
+`bart(X_train = X, y_train = y, num_gfr = ..., num_burnin = 0, num_mcmc = ...)`
+of the engine for one chain with `keep_gfr = TRUE`, so that every sweep is
+kept; a burn-in is the same transition with its sweeps discarded.
+Grow-from-root sweeps are an approximate sampler: the chain samples the
+model's posterior only through the MCMC sweeps that follow them.
 
 `source` is the [`VariateSource`](@ref): a
 [`StochTreeGenerator`](@ref)`(seed)` reproduces the engine's run for that
@@ -243,25 +256,42 @@ julia> size(chain.y_hat), length(chain.sigma2)
 """
 function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
     num_mcmc::Integer, source::VariateSource, config::StochTreeConfig = StochTreeConfig(),
-    callback = nothing)
+    num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), callback = nothing)
     num_mcmc >= 0 || throw(ArgumentError("num_mcmc must be nonnegative, got $num_mcmc"))
+    num_gfr >= 0 || throw(ArgumentError("num_gfr must be nonnegative, got $num_gfr"))
     all(isfinite, X) || throw(ArgumentError("X must be finite"))
     calibration = stochtree_calibrate(profile, config, y)
     state = stochtree_initial_state(profile, config, calibration, X)
     n = length(y)
-    sigma2 = Vector{Float64}(undef, num_mcmc)
-    sigma2_leaf = Vector{Float64}(undef, num_mcmc)
-    y_hat = Matrix{Float64}(undef, n, num_mcmc)
+    total = num_gfr + num_mcmc
+    sigma2 = Vector{Float64}(undef, total)
+    sigma2_leaf = Vector{Float64}(undef, total)
+    y_hat = Matrix{Float64}(undef, n, total)
     traces = Vector{StochTreeSweepTrace}(undef, num_mcmc)
+    gfr_traces = Vector{StochTreeGFRSweepTrace}(undef, num_gfr)
     scale = calibration.outcome_scale
-    for sweep in 1:num_mcmc
-        traces[sweep] = stochtree_sweep!(profile, config, calibration, state, source)
+    function record!(sweep)
         sigma2[sweep] = state.sigma2 * (scale * scale)
         sigma2_leaf[sweep] = state.tau
         for i in 1:n
             y_hat[i, sweep] = state.forest_prediction[i] * scale + calibration.outcome_mean
         end
-        callback === nothing || callback(sweep, state, traces[sweep])
     end
-    return StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces)
+    if num_gfr > 0
+        presort = StochTreePresort(state.X)
+        for sweep in 1:num_gfr
+            gfr_traces[sweep] = stochtree_gfr_sweep!(profile, config, gfr, calibration, state,
+                presort, source)
+            record!(sweep)
+            callback === nothing || callback(sweep, state, gfr_traces[sweep])
+        end
+        num_mcmc > 0 && stochtree_warm_start!(state)
+    end
+    for sweep in 1:num_mcmc
+        traces[sweep] = stochtree_sweep!(profile, config, calibration, state, source)
+        record!(num_gfr + sweep)
+        callback === nothing || callback(num_gfr + sweep, state, traces[sweep])
+    end
+    return StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr,
+        gfr_traces)
 end

@@ -1,0 +1,249 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-gfr-thinned-gfr-seed",
+"description": "A whole run of case `gfr-thinned` from the engine's seed alone: 3 grow-from-root sweeps, then MCMC sweeps from the last of them.",
+"transition": "stochtree_bart_gfr",
+"n_sweeps": 13,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [13],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"gfr": {
+"type": "i64[]",
+"shape": [13],
+"values": [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"raw_uniforms": {
+"type": "i64[]",
+"shape": [13],
+"values": [36, 80, 122, 152, 181, 212, 239, 264, 293, 324, 359, 390, 418]
+},
+"num_leaves": {
+"type": "i64[]",
+"shape": [3, 13],
+"values": [2, 2, 3, 4, 3, 2, 2, 3, 4, 3, 3, 4, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3, 2, 3, 3, 1, 3, 3, 2, 3, 4, 2, 3, 4, 2, 4, 4, 2, 4]
+},
+"variates_drawn": {
+"type": "i64[]",
+"shape": [13],
+"values": [31, 68, 105, 129, 150, 172, 194, 215, 237, 260, 284, 309, 331]
+}
+},
+"continuous": {
+"sigma2": {
+"type": "f64[]",
+"shape": [13],
+"bits": ["3fe5d3537dc46dfb", "3fe2bf77d30bdc27", "3fde2b88863d93d4", "3fe32ea6bcca1e43", "3fe0819ad9331205", "3fe0dd8521ab1166", "3fe40b6e57028a4e", "3fe5cbcffadcf107", "3fe45803c1ec9ab0", "3fe439eb9ab447aa", "3fe4869b2c3703c0", "3fdc080eac19b320", "3fdd5045e2c3b867"],
+"decimal": [0.682046647681488, 0.5858725664137453, 0.4714070616667503, 0.5994447409911533, 0.5158209078004466, 0.5270410211165142, 0.6263953875935131, 0.6811294459980964, 0.6357439792235109, 0.6320703527037399, 0.6414314139911923, 0.43799177939108525, 0.45802447457288625]
+},
+"leaf_scale": {
+"type": "f64[]",
+"shape": [13],
+"bits": ["3fdc92e66c4d434e", "3fd1a99f1b264d50", "3ff9d6c1800e9023", "3fdf565477cd2ad1", "3fce9e42e8364e6a", "3fc54df5e5429612", "3fc31c5cd20aa875", "3fd0d77fb263aa1d", "3fd0cbadf96a480d", "3fbaef9277abe787", "3fb96c0c1a86febc", "3fe634c19e7661af", "3fd278b61e266b03"],
+"decimal": [0.44646606994961224, 0.27597787524537853, 1.6149306299421446, 0.489644162171925, 0.2392047532890616, 0.16644166654911935, 0.14930305725039586, 0.26315300389129154, 0.2624316154189053, 0.10521808072726745, 0.09930492065086133, 0.6939399809808061, 0.28861763901083765]
+},
+"sigma2_returned": {
+"type": "f64[]",
+"shape": [13],
+"bits": ["3feafb602e1df75a", "3fe72d6146f04bb2", "3fe2a623a729f12b", "3fe7b6d4c6bd410a", "3fe467efe7a271c6", "3fe4d99166cef3c0", "3fe8c7c593d9d0ba", "3feaf2163963b862", "3fe92672edbcd6f5", "3fe9013e9be2108d", "3fe9600c4a045f62", "3fe153ba8115580b", "3fe21e9baea30d14"],
+"decimal": [0.8431855107043973, 0.7242895494003874, 0.5827806725424457, 0.7410682565332831, 0.6376876377212788, 0.6515585906960197, 0.7743862045013181, 0.8420516129388143, 0.785943474131925, 0.7814019245711435, 0.7929746099134543, 0.5414707680854475, 0.5662363444211302]
+},
+"leaf_scale_returned": {
+"type": "f64[]",
+"shape": [13],
+"bits": ["3fdc92e66c4d434e", "3fd1a99f1b264d50", "3ff9d6c1800e9023", "3fdf565477cd2ad1", "3fce9e42e8364e6a", "3fc54df5e5429612", "3fc31c5cd20aa875", "3fd0d77fb263aa1d", "3fd0cbadf96a480d", "3fbaef9277abe787", "3fb96c0c1a86febc", "3fe634c19e7661af", "3fd278b61e266b03"],
+"decimal": [0.44646606994961224, 0.27597787524537853, 1.6149306299421446, 0.489644162171925, 0.2392047532890616, 0.16644166654911935, 0.14930305725039586, 0.26315300389129154, 0.2624316154189053, 0.10521808072726745, 0.09930492065086133, 0.6939399809808061, 0.28861763901083765]
+}
+},
+"hashes": {
+"structure": {
+"definition": "structure_words of test/reference/stochtree/fixture_layout.jl over the forest after the sweep's tree updates.",
+"gate": "always",
+"sha256": ["9f17bfac2096712b526092d44a0fec5b0f02ecbfa6e850f68e9d86057f5ebd7d", "2ec24f1f17e332c25c3a0778f325123592735db4998f52153039f7d913e1cc15", "b30d11e5dee1db3069ee20b6738d9d91418e46aad064f5b834ab2cbda60aae61", "09820dff17b623854cd6ec2180b486581a2377dffa922a2c19d29725b1785f35", "ab287fe646942cd10bd2ee590023cefea78843d0b56c1a140f1fac51bed7127d", "44c13256f4d4d6aa7e18fcfa3e6b7c259730f2c418cbe6db87ad59fea0fe138c", "44c13256f4d4d6aa7e18fcfa3e6b7c259730f2c418cbe6db87ad59fea0fe138c", "a62a2287723b565408f3e99b28bf076c978869b4d2835cafade7d3ff78de3fa2", "7815ed0740adbafa147272ce246b6869b80d826516de3ad14d7f3834be0834c1", "c2dcd1088f38098706cdd507e522f6ed11325366ab993ec3c6d8fe8314d6783e", "63d10fd9e4b8f8cc6e1e1095721ee941c4e0b8fdf130b68a8f4a6ce180b739da", "6a979aee5cefc6854528d4964c172171ce7d5e3f6e5f372031d3104a93b68159", "6a979aee5cefc6854528d4964c172171ce7d5e3f6e5f372031d3104a93b68159"]
+},
+"tree_values": {
+"definition": "value_words of the same file over the same forest.",
+"gate": "reference_platform",
+"sha256": ["91eea9cbe147451dcf03b3c8f79b775a7eacf814b0785c7935ecf52c92c47fc8", "bca28fc18714d56c5609b8b4901ffc17c94fd4e5e3869f2331cd67c03e977c27", "78d87898c6d4af1c476cc9a80aecd394efbc0e97b7917cd28dada9f64d3ccbe6", "6e13711e94f14319f0940a995fd9d7951a605dcad74468da69dfc95e26e1ac66", "6630d05e8e5b9144df54b3e3848a794a35c593cfc6a186c95812a005694db331", "db6e30d7a541cb248151b90910f2a4a2d251f08c7d9c9d977cbd96e071f730cb", "5edaa82049220d7c6d838ec097dc026ae86e99e47bb65221b161490aac283dc6", "a5387203f21b4bef0097ceb4c0e10d81eb8ef2bef9421f56df2889cb033d569e", "86e8d58c228160621d861c63cbf1c0523e0a4084087a5bde20acaf471f39ec6a", "2ce53d1cc99b88980764cfb15eb1dede0a8a7cb5abfb44e95728a78fb83a93d1", "a8b79e25bd675c8aeb8a504a1437e74f345dd355d4189952f67f64fbcee50319", "c0791e21b60775009ef0be86ed935f215602da30b20923546011651967382b59", "55b9a2fa2e428290eb16bc1cfef179b54576a638dd2716333b5c1e0118d8f3a8"]
+},
+"residual": {
+"definition": "The residual after the sweep's tree updates.",
+"gate": "reference_platform",
+"sha256": ["ae6c89b6fdddce2af6c6720830421a888e9d14f2fa206ac3d7db038b967e7efb", "9f6f9b3b731094b8deaa028d852a5dd51a7f00e3e5bb642081ce2ff435655cf2", "53bc737d7f319ad45d0f2a52f03e07424acec6fc944bfa5061fe7cae1da870c6", "4bc330782795ed29a3d6a9dd79999cc21588f957faebae29a0c52dd23848e35c", "ec79a48a589c7278d703f4736f8108352e1f66e40b980578f9bd0fa4628cedb6", "02345a2b239bb84727b6a2b043232ff442100d502b0d95648308ac44fb02cb6f", "fd30f8640967a97720f17026f1b0413536d09a2c6bf3f9669222f5fd93ee9103", "35c19fa5968b8ecf52d47411d86ce336886cc8404afe2274478eef02afd584e8", "c402ba5bae1722dcd9201b23a3c4a45604ceae88e99b0b5f3aa9e3ac04426feb", "6dd27c78c3b072c17536a223b14292b2d1973c73bf173dc42a6f58cec4d15d38", "4d9cf90b184c3279fbf33de0c5f4cdb20bd2d15a0c2186765493fa4f6c71caf3", "aa8d126836a81664d75c531e95c08ebe2414520893263a16f85e7dc649c5c8ec", "36802b08baeded2319b01e3aeeda98cf200d2ed2ca3f2db1ffa36cef1a6bbf18"]
+},
+"forest_prediction": {
+"definition": "The engine's running forest prediction after the sweep's tree updates.",
+"gate": "reference_platform",
+"sha256": ["b9ea86cecbba14db4dc92747793a42b306c1e8ab402e7948e54e528fa6609cef", "4b1fba7b94e5cd44ea7cd0e8d268fabcc35ace2e3e73acf15cc096403d78cc32", "1bf0daa139df611be1a62aecc4f6dd0eb6aec1c8a9250b56c5488d49ac49eff7", "63bfcbe74a1d5565461e82d2a2719e5534aa5e553dac16fe538536cb2a724713", "aa47899afd1d5399b49d38153dbb28b7040e3ac6393e641b5faca5dc09248465", "5df1e01bd9cacb6175cbe7c838ff89ca324fe7405fba68c2c8e5e5bcb90b8ff3", "db77117e1dbda39839a1358cd5dae8396025b07bcb98075b9b32a490c2b8b6af", "b2d0cfccfb56541618823a29d1929cc94a26a0249a54f9bf52d3697e658f1b44", "6b254a78d8a974ad915e1671041b4f47df80202134124628833daa974b0a397b", "89d1037dcfa4f15d4b29997b1bbbab70b0dc30e66e2560a9315a734e178bab74", "04cadad8edda92a0cc8111f37a3411273cd0318e6f3713fbdd9d813142f3bfe1", "4195f0957a5dd15946b5ec1fefcc9ddf908853d6432b735ec58605ac8bb5d546", "bc099d4d2be7b96929d63b65619aa83c5178febc1b65b52555a410e138a757e2"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train that bart() returned for the sweep (keep_gfr = TRUE, so the grow-from-root sweeps come first).",
+"gate": "reference_platform",
+"sha256": ["d79e832fb1cfe817af2ae778815778ef85d1613a0fb02547fc1ac8b76bcc0f65", "9eda3f60ee0bb8464f1714daeb6b4b0955cb1cf9cfc6c673a6e583dfc39378bb", "4265e1fce8c2fe9d430f19b71d7e295b5475f0aed6d7226a3ccb414dff2345f2", "88620c9c0a451db2937a96679e3922816f3519b27b51c2ac9eb8fef35bb0df5a", "aa4dac7d4591ca07efdf797c90987d29a705efed97d41ff49e068658c87e0012", "a0dfbd5d75bd5c15297dea289993c7a189597f3d7061b764b6e33275218b8d80", "315ea32f43ab189a9106ccee1162b398b75dc1f270a676257f2922d89e0a99db", "47abc10a77a56e99addda43eb18ae314af94878c719ad9ec0f093954bdd9502e", "43cb08fd9aa8cd44df6bc23a47189fde951556577c67b6859dc1d817feae1101", "df60d4e8e74f1fb0c3341a8922210b923ebbf71b35ff2919eda15de5eec31663", "6c560b23476b14b534ea06c66b1c36854b031d8c22f50ca073075d4ed0ded4e7", "053ff1a63db1ed1d0c65f2448864327d88d0697f6485cd7d36211cb7e12da533", "01764c4f330645f13646c4703b2169b7a0c3b42b6522d93d17bff38aba2fb761"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {
+"sweeps.leaf_scale": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.sigma2_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.sigma2": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.leaf_scale_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+}
+},
+"extensions": {
+"stochtree": {
+"case": "gfr-thinned",
+"note": "240 observations, so that the root and its large descendants thin their candidates (step 2): a predictor with 16 values, whose ties stop a thinned bin from ever closing, and one without ties, which thins as intended; depth limit 3, minimum leaf size 3. The case requests cutpoint_grid_size = 7, which bart() drops.",
+"config": {
+"num_trees": {
+"type": "i64",
+"value": 3
+},
+"num_gfr": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 10
+},
+"seed": {
+"type": "i64",
+"value": 808
+},
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 3
+},
+"max_depth": {
+"type": "i64",
+"value": 3
+},
+"standardize": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sigma2_global_shape": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sigma2_global_scale": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sample_sigma2_leaf": {
+"type": "bool",
+"value": true
+},
+"sigma2_leaf_shape": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"sigma2_leaf_scale": {
+"type": "f64",
+"bits": "3fc5555555555553",
+"decimal": 0.1666666666666666
+},
+"variable_weights": {
+"type": "f64[]",
+"shape": [2],
+"bits": ["3fe0000000000000", "3fe0000000000000"],
+"decimal": [0.5, 0.5]
+},
+"cutpoint_grid_size": {
+"type": "i64",
+"value": 100
+},
+"num_features_subsample": {
+"type": "i64",
+"value": 2
+},
+"cutpoint_grid_size_requested": {
+"type": "i64",
+"value": 7
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [240, 2],
+"blob": {
+"path": "blobs/gfr-thinned-X.f64le",
+"sha256": "18deb8b74ce67dba71a7590ab34e0c0f6511aba90ef292390432099d19ef6d77"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [240],
+"blob": {
+"path": "blobs/gfr-thinned-y.f64le",
+"sha256": "f520bff4f283c66572c36a778d79ac59f3253bf968aa72b40e64478c3d8b1098"
+}
+},
+"unpatched_engine_output_identical": true
+}
+}
+}

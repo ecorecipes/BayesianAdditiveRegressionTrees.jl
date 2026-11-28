@@ -200,7 +200,10 @@ using StableRNGs: StableRNG
         # The window is short: a record far ahead is not reached.
         far = C.ReplayMath(zeros(Int, 40), Float64.(1:40), zeros(40), Float64.(1:40))
         @test_throws C.ReplayMismatch C.strict_log(far, 30.0)
-        @test_throws ArgumentError C.ReplayMath([2], [1.0], [0.0], [0.0])
+        # Kind 2 is exp (milestone M7); any other kind is an error.
+        @test C.strict_exp(C.ReplayMath([2], [1.0], [0.0], [2.5]), 1.0) === 2.5
+        @test_throws C.ReplayMismatch C.strict_log(C.ReplayMath([2], [1.0], [0.0], [2.5]), 1.0)
+        @test_throws ArgumentError C.ReplayMath([3], [1.0], [0.0], [0.0])
         @test_throws ArgumentError C.ReplayMath([0], [1.0, 2.0], [0.0], [0.0])
     end
 

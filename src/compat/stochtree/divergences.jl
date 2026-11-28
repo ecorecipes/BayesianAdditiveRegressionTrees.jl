@@ -122,6 +122,63 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "Reproduced as the profile's defaults (StochTreeConfig).",
         "A calibrated scaled inverse chi-squared prior on the error variance and a fixed " *
         "leaf scale."),
+    # Grow-from-root (milestone M7), lab/wiki/parity/stochtree-gfr.md.
+    Divergence(:gfr_options_dropped_by_bart,
+        "R/config.R, createForestModelConfig, as called from bart() in R/bart.R",
+        "createForestModelConfig passes its arguments to ForestModelConfig\$new by " *
+        "position and leaves out cloglog_forest_shape and cloglog_forest_rate, so " *
+        "cutpoint_grid_size arrives as the cloglog shape and num_features_subsample as " *
+        "the cloglog rate. Through bart(), the grow-from-root sampler of the mean forest " *
+        "therefore always uses a cutpoint grid of 100 and every predictor, whatever the " *
+        "caller asked for. The instrumented engine's own record of the grid confirms it.",
+        "The profile takes the grid size the sampler uses (StochTreeGFRConfig); to " *
+        "reproduce bart() it must be 100, whatever bart() was given.",
+        "Not applicable: the native grow-from-root sampler evaluates every rule of the " *
+        "package's cutpoint grid."),
+    Divergence(:gfr_thinned_bin_never_closes,
+        "src/cutpoint_candidates.cpp, FeatureCutpointGrid::ScanNumericCutpoints",
+        "In a node with more observations than the grid size the candidates are thinned: " *
+        "a bin closes when its length equals the step size (the node size divided by the " *
+        "grid size in integer arithmetic) and the next value differs. If the next value " *
+        "ties at that point the bin grows past the step size and can never close again, " *
+        "so the rest of the node is one bin. With tied values, which every discretized " *
+        "predictor has, a large node then offers only a few candidates at the lowest " *
+        "values of each predictor, or none: in the fixture case gfr-thinned the root " *
+        "(240 observations, step 2) has a single bin for both predictors and is never " *
+        "split by the grow-from-root sampler.",
+        "Reproduced exactly (stochtree_cutpoint_strides).",
+        "Not applicable: no thinning; every grid rule with enough rows on both sides is a " *
+        "candidate."),
+    Divergence(:gfr_kepsilon_single_precision,
+        "include/stochtree/meta.h, kEpsilon",
+        "The tolerance for equal predictor values and for a zero variable weight is " *
+        "declared as the float literal 1e-15f, so it equals Float64(1f-15) = " *
+        "1.0000000036274937e-15, not 1e-15. Values closer than that are one candidate.",
+        "Reproduced (STOCHTREE_KEPSILON).",
+        "Ties are exact equality of grid codes."),
+    Divergence(:gfr_cutpoint_mass,
+        "include/stochtree/tree_sampler.h, SampleSplitRule",
+        "The split weights follow the XBART paper: every valid (predictor, cutpoint) pair " *
+        "has the same prior mass, so a predictor with more distinct values is chosen " *
+        "more often, and \"no split\" is weighted by ((1 + depth)^beta / alpha - 1) " *
+        "times the number of candidates. Variable weights only exclude predictors whose " *
+        "weight is at most kEpsilon; their values do not enter. Candidates are the " *
+        "distinct values of the node, not a grid fixed before sampling.",
+        "Reproduced.",
+        "The native grow-from-root sampler weights a rule by the package's own tree " *
+        "prior: a variable in proportion to its weight among those with a legal rule, " *
+        "then one of its legal grid cutpoints uniformly, with the depth prior's split " *
+        "probability; \"no split\" has the complementary probability."),
+    Divergence(:gfr_warm_start_residual_rounding,
+        "src/partition_tracker.cpp, ForestTracker::ReconstituteFromForest " *
+        "(UpdateSampleTrackersResidualInternalNoBasis), called from resetForestModel in " *
+        "R/bart.R before the MCMC chain",
+        "Before the MCMC chain the engine re-evaluates the last grow-from-root forest and " *
+        "replaces each residual r by (r - new) + old for every tree, where new and old " *
+        "are the same number; the rounding of r - new can change the last bit of r. The " *
+        "running forest prediction is replaced by a fresh sum over the trees.",
+        "Reproduced (stochtree_warm_start!).",
+        "The residual is carried over unchanged."),
 ]
 
 divergences(::StochTree) = _STOCHTREE_DIVERGENCES

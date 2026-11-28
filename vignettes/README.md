@@ -16,6 +16,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 03 | [Convergence and diagnostics](03_convergence_and_diagnostics/03_convergence_and_diagnostics.md) | [BART, coda](03_convergence_and_diagnostics/R/03_convergence_and_diagnostics.md) |
 | 06 | [Categorical predictors and missing data](06_categorical_and_missing/06_categorical_and_missing.md) | [dbarts](06_categorical_and_missing/R/06_categorical_and_missing.md) |
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
+| 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.

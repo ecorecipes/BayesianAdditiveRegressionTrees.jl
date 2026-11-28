@@ -91,6 +91,7 @@ Base.showerror(io::IO, err::ReplayMismatch) = print(io, "ReplayMismatch: ", err.
 
 const MATH_LOG = Int64(0)
 const MATH_POW = Int64(1)
+const MATH_EXP = Int64(2)
 
 # How far past the first unconsumed record a request may match. C++ leaves the
 # order in which the operands of one expression are evaluated to the compiler,
@@ -103,7 +104,8 @@ const _REPLAY_WINDOW = 16
 
 A provider that returns recorded function values instead of computing them.
 Record `i` says that the reference called `log(x[i])` (`kind[i] == 0`) or
-`pow(x[i], y[i])` (`kind[i] == 1`) and got `value[i]`. A request is served
+`pow(x[i], y[i])` (`kind[i] == 1`) or `exp(x[i])` (`kind[i] == 2`) and got
+`value[i]`. A request is served
 by the first unconsumed record, within a short window, whose function and
 argument **bit patterns** equal the request's; if there is none,
 [`ReplayMismatch`](@ref) is thrown. So a kernel that runs to the end under
@@ -126,8 +128,8 @@ mutable struct ReplayMath <: MathProvider
         (length(kind) == length(x) == length(y) == length(value)) || throw(ArgumentError(
             "kind, x, y and value must have one length, got $(length(kind)), $(length(x)), " *
             "$(length(y)) and $(length(value))"))
-        all(k -> k == MATH_LOG || k == MATH_POW, kind) || throw(ArgumentError(
-            "kind must hold 0 (log) or 1 (pow) only"))
+        all(k -> k == MATH_LOG || k == MATH_POW || k == MATH_EXP, kind) || throw(ArgumentError(
+            "kind must hold 0 (log), 1 (pow) or 2 (exp) only"))
         return new(collect(Int64, kind), collect(Float64, x), collect(Float64, y),
             collect(Float64, value), falses(length(kind)), 1)
     end
@@ -154,13 +156,16 @@ function _replay(math::ReplayMath, kind::Int64, x::Float64, y::Float64)
             return math.value[i]
         end
     end
-    name = kind == MATH_LOG ? "log($(repr(x)))" : "pow($(repr(x)), $(repr(y)))"
+    name = _replay_name(kind, x, y)
     next = first > n ? "the tape is exhausted" :
            "the next unconsumed record (number $first of $n) is " *
-           (math.kind[first] == MATH_LOG ? "log($(repr(math.x[first])))" :
-            "pow($(repr(math.x[first])), $(repr(math.y[first])))")
+           _replay_name(math.kind[first], math.x[first], math.y[first])
     throw(ReplayMismatch("the kernel asked for $name, which is not recorded here; $next"))
 end
+
+_replay_name(kind::Int64, x::Float64, y::Float64) =
+    kind == MATH_LOG ? "log($(repr(x)))" : kind == MATH_EXP ? "exp($(repr(x)))" :
+    "pow($(repr(x)), $(repr(y)))"
 
 """
     finish!(provider::ReplayMath)
@@ -210,6 +215,19 @@ end
     @static isempty(_SYSTEM_LIBM) ? _no_system_libm() :
             ccall((:pow, _SYSTEM_LIBM), Float64, (Float64, Float64), x, y)
 @inline strict_pow(math::ReplayMath, x::Float64, y::Float64) = _replay(math, MATH_POW, x, y)
+
+"""
+    strict_exp(provider, x)
+
+The exponential of a `Float64` through a [`MathProvider`](@ref). Added for
+the grow-from-root sampler of the StochTree profile, which exponentiates
+log weights; [`ReplayMath`](@ref) serves records of kind 2.
+"""
+@inline strict_exp(::JuliaMath, x::Float64) = exp(x)
+@inline strict_exp(::SystemLibm, x::Float64) =
+    @static isempty(_SYSTEM_LIBM) ? _no_system_libm() :
+            ccall((:exp, _SYSTEM_LIBM), Float64, (Float64,), x)
+@inline strict_exp(math::ReplayMath, x::Float64) = _replay(math, MATH_EXP, x, 0.0)
 
 """
     strict_sum(x)

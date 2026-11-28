@@ -15,8 +15,9 @@ fit a model.
 The parts:
 
 - **Profiles.** [`AbstractProfile`](@ref); the one profile so far is
-  [`StochTree`](@ref)`(v"0.4.5")`, Gaussian BART by pure MCMC, run with
-  [`sample`](@ref). Its register is [`divergences`](@ref).
+  [`StochTree`](@ref)`(v"0.4.5")`, Gaussian BART by MCMC, optionally after
+  grow-from-root sweeps, run with [`sample`](@ref). Its register is
+  [`divergences`](@ref).
 - **Variate sources.** [`VariateSource`](@ref) with
   [`draw_uniform`](@ref), [`draw_standard_normal`](@ref) and
   [`draw_gamma`](@ref): [`RNGSource`](@ref) (a Julia generator),
@@ -26,7 +27,7 @@ The parts:
   that a seed reproduces its run).
 - **Strict arithmetic.** [`MathProvider`](@ref): [`JuliaMath`](@ref),
   [`SystemLibm`](@ref) and [`ReplayMath`](@ref), behind
-  [`strict_log`](@ref) and [`strict_pow`](@ref); and the sequential
+  [`strict_log`](@ref), [`strict_pow`](@ref) and [`strict_exp`](@ref); and the sequential
   reductions [`strict_sum`](@ref) and [`strict_sum_squares`](@ref).
 """
 module Compat
@@ -50,7 +51,9 @@ include("stochtree/transforms.jl")
 include("stochtree/structures.jl")
 include("stochtree/kernels.jl")
 include("stochtree/moves.jl")
+include("stochtree/gfr.jl")
 include("stochtree/sampler.jl")
+include("stochtree/gfr_sweep.jl")
 include("stochtree/divergences.jl")
 
 end # module Compat

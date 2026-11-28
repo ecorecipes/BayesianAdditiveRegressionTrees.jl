@@ -1,0 +1,249 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-gfr-moderate-gfr-seed",
+"description": "A whole run of case `gfr-moderate` from the engine's seed alone: 5 grow-from-root sweeps, then MCMC sweeps from the last of them.",
+"transition": "stochtree_bart_gfr",
+"n_sweeps": 25,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [25],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"gfr": {
+"type": "i64[]",
+"shape": [25],
+"values": [1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"raw_uniforms": {
+"type": "i64[]",
+"shape": [25],
+"values": [168, 332, 506, 690, 858, 1239, 1587, 1969, 2328, 2685, 3044, 3382, 3739, 4091, 4464, 4852, 5222, 5580, 5966, 6308, 6691, 7044, 7412, 7769, 8148]
+},
+"num_leaves": {
+"type": "i64[]",
+"shape": [50, 25],
+"values": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 1, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 3, 2, 3, 3, 3, 2, 2, 2, 3, 2, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 3, 3, 3, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 2, 3, 2, 3, 2, 2, 3, 2, 2, 4, 2, 3, 2, 4, 2, 3, 2, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 4, 2, 3, 3, 2, 2, 2, 3, 1, 2, 2, 2, 4, 2, 2, 2, 2, 3, 3, 2, 4, 2, 2, 2, 4, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 4, 3, 2, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 4, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 4, 3, 2, 2, 2, 3, 2, 2, 4, 2, 2, 2, 3, 2, 2, 2, 3, 3, 2, 3, 2, 2, 3, 4, 2, 2, 3, 2, 2, 1, 3, 2, 2, 2, 3, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 2, 1, 3, 1, 3, 2, 2, 2, 1, 3, 2, 3, 3, 2, 1, 2, 3, 2, 2, 2, 2, 3, 2, 3, 3, 2, 3, 4, 2, 2, 3, 2, 2, 2, 2, 3, 2, 2, 4, 2, 2, 2, 3, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 3, 2, 2, 2, 3, 3, 2, 3, 3, 2, 3, 4, 2, 2, 3, 2, 2, 1, 3, 2, 2, 2, 4, 2, 2, 1, 3, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 4, 1, 3, 2, 3, 4, 2, 3, 3, 2, 3, 4, 2, 1, 3, 2, 2, 2, 3, 2, 2, 2, 4, 2, 2, 2, 4, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 2, 2, 2, 4, 2, 3, 2, 3, 4, 2, 3, 2, 2, 3, 3, 2, 2, 3, 2, 2, 2, 3, 2, 2, 2, 4, 1, 2, 2, 5, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 4, 2, 3, 2, 3, 4, 2, 3, 2, 2, 2, 3, 2, 2, 3, 2, 2, 2, 3, 2, 1, 3, 4, 2, 2, 2, 5, 2, 3, 3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 4, 2, 3, 2, 3, 4, 2, 3, 2, 2, 2, 3, 2, 3, 3, 2, 2, 2, 3, 2, 2, 2, 4, 1, 2, 3, 5, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 3, 2, 2, 2, 2, 3, 2, 3, 3, 1, 3, 3, 5, 2, 3, 2, 4, 4, 2, 3, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 1, 4, 2, 2, 3, 6, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 3, 2, 2, 2, 3, 3, 2, 3, 3, 2, 2, 3, 5, 2, 3, 2, 4, 4, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 4, 1, 2, 2, 5, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 3, 3, 2, 2, 2, 4, 2, 3, 2, 4, 4, 2, 3, 2, 2, 2, 2, 2, 1, 3, 2, 2, 2, 3, 2, 1, 2, 4, 2, 2, 2, 5, 2, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 4, 2, 3, 3, 2, 2, 2, 4, 2, 3, 3, 4, 4, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 4, 2, 2, 2, 5, 2, 2, 3, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 3, 5, 2, 3, 2, 2, 2, 2, 3, 2, 4, 3, 3, 4, 3, 2, 2, 2, 1, 2, 2, 2, 3, 2, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 5, 2, 2, 3, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 3, 2, 3, 4, 2, 3, 3, 2, 2, 3, 3, 2, 4, 2, 3, 4, 3, 2, 2, 2, 2, 2, 2, 2, 3, 3, 2, 2, 2, 2, 2, 2, 3, 2, 1, 2, 5, 2, 2, 3, 2, 2, 2, 3, 2, 2, 3, 1, 2, 2, 2, 2, 3, 4, 2, 3, 3, 1, 2, 3, 3, 2, 4, 2, 3, 4, 3, 3, 2, 2, 2, 2, 2, 3, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 2, 2, 5, 2, 2, 3, 1, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 1, 3, 4, 2, 3, 2, 2, 2, 3, 3, 2, 4, 2, 3]
+},
+"variates_drawn": {
+"type": "i64[]",
+"shape": [25],
+"values": [152, 304, 456, 608, 760, 1110, 1426, 1755, 2082, 2409, 2729, 3030, 3352, 3676, 4001, 4329, 4642, 4963, 5295, 5605, 5937, 6257, 6563, 6887, 7223]
+}
+},
+"continuous": {
+"sigma2": {
+"type": "f64[]",
+"shape": [25],
+"bits": ["3fefa1bea22b4ec8", "3ff01a324ee40aa7", "3ff026d123ee634f", "3ff2abea6a052303", "3ff0bc8c4e4a459a", "3fd45d7be5decbc7", "3fce2bdb4d7ce778", "3fc22523a8d9d1c3", "3fc0d2854a7d1e53", "3fc20e1f1e6cddc9", "3fbfc9406ccc4188", "3fc0e7846e077784", "3fb593622da0651d", "3fb4b8e1aed64cbb", "3fada8a6bfbbd155", "3fae2ada5850aa21", "3fae818fc7e1b4de", "3fb02e5c3644e04a", "3fac10f82972a71d", "3fa72e2b6c950815", "3fa9872034524eac", "3faa30ff17b151f1", "3fa662fcd5317e88", "3fa43df5ee3558c3", "3fa5bcbbb206f245"],
+"decimal": [0.988494221436178, 1.0063956338569058, 1.0094767955362902, 1.1669716016205605, 1.0460322435577383, 0.3182058090998762, 0.23571339877690511, 0.1417584013430667, 0.13142458092828466, 0.14105595574959143, 0.12416460663030737, 0.13206534740941944, 0.08428014387063283, 0.08094606894001093, 0.05792733278750243, 0.058920691757823336, 0.05958222689592117, 0.06320740055969157, 0.054816966113618394, 0.04527412128892664, 0.04985905302706092, 0.0511550632878971, 0.04372396566827513, 0.03953522236649711, 0.042455544931247625]
+},
+"leaf_scale": {
+"type": "f64[]",
+"shape": [25],
+"bits": ["3f796b03e2b6646c", "3f75cdf87737eb15", "3f685a86fcabaaec", "3f6ade5452deec6a", "3f6e0cffe0559f72", "3f755974bf1798c2", "3f80b8fbde616b8a", "3f83fd6c74298b96", "3f86787f0c8f042e", "3f8e2478750561b0", "3f8c5966935e6fc4", "3f8ca71ab95e94ce", "3f928a6e16d4446b", "3f8fac9ca68d653d", "3f8e89efdb3c7e18", "3f93855f18259925", "3f87fffc8fbbe08a", "3f93431968519deb", "3f8cf37ea55666c0", "3f8a68b2ade93fed", "3f94659fa2f6a380", "3f921bc12d2e5d7a", "3f91209f48aa08f7", "3f921766b34c836c", "3f92fcea5ad8d7d6"],
+"decimal": [0.006205573251827006, 0.005323381966713799, 0.0029728542771086854, 0.0032798430392780202, 0.0036683080276595443, 0.005212265053591904, 0.00816532871629307, 0.009760710997573512, 0.010972015925178349, 0.01471799952621286, 0.013842393276540473, 0.013990601331736487, 0.0181061936792201, 0.015465949852727529, 0.014911531332074054, 0.019063459252174248, 0.011718724380884522, 0.018810650817980983, 0.014136304302883373, 0.012895008022638843, 0.019918913194178156, 0.01768400038016924, 0.016726006326742895, 0.017667393392119576, 0.018542920870650757]
+},
+"sigma2_returned": {
+"type": "f64[]",
+"shape": [25],
+"bits": ["3fec0e99a7a19aa9", "3fec90aceee8a0cd", "3feca71059ad6c2d", "3ff08fba0202aabe", "3fedb0aee5d25aeb", "3fd2104bddec0ad9", "3fcac2f754842118", "3fc0182e7cd6cfd6", "3fbdd7a97bc2e17c", "3fc003c3e054768e", "3fbc31a476bfb8ab", "3fbdfce8d90fd4d9", "3fb3232c6690bc84", "3fb2615d6a4fb96a", "3faa4e96b1e35189", "3faac213696c2987", "3fab0efc43e1d1d9", "3facb4720625feff", "3fa8e4facfde49a9", "3fa48f8922de55a7", "3fa6a49391d7f586", "3fa73b3fe7ff0e4d", "3fa3db50d4ddef93", "3fa1f455e79c9f51", "3fa347d99fe4d08f"],
+"decimal": [0.8767822526977699, 0.8926605859933489, 0.8953935386192647, 1.0350895002872416, 0.9278177727418017, 0.28224465057443876, 0.20907489420665892, 0.12573796363505946, 0.11657199164881676, 0.12511490300760325, 0.11013248347419118, 0.11714034365998617, 0.07475545410192025, 0.07179817052358364, 0.0513808338306801, 0.05226193105598314, 0.05284870461119668, 0.056064189196147744, 0.0486219767327783, 0.04015759039536287, 0.044224368622944474, 0.045373913831579495, 0.03878262136910773, 0.035067257426190886, 0.03765754772976592]
+},
+"leaf_scale_returned": {
+"type": "f64[]",
+"shape": [25],
+"bits": ["3f796b03e2b6646c", "3f75cdf87737eb15", "3f685a86fcabaaec", "3f6ade5452deec6a", "3f6e0cffe0559f72", "3f755974bf1798c2", "3f80b8fbde616b8a", "3f83fd6c74298b96", "3f86787f0c8f042e", "3f8e2478750561b0", "3f8c5966935e6fc4", "3f8ca71ab95e94ce", "3f928a6e16d4446b", "3f8fac9ca68d653d", "3f8e89efdb3c7e18", "3f93855f18259925", "3f87fffc8fbbe08a", "3f93431968519deb", "3f8cf37ea55666c0", "3f8a68b2ade93fed", "3f94659fa2f6a380", "3f921bc12d2e5d7a", "3f91209f48aa08f7", "3f921766b34c836c", "3f92fcea5ad8d7d6"],
+"decimal": [0.006205573251827006, 0.005323381966713799, 0.0029728542771086854, 0.0032798430392780202, 0.0036683080276595443, 0.005212265053591904, 0.00816532871629307, 0.009760710997573512, 0.010972015925178349, 0.01471799952621286, 0.013842393276540473, 0.013990601331736487, 0.0181061936792201, 0.015465949852727529, 0.014911531332074054, 0.019063459252174248, 0.011718724380884522, 0.018810650817980983, 0.014136304302883373, 0.012895008022638843, 0.019918913194178156, 0.01768400038016924, 0.016726006326742895, 0.017667393392119576, 0.018542920870650757]
+}
+},
+"hashes": {
+"structure": {
+"definition": "structure_words of test/reference/stochtree/fixture_layout.jl over the forest after the sweep's tree updates.",
+"gate": "always",
+"sha256": ["cae8b9c151b894e186602ae073bfdeda59908dd31d22e482977b0c48f0f7bcd8", "cae8b9c151b894e186602ae073bfdeda59908dd31d22e482977b0c48f0f7bcd8", "cae8b9c151b894e186602ae073bfdeda59908dd31d22e482977b0c48f0f7bcd8", "cae8b9c151b894e186602ae073bfdeda59908dd31d22e482977b0c48f0f7bcd8", "cae8b9c151b894e186602ae073bfdeda59908dd31d22e482977b0c48f0f7bcd8", "4b7e1334edf0dce06009a8e498a3edb98dee70f61ab307bbe7282994eec4ec4f", "f05c281427b951804eefa23936ee7f56efb5d024db8ff3ca147b22dd8ced06f1", "65fb672237d6e0d3a8133ca6c91207decbc5fc9da6a11489f7447c26fea28e93", "b292a51894af0a561fc66ff95a9c568c5b3df95daf0a58c82bc556b2add8b0a3", "7388ce7853452fa5e3ef7b05dd38ec03881aed2df7b0fdf88d144fdda727beaa", "0b87e95fc1792a0ba897043340450b09da068c62f588c3c6e958c91285f4b181", "9a5691b2492dff973353a9de9fc642ffa9e1bcc046eeb635b3ee7ff7c7b0256b", "7d3b39e71927f02a50b329873aa963257cfd4c77be2a4934986dbebe746e33c1", "bdec07593fa25a20824c95264fd77a9afc3886d56bc824d10fe2a5cfb5ec6d29", "42771cfcfd2f494a7f608f7435703cbf4bf063644ca0cebfe6ce01f9b8f11d99", "a6bb00588326d59dc1e77da881b5080e551ea8937f76ed67eb7f4d9567c7aa83", "74b90b4194673368d6dc8143e0176b53a2c2ae1a8b1b4fba4ee7e5d2cd417307", "a52f365e0f81eac22ec78f484812bebe11b430f043bd5cce9d577de545045030", "c26160b57271d850ce3602fc340303186721d5ad6f6713ebf56eb01fa98d1b8f", "107dc72fd93d072b70d6598cd34179bb6f05d8171f654133fc8811da4beadb0e", "6941740c07545ba1a7c449c75f20fbb3d307356ad66ac99048390deada13630a", "3d17f2f4e5b5ac4ba7e56f59378edb3e8136509ec6df67541c18fb90e0abc734", "9d2a997a5498bd47c9679af970ef74ec303b353199dfa6f20c076cc28ad6a005", "f2645f2cd5d9715a46183a313f6eb15cdf1092005297b9b488d6ef6ff7fb83af", "efe02c0c00cb448f7567ab98f77411dbcfb3315f93b5177f35549f62ee549713"]
+},
+"tree_values": {
+"definition": "value_words of the same file over the same forest.",
+"gate": "reference_platform",
+"sha256": ["3fa75406a79b8c63b5fa9e24a7185a7fcfbb25b00106e3f728c80a789e4a15a2", "bf31e8fbc552d93a43e66321a4ae6f3b9767b2fe02f52dbf98b4e8dff213eaa0", "d8bd1a2e4f7e94d8a0eb0c47586ab1dd24f63d3794b7a3c11ab5362c717ccdbd", "693d52b41e8cbd2ef2a394fd09ee58b143d4dd75d09723dfad1b780f0e76711d", "83c219b1b0a633397aa913989df91e023e1348f5f58f4f951948198419a4aaaf", "9cea3bf8d619735ef4f00fb81603ef26fafd98058bc3c2b4a98145772b3c7fe8", "51b27722e15e145fe50d4ac50d95f517fcd03ee646cab017789ed4bca14507f4", "52c9f7ed6a2f43bffc66d91bc70a91cf6fceccfa8cdf63027ae003bff50c5d44", "78d2f2933eac2760461f252dda0840972e15cc2b44ec88254bac3f766dd971ff", "3cb5bb73aa3487bf6e5712ff670a80d2d27891745b73f01cc92f33d7187cb436", "b35770be02c1021c4176e5867d236344daf4de3c6309cd2de2227ef956a333b5", "3e1d48efdddfbe6d2d5bb00b379d9e71395c7109f0d551dad593f3e8e07bc524", "c07620e4e277527157371c6b95b8ec7f056adc3319ca6653319884bef0776466", "5f70a59ab790bc7e659da9e256355a6a3af3720acf6d7211c98a8c627063fb9b", "0a2cf3f24c3fe0540834c3e450827a1d9fdb6849d1561a00c33fc0ddc716aee2", "a0d624cb844340155664b48752532221db58dda52c8700c38a9a87a0914053d4", "e87a91afa6b0fea9820caeeb9a5de5751a64804dd93e232623e0dfb2480b45da", "71bc6efa7eee9beacf55f6c1edee89fcb532d0bce6970e9494d57143e915d25b", "383e541adf29afc83ceb9da708feadb09b52fd92a39fca1320d31b35d588c9c0", "6f3890c41af2f3acd969c9f1bbb5f86ef02472a5f428a187b80f84907882f1a8", "bf5cc0f8c98d910f9edfd251b27f30ffe1f2a53074ce6cd22059631150e07d15", "81e52f5205b2ab5d2cfe4de18c3e853963fdf54d8c2e27f1ba90eb8a22b4121a", "20689b2ce3ef154a5ecd58fa416f4a7e8223a2469d01125dbeb1671e6b52ddbd", "d1a984c3ce0cbcfab36108fa9be0d3d95d9fb8600d9a4d794fb971dfd8528ffb", "f2735ebb0356af982e0ea11189db70b020cdf86a4df77420894b5c802b7253ce"]
+},
+"residual": {
+"definition": "The residual after the sweep's tree updates.",
+"gate": "reference_platform",
+"sha256": ["4ba01ff121679977fb20ef802a7caafaded158ba78154fe3cf734371e473c3a5", "3e4f73ffd3434b7f93ce72dbb13810ff1b5953345a3a1ca5bab42f3b190a467b", "6dcf77814eee38549d7f0a88f50ed1d2a4a4d64d03fc0d13288a03cbb10e35cb", "f6ea6420856bdabfd728ed76a60bcf2cdc00bd8369faa35a1a40b5c8b7bb4fc4", "5b7b403d2e8ec1af564320c860bab04d95e9a566ac843c02ce79804d201944c8", "6078ed27028f842de740c36b8b36dd6d39460f17088024bf56ff466c1425fd2b", "8b07ec45860ae68795c4890f7ca97d6341b55a06ec4849a409b5115fce421618", "70493e54b8b26ef484a636696a67c7a7d9ce2abdf8d00446c887988b61bb10d9", "244fc78a8501162b77476a8638f49093d7454c4205f52581739b1cfad5354187", "898883c8d4d188a0422f0078d2dd91a4c81d0cbc359eaf5d59fb7b396c1e9cbd", "c275faec21ac7cda3318f2098a2038e8112d109070741ceaef7d53715f62951f", "532119a27a981f18c2358f480081402fce3db87fbb7573dc6c7f5fd4590e8ed9", "71c5b78b6040055d1ed0eb8692bd975f5e7e067241bc65bd7bb73c44f03b969b", "6d6b4bf3718a409b264603bb5c714e19f4c1759a60c6c9b04f76e290621e7df5", "a58cc65d27eb3a47f3c08a103e47a6bfc4ee88ced068b4f28d22c93c7bbf2e5b", "02d5b25058691abc27d7074022184f247ce8914cd91e1ded85e3acef27c650da", "443e4c74ae9829f0d7e24c8f33cd241a6a15781376c89445259144098f23a76d", "005ee993869a314e4239c6947d0167f0eabf7302eb3a1f03187fd4830ef38886", "b27de464306618e3d0432d386e29f85ab8c912c312830013edc7d710caade35d", "42bf89602d065d74be71d392c3c03938410b8f18de60d8ae0cde43a508095b53", "33500c1d238182956e972526f09d6267302999e2685eb2feebc0fe96034916e3", "31516a6cc7c44a094380500e22da67fcaaa336590a4f2305b973332aba97665e", "db187d15cf5b631209c8b014b4728d9b285c847235cb162c4716f37e5ccb3fb7", "c415d8528de7cc2a2c87deca85e3e7ae99c9cf20d63628a881ea554aa54b363d", "0bcf96f233d6f9602a3d4d267bd9b8f1aa67c756bb52c85a8733759261b7e697"]
+},
+"forest_prediction": {
+"definition": "The engine's running forest prediction after the sweep's tree updates.",
+"gate": "reference_platform",
+"sha256": ["8e48a76e83ab52b81901cd287875dbd595503414cfaf9270f7a48f408b47e328", "ff7aa67688249e213fe7d63a43c15ebf45234cf568c6ece419c058a0cf87d30f", "915dc0f940a189fd231740e8225b6ea200596d65319cc640d3e81f5fb7b23a4b", "590290fd93e78df8eb6043dff24ee92d9b4e10a49e90a6f9d6307c299466bdbb", "20c38192d827e58103ce216c1f68490cebd0783130aeb7b8e39f63f592257966", "6759bc9aaae4766c2b3ca553b60d57ae7bd31bcd87be7dde16044911343c4d37", "702082dd20e7f0a031d79a6e4072a4708d34f94d94bd2ee648956e9dea3aa8e9", "5ed32c2cc862b2220320a939953435e71580bbb06c060ebfee933856f54b326d", "1402faa0579cfcf65894fbc01c56f1f4cb9b8b00773df3d8dc6d95050857082c", "725432acd9e06ccacbecd6f1d0ff83a13bfa4cfd0a4200839864267e71b1bb18", "2f1b0cbcf1835bb86bfe888061117190a8acdaab3854e9dec0c47cfd2cdb023a", "9710c9b6e033bffd89092552b80a722251031765132fa31ac74c8d0f5cc89032", "016af4f429e2512d499d5833cb2469b323c8b9548bd73935d8b51ae154a5f5cf", "06a0126ed68421d462c5e70a9d8dfaba09eec72e24df139c23a4abe2e7162e93", "62db2d1df8d277cf3de06d3d28b45a53444117640e1c8f2fbe9745bef06690a2", "10ae467398c0547607fcf84d1e0e55b2ef529541db437e99c3e17675031d25ab", "5ff3e53578a31f35ff7c16b480d5241dfbd673cd4e5b9f462c9b7bb48228c1ff", "9782fd2fcbae3d48241705b225ce4f5a1cbb9cc68c3899183a544b57b537d827", "cceb884f1486f021025d4d5937687f497fe91aa9dc46a4d102cb3de3a1cbc567", "bdd2825d510fd1d29948b3a18b2a0092354486aa93eff5815bcc978819ac144e", "5333e2cfae5fbe1ac35787199f8f600b068a636a00cdd3f5adea36e1ce1b29fb", "10fbc86963139edc26de7a6d089eaa475b97b1e4b55b863295829dbc74dea8f1", "754eb11501dee5c5c2a2daab98ee527b4f9522aa8ae781eb3a198b0cbb15a002", "44cc3ab3598279bb5ad03b983258ec829c49fa7b79ab6080c4650351db876bf9", "9fa149f01fba4362d02246b16ef3c8223785488e2846a57aa91078f02e09f9ed"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train that bart() returned for the sweep (keep_gfr = TRUE, so the grow-from-root sweeps come first).",
+"gate": "reference_platform",
+"sha256": ["57d77abc545262edd516d71d64180d2292c6d3758d12bdadcdbc01f65021125e", "dcc5bb80b057dafbd5e98ba05d29f0416d4062a17516a4ee9817ff1f18022eb6", "324fe97d571fa8215222d7c7a3b157291631969b6090be2e72fe7c82a7f86e6d", "f3dfa3346e7409ca4d61839d2e58110f112b10fac964799fcebabfd08b5b5a81", "735d7797928205df5d27f6df0cc55979c00bcff3fd063f9f55ed75480ef80a5b", "01a172e3643994cea860e025ee684c64091d415741347fe61b499273ac185db8", "edcdbf3b534fe9bad72cdf119ad24a655eb589dadf5c8df1bcf6ae04a0c18ecc", "b40c00fccdac9c7c03833f70a7ff374fd571b1b55eaf689fbdb306f4a5a0109a", "36f0556db3f6f1332b7f14453a752c1c8d7e9be023849a1265a0e480ddccd1b1", "6205786f5f8464a7bb0d1b8854c55bede58b735bd1087db593d95c70ca1ff8c4", "b81a2723344031ae017ed42fe2700436055eff1ae7d83eb863e1b896d9eb1ae9", "b3fda0c1521124e6a184dfcb94cd3078f9b4b12075559d7daf4d41ed159e51a9", "c713b43659a72d1f0cd43d7bdf4d3eef1f87e4ea1a0f4491827fced8c55a8817", "b11fb70bb75210a3ef0170664551ddc3218d6e9164b9a3b321ba8938d8e67067", "ebeaae56b38b90c1006ed533b718b521c697ff1ebeb3f64535e9009a162b5f9c", "71084a3847b0c8bd51741d34328e2b6861cf3da643c35887b64434f1c4c16f12", "22c1cd35a83264fc38238806be63891655f5b85a5f46e68661fe3b6db53cccf7", "abd05cc2815b58c40ec60516d8fe65e4f4d9946c5790b231aac7f6d8ebe843f0", "ec4e840f06fc96658fbc1fd0c04ece17bcaa6ed3946b6296a4d01e7b786b6fe5", "92cc66ef78879470a59f82ed6e719b2d624f104514c4cc0544a358b5d637ea37", "8296d7ec175c1ae323f6b8bc26e47844fafb252432890df0f57854da84558c34", "9db171f12596b8f810393921f69855ff26d3012f106b2665a6653645b382fe41", "b01b7a7334aafa98dc611c8ca38b5764ad26fb1141b5a3d8649fd2c8b7c2a79e", "89d93e5f0739a11818e8ac2468fadce7bb71c7c75fe312a9eca0a946f2f7cf7a", "62aaef7b82648347533c345a2d2a2fba80b2ed5ab3f18291dee2de8619c1f01e"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {
+"sweeps.leaf_scale": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.sigma2_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.sigma2": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+},
+"sweeps.leaf_scale_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the MCMC seed trajectories (make-fixtures.jl): with the generator reimplemented, a log call inside a variate transform can differ from the engine's library by 1 ULP and the difference is carried from sweep to sweep. On the generating platform with the system library the hashes require identical bits instead."
+}
+},
+"extensions": {
+"stochtree": {
+"case": "gfr-moderate",
+"note": "The engine's default schedule for grow-from-root (five sweeps, cutpoint grid size 100) with 50 trees, then 20 MCMC sweeps: 250 observations, 5 predictors, so the root thins its candidates.",
+"config": {
+"num_trees": {
+"type": "i64",
+"value": 50
+},
+"num_gfr": {
+"type": "i64",
+"value": 5
+},
+"num_mcmc": {
+"type": "i64",
+"value": 20
+},
+"seed": {
+"type": "i64",
+"value": 909
+},
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 5
+},
+"max_depth": {
+"type": "i64",
+"value": 10
+},
+"standardize": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sigma2_global_shape": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sigma2_global_scale": {
+"type": "f64",
+"bits": "0000000000000000",
+"decimal": 0.0
+},
+"sample_sigma2_leaf": {
+"type": "bool",
+"value": true
+},
+"sigma2_leaf_shape": {
+"type": "f64",
+"bits": "4008000000000000",
+"decimal": 3.0
+},
+"sigma2_leaf_scale": {
+"type": "f64",
+"bits": "3f847ae147ae1478",
+"decimal": 0.009999999999999995
+},
+"variable_weights": {
+"type": "f64[]",
+"shape": [5],
+"bits": ["3fc999999999999a", "3fc999999999999a", "3fc999999999999a", "3fc999999999999a", "3fc999999999999a"],
+"decimal": [0.2, 0.2, 0.2, 0.2, 0.2]
+},
+"cutpoint_grid_size": {
+"type": "i64",
+"value": 100
+},
+"num_features_subsample": {
+"type": "i64",
+"value": 5
+},
+"cutpoint_grid_size_requested": {
+"type": "i64",
+"value": 100
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [250, 5],
+"blob": {
+"path": "blobs/gfr-moderate-X.f64le",
+"sha256": "4dab209314304f110310829f1f5e2e8309eef272a8f1411bd2b129b7ad5a2202"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [250],
+"blob": {
+"path": "blobs/gfr-moderate-y.f64le",
+"sha256": "22d302d5ab9f96d7b9f6ed41d934fe23ae7d6cf102610980af59d945bd7066b3"
+}
+},
+"unpatched_engine_output_identical": true
+}
+}
+}

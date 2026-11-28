@@ -14,10 +14,11 @@
 """
     Compat.StochTree(version = v"0.4.5"; math = JuliaMath())
 
-The reference profile for StochTree's Gaussian BART by pure MCMC: constant
-leaves, numeric predictors, one chain, no grow-from-root sweeps, no variance
-forest, no random effects and no leaf regression. Only release `0.4.5` is
-supported; any other version is an error.
+The reference profile for StochTree's Gaussian BART: constant leaves,
+numeric predictors, one chain, MCMC sweeps optionally preceded by
+grow-from-root sweeps (milestone M7), no variance forest, no random effects
+and no leaf regression. Only release `0.4.5` is supported; any other version
+is an error.
 
 `math` is the [`MathProvider`](@ref) the kernels call `log` and `pow`
 through: [`JuliaMath`](@ref) (the default), [`SystemLibm`](@ref) (the C
@@ -79,9 +80,9 @@ engine's defaults.
 - `variable_weights = nothing`: split-variable weights; `nothing` means
   `1 / p` each, which is what `bart()` passes.
 
-The engine's own default for `num_gfr` is 5 grow-from-root sweeps. The
-profile covers `num_gfr = 0` only, so that is the one departure from a
-default call of `bart()`.
+The engine's own default for `num_gfr` is 5 grow-from-root sweeps; the
+profile's `Compat.sample` takes `num_gfr` (default 0) and the options of
+those sweeps, [`StochTreeGFRConfig`](@ref), separately.
 """
 struct StochTreeConfig
     num_trees::Int

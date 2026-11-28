@@ -17,7 +17,9 @@
 # Outputs (in the output directory):
 #   scalars.f64le             outcome_mean, outcome_scale, sigma2_init,
 #                             sigma2_leaf_init, a_global, b_global, a_leaf, b_leaf
-#   sigma2_global.f64le       num_mcmc doubles, original scale (as returned)
+#   sigma2_global.f64le       num_gfr + num_mcmc doubles, original scale (as returned;
+#                             num_gfr is 0 unless the case sets it, and then the
+#                             grow-from-root sweeps are kept and come first)
 #   sigma2_leaf.f64le         num_mcmc doubles (as returned)
 #   y_hat_train.f64le         n * num_mcmc doubles, column-major, original scale
 #   engine.txt                package version and R version
@@ -38,6 +40,10 @@ config <- setNames(vapply(kv, function(x) x[[2]], ""), vapply(kv, function(x) x[
 num <- function(key) as.numeric(config[[key]])
 int <- function(key) as.integer(config[[key]])
 flag <- function(key) config[[key]] == "true"
+# Optional keys of the grow-from-root cases (milestone M7). Without them the
+# call is the pure-MCMC one the M4 fixtures were made with.
+optional_int <- function(key, default) if (key %in% names(config)) int(key) else default
+num_gfr <- optional_int("num_gfr", 0L)
 
 n <- int("n")
 p <- int("p")
@@ -62,6 +68,10 @@ general <- list(
   num_chains = 1,
   keep_every = 1
 )
+if (num_gfr > 0) {
+  general$keep_gfr <- TRUE
+  general$cutpoint_grid_size <- optional_int("cutpoint_grid_size", 100L)
+}
 mean_forest <- list(
   num_trees = int("num_trees"),
   alpha = num("alpha"),
@@ -74,7 +84,7 @@ mean_forest <- list(
 
 model <- bart(
   X_train = X, y_train = y,
-  num_gfr = 0, num_burnin = 0, num_mcmc = int("num_mcmc"),
+  num_gfr = num_gfr, num_burnin = 0, num_mcmc = int("num_mcmc"),
   general_params = general, mean_forest_params = mean_forest
 )
 
