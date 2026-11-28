@@ -49,6 +49,7 @@ makedocs(;
         "Predictors" => "predictors.md",
         "Diagnostics" => "diagnostics.md",
         "Integrations" => "integrations.md",
+        "Binary, Categorical and Time-to-Event Outcomes" => "outcomes.md",
         "API Reference" => "api.md",
         "API Reference: fitting and prediction" => "api_sampler.md",
         "API Reference: trees and moves" => "api_trees.md",

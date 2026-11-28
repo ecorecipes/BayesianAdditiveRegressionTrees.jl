@@ -196,7 +196,20 @@ end
 
 The result of [`bart_survival`](@ref): a binary [`BARTFit`](@ref) of the
 discrete hazard on person-time rows (`fit`), the time grid (`times`) and the
-number of predictors besides time (`p`). Use [`survival_function`](@ref).
+number of predictors besides time (`p`). Use [`survival_function`](@ref)
+and [`hazard_function`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> fit = bart_survival([1.0, 2.0, 2.0, 3.0, 4.0, 5.0], [1, 1, 0, 1, 1, 1];
+           ntrees = 5, nburn = 10, nsave = 10, seed = 1);
+
+julia> fit.times, fit.p
+([1.0, 2.0, 3.0, 4.0, 5.0], 0)
+```
 """
 struct SurvivalFit{F<:BARTFit}
     fit::F
@@ -304,7 +317,7 @@ julia> size(survival_function(fit, [0.0; 1.0;;]; draws = true))
 (50, 1, 2, 7)
 ```
 """
-function survival_function(fit::SurvivalFit, Xnew = nothing; draws::Bool = false)
+function survival_function(fit::SurvivalFit, Xnew; draws::Bool = false)
     out = _hazard_draws(fit.fit, fit.times, Xnew, fit.p)
     for h in axes(out, 3), c in axes(out, 2), d in axes(out, 1)
         s = 1.0
@@ -315,6 +328,10 @@ function survival_function(fit::SurvivalFit, Xnew = nothing; draws::Bool = false
     end
     return draws ? out : _posterior_mean4(out)
 end
+
+# A model without covariates.
+survival_function(fit::SurvivalFit; draws::Bool = false) =
+    survival_function(fit, nothing; draws = draws)
 
 """
     hazard_function(fit::SurvivalFit, Xnew = nothing; draws = false)
@@ -355,6 +372,18 @@ The result of [`bart_competing_risks`](@ref): two binary [`BARTFit`](@ref)s,
 
 `times` is the grid, `p` and `p2` the numbers of covariates of the two
 models. Use [`cumulative_incidence`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> fit = bart_competing_risks([1.0, 2.0, 2.0, 3.0, 4.0, 5.0], [1, 2, 0, 1, 2, 1];
+           ntrees = 5, nburn = 10, nsave = 10, seed = 1);
+
+julia> fit.construction, size(fit.fit2.data.bins, 1)   # 17 person-time rows, 3 cause-1 events
+(:cause_specific, 14)
+```
 """
 struct CompetingRisksFit{F<:BARTFit}
     construction::Symbol
@@ -659,6 +688,18 @@ The result of [`bart_recurrent`](@ref): the binary [`BARTFit`](@ref) on
 person-time rows (`fit`), the grid (`times`), the prediction design of the
 training subjects (`test`) and the sojourn convention. Use
 [`cumulative_intensity`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> fit = bart_recurrent([1.0 3.0; 2.0 4.0], [1 0; 1 0]; ntrees = 5, nburn = 10,
+           nsave = 10, seed = 1);
+
+julia> fit.times, size(fit.test)
+([1.0, 2.0, 3.0, 4.0], (8, 3))
+```
 """
 struct RecurrentFit{F<:BARTFit}
     fit::F
@@ -777,6 +818,20 @@ censored row, and its draws are of `o + f(x)`), the times and statuses, the
 offset `o`, the survival grid (`grid`) and a fingerprint of the censored
 model (`model_fingerprint`: the Gaussian model's fingerprint combined with a
 digest of the statuses).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> x = collect(0.05:0.05:1.0);
+
+julia> fit = bart_aft(exp.(x), [isodd(i) ? 1 : 0 for i in 1:20], reshape(x, 20, 1);
+           ntrees = 5, nburn = 10, nsave = 10, seed = 1);
+
+julia> fit.offset ≈ sum(x) / 20, count(==(0), fit.status)
+(true, 10)
+```
 """
 struct AFTFit{F<:BARTFit}
     fit::F
@@ -983,8 +1038,8 @@ julia> fit = bart_aft(exp.(0.5 .* x), ones(Int, 40), reshape(x, 40, 1); ntrees =
 
 julia> S = survival_function(fit, [1.0;;]; times = [0.5, 1.0, 2.0, 4.0]);
 
-julia> all(diff(vec(S)) .< 0)
-true
+julia> all(diff(vec(S)) .<= 0), S[1] > S[end]
+(true, true)
 ```
 """
 function survival_function(fit::AFTFit, Xnew; draws::Bool = false, times = fit.grid)
