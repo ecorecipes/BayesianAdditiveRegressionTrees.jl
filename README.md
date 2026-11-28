@@ -165,9 +165,13 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
   and the posterior of the noise standard deviation then sits below the true
   value. The first vignette shows this on simulated data, and the dbarts
   companion beside it shows the same pattern.
-- **No performance work and no speed claim.** Nothing has been benchmarked.
-  The sampler is written to allocate nothing per sweep, and that is tested;
-  how fast it is has not been measured.
+- **Speed.** On one machine (Apple M3 Pro, one core), against dbarts
+  restricted to grow and prune moves on the same model, the package's
+  sampling took 1.6 to 2 times as long as dbarts' for the same effective
+  sample size per draw, on Friedman data (n = 1,000 and 10,000) and Concrete
+  ([M6 benchmark report](lab/wiki/benchmarks/m6-2026-11-28.md)). The package
+  is slower than dbarts there; no engine's chains passed the convergence
+  thresholds in those runs. A sweep allocates nothing, and that is tested.
 - **Reproducibility** from a seed holds on one machine and Julia version.
   Across platforms the draws can differ.
 
@@ -181,7 +185,7 @@ implemented.
 | :---- | :---- |
 | `src/`, `test/`, `docs/` | The package, its tests and its Documenter site |
 | `vignettes/` | Quarto vignettes with their data and R companions |
-| `benchmark/` | Placeholder; see its README |
+| `benchmark/` | Benchmark apparatus, profiling and memory scripts; see its README |
 | `lab/reviews/` | The software review and benchmark kit the plan is built on (read-only inputs) |
 | `lab/wiki/` | Plans, designs, decisions and validation records |
 | `lab/code/` | Git-ignored checkouts of reference engines |

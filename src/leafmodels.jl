@@ -124,6 +124,13 @@ LeafSufficientStats(n::Integer, sum::Real, sumsq::Real) =
 # of Kahan's algorithm that also handles a term larger than the running sum).
 # The running sum is `s`, the accumulated rounding error is `c`, and the
 # result is `s + c` at the end.
+#
+# M6 measured two alternatives that give the same bits and kept neither:
+# Knuth's TwoSum for the error term (exact, like the select below, so the
+# results agree bit for bit) and `@inbounds` on the loops that call this.
+# Both made the compiled statistics kernel slower on Apple M3 (1.96 ns per
+# row and pass pair as written, 2.7 with TwoSum, 2.6 with `@inbounds`);
+# lab/wiki/milestones/m6-performance.md.
 @inline function _compensated_add(s::T, c::T, x::T) where {T<:AbstractFloat}
     t = s + x
     c += ifelse(abs(s) >= abs(x), (s - t) + x, (x - t) + s)
@@ -204,81 +211,134 @@ function _check_precision_weights(::Type{T}, weights, n::Int) where {T}
     return w
 end
 
+# ─── Two compensated sums at once (milestone M6) ────────────────────────────
+# Each pass of the statistics kernels carries two independent compensated
+# sums (the sum and the sum of squares; the deviations and their squares).
+# For Float64 and Float32 they are carried as the two lanes of one SIMD
+# vector, so that each step of Neumaier's algorithm is one vector instruction
+# for both sums instead of one scalar instruction for each. The vector code
+# is exactly the scalar `_compensated_add` lane by lane: IEEE addition,
+# subtraction, absolute value, comparison and select, with no fast-math
+# flags and no fused operations, so every lane rounds as the scalar code
+# does and the sums are identical bit for bit (checked in
+# test/test_leafmodels.jl). Other float types use the scalar code.
+const _Pair{T} = NTuple{2,VecElement{T}}
+
+@inline _pair(a::T, b::T) where {T} = (VecElement(a), VecElement(b))
+
+for (T, ty, fabs) in ((Float64, "double", "llvm.fabs.v2f64"), (Float32, "float", "llvm.fabs.v2f32"))
+    add_ir = """
+        %r = fadd <2 x $ty> %0, %1
+        ret <2 x $ty> %r"""
+    err_ir = """
+        declare <2 x $ty> @$fabs(<2 x $ty>)
+        define <2 x $ty> @entry(<2 x $ty> %s, <2 x $ty> %c, <2 x $ty> %x, <2 x $ty> %t) #0 {
+          %as = call <2 x $ty> @$fabs(<2 x $ty> %s)
+          %ax = call <2 x $ty> @$fabs(<2 x $ty> %x)
+          %ge = fcmp oge <2 x $ty> %as, %ax
+          %st = fsub <2 x $ty> %s, %t
+          %e1 = fadd <2 x $ty> %st, %x
+          %xt = fsub <2 x $ty> %x, %t
+          %e2 = fadd <2 x $ty> %xt, %s
+          %e = select <2 x i1> %ge, <2 x $ty> %e1, <2 x $ty> %e2
+          %c2 = fadd <2 x $ty> %c, %e
+          ret <2 x $ty> %c2
+        }
+        attributes #0 = { alwaysinline }
+        """
+    @eval @inline function _compensated_add2(s::_Pair{$T}, c::_Pair{$T}, x::_Pair{$T})
+        t = Base.llvmcall($add_ir, _Pair{$T}, Tuple{_Pair{$T},_Pair{$T}}, s, x)
+        c2 = Base.llvmcall(($err_ir, "entry"), _Pair{$T},
+            Tuple{_Pair{$T},_Pair{$T},_Pair{$T},_Pair{$T}}, s, c, x, t)
+        return t, c2
+    end
+end
+
+@inline function _compensated_add2(s::_Pair{T}, c::_Pair{T}, x::_Pair{T}) where {T}
+    t1, c1 = _compensated_add(s[1].value, c[1].value, x[1].value)
+    t2, c2 = _compensated_add(s[2].value, c[2].value, x[2].value)
+    return _pair(t1, t2), _pair(c1, c2)
+end
+
+# The value `s + c` of a lane, the result of a compensated sum.
+@inline _lane_sum(s::_Pair, c::_Pair, k::Int) = s[k].value + c[k].value
+
+# The first pass of the kernels below reads `r[i]`, or, with a `shift`,
+# first replaces `r[i]` by `r[i] + shift` and reads the result: the sampler
+# adds a tree's leaf value back to the residual of the leaf's rows and takes
+# the leaf's statistics in one pass over them instead of two (milestone M6).
+# The stored values and the statistics are those of the two separate passes,
+# bit for bit.
+@inline _shifted!(r::AbstractVector, i, ::Nothing) = r[i]
+@inline function _shifted!(r::AbstractVector{T}, i,
+    shift::T) where {T}
+    x = r[i] + shift
+    r[i] = x
+    return x
+end
+
 # The weighted form: the same passes with each term multiplied by its
 # weight. Every product is written so that a weight of exactly one leaves
 # the term unchanged (`(w * x) * x` is `x * x` when `w == 1`), and the
 # weight total and log-weight total of unit weights are `n` and `0` exactly,
 # so unit weights reproduce the unweighted statistics bit for bit.
 @inline function _leaf_sufficient_stats(r::AbstractVector{T}, w::AbstractVector{T},
-    indices) where {T<:AbstractFloat}
+    indices, shift::Union{Nothing,T} = nothing) where {T<:AbstractFloat}
     n = length(indices)
     n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
-    s = zero(T)
-    s_err = zero(T)
-    q = zero(T)
-    q_err = zero(T)
-    W = zero(T)
-    W_err = zero(T)
-    L = zero(T)
-    L_err = zero(T)
+    z = _pair(zero(T), zero(T))
+    # Lanes: (sum of w r, sum of w r^2) and (sum of w, sum of log w).
+    a, a_err, b, b_err = z, z, z, z
     for i in indices
-        x = r[i]
+        x = _shifted!(r, i, shift)
         wi = w[i]
         wx = wi * x
-        s, s_err = _compensated_add(s, s_err, wx)
-        q, q_err = _compensated_add(q, q_err, wx * x)
-        W, W_err = _compensated_add(W, W_err, wi)
-        L, L_err = _compensated_add(L, L_err, log(wi))
+        a, a_err = _compensated_add2(a, a_err, _pair(wx, wx * x))
+        b, b_err = _compensated_add2(b, b_err, _pair(wi, log(wi)))
     end
-    total = s + s_err
-    total_sq = q + q_err
-    wsum = W + W_err
+    total = _lane_sum(a, a_err, 1)
+    total_sq = _lane_sum(a, a_err, 2)
+    wsum = _lane_sum(b, b_err, 1)
+    logw = _lane_sum(b, b_err, 2)
     mean = total / wsum
-    d1 = zero(T)
-    d1_err = zero(T)
-    d2 = zero(T)
-    d2_err = zero(T)
+    # Lanes: (sum of w d, sum of w d^2).
+    d, d_err = z, z
     for i in indices
-        d = r[i] - mean
-        wd = w[i] * d
-        d1, d1_err = _compensated_add(d1, d1_err, wd)
-        d2, d2_err = _compensated_add(d2, d2_err, wd * d)
+        dev_i = r[i] - mean
+        wd = w[i] * dev_i
+        d, d_err = _compensated_add2(d, d_err, _pair(wd, wd * dev_i))
     end
-    dev = d1 + d1_err
-    dev_sq = d2 + d2_err
+    dev = _lane_sum(d, d_err, 1)
+    dev_sq = _lane_sum(d, d_err, 2)
     m2 = max(dev_sq - dev * (dev / wsum), zero(T))
-    return _leaf_stats_unchecked(n, total, total_sq, mean + dev / wsum, m2, wsum, L + L_err)
+    return _leaf_stats_unchecked(n, total, total_sq, mean + dev / wsum, m2, wsum, logw)
 end
 
-@inline function _leaf_sufficient_stats(r::AbstractVector{T}, indices) where {T<:AbstractFloat}
+@inline function _leaf_sufficient_stats(r::AbstractVector{T}, indices,
+    shift::Union{Nothing,T} = nothing) where {T<:AbstractFloat}
     n = length(indices)
     n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
-    s = zero(T)
-    s_err = zero(T)
-    q = zero(T)
-    q_err = zero(T)
+    z = _pair(zero(T), zero(T))
+    # Lanes: (sum of r, sum of r^2).
+    a, a_err = z, z
     for i in indices
-        x = r[i]
-        s, s_err = _compensated_add(s, s_err, x)
-        q, q_err = _compensated_add(q, q_err, x * x)
+        x = _shifted!(r, i, shift)
+        a, a_err = _compensated_add2(a, a_err, _pair(x, x * x))
     end
-    total = s + s_err
-    total_sq = q + q_err
+    total = _lane_sum(a, a_err, 1)
+    total_sq = _lane_sum(a, a_err, 2)
     mean = total / n
     # Second pass on deviations from the first-pass mean. `d1 = Σ d` is zero
     # in exact arithmetic and of rounding size otherwise; it corrects both the
     # mean and the centered sum of squares (Σ (d - d1/n)^2 = Σ d^2 - d1^2/n).
-    d1 = zero(T)
-    d1_err = zero(T)
-    d2 = zero(T)
-    d2_err = zero(T)
+    # Lanes: (sum of d, sum of d^2).
+    d, d_err = z, z
     for i in indices
-        d = r[i] - mean
-        d1, d1_err = _compensated_add(d1, d1_err, d)
-        d2, d2_err = _compensated_add(d2, d2_err, d * d)
+        dev_i = r[i] - mean
+        d, d_err = _compensated_add2(d, d_err, _pair(dev_i, dev_i * dev_i))
     end
-    dev = d1 + d1_err
-    dev_sq = d2 + d2_err
+    dev = _lane_sum(d, d_err, 1)
+    dev_sq = _lane_sum(d, d_err, 2)
     # By the Cauchy-Schwarz inequality Σ d^2 >= (Σ d)^2 / n for the computed
     # deviations, so a negative difference can only be rounding of size
     # eps * Σ d^2 (it occurs for exactly constant residuals). That is not the
@@ -293,6 +353,12 @@ end
 @inline _stats_of(r::AbstractVector, ::Nothing, rows) = _leaf_sufficient_stats(r, rows)
 @inline _stats_of(r::AbstractVector{T}, w::AbstractVector{T}, rows) where {T} =
     isempty(w) ? _leaf_sufficient_stats(r, rows) : _leaf_sufficient_stats(r, w, rows)
+
+# The sampler's add-back: `r[i] += shift` for each of `rows`, and the
+# statistics of the result.
+@inline _shift_stats_of!(r::AbstractVector{T}, w::AbstractVector{T}, rows, shift::T) where {T} =
+    isempty(w) ? _leaf_sufficient_stats(r, rows, shift) :
+    _leaf_sufficient_stats(r, w, rows, shift)
 
 # ─── Integrated likelihood ──────────────────────────────────────────────────
 

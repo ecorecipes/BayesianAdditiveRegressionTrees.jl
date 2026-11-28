@@ -242,7 +242,22 @@ function _has_legal_rule(bins::AbstractMatrix, rows, prior::TreePrior, depth::In
     length(rows) >= 2 * m || return false
     for v in axes(bins, 2)
         _has_weight(prior, v) || continue
-        _legal_cut_range(bins, v, rows, m, hist)[2] > 0 && return true
+        if m == 1
+            # The legal range `lo+1 : hi` is nonempty when two rows differ.
+            _two_distinct(bins, v, rows) && return true
+        else
+            _legal_cut_range(bins, v, rows, m, hist)[2] > 0 && return true
+        end
+    end
+    return false
+end
+
+# Whether two of `rows` (at least one) have different bins of variable `v`;
+# stops at the first that differs from the first row (milestone M6).
+@inline function _two_distinct(bins::AbstractMatrix, v::Integer, rows)
+    b0 = bins[rows[1], v]
+    for i in rows
+        bins[i, v] != b0 && return true
     end
     return false
 end
@@ -291,6 +306,57 @@ function _enumerate_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32
         legal_count[v] = count
     end
     return (nvariables, _weight_total(prior, legal_count, nvariables))
+end
+
+# ─── Lazy enumeration (milestone M6) ────────────────────────────────────────
+# A proposal needs the full legal range of one or two variables only (the
+# variable drawn, or the variable of an existing rule), and of every other
+# variable only whether it has a legal rule, which decides the count and the
+# total weight of `V_u`. Under `min_leaf_n = 1` that is whether two rows of
+# the node differ in the variable, which a scan can usually decide after a few
+# rows. `_enumerate_legal_lazy!` therefore marks each variable with a legal
+# rule by `legal_first[v] = 0, legal_count[v] = 1` ("legal, range not yet
+# computed") and returns the same count and total weight as
+# `_enumerate_legal!`, which depend only on which counts are positive;
+# `_resolve_legal!` computes the exact range of one variable when it is
+# needed. A computed range always has `legal_first >= 1`. Every integer a
+# proposal reads is the one the full enumeration gives, and the random draws
+# are the same, so the sampler's output is unchanged. Under `min_leaf_n > 1`
+# and the globally conditioned prior the full enumeration is used.
+
+function _enumerate_legal_lazy!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer)
+    prior.min_leaf_n == 1 ||
+        return _enumerate_legal!(legal_first, legal_count, hist, bins, rows, prior, depth)
+    open = _depth_permits(prior, depth) && length(rows) >= 2
+    nvariables = 0
+    for v in axes(bins, 2)
+        legal = open && _has_weight(prior, v) && _two_distinct(bins, v, rows)
+        legal_first[v] = 0
+        legal_count[v] = legal
+        nvariables += legal
+    end
+    return (nvariables, _weight_total(prior, legal_count, nvariables))
+end
+
+# Compute the range of variable `v` if `_enumerate_legal_lazy!` left it
+# unresolved; otherwise nothing changes.
+@inline function _resolve_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, v::Integer)
+    (legal_count[v] > 0 && legal_first[v] == 0) || return nothing
+    first, count = _legal_cut_range(bins, v, rows, prior.min_leaf_n, hist)
+    legal_first[v] = first
+    legal_count[v] = count
+    return nothing
+end
+
+# `_enumerate_node!` with the lazy enumeration under the default policy.
+@inline function _enumerate_node_lazy!(legal_first::Vector{Int32},
+    legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
+    ncuts::Vector{Int32}, tree::Tree, node::Integer, rows, prior::TreePrior)
+    prior.grid && return _enumerate_grid!(legal_first, legal_count, ncuts, tree, node, prior)
+    return _enumerate_legal_lazy!(legal_first, legal_count, hist, bins, rows, prior,
+        tree.depth[node])
 end
 
 _histogram_scratch(data::BARTData) = zeros(Int32, maximum(length, data.cutpoints; init = 0) + 1)
@@ -576,29 +642,39 @@ end
 # `scratch[1:count]`: the rows that go left, in their existing order, then the
 # rows that go right. Returns the number that go left. The rows are
 # partitioned once; the two passes read the same rule.
+#
+# One pass without branches on the data (milestone M6): every row is written
+# both to the next left slot, counted from the front, and to the next right
+# slot, counted from the back, and only the cursor of its side advances. A
+# write to the other side's slot lands where a later row of that side, or the
+# row itself at the meeting point, overwrites it. The right rows end up in
+# reverse order and are reversed in place. The result is the same as that of
+# two branching passes.
 function _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int, count::Int,
     bins::AbstractMatrix, variable::Integer, cutpoint::Integer)
     nleft = 0
+    nright = 0
     for position in first:first+count-1
         i = indices[position]
-        if _routes_left(bins[i, variable], cutpoint)
-            nleft += 1
-            scratch[nleft] = i
-        end
+        left = _routes_left(bins[i, variable], cutpoint)
+        scratch[nleft+1] = i
+        scratch[count-nright] = i
+        nleft += left
+        nright += !left
     end
-    filled = nleft
-    for position in first:first+count-1
-        i = indices[position]
-        if !_routes_left(bins[i, variable], cutpoint)
-            filled += 1
-            scratch[filled] = i
-        end
+    a, b = nleft + 1, count
+    while a < b
+        scratch[a], scratch[b] = scratch[b], scratch[a]
+        a += 1
+        b -= 1
     end
     return nleft
 end
 
 # Merge two ascending runs of `indices` into `scratch[1 : count_a + count_b]`,
-# ascending.
+# ascending. (M6 measured a branch-free form and kept this one: the
+# branch-free loop is bound by the latency of its dependent loads and took
+# twice as long on Apple M3.)
 function _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32},
     first_a::Int, count_a::Int, first_b::Int, count_b::Int)
     a, b = first_a, first_b

@@ -33,14 +33,16 @@ end
 # Draws of the regression function, original units, for the rows of one
 # chunk: `dest[draw, chain, first_row + i - 1]` for row `i` of `bins`.
 function _predict_draws_chunk!(dest::AbstractArray{<:Any,3}, fit::BARTFit{T},
-    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int) where {T}
-    transform = fit.data.transform
+    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
+    acc::Vector{T}) where {T}
     nsave = fit.transition.nsave
     for (chain, forest) in enumerate(forests)
-        for draw in 1:nsave, i in axes(bins, 1)
-            # Original units, or the probability for probit (outcome_predict.jl).
-            dest[draw, chain, first_row+i-1] =
-                _draw_value(fit, _retained_fit(forest, draw, bins, i))
+        for draw in 1:nsave
+            _retained_fits!(acc, forest, draw, bins)
+            for i in axes(bins, 1)
+                # Original units, or the probability for probit (outcome_predict.jl).
+                dest[draw, chain, first_row+i-1] = _draw_value(fit, acc[i])
+            end
         end
     end
     return dest
@@ -48,17 +50,26 @@ end
 
 # The posterior mean for the rows of one chunk. The mean is taken on the
 # transformed scale in Float64, over chains and then draws, and mapped back.
+#
+# Each row's total is accumulated over the chains and then the draws, in that
+# order, whether the rows are visited one at a time or, as here, a block at a
+# time (the block form is milestone M6's; the totals are the same bit for
+# bit).
 function _predict_mean_chunk!(dest::AbstractVector, fit::BARTFit{T},
-    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int) where {T}
-    transform = fit.data.transform
+    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
+    acc::Vector{T}, totals::Vector{Float64}) where {T}
     nsave = fit.transition.nsave
     ndraws = nsave * length(forests)
-    for i in axes(bins, 1)
-        total = 0.0
-        for forest in forests, draw in 1:nsave
-            total += _mean_term(fit, _retained_fit(forest, draw, bins, i))
+    nrows = size(bins, 1)
+    fill!(totals, 0.0)
+    for forest in forests, draw in 1:nsave
+        _retained_fits!(acc, forest, draw, bins)
+        for i in 1:nrows
+            totals[i] += _mean_term(fit, acc[i])
         end
-        dest[first_row+i-1] = _mean_value(fit, total / ndraws)
+    end
+    for i in 1:nrows
+        dest[first_row+i-1] = _mean_value(fit, totals[i] / ndraws)
     end
     return dest
 end
@@ -70,8 +81,8 @@ In-place form of [`predict`](@ref predict(::BARTFit, ::Any)). The shape of
 `dest` chooses the quantity: a vector with one element per row of `Xnew`
 receives the posterior mean of the regression function, and an array of size
 `(nsave, nchains, nrows)` receives its draws. Rows are processed `chunk_size`
-at a time, so the only allocation is the bin matrix of one chunk; the result
-does not depend on `chunk_size`.
+at a time, so the only allocations are the bin matrix of one chunk and two
+work vectors of its length; the result does not depend on `chunk_size`.
 
 # Example
 
@@ -116,13 +127,17 @@ function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
             "got an array with $(ndims(dest)) dimensions"))
     end
     Base.require_one_based_indexing(dest)
+    T = eltype(fit.sigma)
+    acc = Vector{T}(undef, min(chunk, nrows))
+    totals = ndims(dest) == 1 ? Vector{Float64}(undef, min(chunk, nrows)) : Float64[]
     for first_row in 1:chunk:nrows
         rows = first_row:min(first_row + chunk - 1, nrows)
         bins = bin_predictors(fit.data, view(Xnew, rows, :))
         if ndims(dest) == 1
-            _predict_mean_chunk!(dest, fit, forests, bins, first_row)
+            _predict_mean_chunk!(dest, fit, forests, bins, first_row, acc,
+                resize!(totals, length(rows)))
         else
-            _predict_draws_chunk!(dest, fit, forests, bins, first_row)
+            _predict_draws_chunk!(dest, fit, forests, bins, first_row, acc)
         end
     end
     return dest
@@ -337,11 +352,12 @@ function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng) where {T
     upper = Vector{T}(undef, nrows)
     buffer = Array{T,3}(undef, nsave, nchains, min(chunk, nrows))
     column = Vector{T}(undef, nsave * nchains)
+    acc = Vector{T}(undef, min(chunk, nrows))
     tail = (1 - probability) / 2
     for first_row in 1:chunk:nrows
         rows = first_row:min(first_row + chunk - 1, nrows)
         bins = bin_predictors(fit.data, view(Xnew, rows, :))
-        _predict_draws_chunk!(buffer, fit, forests, bins, 1)
+        _predict_draws_chunk!(buffer, fit, forests, bins, 1, acc)
         for (local_row, row) in enumerate(rows)
             index = 0
             for chain in 1:nchains, draw in 1:nsave

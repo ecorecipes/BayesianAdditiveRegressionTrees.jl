@@ -70,8 +70,12 @@ function predict_latent(fit::BARTFit{T}, Xnew; draws::Bool = false) where {T}
     nsave = fit.transition.nsave
     offset = fit.model.offset
     out = Array{T,3}(undef, nsave, length(forests), nrows)
-    for (chain, forest) in enumerate(forests), draw in 1:nsave, i in 1:nrows
-        out[draw, chain, i] = T(offset + Float64(_retained_fit(forest, draw, bins, i)))
+    acc = Vector{T}(undef, nrows)
+    for (chain, forest) in enumerate(forests), draw in 1:nsave
+        _retained_fits!(acc, forest, draw, bins)
+        for i in 1:nrows
+            out[draw, chain, i] = T(offset + Float64(acc[i]))
+        end
     end
     draws && return out
     return T[sum(Float64, view(out, :, :, i)) / (nsave * length(forests)) for i in 1:nrows]

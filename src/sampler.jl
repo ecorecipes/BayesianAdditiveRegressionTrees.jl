@@ -491,12 +491,10 @@ function _restore_fit!(r::Vector{T}, state::TreeState{T}, weights::Vector{T}) wh
     tree = state.tree
     for node in _node_ids(tree)
         (tree.used[node] && _is_leaf(tree, node)) || continue
-        value = tree.value[node]
-        rows = _node_rows(state, node)
-        for i in rows
-            r[i] += value
-        end
-        state.stats[node] = _stats_of(r, weights, rows)
+        # `r[i] += value` for the leaf's rows and their statistics, in one
+        # pass over them.
+        state.stats[node] = _shift_stats_of!(r, weights, _node_rows(state, node),
+            tree.value[node])
     end
     return nothing
 end

@@ -151,8 +151,17 @@ the two engines sample the same posterior; matched comparisons are M4.
 
 ## Benchmarks
 
-None exists yet; `benchmark/README.md` says what will go there. Do not add
-placeholder analyses or invented numbers.
+`benchmark/` holds the workload preparation, the engine adapters
+(`benchmark/src/BARTBench.jl`), the run plans in `workloads.json`, a
+BenchmarkTools suite (`benchmarks.jl`), profiling, memory and JET audit
+scripts, and recorded results under `benchmark/results/`. Reports are in
+`lab/wiki/benchmarks/`. Declare a plan in `workloads.json` before running
+it; record extensions as amendments. Do not add placeholder analyses or
+invented numbers.
+
+`test/test_pinned_draws.jl` holds SHA-256 digests of sampler output. An
+optimisation must leave them unchanged; a change that moves one changes the
+draws and needs a decision and re-validation, not a re-pin.
 
 ## Clean-room roles
 

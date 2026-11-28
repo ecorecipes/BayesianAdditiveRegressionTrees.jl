@@ -4,6 +4,22 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Performance (M6).** Faster sweeps and prediction with the same draws:
+  for a given seed every draw, fit and prediction is bit-identical to
+  before on the recording platform (`test/test_pinned_draws.jl` pins
+  digests recorded before the changes). The leaf statistics carry their two
+  compensated sums in one SIMD vector and the residual add-back is fused into
+  their first pass; under `min_leaf_n = 1` the legal rules of a node are
+  enumerated lazily (only the drawn variable's range is computed); the stable
+  partition of a node's rows has no data-dependent branches; prediction
+  visits one tree for a block of rows. A small workload runs at
+  precompilation, so the first fit in a session compiles less (load time
+  grows slightly). Measured effects are in
+  `lab/wiki/milestones/m6-performance.md`. `predict!` now allocates two work
+  vectors per call besides the bin matrix of a chunk. New benchmark scripts:
+  `benchmark/profile.jl`, `benchmark/memory.jl`, `benchmark/jet_audit.jl`;
+  the M6 gate plans `m6` and `m6-long` in `benchmark/workloads.json`.
+
 - **Reference-engine kernels (M4 close-out).** The reference suite rebuilds the
   actual structure kernels of BART `wbart` (grows from single-split trees
   accepted with half the ratio) and of dbarts and BayesTree (change move without

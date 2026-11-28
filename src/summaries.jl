@@ -326,6 +326,7 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = 2
     ice_upper = ice ? Matrix{T}(undef, nrows, G) : nothing
     row_draws = ice ? Vector{T}(undef, nsave * nchains) : T[]
     values_by_row = ice ? Matrix{T}(undef, nsave * nchains, nrows) : Matrix{T}(undef, 0, 0)
+    acc = Vector{T}(undef, nrows)
     for g in 1:G
         for (c, j) in enumerate(columns), i in 1:nrows
             bins[i, j] = grid_bins[g, c]
@@ -334,9 +335,10 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = 2
         for (chain, forest) in enumerate(forests), draw in 1:nsave
             index += 1
             total = 0.0
+            _retained_fits!(acc, forest, draw, bins)
             for i in 1:nrows
                 # The value `predict` reports for this draw (outcome_predict.jl).
-                value = _draw_value(fit, _retained_fit(forest, draw, bins, i))
+                value = _draw_value(fit, acc[i])
                 total += Float64(value)
                 ice && (values_by_row[index, i] = value)
             end

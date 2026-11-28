@@ -231,6 +231,15 @@ end
 # last eligible variable absorbing the rounding of the cumulative sum.
 function _draw_rule(rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int32},
     legal_count::Vector{Int32}, nvariables::Int, weight_sum::Float64)
+    variable = _draw_variable(rng, prior, legal_count, nvariables, weight_sum)
+    return (variable, _draw_cutpoint(rng, legal_first, legal_count, variable))
+end
+
+# The two halves of `_draw_rule`: the variable needs only which counts are
+# positive; the cutpoint needs the range of the variable drawn, which the
+# lazy enumeration computes in between (partitions.jl).
+function _draw_variable(rng::AbstractRNG, prior::TreePrior, legal_count::Vector{Int32},
+    nvariables::Int, weight_sum::Float64)
     variable = 0
     lw = prior.log_weights
     if lw === nothing
@@ -252,8 +261,13 @@ function _draw_rule(rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int3
             cumulative > target && break
         end
     end
+    return Int32(variable)
+end
+
+@inline function _draw_cutpoint(rng::AbstractRNG, legal_first::Vector{Int32},
+    legal_count::Vector{Int32}, variable::Integer)
     cutpoint = Int(legal_first[variable]) + rand(rng, 0:Int(legal_count[variable])-1)
-    return (Int32(variable), Int32(cutpoint))
+    return Int32(cutpoint)
 end
 
 """

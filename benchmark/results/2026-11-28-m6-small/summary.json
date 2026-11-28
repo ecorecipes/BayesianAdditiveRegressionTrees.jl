@@ -1,0 +1,3006 @@
+{
+  "controls": {
+    "burn": 2000,
+    "chains": 4,
+    "engine_versions": {
+      "dbarts": "0.9.34",
+      "julia": "julia",
+      "stochtree": "0.4.5"
+    },
+    "engines": [
+      "julia",
+      "dbarts",
+      "stochtree"
+    ],
+    "hot": false,
+    "nsave": 15000,
+    "seed_labels": [
+      "2026112821",
+      "2026112822",
+      "2026112823"
+    ],
+    "thin": 1,
+    "time_limit_s": 14400,
+    "workloads": [
+      "friedman1_n1000",
+      "concrete_canonical"
+    ]
+  },
+  "finished_at": "2026-11-28T18:19:04.945Z",
+  "hardware": {
+    "blas_threads": 1,
+    "blas_vendor": "libopenblas64_.0.3.30.dylib",
+    "compiler": "Julia 1.13.4, LLVM 20.1.8",
+    "concurrency_policy": "one worker process per record; chains run one after another on one Julia thread; one BLAS thread",
+    "cpu_model": "Apple M3 Pro",
+    "device_kind": "cpu",
+    "devices": [],
+    "logical_cores": 12,
+    "os": "Darwin 25.6.0 aarch64",
+    "physical_cores": 12,
+    "precision": "float64",
+    "processes": 1,
+    "ram_bytes": 19327352832,
+    "threads_per_chain": 1
+  },
+  "plan": "m6",
+  "rows": [
+    {
+      "allocated_bytes": 557094128,
+      "allocation_count": 6356820,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 375.47205758751096,
+          "ess_per_sampling_cpu_s": 6.988865705280315,
+          "ess_per_sampling_wall_s": 6.9809293280786155,
+          "ess_tail": 1052.450827303688,
+          "mcse_mean": 0.03572807479919785,
+          "mean": 19.5124033599414,
+          "rhat": 1.0653088365000427,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 257.57797849842,
+          "ess_per_sampling_cpu_s": 4.79443906406663,
+          "ess_per_sampling_wall_s": 4.788994621650997,
+          "ess_tail": 625.4391018552659,
+          "mcse_mean": 0.04827000282054681,
+          "mean": 13.687465841538009,
+          "rhat": 1.0808529567667666,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 233.57424288329588,
+          "ess_per_sampling_cpu_s": 4.3476444724343155,
+          "ess_per_sampling_wall_s": 4.342707398533175,
+          "ess_tail": 593.8328650866029,
+          "mcse_mean": 0.06388874534195692,
+          "mean": 13.703136340872936,
+          "rhat": 1.1510254052405615,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 312.9420533882264,
+          "ess_per_sampling_cpu_s": 5.824960714034569,
+          "ess_per_sampling_wall_s": 5.81834603758189,
+          "ess_tail": 535.4303269369873,
+          "mcse_mean": 0.04535337268936429,
+          "mean": 15.095832845129648,
+          "rhat": 1.0669424194733204,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 296.07417531027136,
+          "ess_per_sampling_cpu_s": 5.510989721419776,
+          "ess_per_sampling_wall_s": 5.504731582398614,
+          "ess_tail": 568.8123458663648,
+          "mcse_mean": 0.04643198763025622,
+          "mean": 10.783413454920828,
+          "rhat": 1.0782924600558343,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 248.31404829701995,
+          "ess_per_sampling_cpu_s": 4.622004490648113,
+          "ess_per_sampling_wall_s": 4.6167558605252,
+          "ess_tail": 457.8939457776534,
+          "mcse_mean": 1.9765332106659643,
+          "mean": -1275.7956630240271,
+          "rhat": 1.0403316958173185,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 373.19295368437565,
+          "ess_per_sampling_cpu_s": 6.946443504252265,
+          "ess_per_sampling_wall_s": 6.9385553006173915,
+          "ess_tail": 774.7082265354542,
+          "mcse_mean": 0.0029520780678286623,
+          "mean": 0.7552966204525798,
+          "rhat": 1.0261102787894476,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 1179.2340090706803,
+          "ess_per_sampling_cpu_s": 21.949724241659318,
+          "ess_per_sampling_wall_s": 21.924798696027004,
+          "ess_tail": 4778.761520750079,
+          "mcse_mean": 0.0015181178633519035,
+          "mean": 2.3944660833333336,
+          "rhat": 1.0070697993566946,
+          "status": "ok"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 3.681640625,
+      "load_average_1min_before": 3.30615234375,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.85981344e8,
+        "allocated_bytes:ingestion": 2.695808e6,
+        "allocated_bytes:initialization": 1.809784e7,
+        "allocated_bytes:preprocessing": 8.078592e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.000878425765625,
+        "compilation_jit_s": 1.667752874,
+        "engine_run_wall_s": 61.522650417,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 4.036140293273282,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 6.065944024759613,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.01765825,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.025871833,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.006024458,
+        "process_peak_rss_bytes": 6.99727872e8,
+        "process_wall_s": 69.77187895774841,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 53.112897471999766,
+        "sweep_wall_s_per_sweep": 0.0008852149578666628
+      },
+      "peak_rss_bytes": 671760384,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/friedman1_n1000__julia__grow_prune_only__2026112821__bench__cold.json",
+      "run_id": "friedman1_n1000__julia__grow_prune_only__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 7.027399000000001,
+          "wall_reason": null,
+          "wall_s": 7.027406125
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.6674259999999999,
+          "wall_reason": null,
+          "wall_s": 1.669199
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.32079400000000646,
+          "wall_reason": null,
+          "wall_s": 0.32079
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.004985000000000017,
+          "wall_reason": null,
+          "wall_s": 0.00580025
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.04097599999999968,
+          "wall_reason": null,
+          "wall_s": 0.0409725
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7171109999991838,
+          "wall_reason": null,
+          "wall_s": 0.6688744699999877
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.03374699999999997,
+          "wall_reason": null,
+          "wall_s": 0.03374425
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.06668,
+          "wall_reason": null,
+          "wall_s": 1.1513469219207764
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 53.72432000000081,
+          "wall_reason": null,
+          "wall_s": 53.785397322000016
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.9186789999999974,
+          "wall_reason": null,
+          "wall_s": 1.014337791
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 66.93757500000001,
+          "wall_reason": null,
+          "wall_s": 67.13457917192078
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": 557161776,
+      "allocation_count": 6356809,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 358.8164698550156,
+          "ess_per_sampling_cpu_s": 6.75820060686567,
+          "ess_per_sampling_wall_s": 6.749030156499281,
+          "ess_tail": 975.0460436880835,
+          "mcse_mean": 0.037636100375998335,
+          "mean": 19.454590961783417,
+          "rhat": 1.067875065753372,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 295.86391063243263,
+          "ess_per_sampling_cpu_s": 5.572508032292061,
+          "ess_per_sampling_wall_s": 5.564946491683971,
+          "ess_tail": 604.4388134844836,
+          "mcse_mean": 0.04178409919222864,
+          "mean": 13.366681381110832,
+          "rhat": 1.041769999920204,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 223.29262391543614,
+          "ess_per_sampling_cpu_s": 4.205649609851192,
+          "ess_per_sampling_wall_s": 4.199942809587468,
+          "ess_tail": 698.0655201747949,
+          "mcse_mean": 0.07023873558403239,
+          "mean": 13.557492212924718,
+          "rhat": 1.1398021943048575,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 272.542981968552,
+          "ess_per_sampling_cpu_s": 5.133265334451038,
+          "ess_per_sampling_wall_s": 5.126299818375759,
+          "ess_tail": 661.5055025460256,
+          "mcse_mean": 0.052805365048583484,
+          "mean": 14.909084891751029,
+          "rhat": 1.0320424995161046,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 339.82306691441386,
+          "ess_per_sampling_cpu_s": 6.400465558272486,
+          "ess_per_sampling_wall_s": 6.391780531719073,
+          "ess_tail": 890.121370917917,
+          "mcse_mean": 0.042852719468295504,
+          "mean": 10.84611534742982,
+          "rhat": 1.0285892880175265,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 250.35807349265494,
+          "ess_per_sampling_cpu_s": 4.715419236177879,
+          "ess_per_sampling_wall_s": 4.709020710804401,
+          "ess_tail": 520.9226395886308,
+          "mcse_mean": 1.9313507821374818,
+          "mean": -1279.2061379918207,
+          "rhat": 1.0350878462023363,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 381.8039866098965,
+          "ess_per_sampling_cpu_s": 7.191163591385148,
+          "ess_per_sampling_wall_s": 7.1814056376593625,
+          "ess_tail": 945.4639674933373,
+          "mcse_mean": 0.0029090452726844842,
+          "mean": 0.760212941178381,
+          "rhat": 1.0220284432064821,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 1016.8470350052393,
+          "ess_per_sampling_cpu_s": 19.15200896948434,
+          "ess_per_sampling_wall_s": 19.126020905813533,
+          "ess_tail": 3204.0360391522822,
+          "mcse_mean": 0.0016557270463787982,
+          "mean": 2.393123583333333,
+          "rhat": 1.013886274777329,
+          "status": "failed"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 3.98681640625,
+      "load_average_1min_before": 3.681640625,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.85983536e8,
+        "allocated_bytes:ingestion": 2.695808e6,
+        "allocated_bytes:initialization": 1.809784e7,
+        "allocated_bytes:preprocessing": 8.078592e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.000872186578125,
+        "compilation_jit_s": 1.705060835,
+        "engine_run_wall_s": 60.8589775,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 4.113741041617976,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 6.273585299882774,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.019029042,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.0,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.031677626,
+        "process_peak_rss_bytes": 7.34969856e8,
+        "process_wall_s": 69.32341313362122,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 52.40358977699966,
+        "sweep_wall_s_per_sweep": 0.0008733931629499943
+      },
+      "peak_rss_bytes": 702513152,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/friedman1_n1000__julia__grow_prune_only__2026112822__bench__cold.json",
+      "run_id": "friedman1_n1000__julia__grow_prune_only__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 6.976686,
+          "wall_reason": null,
+          "wall_s": 6.977492625
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.704286999999999,
+          "wall_reason": null,
+          "wall_s": 1.7065325
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.3193700000000206,
+          "wall_reason": null,
+          "wall_s": 0.319368292
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.005279000000000256,
+          "wall_reason": null,
+          "wall_s": 0.007544875
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.016270999999999702,
+          "wall_reason": null,
+          "wall_s": 0.016268667
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7714260000002984,
+          "wall_reason": null,
+          "wall_s": 0.6995818079999995
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.03369500000000025,
+          "wall_reason": null,
+          "wall_s": 0.033691209
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.088319,
+          "wall_reason": null,
+          "wall_s": 1.195310115814209
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 53.093491999999706,
+          "wall_reason": null,
+          "wall_s": 53.1656344
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.9182990000000046,
+          "wall_reason": null,
+          "wall_s": 1.009756708
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 66.336675,
+          "wall_reason": null,
+          "wall_s": 66.5420289488142
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": 557140720,
+      "allocation_count": 6356811,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 345.52752393293895,
+          "ess_per_sampling_cpu_s": 6.540769389383835,
+          "ess_per_sampling_wall_s": 6.535823804897303,
+          "ess_tail": 740.5574447615442,
+          "mcse_mean": 0.0393213656631923,
+          "mean": 19.502032734191953,
+          "rhat": 1.0486103793094113,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 285.968786881088,
+          "ess_per_sampling_cpu_s": 5.413333983529699,
+          "ess_per_sampling_wall_s": 5.409240871699032,
+          "ess_tail": 433.0086465614371,
+          "mcse_mean": 0.04380436770567334,
+          "mean": 13.455311295714278,
+          "rhat": 1.0363353388879373,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 237.8976321563197,
+          "ess_per_sampling_cpu_s": 4.503356295624516,
+          "ess_per_sampling_wall_s": 4.499951233053572,
+          "ess_tail": 740.983255772194,
+          "mcse_mean": 0.06367636199475962,
+          "mean": 13.637824129643132,
+          "rhat": 1.1251635603177492,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 232.9780170286217,
+          "ess_per_sampling_cpu_s": 4.410228930057419,
+          "ess_per_sampling_wall_s": 4.406894282635979,
+          "ess_tail": 439.2104550779863,
+          "mcse_mean": 0.05587465979485018,
+          "mean": 14.960111854348456,
+          "rhat": 1.1759172769068553,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 369.7817337638331,
+          "ess_per_sampling_cpu_s": 6.999896903799717,
+          "ess_per_sampling_wall_s": 6.994604165365774,
+          "ess_tail": 878.3596523979525,
+          "mcse_mean": 0.03913948455125992,
+          "mean": 10.785917474263284,
+          "rhat": 1.0403466266023587,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 226.46262078361121,
+          "ess_per_sampling_cpu_s": 4.286893735702997,
+          "ess_per_sampling_wall_s": 4.283652344072662,
+          "ess_tail": 440.4621429591027,
+          "mcse_mean": 2.2111482169257273,
+          "mean": -1269.6726396004365,
+          "rhat": 1.0121247179941497,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 328.38431740603323,
+          "ess_per_sampling_cpu_s": 6.2162517960796535,
+          "ess_per_sampling_wall_s": 6.211551584741066,
+          "ess_tail": 793.7049704370945,
+          "mcse_mean": 0.0032650734178494463,
+          "mean": 0.7462915037181023,
+          "rhat": 1.0088687523775348,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 733.0649209795534,
+          "ess_per_sampling_cpu_s": 13.876777574757645,
+          "ess_per_sampling_wall_s": 13.866285112508761,
+          "ess_tail": 2333.2956579213724,
+          "mcse_mean": 0.001989761903457713,
+          "mean": 2.3888398333333334,
+          "rhat": 1.0330373143856653,
+          "status": "failed"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 3.48681640625,
+      "load_average_1min_before": 3.98681640625,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.85978832e8,
+        "allocated_bytes:ingestion": 2.695808e6,
+        "allocated_bytes:initialization": 1.809784e7,
+        "allocated_bytes:preprocessing": 8.078592e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.0008648508072499999,
+        "compilation_jit_s": 1.595674419,
+        "engine_run_wall_s": 60.492840208,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 3.743626849143417,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 5.428482383649188,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.017424334,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.0,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.006137208,
+        "process_peak_rss_bytes": 7.20945152e8,
+        "process_wall_s": 68.79386687278748,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 52.171919602999814,
+        "sweep_wall_s_per_sweep": 0.0008695319933833302
+      },
+      "peak_rss_bytes": 686604288,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/friedman1_n1000__julia__grow_prune_only__2026112823__bench__cold.json",
+      "run_id": "friedman1_n1000__julia__grow_prune_only__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 6.918802,
+          "wall_reason": null,
+          "wall_s": 6.918806458
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.5969689999999996,
+          "wall_reason": null,
+          "wall_s": 1.596965
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.3181860000000114,
+          "wall_reason": null,
+          "wall_s": 0.318183
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.005238999999999994,
+          "wall_reason": null,
+          "wall_s": 0.007724125
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.014663000000000537,
+          "wall_reason": null,
+          "wall_s": 0.01465975
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7325859999999356,
+          "wall_reason": null,
+          "wall_s": 0.6926605990000151
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.03366199999999964,
+          "wall_reason": null,
+          "wall_s": 0.033657916
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.092037,
+          "wall_reason": null,
+          "wall_s": 1.2455270290374756
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 52.82674000000006,
+          "wall_reason": null,
+          "wall_s": 52.866713400999984
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.9275280000000095,
+          "wall_reason": null,
+          "wall_s": 1.021991458
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 65.88524600000001,
+          "wall_reason": null,
+          "wall_s": 66.13693740403748
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 344.5742268532882,
+          "ess_per_sampling_cpu_s": 12.824706969379493,
+          "ess_per_sampling_wall_s": 12.82088952423308,
+          "ess_tail": 920.7880657196193,
+          "mcse_mean": 0.038686248578715735,
+          "mean": 19.41291257931683,
+          "rhat": 1.0849691818880531,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 330.01189515755897,
+          "ess_per_sampling_cpu_s": 12.282711595859721,
+          "ess_per_sampling_wall_s": 12.27905548286795,
+          "ess_tail": 979.2409621600563,
+          "mcse_mean": 0.03827815808759769,
+          "mean": 13.395987405058262,
+          "rhat": 1.0475732200888492,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 264.1706470385863,
+          "ess_per_sampling_cpu_s": 9.832166407569835,
+          "ess_per_sampling_wall_s": 9.829239732050391,
+          "ess_tail": 708.1022470079636,
+          "mcse_mean": 0.05967747432349575,
+          "mean": 13.466384195559245,
+          "rhat": 1.069407895856752,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 272.19989334314494,
+          "ess_per_sampling_cpu_s": 10.131006898285877,
+          "ess_per_sampling_wall_s": 10.127991268907016,
+          "ess_tail": 735.2637858891412,
+          "mcse_mean": 0.050349089276608014,
+          "mean": 14.901998575149388,
+          "rhat": 1.027700244412756,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 361.37035583923506,
+          "ess_per_sampling_cpu_s": 13.449842036595022,
+          "ess_per_sampling_wall_s": 13.445838511654825,
+          "ess_tail": 918.3322069195556,
+          "mcse_mean": 0.040890868866077436,
+          "mean": 10.694995569574647,
+          "rhat": 1.005231641125078,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 275.8047987897426,
+          "ess_per_sampling_cpu_s": 10.265177861759067,
+          "ess_per_sampling_wall_s": 10.262122294602717,
+          "ess_tail": 670.9539113806125,
+          "mcse_mean": 1.7693658769038645,
+          "mean": -1276.4262009649324,
+          "rhat": 1.0619740579372492,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 431.58372574796783,
+          "ess_per_sampling_cpu_s": 16.0631132108072,
+          "ess_per_sampling_wall_s": 16.05833181083375,
+          "ess_tail": 1278.939406909466,
+          "mcse_mean": 0.002662279093449618,
+          "mean": 0.7562516566909699,
+          "rhat": 1.0390992781878612,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 1029.5006147455053,
+          "ess_per_sampling_cpu_s": 38.31697985505082,
+          "ess_per_sampling_wall_s": 38.305574294742726,
+          "ess_tail": 3580.0720371138837,
+          "mcse_mean": 0.0016187833989182642,
+          "mean": 2.388171583333333,
+          "rhat": 1.004491967193046,
+          "status": "ok"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 3.89599609375,
+      "load_average_1min_before": 3.48681640625,
+      "metrics": {
+        "engine_call_cpu_s": 30.89,
+        "engine_call_wall_s": 30.899,
+        "engine_run_wall_s": 30.899,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 8.926010511335079,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 13.967562890319034,
+        "process_peak_rss_bytes": 9.76764928e8,
+        "process_wall_s": 32.68729901313782
+      },
+      "peak_rss_bytes": 976764928,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__dbarts__grow_prune_only__2026112821__bench__cold.json",
+      "run_id": "friedman1_n1000__dbarts__grow_prune_only__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 3.5800000000000005,
+          "wall_reason": null,
+          "wall_s": 3.579999999999999
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.04600000000000001,
+          "wall_reason": null,
+          "wall_s": 0.051000000000000045
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.156,
+          "wall_reason": null,
+          "wall_s": 0.245
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 26.868,
+          "wall_reason": null,
+          "wall_s": 26.875999999999998
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.04099999999999682
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 32.145
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 293.18451846153783,
+          "ess_per_sampling_cpu_s": 10.82540776359849,
+          "ess_per_sampling_wall_s": 10.823010021098522,
+          "ess_tail": 672.1625260744718,
+          "mcse_mean": 0.04420254659549799,
+          "mean": 19.493861457793844,
+          "rhat": 1.0770030319882815,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 370.7232139480014,
+          "ess_per_sampling_cpu_s": 13.688410218513512,
+          "ess_per_sampling_wall_s": 13.685378343534328,
+          "ess_tail": 856.0111560285789,
+          "mcse_mean": 0.03588893794544655,
+          "mean": 13.562958058224494,
+          "rhat": 1.0065689489887772,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 271.6448813724583,
+          "ess_per_sampling_cpu_s": 10.030088297915976,
+          "ess_per_sampling_wall_s": 10.027866712409404,
+          "ess_tail": 709.742963248764,
+          "mcse_mean": 0.05715634017590976,
+          "mean": 13.318065353536245,
+          "rhat": 1.077868157121994,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 318.9811218457998,
+          "ess_per_sampling_cpu_s": 11.777909457807477,
+          "ess_per_sampling_wall_s": 11.775300743689314,
+          "ess_tail": 750.8296875354971,
+          "mcse_mean": 0.04623878757152947,
+          "mean": 14.725706321988415,
+          "rhat": 1.0300406039604864,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 366.30856935883475,
+          "ess_per_sampling_cpu_s": 13.525405950553292,
+          "ess_per_sampling_wall_s": 13.522410179734754,
+          "ess_tail": 847.4755069285192,
+          "mcse_mean": 0.040229664986000384,
+          "mean": 10.901318125059971,
+          "rhat": 1.0143357608421988,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 255.85353975298548,
+          "ess_per_sampling_cpu_s": 9.447016200309623,
+          "ess_per_sampling_wall_s": 9.44492376067723,
+          "ess_tail": 496.7337021782762,
+          "mcse_mean": 1.9059668512268768,
+          "mean": -1284.091009387066,
+          "rhat": 1.1171839093880698,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 386.5070263228055,
+          "ess_per_sampling_cpu_s": 14.271204309818172,
+          "ess_per_sampling_wall_s": 14.268043350541012,
+          "ess_tail": 885.7947301414765,
+          "mcse_mean": 0.0029236095395418697,
+          "mean": 0.7675902826886811,
+          "rhat": 1.0730804885014167,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 728.1881122755186,
+          "ess_per_sampling_cpu_s": 26.887276604346592,
+          "ess_per_sampling_wall_s": 26.88132128448886,
+          "ess_tail": 2503.296007029116,
+          "mcse_mean": 0.0019879177123801354,
+          "mean": 2.390822333333334,
+          "rhat": 1.0191842564446394,
+          "status": "failed"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 3.4287109375,
+      "load_average_1min_before": 3.89599609375,
+      "metrics": {
+        "engine_call_cpu_s": 31.148,
+        "engine_call_wall_s": 31.156000000000002,
+        "engine_run_wall_s": 31.156000000000002,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 8.212015013255407,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 12.405540708781789,
+        "process_peak_rss_bytes": 9.781248e8,
+        "process_wall_s": 32.98602509498596
+      },
+      "peak_rss_bytes": 978124800,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__dbarts__grow_prune_only__2026112822__bench__cold.json",
+      "run_id": "friedman1_n1000__dbarts__grow_prune_only__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 3.635999999999997,
+          "wall_reason": null,
+          "wall_s": 3.638000000000003
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.047000000000000014,
+          "wall_reason": null,
+          "wall_s": 0.04899999999999999
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.157,
+          "wall_reason": null,
+          "wall_s": 0.23500000000000001
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 27.082999999999995,
+          "wall_reason": null,
+          "wall_s": 27.089
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.03999999999999915
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 32.414
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 294.7778576693296,
+          "ess_per_sampling_cpu_s": 10.917294087971912,
+          "ess_per_sampling_wall_s": 10.914868651435908,
+          "ess_tail": 872.3795043835827,
+          "mcse_mean": 0.04470646084536942,
+          "mean": 19.286254661984813,
+          "rhat": 1.1489678758673796,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 239.17164506292895,
+          "ess_per_sampling_cpu_s": 8.85788100673786,
+          "ess_per_sampling_wall_s": 8.855913098934682,
+          "ess_tail": 564.8537707306958,
+          "mcse_mean": 0.05012180198496352,
+          "mean": 13.403385631160074,
+          "rhat": 1.1118719515216005,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 233.22644167883118,
+          "ess_per_sampling_cpu_s": 8.637696443792127,
+          "ess_per_sampling_wall_s": 8.635777453209581,
+          "ess_tail": 763.7308991349419,
+          "mcse_mean": 0.0647345355549878,
+          "mean": 12.948338106283902,
+          "rhat": 1.1611609877929379,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 324.6254679397238,
+          "ess_per_sampling_cpu_s": 12.022720193315946,
+          "ess_per_sampling_wall_s": 12.020049170204903,
+          "ess_tail": 673.8418823609916,
+          "mcse_mean": 0.04429034290006407,
+          "mean": 14.923701233447934,
+          "rhat": 1.0346788161480327,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 333.78652352561056,
+          "ess_per_sampling_cpu_s": 12.362005982208458,
+          "ess_per_sampling_wall_s": 12.359259581797701,
+          "ess_tail": 905.8129381099748,
+          "mcse_mean": 0.04279670119288462,
+          "mean": 10.87214259351663,
+          "rhat": 1.0550886844728509,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 276.9743243606016,
+          "ess_per_sampling_cpu_s": 10.257928386378342,
+          "ess_per_sampling_wall_s": 10.255649437575503,
+          "ess_tail": 662.8484861827402,
+          "mcse_mean": 1.811025781482221,
+          "mean": -1274.148844385615,
+          "rhat": 1.0376453204286835,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 423.1737000314511,
+          "ess_per_sampling_cpu_s": 15.672519537478284,
+          "ess_per_sampling_wall_s": 15.66903765806832,
+          "ess_tail": 1380.6262684646063,
+          "mcse_mean": 0.0027457186577547186,
+          "mean": 0.7528682167306106,
+          "rhat": 1.0248102467758988,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 967.032130543886,
+          "ess_per_sampling_cpu_s": 35.81467836538965,
+          "ess_per_sampling_wall_s": 35.80672161083741,
+          "ess_tail": 2966.300358018888,
+          "mcse_mean": 0.001699950352692888,
+          "mean": 2.3992224166666665,
+          "rhat": 1.009749767645323,
+          "status": "ok"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 3.70361328125,
+      "load_average_1min_before": 3.4287109375,
+      "metrics": {
+        "engine_call_cpu_s": 31.026999999999997,
+        "engine_call_wall_s": 31.032,
+        "engine_run_wall_s": 31.032,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 8.925442264778345,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 13.63668793604831,
+        "process_peak_rss_bytes": 9.70129408e8,
+        "process_wall_s": 32.783661127090454
+      },
+      "peak_rss_bytes": 970129408,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__dbarts__grow_prune_only__2026112823__bench__cold.json",
+      "run_id": "friedman1_n1000__dbarts__grow_prune_only__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 3.5820000000000025,
+          "wall_reason": null,
+          "wall_s": 3.581999999999999
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.05399999999999999,
+          "wall_reason": null,
+          "wall_s": 0.056999999999999995
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.16399999999999998,
+          "wall_reason": null,
+          "wall_s": 0.221
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 27.000999999999998,
+          "wall_reason": null,
+          "wall_s": 27.007
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.03900000000000148
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 32.300000000000004
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 347.90216271645215,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1049.9133386331525,
+          "mcse_mean": 0.035869924652962334,
+          "mean": 19.354276744755552,
+          "rhat": 1.0733998627762662,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 238.3582827404452,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 531.5493364987997,
+          "mcse_mean": 0.04793983460604305,
+          "mean": 13.614295616247302,
+          "rhat": 1.0470820760692223,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 322.4761598778662,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 535.838985072733,
+          "mcse_mean": 0.045792413645441246,
+          "mean": 13.060790554338451,
+          "rhat": 1.0304988459181184,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 306.6886963430035,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 605.9829271401522,
+          "mcse_mean": 0.04101989989084382,
+          "mean": 14.6843989786812,
+          "rhat": 1.044801702297584,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 407.84685524669646,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1122.6951125535895,
+          "mcse_mean": 0.03580996277958319,
+          "mean": 10.9613043136768,
+          "rhat": 1.0148412584753048,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 245.23908288371484,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 599.9175617147616,
+          "mcse_mean": 1.7493136703378884,
+          "mean": -1277.7192894075315,
+          "rhat": 1.0831313537243197,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 399.2127404786294,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1322.912235408373,
+          "mcse_mean": 0.0026696944797966076,
+          "mean": 0.7575995394400328,
+          "rhat": 1.0479856961922107,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 732.031853781799,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 2549.397623535086,
+          "mcse_mean": 0.0016098554233437003,
+          "mean": 2.282885083333333,
+          "rhat": 1.034237633381207,
+          "status": "failed"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 2.7431640625,
+      "load_average_1min_before": 3.70361328125,
+      "metrics": {
+        "engine_call_cpu_s": 195.60500000000002,
+        "engine_call_wall_s": 198.823,
+        "engine_run_wall_s": 198.823,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.2334542929324819,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 2.007880076644198,
+        "process_peak_rss_bytes": 5.859704832e9,
+        "process_wall_s": 202.80734014511108
+      },
+      "peak_rss_bytes": 5859704832,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__stochtree__engine_default__2026112821__bench__cold.json",
+      "run_id": "friedman1_n1000__stochtree__engine_default__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.045999999999999985,
+          "wall_reason": null,
+          "wall_s": 0.04799999999999999
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.134,
+          "wall_reason": null,
+          "wall_s": 0.197
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.023000000000024556
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 200.01500000000001
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 365.6587685294192,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 926.4939901653702,
+          "mcse_mean": 0.035751079267803174,
+          "mean": 19.39369355626522,
+          "rhat": 1.0667544643033824,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 222.46205828396793,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 625.4733220183216,
+          "mcse_mean": 0.05172810769984272,
+          "mean": 13.548105407200275,
+          "rhat": 1.169284022044763,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 278.43671776972826,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 637.6906357519615,
+          "mcse_mean": 0.050860023825168764,
+          "mean": 12.842791245950282,
+          "rhat": 1.0645778210494286,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 205.13178879770317,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 602.285822804883,
+          "mcse_mean": 0.059405602360312906,
+          "mean": 15.044868970755926,
+          "rhat": 1.2654738293059873,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 320.33617462540127,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 857.9838509048274,
+          "mcse_mean": 0.042406662690027325,
+          "mean": 11.129820938624565,
+          "rhat": 1.0825118884832519,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 257.6049318982296,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 664.2844496752684,
+          "mcse_mean": 1.745661178534405,
+          "mean": -1277.1028599772264,
+          "rhat": 1.0904098106475288,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 417.2784187960242,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1311.485906024338,
+          "mcse_mean": 0.0026424226291145887,
+          "mean": 0.7569055266930991,
+          "rhat": 1.0531101152314255,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 917.2887913011635,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 3040.493467350703,
+          "mcse_mean": 0.001401431156649778,
+          "mean": 2.2886105833333334,
+          "rhat": 1.0040125882633688,
+          "status": "ok"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 2.033203125,
+      "load_average_1min_before": 2.7431640625,
+      "metrics": {
+        "engine_call_cpu_s": 192.484,
+        "engine_call_wall_s": 194.253,
+        "engine_run_wall_s": 194.253,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.3261310347754198,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 2.148118272541604,
+        "process_peak_rss_bytes": 6.510772224e9,
+        "process_wall_s": 196.52633595466614
+      },
+      "peak_rss_bytes": 6510772224,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__stochtree__engine_default__2026112822__bench__cold.json",
+      "run_id": "friedman1_n1000__stochtree__engine_default__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.046999999999999986,
+          "wall_reason": null,
+          "wall_s": 0.04799999999999999
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.138,
+          "wall_reason": null,
+          "wall_s": 0.217
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.02400000000000091
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 195.945
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 339.35546352045276,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1006.8568450290337,
+          "mcse_mean": 0.037871544742365454,
+          "mean": 19.46462238593089,
+          "rhat": 1.0572580707062909,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 313.56466634352887,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 626.6006389519166,
+          "mcse_mean": 0.03808296097641212,
+          "mean": 13.779073523081454,
+          "rhat": 1.0152091298141979,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 233.54519753775875,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 624.9146824668885,
+          "mcse_mean": 0.061729275687317446,
+          "mean": 13.233959962533591,
+          "rhat": 1.1863728183129947,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 297.7442953108815,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 906.493697916624,
+          "mcse_mean": 0.043322989459633254,
+          "mean": 14.701296980385255,
+          "rhat": 1.0883215166766005,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 302.36603549133196,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 738.8789160641053,
+          "mcse_mean": 0.0430203553475411,
+          "mean": 10.869126668709688,
+          "rhat": 1.0535611058858128,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 253.58581825701515,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 425.7164323941567,
+          "mcse_mean": 1.7391174975250572,
+          "mean": -1281.6318496911824,
+          "rhat": 1.0355318551972992,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 413.0880003077281,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 881.6246243466875,
+          "mcse_mean": 0.0026200082648399135,
+          "mean": 0.7635118476663015,
+          "rhat": 1.0202216575005232,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 866.8970403245585,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 3573.2207960305905,
+          "mcse_mean": 0.0014536201436924307,
+          "mean": 2.2814864166666666,
+          "rhat": 1.0045280716514542,
+          "status": "ok"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 2.23046875,
+      "load_average_1min_before": 2.033203125,
+      "metrics": {
+        "engine_call_cpu_s": 192.719,
+        "engine_call_wall_s": 195.848,
+        "engine_run_wall_s": 195.848,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.2948093330389645,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 2.1092275658047472,
+        "process_peak_rss_bytes": 6.43121152e9,
+        "process_wall_s": 199.79447603225708
+      },
+      "peak_rss_bytes": 6431211520,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/friedman1_n1000__stochtree__engine_default__2026112823__bench__cold.json",
+      "run_id": "friedman1_n1000__stochtree__engine_default__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.04600000000000001,
+          "wall_reason": null,
+          "wall_s": 0.04899999999999999
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.137,
+          "wall_reason": null,
+          "wall_s": 0.219
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.02400000000000091
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 197.031
+        }
+      },
+      "validation_errors": [],
+      "workload": "friedman1_n1000"
+    },
+    {
+      "allocated_bytes": 520964080,
+      "allocation_count": 6325293,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1119.102567291557,
+          "ess_per_sampling_cpu_s": 25.95508672359559,
+          "ess_per_sampling_wall_s": 25.931637261738743,
+          "ess_tail": 3717.4126735917644,
+          "mcse_mean": 0.050844622288458624,
+          "mean": 43.751790820296684,
+          "rhat": 1.0088620706325138,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 327.02253188599093,
+          "ess_per_sampling_cpu_s": 7.584557862478182,
+          "ess_per_sampling_wall_s": 7.577705494686417,
+          "ess_tail": 1112.1621920530167,
+          "mcse_mean": 0.1014551363327022,
+          "mean": 32.4962811859331,
+          "rhat": 1.0914322915002042,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 266.597308090069,
+          "ess_per_sampling_cpu_s": 6.183129637975478,
+          "ess_per_sampling_wall_s": 6.177543408804075,
+          "ess_tail": 521.2094286914223,
+          "mcse_mean": 0.16556977010839485,
+          "mean": 6.66371024105493,
+          "rhat": 1.0351921800820107,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 250.09143115551117,
+          "ess_per_sampling_cpu_s": 5.80031265604121,
+          "ess_per_sampling_wall_s": 5.795072287868524,
+          "ess_tail": 449.91061697545183,
+          "mcse_mean": 0.13440766278680738,
+          "mean": 33.08951979179664,
+          "rhat": 1.2120483794157744,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 469.0144359060293,
+          "ess_per_sampling_cpu_s": 10.877743215280974,
+          "ess_per_sampling_wall_s": 10.867915576200755,
+          "ess_tail": 1518.0700823877585,
+          "mcse_mean": 0.1267956473962832,
+          "mean": 32.65586844551913,
+          "rhat": 1.0306255254173409,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 246.0947174480227,
+          "ess_per_sampling_cpu_s": 5.707617800431768,
+          "ess_per_sampling_wall_s": 5.702461178636202,
+          "ess_tail": 419.27169683992565,
+          "mcse_mean": 1.7836747706945797,
+          "mean": -2050.9458184948367,
+          "rhat": 1.0729418527545485,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 373.60803307748733,
+          "ess_per_sampling_cpu_s": 8.665004605097836,
+          "ess_per_sampling_wall_s": 8.65717609359485,
+          "ess_tail": 906.452544685224,
+          "mcse_mean": 0.036819226171686294,
+          "mean": 8.577306014991054,
+          "rhat": 1.0467590927571773,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 813.9780619645984,
+          "ess_per_sampling_cpu_s": 18.878404720781308,
+          "ess_per_sampling_wall_s": 18.861348779642203,
+          "ess_tail": 2576.4092378582227,
+          "mcse_mean": 0.001988842299222784,
+          "mean": 2.6319359166666665,
+          "rhat": 1.0067699254226365,
+          "status": "ok"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 1.44970703125,
+      "load_average_1min_before": 2.23046875,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.85985728e8,
+        "allocated_bytes:ingestion": 1.202336e6,
+        "allocated_bytes:initialization": 1.487832e7,
+        "allocated_bytes:preprocessing": 3.43328e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.0006905024635,
+        "compilation_jit_s": 1.54192592,
+        "engine_run_wall_s": 49.384469999,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 4.9832410361598685,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 7.56529396964375,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.01547725,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.0,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.005833042,
+        "process_peak_rss_bytes": 7.27662592e8,
+        "process_wall_s": 57.44308304786682,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 42.43243093200022,
+        "sweep_wall_s_per_sweep": 0.0007072071822000037
+      },
+      "peak_rss_bytes": 677724160,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/concrete_canonical__julia__grow_prune_only__2026112821__bench__cold.json",
+      "run_id": "concrete_canonical__julia__grow_prune_only__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 5.524,
+          "wall_reason": null,
+          "wall_s": 5.524019708
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.5430760000000001,
+          "wall_reason": null,
+          "wall_s": 1.543074541
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.2854629999999929,
+          "wall_reason": null,
+          "wall_s": 0.285459417
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.00410300000000019,
+          "wall_reason": null,
+          "wall_s": 0.006091667
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.013241999999999976,
+          "wall_reason": null,
+          "wall_s": 0.013239833
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7303090000000338,
+          "wall_reason": null,
+          "wall_s": 0.691332717000005
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.03086899999999959,
+          "wall_reason": null,
+          "wall_s": 0.030866
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.070195,
+          "wall_reason": null,
+          "wall_s": 1.2815070152282715
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 43.11688799999997,
+          "wall_reason": null,
+          "wall_s": 43.155877741
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.8851650000000078,
+          "wall_reason": null,
+          "wall_s": 0.979170625
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 54.572756,
+          "wall_reason": null,
+          "wall_s": 54.88161584822827
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": 521017712,
+      "allocation_count": 6325289,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1327.7266974974577,
+          "ess_per_sampling_cpu_s": 31.20717922029268,
+          "ess_per_sampling_wall_s": 31.178474010250792,
+          "ess_tail": 4314.15541335228,
+          "mcse_mean": 0.04624427162356194,
+          "mean": 43.5722679545923,
+          "rhat": 1.0091808644083196,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 406.52118211515926,
+          "ess_per_sampling_cpu_s": 9.554962938551068,
+          "ess_per_sampling_wall_s": 9.546174024431101,
+          "ess_tail": 1138.1499886647412,
+          "mcse_mean": 0.08744612000797249,
+          "mean": 32.400001771748634,
+          "rhat": 1.0559670166177668,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 402.1676977703562,
+          "ess_per_sampling_cpu_s": 9.452637688605368,
+          "ess_per_sampling_wall_s": 9.4439428960262,
+          "ess_tail": 1291.4552278541387,
+          "mcse_mean": 0.11850080480570899,
+          "mean": 6.986141939716975,
+          "rhat": 1.056026059594205,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 443.4942328595625,
+          "ess_per_sampling_cpu_s": 10.423985624527282,
+          "ess_per_sampling_wall_s": 10.414397359765719,
+          "ess_tail": 1275.8881763381435,
+          "mcse_mean": 0.08337128570840509,
+          "mean": 33.411384821464615,
+          "rhat": 1.0322357850992958,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 363.5883234856032,
+          "ess_per_sampling_cpu_s": 8.545859622170244,
+          "ess_per_sampling_wall_s": 8.537998908655855,
+          "ess_tail": 949.3118235518106,
+          "mcse_mean": 0.1566597206536712,
+          "mean": 33.24564596737515,
+          "rhat": 1.039048711839427,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 305.03037223969943,
+          "ess_per_sampling_cpu_s": 7.169500705272303,
+          "ess_per_sampling_wall_s": 7.162906004027838,
+          "ess_tail": 781.9969340577477,
+          "mcse_mean": 1.5107326994379278,
+          "mean": -2055.669456288387,
+          "rhat": 1.0150851348941223,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 480.6650505582505,
+          "ess_per_sampling_cpu_s": 11.297656668330335,
+          "ess_per_sampling_wall_s": 11.287264777241546,
+          "ess_tail": 1508.251412728905,
+          "mcse_mean": 0.031871291882248354,
+          "mean": 8.668777641224976,
+          "rhat": 1.0096434727941526,
+          "status": "ok"
+        },
+        "tree_size": {
+          "ess_bulk": 771.1788168254901,
+          "ess_per_sampling_cpu_s": 18.125955886047407,
+          "ess_per_sampling_wall_s": 18.109283140098594,
+          "ess_tail": 2387.446379073999,
+          "mcse_mean": 0.002044708429664111,
+          "mean": 2.6283871666666663,
+          "rhat": 1.0148761263189232,
+          "status": "failed"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 1.6015625,
+      "load_average_1min_before": 1.44970703125,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.8596616e8,
+        "allocated_bytes:ingestion": 1.202336e6,
+        "allocated_bytes:initialization": 1.487832e7,
+        "allocated_bytes:preprocessing": 3.43328e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.000683538989625,
+        "compilation_jit_s": 1.567527502,
+        "engine_run_wall_s": 48.773125626,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 6.254066523821342,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 9.855120917286822,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.016703791,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.0,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.034293833,
+        "process_peak_rss_bytes": 7.30464256e8,
+        "process_wall_s": 56.74095892906189,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 41.81606906900047,
+        "sweep_wall_s_per_sweep": 0.0006969344844833412
+      },
+      "peak_rss_bytes": 686899200,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/concrete_canonical__julia__grow_prune_only__2026112822__bench__cold.json",
+      "run_id": "concrete_canonical__julia__grow_prune_only__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 5.468313999999999,
+          "wall_reason": null,
+          "wall_s": 5.468311917
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.5687730000000002,
+          "wall_reason": null,
+          "wall_s": 1.568770083
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.2865359999999981,
+          "wall_reason": null,
+          "wall_s": 0.286532541
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.004372000000000487,
+          "wall_reason": null,
+          "wall_s": 0.006801209
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.01406900000000011,
+          "wall_reason": null,
+          "wall_s": 0.014065625
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7451910000001032,
+          "wall_reason": null,
+          "wall_s": 0.7060245000000039
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.031953999999999816,
+          "wall_reason": null,
+          "wall_s": 0.031950709
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.0638859999999999,
+          "wall_reason": null,
+          "wall_s": 1.1269559860229492
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 42.5455529999999,
+          "wall_reason": null,
+          "wall_s": 42.584723583999995
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.8765159999999952,
+          "wall_reason": null,
+          "wall_s": 0.958577
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 53.979324999999996,
+          "wall_reason": null,
+          "wall_s": 54.12735482002295
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": 520995408,
+      "allocation_count": 6325278,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1028.0644032106532,
+          "ess_per_sampling_cpu_s": 23.91506504026485,
+          "ess_per_sampling_wall_s": 23.87802768181255,
+          "ess_tail": 4353.984469498407,
+          "mcse_mean": 0.05344072367623532,
+          "mean": 43.6745345624714,
+          "rhat": 1.0196319023450937,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 399.2192894223629,
+          "ess_per_sampling_cpu_s": 9.286728771123347,
+          "ess_per_sampling_wall_s": 9.27234637652119,
+          "ess_tail": 1437.3406201454509,
+          "mcse_mean": 0.08699318761885907,
+          "mean": 32.56403459006178,
+          "rhat": 1.058119873532792,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 329.0913744407612,
+          "ess_per_sampling_cpu_s": 7.655397462806932,
+          "ess_per_sampling_wall_s": 7.643541517633987,
+          "ess_tail": 899.7008160582645,
+          "mcse_mean": 0.13528635845094217,
+          "mean": 7.027989030639834,
+          "rhat": 1.0410527399327494,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 353.3821444915773,
+          "ess_per_sampling_cpu_s": 8.220454811188203,
+          "ess_per_sampling_wall_s": 8.207723759402633,
+          "ess_tail": 1111.9704551235075,
+          "mcse_mean": 0.09842449094277755,
+          "mean": 33.22675281630741,
+          "rhat": 1.093445610464651,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 341.5840757591774,
+          "ess_per_sampling_cpu_s": 7.946005486609219,
+          "ess_per_sampling_wall_s": 7.933699475608373,
+          "ess_tail": 950.8420252401348,
+          "mcse_mean": 0.16010656454648767,
+          "mean": 33.238960757723085,
+          "rhat": 1.0724428805725479,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 290.76929570741527,
+          "ess_per_sampling_cpu_s": 6.7639406605638435,
+          "ess_per_sampling_wall_s": 6.753465318164666,
+          "ess_tail": 693.3742350224063,
+          "mcse_mean": 1.5491960341467907,
+          "mean": -2050.360865745149,
+          "rhat": 1.0468296386858995,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 461.4315754005432,
+          "ess_per_sampling_cpu_s": 10.733924939792637,
+          "ess_per_sampling_wall_s": 10.717301266600622,
+          "ess_tail": 1297.823867556157,
+          "mcse_mean": 0.031898050449705305,
+          "mean": 8.562780484506547,
+          "rhat": 1.0276424980048395,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 798.3805383550973,
+          "ess_per_sampling_cpu_s": 18.572107391341653,
+          "ess_per_sampling_wall_s": 18.543344693121533,
+          "ess_tail": 2205.229419239576,
+          "mcse_mean": 0.0020332599934995027,
+          "mean": 2.6287010833333335,
+          "rhat": 1.012839999825011,
+          "status": "failed"
+        }
+      },
+      "engine": "julia-bart",
+      "engine_version": "0.1.0-DEV",
+      "errors": [],
+      "load_average_1min_after": 1.21923828125,
+      "load_average_1min_before": 1.6015625,
+      "metrics": {
+        "allocated_bytes:burnin": 1152.0,
+        "allocated_bytes:compilation": 2.85959168e8,
+        "allocated_bytes:ingestion": 1.202336e6,
+        "allocated_bytes:initialization": 1.487832e7,
+        "allocated_bytes:preprocessing": 3.43328e6,
+        "allocated_bytes:sampling_hot": 1152.0,
+        "burnin_wall_s_per_sweep": 0.00069210984375,
+        "compilation_jit_s": 1.533834125,
+        "engine_run_wall_s": 49.304792916000004,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 5.897383976498907,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 9.358756991164707,
+        "gc_s:burnin": 0.0,
+        "gc_s:compilation": 0.015993417,
+        "gc_s:ingestion": 0.0,
+        "gc_s:initialization": 0.0,
+        "gc_s:preprocessing": 0.0,
+        "gc_s:sampling_hot": 0.031316792,
+        "process_peak_rss_bytes": 7.397376e8,
+        "process_wall_s": 57.21081304550171,
+        "sweep_allocated_bytes": 0.0,
+        "sweep_wall_s": 42.27808616900022,
+        "sweep_wall_s_per_sweep": 0.000704634769483337
+      },
+      "peak_rss_bytes": 687734784,
+      "peak_rss_method": "Sys.maxrss() (getrusage ru_maxrss) of the worker process at the end of this run: a process high-water mark including the Julia runtime and compiler",
+      "record": "records/concrete_canonical__julia__grow_prune_only__2026112823__bench__cold.json",
+      "run_id": "concrete_canonical__julia__grow_prune_only__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 5.536881,
+          "wall_reason": null,
+          "wall_s": 5.53687875
+        },
+        "compilation": {
+          "compilation_included": true,
+          "cpu_s": 1.5350549999999998,
+          "wall_reason": null,
+          "wall_s": 1.535052667
+        },
+        "diagnostics": {
+          "compilation_included": true,
+          "cpu_s": 0.2902559999999994,
+          "wall_reason": null,
+          "wall_s": 0.290252666
+        },
+        "ingestion": {
+          "compilation_included": true,
+          "cpu_s": 0.004185999999999801,
+          "wall_reason": null,
+          "wall_s": 0.006259541
+        },
+        "initialization": {
+          "compilation_included": true,
+          "cpu_s": 0.013243000000000116,
+          "wall_reason": null,
+          "wall_s": 0.013241708
+        },
+        "prediction": {
+          "compilation_included": false,
+          "cpu_s": 0.7665260000003489,
+          "wall_reason": null,
+          "wall_s": 0.6998432689999998
+        },
+        "preprocessing": {
+          "compilation_included": true,
+          "cpu_s": 0.03117499999999973,
+          "wall_reason": null,
+          "wall_s": 0.031170833
+        },
+        "process_startup": {
+          "compilation_included": true,
+          "cpu_s": 1.042589,
+          "wall_reason": null,
+          "wall_s": 1.1098711490631104
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 42.988149999999656,
+          "wall_reason": null,
+          "wall_s": 43.054829189
+        },
+        "serialization": {
+          "compilation_included": true,
+          "cpu_s": 0.9013449999999921,
+          "wall_reason": null,
+          "wall_s": 0.97608775
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": 54.495515,
+          "wall_reason": null,
+          "wall_s": 54.64004660706311
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1557.8558875473293,
+          "ess_per_sampling_cpu_s": 68.79165802116619,
+          "ess_per_sampling_wall_s": 68.78558316616608,
+          "ess_tail": 5990.568702921628,
+          "mcse_mean": 0.0428965980381478,
+          "mean": 43.718426903974574,
+          "rhat": 1.0025800427651148,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 435.2584643780559,
+          "ess_per_sampling_cpu_s": 19.22010352283211,
+          "ess_per_sampling_wall_s": 19.218406233577177,
+          "ess_tail": 1256.229517151399,
+          "mcse_mean": 0.08467311740124285,
+          "mean": 32.407466049859515,
+          "rhat": 1.0524695207174217,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 380.75159835188725,
+          "ess_per_sampling_cpu_s": 16.813194310336804,
+          "ess_per_sampling_wall_s": 16.81170957046482,
+          "ess_tail": 803.8551544752294,
+          "mcse_mean": 0.12398590878752402,
+          "mean": 6.784449695998984,
+          "rhat": 1.051761607637973,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 376.46034632399994,
+          "ess_per_sampling_cpu_s": 16.62370159516029,
+          "ess_per_sampling_wall_s": 16.62223358901448,
+          "ess_tail": 835.9103507873156,
+          "mcse_mean": 0.09409462215832891,
+          "mean": 32.991315785663765,
+          "rhat": 1.0252234300312877,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 409.4605537221736,
+          "ess_per_sampling_cpu_s": 18.080921739917585,
+          "ess_per_sampling_wall_s": 18.079325049548462,
+          "ess_tail": 1148.1245766047632,
+          "mcse_mean": 0.13833726533149074,
+          "mean": 33.9338476669383,
+          "rhat": 1.027681974594111,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 264.22191104643207,
+          "ess_per_sampling_cpu_s": 11.667487019625192,
+          "ess_per_sampling_wall_s": 11.666456686967152,
+          "ess_tail": 458.66061029998565,
+          "mcse_mean": 1.6639309057781162,
+          "mean": -2049.9493423963513,
+          "rhat": 1.0663496151332132,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 411.67984963415336,
+          "ess_per_sampling_cpu_s": 18.178921206135893,
+          "ess_per_sampling_wall_s": 18.177315861628106,
+          "ess_tail": 946.3901728817132,
+          "mcse_mean": 0.034292620949803204,
+          "mean": 8.554443353194388,
+          "rhat": 1.0402154445314011,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 914.8412604304312,
+          "ess_per_sampling_cpu_s": 40.39747683610489,
+          "ess_per_sampling_wall_s": 40.39390941497842,
+          "ess_tail": 3337.7809954599356,
+          "mcse_mean": 0.0018446079397829481,
+          "mean": 2.6335449166666667,
+          "rhat": 1.007626144555152,
+          "status": "ok"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 2.087890625,
+      "load_average_1min_before": 1.21923828125,
+      "metrics": {
+        "engine_call_cpu_s": 25.999000000000002,
+        "engine_call_wall_s": 26.002,
+        "engine_run_wall_s": 26.002,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 10.161599532591035,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 15.832622476507707,
+        "process_peak_rss_bytes": 8.55425024e8,
+        "process_wall_s": 27.65529990196228
+      },
+      "peak_rss_bytes": 855425024,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__dbarts__grow_prune_only__2026112821__bench__cold.json",
+      "run_id": "concrete_canonical__dbarts__grow_prune_only__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 2.998000000000003,
+          "wall_reason": null,
+          "wall_s": 3
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.04099999999999998,
+          "wall_reason": null,
+          "wall_s": 0.043999999999999984
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.153,
+          "wall_reason": null,
+          "wall_s": 0.23700000000000002
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 22.645999999999997,
+          "wall_reason": null,
+          "wall_s": 22.648
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.03900000000000148
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 27.153000000000002
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1411.507554581054,
+          "ess_per_sampling_cpu_s": 62.61678442822526,
+          "ess_per_sampling_wall_s": 62.619562334459594,
+          "ess_tail": 5911.769428249561,
+          "mcse_mean": 0.044153357516115155,
+          "mean": 43.67573244351459,
+          "rhat": 1.0063549851488602,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 411.295328834829,
+          "ess_per_sampling_cpu_s": 18.24573368977149,
+          "ess_per_sampling_wall_s": 18.246543136277403,
+          "ess_tail": 1242.323868698595,
+          "mcse_mean": 0.08475506343756208,
+          "mean": 32.01625855761614,
+          "rhat": 1.0474188812390934,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 279.7778831467988,
+          "ess_per_sampling_cpu_s": 12.41140462899471,
+          "ess_per_sampling_wall_s": 12.411955243635985,
+          "ess_tail": 588.5351864786402,
+          "mcse_mean": 0.15672478758136194,
+          "mean": 7.746861549821822,
+          "rhat": 1.1003757918933772,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 383.94001991134286,
+          "ess_per_sampling_cpu_s": 17.032207431077225,
+          "ess_per_sampling_wall_s": 17.032963041184633,
+          "ess_tail": 1206.8420785303388,
+          "mcse_mean": 0.09009199199768583,
+          "mean": 32.622160190625,
+          "rhat": 1.058150946736267,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 388.01986396733014,
+          "ess_per_sampling_cpu_s": 17.21319598825881,
+          "ess_per_sampling_wall_s": 17.213959627670913,
+          "ess_tail": 1190.5861554524283,
+          "mcse_mean": 0.14301561967851625,
+          "mean": 33.55311820542878,
+          "rhat": 1.0382606061332462,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 218.21889750968728,
+          "ess_per_sampling_cpu_s": 9.680547312114598,
+          "ess_per_sampling_wall_s": 9.680976776083016,
+          "ess_tail": 292.3929649710942,
+          "mcse_mean": 2.084744618975214,
+          "mean": -2041.3394570189284,
+          "rhat": 1.1200470442385189,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 309.70793657233304,
+          "ess_per_sampling_cpu_s": 13.739150766228951,
+          "ess_per_sampling_wall_s": 13.739760284474201,
+          "ess_tail": 483.73156470170113,
+          "mcse_mean": 0.043546654251676406,
+          "mean": 8.38427028433436,
+          "rhat": 1.0788120033569468,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 670.879446254991,
+          "ess_per_sampling_cpu_s": 29.761309832978036,
+          "ess_per_sampling_wall_s": 29.76263015194494,
+          "ess_tail": 2610.9957460534965,
+          "mcse_mean": 0.0022132885814270444,
+          "mean": 2.630554,
+          "rhat": 1.0123037440287213,
+          "status": "failed"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 2.0966796875,
+      "load_average_1min_before": 2.087890625,
+      "metrics": {
+        "engine_call_cpu_s": 25.897,
+        "engine_call_wall_s": 25.897000000000002,
+        "engine_run_wall_s": 25.897000000000002,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 8.426416091040942,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 11.959220626803607,
+        "process_peak_rss_bytes": 8.55375872e8,
+        "process_wall_s": 27.55236291885376
+      },
+      "peak_rss_bytes": 855375872,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__dbarts__grow_prune_only__2026112822__bench__cold.json",
+      "run_id": "concrete_canonical__dbarts__grow_prune_only__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 2.9950000000000014,
+          "wall_reason": null,
+          "wall_s": 2.9979999999999998
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.038000000000000006,
+          "wall_reason": null,
+          "wall_s": 0.04099999999999998
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.15200000000000002,
+          "wall_reason": null,
+          "wall_s": 0.22
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 22.542,
+          "wall_reason": null,
+          "wall_s": 22.541000000000004
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.038999999999997925
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 27.065
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1041.094269245635,
+          "ess_per_sampling_cpu_s": 46.074272846770874,
+          "ess_per_sampling_wall_s": 46.07427284677088,
+          "ess_tail": 3383.9030416101873,
+          "mcse_mean": 0.05337562888667946,
+          "mean": 43.70824965670638,
+          "rhat": 1.005923830951465,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 491.1915217021002,
+          "ess_per_sampling_cpu_s": 21.737985559483985,
+          "ess_per_sampling_wall_s": 21.737985559483988,
+          "ess_tail": 1489.1862953092404,
+          "mcse_mean": 0.07490798406985207,
+          "mean": 32.404420554568624,
+          "rhat": 1.026284743579697,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 312.29447651691646,
+          "ess_per_sampling_cpu_s": 13.820785825673411,
+          "ess_per_sampling_wall_s": 13.820785825673413,
+          "ess_tail": 1039.4526852752347,
+          "mcse_mean": 0.14544492084675115,
+          "mean": 7.13452122829435,
+          "rhat": 1.0304960372157557,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 352.75065838452537,
+          "ess_per_sampling_cpu_s": 15.611199255820734,
+          "ess_per_sampling_wall_s": 15.611199255820736,
+          "ess_tail": 819.0852231267244,
+          "mcse_mean": 0.10149498601594494,
+          "mean": 33.01260807889537,
+          "rhat": 1.0660167790488668,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 484.9764816082134,
+          "ess_per_sampling_cpu_s": 21.462935103921637,
+          "ess_per_sampling_wall_s": 21.46293510392164,
+          "ess_tail": 1384.4460734420293,
+          "mcse_mean": 0.12493285318468056,
+          "mean": 33.32224759037346,
+          "rhat": 1.012650488228747,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 222.0321267739915,
+          "ess_per_sampling_cpu_s": 9.826169533279849,
+          "ess_per_sampling_wall_s": 9.82616953327985,
+          "ess_tail": 444.9013604196275,
+          "mcse_mean": 1.9861876814371038,
+          "mean": -2044.2419219513972,
+          "rhat": 1.1355601507986663,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 321.5670887676258,
+          "ess_per_sampling_cpu_s": 14.231151034148777,
+          "ess_per_sampling_wall_s": 14.231151034148779,
+          "ess_tail": 736.0898041424687,
+          "mcse_mean": 0.04136294835244119,
+          "mean": 8.440969674060206,
+          "rhat": 1.0875999355806603,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 741.8500017125875,
+          "ess_per_sampling_cpu_s": 32.83103211686083,
+          "ess_per_sampling_wall_s": 32.83103211686084,
+          "ess_tail": 1816.477246728152,
+          "mcse_mean": 0.0020903962796670374,
+          "mean": 2.6330833333333334,
+          "rhat": 1.0123807607997093,
+          "status": "failed"
+        }
+      },
+      "engine": "dbarts",
+      "engine_version": "0.9-34",
+      "errors": [],
+      "load_average_1min_after": 1.8408203125,
+      "load_average_1min_before": 2.0966796875,
+      "metrics": {
+        "engine_call_cpu_s": 25.947,
+        "engine_call_wall_s": 25.947,
+        "engine_run_wall_s": 25.947,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 8.557140585577967,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 12.393228071361847,
+        "process_peak_rss_bytes": 8.56031232e8,
+        "process_wall_s": 27.603660821914673
+      },
+      "peak_rss_bytes": 856031232,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__dbarts__grow_prune_only__2026112823__bench__cold.json",
+      "run_id": "concrete_canonical__dbarts__grow_prune_only__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "verified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": 3.0000000000000013,
+          "wall_reason": null,
+          "wall_s": 2.9999999999999973
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.04100000000000001,
+          "wall_reason": null,
+          "wall_s": 0.04199999999999998
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.15100000000000002,
+          "wall_reason": null,
+          "wall_s": 0.214
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": 22.596000000000004,
+          "wall_reason": null,
+          "wall_s": 22.596
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.038000000000000256
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 27.108
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 957.8453142218796,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 3446.199277212616,
+          "mcse_mean": 0.05881099382269219,
+          "mean": 43.65273815503294,
+          "rhat": 1.0079327031040266,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 318.76278539487043,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1054.8192436840925,
+          "mcse_mean": 0.09157003590510626,
+          "mean": 32.48366723190401,
+          "rhat": 1.0782346238716571,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 236.5015034976719,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 514.2794595764242,
+          "mcse_mean": 0.16449580931728683,
+          "mean": 6.322273254777036,
+          "rhat": 1.186781714525623,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 499.29633908272564,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1306.2846957136028,
+          "mcse_mean": 0.06922427365169105,
+          "mean": 31.75077301534589,
+          "rhat": 1.0430428030146497,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 279.31049859609783,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 479.986503245662,
+          "mcse_mean": 0.17649562695880797,
+          "mean": 34.916507299571514,
+          "rhat": 1.1282462452156412,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 196.44927789075163,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 487.3177218184022,
+          "mcse_mean": 2.071468995736268,
+          "mean": -2088.5682319504963,
+          "rhat": 1.1593339299025847,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 292.4688392692271,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 920.3479705179536,
+          "mcse_mean": 0.04685308118710907,
+          "mean": 9.391660687938167,
+          "rhat": 1.0987676101982287,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 542.8845544910538,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1764.4403504097802,
+          "mcse_mean": 0.002134165248128616,
+          "mean": 2.4763141666666666,
+          "rhat": 1.040725134226375,
+          "status": "failed"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 1.99462890625,
+      "load_average_1min_before": 1.8408203125,
+      "metrics": {
+        "engine_call_cpu_s": 154.458,
+        "engine_call_wall_s": 157.73899999999998,
+        "engine_run_wall_s": 157.73899999999998,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.2454071465569811,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 1.854131440349103,
+        "process_peak_rss_bytes": 6.445645824e9,
+        "process_wall_s": 161.5375678539276
+      },
+      "peak_rss_bytes": 6445645824,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__stochtree__engine_default__2026112821__bench__cold.json",
+      "run_id": "concrete_canonical__stochtree__engine_default__2026112821__bench",
+      "seed_label": "2026112821",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.03900000000000001,
+          "wall_reason": null,
+          "wall_s": 0.041000000000000036
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.136,
+          "wall_reason": null,
+          "wall_s": 0.203
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.031999999999982265
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 158.909
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1075.3565146569147,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 3991.642477249394,
+          "mcse_mean": 0.05485598795601925,
+          "mean": 43.367843373340854,
+          "rhat": 1.0089637661922437,
+          "status": "ok"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 406.11555073027904,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1172.5885924436336,
+          "mcse_mean": 0.07816087510147324,
+          "mean": 33.14118876897792,
+          "rhat": 1.0179739913912755,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 182.03576952614472,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 417.2297137175439,
+          "mcse_mean": 0.24544608223357925,
+          "mean": 6.179911121357629,
+          "rhat": 1.4367110410691037,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 274.8380620755157,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 802.6401438097555,
+          "mcse_mean": 0.11130219061934493,
+          "mean": 33.10172495867107,
+          "rhat": 1.16026002375481,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 315.1916698631825,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 960.242147518272,
+          "mcse_mean": 0.15275820671609017,
+          "mean": 33.88527312382049,
+          "rhat": 1.0649680401126274,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 190.25445498367966,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 407.97887570790164,
+          "mcse_mean": 2.1893289267059988,
+          "mean": -2088.3664622016718,
+          "rhat": 1.1014939973596172,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 277.9918758253163,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 715.6140501292774,
+          "mcse_mean": 0.04974885354355289,
+          "mean": 9.389342164029898,
+          "rhat": 1.0664385202330562,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 524.1652781265293,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1561.2919291732408,
+          "mcse_mean": 0.002180566706708809,
+          "mean": 2.47562,
+          "rhat": 1.0395676005719117,
+          "status": "failed"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 2.99462890625,
+      "load_average_1min_before": 1.99462890625,
+      "metrics": {
+        "engine_call_cpu_s": 157.89000000000001,
+        "engine_call_wall_s": 160.507,
+        "engine_run_wall_s": 160.507,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.1853343155356444,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 1.7319610722605014,
+        "process_peak_rss_bytes": 6.307627008e9,
+        "process_wall_s": 164.82202196121216
+      },
+      "peak_rss_bytes": 6307627008,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__stochtree__engine_default__2026112822__bench__cold.json",
+      "run_id": "concrete_canonical__stochtree__engine_default__2026112822__bench",
+      "seed_label": "2026112822",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.04100000000000001,
+          "wall_reason": null,
+          "wall_s": 0.05499999999999999
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.136,
+          "wall_reason": null,
+          "wall_s": 0.21
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.034000000000020236
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 161.728
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    },
+    {
+      "allocated_bytes": null,
+      "allocation_count": null,
+      "cold_hot": "cold",
+      "diagnostics": {
+        "f(probe:1)": {
+          "ess_bulk": 1061.7137586154643,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 3904.178121990746,
+          "mcse_mean": 0.055037624971925665,
+          "mean": 43.4189046156175,
+          "rhat": 1.0184814142036418,
+          "status": "failed"
+        },
+        "f(probe:2)": {
+          "ess_bulk": 285.4165746128076,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 556.6332531625789,
+          "mcse_mean": 0.10267411645563887,
+          "mean": 32.503636780745296,
+          "rhat": 1.0788524201446124,
+          "status": "failed"
+        },
+        "f(probe:3)": {
+          "ess_bulk": 208.11113659813432,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 305.5466641028867,
+          "mcse_mean": 0.21303718393047957,
+          "mean": 5.6817718533797175,
+          "rhat": 1.274391962533323,
+          "status": "failed"
+        },
+        "f(probe:4)": {
+          "ess_bulk": 514.6782319588713,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1252.8871069538013,
+          "mcse_mean": 0.06795576820949757,
+          "mean": 32.099176190822725,
+          "rhat": 1.0274153497051817,
+          "status": "failed"
+        },
+        "f(probe:5)": {
+          "ess_bulk": 246.3330157813868,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 376.2765605054491,
+          "mcse_mean": 0.1926558304204222,
+          "mean": 35.27374146491761,
+          "rhat": 1.1161005452173813,
+          "status": "failed"
+        },
+        "log_likelihood": {
+          "ess_bulk": 164.98931148761486,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 432.73370631809746,
+          "mcse_mean": 2.698591813937522,
+          "mean": -2093.306286263355,
+          "rhat": 1.3799588714277915,
+          "status": "failed"
+        },
+        "sigma2": {
+          "ess_bulk": 217.65404090391107,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 698.6955551374972,
+          "mcse_mean": 0.062065167256899624,
+          "mean": 9.503971242802965,
+          "rhat": 1.2492925031104412,
+          "status": "failed"
+        },
+        "tree_size": {
+          "ess_bulk": 502.0929892659769,
+          "ess_per_sampling_cpu_s": null,
+          "ess_per_sampling_wall_s": null,
+          "ess_tail": 1433.7930703094517,
+          "mcse_mean": 0.0022180508689762838,
+          "mean": 2.468522166666667,
+          "rhat": 1.0485742266204243,
+          "status": "failed"
+        }
+      },
+      "engine": "stochtree",
+      "engine_version": "0.4.5",
+      "errors": [],
+      "load_average_1min_after": 2.294921875,
+      "load_average_1min_before": 2.99462890625,
+      "metrics": {
+        "engine_call_cpu_s": 155.596,
+        "engine_call_wall_s": 158.406,
+        "engine_run_wall_s": 158.406,
+        "ess_bulk_per_engine_run_wall_s:log_likelihood": 1.0415597356641468,
+        "ess_bulk_per_engine_run_wall_s:sigma2": 1.3740264946019156,
+        "process_peak_rss_bytes": 5.969313792e9,
+        "process_wall_s": 162.24630308151245
+      },
+      "peak_rss_bytes": 5969313792,
+      "peak_rss_method": "ru_maxrss of the whole engine process (R startup, engine package and run), from /usr/bin/time -l run by benchmark/run.jl",
+      "record": "records/concrete_canonical__stochtree__engine_default__2026112823__bench__cold.json",
+      "run_id": "concrete_canonical__stochtree__engine_default__2026112823__bench",
+      "seed_label": "2026112823",
+      "status": "ok",
+      "target_match": "unverified",
+      "timings": {
+        "burnin": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "ingestion": {
+          "compilation_included": false,
+          "cpu_s": 0.037000000000000005,
+          "wall_reason": null,
+          "wall_s": 0.039000000000000035
+        },
+        "process_startup": {
+          "compilation_included": false,
+          "cpu_s": 0.136,
+          "wall_reason": null,
+          "wall_s": 0.198
+        },
+        "sampling_hot": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": "not separable through the public interface",
+          "wall_s": null
+        },
+        "serialization": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 0.03499999999999659
+        },
+        "total": {
+          "compilation_included": false,
+          "cpu_s": null,
+          "wall_reason": null,
+          "wall_s": 159.708
+        }
+      },
+      "validation_errors": [],
+      "workload": "concrete_canonical"
+    }
+  ],
+  "software": {
+    "R": "Rscript (R) version 4.6.0 (2026-04-24)",
+    "blas_threads": 1,
+    "cpu_efficiency_cores": "6",
+    "cpu_performance_cores": "6",
+    "hostname_recorded": false,
+    "julia": "1.13.4",
+    "julia_threads": 1,
+    "macos_product_version": "26.7.3",
+    "package_commit": "d4e6dad5278fa5cf502cc0d46475bf2d3343a890",
+    "package_src_dirty": true,
+    "package_src_tree_sha256": "cc715e6d5057e5d94b5f53fe61714219d4f0e03d804e7b11f685ee42366ef88b",
+    "package_version": "0.1.0-DEV"
+  },
+  "started_at": "2026-11-28T17:50:31.495Z",
+  "workload_manifests": {
+    "concrete_canonical": {
+      "concrete_canonical": "86ddf6bcd3cabd48b7491f464d2a727398829837d43b3f1f517a4ce69d97b20f"
+    },
+    "friedman1_n1000": {
+      "friedman1_n1000": "532209f96df3b73067d4c748aacc1251ee9101fc56e08e6186096108fe067959"
+    }
+  }
+}

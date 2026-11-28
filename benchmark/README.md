@@ -6,10 +6,10 @@ cold and hot runs measured phase by phase, one record per run in the kit's
 output schema, and memory and allocation measurement. Reports, with their
 hardware and software manifests, are in `lab/wiki/benchmarks/`.
 
-The only results so far are a first **baseline on one machine** (Apple M3
-Pro, macOS), recorded in `lab/wiki/benchmarks/baseline-2026-11-28.md`. It
-is a baseline, not a speed claim; see that page for what it does and does
-not support. No speed or memory claim is made elsewhere in this repository.
+Results so far, all on one machine (Apple M3 Pro, macOS): a first
+**baseline** (`lab/wiki/benchmarks/baseline-2026-11-28.md`) and the **M6
+gate report** (`lab/wiki/benchmarks/m6-2026-11-28.md`). Each page says what
+its numbers do and do not support.
 
 ## Layout
 
@@ -25,6 +25,10 @@ not support. No speed or memory claim is made elsewhere in this repository.
 | `workloads.json` | Workloads (dataset, model, probe rule) and run plans (`smoke`, `baseline`, `kit`) | yes |
 | `run.jl`, `src/BARTBench.jl`, `src/julia_worker.jl` | The runner, its module and the package's worker process | yes |
 | `benchmarks.jl` | BenchmarkTools micro-suite over the kernels | yes |
+| `profile.jl` | Phase breakdown of a sweep and flat `Profile` output per workload and tree-prior policy | yes |
+| `memory.jl` | Retained-draw memory and peak RSS by retention policy and float type, one fresh process per configuration | yes |
+| `jet_audit.jl` | JET optimisation audit of the sweep and prediction (JET is not a dependency; see the script) | yes |
+| `results/profile-<date>-<label>/`, `results/memory-<date>.md` | Their outputs | yes |
 | `results/micro-<date>.txt` | Text output of the micro-suite | yes |
 | `results/<date>-<plan>/summary.{md,json}` | Summary of a grid run with the hardware and software manifest | yes |
 | `results/<date>-<plan>/{records,work,logs}/` | Full per-run records (draws included), workload directories and process logs | no: megabytes per run |
@@ -98,6 +102,19 @@ What is measured, and how:
 | Allocations | `Base.gc_num` differences per phase, and inside `sample!` alone | not instrumentable from outside; null with the reason |
 | Peak RSS | `Sys.maxrss()` at the end of the run (process high-water mark), and `/usr/bin/time` around the process | `/usr/bin/time` around the R process |
 | Efficiency | bulk ESS / sampling_hot wall and CPU seconds per functional (sigma2, f at five probe rows, log likelihood, tree size, split counts) with MCSE and R-hat, by MCMCDiagnosticTools | the same, from the record's draws; for engines without a separate sampling time, ESS per second of the whole engine run |
+
+Plans `m6` and `m6-long` are the M6 gate runs, declared before they were run:
+four chains long enough for the readiness gates, and the extension rule
+applied when they are not met (`workloads.json`). `--no-hot` and
+`--no-test-predict` skip the hot rerun and the per-draw test-set prediction;
+the cold run's sampling phase already excludes compilation.
+
+## Profiling and memory
+
+```bash
+julia +1.13 --project=benchmark benchmark/profile.jl [outdir]
+julia +1.13 --project=benchmark benchmark/memory.jl [output.md]
+```
 
 ## Micro-suite
 

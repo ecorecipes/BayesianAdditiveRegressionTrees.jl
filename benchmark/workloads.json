@@ -10,7 +10,15 @@
     "baseline": {"chains": 4, "burn": 500, "nsave": 500, "thin": 1, "seed_labels": ["2026112801", "2026112802", "2026112803"], "time_limit_s": 1800,
       "purpose": "first baseline on one machine: shorter than the kit's run plan; not a convergence or speed claim"},
     "kit": {"chains": 4, "burn": 1000, "nsave": 1000, "thin": 1, "seed_labels": ["2026112701", "2026112702", "2026112703", "2026112704", "2026112705"], "time_limit_s": 7200,
-      "purpose": "the run plan of benchmark-spec.json"}
+      "purpose": "the run plan of benchmark-spec.json"},
+    "m6": {"chains": 4, "burn": 2000, "nsave": 15000, "thin": 1, "seed_labels": ["2026112821", "2026112822", "2026112823"], "time_limit_s": 14400,
+      "declared": "2026-11-28, before any M6 gate run",
+      "purpose": "M6 gate: long enough that sigma2 and the five probes are expected to pass the readiness gates (rank-normalized split R-hat <= 1.01, bulk and tail ESS >= 400) for every engine; the baseline's ESS per retained draw (about 0.005 to 0.009) gives 300 to 540 for 60,000 draws, so a failure is possible and leads to m6-long, never to a changed gate",
+      "extension_rule": "if, for an engine and workload, any of sigma2 and f(probe:1..5) misses a readiness gate in any seed, that engine and workload are rerun with plan m6-long and both results are reported; if m6-long also misses, the failure is reported as such"},
+    "m6-long": {"chains": 4, "burn": 5000, "nsave": 40000, "thin": 1, "seed_labels": ["2026112831", "2026112832", "2026112833"], "time_limit_s": 28800,
+      "declared": "2026-11-28, before any M6 gate run",
+      "purpose": "M6 gate extension (see m6.extension_rule)",
+      "amendment": "2026-11-28T18:00Z, after the first six m6 records (Friedman n = 1,000, package and dbarts, all missing the gates) and before any other result: m6-long is run for every engine on friedman1_n1000 and concrete_canonical with all three seeds, and on friedman1_n10000 for the package and dbarts with the first two seeds only; StochTree is not run under m6-long on friedman1_n10000 (about 3 hours per seed on this machine), and that is reported as not run"}
   },
   "workloads": [
     {"id": "friedman1_n1000", "dataset": "friedman1_n1000", "regime": "exact_predictive",

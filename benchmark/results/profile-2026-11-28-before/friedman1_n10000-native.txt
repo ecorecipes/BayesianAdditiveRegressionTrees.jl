@@ -1,0 +1,107 @@
+Flat profile of sample! (392 sweeps after 200; 20.387 ms per sweep untimed), policy native
+Julia 1.13.4, Apple M3 Pro, 2026-11-28T17:04:13.905Z
+
+ Count  Overhead File                                                 Line Function
+ =====  ======== ====                                                 ==== ========
+     5         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      539 _draw_leaves!(rng::Random.Xoshiro, r::Vector{Float64}, state::TreeState{Float64}, v::Float64, tau2::Float64, prior_only::Bool)
+     5         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      500 _restore_fit!(r::Vector{Float64}, state::TreeState{Float64}, weights::Vector{Float64})
+     6         6 @Base/essentials.jl                                    ? getindex
+     8         8 @Base/float.jl                                       494 *
+     9         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   586 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    10        10 @Base/range.jl                                       928 iterate
+    11        11 @Base/float.jl                                         ? _leaf_sufficient_stats
+    12         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   584 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    12         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   594 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    14         0 @Base/abstractarray.jl                               757 checkindex
+    14         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   608 _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first_a::Int64, count_a::Int64, first_b::Int64, count_b::Int64)
+    14         0 @Base/abstractarray.jl                              1398 _to_linear_index
+    14         0 @Base/abstractarray.jl                              3074 _sub2ind
+    14         0 @Base/abstractarray.jl                              3090 _sub2ind
+    14         0 @Base/abstractarray.jl                              3106 _sub2ind_recurse
+    15        15 @Base/int.jl                                          86 -
+    27        27 @BayesianAdditiveRegressionTrees/src/partitions.jl   607 _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first_a::Int64, count_a::Int64, first_b::Int64, count_b::Int64)
+    27         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   210 _legal_cut_range(bins::Matrix{UInt16}, v::Int64, rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int64}}, true}, m::Int64, hist::Vector{Int32})
+    30        30 @Base/float.jl                                       698 abs
+    32         3 @BayesianAdditiveRegressionTrees/src/partitions.jl   592 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    34         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   261 _leaf_sufficient_stats
+    42         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   591 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    47         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   276 _leaf_sufficient_stats
+    49         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   264 _leaf_sufficient_stats
+    51         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   583 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+    68         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      537 _draw_leaves!(rng::Random.Xoshiro, r::Vector{Float64}, state::TreeState{Float64}, v::Float64, tau2::Float64, prior_only::Bool)
+    70         1 @BayesianAdditiveRegressionTrees/src/partitions.jl   609 _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first_a::Int64, count_a::Int64, first_b::Int64, count_b::Int64)
+    79        79 @Base/essentials.jl                                  385 checkbounds
+    89         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      497 _restore_fit!(r::Vector{Float64}, state::TreeState{Float64}, weights::Vector{Float64})
+   102         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   263 _leaf_sufficient_stats
+   105         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      538 _draw_leaves!(rng::Random.Xoshiro, r::Vector{Float64}, state::TreeState{Float64}, v::Float64, tau2::Float64, prior_only::Bool)
+   108         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    620 _grow_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau2…
+   108         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   245 _has_legal_rule
+   109         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   209 _legal_cut_range(bins::Matrix{UInt16}, v::Int64, rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int64}}, true}, m::Int64, hist::Vector{Int32})
+   109         0 @Base/promotion.jl                                   652 max
+   112         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   208 _legal_cut_range(bins::Matrix{UInt16}, v::Int64, rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int64}}, true}, m::Int64, hist::Vector{Int32})
+   112         0 @Base/promotion.jl                                   653 min
+   115         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      498 _restore_fit!(r::Vector{Float64}, state::TreeState{Float64}, weights::Vector{Float64})
+   137         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   593 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+   138         0 @Base/operators.jl                                   481 >=
+   138       138 @Base/float.jl                                       623 <=
+   142         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   610 _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first_a::Int64, count_a::Int64, first_b::Int64, count_b::Int64)
+   144         0 @Base/essentials.jl                                  974 getindex
+   144        65 @Base/essentials.jl                                  389 checkbounds
+   147       147 @Base/abstractarray.jl                              1254 _iterate_abstractarray
+   150         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   613 _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first_a::Int64, count_a::Int64, first_b::Int64, count_b::Int64)
+   150         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   585 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+   151         0 @Base/multidimensional.jl                            774 setindex!
+   161       161 @BayesianAdditiveRegressionTrees/src/partitions.jl   588 _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+   175       175 @Base/array.jl                                         ? _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int64, count::Int64, bins::Matrix{UInt16}, variable::Int32, cutpoint::Int32)
+   179         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      609 _sweep!(sampler::BARTSampler{Float64, UInt16, Random.Xoshiro, GaussianModelConfig})
+   185       185 @Base/array.jl                                      1025 _setindex!
+   187         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    614 _grow_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau2…
+   251         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    613 _grow_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau2…
+   281       281 @Base/array.jl                                      1024 _setindex!
+   286         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   279 _leaf_sufficient_stats
+   309       309 @Base/essentials.jl                                  854 ifelse
+   315       315 @Base/int.jl                                          87 +
+   319       319 @Base/float.jl                                       493 -
+   406         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    675 _prune_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau…
+   429         0 @Base/array.jl                                       962 getindex
+   429         0 @Base/abstractarray.jl                               702 checkbounds
+   429         0 @Base/abstractarray.jl                               684 checkbounds
+   429       415 @Base/abstractarray.jl                               728 checkbounds_indices
+   436         0 @Base/abstractarray.jl                              1255 _iterate_abstractarray
+   436         0 @Base/subarray.jl                                    334 getindex
+   466         0 @Base/array.jl                                      1020 setindex!
+   530         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    678 _prune_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau…
+   583         0 @Base/abstractarray.jl                              1247 iterate
+   764         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   262 _leaf_sufficient_stats
+   781         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    609 _grow_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau2…
+   971         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   278 _leaf_sufficient_stats
+   994         0 @BayesianAdditiveRegressionTrees/src/proposals.jl   1415 propose!(rng::Random.Xoshiro, state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, data::BARTData{Float64, UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vecto…
+  1186         0 @BayesianAdditiveRegressionTrees/src/proposals.jl    683 _prune_trace!(state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, bins::Matrix{UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vector{Float64}, v::Float64, tau…
+  1262      1262 @Base/float.jl                                       492 +
+  1301         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      499 _restore_fit!(r::Vector{Float64}, state::TreeState{Float64}, weights::Vector{Float64})
+  1330         0 @BayesianAdditiveRegressionTrees/src/proposals.jl   1420 propose!(rng::Random.Xoshiro, state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, data::BARTData{Float64, UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vecto…
+  1510         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      605 _sweep!(sampler::BARTSampler{Float64, UInt16, Random.Xoshiro, GaussianModelConfig})
+  1648         0 @Base/array.jl                                       963 getindex
+  1830         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   129 _compensated_add
+  2036         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   207 _legal_cut_range(bins::Matrix{UInt16}, v::Int64, rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int64}}, true}, m::Int64, hist::Vector{Int32})
+  2126         0 @BayesianAdditiveRegressionTrees/src/proposals.jl   1424 propose!(rng::Random.Xoshiro, state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, data::BARTData{Float64, UInt16}, prior::TreePrior, proposal::MoveProposal, r::Vecto…
+  2166         0 @Base/abstractarray.jl                              1366 getindex
+  2171      2171 @Base/essentials.jl                                  975 getindex
+  2180         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   369 _enumerate_node!
+  2180         0 @BayesianAdditiveRegressionTrees/src/partitions.jl   287 _enumerate_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32}, hist::Vector{Int32}, bins::Matrix{UInt16}, rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int64}…
+  2269         0 @BayesianAdditiveRegressionTrees/src/leafmodels.jl   294 _stats_of
+  4453         0 @BayesianAdditiveRegressionTrees/src/proposals.jl   1629 structure_step!
+  4454         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      606 _sweep!(sampler::BARTSampler{Float64, UInt16, Random.Xoshiro, GaussianModelConfig})
+  4454         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      511 _structure_update!(rng::Random.Xoshiro, state::TreeState{Float64}, workspace::ProposalWorkspace{Float64}, data::BARTData{Float64, UInt16}, prior::TreePrior, proposal::MoveProposal…
+  6150         0 @Base/client.jl                                      577 _start()
+  6150         0 @Base/client.jl                                      344 exec_options(opts::Base.JLOptions)
+  6150         0 @Base/Base.jl                                        309 include(mod::Module, _path::String)
+  6150         0 @Base/loading.jl                                    3151 _include(mapexpr::Function, mod::Module, _path::String)
+  6150         0 @Base/loading.jl                                    3091 include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+  6150         0 @Base/boot.jl                                        489 eval(m::Module, e::Any)
+  6150         0 <repo>/benchmark/profile.jl     144 main(outdir::String)
+  6150         0 <repo>/benchmark/profile.jl     103 flat_profile(problem::@NamedTuple{id::String, X::Matrix{Float64}, y::Vector{Float64}, probes::Matrix{Float64}, Xtest::Matrix{Float64}, ytest::Vector{Float64}, feature_names::Vecto…
+  6150         0 <repo>/benchmark/profile.jl     112 flat_profile(problem::@NamedTuple{id::String, X::Matrix{Float64}, y::Vector{Float64}, probes::Matrix{Float64}, Xtest::Matrix{Float64}, ytest::Vector{Float64}, feature_names::Vecto…
+  6150         0 @Profile/src/Profile.jl                               60 macro expansion
+  6150         0 @BayesianAdditiveRegressionTrees/src/sampler.jl      800 sample!(sampler::BARTSampler{Float64, UInt16, Random.Xoshiro, GaussianModelConfig}, nsweeps::Int64)
+Total snapshots: 12316. Utilization: 50% across all threads and tasks. Use the `groupby` kwarg to break down by thread and/or task.

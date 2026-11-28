@@ -151,6 +151,10 @@ reference_transition(; kwargs...) =
     _inc("test_weights.jl")
     _inc("test_split_priors.jl")
     _inc("test_embedding.jl")
+    # M6: the draws of short runs for fixed seeds, pinned before the
+    # performance work, so that an optimisation cannot change them unnoticed.
+    _inc("test_pinned_draws.jl")
+    _inc("test_performance_kernels.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

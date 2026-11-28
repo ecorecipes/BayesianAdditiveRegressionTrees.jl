@@ -65,6 +65,17 @@ function _push_tree!(forest::_ForestDraws{T}, tree::Tree{T}) where {T}
     return forest
 end
 
+# Release the spare capacity that growing the vectors left (about half
+# again of what they hold; milestone M6). The stored values are unchanged.
+function _trim!(forest::_ForestDraws)
+    for v in (forest.variable, forest.cutpoint, forest.left, forest.value, forest.offset)
+        sizehint!(v, length(v); shrink = true)
+    end
+    empty!(forest.queue)
+    sizehint!(forest.queue, 0; shrink = true)
+    return forest
+end
+
 # The value of retained tree number `index` (counted over draws and trees) at
 # row `i` of a bin matrix.
 @inline function _retained_value(forest::_ForestDraws, index::Int, bins::AbstractMatrix,
@@ -89,6 +100,39 @@ end
         f += _retained_value(forest, first + tree, bins, i)
     end
     return f
+end
+
+# The ensemble fit of draw `draw` at every row of `bins`, into
+# `acc[1:size(bins, 1)]`: tree by tree, each tree routing all the rows
+# (milestone M6). Each row still receives its leaf values in tree order,
+# starting from zero, so `acc[i]` equals `_retained_fit(forest, draw, bins, i)`
+# bit for bit; visiting one tree for a block of rows keeps the tree and a
+# column of `bins` in cache, and a tree that is a single leaf adds its value
+# without routing.
+function _retained_fits!(acc::AbstractVector{T}, forest::_ForestDraws{T}, draw::Int,
+    bins::AbstractMatrix) where {T}
+    nrows = size(bins, 1)
+    length(acc) >= nrows || throw(DimensionMismatch(
+        "the work vector has $(length(acc)) elements, fewer than the $nrows rows"))
+    for i in 1:nrows
+        acc[i] = zero(T)
+    end
+    first = (draw - 1) * forest.ntrees
+    for tree in 1:forest.ntrees
+        index = first + tree
+        base = forest.offset[index]
+        if forest.variable[base+1] == 0
+            value = forest.value[base+1]
+            for i in 1:nrows
+                acc[i] += value
+            end
+        else
+            for i in 1:nrows
+                acc[i] += _retained_value(forest, index, bins, i)
+            end
+        end
+    end
+    return acc
 end
 
 # ─── Retention policy ───────────────────────────────────────────────────────
@@ -566,6 +610,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         probe_bins, ngroups)
 
     counts = _run_chains!(output, samplers, transition)
+    output.keep_trees && foreach(_trim!, output.forests)
 
     ndraws = transition.nsave * transition.nchains
     fitted_mean, fitted_sd = _pooled_moments(data.transform, output.fit_sum,
