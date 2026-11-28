@@ -166,6 +166,7 @@ reference_transition(; kwargs...) =
     _inc("test_logit.jl")
     _inc("test_multinomial.jl")
     _inc("test_survival.jl")
+    _inc("test_hotdeck.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
