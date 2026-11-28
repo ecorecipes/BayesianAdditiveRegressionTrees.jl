@@ -11,28 +11,45 @@
     # Nothing is re-exported, so every export is the package's own. Pinning
     # the list makes an addition or removal a deliberate change here too, and
     # stops the loop below from passing vacuously.
-    @test sort(exported) == [
-        :BARTData, :GaussianModelConfig, :GrowPruneProposal, :LeafSufficientStats,
-        :ProposalTrace, :ProposalWorkspace, :ResponseTransform, :TransitionConfig, :Tree,
-        :TreePrior, :TreeState, :bin_predictors, :calibrate_lambda, :check_calibration,
-        :cherries, Symbol("commit!"), :draw_leaf_mean, :draw_noise_variance, :draw_tree,
+    # `sort` on symbols is by name, uppercase first.
+    @test sort(exported) == sort([
+        :BARTData, :BARTFit, :BARTSampler, :GaussianModelConfig, :GrowPruneProposal,
+        :LeafSufficientStats, :ProposalTrace, :ProposalWorkspace, :ResponseTransform,
+        :TransitionConfig, :Tree, :TreePrior, :TreeState, :acceptance_rates, :bart,
+        :bin_predictors, :calibrate_lambda, :check_calibration, :cherries, Symbol("commit!"),
+        :credible_interval, :draw_leaf_mean, :draw_noise_variance, :draw_tree, :fitted,
         :gaussian_model_config, Symbol("grow!"), :internal_nodes, :leaf_conditional,
         :leaf_conditional_reference, :leaf_log_marginal, :leaf_log_marginal_reference,
         :leaf_node, :leaf_node_reference, :leaf_nodes, :leaf_scale, :leaf_sufficient_stats,
         :leaves, :legal_rules, :legal_rules_reference, :loglikelihood_to_original, :logprior,
-        :mean_to_original, :model_fingerprint, :move_probabilities, :node_split_probability,
-        :noise_variance_conditional, Symbol("propose!"), Symbol("propose_grow!"),
-        Symbol("propose_prune!"), Symbol("prune!"), Symbol("refresh_leaf_stats!"),
-        Symbol("rollback!"), :rule_log_prior, :sigma_to_original, :sigma_to_transformed,
-        :split_probability, Symbol("structure_step!"), :transform_response,
-        :transition_fingerprint, :tree_key, :validate_state, :validate_tree,
-        :variance_to_original]
+        :mean_to_original, :model_fingerprint, :move_counts, :move_probabilities, :nobs,
+        :node_split_probability, :noise_scale_estimate, :noise_variance_conditional,
+        :posterior_predictive, Symbol("posterior_predictive!"), :predict, Symbol("predict!"),
+        :predictive_interval, Symbol("propose!"), Symbol("propose_grow!"),
+        Symbol("propose_prune!"), Symbol("prune!"), Symbol("refresh_leaf_stats!"), :residuals,
+        :response, Symbol("rollback!"), :rule_log_prior, Symbol("sample!"), :sigma,
+        :sigma_to_original, :sigma_to_transformed, :split_probability,
+        Symbol("structure_step!"), :transform_response, :transition_fingerprint, :tree_depths,
+        :tree_key, :tree_sizes, :validate_sampler, :validate_state, :validate_tree, :varcount,
+        :variance_to_original])
+
+    # The docstrings this package attached to a name, read from the package's
+    # own documentation table. `@doc` is not used: for a name owned by another
+    # package (the StatsAPI verbs) it can return that package's docstring
+    # alone, and this check is about ours.
+    function own_docs(name::Symbol)
+        binding = Base.Docs.aliasof(Base.Docs.Binding(BART, name))
+        multidoc = get(Base.Docs.meta(BART), binding, nothing)
+        multidoc === nothing && return ""
+        return join((join(String[part for part in docstr.text if part isa AbstractString])
+                     for docstr in values(multidoc.docs)), "\n")
+    end
 
     undocumented = String[]
     without_example = String[]
     for n in exported
-        doc = string(eval(:(@doc BART.$n)))
-        occursin("No documentation found", doc) && push!(undocumented, String(n))
+        doc = own_docs(n)
+        isempty(doc) && push!(undocumented, String(n))
         occursin("# Example", doc) || occursin("Example\n", doc) ||
             push!(without_example, String(n))
     end
@@ -50,4 +67,15 @@
     @test occursin("ncherries", string(@doc BART.Tree))
     @test occursin("log_rule_prior", string(@doc BART.ProposalTrace))
     @test occursin("forced terminal", string(@doc BART.TreePrior))
+    @test occursin("sample_sd_zero_residual", own_docs(:noise_scale_estimate))
+    @test occursin("nthin * nsave", own_docs(:bart))
+    @test occursin("prior_only", own_docs(:BARTSampler))
+    @test occursin("retained trees", own_docs(:predict))
+    @test occursin("observation noise", own_docs(:predictive_interval))
+    # Names shared with StatsAPI carry this package's own docstring.
+    for name in (:predict, Symbol("predict!"), :fitted, :residuals, :nobs, :response)
+        @test occursin("BARTFit", own_docs(name))
+    end
+    @test getfield(BART, :predict) === BART.StatsAPI.predict
+    @test !(:fit in names(BART))
 end

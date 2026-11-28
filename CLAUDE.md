@@ -1,12 +1,15 @@
 # CLAUDE.md
 
 BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
-Bayesian additive regression trees. It is at milestone M2 of
-`lab/wiki/plan/roadmap.md`: configuration types and fingerprints, the
-training-data layer, prior calibration, the analytic Gaussian leaf kernels,
-node-pool trees with observation partitions, the tree prior and one-tree grow
-and prune proposals exist; there is no sampler (no leaf draws in a sweep, no
-ensemble, no variance update), and nothing fits a model. Julia 1.13 is the minimum (`Project.toml`). Read the
+Bayesian additive regression trees. It is at milestone M3 of
+`lab/wiki/plan/roadmap.md`: on top of the data layer, prior calibration, the
+analytic Gaussian leaf kernels, trees, the tree prior and grow and prune
+proposals, there is now a Gaussian backfitting sampler (`bart`,
+`BARTSampler`), prediction and intervals in original units, retention
+policies and a first vignette. It fits one model, Gaussian regression on
+numeric predictors; nothing has been compared with a reference engine yet
+(M4), and there is no classification, no categorical or missing predictors,
+no change or swap moves and no convergence diagnostics. Julia 1.13 is the minimum (`Project.toml`). Read the
 roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
@@ -59,7 +62,8 @@ Environment switches for tests that need a live R or Python engine:
 | `BART_SKIP_REFERENCE=true` | Skip tests that need a live reference engine |
 | `BART_REQUIRE_REFERENCE=true` | A missing, empty or skipped reference suite is an error |
 | `BART_REFERENCE_ONLY=true` | Run only the reference suites |
-| `BART_TEST_PROGRESS=true` | Print each test file before it runs |
+| `BART_TEST_PROGRESS=true` | Print each test file before it runs, and the worst z-scores of the sampler tests |
+| `BART_TEST_LONG=true` | Run the long statistical checks: the Friedman sanity test on 20 seeds instead of 3 |
 
 No reference suite exists yet, so `BART_REQUIRE_REFERENCE=true` currently
 fails by design. A green run with engines absent is a weaker claim than the
@@ -90,10 +94,40 @@ export to carry a docstring with an example.
 
 The site documents only what exists. Add a page when its feature lands.
 
-## Vignettes and benchmarks
+The sampler's statistical tests use fixed seeds and thresholds of 4.5 or 5
+Monte Carlo standard errors, with a separate bound on each standard error so
+that a comparison cannot pass by being uninformative. If one fails after a
+change, treat it as a defect first. Do not reselect seeds, and lengthen a
+chain rather than widen a bound.
 
-Neither exists yet; `vignettes/README.md` and `benchmark/README.md` say what
-will go there. Do not add placeholder analyses or invented numbers.
+## Vignettes
+
+```bash
+cd vignettes
+julia +1.13 --project=. -e 'using Pkg; Pkg.instantiate()'
+julia +1.13 --project=. generate_data.jl          # only if a generator changed
+julia +1.13 --project=. -e 'using BayesianAdditiveRegressionTrees, CSV, DataFrames, Plots'   # warm the cache
+export QUARTO_JULIA="$(julia +1.13 -e 'print(joinpath(Sys.BINDIR, "julia"))')"
+quarto render 01_introduction/01_introduction.qmd --to gfm
+(cd 01_introduction/R && quarto render 01_introduction.qmd --to gfm)
+```
+
+Quarto runs the `julia` on the path unless `QUARTO_JULIA` says otherwise, and
+the default on this machine is too old for the package. Warm the cache before
+rendering, or the first cell's output will contain precompilation progress.
+The GFM render (`.md` and `_files/`) is checked in; re-render after changing a
+`.qmd` or anything the vignette calls, and read the rendered numbers against
+the prose, because the prose quotes none of them but describes what they
+show. Data come only from `vignettes/generate_data.jl`.
+
+An `R/` companion calls the reference engine through its public interface on
+the same CSV files. It is not a validation and its text must not claim that
+the two engines sample the same posterior; matched comparisons are M4.
+
+## Benchmarks
+
+None exists yet; `benchmark/README.md` says what will go there. Do not add
+placeholder analyses or invented numbers.
 
 ## Clean-room roles
 
@@ -155,8 +189,9 @@ session that changes code or evidence ends with three actions:
 > Randomness that is an implementation detail of a reported quantity is seeded
 > by default; randomness the caller explicitly asked for is not.
 
-Sampling functions will be unseeded unless given `rng` or `seed`, and a seed
-alone must reproduce a multi-chain threaded run. Verify threaded
+Sampling functions are unseeded unless given `rng` or `seed` (`bart` then
+draws a seed from the default generator and records it), and a seed alone
+must reproduce a multi-chain threaded run. Verify threaded
 reproducibility with `JULIA_NUM_THREADS=2`; a single-threaded run cannot see
 the difference. A `TransitionConfig` always declares its seed, because it is
 the record of one particular run.

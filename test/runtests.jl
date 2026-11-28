@@ -15,6 +15,11 @@ const _REPO = dirname(_TESTDIR)
 # does not use the package) and the helpers shared by the M2 test files.
 include("tree_reference.jl")
 include("tree_test_support.jl")
+# M3 test support: the exact posterior of a small ensemble with the noise
+# variance integrated numerically (independent of the package), and the
+# helpers shared by the sampler test files.
+include("ensemble_reference.jl")
+include("sampler_test_support.jl")
 
 # Test files that need a live reference engine. None exists yet: the
 # reference environment and its adapters are later M0 and M4 work. A file is
@@ -77,6 +82,17 @@ reference_transition(; kwargs...) =
     _inc("test_treeprior.jl")
     _inc("test_proposals.jl")
     _inc("test_structure_chain.jl")
+    # M3: noise-scale estimate, the backfitting sampler, retention,
+    # prediction (layers T2 to T4 and T8). `BART_TEST_LONG=true` extends the
+    # Friedman check from 3 seeds to 20.
+    _inc("test_noise_scale.jl")
+    _inc("test_sampler_conditionals.jl")
+    _inc("test_sampler_exact.jl")
+    _inc("test_sampler_prior.jl")
+    _inc("test_sampler_invariants.jl")
+    _inc("test_predict.jl")
+    _inc("test_sampler_friedman.jl")
+    _inc("test_sampler_quality.jl")
     _inc("test_benchmark_kit.jl")
     _inc("test_parity_support.jl")
 

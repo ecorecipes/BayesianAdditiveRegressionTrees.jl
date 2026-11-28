@@ -1,5 +1,8 @@
 using Documenter
 using BayesianAdditiveRegressionTrees
+# Docstrings of the StatsAPI methods this package defines are listed on the
+# API pages under their StatsAPI names.
+using StatsAPI
 
 DocMeta.setdocmeta!(
     BayesianAdditiveRegressionTrees,
@@ -41,7 +44,10 @@ makedocs(;
     # unbuilt feature (lab/wiki/plan/package-style.md).
     pages = [
         "Home" => "index.md",
+        "Getting Started" => "getting_started.md",
+        "The BART Model" => "model.md",
         "API Reference" => "api.md",
+        "API Reference: fitting and prediction" => "api_sampler.md",
         "API Reference: trees and moves" => "api_trees.md",
     ],
 )

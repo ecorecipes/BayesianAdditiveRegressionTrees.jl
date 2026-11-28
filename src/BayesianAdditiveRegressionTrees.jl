@@ -1,13 +1,18 @@
 """
     BayesianAdditiveRegressionTrees
 
-Bayesian additive regression trees in Julia. The package is at milestone M2
-of its roadmap: it defines validated configuration types and their
-fingerprints, the training-data layer, prior calibration, the analytic
-kernels of the Gaussian constant-leaf model, trees with their observation
-partitions, the tree prior, and grow and prune proposals for one tree. It has
-no sampler: nothing draws leaf values, sweeps over an ensemble or updates the
-noise variance, and it does not fit a model yet.
+Bayesian additive regression trees in Julia. The package is at milestone M3
+of its roadmap: it fits one model, Gaussian regression on numeric predictors
+with constant leaves, by a backfitting Markov chain with grow and prune
+moves. [`bart`](@ref) fits it and returns a [`BARTFit`](@ref), from which
+`predict`, [`posterior_predictive`](@ref), [`credible_interval`](@ref),
+[`predictive_interval`](@ref) and [`sigma`](@ref) produce results in the
+original units of the response. The layers underneath (training data, prior
+calibration, analytic leaf kernels, trees and partitions, the tree prior and
+the proposals) are exported and tested separately.
+
+The model is the package's own finite-grid contract and is not claimed to be
+equivalent to the defaults of any other BART implementation.
 
 Exports:
 
@@ -41,14 +46,27 @@ Exports:
   [`ProposalTrace`](@ref), [`propose_grow!`](@ref), [`propose_prune!`](@ref),
   [`propose!`](@ref), [`commit!`](@ref), [`rollback!`](@ref),
   [`structure_step!`](@ref).
+- Fitting: [`bart`](@ref), [`BARTFit`](@ref), [`noise_scale_estimate`](@ref),
+  [`BARTSampler`](@ref), [`sample!`](@ref), [`validate_sampler`](@ref).
+- Prediction: `predict`, `predict!`, [`posterior_predictive`](@ref),
+  [`posterior_predictive!`](@ref), [`credible_interval`](@ref),
+  [`predictive_interval`](@ref), [`sigma`](@ref), and the StatsAPI verbs
+  `fitted`, `residuals`, `response` and `nobs`. `StatsAPI.fit(BARTFit, X, y)`
+  is defined; the name `fit` is not exported.
+- Diagnostics: [`move_counts`](@ref), [`acceptance_rates`](@ref),
+  [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref).
 """
 module BayesianAdditiveRegressionTrees
 
-using Random: AbstractRNG, randexp
+# Column-pivoted QR for the least-squares noise-scale estimate.
+using LinearAlgebra: ColumnNorm, qr!
+using Random: AbstractRNG, Xoshiro, default_rng, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
 # chi-squared distribution function and quantile for prior calibration.
 using SpecialFunctions: gamma_inc, gamma_inc_inv
+using StatsAPI: StatsAPI
+import StatsAPI: fitted, nobs, predict, predict!, residuals, response
 
 export GaussianModelConfig, TransitionConfig
 export model_fingerprint, transition_fingerprint
@@ -67,6 +85,13 @@ export TreePrior, split_probability, node_split_probability, rule_log_prior
 export logprior, draw_tree
 export GrowPruneProposal, move_probabilities, ProposalWorkspace, ProposalTrace
 export propose_grow!, propose_prune!, propose!, commit!, rollback!, structure_step!
+export noise_scale_estimate
+export BARTSampler, sample!, validate_sampler, move_counts
+export bart, BARTFit
+export predict, predict!, posterior_predictive, posterior_predictive!, sigma
+export credible_interval, predictive_interval
+export fitted, residuals, nobs, response
+export acceptance_rates, tree_sizes, tree_depths, varcount
 
 include("validation.jl")
 include("fingerprints.jl")
@@ -78,5 +103,12 @@ include("rules.jl")
 include("partitions.jl")
 include("treeprior.jl")
 include("proposals.jl")
+include("calibration.jl")
+include("sampler.jl")
+include("fit.jl")
+include("predict.jl")
+include("diagnostics.jl")
+include("statsapi.jl")
+include("show.jl")
 
 end # module

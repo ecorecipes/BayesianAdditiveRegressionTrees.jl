@@ -127,4 +127,66 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `NumericalStateError`. There is still no sampler: leaf values are not
   drawn and no ensemble is updated.
 
-Nothing in this version fits a model.
+- **Gaussian sampler (roadmap M3).** `bart(X, y; ...)` fits the Gaussian
+  constant-leaf model by a backfitting Markov chain and returns a `BARTFit`.
+  One sweep updates every tree in fixed order (partial residual, one grow or
+  prune Metropolis-Hastings step with the leaf values integrated out, a draw
+  of every leaf value from its conditional after an acceptance, a rejection
+  and a self-loop alike) and then draws the noise variance from its
+  inverse-gamma conditional given the residual sum of squares of the sampled
+  ensemble. `nburn` sweeps are discarded and `nthin * nsave` follow, the
+  state saved after every `nthin`-th. `nchains` chains run on threads; chain
+  `c` uses a stream that depends on `(seed, c)` only, so a seed reproduces a
+  run for any number of threads. Without `seed` or `rng` a seed is drawn from
+  the default generator and recorded.
+- **Mutable sampler.** `BARTSampler` holds one chain (trees, cached residual,
+  noise variance, random stream) and `sample!(sampler, n)` advances it;
+  advancing twice equals advancing once by the total. `validate_sampler`
+  checks every tree and the residual cache against full recomputations; the
+  cache is also checked, and refreshed, every `check_every` sweeps (default
+  100), and a disagreement beyond the rounding bound raises
+  `NumericalStateError`. `prior_only = true` switches the likelihood off for
+  prior simulation.
+- **Noise calibration default.** `noise_scale_estimate(X, y)` returns the
+  residual standard deviation of a least-squares fit computed on the rank of
+  the centred design (column-pivoted QR). It falls back to the sample standard
+  deviation of `y` when no residual degree of freedom is left or the residual
+  is zero, and raises an error for a constant `y`. `bart` and
+  `BARTSampler(X, y)` use it when `sigest` is not supplied; the value and the
+  route taken (`:supplied`, `:ols`, `:sample_sd_no_residual_df`,
+  `:sample_sd_zero_residual`) are recorded in the fit. `gaussian_model_config`
+  is unchanged and still requires a supplied scale.
+- **Retention.** `retain = :trees` (default; compact trees of predictor
+  index, cutpoint index and leaf values), `:fitted` (draws at the training
+  rows), `:probes` (draws at the rows of `probes`), a tuple of these, or
+  `:summary`. Every fit keeps the draws of the noise standard deviation, the
+  posterior mean and standard deviation at the training rows and the tree
+  statistics. A fit without trees raises an `ArgumentError` on prediction at
+  new points.
+- **Prediction.** `predict(fit, Xnew)` (posterior mean), `predict(fit, Xnew;
+  draws = true)` (array of size `(nsave, nchains, nrows)`), `predict!`,
+  `posterior_predictive` and `posterior_predictive!` (outcome draws),
+  `credible_interval` (for the regression function), `predictive_interval`
+  (for a new observation) and `sigma`, all in original response units and
+  processed in chunks. New rows are binned on the frozen grids; a value equal
+  to a cutpoint goes left and nothing is clamped outside the training range.
+- **StatsAPI.** Methods of `predict`, `predict!`, `fitted`, `residuals`,
+  `response` and `nobs` for `BARTFit`, re-exported, and
+  `StatsAPI.fit(BARTFit, X, y; ...)`. The name `fit` is not exported.
+- **Diagnostics.** `move_counts` (proposals and acceptances by move type,
+  steps with no available move, and steps where one move type was
+  unavailable), `acceptance_rates`, `tree_sizes`, `tree_depths` and
+  `varcount`.
+- **Documentation and vignette.** New pages Getting Started, The BART Model
+  and an API page for fitting and prediction. `vignettes/` now holds the
+  Quarto project, `generate_data.jl` and the first vignette,
+  `01_introduction` (Friedman data), with its checked-in GFM render and a
+  dbarts companion in `R/`.
+- **Dependencies.** `StatsAPI` and the standard library `LinearAlgebra` are
+  new runtime dependencies.
+- **Tests.** `BART_TEST_LONG=true` extends the Friedman sanity check from 3
+  seeds to 20.
+- Fingerprint formats and the pinned digests are unchanged.
+
+The package fits one model, Gaussian regression on numeric predictors. No
+comparison with another BART implementation has been made.

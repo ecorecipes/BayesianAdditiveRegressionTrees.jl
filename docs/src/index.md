@@ -3,42 +3,61 @@
 An MIT-licensed Julia package for Bayesian additive regression trees (BART),
 under construction.
 
+BART models a response as a sum of many small regression trees, with priors
+that keep each tree small and each leaf value modest, and explores the
+posterior by Markov chain Monte Carlo. It gives a posterior distribution for
+the regression function, so every prediction comes with an uncertainty.
+
 ## Status
 
-The package is at milestone M2 ("Trees, prior and local moves") of its
+The package is at milestone M3 ("Native Gaussian sampler") of its
 [roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md).
-**It does not fit a model yet.** There is no sampler and no prediction: a
-single tree can be proposed a grow or a prune move at fixed variances, and
-nothing more. What exists is:
+It fits one model: regression with Gaussian noise on numeric predictors.
 
-- [`GaussianModelConfig`](@ref): a validated, immutable description of one
-  realized Gaussian BART posterior target.
-- [`TransitionConfig`](@ref): a validated, immutable description of one
-  sampler run (kernel, proposal weights, initial state, schedule, seed).
-- [`model_fingerprint`](@ref) and [`transition_fingerprint`](@ref): SHA-256
-  digests of a canonical serialization of each.
-- [`BARTData`](@ref): validated training data with the response transform,
-  frozen cutpoint grids and predictors stored as bin indices.
-- [`calibrate_lambda`](@ref), [`leaf_scale`](@ref) and
-  [`gaussian_model_config`](@ref): prior calibration, and a configuration
-  realized from the data.
-- [`leaf_log_marginal`](@ref), [`leaf_conditional`](@ref),
-  [`noise_variance_conditional`](@ref) and their draws: the closed-form
-  kernels of the Gaussian constant-leaf model, listed in the
-  [API Reference](api.md).
-- [`Tree`](@ref) and [`TreeState`](@ref): a node-pool tree and the partition
-  of the training rows it induces, with [`legal_rules`](@ref) for the legal
-  split rules of a node.
-- [`TreePrior`](@ref) and [`logprior`](@ref): the prior of one tree given the
-  training design, with forced terminal nodes, and [`draw_tree`](@ref) to
-  simulate from it.
-- [`structure_step!`](@ref): one grow or prune Metropolis-Hastings update of
-  one tree at fixed variances, returning a [`ProposalTrace`](@ref) with every
-  term of the acceptance ratio.
+```@example
+using BayesianAdditiveRegressionTrees
 
-Options that the roadmap plans but the package does not implement (probit
-outcomes, soft routing, change and swap proposals, and others) are rejected
-with an error that states what was received. Nothing is substituted silently.
+X = reshape(collect(0.0:0.01:1.99), 200, 1)
+y = sin.(3 .* vec(X)) .+ 0.1 .* cos.(40 .* vec(X))
+
+fit = bart(X, y; ntrees = 50, nburn = 200, nsave = 200, seed = 1)
+```
+
+What exists:
+
+- [`bart`](@ref): fit the model with one or several chains and return a
+  [`BARTFit`](@ref). See [Getting Started](getting_started.md).
+- [`predict`](@ref predict(::BARTFit, ::Any)),
+  [`posterior_predictive`](@ref), [`credible_interval`](@ref),
+  [`predictive_interval`](@ref) and [`sigma`](@ref), all in the original
+  units of the response.
+- [`BARTSampler`](@ref) and [`sample!`](@ref): one chain as a mutable object
+  that can be advanced and continued.
+- Retention policies (trees, fitted draws, draws at fixed probes, summaries
+  only) and simple diagnostics ([`acceptance_rates`](@ref),
+  [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref)).
+- The layers underneath, each usable and tested on its own: validated
+  training data ([`BARTData`](@ref)), prior calibration
+  ([`calibrate_lambda`](@ref), [`noise_scale_estimate`](@ref)), the
+  closed-form Gaussian leaf kernels, node-pool trees with their observation
+  partitions ([`Tree`](@ref), [`TreeState`](@ref)), the tree prior
+  ([`TreePrior`](@ref)) and the grow and prune proposals
+  ([`structure_step!`](@ref)).
+- Configuration records and fingerprints ([`GaussianModelConfig`](@ref),
+  [`TransitionConfig`](@ref), [`model_fingerprint`](@ref),
+  [`transition_fingerprint`](@ref)).
+
+What does not exist yet: classification and other outcome models,
+categorical predictors, missing values, observation weights, sparsity
+priors, change and swap proposals, convergence diagnostics, table and formula
+input, saving a fit to disk, and any comparison with other BART
+implementations. Options that the roadmap plans but the package does not
+implement are rejected with an error that states what was received. Nothing
+is substituted silently.
+
+The model is the package's own; [The BART Model](model.md) states it and
+lists the points on which it differs from the defaults of other
+implementations. No speed or accuracy claim is made.
 
 ## Why two fingerprints
 
@@ -54,13 +73,13 @@ a sampler defect.
 ```@example
 using BayesianAdditiveRegressionTrees
 
-model = GaussianModelConfig(; response_offset = 0.0, response_scale = 1.0,
-    sigest_transformed = 0.25, lambda = 0.012,
-    cutpoints_sha256 = "0"^64, features_sha256 = "f"^64)
-short = TransitionConfig(; seed = 1, initial_sigma2 = 0.0625, nsave = 100)
-long = TransitionConfig(; seed = 2, initial_sigma2 = 0.0625, nsave = 5000)
+X = reshape(collect(0.0:0.01:1.99), 200, 1)
+y = sin.(3 .* vec(X))
+short = bart(X, y; ntrees = 20, nburn = 10, nsave = 10, seed = 1)
+long = bart(X, y; ntrees = 20, nburn = 50, nsave = 50, seed = 2)
 
-(model_fingerprint(model), transition_fingerprint(short) == transition_fingerprint(long))
+(short.model_fingerprint == long.model_fingerprint,
+    short.transition_fingerprint == long.transition_fingerprint)
 ```
 
 ## Installation

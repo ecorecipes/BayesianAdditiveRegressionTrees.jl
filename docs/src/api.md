@@ -66,6 +66,12 @@ noise_variance_conditional
 draw_noise_variance
 ```
 
+## Fitting and prediction
+
+`bart`, `BARTFit`, `predict`, the intervals, `BARTSampler` and the
+diagnostics are on their own page:
+[API Reference: fitting and prediction](api_sampler.md).
+
 ## Trees, prior and moves
 
 Trees, observation partitions, the tree prior and the grow and prune
