@@ -58,6 +58,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_classic_oracles.jl"))
 # M5 sampler core: dbarts probit and precision weights against exact
 # posteriors (test/reference/m5-oracle-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
+# M8: BART 2.9.10's binary, categorical, survival, AFT and weighted samplers
+# against the package (test/reference/m8-equivalence-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called

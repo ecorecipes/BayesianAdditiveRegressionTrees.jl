@@ -343,7 +343,8 @@ function compare_workload(entry, plan_name, seed_label, dir; manifest = manifest
     engine, realized = run_engine(data, plan, seed_label, joinpath(dir, entry["id"]);
         package_fit = fit)
     policy = Dict{String,Any}(manifest["policy"])
-    comparison = OracleRunner.compare(package, engine, margins, policy;
+    # Named series on both sides (a Dict as side b would mean exact values).
+    comparison = OracleRunner.compare(package, collect(engine), margins, policy;
         label_a = "package", label_b = "bart-r")
     return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => plan["chains"], "burn" => plan["burn"],

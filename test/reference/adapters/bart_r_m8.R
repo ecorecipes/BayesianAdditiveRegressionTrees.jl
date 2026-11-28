@@ -52,14 +52,14 @@ for (chain in seq_len(chains)) {
       binaryOffset = num("offset"), sparse = FALSE, cont = FALSE), common)))
     values <- fit$prob.test
     splits <- splits_of(fit$varcount)
-    realized <- c(offset = fit$binaryOffset, ndraws = nrow(values))
+    realized <- list(offset = fit$binaryOffset, ndraws = nrow(values))
   } else if (model == "lbart") {
     fit <- quiet(do.call(BART::gbart, c(list(x.train = X, y.train = y, x.test = probes,
       type = "lbart", offset = num("offset"), tau.num = num("tau_numerator"),
       sparse = FALSE), common)))
     values <- fit$prob.test
     splits <- splits_of(fit$varcount)
-    realized <- c(offset = fit$offset, ndraws = nrow(values))
+    realized <- list(offset = fit$offset, ndraws = nrow(values))
   } else if (model %in% c("mbart", "mbart2")) {
     offsets <- as.numeric(strsplit(setting("offsets"), ",")[[1]])
     f <- if (model == "mbart") BART::mbart else BART::mbart2
@@ -67,7 +67,7 @@ for (chain in seq_len(chains)) {
       type = setting("type"), offset = offsets, sparse = FALSE), common)))
     values <- fit$prob.test
     splits <- Reduce(`+`, lapply(fit$varcount, splits_of))
-    realized <- c(K = fit$K, offsets = paste(format(fit$offset, digits = 17), collapse = ","),
+    realized <- list(K = fit$K, offsets = paste(sprintf("%.17g", fit$offset), collapse = ","),
       ndraws = nrow(values))
   } else if (model == "surv") {
     status <- as.numeric(read_matrix("status.tsv"))
@@ -76,7 +76,7 @@ for (chain in seq_len(chains)) {
       common)))
     values <- fit$surv.test
     splits <- splits_of(fit$varcount)
-    realized <- c(offset = fit$offset, K = fit$K, times = paste(format(fit$times, digits = 17),
+    realized <- list(offset = fit$offset, K = fit$K, times = paste(sprintf("%.17g", fit$times),
       collapse = ","), ndraws = nrow(values))
   } else if (model == "aft") {
     status <- as.numeric(read_matrix("status.tsv"))
@@ -86,7 +86,7 @@ for (chain in seq_len(chains)) {
     sigma <- fit$sigma[burn + seq_len(nsave) * thin]
     values <- cbind(fit$yhat.test, sigma^2)
     splits <- splits_of(fit$varcount)
-    realized <- c(offset = fit$offset, nsigma = length(fit$sigma), ndraws = nrow(values))
+    realized <- list(offset = fit$offset, nsigma = length(fit$sigma), ndraws = nrow(values))
   } else if (model == "wbart_sd") {
     w <- as.numeric(read_matrix("w.tsv"))
     fit <- quiet(do.call(BART::wbart, c(list(x.train = X, y.train = y, x.test = probes,
@@ -95,7 +95,8 @@ for (chain in seq_len(chains)) {
     sigma <- fit$sigma[burn + seq_len(nsave) * thin]
     values <- cbind(fit$yhat.test, sigma^2)
     splits <- splits_of(fit$varcount)
-    realized <- c(fmean = fit$mu, nsigma = length(fit$sigma), ndraws = nrow(values))
+    realized <- list(fmean = if (is.null(fit$mu)) NA else fit$mu, nsigma = length(fit$sigma),
+      ndraws = nrow(values))
   } else {
     stop("unknown model ", model)
   }
@@ -106,6 +107,9 @@ out <- do.call(rbind, rows)
 colnames(out) <- c("chain", "draw", sprintf("v_%d", seq_len(ncol(out) - 3)), "splits")
 utils::write.table(out, file.path(dir, "draws.tsv"), sep = "\t", row.names = FALSE,
                    quote = FALSE)
-utils::write.table(data.frame(key = names(realized), value = as.character(realized)),
+# Numbers with 17 significant digits, which round-trip every double.
+text <- vapply(realized, function(v)
+  if (is.double(v)) sprintf("%.17g", v) else as.character(v), "")
+utils::write.table(data.frame(key = names(realized), value = text),
                    file.path(dir, "realized.tsv"), sep = "\t", row.names = FALSE,
                    col.names = FALSE, quote = FALSE)
