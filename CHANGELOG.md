@@ -4,6 +4,21 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **R BART superset (M8).** New outcome models, written clean-room from the
+  approved specifications of BART 2.9.10: `LogitOutcome` (logit BART sampled
+  exactly by Pólya-Gamma augmentation; model record `LogitModelConfig`,
+  format `bart-logit-model/1`); `bart_multinomial` (sequential and
+  one-against-rest categorical models); `bart_survival`, `survival_function`,
+  `hazard_function` (discrete-time survival); `bart_competing_risks` and
+  `cumulative_incidence`; `bart_recurrent` and `cumulative_intensity`;
+  `bart_aft` (accelerated failure time with right censoring and the exact
+  noise-variance conditional); `hotdeck_impute`. The likelihood
+  `:logit_bernoulli` is now implemented rather than planned. Probit and logit
+  share the binary layer; the draws of Gaussian and probit fits are
+  unchanged (`test/test_pinned_draws.jl`). The equivalence screen against
+  BART 2.9.10 is in `test/reference/m8-equivalence-manifest.json` and
+  `lab/wiki/parity/bart-r-m8.md`.
+
 - **Performance (M6).** Faster sweeps and prediction with the same draws:
   for a given seed every draw, fit and prediction is bit-identical to
   before on the recording platform (`test/test_pinned_draws.jl` pins
