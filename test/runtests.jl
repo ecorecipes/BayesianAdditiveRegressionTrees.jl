@@ -161,6 +161,7 @@ reference_transition(; kwargs...) =
     # M8: the R BART superset - logit, multinomial, time-to-event models,
     # hot-deck imputation.
     _inc("test_logit.jl")
+    _inc("test_multinomial.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
