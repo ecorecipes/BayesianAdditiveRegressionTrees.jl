@@ -119,6 +119,8 @@ export ProbitModelConfig, probit_model_config
 export AbstractSplitPrior, UniformSplitPrior, FixedSplitPrior, DirichletSplitPrior
 export set_response!, set_offset!, set_weights!, split_state
 export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
+# M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
+export LogitOutcome, LogitModelConfig, logit_model_config
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -134,6 +136,8 @@ include("treeprior.jl")
 include("splitupdates.jl")
 include("proposals.jl")
 include("outcomes.jl")
+# M8: the logit outcome and the binary-outcome family (src/logit.jl).
+include("logit.jl")
 include("calibration.jl")
 include("sampler.jl")
 include("fit.jl")

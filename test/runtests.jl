@@ -32,6 +32,9 @@ include("m4_exact_support.jl")
 include("m5_move_reference.jl")
 include("m5_probit_reference.jl")
 include("m5_ensemble_reference.jl")
+# M8 support: the exact posterior of a one-tree binary model with a general
+# link (logit), by quadrature. Does not use the package.
+include("m8_binary_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -155,6 +158,9 @@ reference_transition(; kwargs...) =
     # performance work, so that an optimisation cannot change them unnoticed.
     _inc("test_pinned_draws.jl")
     _inc("test_performance_kernels.jl")
+    # M8: the R BART superset - logit, multinomial, time-to-event models,
+    # hot-deck imputation.
+    _inc("test_logit.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

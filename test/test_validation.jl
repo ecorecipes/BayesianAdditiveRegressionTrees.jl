@@ -71,7 +71,7 @@
         @test_throws "positive finite leaf variance" reference_model(; k = 1e200)
         @test_throws "likelihood must be a Symbol, got \"gaussian_identity\"" reference_model(;
             likelihood = "gaussian_identity")
-        @test_throws "likelihood must be one of :gaussian_identity, :probit_bernoulli, got :gausian" reference_model(;
+        @test_throws "likelihood must be one of :gaussian_identity, :probit_bernoulli, :logit_bernoulli, got :gausian" reference_model(;
             likelihood = :gausian)
 
         for bad in (
@@ -84,7 +84,6 @@
 
     @testset "model: planned options raise NotImplementedError" begin
         planned = (
-            (; likelihood = :logit_bernoulli),
             (; routing = :soft),
             (; cutpoints = :equally_spaced),
             (; variable_mass = :fixed_eligible_weights),
@@ -99,7 +98,8 @@
         for kw in planned
             @test_throws NotImplementedError reference_model(; kw...)
         end
-        @test_throws "likelihood = :logit_bernoulli is not implemented; supported: :gaussian_identity, :probit_bernoulli" reference_model(;
+        # M8: logit is implemented, as its own configuration type.
+        @test_throws "a logit model a LogitModelConfig" reference_model(;
             likelihood = :logit_bernoulli)
         # M5: probit is implemented, as its own configuration type.
         @test_throws "a probit model is a ProbitModelConfig" reference_model(;
@@ -131,7 +131,7 @@
             constraint_policy = (:local_legal_rule_prior, :globally_conditioned_prior),
             # M5 sampler core: probit (its own configuration type), known
             # observation weights, and the Dirichlet split prior.
-            likelihood = (:gaussian_identity, :probit_bernoulli),
+            likelihood = (:gaussian_identity, :probit_bernoulli, :logit_bernoulli),
             weights = (:none, :precision, :sd_multiplier),
             sparsity = (:off, :dirichlet),
         )
@@ -158,7 +158,8 @@
             @test getfield(reference_model(), name) === first(supported)
             for value in supported
                 # A probit likelihood is a `ProbitModelConfig`, not a Gaussian one.
-                if name === :likelihood && value === :probit_bernoulli
+                # M8: likewise a logit likelihood is a `LogitModelConfig`.
+                if name === :likelihood && value in (:probit_bernoulli, :logit_bernoulli)
                     @test_throws ArgumentError reference_model(; name => value)
                     continue
                 end

@@ -374,9 +374,22 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         (probit_model_config(data, bits; offset = outcome.offset,
                 ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
                 tree_policies..., label...), bits)
+    elseif outcome isa LogitOutcome
+        # M8 (src/logit.jl): the precision weights are the Polya-Gamma
+        # variables of the augmentation, drawn by the sampler.
+        weights === nothing || throw(NotImplementedError("weights", "observation weights " *
+            "with a logit outcome", "weights = nothing with LogitOutcome"))
+        initial_sigma2 === nothing || throw(ArgumentError(
+            "a logit model has no noise variance; initial_sigma2 must not be given, got " *
+            "$(repr(initial_sigma2))"))
+        bits = _check_binary_labels(labels)
+        (logit_model_config(data, bits; offset = outcome.offset,
+                tau_numerator = outcome.tau_numerator,
+                ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
+                tree_policies..., label...), bits)
     else
-        throw(ArgumentError("outcome must be GaussianOutcome() or ProbitOutcome(), got " *
-                            "$(repr(outcome))"))
+        throw(ArgumentError("outcome must be GaussianOutcome(), ProbitOutcome() or " *
+                            "LogitOutcome(), got $(repr(outcome))"))
     end
     prior_only isa Bool || throw(ArgumentError(
         "prior_only must be true or false, got $(repr(prior_only))"))
@@ -388,7 +401,7 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     (isfinite(tau2) && tau2 > 0) || throw(ArgumentError(
         "k and ntrees must give a positive leaf variance in $T, got k = $(model.k), " *
         "ntrees = $(model.ntrees)"))
-    sigma2_start = if model isa ProbitModelConfig
+    sigma2_start = if model isa _BinaryConfig
         1.0
     else
         initial_sigma2 === nothing ? model.sigest_transformed^2 :
@@ -407,7 +420,9 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     workspace = ProposalWorkspace(data)
     weight_symbol = weights === nothing ? :none : convention
     weights === nothing || _precision_weights!(workspace.weights, raw, convention)
-    response, target = if model isa ProbitModelConfig
+    # Logit: unit precision weights until the first sweep draws them.
+    model isa LogitModelConfig && append!(workspace.weights, ones(T, n))
+    response, target = if model isa _BinaryConfig
         # The latents are drawn at the start of the first sweep; until then
         # the working response is zero, the fit of the root-only ensemble.
         (T[b ? one(T) : zero(T) for b in bits], zeros(T, n))
@@ -415,7 +430,7 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         (T[mean_to_original(data.transform, value) for value in data.y], copy(data.y))
     end
     sampler = BARTSampler{T,B,typeof(stream),typeof(model)}(data, model, prior, proposal,
-        tau2, model isa ProbitModelConfig ? NaN : sigest_value, sigest_method, prior_only,
+        tau2, model isa _BinaryConfig ? NaN : sigest_value, sigest_method, prior_only,
         check, trees, copy(target), target, response, bits, T[], raw, workspace, zeros(T, n),
         _MoveCounters(), split, stream, realized_seed, chain_checked, weight_symbol, sigma2,
         0, 0, maximum(abs, target; init = zero(T)))
@@ -425,11 +440,11 @@ end
 function BARTSampler(X::AbstractMatrix, y::AbstractVector; sigest = nothing,
     outcome::AbstractOutcome = GaussianOutcome(), float_type = Float64, cutpoints = nothing,
     response_transform = nothing, feature_names = nothing, kwargs...)
-    if outcome isa ProbitOutcome
-        sigest === nothing || throw(ArgumentError(
-            "a probit model has no noise scale; sigest must not be given, got $(repr(sigest))"))
-        response_transform === nothing || throw(ArgumentError(
-            "a probit model has no response transform; got $(repr(response_transform))"))
+    if outcome isa _BinaryOutcome
+        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
+            "noise scale; sigest must not be given, got $(repr(sigest))"))
+        response_transform === nothing || throw(ArgumentError("a $(_link_name(outcome)) " *
+            "model has no response transform; got $(repr(response_transform))"))
         T = _check_float_type(float_type)
         labels = _check_binary_labels(y)
         data = BARTData(X, T[b ? one(T) : zero(T) for b in labels]; float_type = float_type,
@@ -451,9 +466,9 @@ function BARTSampler(data::BARTData; sigest = nothing,
             "$key belongs to the construction of the BARTData and cannot be passed with " *
             "one, got $key = $(repr(kwargs[key]))"))
     end
-    if outcome isa ProbitOutcome
-        sigest === nothing || throw(ArgumentError(
-            "a probit model has no noise scale; sigest must not be given, got $(repr(sigest))"))
+    if outcome isa _BinaryOutcome
+        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
+            "noise scale; sigest must not be given, got $(repr(sigest))"))
         rest = Base.structdiff(NamedTuple(kwargs), NamedTuple{(:labels,)})
         return _sampler(data, NaN, :not_applicable; outcome = outcome,
             labels = get(kwargs, :labels, data.y), rest...)
@@ -472,8 +487,8 @@ function Base.show(io::IO, sampler::BARTSampler{T}) where {T}
     n, p = size(sampler.data.bins)
     print(io, "BARTSampler{", T, "}(", n, " observations, ", p, " predictors, ",
         length(sampler.trees), " trees, ", sampler.nsweeps, " sweeps")
-    if sampler.model isa ProbitModelConfig
-        print(io, ", probit")
+    if sampler.model isa _BinaryConfig
+        print(io, ", ", _link_name(sampler.model))
     else
         print(io, ", sigma2 = ", round(Float64(sampler.sigma2); sigdigits = 4))
     end
@@ -481,7 +496,8 @@ function Base.show(io::IO, sampler::BARTSampler{T}) where {T}
     return nothing
 end
 
-_is_probit(sampler::BARTSampler) = sampler.model isa ProbitModelConfig
+# A binary model (probit or logit, src/logit.jl): latents, no noise variance.
+_is_probit(sampler::BARTSampler) = sampler.model isa _BinaryConfig
 
 # ─── One sweep ──────────────────────────────────────────────────────────────
 
@@ -576,6 +592,7 @@ end
 # set the working response and the residual from it.
 function _draw_latents!(sampler::BARTSampler{T}) where {T}
     (_is_probit(sampler) && !sampler.prior_only) || return nothing
+    sampler.model isa LogitModelConfig && return _draw_logit_latents!(sampler)
     r = sampler.residual
     target = sampler.target
     labels = sampler.labels
@@ -980,7 +997,8 @@ julia> sampler.weight_convention, sampler.workspace.weights[1]
 """
 function set_weights!(sampler::BARTSampler{T}, weights; weight_convention = nothing) where {T}
     _is_probit(sampler) && throw(NotImplementedError("weights",
-        "observation weights with a probit outcome", "weights = nothing with ProbitOutcome"))
+        "observation weights with a $(_link_name(sampler.model)) outcome",
+        "weights = nothing with a binary outcome"))
     if weights === nothing
         empty!(sampler.raw_weights)
         empty!(sampler.workspace.weights)
