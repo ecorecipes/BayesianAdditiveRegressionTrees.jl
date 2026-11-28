@@ -122,6 +122,10 @@ export predict_latent, class_probabilities, split_probabilities, posterior_inclu
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
+export survival_expansion, SurvivalFit, bart_survival, survival_function, hazard_function
+export CompetingRisksFit, bart_competing_risks, cumulative_incidence
+export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
+export AFTFit, bart_aft
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -146,6 +150,8 @@ include("predict.jl")
 include("outcome_predict.jl")
 # M8: categorical outcomes from binary fits (src/multinomial.jl).
 include("multinomial.jl")
+# M8: time-to-event models (src/survival.jl).
+include("survival.jl")
 include("diagnostics.jl")
 include("summaries.jl")
 include("serialization.jl")

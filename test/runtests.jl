@@ -35,6 +35,9 @@ include("m5_ensemble_reference.jl")
 # M8 support: the exact posterior of a one-tree binary model with a general
 # link (logit), by quadrature. Does not use the package.
 include("m8_binary_reference.jl")
+# M8 support: the exact posterior of a one-tree accelerated failure time model
+# with right censoring, by quadrature. Does not use the package.
+include("m8_aft_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -162,6 +165,7 @@ reference_transition(; kwargs...) =
     # hot-deck imputation.
     _inc("test_logit.jl")
     _inc("test_multinomial.jl")
+    _inc("test_survival.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
