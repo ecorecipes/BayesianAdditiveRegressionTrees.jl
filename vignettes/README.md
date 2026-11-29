@@ -25,6 +25,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 13 | [Soft BART: smooth trees with learned bandwidths](13_soft_trees/13_soft_trees.md) | [SoftBart](13_soft_trees/R/13_soft_trees.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 | 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
+| 19 | [Categorical subsets, networks and varying coefficients](19_categorical_subsets/19_categorical_subsets.md) | [flexBART](19_categorical_subsets/R/19_categorical_subsets.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.
@@ -70,7 +71,8 @@ BART 2.9.10, StochTree 0.4.5, coda 0.19-4.1 and Quarto 1.9.38 on aarch64
 macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
 2026-11-28 while milestone M5 was in progress, and vignettes 04 and 12 and
 their companions on 2026-11-29 during the M8 follow-up, and vignettes 10 and 18 and their companions on
-2026-11-28 for milestone M7, part 4. A fit is reproducible from its seed on
+2026-11-28 for milestone M7, part 4. Vignette 19 and its
+companion (flexBART 2.0.6) were rendered on 2026-11-29 during M9. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 
@@ -91,7 +93,8 @@ empty fields), and `07_migrating/data.csv`.
 Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
 `classes.csv` and `classes_test.csv`, and vignette 12 reads
 `12_survival/data.csv` and `crisk.csv`, from the same script.
-Vignette 13 reads `13_soft_trees/data.csv` and `data_test.csv` (rendered on
+Vignette 19 reads `19_categorical_subsets/data.csv` (missing values are empty
+fields) and `network.csv`, from the same script. Vignette 13 reads `13_soft_trees/data.csv` and `data_test.csv` (rendered on
 2026-11-29 with SoftBart 1.0.3 from the project-local library).
 
 A fixed seed pins the random stream of one Julia version. If a future Julia

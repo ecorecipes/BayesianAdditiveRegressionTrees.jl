@@ -41,6 +41,10 @@ include("m8_aft_reference.jl")
 # M9 support: the soft-tree model and the exact posterior of a one-tree
 # problem by quadrature. Does not use the package.
 include("m9_softbart_reference.jl")
+# M9 support: the enumerated rule and tree priors, the exact grow-and-prune
+# kernel and exact posteriors of the categorical-subset model. Does not use
+# the package.
+include("flex_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -64,6 +68,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
 # M8: BART 2.9.10's binary, categorical, survival, AFT and weighted samplers
 # against the package (test/reference/m8-equivalence-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
+# M9: the categorical-subset model against flexBART 2.0.6
+# (test/reference/m9-flexbart-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_oracles.jl"))
 # M9: the fixed-depth model against bartz 0.14.0, P0 kernels and the short
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
@@ -196,6 +203,9 @@ reference_transition(; kwargs...) =
     _inc("test_multinomial.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
+    # M9: categorical subset rules, network and nested priors, the missing
+    # level and varying coefficients (src/flex/).
+    _inc("test_flex.jl")
     # M9 "Fixed-depth and GPU": the fixed-depth heap model (bartz port), and
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")

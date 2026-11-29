@@ -48,7 +48,7 @@ COMPONENTS = [
     ("bayestree",        "bayestree",   "R",      "BayesTree",       "0.3-1.5", "cran",   True),
     ("softbart",         "softbart",    "R",      "SoftBart",        "1.0.3",   "cran",   False),
     ("bcf",              "bcf",         "R",      "bcf",             "2.0.2",   "cran",   True),
-    ("flexbart",         "flexbart",    "R",      "flexBART",        "2.0.6",   "cran",   True),
+    ("flexbart",         "flexbart",    "R",      "flexBART",        "2.0.6",   "cran",   False),
     ("stochtree-r",      "stochtree",   "R",      "stochtree",       "0.4.5",   "cran",   True),
     ("stochtree-py",     "stochtree",   "Python", "stochtree",       "0.4.5",   "pypi",   True),
     ("pymc-bart",        "pymc-bart",   "Python", "pymc-bart",       "0.13.1",  "pypi",   True),

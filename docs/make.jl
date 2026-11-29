@@ -63,6 +63,7 @@ makedocs(;
         "Complementary Log-Log Outcomes" => "cloglog.md",
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
         "Soft Trees" => "softbart.md",
+        "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
     ],
 )
 
