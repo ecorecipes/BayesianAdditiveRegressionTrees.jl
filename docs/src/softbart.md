@@ -1,0 +1,121 @@
+# Soft Trees
+
+A BART tree sends an observation down one branch at every split, so the
+fitted function is a step function. A *soft* decision tree (Linero and Yang
+2018, the model of the R package SoftBart) sends it down both, with
+probabilities given by a smooth gate:
+
+```math
+\psi_b(x) = \operatorname{logistic}\!\left(\frac{c_b - x_{j_b}}{\tau}\right)
+```
+
+is the probability of going left at a branch on column ``j_b`` with cutpoint
+``c_b``, and a leaf receives the product of the probabilities on its path.
+The tree's value is ``\sum_l \mu_l \phi_l(x)``, a weighted average of its
+leaves, and the ensemble a sum of such trees. The bandwidth ``\tau`` of each
+tree is learned: a small ``\tau`` recovers the hard split, a large one a
+gentle ramp. The fitted function is smooth, and a sum of a few soft trees can
+represent a smooth trend that a hard ensemble approximates with many steps.
+
+[`soft_bart`](@ref) fits the model:
+
+```jldoctest soft
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.005:0.01:0.995), 100, 1);
+
+julia> y = sin.(2pi .* vec(X)) .+ 0.1 .* cos.(37 .* (1:100));
+
+julia> fit = soft_bart(X, y; nburn = 200, nsave = 200, seed = 3)
+SoftBARTFit(gaussian, 200 draws x 1 chain, 20 soft trees)
+
+julia> size(predict(fit, X; draws = true))
+(200, 1, 100)
+```
+
+`predict(fit, X)` is the posterior mean of the regression function in the
+original units (of ``P(y = 1)`` for `outcome = :probit`), `fitted(fit)` the
+same at the training rows, and [`posterior_inclusion_probabilities`](@ref)
+the fraction of draws in which a group of columns is used. The fit also
+holds the draws of ``\sigma``, of the leaf scale, of every tree's bandwidth
+(`fit.bandwidths`), of the split proportions and of their concentration.
+
+```@docs
+soft_bart
+SoftBARTFit
+predict(::SoftBARTFit, ::Any)
+fitted(::SoftBARTFit)
+posterior_inclusion_probabilities(::SoftBARTFit)
+```
+
+## The prior
+
+On the normalised scale (response standardized, predictors mapped to
+``[0, 1]`` by their training empirical distribution functions):
+
+- a node at depth ``d`` is a branch with probability ``\alpha (1 + d)^{-\beta}``;
+- its column is drawn by group, with probability ``s_g``, then uniformly
+  within the group; its cutpoint is uniform on the range of the column in the
+  node's cell, so every split is possible and there is no minimum leaf size;
+- leaves ``\mu \sim N(0, \sigma_\mu^2)``, each tree's
+  ``\tau \sim \text{Exponential}(\text{rate } 10)``;
+- the split proportions ``s \sim \text{Dirichlet}(a/G, \dots, a/G)`` with
+  ``a / (a + A) \sim \text{Beta}(0.5, 1)`` and ``A`` the number of columns,
+  the sparsity prior of Linero (2018): with a small ``a`` most proportions are
+  near zero and the ensemble uses few predictors;
+- ``\sigma`` and ``\sigma_\mu`` half-Cauchy, with scales an estimate of the
+  noise (the package's [`noise_scale_estimate`](@ref)) and
+  ``3 / (k \sqrt{T})``, ``k = 2``.
+
+The probit outcome fixes ``\sigma = 1``, uses ``k = 1`` and the offset
+``\Phi^{-1}(\bar y)``, and draws truncated normal latents (Albert and Chib).
+
+## The transition
+
+Integrating the leaves out of one tree, with ``\Phi`` the matrix of leaf
+weights at the training rows and ``r`` the partial residuals,
+``Q = \Phi^\top \Phi / \sigma^2 + I / \sigma_\mu^2`` and the integrated
+likelihood is ``\log N(r;\ 0,\ \sigma^2 I + \sigma_\mu^2 \Phi \Phi^\top)``,
+computed in the leaf space. A sweep updates every tree by
+
+1. with probability 0.4, a whole tree drawn from the prior, its bandwidth
+   included, accepted on the ratio of integrated likelihoods;
+2. a birth, death or change (probabilities 0.35, 0.35 and 0.3; birth only
+   from a single leaf), the move-type probabilities entering the ratio; a
+   change redraws a branch's column and cutpoint from the prior on its cell
+   and accounts for the cutpoint ranges of its descendants;
+3. a log-scale random walk on the bandwidth;
+4. the leaves from their Gaussian conditional;
+
+and then ``\sigma`` and ``\sigma_\mu`` by independence Metropolis-Hastings
+steps, and, after the first half of burn-in, ``s`` from its Dirichlet
+conditional and the concentration by slice sampling. Every step leaves the
+posterior stated above invariant.
+
+These are checked against computations that do not use the package: the leaf
+weights and the integrated likelihood against the Gaussian in observation
+space; the hard-tree limit as ``\tau \to 0`` against the package's hard-tree
+kernel; the tree prior's leaf count; the noise-scale and concentration steps
+against quadrature; and the long-run frequencies and probe means of a
+one-tree model against its exact posterior by quadrature, with the bandwidth
+fixed and learned.
+
+## Departures from SoftBart 1.0.3
+
+The approved specification of SoftBart 1.0.3 records four places where its
+chain does not leave its own stated posterior invariant. The package uses the
+exact step in each, so the two are not expected to agree on every
+functional:
+
+- the choice between birth-death and change (0.7) is left out of the
+  engine's acceptance ratio, which matters between a single leaf and a stump;
+- the engine's change move draws the new cutpoint on an interval that is
+  correct only at the root;
+- an accepted prior redraw resets the engine's bandwidth to its initial
+  value rather than drawing it;
+- the concentration is drawn on a 999-point grid rather than continuously.
+
+The statistical-equivalence screen in `lab/wiki/parity/softbart.md` measures
+the effect of each on the posterior. Not offered: SoftBart's varying
+coefficient and partial linear models, observation weights, tempering, and
+the updates of ``\alpha``, ``\beta`` and the bandwidth rate.
