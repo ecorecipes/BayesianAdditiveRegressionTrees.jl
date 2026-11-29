@@ -46,13 +46,11 @@ _fd_index_type(D::Int) = D <= 7 ? UInt8 : UInt16
 @inline _fd_is_internal(cut::AbstractMatrix, ninternal::Int, node::Integer, t::Integer) =
     node <= ninternal && cut[node, t] != 0
 
-"""
-    _fd_split_range(var, cut, ncuts, node, v) -> (l, r)
-
-The cutpoint indices of variable `v` eligible at heap node `node` of one tree,
-as the half-open range `l:(r - 1)`: those strictly inside the cuts that the
-ancestors of `node` made on `v`. bartz `split_range`.
-"""
+#     _fd_split_range(var, cut, ncuts, node, v) -> (l, r)
+#
+# The cutpoint indices of variable `v` eligible at heap node `node` of one tree,
+# as the half-open range `l:(r - 1)`: those strictly inside the cuts that the
+# ancestors of `node` made on `v`. bartz `split_range`.
 function _fd_split_range(var::AbstractVector, cut::AbstractVector,
     ncuts::AbstractVector, node::Integer, v::Integer)
     l = Int32(1)
@@ -98,32 +96,28 @@ end
 
 # ─── Metropolis-Hastings ratio (bartz compute_partial_ratio, complete_ratio)
 
-"""
-    _fd_partial_ratio(prob_choose, num_prunable, node) -> T
-
-The partial transition ratio of a grow move at `node`:
-`1 / (P(choose grow) * P(choose node) * num_prunable)`, where the grow is
-chosen with probability one half unless the tree is a root, and
-`num_prunable` counts the nodes with two leaf children after the grow. A
-prune move uses the same expression for the reverse grow. bartz
-`compute_partial_ratio`.
-"""
+#     _fd_partial_ratio(prob_choose, num_prunable, node) -> T
+#
+# The partial transition ratio of a grow move at `node`:
+# `1 / (P(choose grow) * P(choose node) * num_prunable)`, where the grow is
+# chosen with probability one half unless the tree is a root, and
+# `num_prunable` counts the nodes with two leaf children after the grow. A
+# prune move uses the same expression for the reverse grow. bartz
+# `compute_partial_ratio`.
 function _fd_partial_ratio(prob_choose::T, num_prunable::Integer, node::Integer) where {T}
     p_grow = node != 1 ? T(0.5) : one(T)
     inv_ratio = p_grow * prob_choose * T(num_prunable)
     return inv(inv_ratio != 0 ? inv_ratio : one(T))
 end
 
-"""
-    _fd_log_trans_prior(partial, grow, num_growable, affluent_left, affluent_right,
-                        rule_left, rule_right, pnt_node, pnt_left, pnt_right) -> T
-
-The log of the transition and prior terms of the ratio of a grow move (for a
-prune move the same quantity of the reverse grow, negated later). `affluent_*`
-says whether a child would be a growable leaf (an eligible rule and below the
-maximum depth), `rule_*` whether it has an eligible rule at all. bartz
-`complete_ratio`.
-"""
+#     _fd_log_trans_prior(partial, grow, num_growable, affluent_left, affluent_right,
+#                         rule_left, rule_right, pnt_node, pnt_left, pnt_right) -> T
+#
+# The log of the transition and prior terms of the ratio of a grow move (for a
+# prune move the same quantity of the reverse grow, negated later). `affluent_*`
+# says whether a child would be a growable leaf (an eligible rule and below the
+# maximum depth), `rule_*` whether it has an eligible rule at all. bartz
+# `complete_ratio`.
 function _fd_log_trans_prior(partial::T, grow::Bool, num_growable::Integer,
     affluent_left::Bool, affluent_right::Bool, rule_left::Bool, rule_right::Bool,
     pnt_node::T, pnt_left::T, pnt_right::T) where {T}
@@ -139,26 +133,22 @@ end
 
 # ─── Gaussian kernels (bartz _precompute_leaf_terms_uv and friends) ────────
 
-"""
-    _fd_leaf_terms(count, error_precision, leaf_precision) -> (var_post, mean_factor)
-
-The conditional variance of a leaf holding `count` rows and the factor that
-turns the sum of its partial residuals into its conditional mean.
-"""
+#     _fd_leaf_terms(count, error_precision, leaf_precision) -> (var_post, mean_factor)
+#
+# The conditional variance of a leaf holding `count` rows and the factor that
+# turns the sum of its partial residuals into its conditional mean.
 @inline function _fd_leaf_terms(count::Integer, error_precision::T,
     leaf_precision::T) where {T}
     var_post = inv(T(count) * error_precision + leaf_precision)
     return var_post, var_post * error_precision
 end
 
-"""
-    _fd_log_likelihood_ratio(sums, counts, error_precision, leaf_precision) -> T
-
-The log integrated-likelihood ratio of splitting a node with partial-residual
-sum `sums[3]` and `counts[3]` rows into children with `sums[1:2]` and
-`counts[1:2]`: `log m(left) + log m(right) - log m(node)` up to the terms that
-cancel. bartz `_compute_likelihood_ratio_uv`, evaluated in the same order.
-"""
+#     _fd_log_likelihood_ratio(sums, counts, error_precision, leaf_precision) -> T
+#
+# The log integrated-likelihood ratio of splitting a node with partial-residual
+# sum `sums[3]` and `counts[3]` rows into children with `sums[1:2]` and
+# `counts[1:2]`: `log m(left) + log m(right) - log m(node)` up to the terms that
+# cancel. bartz `_compute_likelihood_ratio_uv`, evaluated in the same order.
 function _fd_log_likelihood_ratio(sums::NTuple{3,T}, counts::NTuple{3,<:Integer},
     error_precision::T, leaf_precision::T) where {T}
     lrt = ntuple(Val(3)) do j
@@ -568,14 +558,12 @@ function _fd_prune_choice(s::FixedDepthSampler{T}, t::Int, node::Int) where {T}
     return prob_choose, num_prunable
 end
 
-"""
-    _fd_move(s, t, grow, node, v, c, logu) -> _FDMove
-
-The move of tree `t` that grows leaf `node` with rule `(v, c)` (`grow =
-true`) or prunes `node` (`grow = false`, `v` and `c` its rule), with the
-transition and prior terms of its Metropolis-Hastings ratio. Deterministic:
-the choices are made by `_fd_propose`.
-"""
+#     _fd_move(s, t, grow, node, v, c, logu) -> _FDMove
+#
+# The move of tree `t` that grows leaf `node` with rule `(v, c)` (`grow =
+# true`) or prunes `node` (`grow = false`, `v` and `c` its rule), with the
+# transition and prior terms of its Metropolis-Hastings ratio. Deterministic:
+# the choices are made by `_fd_propose`.
 function _fd_move(s::FixedDepthSampler{T}, t::Int, grow::Bool, node::Int, v::Integer,
     c::Int32, logu::T) where {T}
     ninternal = _fd_ninternal(s.max_depth)
@@ -1125,8 +1113,7 @@ julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
 ((40,), (10, 1, 40))
 ```
 """
-function predict(fit::FixedDepthFit{T}, Xnew; draws::Bool = false,
-    device = nothing) where {T}
+function predict(fit::FixedDepthFit, Xnew; draws::Bool = false, device = nothing)
     Xnew isa AbstractMatrix || throw(ArgumentError(
         "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
         "$(typeof(Xnew))"))
