@@ -6,7 +6,7 @@
 #         StableRNGs, MCMCDiagnosticTools and Statistics> \
 #         test/reference/run_bartz_multivariate.jl [plan] [output directory]
 #
-# `plan` is "full" (default) or "short". Writes the comparison of every
+# `plan` is "full" (default), "short", "long" or "long2" (amendments 1 and 2). Writes the comparison of every
 # workload to <output>/bartz-mv-p2-<plan>.json and a summary to
 # test/reference/results/summary-bartz-mv-<plan>.json, with the P0 kernel
 # comparison.

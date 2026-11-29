@@ -199,10 +199,11 @@ end
 
 _input(X) = [isnan(x) ? missing : x for x in X]
 
-function julia_fit(entry, data, chains, burn, nsave, seed)
+function julia_fit(entry, data, chains, burn, nsave, seed; thin = 1)
     m = entry["model"]
     return bart_mia(_input(data.X), data.y; ntrees = Int(m["ntrees"]), nburn = burn,
-        nsave = nsave, nchains = chains, seed = seed, missing_indicators = m["indicators"],
+        nsave = nsave, nthin = thin, nchains = chains, seed = seed,
+        missing_indicators = m["indicators"],
         k = Float64(m["k"]), alpha = Float64(m["alpha"]), beta = Float64(m["beta"]),
         nu = Float64(m["nu"]), calibration_q = Float64(m["q"]))
 end
@@ -217,18 +218,23 @@ the screen of OracleRunner.compare with the manifest's policy and margins.
 function compare_workload(entry, plan_name, seed_label, outdir; manifest = manifest())
     plan = manifest["plans"][plan_name]
     chains, burn, nsave = Int(plan["chains"]), Int(plan["burn"]), Int(plan["nsave"])
+    # Amendment 2: both sides keep every thin-th iteration (default 1).
+    thin = Int(get(plan, "thin", 1))
     dir = joinpath(outdir, "$(entry["id"])__$(plan_name)__$(seed_label)")
     data = workload(entry)
     write_workload(dir, entry, data)
-    settings = vcat(["task" => "draws", "seed_label" => seed_label, "chains" => chains,
-        "burn" => burn, "nsave" => nsave], _model_settings(entry))
+    settings = vcat(Pair{String,Any}["task" => "draws", "seed_label" => seed_label,
+        "chains" => chains, "burn" => burn, "nsave" => nsave],
+        thin == 1 ? Pair{String,Any}[] : Pair{String,Any}["thin" => thin],
+        haskey(plan, "java_heap") ? Pair{String,Any}["java_heap" => plan["java_heap"]] :
+        Pair{String,Any}[], _model_settings(entry))
     started = time()
     realized = run_engine(dir, settings)
     engine_seconds = time() - started
     nprobes = size(data.probes, 1)
     eseries, esplits = engine_series(dir, nprobes)
     started = time()
-    fit = julia_fit(entry, data, chains, burn, nsave, parse(Int, seed_label))
+    fit = julia_fit(entry, data, chains, burn, nsave, parse(Int, seed_label); thin = thin)
     julia_seconds = time() - started
     jseries, jsplits = julia_series(fit, data.probes)
     m = Float64(entry["model"]["ntrees"])
@@ -239,7 +245,7 @@ function compare_workload(entry, plan_name, seed_label, outdir; manifest = manif
         label_a = "julia", label_b = "bartmachine")
     return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => chains, "burn" => burn, "nsave" => nsave,
-        "realized" => realized, "julia_columns" => fit.names,
+        "thin" => thin, "realized" => realized, "julia_columns" => fit.names,
         "julia_acceptance" => Dict(String(k) => v for (k, v) in pairs(acceptance_rates(fit))),
         "engine_seconds" => engine_seconds, "julia_seconds" => julia_seconds,
         "comparison" => comparison)

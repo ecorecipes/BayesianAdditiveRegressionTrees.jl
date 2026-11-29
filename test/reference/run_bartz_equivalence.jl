@@ -6,7 +6,7 @@
 #         StableRNGs, MCMCDiagnosticTools and Statistics> \
 #         test/reference/run_bartz_equivalence.jl [plan] [output directory]
 #
-# `plan` is "full" (default) or "short". Writes the comparison of every
+# `plan` is "full" (default), "short", "long" or "long2" (amendments 1 and 2). Writes the comparison of every
 # workload to <output>/bartz-p2-<plan>.json and a summary without draws to
 # test/reference/results/summary-bartz-<plan>.json; also runs the P0 kernel
 # comparison and writes it next to the summary.

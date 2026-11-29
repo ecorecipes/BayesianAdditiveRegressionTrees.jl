@@ -6,7 +6,8 @@
 #     julia +1.13 -t 8 --project=test/reference/runner test/reference/run_m9_softbart_equivalence.jl
 #
 # Options:
-#     --plan NAME    short or full (default full)
+#     --plan NAME    short, full, full_long or full_long2 (default full); only
+#                    the workloads that declare the plan are run
 #     --only a,b     workload ids (default all)
 #     --out DIR      output directory (default test/reference/results)
 #
@@ -51,6 +52,13 @@ function main(args)
     results = Any[]
     for entry in manifest["workloads"]
         selected === nothing || entry["id"] in selected || continue
+        # A workload runs only under the plans it declares (amendment 2): a
+        # workload added for a lengthened plan has no prediction elsewhere.
+        if !haskey(get(entry, "plans", Dict()), plan)
+            println(stderr, "skipping ", entry["id"], ": the manifest declares no plan ", plan,
+                " for it")
+            continue
+        end
         started = now(UTC)
         println(stderr, "running ", entry["id"], " (", plan, ") at ", started)
         result = M9SoftEquivalence.compare_workload(entry, plan, seed_label,
