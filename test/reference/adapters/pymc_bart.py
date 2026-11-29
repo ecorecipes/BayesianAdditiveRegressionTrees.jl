@@ -3,12 +3,17 @@
 Usage: python -I pymc_bart.py REQUEST.json RESULT.json
 
 Builds the workload's model through PyMC-BART's public interface only
-(pymc_bart.BART, pymc_bart.PGBART as the step for the tree variable, PyMC's
-own step for the noise variance), samples it with one seed per chain, and
-writes the draws of the sum of trees at the probe rows (by
-pm.set_data + pm.sample_posterior_predictive, the documented route to
-out-of-sample values), the noise variance where there is one, and the
-realized settings. No PyMC-BART source was read to write this file.
+(pymc_bart.BART, pymc_bart.bartrs.PGBART as the step for the tree variable,
+PyMC's own step for the noise variance), samples it with one seed per chain,
+and writes the draws of the sum of trees at the probe rows, the noise
+variance where there is one, and the realized settings. No PyMC-BART source
+was read to write this file.
+
+The probes are extra rows of the BART variable's covariate matrix, with the
+likelihood on the training rows only, and the sum of trees at those rows is
+read from the posterior draws (manifest amendment 1: pm.set_data followed by
+pm.sample_posterior_predictive returned the training-row values unchanged in
+this release). Y at the probe rows is the mean of Y.
 """
 
 import json
@@ -32,42 +37,37 @@ def main(request_path, result_path):
     chains, burn, thin, nsave = (int(req[k]) for k in ("chains", "burn", "thin", "nsave"))
     seeds = [int(s) for s in req["seeds"]]
     batch = float(req["batch"])
+    n = X.shape[0]
 
     # Y is what PyMC-BART uses for its starting value and leaf scale; for
-    # counts and labels it is given on the scale of the sum of trees.
-    if kind == "gaussian":
-        Y = y
-    elif kind == "poisson":
-        Y = np.log(y + 1)
-    else:
-        Y = y
+    # counts it is given on the scale of the sum of trees.
+    Y = np.log(y + 1) if kind == "poisson" else y
+    X_all = np.vstack([X, probes])
+    Y_all = np.concatenate([Y, np.full(probes.shape[0], Y.mean())])
 
-    with pm.Model() as model:
-        Xd = pm.Data("X", X)
-        mu = pmb.BART("mu", Xd, Y, m=m, alpha=float(req["alpha"]), beta=float(req["beta"]))
+    with pm.Model():
+        mu = pmb.BART("mu", X_all, Y_all, m=m, alpha=float(req["alpha"]),
+                      beta=float(req["beta"]))
+        eta = mu[:n]
         if kind == "gaussian":
             sigma2 = pm.InverseGamma("sigma2", alpha=float(req["sigma2_shape"]),
                                      beta=float(req["sigma2_scale"]))
-            pm.Normal("y", mu=mu, sigma=pm.math.sqrt(sigma2), observed=y, shape=mu.shape)
+            pm.Normal("y", mu=eta, sigma=pm.math.sqrt(sigma2), observed=y)
         elif kind == "poisson":
-            pm.Poisson("y", mu=pm.math.exp(mu), observed=y, shape=mu.shape)
+            pm.Poisson("y", mu=pm.math.exp(eta), observed=y)
         elif kind == "bernoulli":
-            pm.Bernoulli("y", logit_p=mu, observed=y, shape=mu.shape)
+            pm.Bernoulli("y", logit_p=eta, observed=y)
         else:
             raise ValueError(f"unknown kind {kind}")
-        step = pmb.PGBART([mu], num_particles=int(req["nparticles"]), batch=(batch, batch))
+        step = pmb.bartrs.PGBART([mu], num_particles=int(req["nparticles"]),
+                                 batch=(batch, batch))
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             idata = pm.sample(draws=thin * nsave, tune=burn, chains=chains, cores=1,
                               step=[step], random_seed=seeds, progressbar=False,
                               compute_convergence_checks=False)
-        pm.set_data({"X": probes})
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            pp = pm.sample_posterior_predictive(idata, var_names=["mu"], random_seed=seeds[0],
-                                                progressbar=False)
 
-    f = np.asarray(pp.posterior_predictive["mu"])[:, ::thin, :]
+    f = np.asarray(idata.posterior["mu"])[:, ::thin, n:]
     result = {"f": f.tolist()}
     if kind == "gaussian":
         result["sigma2"] = np.asarray(idata.posterior["sigma2"])[:, ::thin].tolist()

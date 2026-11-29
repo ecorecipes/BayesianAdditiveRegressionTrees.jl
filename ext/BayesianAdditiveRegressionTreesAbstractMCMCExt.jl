@@ -15,7 +15,8 @@ module BayesianAdditiveRegressionTreesAbstractMCMCExt
 using AbstractMCMC: AbstractMCMC
 using BayesianAdditiveRegressionTrees
 using BayesianAdditiveRegressionTrees: _PGEnsemble, _pg_ensemble, _pg_sampler,
-    _pg_prior_draw, _pg_step!, _PPL_TYPES, _PG_LEAF_REFRESH, _check_integer,
+    _pg_prior_draw, _pg_step!, _PPL_TYPES, _PG_LEAF_REFRESH, _PG_LEAF_PROPOSAL,
+    _check_integer,
     _copy_state, ROOT_NODE
 using Distributions: Distributions, ContinuousMultivariateDistribution
 using LogDensityProblems: LogDensityProblems
@@ -67,10 +68,11 @@ struct PGBARTSampler{D<:BARTPriorDistribution} <: AbstractMCMC.AbstractSampler
     nparticles::Int
     batch::Union{Nothing,Int}
     leaf_refresh::Symbol
+    leaf_proposal::Symbol
 end
 
 function PGBARTSampler(prior; nparticles = 10, batch = nothing,
-    leaf_refresh = :elliptical_slice)
+    leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian)
     prior isa BARTPriorDistribution || throw(ArgumentError(
         "PGBART needs the prior made by bart_prior that the model draws the variable " *
         "from, got $(repr(prior)) of type $(typeof(prior))"))
@@ -82,13 +84,17 @@ function PGBARTSampler(prior; nparticles = 10, batch = nothing,
     leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(ArgumentError(
         "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
         "$(repr(leaf_refresh))"))
-    return PGBARTSampler(prior, N, b, leaf_refresh)
+    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(ArgumentError(
+        "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
+        "$(repr(leaf_proposal))"))
+    return PGBARTSampler(prior, N, b, leaf_refresh, leaf_proposal)
 end
 
 function Base.show(io::IO, spl::PGBARTSampler)
     print(io, "PGBART(", spl.prior, "; nparticles = ", spl.nparticles, ", batch = ",
         spl.batch === nothing ? spl.prior.ensemble.ntrees : spl.batch,
-        ", leaf_refresh = :", spl.leaf_refresh, ")")
+        ", leaf_refresh = :", spl.leaf_refresh, ", leaf_proposal = :", spl.leaf_proposal,
+        ")")
     return nothing
 end
 
@@ -152,7 +158,8 @@ function AbstractMCMC.step(rng::AbstractRNG, model::AbstractMCMC.LogDensityModel
     _check_dimension(model, spl)
     trees = _initial_trees(spl, initial_params)
     s = _pg_sampler(spl.prior.ensemble, _loglik(model); nparticles = spl.nparticles,
-        batch = spl.batch, leaf_refresh = spl.leaf_refresh, rng = rng, trees = trees)
+        batch = spl.batch, leaf_refresh = spl.leaf_refresh,
+        leaf_proposal = spl.leaf_proposal, rng = rng, trees = trees)
     return copy(s.mu), PGBARTState(s)
 end
 

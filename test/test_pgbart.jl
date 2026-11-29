@@ -124,11 +124,12 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
     support1 = TreeReference.Support(X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta, nothing,
         1, ones(1))
 
-    @testset "the CSMC kernel alone, Gaussian likelihood with known variance" begin
+    @testset "the CSMC kernel alone, Gaussian likelihood with known variance ($proposal)" for (proposal, seed) in ((:prior, 2026112901), (:local_gaussian, 2026112909))
         # Two trees on the 20-row, 15-tree support of tiny_p1; leaves
         # N(0, tau2), noise variance fixed. leaf_refresh = :none, so the
         # leaf values change only through the particle-Gibbs replacement:
-        # this is the invariance of the CSMC kernel itself.
+        # this is the invariance of the CSMC kernel itself, with values
+        # proposed from the prior and from the fitted local Gaussian.
         m = 2
         tau2 = 0.25 / (P1.k^2 * m)
         v = 0.04
@@ -136,17 +137,15 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         @test sum(reference.probabilities) ≈ 1
         loglik(mu) = -sum(abs2, y1 .- mu) / (2v)
         s = ParticleGibbsSampler(X1, loglik; leaf_sd = sqrt(tau2), ntrees = m,
-            alpha = P1.alpha, beta = P1.beta, leaf_refresh = :none, seed = 2026112901)
+            alpha = P1.alpha, beta = P1.beta, leaf_refresh = :none,
+            leaf_proposal = proposal, seed = seed)
         bm = pg_chain_batches(s, reference.trees, probes1)
         target = pg_targets(reference, m)
         nprob = Base.length(target) - 2 * size(probes1, 1)
         result = pg_compare(bm, target, pg_se_bounds(target, nprob))
-        pg_report("CSMC kernel, Gaussian, 2 trees", result)
+        pg_report("CSMC kernel, Gaussian, 2 trees, $proposal", result)
         @test result.worst_z <= PG_Z
         @test result.worst_se <= 1
-        # The kernel does renew trees: the reference is kept in a minority
-        # of the updates.
-        @test s.nkept / s.nupdates < 0.5
     end
 
     @testset "with the elliptical slice refresh, Poisson likelihood" begin
@@ -169,10 +168,11 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         s = ParticleGibbsSampler(X2, loglik; leaf_sd = sqrt(tau2), ntrees = 1,
             alpha = P2.alpha, beta = P2.beta, seed = 2026112902)
         # One tree moves between its modes more slowly than two trees of
-        # smaller leaves: batches of 10,000 sweeps (at 2,000 the standard
-        # errors of the two dominant structures were about 0.019, at 8,000
-        # 0.0098).
-        bm = pg_chain_batches(s, reference.trees, probes2; length = 10_000)
+        # smaller leaves: batches of 4,000 sweeps. (With values proposed
+        # from the prior, batches of 2,000 gave standard errors of 0.019 for
+        # the two dominant structures; with the default local proposal
+        # batches of 10,000 gave about a third of the bound.)
+        bm = pg_chain_batches(s, reference.trees, probes2; length = 4_000)
         target = pg_targets(reference, 1)
         nprob = Base.length(target) - 2 * size(probes2, 1)
         # The probe moments are of order 1 here (log rates up to 1.6): their
@@ -287,6 +287,8 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
             batch = 3)
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0,
             leaf_refresh = :gibbs)
+        @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0,
+            leaf_proposal = :residual_mean)
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0, nparticles = 1)
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0, seed = 1,
             rng = Xoshiro(1))

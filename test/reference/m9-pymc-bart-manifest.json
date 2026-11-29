@@ -2,7 +2,14 @@
   "manifest_version": 1,
   "declared": "2026-11-29T12:00:00Z",
   "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen of the package's particle Gibbs (ParticleGibbsSampler, src/pgbart.jl) against PyMC-BART 0.13.1. Written before any sampling run of the engine. Seen beforehand: the PyMC-BART paper (Quiroga et al. 2022, arXiv 2206.03619); the docstrings of pymc_bart.BART and pymc_bart.bartrs.PGBART as help() prints them (num_particles default 10, batch default (0.1, 0.1) as fractions of the trees); the installation of pymc-bart 0.13.1 and pymc 6.4.0 into test/reference/.env/pymc-bart-venv and its version check (no sampling); the generated data of the three workloads, whose digests are below; the package's own runs in test/test_pgbart.jl (other data).",
-  "amendments": [],
+  "amendments": [
+    {
+      "when": "2026-11-29T05:00:00Z, after the first run of the short plan (seed label 2026113011) and before any other run of the engine",
+      "what": "amendment 1: (a) the engine's route to the probes. pm.set_data followed by pm.sample_posterior_predictive(var_names = ['mu']) returned the posterior draws at the first training rows, unchanged (checked separately: set_data with 5 rows gave back 200 values equal to the in-sample means), so the first short run compared the package's probes with the engine's training rows 1 to 5 and is void. The probes are now extra rows of the BART variable's covariate matrix (Y at those rows = mean(Y)), the likelihood on the training rows only, and the values at the probes are read from the posterior draws. (b) The package's particles now propose a new node's value from the prior times a Gaussian fitted to the likelihood around the node's current value (leaf_proposal = :local_gaussian, now the default; the proposal density enters the weights, so the kernel stays exact; tested against the exact posteriors in test/test_pgbart.jl). Run lengths, margins, seeds and predictions are unchanged.",
+      "seen_beforehand": "the void short run: on the engine side the training-row values; on the package side, with values proposed from the prior, R-hat up to 1.31 and bulk ESS down to 11 for the Gaussian probes over 4 chains of 500 draws (the Poisson and Bernoulli probes 1.07 / 44 and 1.03 / 245 at worst), the package means close to the generating function (Gaussian probes 0.65, 1.39, 2.05, 1.94, 0.61 against 0.62, 1.32, 2.00, 1.92, 0.62), and the engine's sigma2 mean 0.265 against the package's 0.250",
+      "why": "(a) is a defect of the adapter, not of either sampler. (b) the prior proposal mixes too slowly at this sample size for the readiness gates of the declared run lengths; CLAUDE.md asks for an inconclusive screen to be lengthened rather than widened, and an exact kernel that mixes better is the other way to meet the same gates without touching a margin"
+    }
+  ],
   "policy": {
     "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
     "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
