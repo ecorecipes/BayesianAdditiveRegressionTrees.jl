@@ -146,6 +146,9 @@ export BARTClassifier
 export bart_flex, FlexFit, varying_coefficients
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
 export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
+# M9: multivariate and mixed outcomes on the fixed-depth model (bartz port).
+export MultivariateFixedDepthSampler, MultivariateFixedDepthFit, fixed_depth_mvbart
+export error_covariance, leaf_covariance
 # M9: soft trees with learned bandwidths (src/softbart.jl).
 export SoftBARTFit, soft_bart
 # M9: bartMachine features - missingness incorporated in attributes,
@@ -198,6 +201,7 @@ include("cloglog.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
 include("fixeddepth.jl")
+include("fixeddepth_mv.jl")
 # M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).
 include("softbart.jl")
 # M9: the MIA model of bartMachine and its selection and interaction tools.

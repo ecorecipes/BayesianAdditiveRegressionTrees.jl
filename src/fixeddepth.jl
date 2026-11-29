@@ -184,6 +184,12 @@ end
 # KernelAbstractions kernels in the package extension).
 abstract type _FDEngine end
 
+# A chain whose trees are heaps of this file's layout, with the fields the
+# proposal reads (`max_depth`, `var`, `cut`, `growable`, `p_split`, `ncuts`,
+# `slot`, `slot_nodes`, `stack`): `FixedDepthSampler` and the multivariate
+# sampler of src/fixeddepth_mv.jl.
+abstract type _FDHeapSampler{T<:AbstractFloat} end
+
 """
     FixedDepthSampler(X, y; max_depth = 5, kwargs...)
 
@@ -251,7 +257,8 @@ julia> maximum(tree_depths(sampler)) <= 3
 true
 ```
 """
-mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:_FDEngine}
+mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:_FDEngine} <:
+                  _FDHeapSampler{T}
     const data::BARTData{T,B}
     const model::GaussianModelConfig
     const max_depth::Int
@@ -458,7 +465,7 @@ end
 
 # ─── Proposal (bartz propose_moves) ─────────────────────────────────────────
 
-function _fd_propose(rng::AbstractRNG, s::FixedDepthSampler{T}, t::Int) where {T}
+function _fd_propose(rng::AbstractRNG, s::_FDHeapSampler{T}, t::Int) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     var = view(s.var, :, t)
     cut = view(s.cut, :, t)
@@ -511,7 +518,7 @@ _fd_no_move(::Type{T}, num_growable::Int, logu::T) where {T} =
 
 # The total proposal weight of the growable leaves of tree `t`, their number,
 # and the number of nodes with two leaf children.
-function _fd_tree_counts(s::FixedDepthSampler{T}, t::Int) where {T}
+function _fd_tree_counts(s::_FDHeapSampler{T}, t::Int) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     cut = view(s.cut, :, t)
     total = zero(T)
@@ -530,7 +537,7 @@ end
 # bartz `choose_leaf`: the probability that the grow proposal picks leaf
 # `node` of tree `t`, and the number of nodes with two leaf children once it
 # has two (`node` becomes one, and its parent stops being one if it was).
-function _fd_grow_choice(s::FixedDepthSampler{T}, t::Int, node::Int) where {T}
+function _fd_grow_choice(s::_FDHeapSampler{T}, t::Int, node::Int) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     total, _, num_prunable = _fd_tree_counts(s, t)
     prob_choose = s.p_split[_fd_depth(node) + 1] / total
@@ -545,7 +552,7 @@ end
 # tree pruned at `node` picks `node` (its growable leaves are those of tree
 # `t` less the two children, plus `node`), and the number of nodes with two
 # leaf children before the prune.
-function _fd_prune_choice(s::FixedDepthSampler{T}, t::Int, node::Int) where {T}
+function _fd_prune_choice(s::_FDHeapSampler{T}, t::Int, node::Int) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     _, _, num_prunable = _fd_tree_counts(s, t)
     after = zero(T)
@@ -564,7 +571,7 @@ end
 # true`) or prunes `node` (`grow = false`, `v` and `c` its rule), with the
 # transition and prior terms of its Metropolis-Hastings ratio. Deterministic:
 # the choices are made by `_fd_propose`.
-function _fd_move(s::FixedDepthSampler{T}, t::Int, grow::Bool, node::Int, v::Integer,
+function _fd_move(s::_FDHeapSampler{T}, t::Int, grow::Bool, node::Int, v::Integer,
     c::Int32, logu::T) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     var = view(s.var, :, t)
@@ -596,7 +603,7 @@ end
 
 # The leaves of tree `t` with the grow of `move` applied, in depth-first
 # order, as slots: `slot[node] = k` and `slot_nodes[k] = node`.
-function _fd_slots!(s::FixedDepthSampler, t::Int, move::_FDMove)
+function _fd_slots!(s::_FDHeapSampler, t::Int, move::_FDMove)
     ninternal = _fd_ninternal(s.max_depth)
     cut = view(s.cut, :, t)
     stack = s.stack

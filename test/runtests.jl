@@ -216,6 +216,9 @@ reference_transition(; kwargs...) =
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")
     _inc("test_fixed_depth_kernels.jl")
+    # M9 "Multivariate and mixed outcomes": vector leaves on the fixed-depth
+    # model (bartz port), exact posteriors and Geweke tests.
+    _inc("test_fixed_depth_mv.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing
