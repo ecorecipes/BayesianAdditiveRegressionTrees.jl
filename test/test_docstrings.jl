@@ -59,7 +59,11 @@
         # M8 follow-up.
         :BARTClassifier,
         # M9: the fixed-depth model.
-        :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart])
+        :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart,
+        # M9: bartMachine features and BART-BMA.
+        :MIAFit, :bart_mia, :inclusion_proportions, :interaction_counts,
+        :PermutationSelection, :permutation_selection, :interaction_detection,
+        :BMAFit, :bart_bma, :bma_variable_importance])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another
