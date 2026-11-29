@@ -4,6 +4,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Categorical subset rules, network and nested priors, missing level,
+  varying coefficients (M9).** New exports `bart_flex`, `FlexFit` and
+  `varying_coefficients`, with methods of `predict` and `sigma`: a Gaussian
+  sum-of-trees model whose trees split unordered categorical predictors by
+  subsets of their levels (uniformly, by spanning-tree cuts of a level
+  graph, or with detected nesting), with an optional dedicated level for
+  missing categorical values and one ensemble per modifier for
+  varying-coefficient models; clean room from the approved flexBART 2.0.6
+  specification. The new trees are their own type: `Tree`, the numeric
+  rules, fingerprints and formats are unchanged, and the pinned draws are
+  unchanged. The reference environment gains the optional R group
+  `flexbart` (`WITH_FLEXBART`) and a macOS `FLIBS` fallback; the reference
+  suite `test_m9_flexbart_oracles.jl` needs it.
 - **Fixed-depth model and GPU backend (M9).** New exports `FixedDepthSampler`,
   `fixed_depth_bart` and `FixedDepthFit`, with methods of `sample!`,
   `fitted`, `tree_depths`, `predict` and `sigma`: a distinct model whose
