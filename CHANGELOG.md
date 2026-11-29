@@ -4,6 +4,22 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **bartMachine features (M9).** New exports `bart_mia`, `MIAFit`,
+  `inclusion_proportions`, `interaction_counts`, `permutation_selection`,
+  `PermutationSelection` and `interaction_detection`, with methods of
+  `predict`, `fitted`, `sigma` and `acceptance_rates` for `MIAFit`: a
+  separate model whose rules carry a direction for missing values
+  (missingness incorporated in attributes), with optional missingness
+  indicators, Gaussian or probit; permutation variable selection and
+  interaction detection on its refits. Clean room from the approved
+  bartMachine 1.4.2 specification. No existing draw, fingerprint or format
+  changes. New reference suite `test/reference/test_bartmachine_oracles.jl`
+  (needs a JDK; `test/reference/setup.sh` finds one).
+- **BART-BMA (M9, approximate).** New exports `bart_bma`, `BMAFit` and
+  `bma_variable_importance`, with `predict` and `predictive_interval`
+  methods: the greedy model-averaging search of bartBMA 1.0, clean room from
+  its approved specification. New reference suite
+  `test/reference/test_bartbma_oracles.jl`.
 - **Fixed-depth model and GPU backend (M9).** New exports `FixedDepthSampler`,
   `fixed_depth_bart` and `FixedDepthFit`, with methods of `sample!`,
   `fitted`, `tree_depths`, `predict` and `sigma`: a distinct model whose
