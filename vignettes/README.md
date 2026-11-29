@@ -23,6 +23,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 13 | [Soft BART: smooth trees with learned bandwidths](13_soft_trees/13_soft_trees.md) | [SoftBart](13_soft_trees/R/13_soft_trees.md) |
+| 14 | [BART inside a Turing model](14_bart_in_turing/14_bart_in_turing.md) | [PyMC-BART (Python)](14_bart_in_turing/python/14_bart_in_turing.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 | 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
 | 19 | [Categorical subsets, networks and varying coefficients](19_categorical_subsets/19_categorical_subsets.md) | [flexBART](19_categorical_subsets/R/19_categorical_subsets.md) |
@@ -101,3 +102,11 @@ A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV
 files; the fix then is to re-render the affected vignette, not to edit its
 prose by hand.
+
+Vignette 14's companion is in Python (`python/`): it needs a Python with
+PyMC-BART at the versions of `test/reference/requirements-pymc-bart.txt` and
+Jupyter (`nbclient`, `nbformat`, `ipykernel`), named by `QUARTO_PYTHON`:
+
+```bash
+(cd 14_bart_in_turing/python && QUARTO_PYTHON=/path/to/python quarto render 14_bart_in_turing.qmd --to gfm)
+```
