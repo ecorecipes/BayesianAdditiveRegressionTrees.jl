@@ -64,6 +64,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
 # M8: BART 2.9.10's binary, categorical, survival, AFT and weighted samplers
 # against the package (test/reference/m8-equivalence-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
+# M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
+# one-tree posterior (test/reference/m9-softbart-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
