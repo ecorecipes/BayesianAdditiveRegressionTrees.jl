@@ -65,7 +65,7 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
             manifest = BartzFixedDepth.manifest()
             seed_label = parse(Int, only(manifest["short"]["seed_labels"]))
             results = Any[]
-            for entry in manifest["workloads"]
+            for entry in BartzFixedDepth.workloads_for(manifest, "short")
                 @testset "$(entry["id"])" begin
                     result = BartzFixedDepth.compare_workload(entry, "short", seed_label;
                         dir = mkpath(joinpath(output, "bartz-p2", entry["id"])),

@@ -13,6 +13,14 @@
       "what": "amendment 2: plan 'long2' added (8 chains, burn 20000, thin 2000, nsave 2000: 4,020,000 sweeps a chain, twenty times the long plan, with twice the chains; seed label 2026112973), for both workloads. No workload, functional, margin, policy or prediction changed; the predictions of 'long' apply to 'long2'. No workload was added: the Friedman workload stays declared as it is, and the long plan's result on it stays inconclusive.",
       "seen_beforehand": "long: step_n300_p4_d2 6 pass, f(5) missed bartz's tail ESS (66); friedman_n400_p10_d5 every functional missed a gate on both sides (bulk ESS 25 to 212 package, 30 to 178 bartz; split R-hat up to 1.46 and 1.32), none failed, largest |delta| / bound 0.68. The runner's full plan: same verdicts, bartz's draws differ on x86-64. No run of either side with the plan or seed label added here.",
       "why": "CLAUDE.md: lengthen the chains, never change a margin. Bulk ESS grows about linearly with the number of sweeps; forty times the total sweeps of the long plan puts the worst functional's expected ESS near 1000 on both sides. Both sides take about 40 microseconds a sweep, so the plan is under an hour per side."
+    },
+    {
+      "when": "2026-11-29T21:30:00Z, after the long2 plan (results/summary-bartz-long2.json) and before any run of bartz on the workload added here or with the seed label added here",
+      "what": "amendment 3: a new workload friedman_n200_p10_d5_sd3 (Friedman's function, n = 200, p = 10, noise sd 3; the model of friedman_n400_p10_d5 unchanged: 50 trees, maximum depth 5, min_leaf_n 5) and a plan 'amendment3' (8 chains, burn 10000, thin 100, nsave 2000: 210,000 sweeps a chain; seed label 2026112977) that runs it alone. The workload declares 'plans': ['amendment3'] and the plan declares 'workloads': [its id], so no other plan runs it and the plan runs nothing else (BartzFixedDepth.workloads_for; the short-plan test in Pkg.test uses the same filter). The generator gains 'n' and 'noise_sd' entries, absent from the first two workloads, whose data digests are unchanged. No existing workload, plan, functional, margin, policy or prediction changed; friedman_n400_p10_d5 stays declared as it is and its results (inconclusive in full, long and long2) stand.",
+      "margins_rule": "the margins of friedman_n400_p10_d5 scaled by the noise: sigma2 0.1 times the true noise variance (the rule both existing workloads follow: 0.1 at variance 1, 0.025 at 0.25), so 0.9; the regression function 0.25 times the true noise sd (friedman_n400_p10_d5's ratio; the step workload's is 0.2), so 0.75; leaves per tree 0.1, as in both existing workloads",
+      "pilot": "the settings were chosen by a package-only mixing pilot: package chains alone (fixed_depth_bart, Float64), never bartz, looking only at split R-hat, bulk and tail ESS and MCSE of the declared functionals, with chain seeds 77001 to 77003 (not the seed label declared here). At 8 chains x 22,000 sweeps (burn 2000, thin 20) the worst ESS per 1000 sweeps a chain was 0.21 for friedman_n400_p10_d5 itself; 0.15 to 0.24 for 10 to 50 trees of depth 3 with noise sd 1 (n 100 to 400, p 5 or 10); 0.36 and 0.83 for 50 and 200 trees of depth 2 with noise sd 1; 3.8 for 100 stumps (n 400, noise sd 1); 6.9 for 100 trees of depth 2, n 200, noise sd 2; 0.70 for n 400, depth 5, noise sd 2; 1.75 for n 400, depth 5, noise sd 3; 4.9 to 28 for noise sd 3 with n 100 or 200 (depth 2, 3 or 5), of which 7.4 for this workload (n 200, p 10, 50 trees, depth 5, noise sd 3). This workload was kept because it changes only n and the noise of friedman_n400_p10_d5. At the declared length (8 x 210,000 sweeps), two pilot seeds gave R-hat at most 1.0011 and worst bulk ESS 7449 (f(5)) and 7658 (sigma2), tail ESS at least 9011, MCSE of f at most 0.026, of sigma2 0.015, of leaves per tree 0.0009, on the package side.",
+      "seen_beforehand": "everything listed for amendment 2, the long2 results (step_n300_p4_d2 7 of 7 pass; friedman_n400_p10_d5 1 pass and 6 diagnostics_failed, worst bulk ESS 222, R-hat 1.01 to 1.06 on both sides, largest |delta| / bound 0.30), the generated data of the new workload (digest below) and the package-only pilot above. No bartz run on the new workload and no run of either side with seed label 2026112977.",
+      "why": "the long2 plan showed that friedman_n400_p10_d5 mixes too slowly on both sides for the readiness gates at a practical length (bartz took 80 minutes for a worst ESS of 222). A Friedman-type workload that mixes well can settle the comparison of the fixed-depth sampler on Friedman data; it is a new entry, as SoftBart's amendment 1 added friedman_fixed_tau, so the earlier workload keeps its inconclusive record."
     }
   ],
   "policy": {
@@ -131,6 +139,39 @@
           "tree_size": "pass"
         }
       }
+    },
+    {
+      "id": "friedman_n200_p10_d5_sd3",
+      "added_by": "amendment 3",
+      "plans": ["amendment3"],
+      "generator_seed": 2026112935,
+      "n": 200,
+      "noise_sd": 3.0,
+      "generator": "bartz_fixed_depth.jl workload: X uniform 200 x 10 (StableRNG), y = Friedman's function of the first five columns + 3 N(0, 1) (the normal variates drawn after X, as in friedman_n400_p10_d5); probes: the five rows of friedman_n400_p10_d5",
+      "data_sha256": "a1995b6cabae632faad938b808e669fec411efeb82ad14ba78aefb7385c01c38",
+      "model": {
+        "ntrees": 50,
+        "max_depth": 5,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "nu": 3.0,
+        "calibration_q": 0.9,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigest": "the package default (least squares)"
+      },
+      "margins": {
+        "sigma2": 0.9,
+        "mean_function_probe": 0.75,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "amendment3": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
+        }
+      }
     }
   ],
   "short": {
@@ -170,6 +211,17 @@
     "nsave": 2000,
     "seed_labels": [
       "2026112973"
+    ]
+  },
+  "amendment3": {
+    "purpose": "the screen of the workload added by amendment 3, alone, by test/reference/run_bartz_equivalence.jl amendment3; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "workloads": ["friedman_n200_p10_d5_sd3"],
+    "chains": 8,
+    "burn": 10000,
+    "thin": 100,
+    "nsave": 2000,
+    "seed_labels": [
+      "2026112977"
     ]
   }
 }
