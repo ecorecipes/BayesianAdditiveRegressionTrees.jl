@@ -139,6 +139,9 @@ export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
 export AFTFit, bart_aft, hotdeck_impute
 # M8 follow-up: the MLJ classifier (ext/, constructed in src/integrations.jl).
 export BARTClassifier
+# M9: categorical subset rules, network and nested priors, varying
+# coefficients (src/flex/).
+export bart_flex, FlexFit, varying_coefficients
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -177,6 +180,12 @@ include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
 include("show.jl")
+# M9: categorical subset rules with network and nested priors, a dedicated
+# missing level and varying coefficients (flexBART sub-milestones).
+include(joinpath("flex", "predictors.jl"))
+include(joinpath("flex", "rules.jl"))
+include(joinpath("flex", "sampler.jl"))
+include(joinpath("flex", "fit.jl"))
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
 include("compat/Compat.jl")

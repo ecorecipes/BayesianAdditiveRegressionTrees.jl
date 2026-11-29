@@ -38,6 +38,10 @@ include("m8_binary_reference.jl")
 # M8 support: the exact posterior of a one-tree accelerated failure time model
 # with right censoring, by quadrature. Does not use the package.
 include("m8_aft_reference.jl")
+# M9 support: the enumerated rule and tree priors, the exact grow-and-prune
+# kernel and exact posteriors of the categorical-subset model. Does not use
+# the package.
+include("flex_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -181,6 +185,9 @@ reference_transition(; kwargs...) =
     _inc("test_multinomial.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
+    # M9: categorical subset rules, network and nested priors, the missing
+    # level and varying coefficients (src/flex/).
+    _inc("test_flex.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
