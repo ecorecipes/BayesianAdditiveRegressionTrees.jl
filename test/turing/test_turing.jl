@@ -130,6 +130,7 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
         @test_throws ArgumentError PGBART(prior; nparticles = 1)
         @test_throws ArgumentError PGBART(prior; batch = 3)
         @test_throws ArgumentError PGBART(prior; leaf_refresh = :mh)
+        @test_throws ArgumentError PGBART(prior; leaf_proposal = :mh)
         # Initial trees: a cached prior draw, a constant, nothing else.
         x = rand(Xoshiro(7), prior)
         trees = ext._initial_trees(spl, x)

@@ -79,6 +79,7 @@ push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
 # M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
 # one-tree posterior (test/reference/m9-softbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_pymc_bart_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called

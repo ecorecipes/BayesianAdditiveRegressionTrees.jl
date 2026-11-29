@@ -64,6 +64,7 @@ makedocs(;
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
         "Soft Trees" => "softbart.md",
         "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
+        "Particle Gibbs and Turing" => "particle_gibbs.md",
     ],
 )
 

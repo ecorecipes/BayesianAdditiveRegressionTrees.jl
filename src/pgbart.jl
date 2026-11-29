@@ -199,7 +199,7 @@ julia> s = ParticleGibbsSampler(X, poisson; leaf_sd = 0.5, ntrees = 10, seed = 1
 
 julia> sample!(s, 200);
 
-julia> f = fitted(s); exp(f[1]) < 3 < exp(f[end])
+julia> f = fitted(s); sum(f[1:20]) < sum(f[21:40])     # one draw of the log rates
 true
 ```
 """
