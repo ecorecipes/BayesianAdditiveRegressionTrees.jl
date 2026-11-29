@@ -19,6 +19,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
   skips them). The reference environment gains `setup_pymc_bart.sh`
   (PyMC-BART 0.13.1 in its own venv) and the reference suite
   `test_m9_pymc_bart_oracles.jl`. Pinned draws unchanged.
+- **Multivariate and mixed outcomes on the fixed-depth model (M9).** New
+  exports `MultivariateFixedDepthSampler`, `fixed_depth_mvbart`,
+  `MultivariateFixedDepthFit`, `error_covariance` and `leaf_covariance`, with
+  methods of `sample!`, `tree_depths`, `predict` and `fitted`: vector leaves
+  for a response with several continuous or binary (probit) columns, a
+  Wishart error precision (diagonal with mixed kinds), an optional Wishart
+  leaf precision, and bartz's default priors; ported from bartz 0.14.0. The
+  univariate fixed-depth sampler is unchanged (its proposal helpers now
+  accept an abstract heap sampler); no existing draw, fingerprint or format
+  changes. New reference suite `test/reference/test_bartz_multivariate_oracles.jl`
+  (bartz environment). Vignette 22 with a bartz companion.
+  `vignettes/generate_data.jl` runs again: three generator loops had lost
+  their bodies in earlier merges.
 
 - **Categorical subset rules, network and nested priors, missing level,
   varying coefficients (M9).** New exports `bart_flex`, `FlexFit` and

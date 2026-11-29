@@ -1,0 +1,51 @@
+# The full plan of the M9 multivariate equivalence screen against bartz 0.14.0
+# (test/reference/bartz-multivariate-manifest.json), outside Pkg.test:
+#
+#     test/reference/setup_bartz.sh
+#     julia +1.13 --project=<an environment with the package, JSON, SHA,
+#         StableRNGs, MCMCDiagnosticTools and Statistics> \
+#         test/reference/run_bartz_multivariate.jl [plan] [output directory]
+#
+# `plan` is "full" (default) or "short". Writes the comparison of every
+# workload to <output>/bartz-mv-p2-<plan>.json and a summary to
+# test/reference/results/summary-bartz-mv-<plan>.json, with the P0 kernel
+# comparison.
+
+const _TESTDIR = dirname(@__DIR__)
+using BayesianAdditiveRegressionTrees, JSON, SHA, StableRNGs
+include(joinpath(_TESTDIR, "parity_support.jl"))
+include(joinpath(_TESTDIR, "reference", "oracle_runner.jl"))
+include(joinpath(_TESTDIR, "reference", "bartz_fixed_depth.jl"))
+include(joinpath(_TESTDIR, "reference", "bartz_multivariate.jl"))
+
+plan = length(ARGS) >= 1 ? ARGS[1] : "full"
+output = length(ARGS) >= 2 ? mkpath(ARGS[2]) : mktempdir()
+BartzMultivariate.available() ||
+    error("bartz 0.14.0 is not installed (test/reference/setup_bartz.sh)")
+manifest = BartzMultivariate.manifest()
+results = Any[]
+for label in manifest[plan]["seed_labels"], entry in manifest["workloads"]
+    result = BartzMultivariate.compare_workload(entry, plan, parse(Int, label);
+        dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
+    c = result["comparison"]
+    println(entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
+        " (package ", round(result["package_seconds"]; digits = 1), " s, bartz ",
+        round(result["bartz_seconds"]; digits = 1), " s)")
+    for row in c["functionals"]
+        println("  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
+            row["delta"], ", bound ", row["bound"], ", rhat ",
+            (row["package"]["rhat_rank_split"], row["bartz"]["rhat_rank_split"]), ", ess ",
+            (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"]))
+    end
+    push!(results, result)
+end
+record = Dict("manifest" => "test/reference/bartz-multivariate-manifest.json", "plan" => plan,
+    "results" => results)
+open(io -> JSON.print(io, record, 1), joinpath(output, "bartz-mv-p2-$plan.json"), "w")
+p0 = BartzMultivariate.p0_run(; dir = mkpath(joinpath(output, "p0")))
+summary = Dict("manifest" => record["manifest"], "plan" => plan, "results" => results,
+    "p0" => p0, "machine" => Sys.MACHINE, "cpu" => Sys.cpu_info()[1].model,
+    "julia" => string(VERSION))
+results_dir = mkpath(joinpath(_TESTDIR, "reference", "results"))
+open(io -> JSON.print(io, summary, 1), joinpath(results_dir, "summary-bartz-mv-$plan.json"), "w")
+println("written ", joinpath(results_dir, "summary-bartz-mv-$plan.json"))

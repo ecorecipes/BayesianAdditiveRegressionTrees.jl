@@ -76,6 +76,10 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_oracles.jl"))
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
 push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
+# M9: multivariate and mixed outcomes against bartz 0.14.0, P0 kernels and the
+# short plan of test/reference/bartz-multivariate-manifest.json (same
+# environment).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartz_multivariate_oracles.jl"))
 # M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
 # one-tree posterior (test/reference/m9-softbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
@@ -218,6 +222,9 @@ reference_transition(; kwargs...) =
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")
     _inc("test_fixed_depth_kernels.jl")
+    # M9 "Multivariate and mixed outcomes": vector leaves on the fixed-depth
+    # model (bartz port), exact posteriors and Geweke tests.
+    _inc("test_fixed_depth_mv.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing

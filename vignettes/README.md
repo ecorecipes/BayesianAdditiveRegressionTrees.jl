@@ -29,6 +29,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 19 | [Categorical subsets, networks and varying coefficients](19_categorical_subsets/19_categorical_subsets.md) | [flexBART](19_categorical_subsets/R/19_categorical_subsets.md) |
 | 20 | [Missing data, variable selection and interactions](20_missing_data_selection/20_missing_data_selection.md) | [bartMachine](20_missing_data_selection/R/20_missing_data_selection.md) |
 | 21 | [BART-BMA: model averaging of sums of trees (approximate)](21_bart_bma/21_bart_bma.md) | [bartBMA](21_bart_bma/R/21_bart_bma.md) |
+| 22 | [Multivariate and mixed outcomes](22_multivariate/22_multivariate.md) | [bartz](22_multivariate/python/22_multivariate.md) (Python) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.
@@ -99,6 +100,11 @@ Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
 Vignette 19 reads `19_categorical_subsets/data.csv` (missing values are empty
 fields) and `network.csv`, from the same script. Vignette 13 reads `13_soft_trees/data.csv` and `data_test.csv` (rendered on
 2026-11-29 with SoftBart 1.0.3 from the project-local library).
+
+Vignette 22 reads `22_multivariate/data.csv` and `data_test.csv` from the same
+script; it and its Python companion (bartz 0.14.0 with jax 0.12.1, from the
+pinned sdist and `test/reference/requirements-bartz.txt`, plus Jupyter, with
+`QUARTO_PYTHON` naming that environment's Python) were rendered on 2026-11-29.
 
 A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV

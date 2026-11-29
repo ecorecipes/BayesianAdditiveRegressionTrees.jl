@@ -1,0 +1,1449 @@
+# Multivariate and mixed outcomes on the fixed-depth (heap-layout) model
+# (milestone M9, "Multivariate and mixed outcomes").
+#
+# Ported from bartz 0.14.0 (https://github.com/bartz-org/bartz, PyPI sdist
+# bartz-0.14.0.tar.gz, SHA-256
+# 6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4),
+# Copyright (c) 2024-2026 The Bartz Contributors, MIT License (notice in
+# THIRD_PARTY_NOTICES.md). Ported: the vector-leaf likelihood ratio and leaf
+# conditional (bartz/mcmcstep/_step.py: _precompute_leaf_terms_mv,
+# _precompute_likelihood_terms_mv, _compute_likelihood_ratio_mv, the
+# multivariate branch of accept_move_and_sample_leaves, _logdet_from_chol),
+# the stabilized Cholesky factor (_state.py: chol_with_gersh, pow2_near_sqrt),
+# the conjugate Wishart and diagonal-gamma updates of the error and leaf
+# precisions (_step.py: _sample_wishart_bartlett, sample_wishart_posterior,
+# _step_error_cov_inv_mv, _step_error_cov_inv_diag, leaf_scatter,
+# step_leaf_prior_cov_inv), the probit data augmentation of binary components
+# (step_z), the outcome kinds and their error-precision structure
+# (_state.py: OutcomeType, Wishart, DiagWishart,
+# init_shape_shifting_parameters) and the default priors of the user
+# interface (bartz/_interface.py: _process_offset_settings,
+# _process_leaf_variance_settings, _process_error_variance_settings,
+# _guarded_response_variance, make_error_cov_prior). The tree proposal and the
+# heap layout are those of src/fixeddepth.jl. Not ported: error scales,
+# missing responses, sparsity, the decision-node minimum, storage units and
+# quantization, sharding. The random streams and their order of use are this
+# package's own. Provenance: lab/wiki/provenance/fixed-depth-multivariate.md.
+#
+# The model, for `K` outcome components and row `i`:
+#
+#     target_i = offset + sum_t mu_t(x_i) + e_i,   e_i ~ N_K(0, P^-1),
+#     mu_t(leaf) ~ N_K(0, Lambda^-1) independently,
+#
+# where `target` is the response for a continuous component and a latent
+# variable with `y = 1{latent > 0}` for a binary one (probit). The error
+# precision `P` is a dense Wishart when every component is continuous, a
+# diagonal matrix with independent gamma entries for the continuous
+# components and ones for the binary components when the kinds are mixed, and
+# the identity when every component is binary. `Lambda` is fixed, or
+# Wishart. The tree prior is that of `FixedDepthSampler`.
+
+using LinearAlgebra: Diagonal, Symmetric, cholesky
+
+# ─── Small dense kernels (bartz _step.py, _state.py) ────────────────────────
+
+# A power of two near the square root of a finite `x > 0`, and its
+# reciprocal: with `x = m 2^e`, `1 <= m < 2`, it is `2^ceil(e / 2)`. bartz
+# `pow2_near_sqrt`.
+@inline function _mv_pow2_near_sqrt(x::T) where {T<:AbstractFloat}
+    n = (exponent(x) + 1) >> 1
+    return ldexp(one(T), n), ldexp(one(T), -n)
+end
+
+# The lower Cholesky factor of the `K x K` matrix `A` into `L`, by columns,
+# each subdiagonal entry multiplied by the reciprocal of the pivot. A
+# non-positive pivot leaves NaN in `L`.
+function _mv_cholesky!(L::AbstractMatrix{T}, A::AbstractMatrix{T}) where {T}
+    K = size(A, 1)
+    fill!(L, zero(T))
+    for j in 1:K
+        d = A[j, j]
+        for c in 1:(j - 1)
+            d -= L[j, c] * L[j, c]
+        end
+        ljj = d > 0 ? sqrt(d) : T(NaN)
+        L[j, j] = ljj
+        r = inv(ljj)
+        for i in (j + 1):K
+            s = A[i, j]
+            for c in 1:(j - 1)
+                s -= L[i, c] * L[j, c]
+            end
+            L[i, j] = s * r
+        end
+    end
+    return L
+end
+
+#     _mv_chol_gersh!(L, M, work; absolute_eps = false) -> L
+#
+# The lower Cholesky factor of a symmetric positive matrix `M`, computed on
+# the matrix scaled to about unit diagonal by powers of two; when that factor
+# has a pivot below `u = K rho eps` (`rho` the largest absolute row sum of the
+# scaled matrix; plus `eps` with `absolute_eps`) or fails, the factor of the
+# scaled matrix plus `u I` is used instead. bartz `chol_with_gersh`. `work`
+# is a vector of `3K + 2K^2` scratch entries.
+function _mv_chol_gersh!(L::AbstractMatrix{T}, M::AbstractMatrix{T}, work::Vector{T};
+    absolute_eps::Bool = false) where {T}
+    K = size(M, 1)
+    scale = view(work, 1:K)
+    inv_scale = view(work, (K + 1):(2K))
+    scaled = reshape(view(work, (3K + 1):(3K + K * K)), K, K)
+    shifted = reshape(view(work, (3K + K * K + 1):(3K + 2K * K)), K, K)
+    ref = zero(T)
+    for i in 1:K
+        d = M[i, i]
+        (isfinite(d) && d > 0) && (ref = max(ref, d))
+    end
+    for i in 1:K
+        d = M[i, i]
+        s = (isfinite(d) && d > 0) ? d : (ref > 0 ? ref : one(T))
+        scale[i], inv_scale[i] = _mv_pow2_near_sqrt(s)
+    end
+    rho = zero(T)
+    for i in 1:K
+        row = zero(T)
+        for j in 1:K
+            scaled[i, j] = M[i, j] * inv_scale[i] * inv_scale[j]
+            row = j == 1 ? abs(scaled[i, j]) : row + abs(scaled[i, j])
+        end
+        rho = i == 1 ? row : max(rho, row)
+    end
+    u = T(K) * rho * eps(T)
+    absolute_eps && (u += eps(T))
+    _mv_cholesky!(L, scaled)
+    well = true
+    for i in 1:K
+        well &= L[i, i] * L[i, i] >= u
+    end
+    if !well
+        copyto!(shifted, scaled)
+        for i in 1:K
+            shifted[i, i] += u
+        end
+        _mv_cholesky!(L, shifted)
+    end
+    for j in 1:K, i in 1:K
+        L[i, j] *= scale[i]
+    end
+    return L
+end
+
+# `2 sum(log(diag(L)))`, the log-determinant of `L L'`. bartz `_logdet_from_chol`.
+function _mv_logdet_from_chol(L::AbstractMatrix{T}) where {T}
+    s = zero(T)
+    for i in axes(L, 1)
+        s = i == 1 ? log(L[i, i]) : s + log(L[i, i])
+    end
+    return T(2) * s
+end
+
+# `B = L^-1 B` in place (forward substitution, column by column).
+function _mv_forward!(B::AbstractVecOrMat{T}, L::AbstractMatrix{T}) where {T}
+    K = size(L, 1)
+    for col in axes(B, 2), i in 1:K
+        s = B[i, col]
+        for c in 1:(i - 1)
+            s -= L[i, c] * B[c, col]
+        end
+        B[i, col] = s / L[i, i]
+    end
+    return B
+end
+
+# `B = L^-T B` in place (back substitution with the transpose).
+function _mv_backward_t!(B::AbstractVecOrMat{T}, L::AbstractMatrix{T}) where {T}
+    K = size(L, 1)
+    for col in axes(B, 2), i in K:-1:1
+        s = B[i, col]
+        for c in (i + 1):K
+            s -= L[c, i] * B[c, col]
+        end
+        B[i, col] = s / L[i, i]
+    end
+    return B
+end
+
+# Scratch for the leaf kernels of `K` components.
+struct _MVScratch{T}
+    A::Matrix{T}
+    L::Matrix{T}
+    W::Matrix{T}
+    v::Vector{T}
+    work::Vector{T}
+end
+_MVScratch{T}(K::Int) where {T} = _MVScratch{T}(zeros(T, K, K), zeros(T, K, K),
+    zeros(T, K, K), zeros(T, K), zeros(T, 3K + 2K * K))
+
+#     _mv_leaf_terms!(mf, L, count, P, Lambda, scratch) -> logdet
+#
+# The terms of a leaf holding `count` rows: the posterior precision
+# `A = Lambda + count P`, its stabilized Cholesky factor `L`, the mean factor
+# `mf = P A^-1` (stored like bartz's `mean_factor`, so that the conditional
+# mean of the leaf is `mf' s` for a sum of residuals `s`), and the
+# log-determinant of `A`. bartz `_precompute_leaf_terms_mv` (`per_leaf`).
+function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T}, count::Integer,
+    P::AbstractMatrix{T}, Lambda::AbstractMatrix{T}, scratch::_MVScratch{T}) where {T}
+    A = scratch.A
+    n = T(count)
+    for j in axes(A, 2), i in axes(A, 1)
+        A[i, j] = Lambda[i, j] + n * P[i, j]
+    end
+    _mv_chol_gersh!(L, A, scratch.work)
+    W = scratch.W
+    copyto!(W, P)
+    _mv_forward!(W, L)
+    _mv_backward_t!(W, L)
+    for j in axes(W, 2), i in axes(W, 1)
+        mf[j, i] = W[i, j]
+    end
+    return _mv_logdet_from_chol(L)
+end
+
+# `leaf = mf' s + L^-T z`: the conditional draw of a leaf from the sum of its
+# residuals `s` and a standard normal vector `z` (bartz: `mean_post +
+# centered_leaves`). `z` is overwritten.
+function _mv_leaf_value!(leaf::AbstractVector{T}, mf::AbstractMatrix{T},
+    L::AbstractMatrix{T}, s::AbstractVector{T}, z::AbstractVector{T}) where {T}
+    _mv_backward_t!(z, L)
+    K = length(leaf)
+    for i in 1:K
+        m = zero(T)
+        for k in 1:K
+            m = k == 1 ? mf[k, i] * s[k] : m + mf[k, i] * s[k]
+        end
+        leaf[i] = m + z[i]
+    end
+    return leaf
+end
+
+# `r' (mf P) r`, the quadratic form of the likelihood ratio of one node
+# (bartz: `lrt = mean_factor @ error_cov_inv`, then `r' lrt r`).
+function _mv_quadratic(mf::AbstractMatrix{T}, P::AbstractMatrix{T},
+    r::AbstractVector{T}) where {T}
+    K = length(r)
+    q = zero(T)
+    for i in 1:K
+        row = zero(T)
+        for j in 1:K
+            lrt = zero(T)
+            for c in 1:K
+                lrt = c == 1 ? mf[i, c] * P[c, j] : lrt + mf[i, c] * P[c, j]
+            end
+            row = j == 1 ? lrt * r[j] : row + lrt * r[j]
+        end
+        q = i == 1 ? r[i] * row : q + r[i] * row
+    end
+    return q
+end
+
+#     _mv_log_likelihood_ratio(sums, logdets, mfs, P, logdet_prior) -> T
+#
+# The log integrated-likelihood ratio of splitting a node into two children:
+# `sums`, `logdets` and `mfs` are those of the left child, the right child
+# and the node. bartz `_precompute_likelihood_terms_mv` and
+# `_compute_likelihood_ratio_mv`.
+function _mv_log_likelihood_ratio(sums::NTuple{3,<:AbstractVector{T}},
+    logdets::NTuple{3,T}, mfs::NTuple{3,<:AbstractMatrix{T}}, P::AbstractMatrix{T},
+    logdet_prior::T) where {T}
+    log_sqrt_term = (logdet_prior + ((-logdets[1] - logdets[2]) + logdets[3])) / 2
+    qf = ntuple(j -> _mv_quadratic(mfs[j], P, sums[j]), Val(3))
+    return log_sqrt_term + T(0.5) * ((qf[1] + qf[2]) - qf[3])
+end
+
+# ─── Conjugate precision draws (bartz sample_wishart_posterior) ─────────────
+
+#     _mv_wishart_from_bartlett!(W, A, scale_inv, work) -> W
+#
+# A Wishart draw with `df` degrees of freedom and scale `scale_inv^-1` from
+# its Bartlett factor `A` (lower triangular, `A[i, i]^2 ~ chi^2(df - i + 1)`,
+# standard normal below the diagonal): `T = L^-T A` with `L L' = scale_inv`
+# (stabilized with an absolute shift), and `W = T T'`. bartz
+# `_sample_wishart_bartlett` after its random draws. `A` is overwritten.
+function _mv_wishart_from_bartlett!(W::AbstractMatrix{T}, A::AbstractMatrix{T},
+    scale_inv::AbstractMatrix{T}, L::AbstractMatrix{T}, work::Vector{T}) where {T}
+    _mv_chol_gersh!(L, scale_inv, work; absolute_eps = true)
+    _mv_backward_t!(A, L)
+    K = size(A, 1)
+    for j in 1:K, i in 1:K
+        s = zero(T)
+        for c in 1:K
+            s = c == 1 ? A[i, c] * A[j, c] : s + A[i, c] * A[j, c]
+        end
+        W[i, j] = s
+    end
+    return W
+end
+
+# A draw from Wishart(df, scale_inv^-1), in Float64.
+function _mv_rand_wishart(rng::AbstractRNG, df::Float64, scale_inv::Matrix{Float64})
+    K = size(scale_inv, 1)
+    A = zeros(K, K)
+    for i in 1:K
+        A[i, i] = sqrt(2 * _rand_gamma(rng, (df - (i - 1)) / 2))
+    end
+    for j in 1:K, i in (j + 1):K
+        A[i, j] = randn(rng)
+    end
+    W = zeros(K, K)
+    _mv_wishart_from_bartlett!(W, A, scale_inv, zeros(K, K), zeros(3K + 2K * K))
+    all(isfinite, W) || throw(NumericalStateError(
+        "Wishart draw is not finite: df = $df, scale_inv = $scale_inv"))
+    return W
+end
+
+# ─── Outcome kinds and default priors (bartz _interface.py) ─────────────────
+
+const _MV_KINDS = (:continuous, :binary)
+
+function _mv_outcome_kinds(outcome_types, K::Int)
+    kinds = if outcome_types isa Symbol
+        fill(outcome_types, K)
+    elseif outcome_types isa AbstractVector
+        length(outcome_types) == K || throw(ArgumentError(
+            "outcome_types must have one entry per column of Y ($K), got " *
+            "$(length(outcome_types))"))
+        collect(outcome_types)
+    else
+        throw(ArgumentError("outcome_types must be :continuous, :binary or a vector of " *
+                            "them (one per column of Y), got $(repr(outcome_types))"))
+    end
+    for kind in kinds
+        kind in _MV_KINDS || throw(ArgumentError(
+            "outcome_types entries must be :continuous or :binary, got $(repr(kind))"))
+    end
+    return Symbol[kind for kind in kinds]
+end
+
+# The response as a `K x n` Float64 matrix, binary components as 0/1.
+function _mv_response(Y, kinds::Vector{Symbol}, n::Int)
+    Y isa AbstractMatrix || throw(ArgumentError(
+        "Y must be a matrix with one row per observation and one column per outcome " *
+        "component, got $(typeof(Y))"))
+    size(Y, 1) == n || throw(ArgumentError(
+        "Y must have one row per row of X ($n), got size $(size(Y))"))
+    K = size(Y, 2)
+    out = Matrix{Float64}(undef, K, n)
+    for j in 1:K, i in 1:n
+        value = Y[i, j]
+        (value isa Real && !ismissing(value)) || throw(ArgumentError(
+            "Y must hold real numbers, got $(repr(value)) at ($i, $j)"))
+        if kinds[j] === :binary
+            (value == 0 || value == 1) || throw(ArgumentError(
+                "binary component $j of Y must hold exactly 0 or 1, got $(repr(value)) " *
+                "at row $i"))
+            out[j, i] = value == 1 ? 1.0 : 0.0
+        else
+            isfinite(value) || throw(ArgumentError(
+                "Y must be finite, got $(repr(value)) at ($i, $j)"))
+            out[j, i] = Float64(value)
+        end
+    end
+    return out
+end
+
+function _mv_component_vector(name::AbstractString, value, K::Int)
+    if value isa Real
+        return fill(Float64(value), K)
+    elseif value isa AbstractVector{<:Real}
+        length(value) == K || throw(ArgumentError(
+            "$name must be a number or a vector of $K numbers (one per component), got " *
+            "length $(length(value))"))
+        return Float64.(collect(value))
+    end
+    throw(ArgumentError("$name must be a number or a vector of $K numbers, got " *
+                        "$(repr(value))"))
+end
+
+function _mv_check_matrix(name::AbstractString, value, K::Int)
+    value isa AbstractMatrix{<:Real} && size(value) == (K, K) || throw(ArgumentError(
+        "$name must be a $K x $K real matrix, got $(repr(value))"))
+    M = Float64.(value)
+    M == M' || throw(ArgumentError("$name must be symmetric, got $M"))
+    _mv_isposdef(M) || throw(ArgumentError("$name must be positive definite, got $M"))
+    return M
+end
+
+_mv_isposdef(M::Matrix{Float64}) = cholesky(Symmetric(M); check = false).info == 0
+
+# The population variance of each component (divided by n), set to one where
+# it is not positive. bartz `_guarded_response_variance` without scales.
+function _mv_response_variance(Yt::Matrix{Float64})
+    K, n = size(Yt)
+    out = zeros(K)
+    for j in 1:K
+        m = sum(view(Yt, j, :)) / n
+        v = sum(abs2(Yt[j, i] - m) for i in 1:n) / n
+        out[j] = v > 0 ? v : 1.0
+    end
+    return out
+end
+
+#     _mv_priors(Yt, kinds; ntrees, k, tau_num, sigma_mu_df, offset, sigma_df,
+#                sigma_scale, sigma_init, leaf_precision, error_precision)
+#
+# The offset, the leaf precision and its prior, and the error precision with
+# its prior and structure, by bartz's interface rules:
+#
+# - offset: the mean of a continuous component, `Phi^-1` of the proportion of
+#   ones of a binary component clamped to `[1 / (n + 1), n / (n + 1)]`;
+# - leaf precision: `diag(1 / sigma_mu^2)` with `sigma_mu = tau_num / (k
+#   sqrt(ntrees))`, `tau_num` half the range of a continuous component and 3
+#   for a binary one; with `sigma_mu_df` it is Wishart with `sigma_mu_df + K -
+#   1` degrees of freedom and rate `diag(sigma_mu_df sigma_mu^2)`, so that each
+#   marginal variance has harmonic mean `sigma_mu^2`;
+# - error precision: Wishart (all continuous), diagonal with gamma entries
+#   (mixed), or fixed at the identity (all binary); degrees of freedom
+#   `sigma_df + K - 1` (the marginal degrees `sigma_df`), rate
+#   `diag(sigma_df s^2)` with `s^2` the population variance of each
+#   continuous component or `sigma_scale^2`, initial value `diag(1 / s0^2)`
+#   with `s0^2` the variance or `sigma_init^2`; binary entries are one.
+function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, tau_num,
+    sigma_mu_df, offset, sigma_df, sigma_scale, sigma_init, leaf_precision,
+    error_precision)
+    K, n = size(Yt)
+    binary = kinds .=== :binary
+    # Offset.
+    offset_vector = if offset === nothing
+        map(1:K) do j
+            if binary[j]
+                prop = sum(view(Yt, j, :)) / n
+                bound = 1 / (1 + n)
+                _normal_quantile(clamp(prop, bound, 1 - bound))
+            else
+                sum(view(Yt, j, :)) / n
+            end
+        end
+    else
+        _mv_component_vector("offset", offset, K)
+    end
+    all(isfinite, offset_vector) || throw(ArgumentError(
+        "offset must be finite, got $offset_vector"))
+    # Leaf precision.
+    kk = _check_positive("k", k)
+    tau = if tau_num === nothing
+        [binary[j] ? 3.0 :
+         (n < 2 ? 1.0 : (maximum(view(Yt, j, :)) - minimum(view(Yt, j, :))) / 2)
+         for j in 1:K]
+    else
+        values = _mv_component_vector("tau_num", tau_num, K)
+        all(>(0), values) || throw(ArgumentError("tau_num must be positive, got $values"))
+        values
+    end
+    sigma2_mu = [(tau[j] / (kk * sqrt(ntrees)))^2 for j in 1:K]
+    all(v -> isfinite(v) && v > 0, sigma2_mu) || throw(ArgumentError(
+        "the leaf prior variance must be positive and finite, got $sigma2_mu (a constant " *
+        "continuous component has range zero: pass tau_num)"))
+    Lambda = leaf_precision === nothing ? Matrix{Float64}(Diagonal(inv.(sigma2_mu))) :
+             _mv_check_matrix("leaf_precision", leaf_precision, K)
+    leaf_df, leaf_rate = if sigma_mu_df === nothing
+        nothing, nothing
+    else
+        leaf_precision === nothing || throw(ArgumentError(
+            "leaf_precision (a fixed leaf precision) and sigma_mu_df (a Wishart prior on it) " *
+            "cannot both be set, got sigma_mu_df = $(repr(sigma_mu_df))"))
+        df = _check_positive("sigma_mu_df", sigma_mu_df)
+        df + (K - 1), Matrix{Float64}(Diagonal(df .* sigma2_mu))
+    end
+    # Error precision.
+    mode = all(binary) ? :fixed : any(binary) ? :diagonal : :dense
+    if mode === :fixed
+        (sigma_scale === nothing && sigma_init === nothing && error_precision === nothing) ||
+            throw(ArgumentError("every component is binary, so the error precision is " *
+                                "fixed at the identity: sigma_scale, sigma_init and " *
+                                "error_precision must be nothing"))
+        return (; offset = offset_vector, leaf_precision = Lambda, leaf_df, leaf_rate,
+            error_mode = mode, error_df = nothing, error_marginal_df = nothing,
+            error_rate = nothing, error_precision = Matrix{Float64}(Diagonal(ones(K))), tau_num = tau,
+            sigma2_mu)
+    end
+    sdf = _check_positive("sigma_df", sigma_df)
+    vary = (sigma_scale === nothing || sigma_init === nothing) ?
+           _mv_response_variance(Yt) : nothing
+    scale2 = sigma_scale === nothing ? vary :
+             _mv_component_vector("sigma_scale", sigma_scale, K) .^ 2
+    init2 = sigma_init === nothing ? vary :
+            _mv_component_vector("sigma_init", sigma_init, K) .^ 2
+    all(v -> isfinite(v) && v > 0, scale2) || throw(ArgumentError(
+        "sigma_scale must be positive, got $(sqrt.(scale2))"))
+    all(v -> isfinite(v) && v > 0, init2) || throw(ArgumentError(
+        "sigma_init must be positive, got $(sqrt.(init2))"))
+    rate = Matrix{Float64}(Diagonal([binary[j] ? 0.0 : sdf * scale2[j] for j in 1:K]))
+    P0 = if error_precision === nothing
+        Matrix{Float64}(Diagonal([binary[j] ? 1.0 : 1 / init2[j] for j in 1:K]))
+    else
+        sigma_init === nothing || throw(ArgumentError(
+            "error_precision and sigma_init both set the initial error precision; pass one"))
+        M = _mv_check_matrix("error_precision", error_precision, K)
+        if mode === :diagonal
+            M == Diagonal(M) || throw(ArgumentError(
+                "with mixed outcome kinds the error precision is diagonal, got $M"))
+            all(M[j, j] == 1 for j in 1:K if binary[j]) || throw(ArgumentError(
+                "the error precision of a binary component is fixed at 1, got $M"))
+        end
+        M
+    end
+    return (; offset = offset_vector, leaf_precision = Lambda, leaf_df, leaf_rate,
+        error_mode = mode, error_df = sdf + (K - 1), error_marginal_df = sdf,
+        error_rate = rate, error_precision = P0, tau_num = tau, sigma2_mu)
+end
+
+# ─── The sampler ────────────────────────────────────────────────────────────
+
+"""
+    MultivariateFixedDepthSampler(X, Y; outcome_types = :continuous, max_depth = 5,
+                                  kwargs...)
+
+One chain of the **fixed-depth model with vector leaves** for a response `Y`
+with `K` columns (outcome components), each continuous or binary, ported from
+bartz 0.14.0 (MIT). Every tree is a heap of maximum depth `max_depth` as in
+[`FixedDepthSampler`](@ref) (same tree prior and proposal), and each leaf
+holds a vector of `K` values. For row `i`,
+
+    target_i = offset + Σ_t μ_t(x_i) + e_i,   e_i ~ N_K(0, P⁻¹),   μ_t(leaf) ~ N_K(0, Λ⁻¹),
+
+where the target is the response for a continuous component and, for a
+binary component, a latent variable with `y = 1{latent > 0}` (probit, by
+data augmentation). The error precision `P` has a Wishart prior when every
+component is continuous; with mixed kinds it is diagonal, with independent
+gamma priors on the continuous entries and ones for the binary entries; with
+only binary components it is the identity. The leaf precision `Λ` is fixed
+or has a Wishart prior (`sigma_mu_df`). The model works on the response in
+its own units with an offset, as bartz does; nothing is rescaled.
+
+A sweep draws the latent variables of the binary components, proposes a grow
+or prune move for every tree and then accepts or rejects each in turn,
+drawing its leaves from their Gaussian conditional, then draws `Λ` (if it
+has a prior) and `P` (if it has one) from their conjugate conditionals.
+
+# Arguments
+
+- `outcome_types = :continuous`: `:continuous`, `:binary`, or a vector with
+  one of them per column of `Y`. Binary columns hold exactly 0 or 1.
+- `max_depth = 5`, `ntrees = 200`, `alpha = 0.95`, `beta = 2.0`,
+  `min_leaf_n = 1`: the tree prior, as for [`FixedDepthSampler`](@ref)
+  (bartz's `base` and `power`).
+- `k = 2.0`, `tau_num = nothing`: the leaf prior standard deviation of
+  component `j` is `tau_num[j] / (k sqrt(ntrees))`; `tau_num` defaults to half
+  the range of a continuous component and 3 for a binary one.
+- `sigma_mu_df = nothing`: with a number, `Λ` has a Wishart prior with
+  `sigma_mu_df + K - 1` degrees of freedom whose marginal variances have
+  harmonic mean the leaf prior variance above (which is also the initial
+  value); otherwise `Λ` is fixed.
+- `leaf_precision = nothing`: a fixed `K × K` leaf precision instead of the
+  diagonal default (not with `sigma_mu_df`).
+- `offset = nothing`: a number or one per component; by default the mean of a
+  continuous component and `Φ⁻¹` of the proportion of ones (clamped to
+  `[1/(n+1), n/(n+1)]`) of a binary one.
+- `sigma_df = 3.0`, `sigma_scale = nothing`, `sigma_init = nothing`: the error
+  precision prior has `sigma_df + K - 1` degrees of freedom (each marginal
+  variance keeps `sigma_df`) and rate `diag(sigma_df s²)`, where `s²` is
+  `sigma_scale²` or the variance of the component; its initial value is
+  `diag(1 / s0²)` with `s0²` either `sigma_init²` or that variance.
+- `error_precision = nothing`: a `K × K` initial error precision instead of
+  `sigma_init`; `sample_error_precision = true`: with `false` it stays at its
+  initial value.
+- `float_type = Float64` (or `Float32`), `refresh_every = 100`, `seed`,
+  `rng`, `chain`, `cutpoints`: as for [`FixedDepthSampler`](@ref). The row
+  loops run on the host.
+
+Not available: error scales, missing responses, the decision-node minimum and
+sparsity of bartz, and GPU backends.
+
+Advance the chain with [`sample!`](@ref); [`fixed_depth_mvbart`](@ref) runs
+chains and keeps draws.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> Y = hcat(sin.(3 .* vec(X)), Float64.(vec(X) .> 1));
+
+julia> s = MultivariateFixedDepthSampler(X, Y; outcome_types = [:continuous, :binary],
+           max_depth = 3, ntrees = 10, seed = 1)
+MultivariateFixedDepthSampler(40 observations, 1 predictors, 2 components [continuous, binary], 10 trees of maximum depth 3, 0 sweeps, Float64)
+
+julia> size(sample!(s, 20).leaf)
+(2, 15, 10)
+```
+"""
+mutable struct MultivariateFixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
+    I<:Unsigned} <: _FDHeapSampler{T}
+    const data::BARTData{T,B}        # bins and cutpoints (its response is unused)
+    const kinds::Vector{Symbol}
+    const priors::NamedTuple
+    const max_depth::Int
+    const min_leaf_n::Int
+    const alpha::Float64
+    const beta::Float64
+    const ncuts::Vector{Int32}
+    const p_split::Vector{T}
+    const var::Matrix{Int32}
+    const cut::Matrix{Int32}
+    const growable::Matrix{Bool}
+    const leaf::Array{T,3}           # K x nnodes x ntrees
+    const count::Matrix{Int32}
+    const index::Matrix{I}           # n x ntrees
+    const y::Matrix{T}               # K x n: response (binary as 0/1)
+    const target::Matrix{T}          # K x n: response or latent
+    const residual::Matrix{T}        # K x n: target - offset - forest
+    const offset::Vector{T}
+    const binary::Vector{Int}        # indices of the binary components
+    const rng::R
+    const seed::UInt64
+    const sample_error_precision::Bool
+    const refresh_every::Int
+    error_precision::Matrix{T}       # P
+    leaf_precision::Matrix{T}        # Lambda
+    logdet_prior::T                  # log det Lambda (from its stabilized factor)
+    # Per-sweep and per-tree scratch.
+    const moves::Vector{_FDMove{T}}
+    const slot::Vector{Int32}
+    const slot_nodes::Vector{Int32}
+    const sums::Matrix{Float64}      # K x maxslots
+    const slot_count::Vector{Int}
+    const slot_old::Matrix{T}        # K x maxslots
+    const delta::Matrix{T}           # K x nnodes
+    const newidx::Vector{Int32}
+    const stack::Vector{Int32}
+    const acc::Matrix{Float64}       # K x maxslots
+    const mf::Array{T,3}             # K x K x 3
+    const chol::Array{T,3}           # K x K x 3
+    const scratch::_MVScratch{T}
+    nsweeps::Int
+    grow_proposed::Int
+    grow_accepted::Int
+    prune_proposed::Int
+    prune_accepted::Int
+end
+
+ncomponents(s::MultivariateFixedDepthSampler) = length(s.kinds)
+
+function Base.show(io::IO, s::MultivariateFixedDepthSampler{T}) where {T}
+    n, p = size(s.data.bins)
+    print(io, "MultivariateFixedDepthSampler(", n, " observations, ", p, " predictors, ",
+        ncomponents(s), " components [", join(s.kinds, ", "), "], ", size(s.cut, 2),
+        " trees of maximum depth ", s.max_depth, ", ", s.nsweeps, " sweeps, ", T, ")")
+    return nothing
+end
+
+function MultivariateFixedDepthSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
+    max_depth = 5, ntrees = 200, k = 2.0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
+    tau_num = nothing, sigma_mu_df = nothing, leaf_precision = nothing, offset = nothing,
+    sigma_df = 3.0, sigma_scale = nothing, sigma_init = nothing, error_precision = nothing,
+    sample_error_precision = true, float_type = Float64, refresh_every = 100,
+    seed = nothing, rng = nothing, cutpoints = nothing, chain::Integer = 1)
+    data, Yt, kinds = _mv_data(X, Y, outcome_types, float_type, cutpoints)
+    realized_seed = _resolve_seed(seed, rng)
+    m = _check_integer("ntrees", ntrees; min = 1)
+    priors = _mv_priors(Yt, kinds; ntrees = m, k = k, tau_num = tau_num,
+        sigma_mu_df = sigma_mu_df, offset = offset, sigma_df = sigma_df,
+        sigma_scale = sigma_scale, sigma_init = sigma_init, leaf_precision = leaf_precision,
+        error_precision = error_precision)
+    return _mv_sampler(data, Yt, kinds, priors; max_depth = max_depth, ntrees = m,
+        alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+        sample_error_precision = sample_error_precision, refresh_every = refresh_every,
+        seed = realized_seed, chain = chain)
+end
+
+function _mv_data(X, Y, outcome_types, float_type, cutpoints)
+    X isa AbstractMatrix || throw(ArgumentError(
+        "X must be a matrix (rows are observations), got $(typeof(X))"))
+    n = size(X, 1)
+    Y isa AbstractMatrix || throw(ArgumentError(
+        "Y must be a matrix with one column per outcome component, got $(typeof(Y))"))
+    K = size(Y, 2)
+    K >= 1 || throw(ArgumentError("Y must have at least one column, got size $(size(Y))"))
+    kinds = _mv_outcome_kinds(outcome_types, K)
+    Yt = _mv_response(Y, kinds, n)
+    # The package's binning; the response slot of BARTData is a placeholder.
+    data = BARTData(X, zeros(n); float_type = float_type, cutpoints = cutpoints,
+        response_transform = ResponseTransform(0.0, 1.0))
+    return data, Yt, kinds
+end
+
+function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Symbol},
+    priors::NamedTuple; max_depth, ntrees::Int, alpha, beta, min_leaf_n,
+    sample_error_precision, refresh_every, seed::UInt64, chain::Integer) where {T,B}
+    D = _fd_check_depth(max_depth)
+    a = _check_open_unit("alpha", alpha)
+    b = _check_nonnegative("beta", beta)
+    nmin = _check_integer("min_leaf_n", min_leaf_n; min = 1)
+    sample_error_precision isa Bool || throw(ArgumentError(
+        "sample_error_precision must be true or false, got $(repr(sample_error_precision))"))
+    refresh = _check_integer("refresh_every", refresh_every; min = 1)
+    K, n = size(Yt)
+    m = ntrees
+    ninternal = _fd_ninternal(D)
+    nnodes = _fd_nnodes(D)
+    maxslots = 1 << D
+    ncuts = Int32[length(c) for c in data.cutpoints]
+    p_split = T[d < D ? T(a) / T(1 + d)^T(b) : zero(T) for d in 0:D]
+    I = _fd_index_type(D)
+    count = zeros(Int32, nnodes, m)
+    count[1, :] .= n
+    growable = zeros(Bool, ninternal, m)
+    root_growable = D > 0 && any(>(0), ncuts)
+    ninternal > 0 && (growable[1, :] .= root_growable)
+    binary = findall(kinds .=== :binary)
+    y = T.(Yt)
+    offset = T.(priors.offset)
+    target = copy(y)
+    for j in binary, i in 1:n
+        target[j, i] = offset[j]    # bartz: the latent starts at the offset
+    end
+    residual = target .- offset
+    zero_move = _FDMove{T}(false, false, 0, 0, 0, 0, false, false, false, false, zero(T),
+        zero(T))
+    scratch = _MVScratch{T}(K)
+    Lambda = T.(priors.leaf_precision)
+    s = MultivariateFixedDepthSampler{T,B,Xoshiro,I}(data, kinds, priors, D, nmin,
+        Float64(a), Float64(b), ncuts, p_split, zeros(Int32, ninternal, m),
+        zeros(Int32, ninternal, m), growable, zeros(T, K, nnodes, m), count,
+        fill(one(I), n, m), y, target, residual, offset, binary, _chain_rng(seed, chain),
+        seed, sample_error_precision && priors.error_mode !== :fixed, refresh,
+        T.(priors.error_precision), Lambda, zero(T), fill(zero_move, m), zeros(Int32, nnodes),
+        zeros(Int32, maxslots), zeros(Float64, K, maxslots), zeros(Int, maxslots),
+        zeros(T, K, maxslots), zeros(T, K, nnodes), Int32.(1:nnodes), Int32[],
+        zeros(Float64, K, maxslots), zeros(T, K, K, 3), zeros(T, K, K, 3), scratch, 0, 0, 0,
+        0, 0)
+    _mv_update_logdet_prior!(s)
+    return s
+end
+
+function _mv_update_logdet_prior!(s::MultivariateFixedDepthSampler{T}) where {T}
+    K = ncomponents(s)
+    L = zeros(T, K, K)
+    _mv_chol_gersh!(L, s.leaf_precision, s.scratch.work)
+    s.logdet_prior = _mv_logdet_from_chol(L)
+    return s
+end
+
+# ─── Rows ───────────────────────────────────────────────────────────────────
+
+# Apply the decision on tree `prev` (if `prev > 0`) to the residuals and its
+# leaf indices, route the rows of tree `cur` through its proposed grow, and
+# sum the residual vectors by slot. Returns the row count of `count_node`.
+function _mv_pass!(s::MultivariateFixedDepthSampler{T}, prev::Int, cur::Int,
+    move::_FDMove, nslots::Int, count_node::Int) where {T}
+    bins = s.data.bins
+    residual = s.residual
+    index = s.index
+    delta = s.delta
+    newidx = s.newidx
+    slot = s.slot
+    acc = s.acc
+    K = size(residual, 1)
+    fill!(view(acc, :, 1:nslots), 0.0)
+    grow = move.grow
+    u = move.node
+    v = Int(move.var)
+    c = move.cut
+    left = 2u
+    count = 0
+    @inbounds for i in axes(residual, 2)
+        if prev > 0
+            b = Int(index[i, prev])
+            for j in 1:K
+                residual[j, i] += delta[j, b]
+            end
+            index[i, prev] = newidx[b]
+        end
+        b = Int(index[i, cur])
+        if grow && b == u
+            b = left + (bins[i, v] >= c)
+            index[i, cur] = b
+        end
+        k = slot[b]
+        for j in 1:K
+            acc[j, k] += residual[j, i]
+        end
+        count += b == count_node
+    end
+    copyto!(view(s.sums, :, 1:nslots), view(acc, :, 1:nslots))
+    return count
+end
+
+function _mv_finish!(s::MultivariateFixedDepthSampler, prev::Int)
+    residual = s.residual
+    K = size(residual, 1)
+    @inbounds for i in axes(residual, 2)
+        b = Int(s.index[i, prev])
+        for j in 1:K
+            residual[j, i] += s.delta[j, b]
+        end
+        s.index[i, prev] = s.newidx[b]
+    end
+    return nothing
+end
+
+# Recompute the residuals from the targets and the trees.
+function _mv_refresh!(s::MultivariateFixedDepthSampler{T}) where {T}
+    K = ncomponents(s)
+    f = zeros(T, K)
+    @inbounds for i in axes(s.residual, 2)
+        fill!(f, zero(T))
+        for t in axes(s.index, 2)
+            b = Int(s.index[i, t])
+            for j in 1:K
+                f[j] += s.leaf[j, b, t]
+            end
+        end
+        for j in 1:K
+            s.residual[j, i] = s.target[j, i] - s.offset[j] - f[j]
+        end
+    end
+    return nothing
+end
+
+# ─── Decision and leaves ────────────────────────────────────────────────────
+
+function _mv_decide!(s::MultivariateFixedDepthSampler{T}, t::Int, move::_FDMove{T},
+    nslots::Int, count_left::Int) where {T}
+    rng = s.rng
+    P = s.error_precision
+    Lambda = s.leaf_precision
+    K = ncomponents(s)
+    u = move.node
+    leaf = view(s.leaf, :, :, t)
+    count = view(s.count, :, t)
+    sums = s.sums
+    slot_count = s.slot_count
+    slot_old = s.slot_old
+    # Counts, old values and partial-residual sums of the leaves of the grown
+    # tree (bartz `resid_tree += prec_tree * prev_leaf_tree`).
+    for kslot in 1:nslots
+        node = Int(s.slot_nodes[kslot])
+        nb, oldnode = _mv_node_count_old(s, t, move, node, count_left)
+        slot_count[kslot] = nb
+        for j in 1:K
+            old = leaf[j, oldnode]
+            slot_old[j, kslot] = old
+            sums[j, kslot] = Float64(T(sums[j, kslot]) + T(nb) * old)
+        end
+    end
+    mf = s.mf
+    chol = s.chol
+    scratch = s.scratch
+    acc = false
+    if move.allowed
+        kl = Int(s.slot[2u])
+        kr = Int(s.slot[2u + 1])
+        nl, nr = slot_count[kl], slot_count[kr]
+        if nl >= s.min_leaf_n && nr >= s.min_leaf_n
+            sl = T[T(sums[j, kl]) for j in 1:K]
+            sr = T[T(sums[j, kr]) for j in 1:K]
+            st = sl .+ sr
+            lds = ntuple(Val(3)) do q
+                _mv_leaf_terms!(view(mf, :, :, q), view(chol, :, :, q), (nl, nr, nl + nr)[q],
+                    P, Lambda, scratch)
+            end
+            llk = _mv_log_likelihood_ratio((sl, sr, st), lds,
+                (view(mf, :, :, 1), view(mf, :, :, 2), view(mf, :, :, 3)), P, s.logdet_prior)
+            log_ratio = move.log_trans_prior + llk
+            log_ratio = move.grow ? log_ratio : -log_ratio
+            acc = move.logu <= log_ratio
+        end
+        if move.grow
+            s.grow_proposed += 1
+            s.grow_accepted += acc
+        else
+            s.prune_proposed += 1
+            s.prune_accepted += acc
+        end
+    end
+    to_prune = u > 0 && (acc ⊻ move.grow)
+    # New leaves of the final tree, in slot order; a pruned pair draws once.
+    svec = scratch.v
+    z = zeros(T, K)
+    mf1 = view(mf, :, :, 1)
+    L1 = view(chol, :, :, 1)
+    for kslot in 1:nslots
+        node = Int(s.slot_nodes[kslot])
+        if to_prune && (node >> 1) == u
+            if node == 2u
+                kr = Int(s.slot[2u + 1])
+                ntot = slot_count[kslot] + slot_count[kr]
+                for j in 1:K
+                    svec[j] = T(sums[j, kslot]) + T(sums[j, kr])
+                end
+                _mv_draw_leaf!(view(leaf, :, u), rng, svec, ntot, P, Lambda, mf1, L1, z,
+                    scratch)
+                count[u] = ntot
+            end
+            s.newidx[node] = u
+        else
+            for j in 1:K
+                svec[j] = T(sums[j, kslot])
+            end
+            _mv_draw_leaf!(view(leaf, :, node), rng, svec, slot_count[kslot], P, Lambda, mf1,
+                L1, z, scratch)
+            count[node] = slot_count[kslot]
+            s.newidx[node] = node
+        end
+    end
+    for kslot in 1:nslots
+        node = Int(s.slot_nodes[kslot])
+        final = Int(s.newidx[node])
+        for j in 1:K
+            s.delta[j, node] = slot_old[j, kslot] - leaf[j, final]
+        end
+    end
+    ninternal = _fd_ninternal(s.max_depth)
+    if u > 0 && acc
+        if move.grow
+            s.var[u, t] = move.var
+            s.cut[u, t] = move.cut
+            s.growable[u, t] = false
+            if 2u <= ninternal
+                s.growable[2u, t] = move.affluent_left
+                s.growable[2u + 1, t] = move.affluent_right
+            end
+        else
+            s.cut[u, t] = 0
+            s.growable[u, t] = true
+            if 2u <= ninternal
+                s.growable[2u, t] = false
+                s.growable[2u + 1, t] = false
+            end
+        end
+    end
+    return nothing
+end
+
+# The row count of `node` in the grown version of tree `t` and the node whose
+# current leaf value it carries (the split leaf for the children of a grow).
+@inline function _mv_node_count_old(s::MultivariateFixedDepthSampler, t::Int,
+    move::_FDMove, node::Int, count_left::Int)
+    u = move.node
+    if move.grow && (node >> 1) == u && u > 0
+        total = Int(s.count[u, t])
+        return (node == 2u ? count_left : total - count_left), u
+    end
+    return Int(s.count[node, t]), node
+end
+
+function _mv_draw_leaf!(out::AbstractVector{T}, rng::AbstractRNG, svec::AbstractVector{T},
+    count::Integer, P, Lambda, mf, L, z::Vector{T}, scratch) where {T}
+    _mv_leaf_terms!(mf, L, count, P, Lambda, scratch)
+    for j in eachindex(z)
+        z[j] = randn(rng, T)
+    end
+    _mv_leaf_value!(out, mf, L, svec, z)
+    return out
+end
+
+# ─── The other conditionals ─────────────────────────────────────────────────
+
+# The latent variables of the binary components: N(f, 1) truncated to the
+# side of zero given by the label, with f the offset plus the forest (bartz
+# `step_z`; the error precision of a binary component is one).
+function _mv_step_latent!(s::MultivariateFixedDepthSampler{T}) where {T}
+    isempty(s.binary) && return nothing
+    for i in axes(s.target, 2), j in s.binary
+        f = Float64(s.target[j, i]) - Float64(s.residual[j, i])
+        z = _draw_probit_latent(s.rng, s.y[j, i] != 0, f)
+        s.target[j, i] = T(z)
+        s.residual[j, i] = T(z - f)
+    end
+    return nothing
+end
+
+# The leaves of the forest: their number and the sum of their outer
+# products (bartz `leaf_scatter`), in Float64.
+function _mv_leaf_scatter(s::MultivariateFixedDepthSampler)
+    K = ncomponents(s)
+    ninternal = _fd_ninternal(s.max_depth)
+    S = zeros(K, K)
+    total = 0
+    for t in axes(s.cut, 2), node in 1:_fd_nnodes(s.max_depth)
+        (node == 1 || s.cut[node >> 1, t] != 0) || continue
+        (node <= ninternal && s.cut[node, t] != 0) && continue
+        total += 1
+        for b in 1:K, a in 1:K
+            S[a, b] += Float64(s.leaf[a, node, t]) * Float64(s.leaf[b, node, t])
+        end
+    end
+    return total, S
+end
+
+# Lambda | leaves ~ Wishart(df + leaves, (rate + scatter)^-1) (bartz
+# `step_leaf_prior_cov_inv`).
+function _mv_step_leaf_precision!(s::MultivariateFixedDepthSampler{T}) where {T}
+    s.priors.leaf_df === nothing && return nothing
+    total, S = _mv_leaf_scatter(s)
+    W = _mv_rand_wishart(s.rng, s.priors.leaf_df + total, s.priors.leaf_rate + S)
+    s.leaf_precision .= T.(W)
+    _mv_update_logdet_prior!(s)
+    return nothing
+end
+
+# P | residuals: Wishart(df + n, (rate + R R')^-1) with every component
+# continuous; independent gammas `Gamma(marginal_df / 2 + n / 2, rate_jj / 2 +
+# ss_j / 2)` for the continuous entries with mixed kinds, ones for the binary
+# ones (bartz `step_error_cov_inv`).
+function _mv_step_error_precision!(s::MultivariateFixedDepthSampler{T}) where {T}
+    s.sample_error_precision || return nothing
+    K = ncomponents(s)
+    n = size(s.residual, 2)
+    priors = s.priors
+    if priors.error_mode === :dense
+        S = zeros(K, K)
+        @inbounds for i in 1:n, b in 1:K
+            rb = Float64(s.residual[b, i])
+            for a in 1:K
+                S[a, b] += Float64(s.residual[a, i]) * rb
+            end
+        end
+        W = _mv_rand_wishart(s.rng, priors.error_df + n, priors.error_rate + S)
+        s.error_precision .= T.(W)
+    else
+        for j in 1:K
+            j in s.binary && continue
+            ss = 0.0
+            for i in 1:n
+                ss += abs2(Float64(s.residual[j, i]))
+            end
+            shape = priors.error_marginal_df / 2 + n / 2
+            rate = priors.error_rate[j, j] / 2 + ss / 2
+            prec = _rand_gamma(s.rng, shape) / rate
+            (isfinite(prec) && prec > 0) || throw(NumericalStateError(
+                "error precision draw is not a positive finite number: $prec"))
+            s.error_precision[j, j] = T(prec)
+        end
+    end
+    return nothing
+end
+
+# ─── Sweeps ─────────────────────────────────────────────────────────────────
+
+function _mv_sweep!(s::MultivariateFixedDepthSampler{T}) where {T}
+    _mv_step_latent!(s)
+    m = size(s.cut, 2)
+    for t in 1:m
+        s.moves[t] = _fd_propose(s.rng, s, t)
+    end
+    prev = 0
+    for t in 1:m
+        move = s.moves[t]
+        nslots = _fd_slots!(s, t, move)
+        count_node = move.grow ? 2 * move.node : 0
+        count_left = _mv_pass!(s, prev, t, move, nslots, count_node)
+        _mv_decide!(s, t, move, nslots, count_left)
+        prev = t
+    end
+    _mv_finish!(s, prev)
+    s.nsweeps += 1
+    s.nsweeps % s.refresh_every == 0 && _mv_refresh!(s)
+    _mv_step_leaf_precision!(s)
+    _mv_step_error_precision!(s)
+    return nothing
+end
+
+function sample!(s::MultivariateFixedDepthSampler, nsweeps)
+    count = _check_integer("nsweeps", nsweeps; min = 0)
+    for _ in 1:count
+        _mv_sweep!(s)
+    end
+    return s
+end
+
+# The offset plus the forest at the training rows, `K x n`, on the latent
+# scale of the binary components.
+function _mv_forest_train(s::MultivariateFixedDepthSampler)
+    return s.target .- s.residual
+end
+
+function tree_depths(s::MultivariateFixedDepthSampler)
+    ninternal = _fd_ninternal(s.max_depth)
+    return [maximum((_fd_depth(node) + 1 for node in 1:ninternal if s.cut[node, t] != 0);
+        init = 0) for t in axes(s.cut, 2)]
+end
+
+# Recompute leaf indices, counts and the forest from the trees and compare
+# them with the cached ones (tests); returns the largest residual error.
+function _mv_check(s::MultivariateFixedDepthSampler{T}) where {T}
+    bins = s.data.bins
+    n = size(s.residual, 2)
+    ninternal = _fd_ninternal(s.max_depth)
+    K = ncomponents(s)
+    for t in axes(s.cut, 2)
+        counts = zeros(Int, _fd_nnodes(s.max_depth))
+        for i in 1:n
+            node = 1
+            while node <= ninternal && s.cut[node, t] != 0
+                node = 2node + (bins[i, s.var[node, t]] >= s.cut[node, t])
+            end
+            Int(s.index[i, t]) == node || error("tree $t row $i: cached leaf " *
+                                                "$(Int(s.index[i, t])), routed $node")
+            counts[node] += 1
+        end
+        for node in eachindex(counts)
+            leafnode = (node == 1 || s.cut[node >> 1, t] != 0) &&
+                       !(node <= ninternal && s.cut[node, t] != 0)
+            leafnode || continue
+            counts[node] == s.count[node, t] ||
+                error("tree $t node $node: cached count $(s.count[node, t]), routed " *
+                      "$(counts[node])")
+        end
+    end
+    worst = 0.0
+    for i in 1:n, j in 1:K
+        f = Float64(s.offset[j])
+        for t in axes(s.cut, 2)
+            f += Float64(s.leaf[j, s.index[i, t], t])
+        end
+        worst = max(worst, abs(Float64(s.target[j, i]) - f - Float64(s.residual[j, i])))
+    end
+    return worst
+end
+
+# ─── Fits ───────────────────────────────────────────────────────────────────
+
+"""
+    MultivariateFixedDepthFit
+
+What [`fixed_depth_mvbart`](@ref) returns: the retained draws of the
+fixed-depth model with vector leaves ([`MultivariateFixedDepthSampler`](@ref)).
+
+- `data`: the binned training predictors ([`BARTData`](@ref); its response
+  slot is unused), `outcome_types`, `max_depth`, `priors` (the realized
+  offset, leaf and error precision priors).
+- `var`, `cut`: the trees of every draw in heap layout, `(2^max_depth - 1,
+  ntrees, ndraws)`; `leaf`: `(K, 2^(max_depth + 1) - 1, ntrees, ndraws)`, in
+  the units of the response (latent scale for a binary component, without the
+  offset). Draw `d` is draw `(d - 1) % nsave + 1` of chain
+  `(d - 1) ÷ nsave + 1`.
+- `error_precision`, `leaf_precision`: the draws of `P` and `Λ`,
+  `(K, K, nsave, nchains)`.
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`, and the move counts
+  `grow_accepted`, `grow_proposed`, `prune_accepted`, `prune_proposed`
+  summed over chains.
+
+Use `predict(fit, X)`, `fitted(fit)`, [`error_covariance`](@ref) and
+[`leaf_covariance`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> Y = hcat(vec(X), vec(X) .^ 2);
+
+julia> fit = fixed_depth_mvbart(X, Y; max_depth = 2, ntrees = 5, nburn = 5, nsave = 10,
+           seed = 3)
+MultivariateFixedDepthFit(10 draws x 1 chains, 2 components [continuous, continuous], 5 trees of maximum depth 2, Float64)
+
+julia> size(fit.error_precision)
+(2, 2, 10, 1)
+```
+"""
+struct MultivariateFixedDepthFit{T<:AbstractFloat,B<:Unsigned}
+    data::BARTData{T,B}
+    outcome_types::Vector{Symbol}
+    max_depth::Int
+    priors::NamedTuple
+    var::Array{Int32,3}
+    cut::Array{Int32,3}
+    leaf::Array{T,4}
+    error_precision::Array{T,4}
+    leaf_precision::Array{T,4}
+    seed::UInt64
+    nsave::Int
+    nburn::Int
+    nthin::Int
+    nchains::Int
+    grow_accepted::Int
+    grow_proposed::Int
+    prune_accepted::Int
+    prune_proposed::Int
+end
+
+function Base.show(io::IO, fit::MultivariateFixedDepthFit{T}) where {T}
+    print(io, "MultivariateFixedDepthFit(", fit.nsave, " draws x ", fit.nchains, " chains, ",
+        length(fit.outcome_types), " components [", join(fit.outcome_types, ", "), "], ",
+        size(fit.cut, 2), " trees of maximum depth ", fit.max_depth, ", ", T, ")")
+    return nothing
+end
+
+const _MV_SAMPLER_KEYWORDS = (:outcome_types, :max_depth, :ntrees, :k, :alpha, :beta,
+    :min_leaf_n, :tau_num, :sigma_mu_df, :leaf_precision, :offset, :sigma_df, :sigma_scale,
+    :sigma_init, :error_precision, :sample_error_precision, :refresh_every)
+
+"""
+    fixed_depth_mvbart(X, Y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
+                       kwargs...) -> MultivariateFixedDepthFit
+
+Fit the fixed-depth model with vector leaves of
+[`MultivariateFixedDepthSampler`](@ref), whose keywords are accepted
+(`outcome_types`, `max_depth = 5`, the priors, `float_type`, `cutpoints`,
+`seed`, `rng`). Each chain runs `nburn` sweeps that are discarded and then
+keeps `nsave` draws, one every `nthin` sweeps. Chain `c` uses the random
+stream of `(seed, c)`; with more than one thread the chains run in parallel,
+with the same draws. Without `seed` or `rng` the run is unseeded and the seed
+it drew is recorded in the fit.
+
+The defaults of the priors are those of bartz's `Bart` (offset, leaf scale
+from the range, error prior from the variance of each component); the
+decision-node minimum of bartz's interface (10 rows) is not part of this
+model, and the cutpoints are the package's grid.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.025:1.975), 80, 1);
+
+julia> Y = hcat(ifelse.(vec(X) .< 1, -1.0, 1.0), Float64.(vec(X) .> 1));
+
+julia> fit = fixed_depth_mvbart(X, Y; outcome_types = [:continuous, :binary],
+           max_depth = 2, ntrees = 20, nburn = 200, nsave = 200, seed = 11);
+
+julia> f = predict(fit, [0.5; 1.5;;]);   # 2 x 2: rows of Xnew, components
+
+julia> f[1, 1] < -0.8 && f[2, 1] > 0.8 && f[1, 2] < 0.2 && f[2, 2] > 0.8
+true
+```
+"""
+function fixed_depth_mvbart(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nthin = 1,
+    nchains = 1, seed = nothing, rng = nothing, float_type = Float64, cutpoints = nothing,
+    kwargs...)
+    for key in keys(kwargs)
+        key in _MV_SAMPLER_KEYWORDS || throw(ArgumentError(
+            "unsupported keyword $key = $(repr(kwargs[key])) for fixed_depth_mvbart; " *
+            "supported: nburn, nsave, nthin, nchains, seed, rng, float_type, cutpoints, " *
+            join(_MV_SAMPLER_KEYWORDS, ", ")))
+    end
+    draws = _check_integer("nsave", nsave; min = 1)
+    warmup = _check_integer("nburn", nburn; min = 0)
+    step = _check_integer("nthin", nthin; min = 1)
+    chains = _check_integer("nchains", nchains; min = 1)
+    options = (; outcome_types = :continuous, max_depth = 5, ntrees = 200, k = 2.0,
+        alpha = 0.95, beta = 2.0, min_leaf_n = 1, tau_num = nothing, sigma_mu_df = nothing,
+        leaf_precision = nothing, offset = nothing, sigma_df = 3.0, sigma_scale = nothing,
+        sigma_init = nothing, error_precision = nothing, sample_error_precision = true,
+        refresh_every = 100, kwargs...)
+    data, Yt, kinds = _mv_data(X, Y, options.outcome_types, float_type, cutpoints)
+    realized_seed = _resolve_seed(seed, rng)
+    m = _check_integer("ntrees", options.ntrees; min = 1)
+    priors = _mv_priors(Yt, kinds; ntrees = m, k = options.k, tau_num = options.tau_num,
+        sigma_mu_df = options.sigma_mu_df, offset = options.offset,
+        sigma_df = options.sigma_df, sigma_scale = options.sigma_scale,
+        sigma_init = options.sigma_init, leaf_precision = options.leaf_precision,
+        error_precision = options.error_precision)
+    samplers = [_mv_sampler(data, Yt, kinds, priors; max_depth = options.max_depth,
+        ntrees = m, alpha = options.alpha, beta = options.beta,
+        min_leaf_n = options.min_leaf_n,
+        sample_error_precision = options.sample_error_precision,
+        refresh_every = options.refresh_every, seed = realized_seed, chain = c)
+                for c in 1:chains]
+    first = samplers[1]
+    T = eltype(data.y)
+    D = first.max_depth
+    K = length(kinds)
+    var = zeros(Int32, _fd_ninternal(D), m, draws * chains)
+    cut = zeros(Int32, _fd_ninternal(D), m, draws * chains)
+    leaf = zeros(T, K, _fd_nnodes(D), m, draws * chains)
+    error_precision = zeros(T, K, K, draws, chains)
+    leaf_precision = zeros(T, K, K, draws, chains)
+    run_chain = function (c)
+        s = samplers[c]
+        sample!(s, warmup)
+        for d in 1:draws
+            sample!(s, step)
+            slot = (c - 1) * draws + d
+            var[:, :, slot] .= s.var
+            cut[:, :, slot] .= s.cut
+            leaf[:, :, :, slot] .= s.leaf
+            error_precision[:, :, d, c] .= s.error_precision
+            leaf_precision[:, :, d, c] .= s.leaf_precision
+        end
+        return nothing
+    end
+    if chains > 1 && Threads.nthreads() > 1
+        tasks = [Threads.@spawn run_chain(c) for c in 1:chains]
+        for task in tasks
+            try
+                fetch(task)
+            catch err
+                err isa TaskFailedException ? throw(err.task.exception) : rethrow()
+            end
+        end
+    else
+        foreach(run_chain, 1:chains)
+    end
+    return MultivariateFixedDepthFit{T,eltype(data.bins)}(data, kinds, D, priors, var, cut,
+        leaf, error_precision, leaf_precision, realized_seed, draws, warmup, step, chains,
+        sum(s.grow_accepted for s in samplers), sum(s.grow_proposed for s in samplers),
+        sum(s.prune_accepted for s in samplers), sum(s.prune_proposed for s in samplers))
+end
+
+# The offset plus the forest of every draw at the rows of `bins`,
+# `K x nrows x ndraws`, summed over trees in tree order in `T`.
+function _mv_forest_draws(fit::MultivariateFixedDepthFit{T}, bins::AbstractMatrix) where {T}
+    K = length(fit.outcome_types)
+    nrows = size(bins, 1)
+    ndraws = size(fit.leaf, 4)
+    ninternal = _fd_ninternal(fit.max_depth)
+    offset = T.(fit.priors.offset)
+    out = Array{T,3}(undef, K, nrows, ndraws)
+    for d in 1:ndraws, i in 1:nrows
+        for j in 1:K
+            out[j, i, d] = zero(T)
+        end
+        for t in axes(fit.cut, 2)
+            node = 1
+            while node <= ninternal && fit.cut[node, t, d] != 0
+                node = 2node + (bins[i, fit.var[node, t, d]] >= fit.cut[node, t, d])
+            end
+            for j in 1:K
+                out[j, i, d] += fit.leaf[j, node, t, d]
+            end
+        end
+        for j in 1:K
+            out[j, i, d] += offset[j]
+        end
+    end
+    return out
+end
+
+"""
+    predict(fit::MultivariateFixedDepthFit, Xnew; draws = false, scale = :response)
+
+The regression function of a multivariate fixed-depth fit at the rows of
+`Xnew`: an `nrows × K` matrix of posterior means, or with `draws = true` an
+array `(nsave, nchains, nrows, K)` of draws. With `scale = :response` a
+binary component gives the probability `Φ(f)` of a one and a continuous
+component its mean; with `scale = :latent` every component gives the offset
+plus the forest, `f`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+           nburn = 5, nsave = 10, seed = 3);
+
+julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
+((40, 2), (10, 1, 40, 2))
+```
+"""
+function predict(fit::MultivariateFixedDepthFit, Xnew; draws::Bool = false,
+    scale::Symbol = :response)
+    T = eltype(fit.leaf)
+    Xnew isa AbstractMatrix || throw(ArgumentError(
+        "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
+        "$(typeof(Xnew))"))
+    scale in (:response, :latent) || throw(ArgumentError(
+        "scale must be :response or :latent, got $(repr(scale))"))
+    values = _mv_forest_draws(fit, bin_predictors(fit.data, Xnew))
+    K, nrows, ndraws = size(values)
+    response(j, x) = scale === :response && fit.outcome_types[j] === :binary ?
+                     T(_normal_cdf(Float64(x))) : x
+    if draws
+        out = Array{T,4}(undef, fit.nsave, fit.nchains, nrows, K)
+        for j in 1:K, i in 1:nrows, c in 1:fit.nchains, d in 1:fit.nsave
+            out[d, c, i, j] = response(j, values[j, i, (c - 1) * fit.nsave + d])
+        end
+        return out
+    end
+    return [T(sum(Float64(response(j, values[j, i, d])) for d in 1:ndraws) / ndraws)
+            for i in 1:nrows, j in 1:K]
+end
+
+"""
+    fitted(fit::MultivariateFixedDepthFit; scale = :response) -> Matrix
+
+The posterior mean of the regression function at the training rows of a
+[`MultivariateFixedDepthFit`](@ref), `n × K`: `predict` on the training design.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+           nburn = 5, nsave = 5, seed = 3);
+
+julia> size(fitted(fit))
+(40, 2)
+```
+"""
+function fitted(fit::MultivariateFixedDepthFit; scale::Symbol = :response)
+    X = fit.data.bins
+    # Route the training bins directly.
+    scale in (:response, :latent) || throw(ArgumentError(
+        "scale must be :response or :latent, got $(repr(scale))"))
+    values = _mv_forest_draws(fit, X)
+    T = eltype(values)
+    K, n, ndraws = size(values)
+    response(j, x) = scale === :response && fit.outcome_types[j] === :binary ?
+                     _normal_cdf(Float64(x)) : Float64(x)
+    return [T(sum(response(j, values[j, i, d]) for d in 1:ndraws) / ndraws)
+            for i in 1:n, j in 1:K]
+end
+
+"""
+    error_covariance(fit::MultivariateFixedDepthFit) -> Array
+
+The draws of the error covariance `P⁻¹` of a [`MultivariateFixedDepthFit`](@ref),
+`(K, K, nsave, nchains)`. A binary component has latent error variance one
+and, with mixed kinds, no covariance with the others (bartz's model).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+           nburn = 5, nsave = 4, seed = 3);
+
+julia> size(error_covariance(fit))
+(2, 2, 4, 1)
+```
+"""
+error_covariance(fit::MultivariateFixedDepthFit) = _mv_invert_draws(fit.error_precision)
+
+"""
+    leaf_covariance(fit::MultivariateFixedDepthFit) -> Array
+
+The draws of the leaf prior covariance `Λ⁻¹` of a
+[`MultivariateFixedDepthFit`](@ref), `(K, K, nsave, nchains)`; constant
+unless the fit had `sigma_mu_df`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+           nburn = 5, nsave = 4, sigma_mu_df = 4.0, seed = 3);
+
+julia> size(leaf_covariance(fit))
+(2, 2, 4, 1)
+```
+"""
+leaf_covariance(fit::MultivariateFixedDepthFit) = _mv_invert_draws(fit.leaf_precision)
+
+function _mv_invert_draws(A::Array{T,4}) where {T}
+    out = similar(A)
+    for c in axes(A, 4), d in axes(A, 3)
+        out[:, :, d, c] .= T.(inv(Symmetric(Float64.(A[:, :, d, c]))))
+    end
+    return out
+end

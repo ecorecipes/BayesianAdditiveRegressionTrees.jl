@@ -62,6 +62,7 @@ makedocs(;
         "Bayesian Causal Forests" => "causal_forests.md",
         "Complementary Log-Log Outcomes" => "cloglog.md",
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
+        "Multivariate and Mixed Outcomes" => "multivariate.md",
         "Soft Trees" => "softbart.md",
         "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
         "Missing Data, Variable Selection and Interactions" => "missing_data.md",
