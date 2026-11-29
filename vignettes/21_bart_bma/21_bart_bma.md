@@ -67,7 +67,7 @@ bma
     seconds = round(bma_time; digits = 2))
 ```
 
-    (models = 88, largest_weights = [0.086, 0.071, 0.043, 0.035, 0.032], seconds = 1.24)
+    (models = 88, largest_weights = [0.086, 0.071, 0.043, 0.035, 0.032], seconds = 1.17)
 
 For comparison, ordinary BART with 200 trees:
 
@@ -76,7 +76,7 @@ bart_time = @elapsed fit = bart(X, y; ntrees = 200, nburn = 1000, nsave = 1000, 
 round(bart_time; digits = 2)
 ```
 
-    1.82
+    1.85
 
 ## Predictions
 
@@ -132,8 +132,8 @@ bartBMA’s summaries: the weighted share of splits on each predictor, and
 the weighted probability that a predictor is used at all.
 
 ``` julia
-vi = bma_variable_importance(bma)
-DataFrame(variable = vi.names, importance = round.(vi.importance; digits = 3),
+vi = variable_inclusion(bma)
+DataFrame(variable = vi.names, importance = round.(vi.pooled_proportion; digits = 3),
     inclusion = round.(vi.inclusion_probability; digits = 3))
 ```
 

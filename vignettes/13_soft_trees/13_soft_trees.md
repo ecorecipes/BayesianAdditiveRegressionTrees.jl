@@ -22,7 +22,7 @@ $$\psi_b(x) = \operatorname{logistic}\!\left(\frac{c_b - x_{j_b}}{\tau}\right),$
 
 and every tree has its own bandwidth $\tau$, which is learned (Linero
 and Yang 2018). A small $\tau$ gives back a hard split; a large one a
-gentle ramp. `soft_bart` fits this model with the sparse Dirichlet prior
+gentle ramp. `bart_soft` fits this model with the sparse Dirichlet prior
 on the split proportions, which lets the ensemble leave out predictors
 that do not matter. This vignette fits it to a smooth function of three
 out of ten predictors and compares it with ordinary BART.
@@ -64,10 +64,10 @@ Soft BART with its default 20 trees, and ordinary BART with its default
 200, each with 1000 draws after 1000 burn-in sweeps.
 
 ``` julia
-soft = soft_bart(X, y; nburn = 1000, nsave = 1000, seed = 2026)
+soft = bart_soft(X, y; nburn = 1000, nsave = 1000, seed = 2026)
 ```
 
-    SoftBARTFit(gaussian, 1000 draws x 1 chain, 20 soft trees)
+    SoftFit(gaussian, 1000 draws x 1 chain, 20 soft trees)
 
 ``` julia
 hard = bart(X, y; nburn = 1000, nsave = 1000, seed = 2026)

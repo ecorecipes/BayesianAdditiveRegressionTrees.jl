@@ -216,8 +216,8 @@ cell averages of the three rows:
 ``` julia
 levels_v = [string("v", lpad(k, 2, '0')) for k in 1:12]
 truth_v = [0.8 * (cld(k, 4) - 2) + 0.6 * sin(k - 4 * (cld(k, 4) - 1)) for k in 1:12]
-graph_mean = vec(mean(predict(fit_graph, (v = levels_v,)); dims = 1))
-plain_mean = vec(mean(predict(fit_plain, (v = levels_v,)); dims = 1))
+graph_mean = predict(fit_graph, (v = levels_v,))
+plain_mean = predict(fit_plain, (v = levels_v,))
 raw_mean = [mean(small.y[small.v .== l]) for l in levels_v]
 rmse(x) = sqrt(mean(abs2, x .- truth_v))
 DataFrame(estimate = ["cell averages", "subset rules", "subset rules on the grid"],

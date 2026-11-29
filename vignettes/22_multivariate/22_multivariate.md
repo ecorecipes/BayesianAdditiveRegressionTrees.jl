@@ -10,7 +10,7 @@ Simon Frost
 
 ## Overview
 
-`fixed_depth_mvbart` fits several outcomes at once with one forest whose
+`bart_multivariate` fits several outcomes at once with one forest whose
 leaves hold a vector, one value per outcome. Each outcome is continuous
 or binary (probit). The model is a port of bartz 0.14.0 and uses its
 fixed-depth trees: every tree has a hard maximum depth, which is part of
@@ -64,11 +64,11 @@ the variances of the outcomes.
 
 ``` julia
 Y = Matrix(df[:, [:y1, :y2]])
-fit = fixed_depth_mvbart(X, Y; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
+fit = bart_multivariate(X, Y; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
     nchains = 2, seed = 22)
 ```
 
-    MultivariateFixedDepthFit(1000 draws x 2 chains, 2 components [continuous, continuous], 50 trees of maximum depth 4, Float64)
+    MultivariateFit(1000 draws x 2 chains, 2 components [continuous, continuous], 50 trees of maximum depth 4, Float64)
 
 The draws of the error covariance give the error correlation:
 
@@ -97,9 +97,9 @@ depth:
 ``` julia
 rmse(a, b) = sqrt(mean(abs2, a .- b))
 p = predict(fit, Xtest)                        # 500 x 2
-sep1 = fixed_depth_bart(X, df.y1; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
+sep1 = bart_fixed_depth(X, df.y1; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
     nchains = 2, seed = 22)
-sep2 = fixed_depth_bart(X, df.y2; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
+sep2 = bart_fixed_depth(X, df.y2; ntrees = 50, max_depth = 4, nburn = 1000, nsave = 1000,
     nchains = 2, seed = 23)
 DataFrame(outcome = ["y1", "y2"],
     joint = round.([rmse(p[:, 1], test.f1), rmse(p[:, 2], test.f2)]; digits = 3),
@@ -142,12 +142,12 @@ how the leaves of different outcomes covary.
 
 ``` julia
 Y3 = Matrix(df[:, [:y1, :y2, :y3]])
-mixed = fixed_depth_mvbart(X, Y3; outcome_types = [:continuous, :continuous, :binary],
+mixed = bart_multivariate(X, Y3; outcome_types = [:continuous, :continuous, :binary],
     ntrees = 50, max_depth = 4, sigma_mu_df = 5.0, nburn = 1000, nsave = 1000,
     nchains = 2, seed = 24)
 ```
 
-    MultivariateFixedDepthFit(1000 draws x 2 chains, 3 components [continuous, continuous, binary], 50 trees of maximum depth 4, Float64)
+    MultivariateFit(1000 draws x 2 chains, 3 components [continuous, continuous, binary], 50 trees of maximum depth 4, Float64)
 
 With mixed kinds the error covariance is diagonal and the latent error
 variance of the binary outcome is fixed at one:

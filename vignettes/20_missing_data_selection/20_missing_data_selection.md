@@ -123,8 +123,8 @@ The inclusion proportion of a column is its share of all splitting rules
 over the retained draws.
 
 ``` julia
-props = inclusion_proportions(withm)
-DataFrame(column = props.names, proportion = round.(props.proportions; digits = 3))
+props = variable_inclusion(withm)
+DataFrame(column = props.names, proportion = round.(props.pooled_proportion; digits = 3))
 ```
 
 <div><div style = "float: left;"><span>10×2 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
@@ -146,7 +146,7 @@ DataFrame(column = props.names, proportion = round.(props.proportions; digits = 
 </div>
 
 ``` julia
-bar(props.names, props.proportions; legend = false, ylabel = "inclusion proportion",
+bar(props.names, props.pooled_proportion; legend = false, ylabel = "inclusion proportion",
     xrotation = 45)
 ```
 
