@@ -436,6 +436,10 @@ function gen_cloglog()
 end
 
 for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 13_soft_trees: data.csv, data_test.csv ──────────────────────────────────
 #   x1, ..., x10 ~ U(0, 1) independently; only x1, x2, x3 enter the mean:
 #   f(x) = sin(2 pi x1) + 2 x2^2 + x3,  y = f(x) + 0.3 e,  e ~ N(0, 1)
@@ -457,6 +461,10 @@ function gen_soft_trees()
 end
 
 for (generator, directory) in ((gen_soft_trees, "13_soft_trees"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 19_categorical_subsets: data.csv, network.csv ───────────────────────────
 #   data.csv: g has levels g1, ..., g8, each row missing with probability
 #   0.1 (an empty field); z ~ N(0, 1);
@@ -491,6 +499,10 @@ function gen_subsets()
 end
 
 for (generator, directory) in ((gen_subsets, "19_categorical_subsets"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 20_missing_data_selection: data.csv, data_test.csv ──────────────────────
 #   x1, ..., x8 ~ U(0, 1) independently; only x1, ..., x5 enter the mean:
 #   f(x) = Friedman's function, y = f(x) + 3 m4 + e, e ~ N(0, 1),
@@ -541,6 +553,40 @@ function gen_bart_bma()
 end
 
 for (generator, directory) in ((gen_bart_bma, "21_bart_bma"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
+# ── 22_multivariate: data.csv, data_test.csv ────────────────────────────────
+#   x1, ..., x4 ~ U(0, 1) independently;
+#   f1 = 2 sin(pi x1) + x3, f2 = x2 + [x1 > 0.5],
+#   f3 = 1.5 [x4 > 0.5] - 0.75 + (x1 - 0.5) (a latent probit scale);
+#   (y1, y2) = (f1, f2) + (e1, e2) with (e1, e2) ~ N(0, [0.25 0.15; 0.15 0.36])
+#   (error correlation 0.5), and y3 = [f3 + e3 > 0] with e3 ~ N(0, 1).
+#   300 training rows and 500 test rows (with a fresh response and the true
+#   f1, f2, f3).
+function gen_multivariate()
+    rng = Xoshiro(20261201)
+    p = 4
+    function draw(n)
+        X = rand(rng, n, p)
+        z1 = randn(rng, n)
+        z2 = randn(rng, n)
+        e3 = randn(rng, n)
+        f1 = 2 .* sin.(pi .* X[:, 1]) .+ X[:, 3]
+        f2 = X[:, 2] .+ (X[:, 1] .> 0.5)
+        f3 = 1.5 .* (X[:, 4] .> 0.5) .- 0.75 .+ (X[:, 1] .- 0.5)
+        y1 = f1 .+ 0.5 .* z1
+        y2 = f2 .+ 0.3 .* z1 .+ sqrt(0.27) .* z2
+        y3 = Int.(f3 .+ e3 .> 0)
+        return vcat(["x$j" => X[:, j] for j in 1:p],
+            ["y1" => y1, "y2" => y2, "y3" => y3, "f1" => f1, "f2" => f2, "f3" => f3])
+    end
+    write_csv(joinpath(VIGNETTES, "22_multivariate", "data.csv"), draw(300))
+    write_csv(joinpath(VIGNETTES, "22_multivariate", "data_test.csv"), draw(500))
+end
+
+for (generator, directory) in ((gen_multivariate, "22_multivariate"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
