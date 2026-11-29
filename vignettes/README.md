@@ -26,6 +26,8 @@ package. HTML and PDF renders are local-only build artifacts.
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 | 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
 | 19 | [Categorical subsets, networks and varying coefficients](19_categorical_subsets/19_categorical_subsets.md) | [flexBART](19_categorical_subsets/R/19_categorical_subsets.md) |
+| 20 | [Missing data, variable selection and interactions](20_missing_data_selection/20_missing_data_selection.md) | [bartMachine](20_missing_data_selection/R/20_missing_data_selection.md) |
+| 21 | [BART-BMA: model averaging of sums of trees (approximate)](21_bart_bma/21_bart_bma.md) | [bartBMA](21_bart_bma/R/21_bart_bma.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.

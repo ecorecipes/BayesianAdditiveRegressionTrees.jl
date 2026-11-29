@@ -78,6 +78,12 @@ push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
 # M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
 # one-tree posterior (test/reference/m9-softbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
+# M9: the MIA model against bartMachine 1.4.2, short plan of
+# test/reference/bartmachine-equivalence-manifest.json (needs a JDK).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_oracles.jl"))
+# M9: BART-BMA (approximate) against bartBMA 1.0, the predictive comparison
+# of test/reference/bartbma-comparison-manifest.json.
+push!(REFERENCE_FILES, joinpath("reference", "test_bartbma_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -212,6 +218,12 @@ reference_transition(; kwargs...) =
     _inc("test_fixed_depth_kernels.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
+    # M9 "bartMachine features": the MIA model (exact posteriors with missing
+    # values), permutation variable selection and interaction detection.
+    _inc("test_mia.jl")
+    _inc("test_mia_selection.jl")
+    # M9 "BART-BMA" (approximate): the deterministic components.
+    _inc("test_bartbma.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

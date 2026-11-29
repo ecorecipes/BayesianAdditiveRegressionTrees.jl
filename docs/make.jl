@@ -64,6 +64,8 @@ makedocs(;
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
         "Soft Trees" => "softbart.md",
         "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
+        "Missing Data, Variable Selection and Interactions" => "missing_data.md",
+        "BART-BMA (Approximate)" => "bart_bma.md",
     ],
 )
 

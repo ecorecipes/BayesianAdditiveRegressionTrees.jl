@@ -148,6 +148,14 @@ export bart_flex, FlexFit, varying_coefficients
 export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
 # M9: soft trees with learned bandwidths (src/softbart.jl).
 export SoftBARTFit, soft_bart
+# M9: bartMachine features - missingness incorporated in attributes,
+# permutation variable selection, interaction detection (src/mia.jl,
+# src/mia_selection.jl).
+export MIAFit, bart_mia, inclusion_proportions, interaction_counts
+export PermutationSelection, permutation_selection, interaction_detection
+# M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
+# (src/bartbma.jl).
+export BMAFit, bart_bma, bma_variable_importance
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -192,6 +200,11 @@ include("cloglog.jl")
 include("fixeddepth.jl")
 # M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).
 include("softbart.jl")
+# M9: the MIA model of bartMachine and its selection and interaction tools.
+include("mia.jl")
+include("mia_selection.jl")
+# M9: BART-BMA (approximate).
+include("bartbma.jl")
 include("show.jl")
 # M9: categorical subset rules with network and nested priors, a dedicated
 # missing level and varying coefficients (flexBART sub-milestones).

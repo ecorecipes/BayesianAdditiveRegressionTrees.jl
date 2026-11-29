@@ -1,0 +1,73 @@
+---
+title: "BART-BMA with bartBMA"
+author: "Simon Frost"
+format:
+  html:
+    code-fold: false
+    toc: true
+  gfm:
+    toc: true
+  pdf:
+    toc: true
+---
+
+## Overview
+
+This is the R companion of the vignette "BART-BMA: model averaging of sums
+of trees (approximate)". It fits the vignette's CSV files with bartBMA 1.0
+(archived on CRAN) and computes its exact prediction intervals.
+
+The Julia package reimplements the method from its paper and a functional
+specification; the two searches differ in details (recorded in the
+repository's parity report), so the numbers are not expected to agree, and
+no equivalence is claimed.
+
+## Setup
+
+```{r}
+#| warning: false
+lib <- normalizePath("../../../test/reference/.env/r-lib", mustWork = FALSE)
+if (dir.exists(lib)) .libPaths(c(lib, .libPaths()))
+suppressPackageStartupMessages(library(bartBMA))
+as.character(packageVersion("bartBMA"))
+```
+
+## Data
+
+```{r}
+df <- read.csv("../data.csv")
+test <- read.csv("../data_test.csv")
+names_x <- paste0("x", 1:5)
+X <- as.matrix(df[, names_x]); y <- df$y
+Xtest <- as.matrix(test[, names_x])
+dim(X)
+```
+
+## Fitting
+
+```{r}
+bma_time <- system.time(fit <- bartBMA(x.train = X, y.train = y, x.test = Xtest))
+length(fit$bic)
+bma_time[["elapsed"]]
+```
+
+## Predictions
+
+```{r}
+rmse <- function(a, b) sqrt(mean((a - b)^2))
+sprintf("test RMSE against the true mean: %.3f", rmse(fit$test.preds, test$f))
+```
+
+## Prediction intervals
+
+```{r}
+ints <- pred_ints_exact(fit, l_quant = 0.025, u_quant = 0.975, newdata = Xtest)$PI
+sprintf("coverage %.3f, mean width %.2f",
+        mean(ints[1, ] <= test$y & test$y <= ints[3, ]), mean(ints[3, ] - ints[1, ]))
+```
+
+## Variable importance
+
+```{r}
+varImpScores(fit)
+```

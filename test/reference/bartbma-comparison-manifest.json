@@ -1,0 +1,50 @@
+{
+ "manifest_version": 1,
+ "declared": "2026-11-29T03:45:00Z",
+ "declaration": "Workloads, criteria and predicted verdicts of the M9 predictive comparison of the package's BART-BMA (bart_bma, approximate) against bartBMA 1.0. Written and committed before any run of bartBMA on any data (the engine was installed and loaded; its formals were listed; nothing was fitted). Seen beforehand: the approved specification lab/wiki/specs/bartbma.md, the package's unit tests (test/test_bartbma.jl) and one run of bart_bma on a Friedman sample of the same generator with another seed (test RMSE 2.31). BART-BMA is a deterministic search, so there are no chains or seeds and the comparison is predictive, not a posterior-equivalence screen.",
+ "amendments": [],
+ "engine": {
+  "id": "bartbma",
+  "version": "1.0",
+  "adapter": "test/reference/adapters/bartbma.R",
+  "settings": "bartBMA defaults (a 3, nu 3, sigquant 0.9, c 1000, pen 12, num_cp 20, alpha 0.95, beta 2, maxOWsize 100, num_splits 5, zero_split 1, only_max_num_trees 1, split_rule_node 0, exact_residuals 1, spike_tree 0, less_greedy 0), with num_rounds and gridpoint as the workload states; intervals from pred_ints_exact(l_quant 0.025, u_quant 0.975, newdata = test rows)"
+ },
+ "package": {
+  "call": "bart_bma with the same defaults (ntrees = num_rounds, rules = :pelt or :grid), predict and predictive_interval(level = 0.95)",
+  "known_differences": "the package keeps a model found twice once (specification edge case 6); its later rounds start without a best score instead of 100000 (edge case 1, equal whenever every score is below 100000); ties in a predictor are ordered stably and a rule's screening score uses the partition the rule induces (edge case 4); the exact minimiser of the changepoint cost is computed without pruning"
+ },
+ "criteria": {
+  "rmse_ratio_range": [0.8, 1.25],
+  "rmse_ratio": "test RMSE of the package's point predictions against the noiseless truth, divided by the engine's",
+  "agreement_max": 0.25,
+  "agreement": "RMS difference of the two point predictions on the test rows, divided by the standard deviation of the truth on the test rows",
+  "coverage_range": [0.88, 0.99],
+  "coverage": "fraction of 500 noisy test responses inside the 95% exact prediction interval, on each side"
+ },
+ "workloads": [
+  {
+   "id": "friedman_n200_p5",
+   "generator_id": "friedman",
+   "generator": "bartbma_comparison.jl workload: X uniform 200 x 5 (StableRNG), y = Friedman function + N(0, 1); 500 test rows from the same law",
+   "generator_seed": 2026112971, "n": 200, "p": 5, "ntest": 500, "ntrees": 5, "rules": "pelt",
+   "data_sha256": {"X": "18bef809d5f284ecaa2c7b0da143090cf5e9913e1f0c148db84c2a56ac74d8a1", "y": "432d5f9ce85b18674a4f901cff1bd71050c6a1abe2d6fcd4bece5b4f92151880", "Xtest": "a90cd76196d048c255acb6620f4f9f7202fdce756f574804af204fbfd8a06a7b"},
+   "expected": {"rmse_ratio": "pass", "agreement": "none", "coverage": "pass"}
+  },
+  {
+   "id": "step_n150_p3",
+   "generator_id": "step",
+   "generator": "bartbma_comparison.jl workload: X uniform 150 x 3, y = 2 1{x1 > 0.5} + x2 + N(0, 0.25); 500 test rows",
+   "generator_seed": 2026112972, "n": 150, "p": 3, "ntest": 500, "ntrees": 5, "rules": "pelt",
+   "data_sha256": {"X": "664c5ea965ab1ce0aa12d020869f984db308895fd75d3320d2624ea06da101d3", "y": "73e7a52d823672cce3c3b5108982155800c7b86fb1b48f574b4571f6c8dcd2a7", "Xtest": "1d63486618063daf8597edd431221e600009bdade8f4f32ef4bc998c89551970"},
+   "expected": {"rmse_ratio": "pass", "agreement": "pass", "coverage": "pass"}
+  },
+  {
+   "id": "friedman_n300_p10_grid",
+   "generator_id": "friedman",
+   "generator": "bartbma_comparison.jl workload: X uniform 300 x 10 (five noise predictors), y = Friedman function + N(0, 1); 500 test rows; grid rules (gridpoint = 1, gridsize 10)",
+   "generator_seed": 2026112973, "n": 300, "p": 10, "ntest": 500, "ntrees": 5, "rules": "grid",
+   "data_sha256": {"X": "433620bc0b28785fe7b2a2cd2950af82f3ae6251c5a9a90d277e00600aee4826", "y": "f29d633a99cca57191dff2280cefb14edba7af8153ee0a7ce0a02b72a5170f11", "Xtest": "667ef8468c0d71ec9b45153f8ef3a44733abfd05bbc01ec262b3d457012ed949"},
+   "expected": {"rmse_ratio": "pass", "agreement": "none", "coverage": "pass"}
+  }
+ ]
+}

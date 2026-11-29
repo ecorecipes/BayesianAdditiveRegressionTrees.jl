@@ -86,7 +86,14 @@ test/reference/setup.sh --download-only   # fetch and hash the R archives only
 
 The machine must already have R, Python, a C, C++ and Fortran toolchain with
 `make` and `cmake`, Julia, and a JDK for bartMachine. In CI the setup actions
-provide them. The script never calls `sudo` and never installs a system
+provide them. For bartMachine the script looks for a JDK without changing the
+system: `JAVA_HOME` when set, on macOS the keg-only Homebrew `openjdk@21`
+(or `/usr/libexec/java_home -v 21`), on Linux the `actions/setup-java`
+directory; it installs rJava, bartMachineJARs 1.2.2 and bartMachine 1.4.2
+through `R CMD javareconf -e` (R's configuration is not written) and records
+the JDK in `.env/java_home` and `activate.sh`. A failure is soft. On macOS,
+bartBMA alone gets a `FLIBS` pointing at the installed gfortran runtime when
+R's Makeconf names a missing one. The script never calls `sudo` and never installs a system
 package.
 
 Everything is written under `test/reference/.env/`, which is git-ignored:
