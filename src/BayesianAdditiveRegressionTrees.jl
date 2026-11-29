@@ -141,6 +141,11 @@ export AFTFit, bart_aft, hotdeck_impute
 export BARTClassifier
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
 export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
+# M9: bartMachine features - missingness incorporated in attributes,
+# permutation variable selection, interaction detection (src/mia.jl,
+# src/mia_selection.jl).
+export MIAFit, bart_mia, inclusion_proportions, interaction_counts
+export PermutationSelection, permutation_selection, interaction_detection
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -181,6 +186,9 @@ include("heteroskedastic.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
 include("fixeddepth.jl")
+# M9: the MIA model of bartMachine and its selection and interaction tools.
+include("mia.jl")
+include("mia_selection.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

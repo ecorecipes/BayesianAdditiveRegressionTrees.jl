@@ -189,6 +189,10 @@ reference_transition(; kwargs...) =
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")
     _inc("test_fixed_depth_kernels.jl")
+    # M9 "bartMachine features": the MIA model (exact posteriors with missing
+    # values), permutation variable selection and interaction detection.
+    _inc("test_mia.jl")
+    _inc("test_mia_selection.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

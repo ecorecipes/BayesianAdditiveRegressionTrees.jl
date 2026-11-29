@@ -249,8 +249,50 @@ else
     install_r --group core
 fi
 
+# A JDK for bartMachine (M9), looked for without changing the system Java or
+# any shell profile: JAVA_HOME when it is set and holds a java; otherwise, on
+# macOS, a Homebrew openjdk@<JAVA_VERSION> keg (keg-only, so not on PATH) or
+# what /usr/libexec/java_home reports for that version; on Linux, the
+# directory actions/setup-java exports (JAVA_HOME_<v>_X64) or a distribution
+# JDK under /usr/lib/jvm. The result is exported for this script only and
+# written to activate.sh and to $REFERENCE_DIR/java_home, which the oracle
+# harness reads; R's own configuration is never written (javareconf -e).
+find_jdk() {
+    local candidate
+    local -a candidates=()
+    [[ -n "${JAVA_HOME:-}" ]] && candidates+=("$JAVA_HOME")
+    if [[ "$os_name" == "Darwin" ]]; then
+        candidates+=("/opt/homebrew/opt/openjdk@${JAVA_VERSION}/libexec/openjdk.jdk/Contents/Home"
+                     "/usr/local/opt/openjdk@${JAVA_VERSION}/libexec/openjdk.jdk/Contents/Home")
+        candidate="$(/usr/libexec/java_home -v "$JAVA_VERSION" 2> /dev/null || true)"
+        [[ -n "$candidate" ]] && candidates+=("$candidate")
+    else
+        local setup_java_var="JAVA_HOME_${JAVA_VERSION}_X64"
+        [[ -n "${!setup_java_var:-}" ]] && candidates+=("${!setup_java_var}")
+        candidates+=(/usr/lib/jvm/temurin-"${JAVA_VERSION}"-jdk-* /usr/lib/jvm/java-"${JAVA_VERSION}"-openjdk-*)
+    fi
+    for candidate in "${candidates[@]}"; do
+        if [[ -x "$candidate/bin/java" && -x "$candidate/bin/javac" ]]; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 if [[ "$WITH_BARTMACHINE" == "1" ]]; then
     log "R engines: bartMachine (optional; needs a JDK, Java >= $JAVA_VERSION)"
+    if jdk="$(find_jdk)"; then
+        export JAVA_HOME="$jdk"
+        export PATH="$JAVA_HOME/bin:$PATH"
+        echo "$JAVA_HOME" > "$REFERENCE_DIR/java_home"
+        printf 'export JAVA_HOME=%q\nexport PATH="$JAVA_HOME/bin:$PATH"\n' "$JAVA_HOME" \
+            >> "$REFERENCE_DIR/activate.sh"
+        echo "JDK: $JAVA_HOME ($("$JAVA_HOME/bin/java" -version 2>&1 | head -n 1))"
+    else
+        rm -f "$REFERENCE_DIR/java_home"
+        echo "No JDK found (JAVA_HOME unset or without java; no openjdk@$JAVA_VERSION found)" >&2
+    fi
     # `R CMD javareconf -e <prog>` detects the JDK, exports the Java settings
     # and runs <prog>, without writing R's own configuration files (plain
     # javareconf would write into the R installation). It word-splits <prog>,
@@ -280,7 +322,31 @@ fi
 
 if [[ "$WITH_BARTBMA" == "1" ]]; then
     log "R engines: bartBMA (optional)"
-    install_r --group bartbma ${soft[@]+"${soft[@]}"}
+    # bartBMA links R's Fortran runtime (FLIBS). On macOS, R's Makeconf may
+    # name a gfortran version that is not the one installed (R 4.6 names
+    # 14.2.0, the CRAN gfortran installer for it may have left 12.2.0). Then,
+    # and only for this package, a copy of the project Makevars points FLIBS
+    # at the installed runtime; elsewhere nothing changes.
+    bartbma_makevars="$R_MAKEVARS_USER"
+    if [[ "$os_name" == "Darwin" ]]; then
+        flibs="$(R CMD config FLIBS 2> /dev/null || true)"
+        first_dir="$(sed -n 's/^ *-L\([^ ]*\).*/\1/p' <<< "$flibs")"
+        if [[ -n "$first_dir" && ! -d "$first_dir" ]]; then
+            found="$(find "$(dirname "$first_dir")" -maxdepth 2 -name libgfortran.dylib 2> /dev/null |
+                sort | tail -n 1)"
+            if [[ -n "$found" ]]; then
+                fdir="$(dirname "$found")"
+                flags="-L$fdir"
+                for lib in emutls_w heapt_w gfortran quadmath; do
+                    if ls "$fdir/lib$lib".* > /dev/null 2>&1; then flags+=" -l$lib"; fi
+                done
+                bartbma_makevars="$REFERENCE_DIR/Makevars-bartbma"
+                { cat "$R_MAKEVARS_USER"; echo "FLIBS = $flags"; } > "$bartbma_makevars"
+                echo "FLIBS for bartBMA: $flags (R's Makeconf names the missing $first_dir)"
+            fi
+        fi
+    fi
+    R_MAKEVARS_USER="$bartbma_makevars" install_r --group bartbma ${soft[@]+"${soft[@]}"}
 fi
 
 if [[ "$WITH_XBART_R" == "1" ]]; then
