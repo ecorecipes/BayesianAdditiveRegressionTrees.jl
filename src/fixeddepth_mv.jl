@@ -1337,8 +1337,9 @@ julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
 ((40, 2), (10, 1, 40, 2))
 ```
 """
-function predict(fit::MultivariateFixedDepthFit{T}, Xnew; draws::Bool = false,
-    scale::Symbol = :response) where {T}
+function predict(fit::MultivariateFixedDepthFit, Xnew; draws::Bool = false,
+    scale::Symbol = :response)
+    T = eltype(fit.leaf)
     Xnew isa AbstractMatrix || throw(ArgumentError(
         "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
         "$(typeof(Xnew))"))

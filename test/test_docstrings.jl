@@ -62,6 +62,9 @@
         :BARTClassifier,
         # M9: the fixed-depth model.
         :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart,
+        # M9: multivariate and mixed outcomes on the fixed-depth model.
+        :MultivariateFixedDepthSampler, :MultivariateFixedDepthFit, :fixed_depth_mvbart,
+        :error_covariance, :leaf_covariance,
         # M9: soft trees.
         :SoftBARTFit, :soft_bart,
         # M9: categorical subset rules and varying coefficients (src/flex/).

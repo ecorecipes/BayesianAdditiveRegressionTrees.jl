@@ -75,6 +75,10 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_oracles.jl"))
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
 push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
+# M9: multivariate and mixed outcomes against bartz 0.14.0, P0 kernels and the
+# short plan of test/reference/bartz-multivariate-manifest.json (same
+# environment).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartz_multivariate_oracles.jl"))
 # M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
 # one-tree posterior (test/reference/m9-softbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
