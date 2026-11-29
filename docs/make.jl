@@ -59,6 +59,7 @@ makedocs(;
         "Leaf Regression on a Basis" => "leaf_regression.md",
         "Random Effects" => "random_effects.md",
         "Heteroskedastic Regression" => "heteroskedastic.md",
+        "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
     ],
 )
 

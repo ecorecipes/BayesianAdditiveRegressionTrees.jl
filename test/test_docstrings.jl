@@ -57,7 +57,9 @@
         :RandomEffectsFit, :bart_random_effects, :random_effects,
         :HeteroskedasticFit, :bart_heteroskedastic, :conditional_variance,
         # M8 follow-up.
-        :BARTClassifier])
+        :BARTClassifier,
+        # M9: the fixed-depth model.
+        :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

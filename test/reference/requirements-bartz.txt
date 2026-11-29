@@ -1,0 +1,16 @@
+# Dependency versions of the bartz 0.14.0 virtual environment built by
+# test/reference/setup_bartz.sh (M9 fixed-depth comparisons). Resolved by
+# uv 0.13.10 for CPython 3.13.18 on macOS arm64 on 2026-11-28. bartz itself
+# is installed from its PyPI sdist, whose SHA-256 is BARTZ_SDIST_SHA256 in
+# pins.env.
+equinox==0.13.8
+jax==0.12.1
+jaxlib==0.12.1
+jaxtyping==0.3.11
+ml-dtypes==0.7.0
+numpy==2.5.5
+opt-einsum==3.4.0
+scipy==1.18.1
+tqdm==4.70.1
+typing-extensions==4.16.0
+wadler-lindig==0.1.8
