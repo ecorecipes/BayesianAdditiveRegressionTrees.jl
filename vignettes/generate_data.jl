@@ -630,3 +630,65 @@ for (generator, directory) in ((gen_multivariate, "22_multivariate"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
+
+# ── 05_sparse_prior: data.csv, data_test.csv ────────────────────────────────
+#   x1, ..., x100 ~ U(0, 1) independently; only x1, ..., x5 enter the mean,
+#   through Friedman's function: f(x) = 10 sin(pi x1 x2) + 20 (x3 - 0.5)^2
+#   + 10 x4 + 5 x5; y = f(x) + e, e ~ N(0, 1). 500 training rows (predictors,
+#   y and the true f) and 500 test rows (predictors and the true f).
+#   Predictors are rounded to four decimals (before f is computed) to keep
+#   the files small.
+function gen_sparse()
+    rng = Xoshiro(20261501)
+    n, ntest, p = 500, 500, 100
+    X = round.(rand(rng, n, p); digits = 4)
+    Xtest = round.(rand(rng, ntest, p); digits = 4)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    ftest = friedman.(Xtest[:, 1], Xtest[:, 2], Xtest[:, 3], Xtest[:, 4], Xtest[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "05_sparse_prior", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+    write_csv(joinpath(VIGNETTES, "05_sparse_prior", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
+end
+
+# ── 15_gpu_sampling: data.csv ───────────────────────────────────────────────
+#   Friedman's function on ten U(0, 1) predictors (the first five matter) with
+#   N(0, 1) noise; 10,000 rows (predictors, y and the true f). Predictors are
+#   rounded to four decimals before f is computed, and y and f are written
+#   rounded to four decimals, to keep the file small. The vignette builds its
+#   larger timing problems by repeating these rows.
+function gen_gpu()
+    rng = Xoshiro(20261502)
+    n, p = 10_000, 10
+    X = round.(rand(rng, n, p); digits = 4)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "15_gpu_sampling", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]))
+end
+
+# ── 16_performance_and_memory: data.csv ─────────────────────────────────────
+#   Friedman's function on ten U(0, 1) predictors (the first five matter) with
+#   N(0, 1) noise; 2,000 rows (predictors, y and the true f), rounded as for
+#   15_gpu_sampling.
+function gen_performance()
+    rng = Xoshiro(20261601)
+    n, p = 2_000, 10
+    X = round.(rand(rng, n, p); digits = 4)
+    noise = randn(rng, n)
+    f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "16_performance_and_memory", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]))
+end
+
+for (generator, directory) in ((gen_sparse, "05_sparse_prior"), (gen_gpu, "15_gpu_sampling"),
+    (gen_performance, "16_performance_and_memory"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end

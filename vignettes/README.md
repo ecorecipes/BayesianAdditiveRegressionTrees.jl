@@ -15,6 +15,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 02 | [Priors and calibration](02_priors_and_calibration/02_priors_and_calibration.md) | [BART](02_priors_and_calibration/R/02_priors_and_calibration.md) |
 | 03 | [Convergence and diagnostics](03_convergence_and_diagnostics/03_convergence_and_diagnostics.md) | [BART, coda](03_convergence_and_diagnostics/R/03_convergence_and_diagnostics.md) |
 | 04 | [Classification: probit, logit and several classes](04_classification/04_classification.md) | [BART](04_classification/R/04_classification.md) |
+| 05 | [Variable selection with the sparse prior](05_sparse_prior/05_sparse_prior.md) | [BART](05_sparse_prior/R/05_sparse_prior.md) |
 | 06 | [Categorical predictors and missing data](06_categorical_and_missing/06_categorical_and_missing.md) | [dbarts](06_categorical_and_missing/R/06_categorical_and_missing.md) |
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 | 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
@@ -24,6 +25,8 @@ package. HTML and PDF renders are local-only build artifacts.
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 13 | [Soft BART: smooth trees with learned bandwidths](13_soft_trees/13_soft_trees.md) | [SoftBart](13_soft_trees/R/13_soft_trees.md) |
 | 14 | [BART inside a Turing model](14_bart_in_turing/14_bart_in_turing.md) | [PyMC-BART (Python)](14_bart_in_turing/python/14_bart_in_turing.md) |
+| 15 | [GPU sampling with the fixed-depth model](15_gpu_sampling/15_gpu_sampling.md) | [bartz](15_gpu_sampling/python/15_gpu_sampling.md) (Python) |
+| 16 | [Performance and memory](16_performance_and_memory/16_performance_and_memory.md) | none |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 | 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
 | 19 | [Categorical subsets, networks and varying coefficients](19_categorical_subsets/19_categorical_subsets.md) | [flexBART](19_categorical_subsets/R/19_categorical_subsets.md) |
@@ -112,6 +115,28 @@ A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV
 files; the fix then is to re-render the affected vignette, not to edit its
 prose by hand.
+
+Vignette 05 reads `05_sparse_prior/data.csv` and `data_test.csv`, vignette 15
+reads `15_gpu_sampling/data.csv`, and vignette 16 reads
+`16_performance_and_memory/data.csv`, from the same script (predictors
+written rounded to four decimals). Vignettes 05, 15 and 16 and the companions
+of 05 (BART 2.9.10) and 15 (bartz 0.14.0 with jax 0.12.1 on the CPU, from the
+pinned sdist and `test/reference/requirements-bartz.txt`, plus Jupyter) were
+rendered on 2026-11-29 on an Apple M3 Pro shared with other work; their
+timings are single measurements and print the load average.
+
+Vignette 15 has its own Julia environment, `15_gpu_sampling/Project.toml`
+(Metal.jl and KernelAbstractions.jl), because Metal.jl cannot be resolved
+together with the shared environment's packages. Instantiate and warm it
+separately; its front matter starts Julia with `--project=.`:
+
+```bash
+julia +1.13 --project=15_gpu_sampling -e 'using Pkg; Pkg.instantiate(); using BayesianAdditiveRegressionTrees, CSV, DataFrames, KernelAbstractions, Metal, Plots'
+quarto render 15_gpu_sampling/15_gpu_sampling.qmd --to gfm
+```
+
+Without a working Metal device (any machine but an Apple-silicon Mac) its GPU
+cells print that they were skipped. Vignette 16 has no companion.
 
 Vignette 14's companion is in Python (`python/`): it needs a Python with
 PyMC-BART at the versions of `test/reference/requirements-pymc-bart.txt` and
