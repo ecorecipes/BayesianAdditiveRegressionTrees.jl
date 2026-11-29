@@ -63,10 +63,19 @@ function _friedman_data(seed)
     n, p = 200, 10
     X = rand(rng, n, p)
     raw = [friedman(view(X, i, :)) + randn(rng) for i in 1:n]
-    # Standardized here, so that both sides see the same numbers.
-    m = sum(raw) / n
-    s = sqrt(sum(abs2, raw .- m) / (n - 1))
-    y = (raw .- m) ./ s
+    # Standardized here, so that both sides see the same numbers. `sum` is
+    # SIMD-blocked, so its last bits depend on the vector width of the machine;
+    # the standardized response declared in the manifest (computed on the
+    # development Mac, arm64) is therefore stored in test/reference/data/ and
+    # read from there when present. The digest check below still covers it.
+    stored = joinpath(@__DIR__, "data", "m9-softbart-friedman-$(seed).txt")
+    y = if isfile(stored)
+        [reinterpret(Float64, parse(UInt64, line; base = 16)) for line in eachline(stored)]
+    else
+        m = sum(raw) / n
+        s = sqrt(sum(abs2, raw .- m) / (n - 1))
+        (raw .- m) ./ s
+    end
     probes = fill(0.5, 5, p)
     probes[2, 1:2] .= (0.2, 0.8)
     probes[3, 3] = 0.9

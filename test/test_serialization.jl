@@ -210,18 +210,21 @@
     @testset "a record written before M10 (format version 1)" begin
         # test/fixtures/fit-format-v1/small.bart was written by the package at
         # commit fb4b14e (before the `ngfr` field) with
-        # bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128) on the
-        # data below. It loads as a run without warm-start sweeps, keeps its
-        # fingerprints, and equals the same fit made now (no draw moved).
+        # bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128,
+        # sigest = 0.5) on the data below. It loads as a run without warm-start
+        # sweeps, keeps its fingerprints, and equals the same fit made now (no
+        # draw moved). `sigest` is supplied because the least-squares default
+        # goes through LAPACK, whose last bits differ between platforms.
         X = reshape(collect(0.0:0.05:1.95), 40, 1)
         y = sin.(3 .* vec(X))
         old = load_fit(joinpath(_TESTDIR, "fixtures", "fit-format-v1", "small.bart"))
         @test old.transition.ngfr == 0
         @test old.transition_fingerprint ==
-              "c9985b8f0c6ee6210be3b5fc72bed0f6cb632f3bf8d2acc254021b4999a886ba"
+              "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a"
         @test old.model_fingerprint ==
-              "872c95f81b3399fa85a0ab8e4d9a49c35943d06ba5127d2400bc54e4577ca613"
-        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128)
-        @test predict(old, [0.5;;]) == [0.938406267589089]
+              "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
+        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128,
+                         sigest = 0.5)
+        @test predict(old, [0.5;;]) == [0.9374356494726812]
     end
 end
