@@ -436,6 +436,10 @@ function gen_cloglog()
 end
 
 for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 13_soft_trees: data.csv, data_test.csv ──────────────────────────────────
 #   x1, ..., x10 ~ U(0, 1) independently; only x1, x2, x3 enter the mean:
 #   f(x) = sin(2 pi x1) + 2 x2^2 + x3,  y = f(x) + 0.3 e,  e ~ N(0, 1)
@@ -457,6 +461,10 @@ function gen_soft_trees()
 end
 
 for (generator, directory) in ((gen_soft_trees, "13_soft_trees"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 19_categorical_subsets: data.csv, network.csv ───────────────────────────
 #   data.csv: g has levels g1, ..., g8, each row missing with probability
 #   0.1 (an empty field); z ~ N(0, 1);
