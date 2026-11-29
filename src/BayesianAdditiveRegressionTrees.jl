@@ -143,6 +143,8 @@ export AFTFit, bart_aft, hotdeck_impute
 export BARTClassifier
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
 export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
+# M9: soft trees with learned bandwidths (src/softbart.jl).
+export SoftBARTFit, soft_bart
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -185,6 +187,8 @@ include("cloglog.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
 include("fixeddepth.jl")
+# M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).
+include("softbart.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

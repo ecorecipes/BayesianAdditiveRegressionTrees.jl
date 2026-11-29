@@ -1,0 +1,1018 @@
+# Soft decision-tree ensembles with learned bandwidths (milestone M9, the
+# SoftBart strand): the native model.
+#
+# Written for this package (clean room, implementer role) from Linero and
+# Yang (2018), "Bayesian regression tree ensembles that adapt to smoothness
+# and sparsity", JRSS-B 80(5), sections 2.1 to 2.5 and supplement S.1,
+# Linero (2022), "SoftBart: Soft Bayesian Additive Regression Trees", arXiv
+# 2210.16375, and the maintainer-approved functional specification
+# lab/wiki/specs/softbart.md. No engine source was read. The provenance
+# record is lab/wiki/provenance/native-softbart.md.
+#
+# Model, on the normalised scale. A soft tree routes x left at branch b with
+# probability psi_b(x) = logistic((c_b - x_{j_b}) / tau), tau the tree's
+# bandwidth, and leaf l receives the product of the branch probabilities on
+# its path; the tree's value is sum_l mu_l phi_l(x) and the ensemble the sum
+# of its trees. y_i ~ N(f(x_i), sigma^2) (or a probit latent with sigma = 1).
+# Priors: depth-d node a branch with probability alpha (1 + d)^-beta; split
+# group from the split proportions s, column uniform within it; cutpoint
+# uniform on the cell range of the variable; mu_l ~ N(0, sigma_mu^2);
+# tau ~ Exponential(rate); s ~ Dirichlet(a/G, ..., a/G); a/(a + A) ~
+# Beta(a1, a2); sigma ~ Cauchy+(0, sigma_hat); sigma_mu ~ Cauchy+(0,
+# sigma_mu_0).
+#
+# The transition is built so that every step leaves the stated posterior
+# invariant; where the specification records that SoftBart 1.0.3's step does
+# not (its omitted move-type factor, its change interval away from the root,
+# its bandwidth reset on a prior redraw, its grid for the concentration),
+# this file uses the exact step instead and says so at the step.
+
+# ─── Trees ──────────────────────────────────────────────────────────────────
+
+# A soft tree. Node 1 is the root; `var[i] == 0` marks a leaf. Nodes are
+# stored in preorder (`_soft_compact!` restores it after a death).
+mutable struct _SoftTree
+    var::Vector{Int}
+    cut::Vector{Float64}
+    left::Vector{Int}
+    right::Vector{Int}
+    parent::Vector{Int}
+    depth::Vector{Int}
+    mu::Vector{Float64}
+    tau::Float64
+end
+
+_soft_stump(tau::Float64) = _SoftTree([0], [0.0], [0], [0], [0], [0], [0.0], tau)
+
+Base.copy(t::_SoftTree) = _SoftTree(copy(t.var), copy(t.cut), copy(t.left), copy(t.right),
+    copy(t.parent), copy(t.depth), copy(t.mu), t.tau)
+
+_soft_isleaf(t::_SoftTree, i::Int) = t.var[i] == 0
+
+# Preorder node list (root, left subtree, right subtree).
+function _soft_preorder(t::_SoftTree)
+    order = Int[]
+    stack = [1]
+    while !isempty(stack)
+        i = pop!(stack)
+        push!(order, i)
+        if !_soft_isleaf(t, i)
+            push!(stack, t.right[i])
+            push!(stack, t.left[i])
+        end
+    end
+    return order
+end
+
+_soft_leaves(t::_SoftTree) = filter(i -> _soft_isleaf(t, i), _soft_preorder(t))
+_soft_branches(t::_SoftTree) = filter(i -> !_soft_isleaf(t, i), _soft_preorder(t))
+_soft_nleaves(t::_SoftTree) = count(iszero, t.var[_soft_preorder(t)])
+
+# Branches whose two children are leaves.
+_soft_nogs(t::_SoftTree) = filter(i -> !_soft_isleaf(t, i) && _soft_isleaf(t, t.left[i]) &&
+                                       _soft_isleaf(t, t.right[i]), _soft_preorder(t))
+
+# Split leaf `i` on column `j` at `c`; the children are leaves with value 0.
+function _soft_split!(t::_SoftTree, i::Int, j::Int, c::Float64)
+    _soft_isleaf(t, i) || throw(ArgumentError("node $i is not a leaf"))
+    for _ in 1:2
+        push!(t.var, 0)
+        push!(t.cut, 0.0)
+        push!(t.left, 0)
+        push!(t.right, 0)
+        push!(t.parent, i)
+        push!(t.depth, t.depth[i] + 1)
+        push!(t.mu, 0.0)
+    end
+    k = length(t.var)
+    t.var[i] = j
+    t.cut[i] = c
+    t.left[i] = k - 1
+    t.right[i] = k
+    t.mu[i] = 0.0
+    return t
+end
+
+# Renumber the nodes reachable from the root in preorder, dropping the rest.
+function _soft_compact!(t::_SoftTree)
+    order = _soft_preorder(t)
+    index = zeros(Int, length(t.var))
+    for (k, i) in enumerate(order)
+        index[i] = k
+    end
+    remap(i) = i == 0 ? 0 : index[i]
+    t.var, t.cut, t.mu = t.var[order], t.cut[order], t.mu[order]
+    t.depth = t.depth[order]
+    t.left = [remap(t.left[i]) for i in order]
+    t.right = [remap(t.right[i]) for i in order]
+    t.parent = [remap(t.parent[i]) for i in order]
+    return t
+end
+
+# Collapse branch `i` (both children leaves) into a leaf.
+function _soft_collapse!(t::_SoftTree, i::Int)
+    t.var[i] = 0
+    t.cut[i] = 0.0
+    t.left[i] = 0
+    t.right[i] = 0
+    t.mu[i] = 0.0
+    return _soft_compact!(t)
+end
+
+# The cell range [lo, hi] of column `j` at node `i`: starting from [0, 1],
+# every ancestor on `j` whose left subtree holds `i` caps hi at its cutpoint,
+# every one whose right subtree holds it raises lo. In a tree whose cutpoints
+# lie in their own ranges the nearest such ancestor gives the bound.
+function _soft_range(t::_SoftTree, i::Int, j::Int)
+    lo, hi = 0.0, 1.0
+    child = i
+    a = t.parent[i]
+    while a != 0
+        if t.var[a] == j
+            if t.left[a] == child
+                hi = min(hi, t.cut[a])
+            else
+                lo = max(lo, t.cut[a])
+            end
+        end
+        child = a
+        a = t.parent[a]
+    end
+    return lo, hi
+end
+
+# Whether node `d` lies in the subtree rooted at `b` (excluding b itself).
+function _soft_below(t::_SoftTree, d::Int, b::Int)
+    a = t.parent[d]
+    while a != 0
+        a == b && return true
+        a = t.parent[a]
+    end
+    return false
+end
+
+@inline _soft_logistic(z::Float64) = z >= 0 ? 1 / (1 + exp(-z)) : (e = exp(z); e / (1 + e))
+
+# The leaf weights phi of tree `t` at the rows of `X` (n x P), one column per
+# leaf in preorder. `W` is n x nnodes scratch.
+function _soft_phi(t::_SoftTree, X::AbstractMatrix{Float64})
+    n = size(X, 1)
+    order = _soft_preorder(t)
+    W = Matrix{Float64}(undef, n, length(t.var))
+    fill!(view(W, :, 1), 1.0)
+    leafcols = Int[]
+    for i in order
+        if _soft_isleaf(t, i)
+            push!(leafcols, i)
+            continue
+        end
+        j, c, tau = t.var[i], t.cut[i], t.tau
+        l, r = t.left[i], t.right[i]
+        @inbounds for row in 1:n
+            z = (c - X[row, j]) / tau
+            w = W[row, i]
+            W[row, l] = w * _soft_logistic(z)
+            W[row, r] = w * _soft_logistic(-z)
+        end
+    end
+    return W[:, leafcols]
+end
+
+# g_t(x) at the rows of X.
+_soft_tree_values(t::_SoftTree, X::AbstractMatrix{Float64}) =
+    _soft_phi(t, X) * t.mu[_soft_leaves(t)]
+
+# ─── The integrated likelihood of one tree ─────────────────────────────────
+
+# In-place lower Cholesky factor of a small symmetric positive-definite matrix.
+function _soft_cholesky!(A::Matrix{Float64})
+    L = size(A, 1)
+    for j in 1:L
+        s = A[j, j]
+        for k in 1:j-1
+            s -= A[j, k]^2
+        end
+        s > 0 || throw(NumericalStateError(
+            "the leaf precision matrix of a soft tree is not positive definite"))
+        d = sqrt(s)
+        A[j, j] = d
+        for i in j+1:L
+            v = A[i, j]
+            for k in 1:j-1
+                v -= A[i, k] * A[j, k]
+            end
+            A[i, j] = v / d
+        end
+        for i in 1:j-1
+            A[i, j] = 0.0
+        end
+    end
+    return A
+end
+
+# The integrated likelihood of tree weights `Phi` for residuals `r`, noise sd
+# `sigma` and leaf sd `sigma_mu` (leaf values integrated out), with the
+# Cholesky factor `C` of the leaf precision Q and the whitened vector `v`
+# (C v = Phi' r / sigma^2), from which the conditional mean is C' \ v.
+function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
+    sigma_mu::Float64)
+    n, L = size(Phi)
+    s2 = sigma^2
+    Q = (Phi' * Phi) ./ s2
+    for l in 1:L
+        Q[l, l] += 1 / sigma_mu^2
+    end
+    C = _soft_cholesky!(Q)
+    b = (Phi' * r) ./ s2
+    v = similar(b)
+    for i in 1:L                       # forward substitution C v = b
+        x = b[i]
+        for k in 1:i-1
+            x -= C[i, k] * v[k]
+        end
+        v[i] = x / C[i, i]
+    end
+    rr = sum(abs2, r)
+    logdet = 0.0
+    for l in 1:L
+        logdet += 2 * log(C[l, l])
+    end
+    logm = -n / 2 * log(2pi * s2) - L / 2 * log(2pi * sigma_mu^2) -
+           (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
+    return (logm = logm, C = C, v = v)
+end
+
+# A draw of the leaf values from N(Q^-1 b, Q^-1): mu = C' \ (v + z).
+function _soft_draw_leaves(rng::AbstractRNG, C::Matrix{Float64}, v::Vector{Float64})
+    L = length(v)
+    w = v .+ randn(rng, L)
+    mu = similar(w)
+    for i in L:-1:1                    # back substitution C' mu = w
+        x = w[i]
+        for k in i+1:L
+            x -= C[k, i] * mu[k]
+        end
+        mu[i] = x / C[i, i]
+    end
+    return mu
+end
+
+# ─── Sampler ────────────────────────────────────────────────────────────────
+
+struct _SoftSettings
+    ntrees::Int
+    alpha::Float64          # tree-shape base
+    beta::Float64           # tree-shape power
+    redraw_probability::Float64
+    birth_death_probability::Float64
+    bandwidth_step::Float64 # half-width of the log-scale bandwidth step
+    width::Float64          # initial bandwidth
+    bandwidth_rate::Float64
+    update_bandwidth::Bool
+    update_sigma::Bool
+    update_sigma_mu::Bool
+    sparse::Bool
+    sparse_start::Int       # first iteration at which s and the concentration move
+    concentration_scale::Float64
+    concentration_shape::NTuple{2,Float64}
+    sigma_hat::Float64
+    sigma_mu_0::Float64
+end
+
+mutable struct _SoftSampler
+    const X::Matrix{Float64}
+    const y::Vector{Float64}             # response (Gaussian) or latent minus offset
+    const labels::Union{Nothing,Vector{Bool}}
+    const offset::Float64
+    const groups::Vector{Int}
+    const members::Vector{Vector{Int}}
+    const settings::_SoftSettings
+    const rng::Xoshiro
+    const trees::Vector{_SoftTree}
+    const fits::Matrix{Float64}           # n x T, g_t at the training rows
+    const total::Vector{Float64}
+    const residual::Vector{Float64}
+    logs::Vector{Float64}                 # log split proportions over groups
+    concentration::Float64
+    sigma::Float64
+    sigma_mu::Float64
+    iteration::Int
+    const accepted::Dict{Symbol,Int}
+    const proposed::Dict{Symbol,Int}
+end
+
+function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration = 1.0)
+    n = size(X, 1)
+    T = settings.ntrees
+    G = maximum(groups)
+    members = [findall(==(g), groups) for g in 1:G]
+    moves = (:redraw, :birth, :death, :change, :bandwidth, :sigma, :sigma_mu)
+    return _SoftSampler(X, y, labels, offset, groups, members, settings, rng,
+        [_soft_stump(settings.width) for _ in 1:T], zeros(n, T), zeros(n), zeros(n),
+        fill(-log(G), G), Float64(concentration), settings.sigma_hat, settings.sigma_mu_0, 0,
+        Dict(m => 0 for m in moves), Dict(m => 0 for m in moves))
+end
+
+_soft_q(st::_SoftSettings, d::Int) = st.alpha * (1 + d)^(-st.beta)
+
+# A column from the split prior: a group with probability s_g, then a column
+# uniformly within it.
+function _soft_draw_variable(s::_SoftSampler)
+    u = rand(s.rng)
+    acc = 0.0
+    G = length(s.logs)
+    g = G
+    for k in 1:G
+        acc += exp(s.logs[k])
+        if u < acc
+            g = k
+            break
+        end
+    end
+    m = s.members[g]
+    return m[rand(s.rng, 1:length(m))]
+end
+
+# A tree drawn from the tree prior at the current split proportions.
+function _soft_draw_tree(s::_SoftSampler, tau::Float64)
+    t = _soft_stump(tau)
+    queue = [1]
+    while !isempty(queue)
+        i = popfirst!(queue)
+        if rand(s.rng) < _soft_q(s.settings, t.depth[i])
+            j = _soft_draw_variable(s)
+            lo, hi = _soft_range(t, i, j)
+            _soft_split!(t, i, j, lo + (hi - lo) * rand(s.rng))
+            push!(queue, t.left[i], t.right[i])
+        end
+    end
+    return _soft_compact!(t)
+end
+
+_soft_move_probabilities(st::_SoftSettings, nleaves::Int) = nleaves == 1 ? (1.0, 0.0, 0.0) :
+    (st.birth_death_probability / 2, st.birth_death_probability / 2,
+    1 - st.birth_death_probability)
+
+# Metropolis-Hastings steps for tree t's structure, given its residuals. Each
+# returns the (possibly new) tree, its weights and its integrated likelihood.
+
+function _soft_birth(s::_SoftSampler, t::_SoftTree, current, r)
+    st = s.settings
+    leaves = _soft_leaves(t)
+    L = length(leaves)
+    pb = _soft_move_probabilities(st, L)[1]
+    i = leaves[rand(s.rng, 1:L)]
+    j = _soft_draw_variable(s)
+    lo, hi = _soft_range(t, i, j)
+    proposal = copy(t)
+    _soft_split!(proposal, i, j, lo + (hi - lo) * rand(s.rng))
+    _soft_compact!(proposal)
+    d = t.depth[i]
+    pd = _soft_move_probabilities(st, L + 1)[2]
+    Phi = _soft_phi(proposal, s.X)
+    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
+    log_ratio = m.logm - current.m.logm + log(_soft_q(st, d)) +
+                2 * log1p(-_soft_q(st, d + 1)) - log1p(-_soft_q(st, d)) +
+                log(pd / length(_soft_nogs(proposal))) - log(pb / L)
+    return log_ratio, (tree = proposal, Phi = Phi, m = m)
+end
+
+function _soft_death(s::_SoftSampler, t::_SoftTree, current, r)
+    st = s.settings
+    nogs = _soft_nogs(t)
+    L = _soft_nleaves(t)
+    pd = _soft_move_probabilities(st, L)[2]
+    i = nogs[rand(s.rng, 1:length(nogs))]
+    d = t.depth[i]
+    proposal = _soft_collapse!(copy(t), i)
+    pb = _soft_move_probabilities(st, L - 1)[1]
+    Phi = _soft_phi(proposal, s.X)
+    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
+    log_ratio = m.logm - current.m.logm - (log(_soft_q(st, d)) +
+                 2 * log1p(-_soft_q(st, d + 1)) - log1p(-_soft_q(st, d))) +
+                log(pb / (L - 1)) - log(pd / length(nogs))
+    return log_ratio, (tree = proposal, Phi = Phi, m = m)
+end
+
+# Change: a branch uniformly among all branches, a new column from the split
+# prior and a new cutpoint uniform on the branch's cell range for it (which
+# depends only on its ancestors). The variable and cutpoint terms of the
+# branch cancel with the proposal; what remains is the ratio of the cutpoint
+# prior densities of its descendants, whose ranges may change, and the prior
+# is zero when a descendant's cutpoint leaves its new range. This is the
+# exact step for the stated prior; SoftBart 1.0.3 draws the new cutpoint on a
+# different interval (specification, "Change").
+function _soft_change(s::_SoftSampler, t::_SoftTree, current, r)
+    branches = _soft_branches(t)
+    b = branches[rand(s.rng, 1:length(branches))]
+    j = _soft_draw_variable(s)
+    lo, hi = _soft_range(t, b, j)
+    proposal = copy(t)
+    proposal.var[b] = j
+    proposal.cut[b] = lo + (hi - lo) * rand(s.rng)
+    log_prior = 0.0
+    for d in branches
+        _soft_below(t, d, b) || continue
+        lo0, hi0 = _soft_range(t, d, t.var[d])
+        lo1, hi1 = _soft_range(proposal, d, t.var[d])
+        c = t.cut[d]
+        (lo1 <= c <= hi1) || return -Inf, nothing
+        log_prior += log(hi0 - lo0) - log(hi1 - lo1)
+    end
+    Phi = _soft_phi(proposal, s.X)
+    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
+    return m.logm - current.m.logm + log_prior, (tree = proposal, Phi = Phi, m = m)
+end
+
+function _soft_accept!(s::_SoftSampler, move::Symbol, log_ratio::Float64)
+    s.proposed[move] += 1
+    isnan(log_ratio) && throw(NumericalStateError(
+        "the log acceptance ratio of a soft-tree $(move) is NaN"))
+    ok = log(rand(s.rng)) < min(0.0, log_ratio)
+    ok && (s.accepted[move] += 1)
+    return ok
+end
+
+function _soft_update_tree!(s::_SoftSampler, k::Int)
+    st = s.settings
+    rng = s.rng
+    r = s.residual
+    @inbounds for i in eachindex(r)
+        r[i] = s.y[i] - s.total[i] + s.fits[i, k]
+    end
+    tree = s.trees[k]
+    Phi = _soft_phi(tree, s.X)
+    current = (tree = tree, Phi = Phi, m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu))
+    # 1. Prior redraw: an independence proposal from the prior (bandwidth
+    # included when it is learned), accepted on the likelihood ratio. Drawing
+    # the bandwidth from its prior, rather than resetting it to `width` as
+    # SoftBart 1.0.3 does, is what makes the step exact.
+    if rand(rng) < st.redraw_probability
+        tau = st.update_bandwidth ? randexp(rng) / st.bandwidth_rate : tree.tau
+        proposal = _soft_draw_tree(s, tau)
+        P = _soft_phi(proposal, s.X)
+        m = _soft_marginal(P, r, s.sigma, s.sigma_mu)
+        if _soft_accept!(s, :redraw, m.logm - current.m.logm)
+            current = (tree = proposal, Phi = P, m = m)
+        end
+    end
+    # 2. Birth, death or change, with the move-type probabilities in the ratio.
+    L = _soft_nleaves(current.tree)
+    pb, pd, _ = _soft_move_probabilities(st, L)
+    u = rand(rng)
+    move = u < pb ? :birth : u < pb + pd ? :death : :change
+    log_ratio, proposal = move === :birth ? _soft_birth(s, current.tree, current, r) :
+                          move === :death ? _soft_death(s, current.tree, current, r) :
+                          _soft_change(s, current.tree, current, r)
+    if _soft_accept!(s, move, log_ratio)
+        current = proposal
+    end
+    # 3. Bandwidth: a log-scale random walk with the Jacobian term.
+    if st.update_bandwidth
+        t0 = current.tree
+        tau1 = t0.tau * exp(st.bandwidth_step * (2 * rand(rng) - 1))
+        proposal = copy(t0)
+        proposal.tau = tau1
+        P = _soft_phi(proposal, s.X)
+        m = _soft_marginal(P, r, s.sigma, s.sigma_mu)
+        log_ratio = m.logm - current.m.logm - st.bandwidth_rate * (tau1 - t0.tau) +
+                    log(tau1) - log(t0.tau)
+        if _soft_accept!(s, :bandwidth, log_ratio)
+            current = (tree = proposal, Phi = P, m = m)
+        end
+    end
+    # 4. Leaves from their Gaussian full conditional.
+    tree = current.tree
+    mu = _soft_draw_leaves(rng, current.m.C, current.m.v)
+    tree.mu[_soft_leaves(tree)] = mu
+    values = current.Phi * mu
+    @inbounds for i in eachindex(values)
+        s.total[i] += values[i] - s.fits[i, k]
+        s.fits[i, k] = values[i]
+    end
+    s.trees[k] = tree
+    return nothing
+end
+
+# Independence Metropolis-Hastings for a scale with a half-Cauchy prior of
+# scale `A`, given `n` Gaussian terms with sum of squares `ss`: the precision
+# is proposed from Gamma(n/2 + 1, rate ss/2), proportional to the likelihood
+# in the precision, and accepted on the prior times the Jacobian sigma^3.
+function _soft_scale_step(rng::AbstractRNG, current::Float64, n::Int, ss::Float64, A::Float64)
+    precision = _rand_gamma(rng, n / 2 + 1.0) / (ss / 2)
+    proposal = 1 / sqrt(precision)
+    logpost(x) = -log1p((x / A)^2) + 3 * log(x)
+    accept = log(rand(rng)) < logpost(proposal) - logpost(current)
+    return accept ? proposal : current, accept
+end
+
+# log of a Gamma(shape) variate, accurate for small shapes.
+function _soft_log_gamma_draw(rng::AbstractRNG, shape::Float64)
+    shape >= 1 && return log(_rand_gamma(rng, shape))
+    return log(_rand_gamma(rng, shape + 1)) + log(rand(rng)) / shape
+end
+
+# log of the concentration's conditional in rho = a / (a + A), up to a
+# constant: the Dirichlet density of s times the Beta(a1, a2) prior on rho.
+function _soft_rho_logdensity(s::_SoftSampler, rho::Float64)
+    (0 < rho < 1) || return -Inf
+    st = s.settings
+    G = length(s.logs)
+    a = st.concentration_scale * rho / (1 - rho)
+    a1, a2 = st.concentration_shape
+    return loggamma(a) - G * loggamma(a / G) + (a / G) * sum(s.logs) +
+           (a1 - 1) * log(rho) + (a2 - 1) * log1p(-rho)
+end
+
+function _soft_global_update!(s::_SoftSampler)
+    st = s.settings
+    rng = s.rng
+    if st.update_sigma
+        ss = 0.0
+        for i in eachindex(s.y)
+            ss += (s.y[i] - s.total[i])^2
+        end
+        s.sigma, ok = _soft_scale_step(rng, s.sigma, length(s.y), ss, st.sigma_hat)
+        s.proposed[:sigma] += 1
+        ok && (s.accepted[:sigma] += 1)
+    end
+    if st.update_sigma_mu
+        ss = 0.0
+        count = 0
+        for t in s.trees, l in _soft_leaves(t)
+            ss += t.mu[l]^2
+            count += 1
+        end
+        s.sigma_mu, ok = _soft_scale_step(rng, s.sigma_mu, count, ss, st.sigma_mu_0)
+        s.proposed[:sigma_mu] += 1
+        ok && (s.accepted[:sigma_mu] += 1)
+    end
+    if st.sparse && s.iteration >= st.sparse_start
+        G = length(s.logs)
+        counts = zeros(Int, G)
+        for t in s.trees, b in _soft_branches(t)
+            counts[s.groups[t.var[b]]] += 1
+        end
+        # s ~ Dirichlet(a/G + n_g), on the log scale through gamma variates.
+        logg = [_soft_log_gamma_draw(rng, s.concentration / G + counts[g]) for g in 1:G]
+        top = maximum(logg)
+        lse = top + log(sum(exp(x - top) for x in logg))
+        s.logs = logg .- lse
+        # The concentration: a slice sampler with shrinkage on rho in (0, 1)
+        # (Neal 2003), exact for the continuous Beta prior. SoftBart 1.0.3
+        # draws rho from a 999-point grid instead (specification).
+        A = st.concentration_scale
+        rho = s.concentration / (s.concentration + A)
+        level = _soft_rho_logdensity(s, rho) - randexp(rng)
+        lo, hi = 0.0, 1.0
+        while true
+            candidate = lo + (hi - lo) * rand(rng)
+            if _soft_rho_logdensity(s, candidate) > level
+                rho = candidate
+                break
+            end
+            candidate < rho ? (lo = candidate) : (hi = candidate)
+        end
+        s.concentration = A * rho / (1 - rho)
+    end
+    return nothing
+end
+
+function _soft_iterate!(s::_SoftSampler)
+    s.iteration += 1
+    if s.labels !== nothing
+        for i in eachindex(s.y)
+            s.y[i] = _draw_probit_latent(s.rng, s.labels[i], s.offset + s.total[i]) - s.offset
+        end
+    end
+    for k in eachindex(s.trees)
+        _soft_update_tree!(s, k)
+    end
+    _soft_global_update!(s)
+    return nothing
+end
+
+# ─── Predictor and response normalisation ──────────────────────────────────
+
+# The map of one predictor column fitted on the training rows: the empirical
+# distribution function of the training values, except that a column with
+# two distinct values maps them linearly to 0 and 1 and a constant column is
+# left unchanged (the convention of SoftBart's formula interfaces,
+# specification "Normalisation").
+struct _SoftColumnMap
+    kind::Symbol            # :ecdf, :binary, :constant, :identity
+    sorted::Vector{Float64}
+end
+
+function _soft_column_map(x::AbstractVector{Float64}, mode::Symbol)
+    mode === :identity && return _SoftColumnMap(:identity, Float64[])
+    u = unique(sort(x))
+    length(u) == 1 && return _SoftColumnMap(:constant, u)
+    length(u) == 2 && return _SoftColumnMap(:binary, u)
+    return _SoftColumnMap(:ecdf, sort(x))
+end
+
+function _soft_apply(m::_SoftColumnMap, x::Float64)
+    m.kind === :identity && return x
+    m.kind === :constant && return x
+    m.kind === :binary && return (x - m.sorted[1]) / (m.sorted[2] - m.sorted[1])
+    return searchsortedlast(m.sorted, x) / length(m.sorted)
+end
+
+function _soft_matrix(name, X)
+    X isa AbstractMatrix || throw(ArgumentError(
+        "$name must be a matrix with one row per observation, got $(typeof(X))"))
+    A = Matrix{Float64}(undef, size(X))
+    for idx in eachindex(X)
+        v = X[idx]
+        v isa Real || throw(ArgumentError(
+            "$name must hold real numbers, got $(repr(v)) of type $(typeof(v))"))
+        x = Float64(v)
+        isfinite(x) || throw(ArgumentError("$name must be finite, got $x"))
+        A[idx] = x
+    end
+    return A
+end
+
+function _soft_transform(maps::Vector{_SoftColumnMap}, X::AbstractMatrix)
+    A = _soft_matrix("X", X)
+    size(A, 2) == length(maps) || throw(ArgumentError(
+        "X must have $(length(maps)) columns, as the training predictors, got $(size(A, 2))"))
+    for j in axes(A, 2), i in axes(A, 1)
+        A[i, j] = _soft_apply(maps[j], A[i, j])
+    end
+    return A
+end
+
+# ─── Fit ────────────────────────────────────────────────────────────────────
+
+"""
+    SoftBARTFit
+
+The result of [`soft_bart`](@ref): posterior draws of a soft-tree ensemble
+with learned bandwidths, of size `(nsave, nchains)` in every per-draw field.
+
+- `outcome`: `:gaussian` or `:probit`.
+- `forests`: one vector of soft trees per draw (internal representation).
+- `sigma`: the noise standard deviation in original units (`NaN` for probit).
+- `sigma_mu`: the leaf standard deviation on the normalised scale.
+- `bandwidths`: `(nsave, nchains, ntrees)` bandwidths `tau`.
+- `split_proportions`: `(nsave, nchains, ngroups)` split proportions `s`.
+- `concentration`: the Dirichlet concentration per draw.
+- `varcounts`: `(nsave, nchains, npredictors)` branch counts per column.
+- `nleaves`: total number of leaves of the ensemble per draw.
+- `groups`, `response_offset`, `response_scale`, `probit_offset`, `seed`,
+  `nburn`, `nsave`, `nthin`, `nchains`, and `acceptance` (proposals and
+  acceptances per move type, summed over chains).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = soft_bart(X, sin.(4 .* vec(X)); ntrees = 5, nburn = 20, nsave = 10, seed = 1);
+
+julia> fit isa SoftBARTFit, size(fit.sigma), size(fit.bandwidths)
+(true, (10, 1), (10, 1, 5))
+```
+"""
+struct SoftBARTFit
+    outcome::Symbol
+    maps::Vector{_SoftColumnMap}
+    forests::Matrix{Vector{_SoftTree}}
+    sigma::Matrix{Float64}
+    sigma_mu::Matrix{Float64}
+    bandwidths::Array{Float64,3}
+    split_proportions::Array{Float64,3}
+    concentration::Matrix{Float64}
+    varcounts::Array{Int,3}
+    nleaves::Matrix{Int}
+    groups::Vector{Int}
+    response_offset::Float64
+    response_scale::Float64
+    probit_offset::Float64
+    X::Matrix{Float64}
+    y::Vector{Float64}
+    seed::UInt64
+    nburn::Int
+    nsave::Int
+    nthin::Int
+    nchains::Int
+    acceptance::Dict{Symbol,NTuple{2,Int}}
+end
+
+function Base.show(io::IO, fit::SoftBARTFit)
+    print(io, "SoftBARTFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
+        " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees)")
+    return nothing
+end
+
+const _SOFT_PREDICTORS = (:ecdf, :identity)
+
+"""
+    soft_bart(X, y; outcome = :gaussian, ntrees = 20, k = nothing,
+              nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
+              alpha = 0.95, beta = 2.0, width = 0.1, bandwidth_rate = 10.0,
+              update_bandwidth = true, sparse = true, groups = nothing,
+              concentration = 1.0, concentration_scale = nothing,
+              concentration_shape = (0.5, 1.0), sigma_hat = nothing,
+              sigma_mu = nothing, update_sigma = nothing, update_sigma_mu = true,
+              predictors = :ecdf, standardize = true, seed = nothing,
+              rng = nothing) -> SoftBARTFit
+
+Fit a sum of soft decision trees with learned bandwidths (Linero and Yang
+2018), the model of SoftBart. A soft tree sends `x` left at a branch on
+column `j` with cutpoint `c` with probability `logistic((c - x_j) / tau)`,
+`tau` the tree's bandwidth, so every observation reaches every leaf with a
+weight, and the fitted function is smooth. The leaves have
+`mu ~ N(0, sigma_mu^2)`; each tree has `tau ~ Exponential(rate =
+bandwidth_rate)`; branches arise at depth `d` with probability
+`alpha (1 + d)^-beta`; cutpoints are continuous and uniform on the cell; the
+split proportions `s` over groups of columns have the sparse
+`Dirichlet(a/G, ..., a/G)` prior, with `a / (a + A) ~ Beta(concentration_shape)`
+and `A = concentration_scale` (by default the number of columns). `sigma` has
+a half-Cauchy prior of scale `sigma_hat` and `sigma_mu` one of scale its
+initial value.
+
+`outcome = :gaussian` standardizes `y` (unless `standardize = false`);
+`outcome = :probit` takes 0/1 labels and fits `P(y = 1) = Phi(a + f(x))`
+with `a` the normal quantile of the mean label and `sigma = 1`, by data
+augmentation. The leaf scale starts at `3 / (k sqrt(ntrees))`, with
+`k = 2` (Gaussian) or `1` (probit) by default. `sigma_hat` defaults to the
+package's [`noise_scale_estimate`](@ref) on the standardized response.
+
+Predictors are mapped to `[0, 1]` by maps fitted on the training rows
+(`predictors = :ecdf`: the empirical distribution function; a two-valued
+column linearly to `{0, 1}`; a constant column unchanged), or used as given
+(`:identity`).
+
+Every Metropolis-Hastings step of the transition is exact for the stated
+prior: a prior redraw of a whole tree (probability 0.4, bandwidth from its
+prior), birth, death or change of a branch with the move-type probabilities
+in the ratio, a log-scale random walk on the bandwidth, the leaves from their
+Gaussian conditional; then `sigma` and `sigma_mu` by independence steps, and
+(with `sparse`, from iteration `nburn ÷ 2 + 1`) `s` from its Dirichlet
+conditional and the concentration by slice sampling. Where SoftBart 1.0.3
+departs from these, the package does not copy it (see the manual page).
+
+Chains run on threads when there are several; `seed` alone determines them.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.005:0.01:0.995), 100, 1);
+
+julia> y = sin.(2pi .* vec(X)) .+ 0.1 .* cos.(37 .* (1:100));
+
+julia> fit = soft_bart(X, y; nburn = 200, nsave = 200, seed = 3)
+SoftBARTFit(gaussian, 200 draws x 1 chain, 20 soft trees)
+
+julia> maximum(abs, predict(fit, X) .- sin.(2pi .* vec(X))) < 0.2
+true
+```
+"""
+function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
+    nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, alpha::Real = 0.95,
+    beta::Real = 2.0, width::Real = 0.1, bandwidth_rate::Real = 10.0,
+    update_bandwidth::Bool = true, sparse::Bool = true, groups = nothing,
+    concentration::Real = 1.0, concentration_scale = nothing,
+    concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
+    update_sigma = nothing, update_sigma_mu::Bool = true, predictors::Symbol = :ecdf,
+    standardize::Bool = true, seed = nothing, rng = nothing)
+    _check_option("outcome", outcome, (:gaussian, :probit))
+    _check_option("predictors", predictors, _SOFT_PREDICTORS)
+    T = _check_integer("ntrees", ntrees; min = 1)
+    warmup = _check_integer("nburn", nburn; min = 0)
+    draws = _check_integer("nsave", nsave; min = 1)
+    step = _check_integer("nthin", nthin; min = 1)
+    C = _check_integer("nchains", nchains; min = 1)
+    (0 < alpha < 1) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
+    _check_nonnegative("beta", beta)
+    _check_positive("width", width)
+    _check_positive("bandwidth_rate", bandwidth_rate)
+    _check_positive("concentration", concentration)
+    (concentration_shape isa Tuple && length(concentration_shape) == 2) || throw(ArgumentError(
+        "concentration_shape must be a tuple of two positive numbers, got " *
+        repr(concentration_shape)))
+    a1 = _check_positive("concentration_shape[1]", concentration_shape[1])
+    a2 = _check_positive("concentration_shape[2]", concentration_shape[2])
+    Xraw = _soft_matrix("X", X)
+    n, P = size(Xraw)
+    n >= 2 || throw(ArgumentError("X must have at least two rows, got $n"))
+    P >= 1 || throw(ArgumentError("X must have at least one column"))
+    y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
+    length(y) == n || throw(ArgumentError(
+        "y must have one element per row of X ($n), got length $(length(y))"))
+    group = groups === nothing ? collect(1:P) : _check_groups(groups)
+    length(group) == P || throw(ArgumentError(
+        "groups must have one entry per column ($P), got $(length(group))"))
+    A = concentration_scale === nothing ? Float64(P) :
+        _check_positive("concentration_scale", concentration_scale)
+    maps = [_soft_column_map(view(Xraw, :, j), predictors) for j in 1:P]
+    Xs = _soft_transform(maps, Xraw)
+    labels = nothing
+    if outcome === :gaussian
+        yraw = Float64[]
+        for (i, v) in enumerate(y)
+            (v isa Real && !ismissing(v) && isfinite(v)) || throw(ArgumentError(
+                "y must hold finite real numbers, got $(repr(v)) at $i"))
+            push!(yraw, Float64(v))
+        end
+        center, scale = 0.0, 1.0
+        if standardize
+            center = sum(yraw) / n
+            scale = sqrt(sum(abs2, yraw .- center) / (n - 1))
+            scale > 0 || throw(ArgumentError(
+                "y is constant (every value equals $(yraw[1])); it cannot be standardized"))
+        end
+        ys = (yraw .- center) ./ scale
+        kk = k === nothing ? 2.0 : _check_positive("k", k)
+        sh = sigma_hat === nothing ? noise_scale_estimate(Xraw, ys).sigest :
+             _check_positive("sigma_hat", sigma_hat)
+        offset = 0.0
+        upd_sigma = update_sigma === nothing ? true : update_sigma::Bool
+    else
+        labels = _check_binary_labels(y)
+        nones = count(labels)
+        (0 < nones < n) || throw(ArgumentError(
+            "a probit outcome needs both labels; got $nones ones among $n"))
+        sigma_hat === nothing || throw(ArgumentError(
+            "sigma_hat is fixed at 1 for a probit outcome, got $(repr(sigma_hat))"))
+        update_sigma === true && throw(ArgumentError(
+            "update_sigma = true does not apply to a probit outcome (sigma is fixed at 1)"))
+        center, scale = 0.0, 1.0
+        offset = _normal_quantile(nones / n)
+        ys = zeros(n)
+        kk = k === nothing ? 1.0 : _check_positive("k", k)
+        sh = 1.0
+        upd_sigma = false
+    end
+    smu0 = sigma_mu === nothing ? 3 / (kk * sqrt(T)) : _check_positive("sigma_mu", sigma_mu)
+    settings = _SoftSettings(T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0),
+        Float64(width), Float64(bandwidth_rate), update_bandwidth, upd_sigma,
+        update_sigma_mu, sparse, warmup ÷ 2 + 1, A, (a1, a2), sh, smu0)
+    realized_seed = _resolve_seed(seed, rng)
+    G = maximum(group)
+    forests = Matrix{Vector{_SoftTree}}(undef, draws, C)
+    sig = Matrix{Float64}(undef, draws, C)
+    sigmu = Matrix{Float64}(undef, draws, C)
+    tau = Array{Float64,3}(undef, draws, C, T)
+    props = Array{Float64,3}(undef, draws, C, G)
+    conc = Matrix{Float64}(undef, draws, C)
+    counts = zeros(Int, draws, C, P)
+    nleaves = Matrix{Int}(undef, draws, C)
+    samplers = Vector{_SoftSampler}(undef, C)
+    function run_chain(c)
+        s = _SoftSampler(Xs, copy(ys), labels, offset, group, settings,
+            _chain_rng(realized_seed, c); concentration = concentration)
+        for _ in 1:warmup
+            _soft_iterate!(s)
+        end
+        for d in 1:draws
+            for _ in 1:step
+                _soft_iterate!(s)
+            end
+            forests[d, c] = [copy(t) for t in s.trees]
+            sig[d, c] = outcome === :gaussian ? s.sigma * scale : NaN
+            sigmu[d, c] = s.sigma_mu
+            props[d, c, :] = exp.(s.logs)
+            conc[d, c] = s.concentration
+            total = 0
+            for (t, tree) in enumerate(s.trees)
+                tau[d, c, t] = tree.tau
+                for b in _soft_branches(tree)
+                    counts[d, c, tree.var[b]] += 1
+                end
+                total += _soft_nleaves(tree)
+            end
+            nleaves[d, c] = total
+        end
+        samplers[c] = s
+        return nothing
+    end
+    if C == 1 || Threads.nthreads() == 1
+        foreach(run_chain, 1:C)
+    else
+        foreach(wait, [Threads.@spawn run_chain(c) for c in 1:C])
+    end
+    acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
+        sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
+    yout = outcome === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
+    return SoftBARTFit(outcome, maps, forests, sig, sigmu, tau, props, conc, counts, nleaves,
+        group, center, scale, offset, Xs, yout, realized_seed, warmup, draws, step, C,
+        acceptance)
+end
+
+# The draws of f (normalised scale) at the transformed rows Z: (nsave, nchains, nrows).
+function _soft_latent_draws(fit::SoftBARTFit, Z::Matrix{Float64})
+    out = zeros(fit.nsave, fit.nchains, size(Z, 1))
+    for c in 1:fit.nchains, d in 1:fit.nsave
+        acc = zeros(size(Z, 1))
+        for t in fit.forests[d, c]
+            acc .+= _soft_tree_values(t, Z)
+        end
+        out[d, c, :] = acc
+    end
+    return out
+end
+
+function _soft_output(fit::SoftBARTFit, latent::Array{Float64,3})
+    fit.outcome === :probit && return _normal_cdf.(latent .+ fit.probit_offset)
+    return latent .* fit.response_scale .+ fit.response_offset
+end
+
+"""
+    predict(fit::SoftBARTFit, X; draws = false)
+
+The posterior mean at the rows of `X` of the regression function in original
+units (Gaussian) or of the probability `P(y = 1)` (probit). With
+`draws = true`, the draws themselves, of size `(nsave, nchains, nrows)`.
+Predictors are mapped by the maps fitted on the training rows.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = soft_bart(X, Float64.(vec(X) .> 0.5); outcome = :probit, ntrees = 5,
+           nburn = 50, nsave = 20, seed = 2);
+
+julia> p = predict(fit, [0.1; 0.9;;]); p[1] < 0.5 < p[2]
+true
+
+julia> size(predict(fit, X; draws = true))
+(20, 1, 50)
+```
+"""
+function predict(fit::SoftBARTFit, X; draws::Bool = false)
+    out = _soft_output(fit, _soft_latent_draws(fit, _soft_transform(fit.maps, X)))
+    draws && return out
+    return vec(sum(out; dims = (1, 2))) ./ (fit.nsave * fit.nchains)
+end
+
+"""
+    fitted(fit::SoftBARTFit)
+
+The posterior mean of the regression function (Gaussian, original units) or
+of `P(y = 1)` (probit) at the training rows.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = soft_bart(X, vec(X); ntrees = 5, nburn = 20, nsave = 10, seed = 4);
+
+julia> length(fitted(fit))
+50
+```
+"""
+function fitted(fit::SoftBARTFit)
+    out = _soft_output(fit, _soft_latent_draws(fit, fit.X))
+    return vec(sum(out; dims = (1, 2))) ./ (fit.nsave * fit.nchains)
+end
+
+"""
+    posterior_inclusion_probabilities(fit::SoftBARTFit; groups = fit.groups)
+
+For each group of columns (by default the groups of the split prior), the
+fraction of draws, pooled over chains, in which some branch of the ensemble
+splits on a column of the group.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = hcat(collect(0.01:0.02:0.99), fill(0.5, 50));
+
+julia> fit = soft_bart(X, sin.(4 .* X[:, 1]); ntrees = 5, nburn = 20, nsave = 10, seed = 5);
+
+julia> length(posterior_inclusion_probabilities(fit))
+2
+```
+"""
+function posterior_inclusion_probabilities(fit::SoftBARTFit; groups = fit.groups)
+    group = _check_groups(groups)
+    nsave, nchains, p = size(fit.varcounts)
+    length(group) == p || throw(ArgumentError(
+        "groups must have one entry per column ($p), got $(length(group))"))
+    G = maximum(group)
+    included = zeros(G)
+    for c in 1:nchains, d in 1:nsave
+        used = falses(G)
+        for v in 1:p
+            fit.varcounts[d, c, v] > 0 && (used[group[v]] = true)
+        end
+        included .+= used
+    end
+    return included ./ (nsave * nchains)
+end

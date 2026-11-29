@@ -38,6 +38,9 @@ include("m8_binary_reference.jl")
 # M8 support: the exact posterior of a one-tree accelerated failure time model
 # with right censoring, by quadrature. Does not use the package.
 include("m8_aft_reference.jl")
+# M9 support: the soft-tree model and the exact posterior of a one-tree
+# problem by quadrature. Does not use the package.
+include("m9_softbart_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -65,6 +68,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
 push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
+# M9: SoftBart 1.0.3's soft-tree ensembles against the package and the exact
+# one-tree posterior (test/reference/m9-softbart-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -194,6 +200,8 @@ reference_transition(; kwargs...) =
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")
     _inc("test_fixed_depth_kernels.jl")
+    # M9: soft trees with learned bandwidths (SoftBart model).
+    _inc("test_softbart.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

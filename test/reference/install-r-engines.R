@@ -9,7 +9,7 @@
 # archive's DESCRIPTION file and never opens engine source.
 #
 # Usage:
-#   Rscript install-r-engines.R --group <core|bartmachine|bartbma|xbart>
+#   Rscript install-r-engines.R --group <core|softbart|bartmachine|bartbma|xbart>
 #                               [--soft] [--download-only]
 #
 #   --soft           record a failed engine in engines.d/ and exit 0, so an
@@ -49,7 +49,8 @@ engines <- list(
        sha256 = "b0edcbde48836547000d507c51dbcd595d217f1fe3844838b32f40f738865e34"),
   list(id = "bayestree", group = "core", package = "BayesTree", version = "0.3-1.5",
        sha256 = "1d635ae283ae4ae4a8767ed3fc96765e35543e7d5cf03aea40ecd8240f2a005b"),
-  list(id = "softbart", group = "core", package = "SoftBart", version = "1.0.3",
+  # M9: optional (WITH_SOFTBART in setup.sh); version and hash also in pins.env.
+  list(id = "softbart", group = "softbart", package = "SoftBart", version = "1.0.3",
        sha256 = "77e4b7a7bfce94e33104bfbf87854242698638615656096eaff0bfe42ac9c798"),
   list(id = "bcf", group = "core", package = "bcf", version = "2.0.2",
        sha256 = "44ba07cbb4a7216de3958c1736987b3160a113edea4efcd71f620f77603ae228"),

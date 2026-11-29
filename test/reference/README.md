@@ -145,7 +145,7 @@ CRAN moves a release there when a newer one is published.
 | BART (`bart-r`) | 2.9.10 | CRAN | core | on, strict |
 | dbarts | 0.9-34 | CRAN | core | on, strict |
 | BayesTree | 0.3-1.5 | CRAN | core | on, strict |
-| SoftBart | 1.0.3 | CRAN | core | on, strict |
+| SoftBart | 1.0.3 | CRAN | `WITH_SOFTBART` | on, soft |
 | bcf | 2.0.2 | CRAN | core | on, strict |
 | flexBART | 2.0.6 | CRAN | core | on, strict |
 | StochTree, R | 0.4.5 | CRAN | core | on, strict |

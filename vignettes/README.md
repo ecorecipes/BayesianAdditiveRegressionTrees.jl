@@ -22,6 +22,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 10 | [Causal inference with Bayesian causal forests](10_causal_forests/10_causal_forests.md) | [StochTree](10_causal_forests/R/10_causal_forests.md) |
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
+| 13 | [Soft BART: smooth trees with learned bandwidths](13_soft_trees/13_soft_trees.md) | [SoftBart](13_soft_trees/R/13_soft_trees.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 | 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
 
@@ -90,6 +91,8 @@ empty fields), and `07_migrating/data.csv`.
 Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
 `classes.csv` and `classes_test.csv`, and vignette 12 reads
 `12_survival/data.csv` and `crisk.csv`, from the same script.
+Vignette 13 reads `13_soft_trees/data.csv` and `data_test.csv` (rendered on
+2026-11-29 with SoftBart 1.0.3 from the project-local library).
 
 A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV

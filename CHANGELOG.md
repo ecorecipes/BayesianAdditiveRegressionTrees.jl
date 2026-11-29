@@ -19,6 +19,15 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `BART_SKIP_METAL`). The bartz reference suite needs
   `test/reference/setup_bartz.sh`. No existing draw, fingerprint or format
   changes; the pinned draws are unchanged.
+- **Soft trees with learned bandwidths (M9).** New exports `soft_bart` and
+  `SoftBARTFit`, with methods of `predict`, `fitted` and
+  `posterior_inclusion_probabilities`: sums of soft decision trees (Linero
+  and Yang 2018, the model of SoftBart) with a learned bandwidth per tree,
+  the sparse Dirichlet split prior and a probit outcome, by a transition
+  exact for the stated prior (where SoftBart 1.0.3's steps are not, the
+  package does not copy them). No existing draw, fingerprint or format
+  changes. The reference environment installs SoftBart 1.0.3 as an optional
+  engine (`WITH_SOFTBART`); a new reference suite screens the two.
 - **Grow-from-root warm start (M7).** New exported `grow_from_root!(sampler,
   nsweeps)`: grow-from-root (XBART) sweeps of a `BARTSampler` under the
   package's own tree prior, with histogram sufficient statistics, as an

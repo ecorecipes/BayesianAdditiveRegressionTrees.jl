@@ -436,6 +436,27 @@ function gen_cloglog()
 end
 
 for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
+# ── 13_soft_trees: data.csv, data_test.csv ──────────────────────────────────
+#   x1, ..., x10 ~ U(0, 1) independently; only x1, x2, x3 enter the mean:
+#   f(x) = sin(2 pi x1) + 2 x2^2 + x3,  y = f(x) + 0.3 e,  e ~ N(0, 1)
+# 300 training rows and 500 test rows (predictors, y and the true f).
+function gen_soft_trees()
+    rng = Xoshiro(20261301)
+    n, ntest, p = 300, 500, 10
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    e = randn(rng, n)
+    etest = randn(rng, ntest)
+    f(X) = [sin(2pi * X[i, 1]) + 2 * X[i, 2]^2 + X[i, 3] for i in axes(X, 1)]
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "13_soft_trees", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f(X) .+ 0.3 .* e, "f" => f(X)]))
+    write_csv(joinpath(VIGNETTES, "13_soft_trees", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["y" => f(Xtest) .+ 0.3 .* etest, "f" => f(Xtest)]))
+end
+
+for (generator, directory) in ((gen_soft_trees, "13_soft_trees"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end

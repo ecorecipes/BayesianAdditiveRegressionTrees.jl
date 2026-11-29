@@ -62,6 +62,7 @@ makedocs(;
         "Bayesian Causal Forests" => "causal_forests.md",
         "Complementary Log-Log Outcomes" => "cloglog.md",
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
+        "Soft Trees" => "softbart.md",
     ],
 )
 
