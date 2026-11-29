@@ -1,0 +1,73 @@
+{
+ "engine": "bartBMA 1.0",
+ "manifest": "test/reference/bartbma-comparison-manifest.json",
+ "results": [
+  {
+   "agreement": 0.3129074935081495,
+   "best_bic_engine": 260.3618769351907,
+   "best_bic_julia": 205.76314572116024,
+   "coverage_engine": 0.956,
+   "coverage_julia": 0.932,
+   "engine_seconds": 0.34598302841186523,
+   "engine_version": "1.0",
+   "julia_seconds": 1.9024159908294678,
+   "nmodels_engine": 1,
+   "nmodels_julia": 63,
+   "rmse_engine": 2.1020209649022052,
+   "rmse_julia": 2.2035320072592963,
+   "rmse_ratio": 1.0482921169921888,
+   "rounds_julia": 5,
+   "verdicts": {
+    "agreement": "fail",
+    "coverage": "pass",
+    "rmse_ratio": "pass"
+   },
+   "workload": "friedman_n200_p5"
+  },
+  {
+   "agreement": 0.02472481352473314,
+   "best_bic_engine": 155.39520966098226,
+   "best_bic_julia": 123.94360797008183,
+   "coverage_engine": 0.974,
+   "coverage_julia": 0.954,
+   "engine_seconds": 0.3213839530944824,
+   "engine_version": "1.0",
+   "julia_seconds": 0.0495150089263916,
+   "nmodels_engine": 3,
+   "nmodels_julia": 6,
+   "rmse_engine": 0.24118520975808502,
+   "rmse_julia": 0.23420033548541314,
+   "rmse_ratio": 0.9710393755915717,
+   "rounds_julia": 5,
+   "verdicts": {
+    "agreement": "pass",
+    "coverage": "pass",
+    "rmse_ratio": "pass"
+   },
+   "workload": "step_n150_p3"
+  },
+  {
+   "agreement": 0.31039851761565296,
+   "best_bic_engine": 370.14908613730773,
+   "best_bic_julia": 274.41693517378917,
+   "coverage_engine": 0.952,
+   "coverage_julia": 0.94,
+   "engine_seconds": 0.4105808734893799,
+   "engine_version": "1.0",
+   "julia_seconds": 0.8194530010223389,
+   "nmodels_engine": 1,
+   "nmodels_julia": 78,
+   "rmse_engine": 2.1581112952738444,
+   "rmse_julia": 1.9936735217173016,
+   "rmse_ratio": 0.9238047760017506,
+   "rounds_julia": 5,
+   "verdicts": {
+    "agreement": "fail",
+    "coverage": "pass",
+    "rmse_ratio": "pass"
+   },
+   "workload": "friedman_n300_p10_grid"
+  }
+ ],
+ "written": "2026-11-29T03:19:36.883"
+}

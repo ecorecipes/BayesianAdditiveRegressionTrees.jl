@@ -20,7 +20,8 @@ setting <- function(key) settings[[2]][settings[[1]] == key]
 gridpoint <- as.integer(identical(setting("rules"), "grid"))
 fit <- bartBMA::bartBMA(x.train = X, y.train = y, x.test = Xt, gridpoint = gridpoint,
                         num_rounds = as.integer(setting("ntrees")))
-ints <- as.matrix(bartBMA::pred_ints_exact(fit, l_quant = 0.025, u_quant = 0.975, newdata = Xt))
+# pred_ints_exact returns a list whose PI is 3 x ntest (observed).
+ints <- t(bartBMA::pred_ints_exact(fit, l_quant = 0.025, u_quant = 0.975, newdata = Xt)$PI)
 out <- data.frame(pred = as.numeric(fit$test.preds), lower = ints[, 1], median = ints[, 2],
                   upper = ints[, 3])
 utils::write.table(out, file.path(dir, "preds.tsv"), sep = "\t", row.names = FALSE, quote = FALSE)

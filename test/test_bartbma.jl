@@ -126,6 +126,9 @@ import SpecialFunctions
         end
         @test_throws ArgumentError BART._bma_candidate_rules(X[1:5, :], r[1:5]; rules = :grid,
             penalty = 12.0, gridsize = 4, percent = 100.0)
+        # After round 1 an empty list means no split extension, not an error.
+        @test isempty(BART._bma_candidate_rules(X[1:5, :], r[1:5]; rules = :grid,
+            penalty = 12.0, gridsize = 4, percent = 100.0, allow_empty = true))
     end
 
     @testset "Occam's window and weights" begin

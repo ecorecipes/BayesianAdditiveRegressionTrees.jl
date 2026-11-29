@@ -220,7 +220,7 @@ two-mean fit over the whole sample, and the first `round(N percent / 100)`
 of the `N` pooled rules are kept (all of them if that is zero) (internal).
 """
 function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Symbol,
-    penalty::Float64, gridsize::Int, percent::Float64)
+    penalty::Float64, gridsize::Int, percent::Float64, allow_empty::Bool = false)
     n, p = size(X)
     pooled = Tuple{Int32,Float64,Float64}[]
     total = sum(r)
@@ -256,6 +256,7 @@ function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Sym
             push!(pooled, (Int32(v), s, rss))
         end
     end
+    isempty(pooled) && allow_empty && return Tuple{Int32,Float64}[]
     isempty(pooled) && throw(ArgumentError(
         "no predictor yields a candidate split rule with more than two rows on each side"))
     sort!(pooled; by = x -> x[3])          # stable: ties keep predictor order
@@ -302,8 +303,12 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
         best = round == 1 ? stump_bic : Inf
         pooled = _BMAModel[]
         for parent in parents
+            # An empty list stops the fit in round 1 (specification); in later
+            # rounds bartBMA 1.0 was observed to complete (parity report), and
+            # here the parent then gets no split extension.
             candidates = _bma_candidate_rules(X, parent.resid; rules = rules,
-                penalty = penalty, gridsize = gridsize, percent = percent)
+                penalty = penalty, gridsize = gridsize, percent = percent,
+                allow_empty = round > 1)
             accumulated = _BMAModel[]
             if allow_stumps
                 trees = vcat(parent.trees, [_bma_stump(n)])
