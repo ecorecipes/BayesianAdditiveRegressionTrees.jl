@@ -20,6 +20,7 @@
 # standard errors with a separate bound on each standard error.
 
 using LinearAlgebra: Symmetric, cholesky, logdet, I, dot, Diagonal
+import Statistics
 
 const M11_Z = 5.0
 const _m11_loggamma = BayesianAdditiveRegressionTrees.loggamma
@@ -353,5 +354,163 @@ end
         @test_throws MethodError bart_cloglog(X, y; nsave = 1, weights = ones(50))
         @test_throws ArgumentError bart_random_effects(X, vec(X), repeat(1:2, 25); nsave = 1,
             weights = ones(49))
+    end
+
+    # ── The draw-based verbs ────────────────────────────────────────────────
+    @testset "draw-based verbs against the draws" begin
+        X = reshape(collect(0.01:0.02:0.99), 50, 1)
+        z = repeat([0.0, 1.0], 25)
+        g = repeat(1:2, 25)
+        y = sin.(3 .* vec(X)) .+ 2 .* z
+        rows = X[1:4, :]
+        common = (; nsave = 12, nburn = 10, nchains = 2, seed = 3)
+        # (fit, positional arguments after X, keywords of predict, noise sd or nothing)
+        cases = Any[
+            (bart_basis(X, y, z .+ 1; ntrees = 4, common...), ([1.0, 2.0, 1.0, 2.0],), (;)),
+            (bart_random_effects(X, y, g; ntrees = 4, common...), ([1, 2, 1, 2],), (;)),
+            (bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, common...),
+                ([0.0, 1.0, 0.0, 1.0],), (; propensity = nothing)),
+            (bart_fixed_depth(X, y; max_depth = 2, ntrees = 4, common...), (), (;)),
+            (bart_soft(X, y; ntrees = 3, common...), (), (;)),
+            (bart_flex(X, y; ntrees = 4, common...), (), (;)),
+            (bart_mia(X, y; ntrees = 4, common...), (), (;)),
+        ]
+        for (fit, extra, kw) in cases
+            draws = predict(fit, rows, extra...; draws = true, kw...)
+            @test size(draws) == (12, 2, 4)
+            @test vec(sum(draws; dims = (1, 2))) ./ 24 ≈ predict(fit, rows, extra...; kw...) rtol = 1e-12
+            ci = credible_interval(fit, rows, extra...; level = 0.8, kw...)
+            for i in 1:4
+                q = Statistics.quantile(vec(draws[:, :, i]), [0.1, 0.9])
+                @test ci.lower[i] ≈ q[1] rtol = 1e-12
+                @test ci.upper[i] ≈ q[2] rtol = 1e-12
+            end
+            sd = sigma(fit)
+            @test size(sd) == (12, 2)
+            pp = posterior_predictive(fit, rows, extra...; rng = StableRNG(5), kw...)
+            want = copy(draws)
+            rng = StableRNG(5)
+            for i in 1:4, c in 1:2, d in 1:12
+                want[d, c, i] += sd[d, c] * randn(rng)
+            end
+            @test pp == want
+            band = predictive_interval(fit, rows, extra...; level = 0.8, rng = StableRNG(5), kw...)
+            for i in 1:4
+                q = Statistics.quantile(vec(want[:, :, i]), [0.1, 0.9])
+                @test band.lower[i] ≈ q[1] rtol = 1e-12
+                @test band.upper[i] ≈ q[2] rtol = 1e-12
+            end
+        end
+        # The heteroskedastic fit: draws of the mean, and predictive draws with
+        # each draw's conditional variance at the row.
+        fit = bart_heteroskedastic(X, y; ntrees = 4, ntrees_variance = 2, common...)
+        draws = predict(fit, rows; draws = true)
+        @test vec(sum(draws; dims = (1, 2))) ./ 24 ≈ predict(fit, rows) rtol = 1e-12
+        ci = credible_interval(fit, rows)
+        @test all(ci.lower .<= predict(fit, rows) .<= ci.upper)
+        v = conditional_variance(fit, rows)
+        pp = posterior_predictive(fit, rows; rng = StableRNG(6))
+        rng = StableRNG(6)
+        want = zeros(4, 24)
+        for k in 1:24, i in 1:4
+            c, d = divrem(k - 1, 12)
+            want[i, k] = draws[d+1, c+1, i] + sqrt(v[i, k]) * randn(rng)
+        end
+        @test pp ≈ want rtol = 1e-12
+        band = predictive_interval(fit, rows; rng = StableRNG(6))
+        @test band.lower ≈ [Statistics.quantile(want[i, :], 0.025) for i in 1:4] rtol = 1e-12
+        # Probit fits: Bernoulli predictive draws, no predictive interval.
+        labels = Float64.(vec(X) .> 0.5)
+        fit = bart_soft(X, labels; outcome = ProbitOutcome(), ntrees = 3, common...)
+        pp = posterior_predictive(fit, rows; rng = StableRNG(7))
+        @test all(x -> x == 0 || x == 1, pp)
+        @test_throws ArgumentError predictive_interval(fit, rows)
+        @test_throws ArgumentError sigma(fit)
+        # Vector outcomes: intervals per component.
+        fit = bart_cloglog(X, Int.(vec(X) .> 0.5); ntrees = 3, common...)
+        ci = credible_interval(fit, rows)
+        draws = predict(fit, rows; draws = true)
+        @test size(ci.lower) == (4, 2)
+        @test ci.lower[2, 1] ≈ Statistics.quantile(vec(draws[:, :, 2, 1]), 0.025) rtol = 1e-12
+        @test predict(fit, rows) ≈ dropdims(sum(draws; dims = (1, 2)); dims = (1, 2)) ./ 24 rtol = 1e-12
+        fit = bart_multivariate(X, hcat(y, -y); max_depth = 2, ntrees = 3, common...)
+        @test size(credible_interval(fit, rows).upper) == (4, 2)
+        fit = bart_particle_gibbs(X, mu -> -sum(abs2, mu .- y) / 2; leaf_sd = 0.5, ntrees = 3,
+            common...)
+        draws = predict(fit, rows; draws = true)
+        @test size(draws) == (12, 2, 4)
+        @test credible_interval(fit, rows).upper[1] ≈
+              Statistics.quantile(vec(draws[:, :, 1]), 0.975) rtol = 1e-12
+    end
+
+    # ── Serialization of every fit type ─────────────────────────────────────
+    @testset "save_fit and load_fit for every fit type" begin
+        X = reshape(collect(0.01:0.02:0.99), 50, 1)
+        z = repeat([0.0, 1.0], 25)
+        g = repeat(["a", "b"], 25)
+        y = sin.(3 .* vec(X)) .+ 2 .* z
+        times = [1.0, 2.0, 2.0, 3.0, 4.0, 4.0, 5.0, 6.0, 6.0, 7.0, 7.0, 8.0]
+        status = [1, 2, 0, 1, 2, 1, 0, 2, 1, 1, 2, 0]
+        small = (; nsave = 5, nburn = 5, seed = 1)
+        fits = Any[
+            bart_basis(X, y, z .+ 1; ntrees = 3, nchains = 2, weights = 1 .+ z, small...),
+            bart_random_effects(X, y, g; ntrees = 3, small...),
+            bart_heteroskedastic(X, y; ntrees = 3, ntrees_variance = 2, small...),
+            bcf(X, z, y; propensity = fill(0.5, 50), ntrees_mu = 3, ntrees_tau = 2, small...),
+            bart_cloglog(X, Int.(vec(X) .> 0.5); ntrees = 3, small...),
+            bart_multinomial(X, repeat(1:3, 17)[1:50]; ntrees = 3, small...),
+            bart_survival(1 .+ round.(Int, 5 .* vec(X)), Int.(isodd.(1:50)), X; ntrees = 3,
+                small...),
+            bart_competing_risks(times, status; ntrees = 3, small...),
+            bart_recurrent([1.0 3.0 6.0; 2.0 5.0 NaN; 2.0 4.0 7.0; 1.0 6.0 NaN],
+                [1 1 0; 1 0 0; 1 1 0; 1 0 0]; ntrees = 3, small...),
+            bart_aft(collect(1.0:20.0), Int.(isodd.(1:20)), reshape(collect(0.05:0.05:1.0), 20, 1);
+                ntrees = 3, small...),
+            bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, small...),
+            bart_fixed_depth(Float32.(X), Float32.(y); max_depth = 2, ntrees = 3,
+                float_type = Float32, small...),
+            bart_multivariate(X, hcat(y, -y); max_depth = 2, ntrees = 3, small...),
+            bart_soft(X, y; ntrees = 3, small...),
+            bart_flex((g = g,), y; ntrees = 3, small...),
+            bart_mia(X, y; ntrees = 3, small...),
+            bart_bma(hcat(vec(X), cos.(1:50)), ifelse.(vec(X) .< 0.5, 0.0, 1.0) .+
+                0.01 .* sin.(1:50); ntrees = 2),
+            bart_particle_gibbs(X, mu -> -sum(abs2, mu .- y) / 2; leaf_sd = 0.5, ntrees = 3,
+                small...),
+        ]
+        for fit in fits, format in (:binary, :json)
+            io = IOBuffer()
+            save_fit(io, fit; format = format)
+            bytes = take!(io)
+            loaded = load_fit(IOBuffer(bytes))
+            @test typeof(loaded) == typeof(fit)
+            # Every field, bit for bit: the documents of the two are equal.
+            @test isequal(BART._fit_document(loaded)["fit"], BART._fit_document(fit)["fit"])
+            again = IOBuffer()
+            save_fit(again, loaded; format = format)
+            @test take!(again) == bytes
+        end
+        # Predictions of a loaded fit are those of the original.
+        fit = fits[1]
+        io = IOBuffer()
+        save_fit(io, fit)
+        loaded = load_fit(seekstart(io))
+        @test predict(loaded, X, z .+ 1; draws = true) == predict(fit, X, z .+ 1; draws = true)
+        @test sprint(show, loaded) == sprint(show, fit)
+        mktempdir() do dir
+            path = joinpath(dir, "soft.bart")
+            @test save_fit(path, fits[14]) == path
+            @test predict(load_fit(path), X) == predict(fits[14], X)
+        end
+        # A damaged tree is rejected.
+        document = BART._fit_document(fits[1])
+        tree = document["fit"]["fields"]["trees"]["items"][1]["items"][1]["fields"]
+        tree["nleaves"]["v"] += 1
+        @test_throws ArgumentError BART._fit_from_document(document)
+        # A version 2 record must hold a BARTFit.
+        document = BART._fit_document(fits[2])
+        document["version"] = 2
+        @test occursin("does not hold a BARTFit",
+            sprint(showerror, try BART._fit_from_document(document) catch e; e end))
     end
 end

@@ -43,10 +43,21 @@
 # the transition configuration. A version 1 record is read as a run without
 # them: the field is supplied as 0, which reproduces its recorded transition
 # fingerprint (format 1 of the canonical string has no `ngfr` key).
+#
+# Version 3 (M11) lets the fit node hold any fit type of `_SavableFit`, not
+# only a `BARTFit`; the layout of a `BARTFit` is that of version 2, so a
+# version 2 record is read unchanged. Records of versions 1 and 2 must hold a
+# `BARTFit`. A Cholesky factor (held by a `BMAFit`) is written as
+# {"t": "cholesky", "factors": <array>, "uplo": "U" | "L", "info": int}, and
+# a dictionary (held by a `SoftFit` and a `FlexFit`) as
+# {"t": "dict", "keys": [nodes], "values": [nodes]} in sorted key order. A
+# `Tree` is rebuilt from its fields and validated, and a `TreePrior` through
+# its keyword constructor (its log-weights, the state of a Dirichlet split
+# prior, restored afterwards).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 2
-const _FIT_FORMAT_VERSIONS_READ = (1, 2)
+const _FIT_FORMAT_VERSION = 3
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3)
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -72,6 +83,13 @@ _encode_node(x::NamedTuple) = _node("namedtuple",
     "names" => Any[String(name) for name in keys(x)],
     "items" => Any[_encode_node(item) for item in values(x)])
 _encode_node(x::UnitRange{Int}) = _node("range", "first" => first(x), "last" => last(x))
+function _encode_node(x::Dict)
+    ks = sort!(collect(keys(x)))
+    return _node("dict", "keys" => Any[_encode_node(k) for k in ks],
+        "values" => Any[_encode_node(x[k]) for k in ks])
+end
+_encode_node(x::Cholesky{Float64,Matrix{Float64}}) = _node("cholesky",
+    "factors" => _encode_node(x.factors), "uplo" => String([x.uplo]), "info" => Int64(x.info))
 
 function _encode_node(x::AbstractArray)
     dims = Any[Int64(d) for d in size(x)]
@@ -103,7 +121,13 @@ function _type_name(P)
     return String(nameof(P))
 end
 
-function _fit_document(fit::BARTFit)
+# The fit types `save_fit` writes (version 3). A `ParticleGibbsFit` holds no
+# likelihood (the caller's function is not part of the fit) and is included.
+const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,
+    CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
+    FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
+
+function _fit_document(fit::_SavableFit)
     return Dict{String,Any}("format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
         "package_version" => string(pkgversion(@__MODULE__)), "fit" => _encode_node(fit))
 end
@@ -183,21 +207,69 @@ function _decode_node(node)
         return length(dims) == 1 ? flat : reshape(flat, dims)
     end
     tag == "struct" && return _decode_struct(node)
+    if tag == "dict"
+        ks = _field(node, "keys")
+        vs = _field(node, "values")
+        (ks isa AbstractVector && vs isa AbstractVector && length(ks) == length(vs)) ||
+            _throw_corrupt("a dictionary's keys and values do not match")
+        return Dict{Any,Any}(_decode_node(k) => _decode_node(v) for (k, v) in zip(ks, vs))
+    end
+    if tag == "cholesky"
+        factors = _decode_node(_field(node, "factors"))
+        (factors isa Matrix{Float64} && size(factors, 1) == size(factors, 2)) ||
+            _throw_corrupt("a Cholesky factor is not a square Float64 matrix")
+        uplo = _field(node, "uplo")
+        uplo in ("U", "L") || _throw_corrupt("a Cholesky factor has uplo $(repr(uplo))")
+        return Cholesky(factors, only(uplo), _int_value(Int, _field(node, "info")))
+    end
     _throw_corrupt("unknown node tag $(repr(tag))")
 end
 
 function _decode_struct(node)
     base = _lookup_type(_field(node, "type"))
     params = [_lookup_type(name) for name in _field(node, "params")]
-    T = isempty(params) ? base : base{params...}
+    # A parameter that is itself a parameterized type of the package (the
+    # `BARTFit{...}` of a `MultinomialFit`) is recorded by its name only; the
+    # struct is then rebuilt by its default constructor, which infers the
+    # parameters from the rebuilt fields.
+    inferred = any(P -> !(P isa DataType), params)
+    T = isempty(params) || inferred ? base : base{params...}
     fields = _field(node, "fields")
     names = fieldnames(T)
     Set(keys(fields)) == Set(String.(names)) || _throw_corrupt(
         "the fields of $(nameof(T)) are $(sort(collect(keys(fields)))), expected " *
         "$(sort(String.(collect(names))))")
+    if inferred
+        values = Any[]
+        for (i, name) in enumerate(names)
+            F = fieldtype(T, i)
+            value = _decode_node(fields[String(name)])
+            push!(values, F isa Type && isconcretetype(F) ? _convert_field(F, value) :
+                          _narrow(value))
+        end
+        return T(values...)
+    end
     values = Any[_convert_field(fieldtype(T, name), _decode_node(fields[String(name)]))
                  for name in names]
-    if T <: BARTData
+    if T <: Tree
+        tree = _tree_unchecked(values...)
+        try
+            validate_tree(tree)
+        catch err
+            (err isa ArgumentError || err isa ErrorException) || rethrow()
+            _throw_corrupt("a tree is not valid: $(sprint(showerror, err))")
+        end
+        return tree
+    elseif T <: TreePrior
+        f = NamedTuple{names}(Tuple(values))
+        prior = TreePrior(; alpha = f.alpha, beta = f.beta, max_depth = f.max_depth,
+            min_leaf_n = f.min_leaf_n, variable_weights = f.variable_weights,
+            constraint_policy = f.constraint_policy, variable_mass = f.variable_mass,
+            small_node_n = f.small_node_n, small_node_split_factor = f.small_node_split_factor)
+        (prior.grid == f.grid && prior.all_variables == f.all_variables) ||
+            _throw_corrupt("a tree prior's flags do not match its policies")
+        return _tree_prior_unchecked(prior, f.variable_weights, f.log_weights)
+    elseif T <: BARTData
         return T(Val(:restore), values...)
     elseif T <: ResponseTransform
         return T(values...)
@@ -207,6 +279,10 @@ function _decode_struct(node)
     end
     return T(values...)
 end
+
+# A list of values of one concrete type as a vector of that type.
+_narrow(x) = x
+_narrow(x::Vector{Any}) = isempty(x) ? x : map(identity, x)
 
 # `convert` does not reach into a `Union{Nothing,...}` field type.
 function _convert_field(F::Type, value)
@@ -228,7 +304,19 @@ function _fit_from_document(document)
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
     fit = _decode_node(root)
-    fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
+    if version < 3
+        fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
+    else
+        fit isa _SavableFit || _throw_corrupt("the record does not hold a fit")
+    end
+    _check_loaded(fit)
+    return fit
+end
+
+# Every `BARTFit` in a loaded fit (itself, or the binary models of a
+# categorical or time-to-event fit) must match its recorded fingerprints and
+# digests; the other fit types are checked by their constructors.
+function _check_loaded(fit::BARTFit)
     model_fingerprint(fit.model) == fit.model_fingerprint ||
         _throw_corrupt("the model configuration does not match its fingerprint")
     transition_fingerprint(fit.transition) == fit.transition_fingerprint ||
@@ -236,7 +324,19 @@ function _fit_from_document(document)
     fit.model.cutpoints_sha256 == fit.data.cutpoints_sha256 &&
         fit.model.features_sha256 == fit.data.features_sha256 ||
         _throw_corrupt("the model configuration does not match the stored data")
-    return fit
+    return nothing
+end
+
+function _check_loaded(fit)
+    for name in fieldnames(typeof(fit))
+        value = getfield(fit, name)
+        if value isa BARTFit
+            _check_loaded(value)
+        elseif value isa AbstractVector{<:BARTFit}
+            foreach(_check_loaded, value)
+        end
+    end
+    return nothing
 end
 
 # A version 1 record has no `ngfr` in its transition configuration: supply
@@ -371,13 +471,21 @@ end
 const _FIT_FILE_FORMATS = (:binary, :json)
 
 """
-    save_fit(path_or_io, fit::BARTFit; format = :binary)
+    save_fit(path_or_io, fit; format = :binary)
 
 Write a fit in the package's versioned format, from which [`load_fit`](@ref)
-rebuilds an equal fit: the retained trees, cutpoint grids, binned training
-predictors, response transform, preprocessing map, configurations,
-fingerprints, draws and sampler statistics. Predictions and summaries of the
+rebuilds an equal fit: for a [`BARTFit`](@ref) the retained trees, cutpoint
+grids, binned training predictors, response transform, preprocessing map,
+configurations, fingerprints, draws and sampler statistics, and for the
+other fit types every field they hold. Predictions and summaries of the
 loaded fit are bit-identical to those of the original, on any platform.
+
+Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
+`RandomEffectsFit`, `HeteroskedasticFit`, `BCFFit`, `CloglogFit`,
+`MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
+`AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `FlexFit`,
+`MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's
+function, is not part of the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers
 are stored little-endian, so a file written on one platform reads on any
@@ -403,7 +511,7 @@ julia> loaded == fit, predict(loaded, X) == predict(fit, X)
 (true, true)
 ```
 """
-function save_fit(io::IO, fit::BARTFit; format = :binary)
+function save_fit(io::IO, fit::_SavableFit; format = :binary)
     _check_choice("format", format, _FIT_FILE_FORMATS)
     document = _fit_document(fit)
     if format === :binary
@@ -417,15 +525,16 @@ function save_fit(io::IO, fit::BARTFit; format = :binary)
     return nothing
 end
 
-function save_fit(path::AbstractString, fit::BARTFit; format = :binary)
+function save_fit(path::AbstractString, fit::_SavableFit; format = :binary)
     open(io -> save_fit(io, fit; format = format), path, "w")
     return path
 end
 
 """
-    load_fit(path_or_io) -> BARTFit
+    load_fit(path_or_io)
 
-Read a fit written by [`save_fit`](@ref). The format (binary or JSON) is
+Read a fit written by [`save_fit`](@ref), of whatever fit type it holds
+(records of format versions 1 and 2 hold a [`BARTFit`](@ref)). The format (binary or JSON) is
 recognised from the first bytes; a JSON record needs the JSON package to be
 loaded. A record of an unknown format version is an error that names the
 version, and a record whose contents do not match its recorded fingerprints

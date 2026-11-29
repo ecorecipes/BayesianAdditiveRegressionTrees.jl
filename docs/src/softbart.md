@@ -45,6 +45,7 @@ bart_soft
 SoftFit
 predict(::SoftFit, ::Any)
 fitted(::SoftFit)
+sigma(::SoftFit)
 posterior_inclusion_probabilities(::SoftFit)
 ```
 

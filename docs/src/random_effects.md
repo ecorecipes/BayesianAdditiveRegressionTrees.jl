@@ -64,6 +64,10 @@ RandomEffectsFit
 random_effects
 fitted(::RandomEffectsFit)
 predict(::RandomEffectsFit, ::AbstractMatrix, ::AbstractVector)
+sigma(::RandomEffectsFit)
+credible_interval(::RandomEffectsFit, ::AbstractMatrix, ::AbstractVector)
+posterior_predictive(::RandomEffectsFit, ::AbstractMatrix, ::AbstractVector)
+predictive_interval(::RandomEffectsFit, ::AbstractMatrix, ::AbstractVector)
 ```
 
 ## The prior and a sweep

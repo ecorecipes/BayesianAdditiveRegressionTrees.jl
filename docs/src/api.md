@@ -46,30 +46,36 @@ raises a `MethodError`, and the model's own page says what to use instead
 [`survival_function`](@ref) and its relatives, and hold their underlying
 [`BARTFit`](@ref) in `fit.fit`).
 
-| Fit | `predict` | `draws = true` | `fitted` | `sigma` | `posterior_predictive` | `credible_interval` | `predictive_interval` | `variable_inclusion` | `save_fit` |
-| :---- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| `BARTFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `BasisFit` | yes | . | yes | yes | . | . | . | . | . |
-| `RandomEffectsFit` | yes | . | yes | yes | . | . | . | . | . |
-| `HeteroskedasticFit` | yes | . | yes | . | yes | . | . | . | . |
-| `BCFFit` | yes | . | yes | yes | . | . | . | . | . |
-| `CloglogFit` | yes (probabilities) | . | yes | . | . | . | . | . | . |
-| `MultinomialFit` | yes (probabilities) | yes | . | . | . | . | . | . | . |
-| `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | . | . |
-| `FixedDepthFit` | yes | yes | yes | yes | . | . | . | . | . |
-| `MultivariateFit` | yes | yes | yes | . | . | . | . | . | . |
-| `SoftFit` | yes | yes | yes | . | . | . | . | . | . |
-| `FlexFit` | yes | yes | yes | yes | . | . | . | . | . |
-| `MIAFit` | yes | yes | yes | yes | . | . | . | yes | . |
-| `BMAFit` | yes | . | . | . | . | . | yes | yes | . |
-| `ParticleGibbsFit` | yes | yes | yes | . | . | . | . | . | . |
+| Fit | `predict` | `draws = true` | `fitted` | `sigma` | `posterior_predictive` | `credible_interval` | `predictive_interval` | `nchains` | `weights` | `save_fit` |
+| :---- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `BARTFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `BasisFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `RandomEffectsFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `HeteroskedasticFit` | yes | yes | yes | . | yes (rows × draws) | yes | yes | yes | yes | yes |
+| `BCFFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `CloglogFit` | yes (probabilities) | yes | yes | . | . | yes (per category) | . | yes | . | yes |
+| `MultinomialFit` | yes (probabilities) | yes | . | . | . | yes (per category) | . | yes | . | yes |
+| `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
+| `FixedDepthFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
+| `MultivariateFit` | yes | yes | yes | . | . | yes (per output) | . | yes | . | yes |
+| `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
+| `FlexFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
+| `MIAFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
+| `BMAFit` | yes | . | . | . | . | . | yes | . | . | yes |
+| `ParticleGibbsFit` | yes | yes | yes | . | . | yes | . | yes | . | yes |
 
-`sigma` is absent where there is no single noise scale (a variance forest,
-a covariance matrix, binary outcomes, a likelihood supplied by the caller);
-the model's page names its replacement ([`conditional_variance`](@ref),
-[`error_covariance`](@ref)). Only a [`BARTFit`](@ref) can be saved and
-loaded; the other fit types are listed as open items on the repository's
-wiki.
+`nchains` and `weights` are keywords of the entry point that returns the
+fit. With several chains, a seed alone reproduces a threaded run. Where a
+model-specific array (`random_effects`, `cate`, `conditional_variance`,
+`basis_coefficients`) has one draw dimension, it holds the draws of all
+chains, chain by chain. `sigma` is absent where there is no single noise
+scale (a variance forest, a covariance matrix, binary outcomes, a likelihood
+supplied by the caller); the model's page names its replacement
+([`conditional_variance`](@ref), [`error_covariance`](@ref)). A dot under
+`weights` means the model refuses them; the repository's wiki
+(`plan/open-items.md`) records why for each. `BMAFit` is approximate and
+has no posterior draws. [`variable_inclusion`](@ref) has methods for
+`BARTFit`, `MIAFit` and `BMAFit`.
 
 ## Pages
 

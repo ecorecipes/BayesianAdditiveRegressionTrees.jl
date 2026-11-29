@@ -61,6 +61,10 @@ fitted(::BasisSampler)
 predict(::BasisSampler, ::AbstractMatrix, ::Any)
 fitted(::BasisFit)
 predict(::BasisFit, ::AbstractMatrix, ::Any)
+sigma(::BasisFit)
+credible_interval(::BasisFit, ::AbstractMatrix, ::Any)
+posterior_predictive(::BasisFit, ::AbstractMatrix, ::Any)
+predictive_interval(::BasisFit, ::AbstractMatrix, ::Any)
 ```
 
 ## What a sweep does

@@ -4,6 +4,24 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Uniform models (M11).** `nchains` (threaded, a seed alone reproduces a
+  run, chain 1 equals the one-chain run of that seed) for `bart_basis`,
+  `bart_random_effects`, `bart_heteroskedastic`, `bcf`, `bart_cloglog` and
+  `bart_particle_gibbs`. Known observation weights (`weights`,
+  `weight_convention`) for `BasisSampler`/`bart_basis`,
+  `bart_random_effects`, `bart_heteroskedastic` and `bcf`. `predict(...;
+  draws = true)`, `credible_interval`, `posterior_predictive` and
+  `predictive_interval` for the basis, random-effects, heteroskedastic, BCF,
+  fixed-depth, soft, flex and MIA fits; `credible_interval` for the
+  cloglog, multinomial, multivariate and particle Gibbs fits; `sigma(::SoftFit)`.
+  Breaking for unreleased code: `sigma` of `BasisFit`, `RandomEffectsFit` and
+  `BCFFit`, and `HeteroskedasticFit.sigma2`, are now `nsave × nchains`
+  matrices; those fits and `CloglogFit` and `ParticleGibbsFit` gain
+  `nchains` (and the Gaussian ones `weights`, `weight_convention`) fields.
+  **Fit format version 3:** `save_fit`/`load_fit` accept every fit type;
+  versions 1 and 2 (a `BARTFit`) are still read, and a `BARTFit` is written
+  with the layout of version 2. No fingerprint or pinned draw moves.
+
 - **Shared verbs and the manual's API pages (M10).** `predict` on a
   `FlexFit` and on a `ParticleGibbsFit` now returns the posterior mean (a
   vector), and with `draws = true` the draws as an `(nsave, nchains, nrows)`

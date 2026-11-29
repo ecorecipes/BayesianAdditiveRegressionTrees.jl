@@ -153,7 +153,9 @@ There are two encodings of one format:
   the same bits (and as their bits in hexadecimal for a NaN that carries a
   payload); 64-bit unsigned integers are stored as decimal strings.
 
-A record is a document with `"format"`, `"version"` (currently 1),
+A record is a document with `"format"`, `"version"` (currently 3; versions 1
+and 2 hold a [`BARTFit`](@ref) and are still read; version 3 holds any fit
+type),
 `"package_version"` (informational) and `"fit"`. The fit is a tree of
 tagged nodes: every package struct is written field by field with its type
 name and parameters, arrays with their element type and dimensions. The

@@ -48,6 +48,9 @@ HeteroskedasticFit
 conditional_variance
 fitted(::HeteroskedasticFit)
 predict(::HeteroskedasticFit, ::AbstractMatrix)
+credible_interval(::HeteroskedasticFit, ::AbstractMatrix)
+posterior_predictive(::HeteroskedasticFit, ::AbstractMatrix)
+predictive_interval(::HeteroskedasticFit, ::AbstractMatrix)
 ```
 
 ## The prior and a sweep

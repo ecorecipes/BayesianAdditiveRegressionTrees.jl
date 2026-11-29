@@ -26,11 +26,21 @@ original units of the response.
 ```@docs
 predict(::BARTFit{T}, ::Any) where {T}
 predict!(::AbstractArray, ::BARTFit, ::Any)
-posterior_predictive
+posterior_predictive(::BARTFit{T}, ::Any) where {T}
 posterior_predictive!
-credible_interval
-predictive_interval
-sigma
+credible_interval(::BARTFit, ::Any)
+predictive_interval(::BARTFit, ::Any)
+sigma(::BARTFit)
+```
+
+The same verbs for the other fit types are documented on each model's page
+and, for the fit types whose `predict` returns its draws, here:
+
+```@docs
+credible_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
+posterior_predictive(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
+predictive_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
+credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any)
 ```
 
 ## Fitted values and residuals

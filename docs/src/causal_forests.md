@@ -55,6 +55,9 @@ ate
 predict(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 fitted(::BCFFit)
 sigma(::BCFFit)
+credible_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+posterior_predictive(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+predictive_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 ```
 
 ## The prior and a sweep

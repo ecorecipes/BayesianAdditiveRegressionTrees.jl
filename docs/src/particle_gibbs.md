@@ -77,6 +77,7 @@ bart_particle_gibbs
 ParticleGibbsFit
 fitted(::ParticleGibbsFit)
 predict(::ParticleGibbsFit{T}, ::Any) where {T}
+credible_interval(::ParticleGibbsFit, ::Any)
 ```
 
 ## What a step does

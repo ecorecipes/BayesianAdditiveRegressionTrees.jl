@@ -28,6 +28,8 @@ module BayesianAdditiveRegressionTrees
 
 # Column-pivoted QR for the least-squares noise-scale estimate.
 using LinearAlgebra: ColumnNorm, qr!
+# The Cholesky factors a BART-BMA fit holds, in the fit format (M11).
+using LinearAlgebra: Cholesky
 using Random: AbstractRNG, Xoshiro, default_rng, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
@@ -152,7 +154,6 @@ include("survival.jl")
 include("hotdeck.jl")
 include("diagnostics.jl")
 include("summaries.jl")
-include("serialization.jl")
 include("integrations.jl")
 include("statsapi.jl")
 include("gfr.jl")
@@ -181,6 +182,10 @@ include(joinpath("flex", "sampler.jl"))
 include(joinpath("flex", "fit.jl"))
 # M9: particle Gibbs for a sum of trees with any likelihood (src/pgbart.jl).
 include("pgbart.jl")
+# M11: the draw-based verbs of the fit types that return their draws.
+include("verbs.jl")
+# Versioned save and load of every fit type (after the last fit type).
+include("serialization.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
 include("compat/Compat.jl")

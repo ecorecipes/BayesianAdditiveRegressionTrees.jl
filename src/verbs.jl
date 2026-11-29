@@ -1,0 +1,179 @@
+# The draw-based verbs for fit types that already return their draws from
+# `predict(fit, X; draws = true)` (milestone M11). Each method is formed from
+# those draws exactly as for `BARTFit` (src/predict.jl): equal-tailed
+# quantiles pooled over chains (type 7), and for posterior predictive draws a
+# normal variate per element in the storage order of the result, scaled by
+# the draw's noise standard deviation (Gaussian outcomes), or a Bernoulli draw
+# from the draw's probability (probit outcomes).
+
+# Fit types whose `predict(fit, X; draws = true, kwargs...)` gives draws of
+# size `(nsave, nchains, nrows)` of a single outcome.
+const _ScalarDrawsFit = Union{FixedDepthFit,FlexFit,MIAFit,SoftFit}
+
+_binary_draws(fit::MIAFit) = fit.outcome !== :gaussian
+_binary_draws(fit::SoftFit) = fit.outcome !== :gaussian
+_binary_draws(::Union{FixedDepthFit,FlexFit}) = false
+
+"""
+    sigma(fit::SoftFit) -> Matrix{Float64}
+
+The draws of the noise standard deviation of a Gaussian soft-tree fit, in the
+units of the response, `nsave × nchains` (a copy). A probit fit has no noise
+scale, and asking for one is an error.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = bart_soft(X, vec(X); ntrees = 5, nburn = 20, nsave = 10, nchains = 2, seed = 4);
+
+julia> size(sigma(fit)), all(>(0), sigma(fit))
+((10, 2), true)
+```
+"""
+function sigma(fit::SoftFit)
+    fit.outcome === :gaussian || throw(ArgumentError(
+        "a probit soft-tree fit has no noise scale (its latent variance is one)"))
+    return copy(fit.sigma)
+end
+
+"""
+    credible_interval(fit::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, X;
+                      level = 0.95, kwargs...) -> (; lower, upper)
+
+The equal-tailed `level` credible interval of the regression function at the
+rows of `X` (of `P(y = 1)` for a probit fit), from the draws of
+`predict(fit, X; draws = true, kwargs...)` pooled over chains, with the
+quantiles of [`credible_interval`](@ref) for a [`BARTFit`](@ref). `kwargs`
+are those of the fit's `predict` (for example `Z` of a [`FlexFit`](@ref)).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_fixed_depth(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10, nburn = 50,
+           nsave = 50, seed = 3);
+
+julia> ci = credible_interval(fit, X[1:3, :]; level = 0.9);
+
+julia> all(ci.lower .<= predict(fit, X[1:3, :]) .<= ci.upper)
+true
+```
+"""
+credible_interval(fit::_ScalarDrawsFit, X; level = 0.95, kwargs...) =
+    _draws_interval(predict(fit, X; draws = true, kwargs...), level)
+
+"""
+    posterior_predictive(fit::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, X;
+                         rng = Random.default_rng(), kwargs...)
+
+Draws of new outcomes at the rows of `X`, of size `(nsave, nchains, nrows)`:
+for a Gaussian fit each draw of the regression function plus a normal error
+with that draw's noise standard deviation ([`sigma`](@ref)); for a probit fit
+a 0/1 outcome drawn with that draw's probability. The variates come from
+`rng` in the storage order of the result. `kwargs` are those of the fit's
+`predict`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_fixed_depth(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10, nburn = 20,
+           nsave = 20, seed = 3);
+
+julia> size(posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1)))
+(20, 1, 3)
+```
+"""
+function posterior_predictive(fit::_ScalarDrawsFit, X; rng::AbstractRNG = default_rng(),
+    kwargs...)
+    draws = predict(fit, X; draws = true, kwargs...)
+    _binary_draws(fit) && return _bernoulli_draws!(draws, rng)
+    return _add_gaussian_noise!(draws, sigma(fit), rng)
+end
+
+"""
+    predictive_interval(fit::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, X;
+                        level = 0.95, rng = Random.default_rng(), kwargs...)
+        -> (; lower, upper)
+
+The equal-tailed `level` interval of the [`posterior_predictive`](@ref
+posterior_predictive(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any))
+draws at each row of `X` of a Gaussian fit. A probit fit has no informative
+predictive interval of a 0/1 outcome, and asking for one is an error.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_fixed_depth(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10, nburn = 50,
+           nsave = 50, seed = 3);
+
+julia> noisy = predictive_interval(fit, X[1:3, :]; rng = Xoshiro(1));
+
+julia> smooth = credible_interval(fit, X[1:3, :]);
+
+julia> all(noisy.upper .- noisy.lower .> smooth.upper .- smooth.lower)
+true
+```
+"""
+function predictive_interval(fit::_ScalarDrawsFit, X; level = 0.95,
+    rng::AbstractRNG = default_rng(), kwargs...)
+    _binary_draws(fit) && throw(ArgumentError(
+        "a predictive interval of a 0/1 outcome is not informative; use " *
+        "credible_interval of the probability"))
+    return _draws_interval(posterior_predictive(fit, X; rng = rng, kwargs...), level)
+end
+
+# Vector outcomes: draws of size `(nsave, nchains, nrows, K)` give `nrows × K`
+# interval matrices.
+function _draws_interval(draws::AbstractArray{T,4}, level) where {T}
+    nrows, K = size(draws, 3), size(draws, 4)
+    lower = Matrix{T}(undef, nrows, K)
+    upper = Matrix{T}(undef, nrows, K)
+    for k in 1:K
+        interval = _draws_interval(view(draws, :, :, :, k), level)
+        lower[:, k] = interval.lower
+        upper[:, k] = interval.upper
+    end
+    return (lower = lower, upper = upper)
+end
+
+"""
+    credible_interval(fit::Union{MultivariateFit, MultinomialFit, CloglogFit}, X;
+                      level = 0.95, kwargs...) -> (; lower, upper)
+
+For a fit with a vector of outcomes per row, the equal-tailed `level`
+credible interval of each component at each row of `X`: `nrows × K` matrices
+`lower` and `upper`, from the draws of `predict(fit, X; draws = true,
+kwargs...)` pooled over chains (the components' means, or for the
+categorical fits the class probabilities, in the column order of `predict`).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_multivariate(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+           nburn = 5, nsave = 10, seed = 3);
+
+julia> ci = credible_interval(fit, X[1:3, :]); size(ci.lower), all(ci.lower .<= ci.upper)
+((3, 2), true)
+```
+"""
+credible_interval(fit::Union{MultivariateFit,MultinomialFit,CloglogFit}, X; level = 0.95,
+    kwargs...) = _draws_interval(predict(fit, X; draws = true, kwargs...), level)
