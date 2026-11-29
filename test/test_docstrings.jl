@@ -54,7 +54,9 @@
         :cumulative_incidence, :recurrent_expansion, :RecurrentFit, :bart_recurrent,
         :cumulative_intensity, :AFTFit, :bart_aft, :hotdeck_impute,
         # M8 follow-up.
-        :BARTClassifier])
+        :BARTClassifier,
+        # M9: the fixed-depth model.
+        :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

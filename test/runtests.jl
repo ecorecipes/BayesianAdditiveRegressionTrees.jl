@@ -177,6 +177,10 @@ reference_transition(; kwargs...) =
     _inc("test_multinomial.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
+    # M9 "Fixed-depth and GPU": the fixed-depth heap model (bartz port), and
+    # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
+    _inc("test_fixed_depth.jl")
+    _inc("test_fixed_depth_kernels.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
