@@ -293,8 +293,8 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         @test_throws ArgumentError ParticleGibbsSampler(X, mu -> NaN; leaf_sd = 1.0)
         @test_throws ArgumentError ParticleGibbsSampler(X, mu -> "x"; leaf_sd = 1.0)
         @test_throws ArgumentError ParticleGibbsSampler(randn(3), ll; leaf_sd = 1.0)
-        @test_throws ArgumentError bart_prior(X; leaf_sd = 1.0)   # extension not loaded
-        @test_throws ArgumentError PGBART(nothing)
+        # The entry points of the extension say which packages to load.
+        @test_throws ArgumentError BART._ppl_type(:NotAType)
 
         # A seed reproduces the chain; rng is used in place.
         a = sample!(ParticleGibbsSampler(X, ll; leaf_sd = 0.5, ntrees = 3, seed = 9), 30)

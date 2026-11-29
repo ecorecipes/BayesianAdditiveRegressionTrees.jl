@@ -45,6 +45,7 @@ include("m9_softbart_reference.jl")
 # kernel and exact posteriors of the categorical-subset model. Does not use
 # the package.
 include("flex_reference.jl")
+include("pgbart_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -212,6 +213,9 @@ reference_transition(; kwargs...) =
     _inc("test_fixed_depth_kernels.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
+    # M9: particle Gibbs with any likelihood, and inside a Turing model.
+    _inc("test_pgbart.jl")
+    _inc("test_pgbart_turing.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

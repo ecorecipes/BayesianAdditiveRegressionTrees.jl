@@ -65,7 +65,10 @@
         # M9: soft trees.
         :SoftBARTFit, :soft_bart,
         # M9: categorical subset rules and varying coefficients (src/flex/).
-        :bart_flex, :FlexFit, :varying_coefficients])
+        :bart_flex, :FlexFit, :varying_coefficients,
+        # M9: particle Gibbs and the Turing entry points.
+        :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :pg_bart, :PGBARTFit,
+        :bart_prior, :PGBART])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another
