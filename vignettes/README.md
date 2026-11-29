@@ -22,6 +22,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
+| 18 | [Categorical subsets, networks and varying coefficients](18_categorical_subsets/18_categorical_subsets.md) | [flexBART](18_categorical_subsets/R/18_categorical_subsets.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.
@@ -66,7 +67,8 @@ The checked-in renders were made with Julia 1.13.4, R 4.6.0, dbarts 0.9-34,
 BART 2.9.10, StochTree 0.4.5, coda 0.19-4.1 and Quarto 1.9.38 on aarch64
 macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
 2026-11-28 while milestone M5 was in progress, and vignettes 04 and 12 and
-their companions on 2026-11-29 during the M8 follow-up. A fit is reproducible from its seed on
+their companions on 2026-11-29 during the M8 follow-up. Vignette 18 and its
+companion (flexBART 2.0.6) were rendered on 2026-11-29 during M9. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 
@@ -86,7 +88,9 @@ Currently that covers `01_introduction/data.csv` and `data_test.csv`,
 empty fields), and `07_migrating/data.csv`.
 Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
 `classes.csv` and `classes_test.csv`, and vignette 12 reads
-`12_survival/data.csv` and `crisk.csv`, from the same script.
+`12_survival/data.csv` and `crisk.csv`, and vignette 18 reads
+`18_categorical_subsets/data.csv` (missing values are empty fields) and
+`network.csv`, from the same script.
 
 A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV

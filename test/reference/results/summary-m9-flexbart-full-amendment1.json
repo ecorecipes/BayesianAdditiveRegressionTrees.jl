@@ -1,0 +1,342 @@
+{
+ "engine": "flexBART 2.0.6",
+ "julia": "1.13.4",
+ "manifest": "test/reference/m9-flexbart-manifest.json",
+ "plan": "full",
+ "results": [
+  {
+   "burn": 2000,
+   "chains": 8,
+   "comparison": {
+    "a": "julia",
+    "b": "flexbart",
+    "counts": {
+     "pass": 10
+    },
+    "functionals": [
+     {
+      "bound": 0.059465158473857985,
+      "combined_mcse": 0.002366289618464496,
+      "delta": 0.015838279884151873,
+      "flexbart": {
+       "ess_bulk": 6727.102192150588,
+       "ess_tail": 24380.67573523504,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.001809785614283318,
+       "mean": 1.620037371095825,
+       "rhat_rank_split": 1.0011424506886692,
+       "sd": 0.14787395252734425,
+       "status": "ok"
+      },
+      "functional": "f(probe:1)",
+      "julia": {
+       "ess_bulk": 9821.878498828622,
+       "ess_tail": 24208.73816487159,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.001524467969091513,
+       "mean": 1.6358756509799768,
+       "rhat_rank_split": 1.0005519875601459,
+       "sd": 0.15018768637419622,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.2663455423416501,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.07214600827003342,
+      "combined_mcse": 0.005536502067508355,
+      "delta": -0.046847973129870546,
+      "flexbart": {
+       "ess_bulk": 2598.2676966480462,
+       "ess_tail": 7265.505769052222,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.003932540757404769,
+       "mean": 1.5126099252998257,
+       "rhat_rank_split": 1.0028631715253506,
+       "sd": 0.1939928658684077,
+       "status": "ok"
+      },
+      "functional": "f(probe:2)",
+      "julia": {
+       "ess_bulk": 2663.4577280840795,
+       "ess_tail": 8810.617228064548,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.003897175686939789,
+       "mean": 1.4657619521699552,
+       "rhat_rank_split": 1.0042036600448492,
+       "sd": 0.19802369514846993,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.6493494824346273,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.07126902349501897,
+      "combined_mcse": 0.005317255873754741,
+      "delta": 0.06168653290369375,
+      "flexbart": {
+       "ess_bulk": 2596.0181142074616,
+       "ess_tail": 9000.835396054223,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.004027934686396643,
+       "mean": -1.138170509333082,
+       "rhat_rank_split": 1.0020944548159552,
+       "sd": 0.20492448574895875,
+       "status": "ok"
+      },
+      "functional": "f(probe:3)",
+      "julia": {
+       "ess_bulk": 2899.6843591476827,
+       "ess_tail": 6617.401198585714,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0034711600638838405,
+       "mean": -1.0764839764293883,
+       "rhat_rank_split": 1.0046967628017387,
+       "sd": 0.18616330729155195,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.865544803037817,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.06202327061669263,
+      "combined_mcse": 0.003005817654173158,
+      "delta": -0.001242101089422798,
+      "flexbart": {
+       "ess_bulk": 6472.944770124855,
+       "ess_tail": 14796.697141434794,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0022359174199191346,
+       "mean": -1.7929522689506283,
+       "rhat_rank_split": 1.0018724894503135,
+       "sd": 0.17567216382495543,
+       "status": "ok"
+      },
+      "functional": "f(probe:4)",
+      "julia": {
+       "ess_bulk": 7986.063457732604,
+       "ess_tail": 17938.00832363438,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0020088835360570776,
+       "mean": -1.7941943700400511,
+       "rhat_rank_split": 1.0010385445929426,
+       "sd": 0.17647843057229004,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.02002637199026562,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.06125612791794477,
+      "combined_mcse": 0.0028140319794861908,
+      "delta": 0.018032395467553197,
+      "flexbart": {
+       "ess_bulk": 6513.491790464391,
+       "ess_tail": 24882.02270321598,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0021438542574661237,
+       "mean": 2.7137372847731682,
+       "rhat_rank_split": 1.00138755790728,
+       "sd": 0.17192457400319128,
+       "status": "ok"
+      },
+      "functional": "f(probe:5)",
+      "julia": {
+       "ess_bulk": 9272.35971443891,
+       "ess_tail": 27660.77182569847,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0018228178472670673,
+       "mean": 2.7317696802407214,
+       "rhat_rank_split": 1.0008240212983606,
+       "sd": 0.17377270435512962,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.2943770048885292,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.07211374171795207,
+      "combined_mcse": 0.005528435429488016,
+      "delta": -0.01864538174581476,
+      "flexbart": {
+       "ess_bulk": 2683.4700262510746,
+       "ess_tail": 7752.8019500752025,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.003935838555729099,
+       "mean": 2.6686405897878642,
+       "rhat_rank_split": 1.0027230976126253,
+       "sd": 0.19806410783124115,
+       "status": "ok"
+      },
+      "functional": "f(probe:6)",
+      "julia": {
+       "ess_bulk": 2732.9294152285993,
+       "ess_tail": 8954.344203557495,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.003882366953451802,
+       "mean": 2.6499952080420495,
+       "rhat_rank_split": 1.00486545006752,
+       "sd": 0.2004275838157995,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.2585551838197457,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.07189875161573485,
+      "combined_mcse": 0.0054746879039337115,
+      "delta": 0.07022545924300876,
+      "flexbart": {
+       "ess_bulk": 2771.2027021018857,
+       "ess_tail": 9770.937747106042,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.004142898818872018,
+       "mean": -0.12401747227174414,
+       "rhat_rank_split": 1.0023434778079905,
+       "sd": 0.21730870928448964,
+       "status": "ok"
+      },
+      "functional": "f(probe:7)",
+      "julia": {
+       "ess_bulk": 3243.517611842366,
+       "ess_tail": 8051.815377461554,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0035789100326868986,
+       "mean": -0.05379201302873539,
+       "rhat_rank_split": 1.0032653855977371,
+       "sd": 0.20241188557427683,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.9767271011648567,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.06232551238432851,
+      "combined_mcse": 0.003081378096082128,
+      "delta": 0.007315369594573018,
+      "flexbart": {
+       "ess_bulk": 6836.482312160368,
+       "ess_tail": 16204.890140622001,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0022126031595179918,
+       "mean": -0.8000104186200643,
+       "rhat_rank_split": 1.001341244525954,
+       "sd": 0.18096155026562574,
+       "status": "ok"
+      },
+      "functional": "f(probe:8)",
+      "julia": {
+       "ess_bulk": 7436.671950512999,
+       "ess_tail": 19104.257529591036,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0021445927887376944,
+       "mean": -0.7926950490254913,
+       "rhat_rank_split": 1.0013532662061495,
+       "sd": 0.18385061570923525,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.11737359733944902,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.010614884462322708,
+      "combined_mcse": 0.00015372111558067697,
+      "delta": -0.0026918363516313104,
+      "flexbart": {
+       "ess_bulk": 17641.38381224368,
+       "ess_tail": 61586.54758136487,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.00010525394551095164,
+       "mean": 0.15403843088876748,
+       "rhat_rank_split": 1.000865207469837,
+       "sd": 0.014084412781274746,
+       "status": "ok"
+      },
+      "functional": "sigma2",
+      "julia": {
+       "ess_bulk": 15777.04485527324,
+       "ess_tail": 58445.094678292975,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.00011203476393399269,
+       "mean": 0.15134659453713617,
+       "rhat_rank_split": 1.0002280185831383,
+       "sd": 0.0141770026160125,
+       "status": "ok"
+      },
+      "margin": 0.01,
+      "statistic": 0.25359073489550665,
+      "verdict": "pass"
+     },
+     {
+      "bound": 0.0561201704129693,
+      "combined_mcse": 0.0015300426032423247,
+      "delta": -0.020750562499999514,
+      "flexbart": {
+       "ess_bulk": 11088.285891033518,
+       "ess_tail": 35256.56032234171,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0010967870788939646,
+       "mean": 2.4676443124999996,
+       "rhat_rank_split": 1.0010370915846731,
+       "sd": 0.11554506678012062,
+       "status": "ok"
+      },
+      "functional": "tree_size",
+      "julia": {
+       "ess_bulk": 11359.538933499247,
+       "ess_tail": 32574.591633726544,
+       "ess_tail_applicable": true,
+       "mcse_mean": 0.0010668122943178872,
+       "mean": 2.44689375,
+       "rhat_rank_split": 1.001603999465767,
+       "sd": 0.11358865053727767,
+       "status": "ok"
+      },
+      "margin": 0.05,
+      "statistic": 0.3697523073665522,
+      "verdict": "pass"
+     }
+    ],
+    "verdict": "pass"
+   },
+   "expected": {
+    "f": "pass",
+    "sigma2": "pass",
+    "tree_size": "none"
+   },
+   "julia_acceptance": {
+    "grow_accepted": 2460866,
+    "grow_proposed": 8807406,
+    "prune_accepted": 2460292,
+    "prune_proposed": 7992594
+   },
+   "julia_seed": "2026113012",
+   "nsave": 40000,
+   "plan": "full",
+   "realized": {
+    "messages": "[prepare_data]: Using both training & testing data to get covariate information | [preprocess]: Using training & testing to detect nesting structure among categorical variables",
+    "ndraws": "40000",
+    "ntrees": "50",
+    "tau": "0.14846301687829971",
+    "version": "2.0.6",
+    "warnings": "",
+    "y_mean": "0.5223314655839576",
+    "y_sd": "1.522499600261529"
+   },
+   "seconds": 134.3,
+   "seed_label": 2026113012,
+   "workload": "mixed"
+  }
+ ],
+ "seed_label": 2026113012,
+ "threads": 8,
+ "written": "2026-11-29T02:57:13.043"
+}

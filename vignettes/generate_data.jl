@@ -373,3 +373,41 @@ for (generator, directory) in ((gen_heteroskedastic, "17_heteroskedastic"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
+
+# ── 18_categorical_subsets: data.csv, network.csv ───────────────────────────
+#   data.csv: g has levels g1, ..., g8, each row missing with probability
+#   0.1 (an empty field); z ~ N(0, 1);
+#   y = b0(g) + b1(g) z + 0.5 e,  e ~ N(0, 1), with
+#   b0 = (1, 1, 1, -1, -1, 0, 0, 2) and b1 = (1, 1, 0, 0, -1, -1, 0.5, 0.5)
+#   by level, b0 = 0.5 and b1 = 0 when g is missing. 400 rows, with the true
+#   b0 and b1.
+#   network.csv: v has levels v01, ..., v12, the cells of a 3 x 4 grid
+#   (v((r - 1) 4 + c) in row r, column c); 20 rows per level;
+#   y = f(v) + 0.5 e with f = 0.8 (r - 2) + 0.6 sin(c). 240 rows, with the
+#   true f.
+function gen_subsets()
+    rng = Xoshiro(20261218)
+    n = 400
+    b0 = [1.0, 1.0, 1.0, -1.0, -1.0, 0.0, 0.0, 2.0]
+    b1 = [1.0, 1.0, 0.0, 0.0, -1.0, -1.0, 0.5, 0.5]
+    level = rand(rng, 1:8, n)
+    is_missing = rand(rng, n) .< 0.1
+    z = randn(rng, n)
+    e = randn(rng, n)
+    g = [is_missing[i] ? missing : "g$(level[i])" for i in 1:n]
+    tb0 = [is_missing[i] ? 0.5 : b0[level[i]] for i in 1:n]
+    tb1 = [is_missing[i] ? 0.0 : b1[level[i]] for i in 1:n]
+    write_csv_missing(joinpath(VIGNETTES, "18_categorical_subsets", "data.csv"),
+        ["g" => g, "z" => z, "y" => tb0 .+ tb1 .* z .+ 0.5 .* e, "b0" => tb0, "b1" => tb1])
+    cells = repeat(1:12, 20)
+    noise = randn(rng, length(cells))
+    f = [0.8 * (cld(k, 4) - 2) + 0.6 * sin(k - 4 * (cld(k, 4) - 1)) for k in cells]
+    write_csv(joinpath(VIGNETTES, "18_categorical_subsets", "network.csv"),
+        ["v" => [string("v", lpad(k, 2, '0')) for k in cells], "y" => f .+ 0.5 .* noise,
+            "f" => f])
+end
+
+for (generator, directory) in ((gen_subsets, "18_categorical_subsets"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
