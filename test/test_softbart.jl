@@ -5,7 +5,9 @@
 # zero; the tree prior; the exactness of the scale, split-proportion and
 # concentration steps against quadrature; the exact posterior of a one-tree
 # problem, with the bandwidth fixed and learned; a probit check against
-# quadrature; and the interface. Seeds are fixed and were not selected.
+# quadrature; a joint (Geweke) check of the whole transition with several
+# deep trees and the bandwidth learned; and the interface. Seeds are fixed and
+# were not selected.
 
 using LinearAlgebra: I, LowerTriangular
 using StableRNGs: StableRNG
@@ -295,6 +297,55 @@ const SBR = M9SoftReference
         est, se = batch_mean(permutedims(draws[:, :, 1]))
         @test se < 0.01
         @test abs(est - exact) < 4.5 * se
+    end
+
+    @testset "joint (Geweke) check, several trees, bandwidth learned" begin
+        # Successive-conditional simulator (Geweke 2004): one sweep given y,
+        # then a fresh y ~ N(f(x), sigma^2) given the state. If every step
+        # leaves its conditional invariant, the prior is the stationary law
+        # of the trees, bandwidths and leaves. The one-tree checks above reach
+        # only a leaf or a stump; here beta = 1 lets trees grow to depth 6 or
+        # more, so the change move with descendants, deaths below the root,
+        # the bandwidth walk and the prior redraw act together with the
+        # likelihood and several trees' residuals. Exact values: leaves per
+        # tree sum_d N_d (1 - q(d)) with N_0 = 1, N_{d+1} = 2 q(d) N_d; mean
+        # bandwidth 1 / rate; mean squared leaf sigma_mu^2.
+        n, p, T = 15, 3, 3
+        alpha, beta, rate, sigma, sigma_mu = 0.95, 1.0, 10.0, 0.5, 0.6
+        q(d) = alpha * (1 + d)^(-beta)
+        leaves_exact = let N = 1.0, L = 0.0
+            for d in 0:80
+                L += N * (1 - q(d))
+                N *= 2 * q(d)
+            end
+            L
+        end
+        X = rand(StableRNG(3), n, p)
+        settings = S._SoftSettings(T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, true, false,
+            false, false, 1, Float64(p), (0.5, 1.0), sigma, sigma_mu)
+        nchains, nsave, thin, warm = 4, 15_000, 3, 500
+        leaves, tau, mu2 = (zeros(nchains, nsave) for _ in 1:3)
+        for c in 1:nchains
+            rng = S._chain_rng(UInt64(17), c)
+            s = S._SoftSampler(X, zeros(n), nothing, 0.0, collect(1:p), settings, rng)
+            s.y .= sigma .* randn(rng, n)
+            for d in 1:(warm + nsave), r in 1:thin
+                S._soft_iterate!(s)
+                s.y .= s.total .+ sigma .* randn(rng, n)
+                if d > warm && r == thin
+                    k = d - warm
+                    leaves[c, k] = mean(S._soft_nleaves(t) for t in s.trees)
+                    tau[c, k] = mean(t.tau for t in s.trees)
+                    mu2[c, k] = mean(t.mu[l]^2 for t in s.trees for l in S._soft_leaves(t))
+                end
+            end
+        end
+        for (draws, exact, bound) in ((leaves, leaves_exact, 0.02), (tau, 1 / rate, 0.001),
+                                      (mu2, sigma_mu^2, 0.004))
+            est, se = batch_mean(draws)
+            @test se < bound
+            @test abs(est - exact) < 4.5 * se
+        end
     end
 
     @testset "interface" begin
