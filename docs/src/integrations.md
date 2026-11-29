@@ -9,7 +9,7 @@ package it integrates with, and costs nothing otherwise.
 | (core) Tables.jl | Any table as predictors: `bart(table, y)`, `predict(fit, table)` ([Predictors](predictors.md)) |
 | StatsModels | `bart(@formula(y ~ x1 + x2), table)` |
 | CategoricalArrays | `CategoricalArray` columns as unordered or ordered categoricals, with their declared levels |
-| MLJModelInterface (or MLJ) | [`BARTRegressor`](@ref), an MLJ model |
+| MLJModelInterface (or MLJ) | [`BARTRegressor`](@ref) and [`BARTClassifier`](@ref), MLJ models |
 | MCMCChains | `Chains(fit)` |
 | MCMCDiagnosticTools | R-hat and effective sample sizes in [`convergence_diagnostics`](@ref) and the display of a fit |
 | RecipesBase (loaded by Plots) | Plot recipes for a fit |
@@ -68,7 +68,26 @@ MLJTestInterface in the package's test suite.
 Because an extension cannot add names to the package, the model type lives
 in the extension and `BARTRegressor` is a function that constructs it; its
 MLJ load path is `BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)`.
-A classifier will be added with the probit outcome.
+
+### Classifier
+
+```julia
+model = BARTClassifier(link = :probit, nburn = 500, nsave = 500, seed = 1)
+mach = machine(model, X, y)          # y a Multiclass or OrderedFactor vector
+fit!(mach)
+predict(mach, Xnew)                  # UnivariateFinite distributions
+predict_mode(mach, Xnew)
+```
+
+[`BARTClassifier`](@ref) is probabilistic: each prediction is a
+`UnivariateFinite` distribution whose class probabilities are posterior
+means. With two classes it is one probit or logit fit (`link`) of the
+second class of the target's pool against the first; with more, it is
+[`bart_multinomial`](@ref) with `link` and `construction` (`:sequential` or
+`:one_vs_rest`). Every class of the pool must have training rows. It passes
+the interface tests of MLJTestInterface for binary and multiclass targets
+in the package's test suite. Its load path is
+`BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)`.
 
 ## MCMCChains
 
@@ -164,4 +183,5 @@ the interface is written once against its final form.
 save_fit
 load_fit
 BARTRegressor
+BARTClassifier
 ```

@@ -75,6 +75,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
   unchanged (`test/test_pinned_draws.jl`). The equivalence screen against
   BART 2.9.10 is in `test/reference/m8-equivalence-manifest.json` and
   `lab/wiki/parity/bart-r-m8.md`.
+- **M8 follow-up.** `survival_expansion`, `bart_survival`,
+  `survival_function` and `hazard_function` take `time_dependent = a => b`
+  (BART's `ztimes` and `zdelta`): covariates that switch on during
+  follow-up. `SurvivalFit` gained a field `time_dependent` (the
+  three-argument constructor still works). New export `BARTClassifier`, a
+  probabilistic MLJ model for binary (probit or logit) and multiclass
+  targets in the MLJModelInterface extension. Fix: `bart_competing_risks`
+  failed with a `MethodError` when its two component fits had different bin
+  types (more than 255 cutpoints in one model only); `CompetingRisksFit` now
+  has one type parameter per fit. The M8 manifest gained amendments 1 and 2
+  (screens of `crisk.bart`, `crisk2.bart` and `recur.bart`). Vignettes 04
+  (classification) and 12 (survival) with BART companions. No existing
+  draw, fingerprint or format changes.
 
 - **Performance (M6).** Faster sweeps and prediction with the same draws:
   for a given seed every draw, fit and prediction is bit-identical to

@@ -2,7 +2,10 @@
 # Black-box runs of BART 2.9.10 for the M8 equivalence screen
 # (test/reference/m8-equivalence-manifest.json): pbart, gbart (logit),
 # mbart, mbart2, surv.bart, abart and wbart with standard-deviation
-# multipliers. Public interface only; the engine is run, not read. The
+# multipliers; by amendment 1 also crisk.bart, crisk2.bart and recur.bart
+# (for "recur", y.tsv and status.tsv are the N x J times and delta matrices,
+# NA-padded, and tx_test.tsv receives the engine's prediction design).
+# Public interface only; the engine is run, not read. The
 # settings passed are those the approved specifications list
 # (lab/wiki/specs/bart-r-*.md).
 #
@@ -87,6 +90,42 @@ for (chain in seq_len(chains)) {
     values <- cbind(fit$yhat.test, sigma^2)
     splits <- splits_of(fit$varcount)
     realized <- list(offset = fit$offset, nsigma = length(fit$sigma), ndraws = nrow(values))
+  } else if (model %in% c("crisk", "crisk2")) {
+    # Amendments 1 and 2. The call fails in the engine's model-matrix step
+    # when xinfo is given, and the cause-2 model does not use xinfo2, so each
+    # model gets its default grid with numcut above every column's distinct
+    # count: the midpoint grid of its own rows (wbart page, "Cutpoints"), the
+    # package's default. Both grids are written out and checked.
+    status <- as.numeric(read_matrix("status.tsv"))
+    offsets <- as.numeric(strsplit(setting("offsets"), ",")[[1]])
+    f <- if (model == "crisk") BART::crisk.bart else BART::crisk2.bart
+    args <- common
+    args$xinfo <- NULL
+    args$numcut <- 100000L
+    fit <- quiet(do.call(f, c(list(x.train = X, times = y, delta = status, x.test = probes,
+      K = as.integer(num("K")), type = "pbart", offset = offsets[1], offset2 = offsets[2]),
+      args)))
+    values <- cbind(fit$surv.test, fit$cif.test, fit$cif.test2, splits_of(fit$varcount2))
+    splits <- splits_of(fit$varcount)
+    grid_text <- function(cuts) vapply(cuts, function(v) paste(sprintf("%.17g", v),
+      collapse = ","), "")
+    writeLines(c(grid_text(fit$treedraws$cutpoints), grid_text(fit$treedraws2$cutpoints)),
+      file.path(dir, "grids.txt"))
+    realized <- list(offset = fit$offset, offset2 = fit$offset2, K = fit$K,
+      times = paste(sprintf("%.17g", fit$times), collapse = ","), ndraws = nrow(values))
+  } else if (model == "recur") {
+    # Amendment 1. recur.bart builds its own test design from x.train.
+    times <- as.matrix(utils::read.table(file.path(dir, "y.tsv"), header = FALSE))
+    delta <- read_matrix("status.tsv")
+    fit <- quiet(do.call(BART::recur.bart, c(list(x.train = X, times = times, delta = delta,
+      type = "pbart", offset = num("offset")), common)))
+    values <- fit$cum.test
+    splits <- splits_of(fit$varcount)
+    tx <- matrix(sprintf("%.17g", fit$tx.test), nrow(fit$tx.test))
+    utils::write.table(tx, file.path(dir, "tx_test.tsv"), sep = "\t",
+      row.names = FALSE, col.names = FALSE, quote = FALSE)
+    realized <- list(offset = fit$offset, K = fit$K,
+      times = paste(sprintf("%.17g", fit$times), collapse = ","), ndraws = nrow(values))
   } else if (model == "wbart_sd") {
     w <- as.numeric(read_matrix("w.tsv"))
     fit <- quiet(do.call(BART::wbart, c(list(x.train = X, y.train = y, x.test = probes,

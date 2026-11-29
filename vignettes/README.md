@@ -18,7 +18,9 @@ package. HTML and PDF renders are local-only build artifacts.
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 | 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
 | 09 | [Leaf regression on a basis](09_leaf_regression/09_leaf_regression.md) | [StochTree](09_leaf_regression/R/09_leaf_regression.md) |
+| 04 | [Classification: probit, logit and several classes](04_classification/04_classification.md) | [BART](04_classification/R/04_classification.md) |
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
+| 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
@@ -63,7 +65,8 @@ cd 01_introduction/R && quarto render 01_introduction.qmd --to gfm
 The checked-in renders were made with Julia 1.13.4, R 4.6.0, dbarts 0.9-34,
 BART 2.9.10, StochTree 0.4.5, coda 0.19-4.1 and Quarto 1.9.38 on aarch64
 macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
-2026-11-28 while milestone M5 was in progress. A fit is reproducible from its seed on
+2026-11-28 while milestone M5 was in progress, and vignettes 04 and 12 and
+their companions on 2026-11-29 during the M8 follow-up. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 
@@ -81,6 +84,9 @@ Currently that covers `01_introduction/data.csv` and `data_test.csv`,
 `02_priors_and_calibration/data.csv`, `03_convergence_and_diagnostics/data.csv`,
 `06_categorical_and_missing/data.csv` and `data_test.csv` (missing values are
 empty fields), and `07_migrating/data.csv`.
+Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
+`classes.csv` and `classes_test.csv`, and vignette 12 reads
+`12_survival/data.csv` and `crisk.csv`, from the same script.
 
 A fixed seed pins the random stream of one Julia version. If a future Julia
 release changes the stream of `Xoshiro`, regenerating would change the CSV

@@ -189,11 +189,119 @@ function gen_leaf_regression()
             ["z" => ztest, "a" => a(Xtest), "b" => b(Xtest)]))
 end
 
+# The standard normal distribution function, for the true probabilities
+# written next to the simulated data (Base has no erfc, and this script
+# depends on nothing but Random): erfc by the Maclaurin series of erf for
+# |x| < 3 (absolute error about 1e-12 at the ends) and by the continued
+# fraction of the tail beyond.
+normal_cdf(z) = 0.5 * erfc_approx(-z / sqrt(2))
+function erfc_approx(x::Float64)
+    if abs(x) < 3
+        term, total, k = x, x, 0
+        while abs(term) > 1e-17 * abs(total)
+            k += 1
+            term *= -x^2 / k
+            total += term / (2k + 1)
+        end
+        return 1 - 2 / sqrt(pi) * total
+    end
+    # Continued fraction for x >= 3 (and the reflection for x <= -3).
+    y = abs(x)
+    f = y
+    for n in 60:-1:1
+        f = y + (n / 2) / f
+    end
+    tail = exp(-y^2) / sqrt(pi) / f
+    return x > 0 ? tail : 2 - tail
+end
+
+# ── 04_classification: binary.csv, binary_test.csv, classes.csv, classes_test.csv
+#   Binary: x1, ..., x5 ~ U(0, 1) (x4 and x5 irrelevant);
+#     P(y = 1 | x) = Phi(1.5 sin(pi x1) + 2 (x2 - 0.5) - 1.5 [x3 > 0.7] - 0.5)
+#     (a probit model); 500 training rows (predictors, y and the true
+#     probability p) and 500 test rows (predictors and p).
+#   Classes: x1, x2, x3 ~ U(0, 1) (x3 irrelevant); three classes A, B, C with
+#     probabilities proportional to exp(eta), eta_A = 0,
+#     eta_B = 3 (x1 - 0.5), eta_C = 2.5 sin(pi x2) - 1.5
+#     (a multinomial logit model); 600 training rows (predictors, class and
+#     the true probabilities pA, pB, pC) and 300 test rows (predictors and
+#     the true probabilities).
+function gen_classification()
+    rng = Xoshiro(20261204)
+    binary_p(X) = [normal_cdf(1.5 * sin(pi * X[i, 1]) + 2 * (X[i, 2] - 0.5) -
+                              1.5 * (X[i, 3] > 0.7) - 0.5) for i in axes(X, 1)]
+    X = rand(rng, 500, 5)
+    Xtest = rand(rng, 500, 5)
+    u = rand(rng, 500)
+    p = binary_p(X)
+    names = ["x$j" for j in 1:5]
+    write_csv(joinpath(VIGNETTES, "04_classification", "binary.csv"),
+        vcat([names[j] => X[:, j] for j in 1:5],
+            Pair{String,AbstractVector}["y" => Int.(u .< p), "p" => p]))
+    write_csv(joinpath(VIGNETTES, "04_classification", "binary_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:5], ["p" => binary_p(Xtest)]))
+    function class_p(X)
+        out = zeros(size(X, 1), 3)
+        for i in axes(X, 1)
+            eta = (0.0, 3 * (X[i, 1] - 0.5), 2.5 * sin(pi * X[i, 2]) - 1.5)
+            total = sum(exp, eta)
+            out[i, :] .= exp.(eta) ./ total
+        end
+        return out
+    end
+    Z = rand(rng, 600, 3)
+    Ztest = rand(rng, 300, 3)
+    v = rand(rng, 600)
+    P = class_p(Z)
+    labels = [v[i] < P[i, 1] ? "A" : v[i] < P[i, 1] + P[i, 2] ? "B" : "C" for i in 1:600]
+    Ptest = class_p(Ztest)
+    write_csv(joinpath(VIGNETTES, "04_classification", "classes.csv"),
+        vcat([names[j] => Z[:, j] for j in 1:3],
+            Pair{String,AbstractVector}["class" => labels, "pA" => P[:, 1], "pB" => P[:, 2],
+                "pC" => P[:, 3]]))
+    write_csv(joinpath(VIGNETTES, "04_classification", "classes_test.csv"),
+        vcat([names[j] => Ztest[:, j] for j in 1:3],
+            ["pA" => Ptest[:, 1], "pB" => Ptest[:, 2], "pC" => Ptest[:, 3]]))
+end
+
+# ── 12_survival: data.csv, crisk.csv ────────────────────────────────────────
+#   data.csv, a log-normal accelerated failure time model: x1 ~ U(0, 1),
+#     x2 ~ Bernoulli(0.5) (a treatment), x3 ~ U(0, 1) irrelevant;
+#     log T = 0.5 + sin(pi x1) - 0.6 x2 + 0.5 e, e ~ N(0, 1); censoring
+#     C ~ U(0, 8) independently; time = min(T, C), status = [T <= C].
+#     300 rows (predictors, time, status).
+#   crisk.csv, two competing causes with constant cause-specific hazards:
+#     x ~ U(0, 1); lambda1(x) = 0.3 exp(x), lambda2(x) = 0.25 exp(1 - 2 x);
+#     censoring C ~ U(0, 6); time = min(T1, T2, C) and status 0 (censored),
+#     1 or 2 (the first cause). 300 rows (x, time, status).
+function gen_survival()
+    rng = Xoshiro(20261212)
+    n = 300
+    x1 = rand(rng, n)
+    x2 = Int.(rand(rng, n) .< 0.5)
+    x3 = rand(rng, n)
+    e = randn(rng, n)
+    c = 8 .* rand(rng, n)
+    t = exp.(0.5 .+ sin.(pi .* x1) .- 0.6 .* x2 .+ 0.5 .* e)
+    write_csv(joinpath(VIGNETTES, "12_survival", "data.csv"),
+        Pair{String,AbstractVector}["x1" => x1, "x2" => x2, "x3" => x3, "time" => min.(t, c),
+            "status" => Int.(t .<= c)])
+    x = rand(rng, n)
+    t1 = -log.(rand(rng, n)) ./ (0.3 .* exp.(x))
+    t2 = -log.(rand(rng, n)) ./ (0.25 .* exp.(1 .- 2 .* x))
+    cc = 6 .* rand(rng, n)
+    time = min.(t1, t2, cc)
+    status = [t1[i] <= min(t2[i], cc[i]) ? 1 : t2[i] <= cc[i] ? 2 : 0 for i in 1:n]
+    write_csv(joinpath(VIGNETTES, "12_survival", "crisk.csv"),
+        Pair{String,AbstractVector}["x" => x, "time" => time, "status" => status])
+end
+
 for (generator, directory) in ((gen_friedman, "01_introduction"),
     (gen_priors, "02_priors_and_calibration"),
     (gen_convergence, "03_convergence_and_diagnostics"),
     (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"),
-    (gen_gfr, "08_grow_from_root"), (gen_leaf_regression, "09_leaf_regression"))
+    (gen_gfr, "08_grow_from_root"), (gen_leaf_regression, "09_leaf_regression"),
+    (gen_classification, "04_classification"), (gen_survival, "12_survival"))
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end

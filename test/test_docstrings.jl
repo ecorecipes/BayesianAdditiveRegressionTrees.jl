@@ -55,7 +55,9 @@
         :cumulative_intensity, :AFTFit, :bart_aft, :hotdeck_impute,
         # M7 part 3
         :RandomEffectsFit, :bart_random_effects, :random_effects,
-        :HeteroskedasticFit, :bart_heteroskedastic, :conditional_variance])
+        :HeteroskedasticFit, :bart_heteroskedastic, :conditional_variance,
+        # M8 follow-up.
+        :BARTClassifier])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another
