@@ -1,0 +1,149 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-11-29T02:20:00Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model (FixedDepthSampler, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; lab/wiki/provenance/fixed-depth-heap-sampler.md), the P0 kernel comparison on unrelated random inputs (lab/wiki/parity/bartz-fixed-depth.md), and the generated data (cutpoint counts and response ranges), whose digests are below.",
+  "amendments": [
+    {
+      "when": "2026-11-29T03:05:00Z, after the full plan (results/summary-bartz-full.json) and before any run of the plan added here",
+      "what": "amendment 1: plan 'long' added (4 chains, burn 5000, thin 25, nsave 2000, seed label 2026112971) and a 'thin' entry for plans (default 1; bartz keeps every thin-th state after the burn-in, as the package does). No workload, functional, margin, policy or prediction changed; the predictions of 'full' apply to 'long'.",
+      "why": "in the full plan every functional of both workloads missed a readiness gate on both sides (bulk ESS 42 to 975 against 400, split R-hat up to 1.52 against 1.01); none failed, every |delta| was below its bound. CLAUDE.md: lengthen the chains, never change a margin. Thinning keeps the package's stored trees (Float64 heap arrays) to a few hundred megabytes."
+    }
+  ],
+  "policy": {
+    "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "package: fixed_depth_bart(...; seed = seed_label, nchains), chain c using the stream (seed_label, c); bartz: chain c is jax.random.key((seed_label mod 1000000) * 10 + c), split once per step",
+  "engine": {
+    "id": "bartz",
+    "version": "0.14.0",
+    "adapter": "test/reference/adapters/bartz_fixed_depth.py (command chains), environment test/reference/setup_bartz.sh",
+    "settings": "bartz.mcmcstep.init with the package's binned design (X transposed, uint16), max_split = the number of cutpoints of each column, the package's transformed response (float32) and offset 0, p_nonterminal = make_p_nonterminal(max_depth + 1, alpha, beta), leaf_prior_cov_inv = Wishart(None, None, 1 / tau2) (fixed), error_cov_inv = Wishart(nu, nu * lambda, 1 / sigest_transformed^2), min_points_per_leaf = min_leaf_n, min_points_per_decision_node = None, filter_splitless_vars = the number of columns without a cutpoint, other arguments at their defaults (float32, no sparsity, no quantization)",
+    "regime": "same model: bartz's prior with min_points_per_leaf and no decision-node minimum is the package's globally conditioned grid prior with max_depth = bartz maxdepth - 1 and the leaf-size indicator; the leaf and noise priors and the initial noise variance are passed from the package's calibration"
+  },
+  "package": {
+    "sampler": "fixed_depth_bart (FixedDepthSampler), float_type = Float64, device = nothing (host loops), refresh_every = 100",
+    "grid": "the package's default midpoint grid of the training design, shared with bartz as the binned design"
+  },
+  "functionals": {
+    "sigma2": "the noise variance, original units",
+    "f(q)": "the regression function at probe row q, original units",
+    "tree_size_mean_leaves": "the number of leaves per tree, averaged over the trees of a draw (bartz grove.forest_mean_leaves)"
+  },
+  "workloads": [
+    {
+      "id": "friedman_n400_p10_d5",
+      "generator_seed": 2026112931,
+      "generator": "bartz_fixed_depth.jl workload: X uniform 400 x 10 (StableRNG), y = Friedman's function of the first five columns + N(0, 1); probes: five rows given in the generator",
+      "data_sha256": "cec566065a3771a86a7f66fac31c9443a19e5ffde322153928468241188c762a",
+      "model": {
+        "ntrees": 50,
+        "max_depth": 5,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "nu": 3.0,
+        "calibration_q": 0.9,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigest": "the package default (least squares)"
+      },
+      "margins": {
+        "sigma2": 0.1,
+        "mean_function_probe": 0.25,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "short": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
+        },
+        "long": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
+        }
+      }
+    },
+    {
+      "id": "step_n300_p4_d2",
+      "generator_seed": 2026112932,
+      "generator": "bartz_fixed_depth.jl workload: X uniform 300 x 4 (StableRNG), y = 2 [x1 > 0.5] - [x2 > 0.3] + x3 + N(0, 0.25); probes: five rows given in the generator",
+      "data_sha256": "2ce5527eeadba248a91d679c05d69b7c9ffbf1faab1565d385b501638a3e064b",
+      "model": {
+        "ntrees": 20,
+        "max_depth": 2,
+        "min_leaf_n": 1,
+        "k": 2.0,
+        "nu": 3.0,
+        "calibration_q": 0.9,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigest": "the package default (least squares)"
+      },
+      "margins": {
+        "sigma2": 0.025,
+        "mean_function_probe": 0.1,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "short": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
+        },
+        "long": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
+        }
+      }
+    }
+  ],
+  "short": {
+    "purpose": "inside Pkg.test (test/reference/test_bartz_oracles.jl): the adapter runs, and no functional with a predicted pass fails",
+    "chains": 4,
+    "burn": 300,
+    "nsave": 500,
+    "seed_labels": [
+      "2026112941"
+    ]
+  },
+  "full": {
+    "purpose": "the screen, by test/reference/run_bartz_equivalence.jl outside Pkg.test; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "chains": 4,
+    "burn": 1000,
+    "nsave": 4000,
+    "seed_labels": [
+      "2026112951"
+    ]
+  },
+  "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group; 'none' means no prediction (the short plan is too short for the readiness gates on that group). The short-plan test fails only on a 'fail' verdict for a group predicted to pass; every verdict is reported.",
+  "long": {
+    "purpose": "the screen after amendment 1, by test/reference/run_bartz_equivalence.jl long; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "chains": 4,
+    "burn": 5000,
+    "thin": 25,
+    "nsave": 2000,
+    "seed_labels": [
+      "2026112971"
+    ]
+  }
+}

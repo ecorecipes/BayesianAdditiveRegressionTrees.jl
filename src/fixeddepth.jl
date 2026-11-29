@@ -537,6 +537,37 @@ function _fd_tree_counts(s::FixedDepthSampler{T}, t::Int) where {T}
     return total, num_growable, num_prunable
 end
 
+# bartz `choose_leaf`: the probability that the grow proposal picks leaf
+# `node` of tree `t`, and the number of nodes with two leaf children once it
+# has two (`node` becomes one, and its parent stops being one if it was).
+function _fd_grow_choice(s::FixedDepthSampler{T}, t::Int, node::Int) where {T}
+    ninternal = _fd_ninternal(s.max_depth)
+    total, _, num_prunable = _fd_tree_counts(s, t)
+    prob_choose = s.p_split[_fd_depth(node) + 1] / total
+    parent = node >> 1
+    cut = view(s.cut, :, t)
+    after = num_prunable + 1 -
+            (parent >= 1 && _fd_leaf_parent(cut, ninternal, parent) ? 1 : 0)
+    return prob_choose, after
+end
+
+# bartz `choose_leaf_parent`: the probability that the grow proposal of the
+# tree pruned at `node` picks `node` (its growable leaves are those of tree
+# `t` less the two children, plus `node`), and the number of nodes with two
+# leaf children before the prune.
+function _fd_prune_choice(s::FixedDepthSampler{T}, t::Int, node::Int) where {T}
+    ninternal = _fd_ninternal(s.max_depth)
+    _, _, num_prunable = _fd_tree_counts(s, t)
+    after = zero(T)
+    for candidate in 1:ninternal
+        (candidate == node || (s.growable[candidate, t] && (candidate >> 1) != node)) ||
+            continue
+        after += s.p_split[_fd_depth(candidate) + 1]
+    end
+    prob_choose = s.p_split[_fd_depth(node) + 1] / (after != 0 ? after : one(T))
+    return prob_choose, num_prunable
+end
+
 """
     _fd_move(s, t, grow, node, v, c, logu) -> _FDMove
 
@@ -550,30 +581,10 @@ function _fd_move(s::FixedDepthSampler{T}, t::Int, grow::Bool, node::Int, v::Int
     ninternal = _fd_ninternal(s.max_depth)
     var = view(s.var, :, t)
     cut = view(s.cut, :, t)
-    growable = view(s.growable, :, t)
     p_split = s.p_split
-    total, num_growable, num_prunable = _fd_tree_counts(s, t)
-    if grow
-        prob_choose = p_split[_fd_depth(node) + 1] / total
-        parent = node >> 1
-        # The nodes with two leaf children once `node` has two: `node` becomes
-        # one, and its parent stops being one if it was.
-        prunable_after = num_prunable + 1 -
-                         (parent >= 1 && _fd_leaf_parent(cut, ninternal, parent) ? 1 : 0)
-        partial = _fd_partial_ratio(prob_choose, prunable_after, node)
-    else
-        # The probability that the grow proposal of the pruned tree picks
-        # `node`: its growable leaves are these less the two children, plus
-        # `node`.
-        after = zero(T)
-        for candidate in 1:ninternal
-            (candidate == node || (growable[candidate] && (candidate >> 1) != node)) ||
-                continue
-            after += p_split[_fd_depth(candidate) + 1]
-        end
-        prob_choose = p_split[_fd_depth(node) + 1] / (after != 0 ? after : one(T))
-        partial = _fd_partial_ratio(prob_choose, num_prunable, node)
-    end
+    _, num_growable, _ = _fd_tree_counts(s, t)
+    prob_choose, prunable = grow ? _fd_grow_choice(s, t, node) : _fd_prune_choice(s, t, node)
+    partial = _fd_partial_ratio(prob_choose, prunable, node)
     l, r = _fd_split_range(var, cut, s.ncuts, node, v)
     navail = _fd_num_available(var, cut, s.ncuts, node)
     # Eligibility of the children as leaves, ignoring row counts: another
@@ -724,10 +735,17 @@ end
     return Int(s.count[node, t]), s.leaf[node, t]
 end
 
-@inline function _fd_draw_leaf(rng::AbstractRNG, sum_residual::T, count::Integer,
-    error_precision::T, leaf_precision::T) where {T}
+@inline _fd_draw_leaf(rng::AbstractRNG, sum_residual::T, count::Integer,
+    error_precision::T, leaf_precision::T) where {T} =
+    _fd_leaf_value(sum_residual, count, error_precision, leaf_precision, randn(rng, T))
+
+# The conditional draw of a leaf from a standard normal variate `z`: the mean
+# `sum * mean_factor` plus `z * sqrt(var_post)` (bartz: `mean_post +
+# centered_leaves`).
+@inline function _fd_leaf_value(sum_residual::T, count::Integer, error_precision::T,
+    leaf_precision::T, z::T) where {T}
     var_post, mean_factor = _fd_leaf_terms(count, error_precision, leaf_precision)
-    return sum_residual * mean_factor + randn(rng, T) * sqrt(var_post)
+    return sum_residual * mean_factor + z * sqrt(var_post)
 end
 
 # ─── Sweeps ─────────────────────────────────────────────────────────────────

@@ -61,6 +61,10 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
 # M8: BART 2.9.10's binary, categorical, survival, AFT and weighted samplers
 # against the package (test/reference/m8-equivalence-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
+# M9: the fixed-depth model against bartz 0.14.0, P0 kernels and the short
+# plan of test/reference/bartz-equivalence-manifest.json (needs
+# test/reference/setup_bartz.sh).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called

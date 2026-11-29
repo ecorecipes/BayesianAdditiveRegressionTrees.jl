@@ -57,6 +57,7 @@ makedocs(;
         "Comparison with Other Engines" => "comparison.md",
         "Grow-from-Root Warm Starts" => "gfr.md",
         "Leaf Regression on a Basis" => "leaf_regression.md",
+        "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
     ],
 )
 
