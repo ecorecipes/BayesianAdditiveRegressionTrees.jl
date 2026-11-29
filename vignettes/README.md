@@ -22,6 +22,8 @@ package. HTML and PDF renders are local-only build artifacts.
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
+| 18 | [Missing data, variable selection and interactions](18_missing_data_selection/18_missing_data_selection.md) | [bartMachine](18_missing_data_selection/R/18_missing_data_selection.md) |
+| 19 | [BART-BMA: model averaging of sums of trees (approximate)](19_bart_bma/19_bart_bma.md) | [bartBMA](19_bart_bma/R/19_bart_bma.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.

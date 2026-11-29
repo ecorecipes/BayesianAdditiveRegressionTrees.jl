@@ -373,3 +373,57 @@ for (generator, directory) in ((gen_heteroskedastic, "17_heteroskedastic"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
+
+# ── 18_missing_data_selection: data.csv, data_test.csv ──────────────────────
+#   x1, ..., x8 ~ U(0, 1) independently; only x1, ..., x5 enter the mean:
+#   f(x) = Friedman's function, y = f(x) + 3 m4 + e, e ~ N(0, 1),
+#   where x1 is missing completely at random with probability 0.15 and x4 is
+#   missing with probability 0.3 (m4 = 1), in which case y is 3 higher
+#   (informative missingness). 400 training rows and 400 test rows with a
+#   fresh response; the column f is the mean f(x) + 3 m4; a missing value is
+#   written as NA.
+function gen_missing_data_selection()
+    rng = Xoshiro(20261129)
+    p = 8
+    function draw(n)
+        X = rand(rng, n, p)
+        e = randn(rng, n)
+        m1 = rand(rng, n) .< 0.15
+        m4 = rand(rng, n) .< 0.3
+        f = [friedman(X[i, 1], X[i, 2], X[i, 3], X[i, 4], X[i, 5]) for i in 1:n]
+        y = f .+ 3 .* m4 .+ e
+        cols = Any[X[:, j] for j in 1:p]
+        cols[1] = [m1[i] ? "NA" : string(X[i, 1]) for i in 1:n]
+        cols[4] = [m4[i] ? "NA" : string(X[i, 4]) for i in 1:n]
+        return Pair{String,AbstractVector}[vcat(["x$j" => cols[j] for j in 1:p], ["y" => y, "f" => f .+ 3 .* m4])...]
+    end
+    write_csv(joinpath(VIGNETTES, "18_missing_data_selection", "data.csv"), draw(400))
+    write_csv(joinpath(VIGNETTES, "18_missing_data_selection", "data_test.csv"), draw(400))
+end
+
+for (generator, directory) in ((gen_missing_data_selection, "18_missing_data_selection"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
+# ── 19_bart_bma: data.csv, data_test.csv ────────────────────────────────────
+#   x1, ..., x5 ~ U(0, 1) independently, f(x) = Friedman's function,
+#   y = f(x) + e, e ~ N(0, 1); 300 training rows and 500 test rows (with a
+#   fresh response and the true f).
+function gen_bart_bma()
+    rng = Xoshiro(20261130)
+    p = 5
+    function draw(n)
+        X = rand(rng, n, p)
+        e = randn(rng, n)
+        f = [friedman(X[i, 1], X[i, 2], X[i, 3], X[i, 4], X[i, 5]) for i in 1:n]
+        return vcat(["x$j" => X[:, j] for j in 1:p], ["y" => f .+ e, "f" => f])
+    end
+    write_csv(joinpath(VIGNETTES, "19_bart_bma", "data.csv"), draw(300))
+    write_csv(joinpath(VIGNETTES, "19_bart_bma", "data_test.csv"), draw(500))
+end
+
+for (generator, directory) in ((gen_bart_bma, "19_bart_bma"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
