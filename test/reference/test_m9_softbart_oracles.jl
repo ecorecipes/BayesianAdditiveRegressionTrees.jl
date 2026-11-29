@@ -26,6 +26,8 @@ m9o_group(name) = startswith(name, "f(") ? "f" :
         end
         results = Any[]
         for entry in manifest["workloads"]
+            # Workloads added by an amendment for the long plans only.
+            haskey(get(entry, "plans", Dict()), "short") || continue
             @testset "$(entry["id"])" begin
                 result = M9SoftEquivalence.compare_workload(entry, "short", seed_label,
                     joinpath(output, "m9-softbart"); manifest = manifest)
