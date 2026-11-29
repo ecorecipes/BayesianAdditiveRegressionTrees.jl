@@ -8,6 +8,11 @@
       "what": "amendment 1: three workloads added, crisk_n200_K10 (crisk.bart), crisk2_n200_K10 (crisk2.bart) and recur_n100_T20 (recur.bart), with their generators, digests, functionals, margins, plans and predicted verdicts; the not_run entry for crisk.bart, crisk2.bart and recur.bart is superseded by them. No margin, plan or prediction of the original workloads changed.",
       "seen_beforehand": "the approved survival page; the formals of crisk.bart, crisk2.bart and recur.bart; black-box runs of recur.pre.bart and crisk.pre.bart on toy inputs (no sampling); the generated data: 55 censored, 94 cause-1 and 51 cause-2 subjects, 1100 cause-1 person-time rows on a 10-point grid; 100 recurrent-event subjects, 1397 person-time rows, 426 events, grid 1 to 20",
       "why": "the M8 milestone page lists these screens as not done; the harness, the adapter and the short-plan test were extended for them (test/reference/m8_equivalence.jl, adapters/bart_r_m8.R, test_m8_oracles.jl)"
+    },
+    {
+      "when": "2026-11-29T00:55:00Z, after two short-plan runs of the amendment-1 workloads outside Pkg.test (the first ended in an engine error before any draw; the second compared the draws, no functional failed, every one missed a readiness gate) and before any full-plan run",
+      "what": "amendment 2: the cutpoints of crisk_n200_K10 and crisk2_n200_K10. Each component model now has the midpoint grid of its own rows on both sides: the package's default grids (no cutpoints keyword), and the engine's default grids with numcut = 100000 and neither xinfo nor xinfo2. The harness checks the engine's reported cutpoints of both models against the package's (relative 1e-14). The declared 'grid' entries of the two workloads are superseded; nothing else changed.",
+      "why": "black-box: crisk.bart and crisk2.bart fail in the model-matrix step whenever xinfo is supplied ('the condition has length > 1'), and with xinfo2 supplied the cause-2 model's reported cutpoints are those of its own rows, not xinfo2 (toy inputs, and the second short run: 186 and 144 cause-2 covariate cutpoints against 199 supplied). In that short run the package's cause-2 model had the cause-1 grid, so its prior over splits was not the engine's; the run is not used."
     }
   ],
   "policy": {

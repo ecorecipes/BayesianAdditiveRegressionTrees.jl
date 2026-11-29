@@ -201,21 +201,28 @@ function workload(entry)
             keep = first.y .== 0
             offsets = [normal_quantile(sum(first.y) / length(first.y)),
                 normal_quantile(sum(second.y[keep]) / count(keep))]
-            design = first.X
+            design, design2 = first.X, second.X[keep, :]
         else
             # The cause model: one row per subject with an event, outcome cause 1.
-            mapped = any_event.X[any_event.y.==1, :]
+            design2 = any_event.X[any_event.y.==1, :]
             cause = status[status.>0] .== 1
             offsets = [normal_quantile(sum(any_event.y) / length(any_event.y)),
                 normal_quantile(sum(cause) / length(cause))]
             design = any_event.X
-            size(mapped, 1) == count(>(0), status) || error("an event row is missing")
+            size(design2, 1) == count(>(0), status) || error("an event row is missing")
         end
-        # One grid for both models: the midpoint grid of the first model's
-        # rows, whose values include every value of the second model's rows.
+        # Amendment 2: each model has the midpoint grid of its own rows, the
+        # package's default and the engine's with numcut above every distinct
+        # count (the engine refuses xinfo and does not use xinfo2).
         grid = BARTData(design, zeros(size(design, 1))).cutpoints
+        grid2 = BARTData(design2, zeros(size(design2, 1))).cutpoints
+        for (j, cuts) in enumerate(grid2)
+            set = Set(cuts)
+            any(in(set), view(design2, :, j)) && error("a training value of $id equals a cutpoint")
+            j > 1 && any(in(set), view(probes, :, j - 1)) && error("a probe of $id equals a cutpoint")
+        end
         data = (kind = :crisk, specific = specific, X = X, times = times, status = status,
-            probes = probes, K = K, offsets = offsets, grid = grid,
+            probes = probes, K = K, offsets = offsets, grid = grid, grid2 = grid2,
             grid_times = first.times, engine_model = specific ? "crisk" : "crisk2",
             design = design, digest = digest(X, times, status))
     elseif id == "recur_n100_T20"
@@ -301,9 +308,10 @@ function run_package(data, plan, seed_label)
         series["tree_size"] = chains_by_draws(fit.fit.nleaves ./ data.m)
     elseif data.kind === :crisk
         fit = bart_competing_risks(data.times, data.status, data.X; K = data.K,
-            construction = data.specific ? :cause_specific : :any_cause, cutpoints = data.grid,
-            prior..., run...)
+            construction = data.specific ? :cause_specific : :any_cause, prior..., run...)
         fit.times == data.grid_times || error("the grid of the competing-risks fit moved")
+        (fit.fit1.data.cutpoints == data.grid && fit.fit2.data.cutpoints == data.grid2) ||
+            error("the cutpoints of the competing-risks fit are not the midpoint grids")
         # The package's default offsets are those supplied to the engine.
         realized = [fit.fit1.model.offset, fit.fit2.model.offset]
         realized ≈ data.offsets || error("the package's offsets $realized differ from " *
@@ -465,12 +473,23 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
     end
     realized = Dict(String(split(line, '\t')[1]) => String(strip(split(line, '\t')[2]))
                     for line in readlines(joinpath(dir, "realized.tsv")))
+    if data.kind === :crisk
+        # The engine's cutpoints of both models against the package's grid.
+        # R's reading of 17-digit decimals can be one unit in the last place
+        # off, so the comparison is relative, at 1e-14.
+        lines = readlines(joinpath(dir, "grids.txt"))
+        grids = [parse.(Float64, split(line, ',')) for line in lines]
+        expected = vcat(data.grid, data.grid2)
+        realized["grids_equal"] = string(length.(grids) == length.(expected) &&
+                                         all(isapprox.(grids, expected; rtol = 1e-14)))
+    end
     if data.kind === :recurrent
-        # The engine's prediction design against the package's.
+        # The engine's prediction design against the package's (as above).
         rows = [parse.(Float64, split(line, '\t')) for line in readlines(joinpath(dir,
             "tx_test.tsv"))]
         engine_test = permutedims(reduce(hcat, rows))
-        realized["tx_test_equal"] = string(engine_test == data.test)
+        realized["tx_test_equal"] = string(size(engine_test) == size(data.test) &&
+                                           isapprox(engine_test, data.test; rtol = 1e-14))
     end
     return series, realized
 end

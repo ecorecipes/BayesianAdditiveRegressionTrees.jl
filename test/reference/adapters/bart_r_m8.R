@@ -91,15 +91,26 @@ for (chain in seq_len(chains)) {
     splits <- splits_of(fit$varcount)
     realized <- list(offset = fit$offset, nsigma = length(fit$sigma), ndraws = nrow(values))
   } else if (model %in% c("crisk", "crisk2")) {
-    # Amendment 1. One grid for both models (xinfo2 = xinfo); offsets supplied.
+    # Amendments 1 and 2. The call fails in the engine's model-matrix step
+    # when xinfo is given, and the cause-2 model does not use xinfo2, so each
+    # model gets its default grid with numcut above every column's distinct
+    # count: the midpoint grid of its own rows (wbart page, "Cutpoints"), the
+    # package's default. Both grids are written out and checked.
     status <- as.numeric(read_matrix("status.tsv"))
     offsets <- as.numeric(strsplit(setting("offsets"), ",")[[1]])
     f <- if (model == "crisk") BART::crisk.bart else BART::crisk2.bart
+    args <- common
+    args$xinfo <- NULL
+    args$numcut <- 100000L
     fit <- quiet(do.call(f, c(list(x.train = X, times = y, delta = status, x.test = probes,
-      K = as.integer(num("K")), type = "pbart", offset = offsets[1], offset2 = offsets[2],
-      xinfo2 = xinfo), common)))
+      K = as.integer(num("K")), type = "pbart", offset = offsets[1], offset2 = offsets[2]),
+      args)))
     values <- cbind(fit$surv.test, fit$cif.test, fit$cif.test2, splits_of(fit$varcount2))
     splits <- splits_of(fit$varcount)
+    grid_text <- function(cuts) vapply(cuts, function(v) paste(sprintf("%.17g", v),
+      collapse = ","), "")
+    writeLines(c(grid_text(fit$treedraws$cutpoints), grid_text(fit$treedraws2$cutpoints)),
+      file.path(dir, "grids.txt"))
     realized <- list(offset = fit$offset, offset2 = fit$offset2, K = fit$K,
       times = paste(sprintf("%.17g", fit$times), collapse = ","), ndraws = nrow(values))
   } else if (model == "recur") {

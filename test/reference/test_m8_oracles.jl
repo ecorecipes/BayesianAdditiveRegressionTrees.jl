@@ -48,6 +48,7 @@ m8o_group(name) = startswith(name, "f(") ? "f" : name
                 if data.kind === :crisk
                     @test parse(Float64, realized["offset"]) == data.offsets[1]
                     @test parse(Float64, realized["offset2"]) == data.offsets[2]
+                    @test realized["grids_equal"] == "true"
                 end
                 data.kind === :recurrent && @test realized["tx_test_equal"] == "true"
                 data.kind in (:aft, :weighted) &&
