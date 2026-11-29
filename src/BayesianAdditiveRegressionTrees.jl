@@ -139,6 +139,8 @@ include("outcomes.jl")
 include("logit.jl")
 include("calibration.jl")
 include("sampler.jl")
+# M11: several chains and draw-based verbs for the model entry points.
+include("chains.jl")
 include("fit.jl")
 include("predict.jl")
 include("outcome_predict.jl")

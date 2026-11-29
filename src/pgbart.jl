@@ -774,8 +774,9 @@ end
     ParticleGibbsFit
 
 The result of [`bart_particle_gibbs`](@ref): saved draws of the sum of trees at the
-training rows (`draws`, observations by draws), the saved forests for
-prediction at new rows, and the settings. `fitted(fit)` is the posterior
+training rows (`draws`, observations by draws, `nsave * nchains` columns with
+chain `c` in columns `(c - 1) * nsave + 1` to `c * nsave`), the saved forests
+for prediction at new rows (in the same order), and the settings. `fitted(fit)` is the posterior
 mean at the training rows and `predict(fit, X)` the draws at new rows.
 
 # Example
@@ -803,22 +804,31 @@ struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
     nthin::Int
     seed::Union{Nothing,UInt64}
     kept_fraction::Float64
+    nchains::Int
 end
 
 function Base.show(io::IO, fit::ParticleGibbsFit{T}) where {T}
-    print(io, "ParticleGibbsFit(", size(fit.draws, 2), " draws, ", fit.ensemble.ntrees,
+    print(io, "ParticleGibbsFit(", _draws_label(size(fit.draws, 2) ÷ fit.nchains, fit.nchains),
+        ", ", fit.ensemble.ntrees,
         " trees, ", fit.nparticles, " particles, ", T, ")")
     return nothing
 end
 
 """
     bart_particle_gibbs(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
-            seed = nothing, rng = nothing, kwargs...) -> ParticleGibbsFit
+            nchains = 1, seed = nothing, rng = nothing, kwargs...) -> ParticleGibbsFit
 
 Run a [`ParticleGibbsSampler`](@ref) (every other keyword is passed to it)
 for `nburn` steps and then save `nsave` draws, one every `nthin` steps, of
 the sum of trees at the training rows and of the forest. Returns a
 [`ParticleGibbsFit`](@ref).
+
+With `nchains > 1` the chains run in parallel when Julia has several
+threads, chain `c` drawing from a stream that depends on the seed and `c`
+only, so a seed alone reproduces the run. `loglik` is then called from
+several tasks at once and must not mutate shared state. Observation weights
+are not a keyword here: a likelihood supplied by the caller states any
+weighting itself (for example `sum(w .* logpdf.(...))`).
 
 # Example
 
@@ -839,24 +849,35 @@ julia> f = predict(fit, [0.1; 0.9;;]); f[1] < 0 < f[2]
 true
 ```
 """
-function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, kwargs...)
+function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
+    seed = nothing, rng = nothing, kwargs...)
     burn = _check_integer("nburn", nburn; min = 0)
     save = _check_integer("nsave", nsave; min = 1)
     thin = _check_integer("nthin", nthin; min = 1)
-    s = ParticleGibbsSampler(X, loglik; kwargs...)
-    sample!(s, burn)
-    n = length(s.mu)
-    draws = Matrix{eltype(s.mu)}(undef, n, save)
-    forests = Vector{Vector{Tree{eltype(s.mu)}}}(undef, save)
-    updates0, kept0 = s.nupdates, s.nkept
-    for d in 1:save
-        sample!(s, thin)
-        draws[:, d] = s.mu
-        forests[d] = [copy(state.tree) for state in s.trees]
+    chains = _check_integer("nchains", nchains; min = 1)
+    streams, realized = _chain_streams(seed, rng, chains)
+    first_sampler = ParticleGibbsSampler(X, loglik; rng = streams[1], kwargs...)
+    function run_chain(c)
+        s = c == 1 ? first_sampler : ParticleGibbsSampler(X, loglik; rng = streams[c], kwargs...)
+        sample!(s, burn)
+        n = length(s.mu)
+        draws = Matrix{eltype(s.mu)}(undef, n, save)
+        forests = Vector{Vector{Tree{eltype(s.mu)}}}(undef, save)
+        updates0, kept0 = s.nupdates, s.nkept
+        for d in 1:save
+            sample!(s, thin)
+            draws[:, d] = s.mu
+            forests[d] = [copy(state.tree) for state in s.trees]
+        end
+        return (draws = draws, forests = forests, updates = s.nupdates - updates0,
+            kept = s.nkept - kept0)
     end
-    kept = (s.nkept - kept0) / max(s.nupdates - updates0, 1)
-    return ParticleGibbsFit(s.ensemble, draws, forests, s.nparticles, s.batch, s.leaf_refresh,
-        burn, thin, s.seed, kept)
+    parts = _run_chains(run_chain, chains)
+    s1 = first_sampler
+    kept = sum(p.kept for p in parts) / max(sum(p.updates for p in parts), 1)
+    return ParticleGibbsFit(s1.ensemble, _pool_chains_last([p.draws for p in parts]),
+        _pool_chains([p.forests for p in parts]), s1.nparticles, s1.batch, s1.leaf_refresh,
+        burn, thin, realized, kept, chains)
 end
 
 """
@@ -871,20 +892,50 @@ fitted(fit::ParticleGibbsFit) = vec(sum(fit.draws; dims = 2)) ./ size(fit.draws,
 
 The sum of trees at the rows of `X` (on the scale of the caller's
 likelihood): the posterior mean, a vector with one element per row, or with
-`draws = true` the saved draws, an array of size `(nsave, 1, nrows)` (one
-chain), as for the other fit types. `fit.draws` holds the draws at the
-training rows, rows by draws.
+`draws = true` the saved draws, an array of size `(nsave, nchains, nrows)`,
+as for the other fit types. `fit.draws` holds the draws at the training rows,
+rows by draws.
 """
 function predict(fit::ParticleGibbsFit{T}, X; draws::Bool = false) where {T}
-    bins = bin_predictors(fit.ensemble.data, X)
-    nsave = length(fit.forests)
-    out = Array{T,3}(undef, nsave, 1, size(bins, 1))
-    for (d, forest) in enumerate(fit.forests)
-        out[d, 1, :] = _pg_forest_predict(T, forest, bins)
-    end
+    out = _pg_mean_draws(fit, X)
     draws && return out
-    return vec(sum(out; dims = (1, 2))) ./ nsave
+    return vec(sum(out; dims = (1, 2))) ./ length(fit.forests)
 end
+
+function _pg_mean_draws(fit::ParticleGibbsFit{T}, X) where {T}
+    bins = bin_predictors(fit.ensemble.data, X)
+    nsave = length(fit.forests) ÷ fit.nchains
+    out = Array{T,3}(undef, nsave, fit.nchains, size(bins, 1))
+    for (k, forest) in enumerate(fit.forests)
+        c, d = divrem(k - 1, nsave)
+        out[d+1, c+1, :] = _pg_forest_predict(T, forest, bins)
+    end
+    return out
+end
+
+"""
+    credible_interval(fit::ParticleGibbsFit, X; level = 0.95) -> (; lower, upper)
+
+The equal-tailed `level` credible interval of the sum of trees at the rows of
+`X` (on the scale of the caller's likelihood), from the draws pooled over
+chains. There is no predictive interval: the likelihood is the caller's.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:10.0), 10, 1);
+
+julia> fit = bart_particle_gibbs(X, mu -> -sum(abs2, mu .- 2); leaf_sd = 1.0, ntrees = 3,
+           nburn = 10, nsave = 20, nchains = 2, seed = 5);
+
+julia> ci = credible_interval(fit, X[1:2, :]); all(ci.lower .<= ci.upper)
+true
+```
+"""
+credible_interval(fit::ParticleGibbsFit, X; level = 0.95) =
+    _draws_interval(_pg_mean_draws(fit, X), level)
 
 # ─── Prior draws (used by the Distributions extension) ──────────────────────
 

@@ -41,9 +41,12 @@ treatment-effect forest and of the noise standard deviation.
   forest's trees and, per tree, the coefficient of every node (transformed
   scale per unit of treatment).
 - `treatment`: the training treatment.
-- `sigma`: the noise standard deviation per draw, in the units of the
-  response.
-- `seed`, `nsave`, `nburn`, `nthin`.
+  The draws of chain `c` are `(c - 1) * nsave + 1` to `c * nsave`.
+- `sigma`: the noise standard deviation in the units of the response,
+  `nsave × nchains`.
+- `weights`, `weight_convention`: the observation weights as supplied (empty
+  and `:none` without weights).
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 
 # Example
 
@@ -67,15 +70,19 @@ struct BCFFit
     tau_trees::Vector{Vector{Tree{Float64}}}
     tau_coefficients::Vector{Vector{Vector{Float64}}}
     treatment::Vector{Float64}
-    sigma::Vector{Float64}
+    sigma::Matrix{Float64}
+    weights::Vector{Float64}
+    weight_convention::Symbol
     seed::Union{Nothing,UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
+    nchains::Int
 end
 
 function Base.show(io::IO, fit::BCFFit)
-    print(io, "BCFFit(", fit.nsave, " draws, ", length(first(fit.mu_trees)),
+    print(io, "BCFFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.mu_trees)),
         " prognostic trees, ", length(first(fit.tau_trees)), " treatment trees)")
     return nothing
 end
@@ -96,11 +103,11 @@ end
 
 """
     bcf(X, Z, y; propensity, ntrees_mu = 200, ntrees_tau = 50, nsave = 1000,
-        nburn = 1000, nthin = 1, k_mu = 2.0, alpha_mu = 0.95, beta_mu = 2.0,
-        k_tau = 2.0, alpha_tau = 0.25, beta_tau = 3.0, min_leaf_n = 1,
+        nburn = 1000, nthin = 1, nchains = 1, k_mu = 2.0, alpha_mu = 0.95,
+        beta_mu = 2.0, k_tau = 2.0, alpha_tau = 0.25, beta_tau = 3.0, min_leaf_n = 1,
         max_depth_mu = nothing, max_depth_tau = nothing, nu = 3.0,
-        calibration_q = 0.9, sigest = nothing, seed = nothing, rng = nothing)
-        -> BCFFit
+        calibration_q = 0.9, sigest = nothing, weights = nothing,
+        weight_convention = :precision, seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -120,13 +127,20 @@ vector of estimated propensities (or, for a continuous treatment, of
 `E[Z | X]`) that becomes a predictor of the prognostic forest, or `nothing`,
 which states that none is used. The package fits no propensity model.
 
+Known observation weights (`weights`, `weight_convention`, as for
+[`bart`](@ref)) scale the noise variance of each observation; both forests'
+conditionals and that of `sigma²` are weighted.
+
 A sweep updates the prognostic trees and `sigma²` given the treatment term,
-then the treatment trees given the prognostic fit and `sigma²`. `nburn`
-sweeps are discarded and `nsave` kept, one every `nthin`. Without `seed` or
-`rng` the run is unseeded and the drawn seed recorded.
+then the treatment trees given the prognostic fit and `sigma²`. `nchains`
+chains are run, in parallel when Julia has several threads, each with
+`nburn` sweeps discarded and `nsave` kept, one every `nthin`; a seed alone
+reproduces the run. Without `seed` or `rng` the run is unseeded and the
+drawn seed recorded.
 
 Read the fit with [`cate`](@ref) (conditional average treatment effects),
-[`ate`](@ref), `predict(fit, X, Z; propensity)` and `fitted(fit)`.
+[`ate`](@ref), `predict(fit, X, Z; propensity)`, `fitted(fit)`, `sigma`,
+`credible_interval`, `posterior_predictive` and `predictive_interval`.
 
 # Example
 
@@ -148,13 +162,15 @@ true
 ```
 """
 function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity,
-    ntrees_mu = 200, ntrees_tau = 50, nsave = 1000, nburn = 1000, nthin = 1, k_mu = 2.0,
-    alpha_mu = 0.95, beta_mu = 2.0, k_tau = 2.0, alpha_tau = 0.25, beta_tau = 3.0,
-    min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing, nu = 3.0,
-    calibration_q = 0.9, sigest = nothing, seed = nothing, rng = nothing)
+    ntrees_mu = 200, ntrees_tau = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
+    k_mu = 2.0, alpha_mu = 0.95, beta_mu = 2.0, k_tau = 2.0, alpha_tau = 0.25,
+    beta_tau = 3.0, min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing,
+    nu = 3.0, calibration_q = 0.9, sigest = nothing, weights = nothing,
+    weight_convention = :precision, seed = nothing, rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
+    chains = _check_integer("nchains", nchains; min = 1)
     n = size(X, 1)
     z = _bcf_vector("Z", Z, n)
     Xmu = if propensity === nothing
@@ -162,57 +178,73 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     else
         hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, n))
     end
-    stream, realized_seed = _resolve_stream(seed, rng, 1)
-    mu = BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu, beta = beta_mu,
-        min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu,
-        calibration_q = calibration_q, sigest = sigest, rng = stream)
-    tau = BasisSampler(X, y, z; ntrees = ntrees_tau, k = k_tau, alpha = alpha_tau,
-        beta = beta_tau, min_leaf_n = min_leaf_n, max_depth = max_depth_tau, nu = nu,
-        calibration_q = calibration_q, sigest = mu.sigest, sample_sigma2 = false,
-        initial_sigma2 = Float64(mu.sigma2), rng = stream)
-    transform = mu.data.transform
-    (transform.offset == tau.data.transform.offset && transform.scale == tau.data.transform.scale) ||
-        throw(ArgumentError("the two forests transform the response differently"))
-    scale = Float64(transform.scale)
-    ystar = tau.data.y
-    mu_fit = zeros(n)
-    tau_fit = zeros(n)
-    offset = zeros(n)
-    function sweep!()
-        for i in 1:n
-            offset[i] = scale * tau_fit[i]
-        end
-        set_offset!(mu, offset)
-        sample!(mu, 1)
-        for i in 1:n
-            mu_fit[i] = Float64(mu.target[i] - mu.residual[i])
-            tau.residual[i] = ystar[i] - mu_fit[i] - tau_fit[i]
-        end
-        tau.sigma2 = Float64(mu.sigma2)
-        sample!(tau, 1)
-        for i in 1:n
-            tau_fit[i] = ystar[i] - mu_fit[i] - tau.residual[i]
-        end
-        return nothing
+    streams, realized_seed = _chain_streams(seed, rng, chains)
+    weight_kw = (weights = weights, weight_convention = weight_convention)
+    function make_samplers(stream)
+        mu = BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
+            beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu,
+            calibration_q = calibration_q, sigest = sigest, rng = stream, weight_kw...)
+        tau = BasisSampler(X, y, z; ntrees = ntrees_tau, k = k_tau, alpha = alpha_tau,
+            beta = beta_tau, min_leaf_n = min_leaf_n, max_depth = max_depth_tau, nu = nu,
+            calibration_q = calibration_q, sigest = mu.sigest, sample_sigma2 = false,
+            initial_sigma2 = Float64(mu.sigma2), rng = stream, weight_kw...)
+        transform = mu.data.transform
+        (transform.offset == tau.data.transform.offset &&
+         transform.scale == tau.data.transform.scale) ||
+            throw(ArgumentError("the two forests transform the response differently"))
+        return (mu, tau)
     end
-    for _ in 1:warmup
-        sweep!()
-    end
-    mu_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
-    tau_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
-    tau_coefficients = Vector{Vector{Vector{Float64}}}(undef, draws)
-    sigma = Vector{Float64}(undef, draws)
-    for d in 1:draws
-        for _ in 1:step
+    first_pair = make_samplers(streams[1])
+    function run_chain(c)
+        mu, tau = c == 1 ? first_pair : make_samplers(streams[c])
+        scale = Float64(mu.data.transform.scale)
+        ystar = tau.data.y
+        mu_fit = zeros(n)
+        tau_fit = zeros(n)
+        offset = zeros(n)
+        function sweep!()
+            for i in 1:n
+                offset[i] = scale * tau_fit[i]
+            end
+            set_offset!(mu, offset)
+            sample!(mu, 1)
+            for i in 1:n
+                mu_fit[i] = Float64(mu.target[i] - mu.residual[i])
+                tau.residual[i] = ystar[i] - mu_fit[i] - tau_fit[i]
+            end
+            tau.sigma2 = Float64(mu.sigma2)
+            sample!(tau, 1)
+            for i in 1:n
+                tau_fit[i] = ystar[i] - mu_fit[i] - tau.residual[i]
+            end
+            return nothing
+        end
+        for _ in 1:warmup
             sweep!()
         end
-        mu_trees[d] = [deepcopy(t.tree) for t in mu.trees]
-        tau_trees[d] = [deepcopy(t.tree) for t in tau.trees]
-        tau_coefficients[d] = [tau.coefficients[t][1, :] for t in eachindex(tau.trees)]
-        sigma[d] = sqrt(Float64(mu.sigma2)) * scale
+        mu_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
+        tau_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
+        tau_coefficients = Vector{Vector{Vector{Float64}}}(undef, draws)
+        sigma = Vector{Float64}(undef, draws)
+        for d in 1:draws
+            for _ in 1:step
+                sweep!()
+            end
+            mu_trees[d] = [deepcopy(t.tree) for t in mu.trees]
+            tau_trees[d] = [deepcopy(t.tree) for t in tau.trees]
+            tau_coefficients[d] = [tau.coefficients[t][1, :] for t in eachindex(tau.trees)]
+            sigma[d] = sqrt(Float64(mu.sigma2)) * scale
+        end
+        return (mu_trees = mu_trees, tau_trees = tau_trees,
+            tau_coefficients = tau_coefficients, sigma = sigma)
     end
-    return BCFFit(mu.data, tau.data, propensity !== nothing, mu_trees, tau_trees,
-        tau_coefficients, z, sigma, realized_seed, draws, warmup, step)
+    parts = _run_chains(run_chain, chains)
+    mu1, tau1 = first_pair
+    return BCFFit(mu1.data, tau1.data, propensity !== nothing,
+        _pool_chains([p.mu_trees for p in parts]), _pool_chains([p.tau_trees for p in parts]),
+        _pool_chains([p.tau_coefficients for p in parts]), z,
+        _chain_matrix([p.sigma for p in parts]), Vector{Float64}(mu1.raw_weights),
+        mu1.weight_convention, realized_seed, draws, warmup, step, chains)
 end
 
 # The treatment effect (transformed scale per unit of treatment) of draw d at
@@ -235,8 +267,8 @@ end
 
 function _bcf_tau_draws(fit::BCFFit, bins::AbstractMatrix)
     scale = Float64(fit.tau_data.transform.scale)
-    out = Matrix{Float64}(undef, size(bins, 1), fit.nsave)
-    for d in 1:fit.nsave, i in axes(bins, 1)
+    out = Matrix{Float64}(undef, size(bins, 1), length(fit.mu_trees))
+    for d in eachindex(fit.mu_trees), i in axes(bins, 1)
         out[i, d] = scale * _bcf_tau(fit, d, bins, i)
     end
     return out
@@ -248,8 +280,8 @@ end
 
 Draws of the conditional average treatment effect `tau(x)` at the rows of `X`
 (the training rows when `X` is omitted), in units of the response per unit of
-treatment, one column per draw. The treatment forest does not use the
-propensity, so none is needed.
+treatment, one column per draw (`nsave * nchains` columns, chain by chain).
+The treatment forest does not use the propensity, so none is needed.
 
 # Example
 
@@ -297,11 +329,12 @@ function ate(fit::BCFFit; rows = Colon())
 end
 
 """
-    predict(fit::BCFFit, X, Z; propensity) -> Vector{Float64}
+    predict(fit::BCFFit, X, Z; propensity, draws = false)
 
 The posterior mean of `mu(x, pi) + tau(x) z` at the rows of `X` with
-treatment `Z`, in the units of the response. `propensity` must be given if
-and only if the fit used one.
+treatment `Z`, in the units of the response, or with `draws = true` its
+draws, of size `(nsave, nchains, nrows)`. `propensity` must be given if and
+only if the fit used one.
 
 # Example
 
@@ -317,7 +350,14 @@ julia> length(predict(fit, X[1:3, :], [0.0, 1.0, 1.0]; propensity = fill(0.5, 3)
 3
 ```
 """
-function predict(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity)
+function predict(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    draws::Bool = false)
+    rows = _bcf_rows(fit, X, Z, propensity)
+    draws && return _bcf_mean_draws(fit, rows...)
+    return _bcf_mean(fit, rows...)
+end
+
+function _bcf_rows(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector, propensity)
     n = size(X, 1)
     z = _bcf_vector("Z", Z, n)
     fit.with_propensity == (propensity !== nothing) || throw(ArgumentError(
@@ -325,15 +365,27 @@ function predict(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity)
         "this fit used no propensity: pass propensity = nothing"))
     Xmu = propensity === nothing ? X :
           hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, n))
-    return _bcf_mean(fit, bin_predictors(fit.mu_data, Xmu), bin_predictors(fit.tau_data, X), z)
+    return (bin_predictors(fit.mu_data, Xmu), bin_predictors(fit.tau_data, X), z)
 end
 
 function _bcf_mean(fit::BCFFit, mu_bins, tau_bins, z)
     transform = fit.mu_data.transform
+    total = length(fit.mu_trees)
     out = zeros(length(z))
-    for d in 1:fit.nsave, i in eachindex(z)
+    for d in 1:total, i in eachindex(z)
         f = _bcf_mu(fit, d, mu_bins, i) + _bcf_tau(fit, d, tau_bins, i) * z[i]
-        out[i] += mean_to_original(transform, f) / fit.nsave
+        out[i] += mean_to_original(transform, f) / total
+    end
+    return out
+end
+
+function _bcf_mean_draws(fit::BCFFit, mu_bins, tau_bins, z)
+    transform = fit.mu_data.transform
+    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, length(z))
+    for i in eachindex(z), c in 1:fit.nchains, d in 1:fit.nsave
+        k = (c - 1) * fit.nsave + d
+        f = _bcf_mu(fit, k, mu_bins, i) + _bcf_tau(fit, k, tau_bins, i) * z[i]
+        out[d, c, i] = mean_to_original(transform, f)
     end
     return out
 end
@@ -361,9 +413,10 @@ julia> length(fitted(fit))
 fitted(fit::BCFFit) = _bcf_mean(fit, fit.mu_data.bins, fit.tau_data.bins, fit.treatment)
 
 """
-    sigma(fit::BCFFit) -> Vector{Float64}
+    sigma(fit::BCFFit) -> Matrix{Float64}
 
-The draws of the noise standard deviation, in the units of the response.
+The draws of the noise standard deviation, in the units of the response, as
+an `nsave × nchains` matrix.
 
 # Example
 
@@ -375,8 +428,92 @@ julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
 julia> fit = bcf(X, z, vec(X) .+ 2 .* z; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
            nsave = 10, nburn = 10, seed = 6);
 
-julia> length(sigma(fit))
-10
+julia> size(sigma(fit))
+(10, 1)
 ```
 """
 sigma(fit::BCFFit) = copy(fit.sigma)
+
+"""
+    credible_interval(fit::BCFFit, X, Z; propensity, level = 0.95) -> (; lower, upper)
+
+The equal-tailed `level` credible interval of `mu(x, pi) + tau(x) z` at the
+rows of `X` with treatment `Z`, from the draws pooled over chains. For an
+interval of the treatment effect itself, take quantiles of [`cate`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
+
+julia> fit = bcf(X, z, vec(X) .+ 2 .* z; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+           nsave = 20, nburn = 10, seed = 6);
+
+julia> ci = credible_interval(fit, X[1:2, :], [0.0, 1.0]; propensity = nothing);
+
+julia> all(ci.lower .<= ci.upper)
+true
+```
+"""
+credible_interval(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    level = 0.95) =
+    _draws_interval(_bcf_mean_draws(fit, _bcf_rows(fit, X, Z, propensity)...), level)
+
+"""
+    posterior_predictive(fit::BCFFit, X, Z; propensity, rng = Random.default_rng())
+
+Draws of new outcomes at the rows of `X` with treatment `Z`, of size
+`(nsave, nchains, nrows)`: each draw of `mu(x, pi) + tau(x) z` plus a normal
+error with that draw's noise standard deviation (an observation of weight
+one), the variates from `rng` in the storage order of the result.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
+
+julia> fit = bcf(X, z, vec(X) .+ 2 .* z; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+           nsave = 20, nburn = 10, seed = 6);
+
+julia> size(posterior_predictive(fit, X[1:2, :], [0.0, 1.0]; propensity = nothing,
+           rng = Xoshiro(1)))
+(20, 1, 2)
+```
+"""
+posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    rng::AbstractRNG = default_rng()) =
+    _add_gaussian_noise!(_bcf_mean_draws(fit, _bcf_rows(fit, X, Z, propensity)...),
+        fit.sigma, rng)
+
+"""
+    predictive_interval(fit::BCFFit, X, Z; propensity, level = 0.95,
+                        rng = Random.default_rng()) -> (; lower, upper)
+
+The equal-tailed `level` interval of the posterior predictive draws at each
+row.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
+
+julia> fit = bcf(X, z, vec(X) .+ 2 .* z; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+           nsave = 20, nburn = 10, seed = 6);
+
+julia> band = predictive_interval(fit, X[1:2, :], [0.0, 1.0]; propensity = nothing,
+           rng = Xoshiro(1));
+
+julia> all(band.lower .< band.upper)
+true
+```
+"""
+predictive_interval(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    level = 0.95, rng::AbstractRNG = default_rng()) =
+    _draws_interval(posterior_predictive(fit, X, Z; propensity = propensity, rng = rng),
+        level)

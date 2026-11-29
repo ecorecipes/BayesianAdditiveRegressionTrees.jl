@@ -236,6 +236,9 @@ reference_transition(; kwargs...) =
     # M9: particle Gibbs with any likelihood, and inside a Turing model.
     _inc("test_pgbart.jl")
     _inc("test_pgbart_turing.jl")
+    # M11: several chains, observation weights, the draw-based verbs and
+    # serialization made uniform across the fit types.
+    _inc("test_m11_uniform.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

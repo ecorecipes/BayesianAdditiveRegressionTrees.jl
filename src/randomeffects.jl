@@ -33,26 +33,33 @@ mutable struct _RandomEffectsState
     const working_variance::Float64
     const shape::Float64
     const scale::Float64
+    # Observation precisions (empty: none). With precisions omega the noise of
+    # observation i has variance sigma2 / omega_i, and every W'W and W'r below
+    # is W' Omega W and W' Omega r (lab/wiki/specs/observation-weights-models.md).
+    const precision::Vector{Float64}
 end
 
 function _RandomEffectsState(group::Vector{Int}, basis::Matrix{Float64}, G::Int;
-    working_variance::Float64, shape::Float64, scale::Float64)
+    working_variance::Float64, shape::Float64, scale::Float64,
+    precision::Vector{Float64} = Float64[])
     k = size(basis, 2)
     members = [Int[] for _ in 1:G]
     for i in eachindex(group)
         push!(members[group[i]], i)
     end
     return _RandomEffectsState(basis, group, members, ones(k), zeros(k, G),
-        fill(scale / (shape + 1), k), working_variance, shape, scale)
+        fill(scale / (shape + 1), k), working_variance, shape, scale, precision)
 end
 
-# W_g' W_g and W_g' r_g of group g.
+# W_g' W_g and W_g' r_g of group g (W_g' Omega_g W_g and W_g' Omega_g r_g with
+# precisions).
 function _rfx_group_stats(st::_RandomEffectsState, r::AbstractVector{Float64}, g::Int)
     k = size(st.basis, 2)
     WtW = zeros(k, k)
     Wtr = zeros(k)
+    weighted = !isempty(st.precision)
     for i in st.members[g], a in 1:k
-        wa = st.basis[i, a]
+        wa = weighted ? st.precision[i] * st.basis[i, a] : st.basis[i, a]
         Wtr[a] += wa * r[i]
         for b in 1:k
             WtW[a, b] += wa * st.basis[i, b]
@@ -187,18 +194,22 @@ The result of [`bart_random_effects`](@ref): posterior draws of the tree
 ensemble, of the group random effects and of the noise standard deviation.
 
 - `data`: the [`BARTData`](@ref) the trees were fitted on.
-- `trees`: one vector of trees per kept draw.
+- `trees`: one vector of trees per kept draw; the draws of chain `c` are
+  `(c - 1) * nsave + 1` to `c * nsave` here and in the last dimension of
+  `effects` and `group_variance`.
 - `effects`: the random effects `b_g = alpha .* xi_g` in original units
-  (response units per unit of the basis), of size `(k, G, nsave)`; read them
-  with [`random_effects`](@ref).
+  (response units per unit of the basis), of size `(k, G, nsave * nchains)`;
+  read them with [`random_effects`](@ref).
 - `group_variance`: the variance of each component of the random effects
   under its conditional prior, `alpha_c^2 s_c`, in squared original units, of
-  size `(k, nsave)`.
-- `sigma`: the noise standard deviation per draw, original units.
+  size `(k, nsave * nchains)`.
+- `sigma`: the noise standard deviation in original units, `nsave × nchains`.
 - `labels`: the group labels in the order of the second dimension of
   `effects` (sorted); `basis`, `groups`: the training basis and group
   numbers.
-- `seed`, `nsave`, `nburn`, `nthin`.
+- `weights`, `weight_convention`: the observation weights as supplied (empty
+  and `:none` without weights).
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 
 # Example
 
@@ -218,29 +229,34 @@ struct RandomEffectsFit
     trees::Vector{Vector{Tree{Float64}}}
     effects::Array{Float64,3}
     group_variance::Matrix{Float64}
-    sigma::Vector{Float64}
+    sigma::Matrix{Float64}
     labels::Vector{Any}
     basis::Matrix{Float64}
     groups::Vector{Int}
+    weights::Vector{Float64}
+    weight_convention::Symbol
     seed::Union{Nothing,UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
+    nchains::Int
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
     k, G, _ = size(fit.effects)
-    print(io, "RandomEffectsFit(", fit.nsave, " draws, ", length(first(fit.trees)), " trees, ",
+    print(io, "RandomEffectsFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.trees)), " trees, ",
         G, " groups, ", k, k == 1 ? " basis column)" : " basis columns)")
     return nothing
 end
 
-const _RFX_REFUSED = (:weights, :weight_convention, :prior_only)
+const _RFX_REFUSED = (:prior_only, :chain)
 
 """
     bart_random_effects(X, y, groups; basis = nothing, nsave = 1000, nburn = 1000,
-                        nthin = 1, rfx_shape = 1.0, rfx_scale = 1.0,
-                        working_variance = 1.0, kwargs...) -> RandomEffectsFit
+                        nthin = 1, nchains = 1, seed = nothing, rng = nothing,
+                        rfx_shape = 1.0, rfx_scale = 1.0, working_variance = 1.0,
+                        kwargs...) -> RandomEffectsFit
 
 Fit BART with additive random effects for a Gaussian response:
 
@@ -259,10 +275,15 @@ transformed scale.
 One sweep is a sweep of a [`BARTSampler`](@ref) with the current random
 effects as offsets (trees and noise variance), then the group parameters,
 the working parameter and the variance components from their conditionals.
-The other keywords go to [`BARTSampler`](@ref); the model is Gaussian, and
-observation weights and `prior_only` are not supported. `nburn` sweeps are
-discarded and `nsave` kept, one every `nthin`. Without `seed` or `rng` the
-run is unseeded and the drawn seed is recorded.
+The other keywords go to [`BARTSampler`](@ref); the model is Gaussian and
+`prior_only` is not supported. Known observation weights (`weights`,
+`weight_convention`, as for [`bart`](@ref)) scale the noise variance of each
+observation, and the conditionals of the random effects are weighted
+accordingly. `nchains` chains are run, in parallel when Julia has several
+threads, each with `nburn` sweeps discarded and `nsave` kept, one every
+`nthin`; chain `c` draws from a stream that depends on the seed and `c`
+only, so a seed alone reproduces the run. Without `seed` or `rng` the run is
+unseeded and the drawn seed is recorded.
 
 # Example
 
@@ -283,11 +304,13 @@ true
 ```
 """
 function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
-    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, rfx_shape::Real = 1.0,
-    rfx_scale::Real = 1.0, working_variance::Real = 1.0, kwargs...)
+    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
+    rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
+    working_variance::Real = 1.0, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
+    chains = _check_integer("nchains", nchains; min = 1)
     for key in _RFX_REFUSED
         haskey(kwargs, key) && throw(NotImplementedError(String(key),
             repr(kwargs[key]), "no $(key) with random effects"))
@@ -314,54 +337,68 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         "random effects need at least two groups, got $(length(labels))"))
     B = _rfx_basis_matrix(basis, n)
     group = _rfx_group_numbers(groups, labels)
-    sampler = BARTSampler(X, y; kwargs...)
-    st = _RandomEffectsState(group, B, length(labels);
-        working_variance = Float64(working_variance), shape = Float64(rfx_shape),
-        scale = Float64(rfx_scale))
-    scale = Float64(sampler.data.transform.scale)
-    effects_t = zeros(n)
-    partial = zeros(n)
-    function sweep!()
-        sample!(sampler, 1)
-        # y* - f = (target + u) - f = residual + u
-        for i in 1:n
-            partial[i] = sampler.residual[i] + effects_t[i]
+    streams, realized = _chain_streams(seed, rng, chains)
+    first_sampler = BARTSampler(X, y; rng = streams[1], kwargs...)
+    function run_chain(c)
+        sampler = c == 1 ? first_sampler : BARTSampler(X, y; rng = streams[c], kwargs...)
+        precision = copy(sampler.workspace.weights)
+        st = _RandomEffectsState(group, B, length(labels);
+            working_variance = Float64(working_variance), shape = Float64(rfx_shape),
+            scale = Float64(rfx_scale), precision = precision)
+        scale = Float64(sampler.data.transform.scale)
+        effects_t = zeros(n)
+        partial = zeros(n)
+        function sweep!()
+            sample!(sampler, 1)
+            # y* - f = (target + u) - f = residual + u
+            for i in 1:n
+                partial[i] = sampler.residual[i] + effects_t[i]
+            end
+            _rfx_update!(sampler.rng, st, partial, Float64(sampler.sigma2))
+            _rfx_effects!(effects_t, st)
+            set_offset!(sampler, effects_t .* scale)
+            return nothing
         end
-        _rfx_update!(sampler.rng, st, partial, Float64(sampler.sigma2))
-        _rfx_effects!(effects_t, st)
-        set_offset!(sampler, effects_t .* scale)
-        return nothing
-    end
-    for _ in 1:warmup
-        sweep!()
-    end
-    k, G = size(st.xi)
-    trees = Vector{Vector{Tree{Float64}}}(undef, draws)
-    effects = zeros(k, G, draws)
-    group_variance = zeros(k, draws)
-    sigmas = Vector{Float64}(undef, draws)
-    for d in 1:draws
-        for _ in 1:step
+        for _ in 1:warmup
             sweep!()
         end
-        trees[d] = [deepcopy(t.tree) for t in sampler.trees]
-        for g in 1:G, a in 1:k
-            effects[a, g, d] = scale * st.alpha[a] * st.xi[a, g]
+        k, G = size(st.xi)
+        trees = Vector{Vector{Tree{Float64}}}(undef, draws)
+        effects = zeros(k, G, draws)
+        group_variance = zeros(k, draws)
+        sigmas = Vector{Float64}(undef, draws)
+        for d in 1:draws
+            for _ in 1:step
+                sweep!()
+            end
+            trees[d] = [deepcopy(t.tree) for t in sampler.trees]
+            for g in 1:G, a in 1:k
+                effects[a, g, d] = scale * st.alpha[a] * st.xi[a, g]
+            end
+            for a in 1:k
+                group_variance[a, d] = scale^2 * st.alpha[a]^2 * st.s[a]
+            end
+            sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
         end
-        for a in 1:k
-            group_variance[a, d] = scale^2 * st.alpha[a]^2 * st.s[a]
-        end
-        sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
+        return (trees = trees, effects = effects, group_variance = group_variance,
+            sigma = sigmas)
     end
-    return RandomEffectsFit(sampler.data, trees, effects, group_variance, sigmas,
-        Vector{Any}(labels), B, group, sampler.seed, draws, warmup, step)
+    parts = _run_chains(run_chain, chains)
+    s1 = first_sampler
+    return RandomEffectsFit(s1.data, _pool_chains([p.trees for p in parts]),
+        _pool_chains_last([p.effects for p in parts]),
+        _pool_chains_last([p.group_variance for p in parts]),
+        _chain_matrix([p.sigma for p in parts]), Vector{Any}(labels), B, group,
+        Vector{Float64}(s1.raw_weights), s1.weight_convention, realized, draws, warmup, step,
+        chains)
 end
 
 """
     random_effects(fit::RandomEffectsFit) -> Array{Float64,3}
 
 The draws of the random effects `b_g` in original units, of size
-`(k, G, nsave)`: component, group (in the order of `fit.labels`), draw.
+`(k, G, nsave * nchains)`: component, group (in the order of `fit.labels`),
+draw (chain `c` holds draws `(c - 1) * nsave + 1` to `c * nsave`).
 
 # Example
 
@@ -379,12 +416,13 @@ julia> size(random_effects(fit)), fit.labels
 random_effects(fit::RandomEffectsFit) = copy(fit.effects)
 
 """
-    predict(fit::RandomEffectsFit, X, groups; basis = nothing)
+    predict(fit::RandomEffectsFit, X, groups; basis = nothing, draws = false)
 
 The posterior mean of `c + s f(x) + w' b_g` at the rows of `X` with group
 labels `groups` and random-effects basis rows `basis` (`nothing`: random
 intercepts), in original units. Every label must be one of the training
-groups.
+groups. With `draws = true`, the draws themselves, an array of size
+`(nsave, nchains, nrows)`.
 
 # Example
 
@@ -395,37 +433,63 @@ julia> X = reshape(collect(0.0:0.05:1.95), 40, 1); g = repeat([1, 2], 20);
 
 julia> fit = bart_random_effects(X, vec(X) .+ g, g; ntrees = 5, nsave = 20, nburn = 20, seed = 3);
 
-julia> length(predict(fit, X[1:3, :], [1, 2, 1]))
-3
+julia> length(predict(fit, X[1:3, :], [1, 2, 1])), size(predict(fit, X[1:3, :], [1, 2, 1]; draws = true))
+(3, (20, 1, 3))
 ```
 """
 function predict(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing)
+    basis = nothing, draws::Bool = false)
+    bins, group, W = _rfx_rows(fit, X, groups, basis)
+    draws && return _rfx_mean_draws(fit, bins, group, W)
+    return _rfx_posterior_mean(fit, bins, group, W)
+end
+
+function _rfx_rows(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector, basis)
     bins = bin_predictors(fit.data, X)
     n = size(bins, 1)
     length(groups) == n || throw(ArgumentError(
         "groups must have one label per row of X ($n), got $(length(groups))"))
-    return _rfx_posterior_mean(fit, bins, _rfx_group_numbers(groups, fit.labels),
-        _rfx_basis_matrix(basis, n))
+    return (bins, _rfx_group_numbers(groups, fit.labels), _rfx_basis_matrix(basis, n))
+end
+
+# The mean of draw k at row i, in original units.
+function _rfx_draw_value(fit::RandomEffectsFit, k::Int, bins::AbstractMatrix,
+    group::Vector{Int}, W::Matrix{Float64}, i::Int)
+    f = 0.0
+    for tree in fit.trees[k]
+        f += tree.value[leaf_node(tree, bins, i)]
+    end
+    u = 0.0
+    for a in axes(W, 2)
+        u += W[i, a] * fit.effects[a, group[i], k]
+    end
+    return mean_to_original(fit.data.transform, f) + u
+end
+
+function _rfx_check_basis(fit::RandomEffectsFit, W::Matrix{Float64})
+    k = size(fit.effects, 1)
+    size(W, 2) == k || throw(ArgumentError(
+        "basis must have the $k columns of the training basis, got $(size(W, 2))"))
+    return nothing
 end
 
 function _rfx_posterior_mean(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
     W::Matrix{Float64})
-    k = size(fit.effects, 1)
-    size(W, 2) == k || throw(ArgumentError(
-        "basis must have the $k columns of the training basis, got $(size(W, 2))"))
-    transform = fit.data.transform
+    _rfx_check_basis(fit, W)
+    total = length(fit.trees)
     out = zeros(size(bins, 1))
-    for d in 1:fit.nsave, i in axes(bins, 1)
-        f = 0.0
-        for tree in fit.trees[d]
-            f += tree.value[leaf_node(tree, bins, i)]
-        end
-        u = 0.0
-        for a in 1:k
-            u += W[i, a] * fit.effects[a, group[i], d]
-        end
-        out[i] += (mean_to_original(transform, f) + u) / fit.nsave
+    for d in 1:total, i in axes(bins, 1)
+        out[i] += _rfx_draw_value(fit, d, bins, group, W, i) / total
+    end
+    return out
+end
+
+function _rfx_mean_draws(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
+    W::Matrix{Float64})
+    _rfx_check_basis(fit, W)
+    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(bins, 1))
+    for i in axes(bins, 1), c in 1:fit.nchains, d in 1:fit.nsave
+        out[d, c, i] = _rfx_draw_value(fit, (c - 1) * fit.nsave + d, bins, group, W, i)
     end
     return out
 end
@@ -452,9 +516,9 @@ julia> length(fitted(fit))
 fitted(fit::RandomEffectsFit) = _rfx_posterior_mean(fit, fit.data.bins, fit.groups, fit.basis)
 
 """
-    sigma(fit::RandomEffectsFit)
+    sigma(fit::RandomEffectsFit) -> Matrix{Float64}
 
-The draws of the noise standard deviation, in original units.
+The draws of the noise standard deviation, in original units, `nsave × nchains`.
 
 # Example
 
@@ -465,8 +529,85 @@ julia> X = reshape(collect(0.0:0.05:1.95), 40, 1); g = repeat([1, 2], 20);
 
 julia> fit = bart_random_effects(X, vec(X) .+ g, g; ntrees = 5, nsave = 10, nburn = 10, seed = 5);
 
-julia> length(sigma(fit)), all(>(0), sigma(fit))
-(10, true)
+julia> size(sigma(fit)), all(>(0), sigma(fit))
+((10, 1), true)
 ```
 """
 sigma(fit::RandomEffectsFit) = copy(fit.sigma)
+
+"""
+    credible_interval(fit::RandomEffectsFit, X, groups; basis = nothing, level = 0.95)
+        -> (; lower, upper)
+
+The equal-tailed `level` credible interval of the mean `c + s f(x) + w' b_g`
+at the rows of `X`, from the draws pooled over chains.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1); g = repeat([1, 2], 20);
+
+julia> fit = bart_random_effects(X, vec(X) .+ g, g; ntrees = 5, nsave = 50, nburn = 20, seed = 3);
+
+julia> ci = credible_interval(fit, X[1:3, :], [1, 2, 1]); all(ci.lower .<= ci.upper)
+true
+```
+"""
+credible_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95) =
+    _draws_interval(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...), level)
+
+"""
+    posterior_predictive(fit::RandomEffectsFit, X, groups; basis = nothing,
+                         rng = Random.default_rng())
+
+Draws of new outcomes at the rows of `X` in the given groups, of size
+`(nsave, nchains, nrows)`: each draw of the mean plus a normal error with that
+draw's noise standard deviation (an observation of weight one). The normal
+variates come from `rng` in the storage order of the result.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1); g = repeat([1, 2], 20);
+
+julia> fit = bart_random_effects(X, vec(X) .+ g, g; ntrees = 5, nsave = 20, nburn = 20, seed = 3);
+
+julia> size(posterior_predictive(fit, X[1:3, :], [1, 2, 1]; rng = Xoshiro(1)))
+(20, 1, 3)
+```
+"""
+posterior_predictive(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, rng::AbstractRNG = default_rng()) =
+    _add_gaussian_noise!(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...),
+        fit.sigma, rng)
+
+"""
+    predictive_interval(fit::RandomEffectsFit, X, groups; basis = nothing,
+                        level = 0.95, rng = Random.default_rng()) -> (; lower, upper)
+
+The equal-tailed `level` interval of the posterior predictive draws at each
+row, for a new observation of weight one in a training group.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1); g = repeat([1, 2], 20);
+
+julia> fit = bart_random_effects(X, vec(X) .+ g, g; ntrees = 5, nsave = 50, nburn = 20, seed = 3);
+
+julia> band = predictive_interval(fit, X[1:3, :], [1, 2, 1]; rng = Xoshiro(1));
+
+julia> all(band.lower .< band.upper)
+true
+```
+"""
+predictive_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()) =
+    _draws_interval(posterior_predictive(fit, X, groups; basis = basis, rng = rng), level)

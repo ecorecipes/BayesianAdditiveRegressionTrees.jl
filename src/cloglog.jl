@@ -51,13 +51,13 @@ log-log model for a binary or ordinal outcome.
 
 - `data`: the [`BARTData`](@ref) of the predictors.
 - `trees`: one vector of trees per kept draw; leaf values are the log-scale
-  `lambda`.
-- `gamma`: the cutpoint increments per draw, `(K - 1) × nsave`; the first row
-  is zero.
+  `lambda`. The draws of chain `c` are `(c - 1) * nsave + 1` to `c * nsave`.
+- `gamma`: the cutpoint increments per draw, `(K - 1) × (nsave * nchains)`;
+  the first row is zero.
 - `labels`: the `K` category labels, in order (column `k` of
   [`class_probabilities`](@ref) is `labels[k]`).
 - `leaf_shape`, `leaf_rate`, `cutpoint_shape`, `cutpoint_rate`: the priors.
-- `seed`, `nsave`, `nburn`, `nthin`.
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 
 # Example
 
@@ -85,10 +85,12 @@ struct CloglogFit
     nsave::Int
     nburn::Int
     nthin::Int
+    nchains::Int
 end
 
 function Base.show(io::IO, fit::CloglogFit)
-    print(io, "CloglogFit(", fit.nsave, " draws, ", length(first(fit.trees)), " trees, ",
+    print(io, "CloglogFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.trees)), " trees, ",
         length(fit.labels), " categories)")
     return nothing
 end
@@ -303,9 +305,11 @@ The sampler is exact data augmentation (see the file header of
 exponential latent variables, then every tree by the package's grow and
 prune step with its leaves integrated and then its leaves from their gamma
 conditionals, then the free increments. `nburn` sweeps are discarded and
-`nsave` kept, one every `nthin`. Without `seed` or `rng` the run is unseeded
-and the drawn seed recorded. Observation weights, change and swap moves and
-grow-from-root sweeps are not offered.
+`nsave` kept, one every `nthin`, in each of `nchains` chains (run in
+parallel when Julia has several threads; a seed alone reproduces the run).
+Without `seed` or `rng` the run is unseeded and the drawn seed recorded.
+Observation weights, change and swap moves and grow-from-root sweeps are not
+offered: the model has no noise variance for a weight to scale.
 
 Read the fit with [`class_probabilities`](@ref), `predict(fit, X)` (the
 posterior mean class probabilities) and `fitted(fit)`.
@@ -329,7 +333,7 @@ julia> p[1, 1] > 0.5, p[2, 3] > 0.5
 ```
 """
 function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave = 1000,
-    nburn = 1000, nthin = 1, alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
+    nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
     leaf_prior_calibration::Real = 1.5, leaf_shape = nothing, leaf_rate = nothing,
     cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing, seed = nothing,
     rng = nothing)
@@ -350,29 +354,35 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     data = BARTData(X, Float64.(codes); cutpoints = cutpoints)
     prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
         max_depth = max_depth)
-    stream, realized_seed = _resolve_stream(seed, rng, 1)
+    chains = _check_integer("nchains", nchains; min = 1)
+    streams, realized_seed = _chain_streams(seed, rng, chains)
     n = length(codes)
-    zero_residual = zeros(n)
-    trees = [TreeState(data, prior) for _ in 1:m]
-    foreach(t -> refresh_leaf_stats!(t, zero_residual), trees)
-    st = _CloglogState(data, prior, GrowPruneProposal(), trees, ProposalWorkspace(data),
-        zero_residual, codes, K, a, b, ag, bg, zeros(n), zeros(n), zeros(K - 1), zeros(K),
-        zeros(n), zeros(n), stream)
-    _cloglog_seg!(st)
-    for _ in 1:warmup
-        _cloglog_sweep!(st)
-    end
-    kept = Vector{Vector{Tree{Float64}}}(undef, draws)
-    gamma = Matrix{Float64}(undef, K - 1, draws)
-    for d in 1:draws
-        for _ in 1:step
+    function run_chain(c)
+        zero_residual = zeros(n)
+        trees = [TreeState(data, prior) for _ in 1:m]
+        foreach(t -> refresh_leaf_stats!(t, zero_residual), trees)
+        st = _CloglogState(data, prior, GrowPruneProposal(), trees, ProposalWorkspace(data),
+            zero_residual, codes, K, a, b, ag, bg, zeros(n), zeros(n), zeros(K - 1), zeros(K),
+            zeros(n), zeros(n), streams[c])
+        _cloglog_seg!(st)
+        for _ in 1:warmup
             _cloglog_sweep!(st)
         end
-        kept[d] = [deepcopy(t.tree) for t in st.trees]
-        gamma[:, d] = st.gamma
+        kept = Vector{Vector{Tree{Float64}}}(undef, draws)
+        gamma = Matrix{Float64}(undef, K - 1, draws)
+        for d in 1:draws
+            for _ in 1:step
+                _cloglog_sweep!(st)
+            end
+            kept[d] = [deepcopy(t.tree) for t in st.trees]
+            gamma[:, d] = st.gamma
+        end
+        return (trees = kept, gamma = gamma)
     end
-    return CloglogFit(data, kept, gamma, labels, a, b, ag, bg, realized_seed, draws, warmup,
-        step)
+    parts = _run_chains(run_chain, chains)
+    return CloglogFit(data, _pool_chains([p.trees for p in parts]),
+        _pool_chains_last([p.gamma for p in parts]), labels, a, b, ag, bg, realized_seed, draws,
+        warmup, step, chains)
 end
 
 # Class probabilities of draw d for the linear predictor eta, into out[1:K].
@@ -395,8 +405,8 @@ end
 function _cloglog_draws(fit::CloglogFit, bins::AbstractMatrix)
     nrows = size(bins, 1)
     K = length(fit.labels)
-    out = Array{Float64}(undef, nrows, K, fit.nsave)
-    for d in 1:fit.nsave, i in 1:nrows
+    out = Array{Float64}(undef, nrows, K, length(fit.trees))
+    for d in eachindex(fit.trees), i in 1:nrows
         eta = 0.0
         for tree in fit.trees[d]
             eta += tree.value[leaf_node(tree, bins, i)]
@@ -446,10 +456,12 @@ function class_probabilities(fit::CloglogFit, Xnew; level = 0.95)
 end
 
 """
-    predict(fit::CloglogFit, Xnew) -> Matrix{Float64}
+    predict(fit::CloglogFit, Xnew; draws = false)
 
 The posterior mean probability of each category at each row of `Xnew`, a
 `nrows × K` matrix whose column `k` is `fit.labels[k]`; each row sums to one.
+With `draws = true`, the draws of the probabilities, an array of size
+`(nsave, nchains, nrows, K)`.
 
 # Example
 
@@ -462,11 +474,18 @@ julia> fit = bart_cloglog(X, y; ntrees = 5, nsave = 20, nburn = 20, seed = 3);
 
 julia> sum(predict(fit, [0.3;;])) ≈ 1
 true
+
+julia> size(predict(fit, [0.3;;]; draws = true))
+(20, 1, 1, 2)
 ```
 """
-predict(fit::CloglogFit, Xnew::AbstractMatrix) =
-    dropdims(sum(_cloglog_draws(fit, bin_predictors(fit.data, Xnew)); dims = 3); dims = 3) ./
-    fit.nsave
+function predict(fit::CloglogFit, Xnew::AbstractMatrix; draws::Bool = false)
+    out = _cloglog_draws(fit, bin_predictors(fit.data, Xnew))
+    draws || return dropdims(sum(out; dims = 3); dims = 3) ./ length(fit.trees)
+    nrows, K, _ = size(out)
+    # (nrows, K, nsave * nchains) -> (nsave, nchains, nrows, K)
+    return permutedims(reshape(out, nrows, K, fit.nsave, fit.nchains), (3, 4, 1, 2))
+end
 
 """
     fitted(fit::CloglogFit) -> Matrix{Float64}
@@ -487,4 +506,4 @@ julia> size(fitted(fit))
 ```
 """
 fitted(fit::CloglogFit) =
-    dropdims(sum(_cloglog_draws(fit, fit.data.bins); dims = 3); dims = 3) ./ fit.nsave
+    dropdims(sum(_cloglog_draws(fit, fit.data.bins); dims = 3); dims = 3) ./ length(fit.trees)

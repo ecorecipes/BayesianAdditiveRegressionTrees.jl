@@ -195,8 +195,11 @@ using Random: Xoshiro
         @test_throws ArgumentError bart_random_effects(X, y, g[1:79]; nsave = 1)
         @test_throws ArgumentError bart_random_effects(X, y, g; basis = ones(79), nsave = 1)
         @test_throws ArgumentError bart_random_effects(X, y, g; rfx_shape = 0, nsave = 1)
+        # Observation weights are supported since M11 (test_m11_uniform.jl);
+        # prior_only is not.
         @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,
-            weights = ones(80))
+            prior_only = true)
+        @test_throws ArgumentError bart_random_effects(X, y, g; nsave = 1, weights = zeros(80))
         @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,
             outcome = ProbitOutcome())
         @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,

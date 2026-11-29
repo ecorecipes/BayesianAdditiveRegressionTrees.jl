@@ -136,8 +136,11 @@ const _ht_loggamma = BayesianAdditiveRegressionTrees.loggamma
         @test sprint(show, fit) == "HeteroskedasticFit(300 draws, 20 mean trees, 10 variance trees)"
         unseeded = bart_heteroskedastic(X, y; ntrees = 3, ntrees_variance = 2, nsave = 2, nburn = 0)
         @test unseeded.seed isa UInt64
+        # Observation weights are supported since M11 (test_m11_uniform.jl);
+        # prior_only is not.
         @test_throws BART.NotImplementedError bart_heteroskedastic(X, y; nsave = 1,
-            weights = ones(100))
+            prior_only = true)
+        @test_throws ArgumentError bart_heteroskedastic(X, y; nsave = 1, weights = ones(99))
         @test_throws BART.NotImplementedError bart_heteroskedastic(X, y; nsave = 1,
             outcome = ProbitOutcome())
         @test_throws ArgumentError bart_heteroskedastic(X, y; nsave = 1, ntrees_variance = 0)

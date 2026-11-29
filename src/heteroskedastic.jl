@@ -127,17 +127,26 @@ function _variance_draw_leaves!(rng::AbstractRNG, ve::_VarianceEnsemble, t::Int)
     return nothing
 end
 
-#     _variance_sweep!(rng, ve, r, sigma2)
+#     _variance_sweep!(rng, ve, r, sigma2, omega = Float64[])
 #
 # One sweep of the variance ensemble given the mean residual `r` and `sigma2`
 # (transformed scale): for every tree, remove it from `g`, set
 # `s_i = r_i^2 exp(-g_i) / sigma2`, update its structure and leaves, add it back.
+# With known precisions `omega` (noise variance `sigma2 exp(g_i) / omega_i`),
+# `s_i` is multiplied by `omega_i`; nothing else changes
+# (lab/wiki/specs/observation-weights-models.md).
 function _variance_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
-    sigma2::Real)
+    sigma2::Real, omega::Vector{Float64} = Float64[])
     for t in eachindex(ve.trees)
         _variance_apply!(ve, t, -1.0)
-        for i in eachindex(ve.s)
-            ve.s[i] = Float64(r[i])^2 * exp(-ve.g[i]) / sigma2
+        if isempty(omega)
+            for i in eachindex(ve.s)
+                ve.s[i] = Float64(r[i])^2 * exp(-ve.g[i]) / sigma2
+            end
+        else
+            for i in eachindex(ve.s)
+                ve.s[i] = omega[i] * (Float64(r[i])^2 * exp(-ve.g[i]) / sigma2)
+            end
         end
         _variance_structure_step!(rng, ve, t)
         _variance_draw_leaves!(rng, ve, t)
@@ -155,10 +164,13 @@ ensemble, of the variance ensemble and of the scale `sigma2`.
 - `data`: the [`BARTData`](@ref) both ensembles were fitted on.
 - `trees`, `variance_trees`: one vector of trees per kept draw (the
   variance trees' leaf values are on the log scale).
-- `sigma2`: `sigma2` per draw, in squared original units.
+  The draws of chain `c` are `(c - 1) * nsave + 1` to `c * nsave`.
+- `sigma2`: `sigma2` per draw, in squared original units, `nsave × nchains`.
 - `shape`, `scale`: the prior of `exp(mu)` for a leaf of the variance
   ensemble.
-- `seed`, `nsave`, `nburn`, `nthin`.
+- `weights`, `weight_convention`: the observation weights as supplied (empty
+  and `:none` without weights).
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 
 # Example
 
@@ -178,26 +190,32 @@ struct HeteroskedasticFit
     data::BARTData{Float64}
     trees::Vector{Vector{Tree{Float64}}}
     variance_trees::Vector{Vector{Tree{Float64}}}
-    sigma2::Vector{Float64}
+    sigma2::Matrix{Float64}
     shape::Float64
     scale::Float64
+    weights::Vector{Float64}
+    weight_convention::Symbol
     seed::Union{Nothing,UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
+    nchains::Int
 end
 
 function Base.show(io::IO, fit::HeteroskedasticFit)
-    print(io, "HeteroskedasticFit(", fit.nsave, " draws, ", length(first(fit.trees)),
+    print(io, "HeteroskedasticFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.trees)),
         " mean trees, ", length(first(fit.variance_trees)), " variance trees)")
     return nothing
 end
 
-const _HETERO_REFUSED = (:weights, :weight_convention, :prior_only, :outcome, :float_type)
+const _HETERO_REFUSED = (:prior_only, :outcome, :float_type, :chain)
 
 """
     bart_heteroskedastic(X, y; ntrees = 200, ntrees_variance = 50, nsave = 1000,
-                         nburn = 1000, nthin = 1, variance_calibration = 1.5,
+                         nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
+                         rng = nothing, weights = nothing,
+                         weight_convention = :precision, variance_calibration = 1.5,
                          variance_shape = nothing, variance_scale = nothing,
                          variance_alpha = 0.95, variance_beta = 2.0,
                          variance_min_leaf_n = 5, variance_max_depth = nothing,
@@ -220,14 +238,20 @@ prior of `bart` and is sampled.
 A sweep is a sweep of a [`BARTSampler`](@ref) with precision weights
 `exp(-g(x_i))`, then every tree of `g` by the package's grow and prune step
 with its leaves integrated, then its leaves from their inverse-gamma
-conditionals. Observation weights, a binary outcome, `prior_only` and single
-precision are not supported. `nburn` sweeps are discarded and `nsave` kept,
-one every `nthin`. Without `seed` or `rng` the run is unseeded and the drawn
-seed recorded.
+conditionals. Known observation weights (`weights`, `weight_convention`, as
+for [`bart`](@ref)) divide the variance of observation `i`:
+`e_i ~ N(0, s^2 sigma2 exp(g(x_i)) / w_i)` for precision weights; both
+ensembles' conditionals are weighted accordingly. A binary outcome,
+`prior_only` and single precision are not supported. `nchains` chains are
+run, in parallel when Julia has several threads, each with `nburn` sweeps
+discarded and `nsave` kept, one every `nthin`; a seed alone reproduces the
+run. Without `seed` or `rng` the run is unseeded and the drawn seed
+recorded.
 
-Read the fit with `predict(fit, X)` (the posterior mean of the mean function),
-[`conditional_variance`](@ref) (draws of the variance at given rows) and
-`fitted(fit)`.
+Read the fit with `predict(fit, X)` (the posterior mean of the mean function,
+or its draws with `draws = true`), [`conditional_variance`](@ref) (draws of
+the variance at given rows), `fitted(fit)`, `credible_interval`,
+`posterior_predictive` and `predictive_interval`.
 
 # Example
 
@@ -249,17 +273,19 @@ true
 ```
 """
 function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200,
-    ntrees_variance = 50, nsave = 1000, nburn = 1000, nthin = 1,
+    ntrees_variance = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
+    rng = nothing, weights = nothing, weight_convention = :precision,
     variance_calibration::Real = 1.5, variance_shape = nothing, variance_scale = nothing,
     variance_alpha::Real = 0.95, variance_beta::Real = 2.0, variance_min_leaf_n = 5,
     variance_max_depth = nothing, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
+    chains = _check_integer("nchains", nchains; min = 1)
     m = _check_integer("ntrees_variance", ntrees_variance; min = 1)
     for key in _HETERO_REFUSED
         haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
-            "no $(key) with a variance ensemble (Gaussian outcome, Float64, no weights)"))
+            "no $(key) with a variance ensemble (Gaussian outcome, Float64, one sampler per chain)"))
     end
     (isfinite(variance_calibration) && variance_calibration > 0) || throw(ArgumentError(
         "variance_calibration must be positive and finite, got $variance_calibration"))
@@ -267,37 +293,58 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
         _check_positive("variance_shape", variance_shape)
     b = variance_scale === nothing ? m / variance_calibration^2 :
         _check_positive("variance_scale", variance_scale)
-    sampler = BARTSampler(X, y; ntrees = ntrees, kwargs...)
+    convention = _check_weight_convention(weight_convention)
+    n = length(y)
+    raw = weights === nothing ? Float64[] : _check_precision_weights(Float64, weights, n)
+    omega = weights === nothing ? Float64[] : _precision_weights!(Float64[], raw, convention)
+    # Unit precisions are the unweighted model and take its code path.
+    all(==(1.0), omega) && empty!(omega)
+    streams, realized = _chain_streams(seed, rng, chains)
+    first_sampler = BARTSampler(X, y; ntrees = ntrees, rng = streams[1], kwargs...)
     vprior = TreePrior(; alpha = variance_alpha, beta = variance_beta,
         min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
-    ve = _VarianceEnsemble(sampler.data, vprior, m, Float64(a), Float64(b))
-    weights = ones(length(ve.g))
-    function sweep!()
-        for i in eachindex(weights)
-            weights[i] = exp(-ve.g[i])
+    function run_chain(c)
+        sampler = c == 1 ? first_sampler :
+                  BARTSampler(X, y; ntrees = ntrees, rng = streams[c], kwargs...)
+        ve = _VarianceEnsemble(sampler.data, vprior, m, Float64(a), Float64(b))
+        precision = ones(length(ve.g))
+        function sweep!()
+            if isempty(omega)
+                for i in eachindex(precision)
+                    precision[i] = exp(-ve.g[i])
+                end
+            else
+                for i in eachindex(precision)
+                    precision[i] = omega[i] * exp(-ve.g[i])
+                end
+            end
+            set_weights!(sampler, precision; weight_convention = :precision)
+            sample!(sampler, 1)
+            _variance_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega)
+            return nothing
         end
-        set_weights!(sampler, weights; weight_convention = :precision)
-        sample!(sampler, 1)
-        _variance_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2)
-        return nothing
-    end
-    for _ in 1:warmup
-        sweep!()
-    end
-    scale2 = Float64(sampler.data.transform.scale)^2
-    trees = Vector{Vector{Tree{Float64}}}(undef, draws)
-    vtrees = Vector{Vector{Tree{Float64}}}(undef, draws)
-    sigma2 = Vector{Float64}(undef, draws)
-    for d in 1:draws
-        for _ in 1:step
+        for _ in 1:warmup
             sweep!()
         end
-        trees[d] = [deepcopy(t.tree) for t in sampler.trees]
-        vtrees[d] = [deepcopy(t.tree) for t in ve.trees]
-        sigma2[d] = Float64(sampler.sigma2) * scale2
+        scale2 = Float64(sampler.data.transform.scale)^2
+        trees = Vector{Vector{Tree{Float64}}}(undef, draws)
+        vtrees = Vector{Vector{Tree{Float64}}}(undef, draws)
+        sigma2 = Vector{Float64}(undef, draws)
+        for d in 1:draws
+            for _ in 1:step
+                sweep!()
+            end
+            trees[d] = [deepcopy(t.tree) for t in sampler.trees]
+            vtrees[d] = [deepcopy(t.tree) for t in ve.trees]
+            sigma2[d] = Float64(sampler.sigma2) * scale2
+        end
+        return (trees = trees, vtrees = vtrees, sigma2 = sigma2)
     end
-    return HeteroskedasticFit(sampler.data, trees, vtrees, sigma2, Float64(a), Float64(b),
-        sampler.seed, draws, warmup, step)
+    parts = _run_chains(run_chain, chains)
+    return HeteroskedasticFit(first_sampler.data, _pool_chains([p.trees for p in parts]),
+        _pool_chains([p.vtrees for p in parts]), _chain_matrix([p.sigma2 for p in parts]),
+        Float64(a), Float64(b), raw, weights === nothing ? :none : convention, realized,
+        draws, warmup, step, chains)
 end
 
 function _hetero_sum(trees::Vector{Tree{Float64}}, bins::AbstractMatrix, i::Int)
@@ -312,7 +359,10 @@ end
     conditional_variance(fit::HeteroskedasticFit, X) -> Matrix{Float64}
 
 The draws of the conditional variance `s^2 sigma2 exp(g(x))` at the rows of
-`X`, in squared original units, one column per draw.
+`X`, in squared original units, one column per draw (`nsave * nchains`
+columns; chain `c` holds columns `(c - 1) * nsave + 1` to `c * nsave`). For
+a fit with observation weights it is the variance of an observation of
+weight one.
 
 # Example
 
@@ -330,18 +380,18 @@ julia> size(conditional_variance(fit, X)), all(>(0), conditional_variance(fit, X
 """
 function conditional_variance(fit::HeteroskedasticFit, X::AbstractMatrix)
     bins = bin_predictors(fit.data, X)
-    out = Matrix{Float64}(undef, size(bins, 1), fit.nsave)
-    for d in 1:fit.nsave, i in axes(bins, 1)
+    out = Matrix{Float64}(undef, size(bins, 1), length(fit.trees))
+    for d in eachindex(fit.trees), i in axes(bins, 1)
         out[i, d] = fit.sigma2[d] * exp(_hetero_sum(fit.variance_trees[d], bins, i))
     end
     return out
 end
 
 """
-    predict(fit::HeteroskedasticFit, X)
+    predict(fit::HeteroskedasticFit, X; draws = false)
 
 The posterior mean of the mean function `c + s f(x)` at the rows of `X`, in
-original units.
+original units; with `draws = true` its draws, of size `(nsave, nchains, nrows)`.
 
 # Example
 
@@ -353,18 +403,31 @@ julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
 julia> fit = bart_heteroskedastic(X, vec(X); ntrees = 5, ntrees_variance = 3, nsave = 10,
            nburn = 10, seed = 3);
 
-julia> length(predict(fit, X[1:4, :]))
-4
+julia> length(predict(fit, X[1:4, :])), size(predict(fit, X[1:4, :]; draws = true))
+(4, (10, 1, 4))
 ```
 """
-predict(fit::HeteroskedasticFit, X::AbstractMatrix) =
-    _hetero_mean(fit, bin_predictors(fit.data, X))
+function predict(fit::HeteroskedasticFit, X::AbstractMatrix; draws::Bool = false)
+    bins = bin_predictors(fit.data, X)
+    draws && return _hetero_mean_draws(fit, bins)
+    return _hetero_mean(fit, bins)
+end
 
 function _hetero_mean(fit::HeteroskedasticFit, bins::AbstractMatrix)
+    total = length(fit.trees)
     out = zeros(size(bins, 1))
-    for d in 1:fit.nsave, i in axes(bins, 1)
+    for d in 1:total, i in axes(bins, 1)
         out[i] += mean_to_original(fit.data.transform, _hetero_sum(fit.trees[d], bins, i)) /
-                  fit.nsave
+                  total
+    end
+    return out
+end
+
+function _hetero_mean_draws(fit::HeteroskedasticFit, bins::AbstractMatrix)
+    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(bins, 1))
+    for i in axes(bins, 1), c in 1:fit.nchains, d in 1:fit.nsave
+        k = (c - 1) * fit.nsave + d
+        out[d, c, i] = mean_to_original(fit.data.transform, _hetero_sum(fit.trees[k], bins, i))
     end
     return out
 end
@@ -395,10 +458,11 @@ fitted(fit::HeteroskedasticFit) = _hetero_mean(fit, fit.data.bins)
     posterior_predictive(fit::HeteroskedasticFit, X; rng = default_rng()) -> Matrix{Float64}
 
 Draws from the posterior predictive distribution at the rows of `X`, in
-original units, of size `(nrows, nsave)` (rows first, draws last, as
-[`conditional_variance`](@ref)): for every kept draw, the mean
-`c + s f(x)` plus a normal error with that draw's variance
-`s^2 sigma2 exp(g(x))`. The normal errors come from `rng`.
+original units, of size `(nrows, nsave * nchains)` (rows first, draws last,
+as [`conditional_variance`](@ref); not the `(nsave, nchains, nrows)` of the
+other fit types): for every kept draw, the mean `c + s f(x)` plus a normal
+error with that draw's variance `s^2 sigma2 exp(g(x))` (an observation of
+weight one). The normal errors come from `rng`.
 
 # Example
 
@@ -417,12 +481,67 @@ julia> size(posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1)))
 function posterior_predictive(fit::HeteroskedasticFit, X::AbstractMatrix;
     rng::AbstractRNG = default_rng())
     bins = bin_predictors(fit.data, X)
-    out = Matrix{Float64}(undef, size(bins, 1), fit.nsave)
+    out = Matrix{Float64}(undef, size(bins, 1), length(fit.trees))
     transform = fit.data.transform
-    for d in 1:fit.nsave, i in axes(bins, 1)
+    for d in eachindex(fit.trees), i in axes(bins, 1)
         mean = mean_to_original(transform, _hetero_sum(fit.trees[d], bins, i))
         variance = fit.sigma2[d] * exp(_hetero_sum(fit.variance_trees[d], bins, i))
         out[i, d] = mean + sqrt(variance) * randn(rng)
     end
     return out
+end
+
+"""
+    credible_interval(fit::HeteroskedasticFit, X; level = 0.95) -> (; lower, upper)
+
+The equal-tailed `level` credible interval of the mean function `c + s f(x)`
+at the rows of `X`, from the draws pooled over chains.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = bart_heteroskedastic(X, vec(X); ntrees = 5, ntrees_variance = 3, nsave = 20,
+           nburn = 10, seed = 5);
+
+julia> ci = credible_interval(fit, X[1:3, :]); all(ci.lower .<= ci.upper)
+true
+```
+"""
+credible_interval(fit::HeteroskedasticFit, X::AbstractMatrix; level = 0.95) =
+    _draws_interval(_hetero_mean_draws(fit, bin_predictors(fit.data, X)), level)
+
+"""
+    predictive_interval(fit::HeteroskedasticFit, X; level = 0.95,
+                        rng = Random.default_rng()) -> (; lower, upper)
+
+The equal-tailed `level` interval of the [`posterior_predictive`](@ref
+posterior_predictive(::HeteroskedasticFit, ::AbstractMatrix)) draws at each
+row: each draw's mean plus a normal error with that draw's conditional
+variance at the row.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = bart_heteroskedastic(X, vec(X); ntrees = 5, ntrees_variance = 3, nsave = 20,
+           nburn = 10, seed = 5);
+
+julia> band = predictive_interval(fit, X[1:3, :]; rng = Xoshiro(1));
+
+julia> all(band.lower .< band.upper)
+true
+```
+"""
+function predictive_interval(fit::HeteroskedasticFit, X::AbstractMatrix; level = 0.95,
+    rng::AbstractRNG = default_rng())
+    draws = posterior_predictive(fit, X; rng = rng)
+    return _draws_interval(reshape(permutedims(draws), size(draws, 2), 1, size(draws, 1)),
+        level)
 end
