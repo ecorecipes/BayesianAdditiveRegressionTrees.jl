@@ -84,6 +84,9 @@ hard_mean = vec(mean(predict(hard, Xtest); dims = 2))
     sqrt(mean(abs2, soft_mean .- test.f)), sqrt(mean(abs2, hard_mean .- test.f)))
 ```
 
+On this smooth function the soft ensemble's error is the smaller of the two,
+with a tenth as many trees.
+
 ## Smoothness
 
 The fitted function along $x_1$, with every other predictor at $0.5$:
@@ -100,8 +103,10 @@ plot!(p1, grid, vec(mean(predict(hard, G); dims = 2)); linewidth = 1, label = "B
 p1
 ```
 
-The soft fit is a smooth curve; the hard fit, an average of step functions,
-is jagged on a fine grid.
+Both follow the sine. The hard fit, an average of step functions, shows its
+steps; the soft fit's steps are rounded off, though it is not perfectly
+smooth either, because some trees learn small bandwidths and with 300 rows
+spread over ten dimensions the data constrain the curve only loosely.
 
 ## Bandwidths
 
@@ -125,9 +130,11 @@ pip = posterior_inclusion_probabilities(soft)
 DataFrame(predictor = names_x, inclusion = round.(pip; digits = 3))
 ```
 
-The three predictors that enter $f$ are used in almost every draw and the
-other seven rarely: the Dirichlet prior concentrates the split proportions
-on the predictors the data support.
+The three predictors that enter $f$ are used in every draw, and most of the
+other seven in few. Inclusion is a posterior probability, not a test: a split
+on an irrelevant predictor costs little once the trend is fitted, and one of
+them is used in a substantial share of the draws here. The Dirichlet prior
+concentrates the split proportions on the predictors the data support:
 
 ```{julia}
 bar(names_x, vec(mean(soft.split_proportions; dims = (1, 2))); label = nothing,
@@ -136,7 +143,8 @@ bar(names_x, vec(mean(soft.split_proportions; dims = (1, 2))); label = nothing,
 
 ## Convergence
 
-The noise standard deviation by draw, with the true $0.3$:
+The noise standard deviation by draw, with the true $0.3$; the draws scatter
+around it with no trend:
 
 ```{julia}
 p2 = plot(vec(soft.sigma); label = "soft BART", xlabel = "draw", ylabel = "sigma")
