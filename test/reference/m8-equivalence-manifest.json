@@ -2,7 +2,14 @@
   "manifest_version": 1,
   "declared": "2026-11-28T23:20:00Z",
   "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M8 statistical-equivalence screen of the package against BART 2.9.10 (pbart, gbart type lbart, mbart, mbart2, surv.bart, abart, wbart with w). Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specifications lab/wiki/specs/bart-r-pbart-lbart.md, bart-r-multinomial.md, bart-r-survival.md, bart-r-hotdeck-and-weights.md and the wbart page with addendum 1; the formals of the R functions; black-box runs of surv.pre.bart, crisk.pre.bart and recur.pre.bart on toy inputs (no sampling); the generated data (class balance, event counts, grid), whose digests are below.",
-  "amendments": [],
+  "amendments": [
+    {
+      "when": "2026-11-29T00:45:00Z, after the full plan of the eight original workloads (results/summary-m8-full.json) and before any engine run on the three workloads added here",
+      "what": "amendment 1: three workloads added, crisk_n200_K10 (crisk.bart), crisk2_n200_K10 (crisk2.bart) and recur_n100_T20 (recur.bart), with their generators, digests, functionals, margins, plans and predicted verdicts; the not_run entry for crisk.bart, crisk2.bart and recur.bart is superseded by them. No margin, plan or prediction of the original workloads changed.",
+      "seen_beforehand": "the approved survival page; the formals of crisk.bart, crisk2.bart and recur.bart; black-box runs of recur.pre.bart and crisk.pre.bart on toy inputs (no sampling); the generated data: 55 censored, 94 cause-1 and 51 cause-2 subjects, 1100 cause-1 person-time rows on a 10-point grid; 100 recurrent-event subjects, 1397 person-time rows, 426 events, grid 1 to 20",
+      "why": "the M8 milestone page lists these screens as not done; the harness, the adapter and the short-plan test were extended for them (test/reference/m8_equivalence.jl, adapters/bart_r_m8.R, test_m8_oracles.jl)"
+    }
+  ],
   "policy": {
     "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
     "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
@@ -97,6 +104,36 @@
       "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "sigest": 0.3, "nu": 3.0, "q": 0.9, "weights": "standard-deviation multipliers w; the package's prior passed to the engine in original units (fmean, sigmaf, lambda, sigdf), as in the M4 wbart adapter"},
       "functionals": ["f(probe q), q = 1..4", "sigma2", "tree_size"],
       "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail"}}
+    },
+    {
+      "id": "crisk_n200_K10", "engine_function": "crisk.bart(type = 'pbart', K = 10)", "generator_seed": 2026112908,
+      "amendment": 1,
+      "generator": "_crisk_data(seed): x uniform, n = 200; cause-1 time exponential with rate 0.35 exp(1.2 x), cause-2 time exponential with rate 0.3 exp(0.6 - 1.2 x), censoring uniform on (0, 4); time the minimum, status 0, 1 or 2; probes x = 0.2, 0.5, 0.8",
+      "data_sha256": "dfca401e33d010d07c76e58fd49cfe451d70302d49307cc75de1af9efa4dbd50",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "K": 10, "offsets": "Phi^-1 of the mean outcome over each model's rows (cause 2: the rows without a cause-1 event), supplied to the engine as offset and offset2; the package uses its defaults, which are the same (checked)", "grid": "one grid for both models: the package's midpoint grid of the cause-1 rows, supplied as xinfo and xinfo2 (which removes the engine's overwriting of cause-2 time cutpoints, survival page row 12) and as cutpoints to the package", "report_times": [3, 6, 10]},
+      "functionals": ["f(S(t_j | probe q)), f(F1(t_j | probe q)), f(F2(t_j | probe q)), j in (3, 6, 10), q = 1..3", "tree_size (cause 1)", "tree_size_2 (cause 2)"],
+      "expected": {"short": {"f": "pass", "tree_size": "none", "tree_size_2": "none"}, "full": {"f": "pass", "tree_size": "fail", "tree_size_2": "fail"}},
+      "note": "probit; both component fits are binary gbart runs on person-time rows, so the addendum 1 factor is predicted to show in both tree sizes and not in the incidence functions, as for surv.bart"
+    },
+    {
+      "id": "crisk2_n200_K10", "engine_function": "crisk2.bart(type = 'pbart', K = 10)", "generator_seed": 2026112908,
+      "amendment": 1,
+      "generator": "the data of crisk_n200_K10",
+      "data_sha256": "dfca401e33d010d07c76e58fd49cfe451d70302d49307cc75de1af9efa4dbd50",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "K": 10, "offsets": "Phi^-1 of the any-cause mean over the person-time rows and of the share of cause 1 among the subjects with an event, supplied to the engine; the package uses its defaults, which are the same (checked)", "grid": "the package's midpoint grid of the any-cause rows, supplied as xinfo and xinfo2 and as cutpoints to the package", "report_times": [3, 6, 10]},
+      "functionals": ["f(S(t_j | probe q)), f(F1(t_j | probe q)), f(F2(t_j | probe q)), j in (3, 6, 10), q = 1..3", "tree_size (any cause)", "tree_size_2 (cause given an event, 145 rows)"],
+      "expected": {"short": {"f": "pass", "tree_size": "none", "tree_size_2": "none"}, "full": {"f": "pass", "tree_size": "fail", "tree_size_2": "fail"}}
+    },
+    {
+      "id": "recur_n100_T20", "engine_function": "recur.bart(type = 'pbart')", "generator_seed": 2026112909,
+      "amendment": 1,
+      "generator": "_recurrent_data(seed): x uniform, N = 100; follow-up 8 + floor(13 u) (integer); at each integer time up to it an event with probability Phi(-1.4 + x + 0.3 min(N(t-), 2)); the end of follow-up recorded with delta 0 unless it is an event; times and delta N x J matrices padded with missing values; probes: the training subjects whose x is nearest 0.2, 0.5, 0.8",
+      "data_sha256": "2a0afffe235170386c52dcf688ec8d210d50e0eacd0adc5d6145fb173982f2dd",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "offset": "Phi^-1 of the mean outcome over the person-time rows, supplied to both", "sojourn": "the package with sojourn = :since_event_start, the engine's definition, which without tstop is also the paper's", "design": "the engine's own test design (it replaces x.test); the package's test design of the training subjects is checked equal to it", "report_times": [3, 6, 10]},
+      "functionals": ["f(Lambda(t_j | probe q)), the cumulative intensity, j in (3, 6, 10), q = 1..3", "tree_size"],
+      "margins": {"short": {"mean_function_probe": 0.15}, "full": {"mean_function_probe": 0.05}},
+      "expected": {"short": {"f": "pass", "tree_size": "none"}, "full": {"f": "pass", "tree_size": "fail"}},
+      "note": "the cumulative intensity is a sum of up to ten event probabilities (about 0.3 each), so its margin is wider than that of a probability"
     }
   ],
   "short": {

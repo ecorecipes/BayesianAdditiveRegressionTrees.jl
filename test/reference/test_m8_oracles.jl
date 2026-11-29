@@ -42,9 +42,14 @@ m8o_group(name) = startswith(name, "f(") ? "f" : name
                     reported = parse.(Float64, split(realized["offsets"], ','))
                     @test reported[1:length(data.offsets)] ≈ data.offsets
                 end
-                if data.kind === :survival
+                if data.kind in (:survival, :crisk, :recurrent)
                     @test parse.(Float64, split(realized["times"], ',')) ≈ data.grid_times
                 end
+                if data.kind === :crisk
+                    @test parse(Float64, realized["offset"]) == data.offsets[1]
+                    @test parse(Float64, realized["offset2"]) == data.offsets[2]
+                end
+                data.kind === :recurrent && @test realized["tx_test_equal"] == "true"
                 data.kind in (:aft, :weighted) &&
                     @test parse(Int, realized["nsigma"]) ==
                           result["burn"] + result["thin"] * result["nsave"]

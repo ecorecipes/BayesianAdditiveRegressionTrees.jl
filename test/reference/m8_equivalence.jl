@@ -92,6 +92,50 @@ function _weighted_data(seed)
     return reshape(x, n, 1), y, w, reshape([0.1, 0.35, 0.6, 0.85], 4, 1)
 end
 
+# Amendment 1: competing risks (two cause-specific exponential hazards and a
+# uniform censoring) and recurrent events (a probit chance of an event at each
+# integer time, rising with the number of earlier events).
+function _crisk_data(seed)
+    rng = StableRNG(seed)
+    n = 200
+    x = rand(rng, n)
+    t1 = [-log(rand(rng)) / (0.35 * exp(1.2 * x[i])) for i in 1:n]
+    t2 = [-log(rand(rng)) / (0.3 * exp(0.6 - 1.2 * x[i])) for i in 1:n]
+    c = 4 .* rand(rng, n)
+    times = min.(t1, t2, c)
+    status = [t1[i] <= min(t2[i], c[i]) ? 1 : t2[i] <= c[i] ? 2 : 0 for i in 1:n]
+    return reshape(x, n, 1), times, status, reshape([0.2, 0.5, 0.8], 3, 1)
+end
+
+function _recurrent_data(seed)
+    rng = StableRNG(seed)
+    N = 100
+    x = rand(rng, N)
+    follow = [8 + floor(Int, 13 * rand(rng)) for _ in 1:N]     # 8, ..., 20
+    records = map(1:N) do i
+        list = Tuple{Float64,Float64}[]
+        count = 0
+        for t in 1:follow[i]
+            if rand(rng) < normal_cdf(-1.4 + 1.0 * x[i] + 0.3 * min(count, 2))
+                push!(list, (t, 1.0))
+                count += 1
+            end
+        end
+        (isempty(list) || list[end][1] != follow[i]) && push!(list, (follow[i], 0.0))
+        list
+    end
+    J = maximum(length, records)
+    times = fill(NaN, N, J)
+    delta = fill(NaN, N, J)
+    for i in 1:N, (k, (t, d)) in enumerate(records[i])
+        times[i, k] = t
+        delta[i, k] = d
+    end
+    # Probes: the training subjects whose covariate is nearest 0.2, 0.5, 0.8.
+    probes = [argmin(abs.(x .- target)) for target in (0.2, 0.5, 0.8)]
+    return reshape(x, N, 1), times, delta, probes
+end
+
 digest(values...) = bytes2hex(sha256(join((join(string.(vec(v)), ',') for v in values), ';')))
 
 """
@@ -144,6 +188,45 @@ function workload(entry)
         grid = BARTData(X, y).cutpoints
         data = (kind = :weighted, X = X, y = y, w = w, probes = probes, grid = grid,
             engine_model = "wbart_sd", design = X, digest = digest(X, y, w))
+    elseif id in ("crisk_n200_K10", "crisk2_n200_K10")
+        X, times, status, probes = _crisk_data(seed)
+        K = Int(model["K"])
+        specific = id == "crisk_n200_K10"
+        # The engine's default offsets, computed here and supplied to it; the
+        # package's defaults are the same (checked by the short plan).
+        any_event = survival_expansion(times, Int.(status .> 0), X; K = K)
+        first = survival_expansion(times, Int.(status .== 1), X; K = K)
+        if specific
+            second = survival_expansion(times, Int.(status .== 2), X; K = K)
+            keep = first.y .== 0
+            offsets = [normal_quantile(sum(first.y) / length(first.y)),
+                normal_quantile(sum(second.y[keep]) / count(keep))]
+            design = first.X
+        else
+            # The cause model: one row per subject with an event, outcome cause 1.
+            mapped = any_event.X[any_event.y.==1, :]
+            cause = status[status.>0] .== 1
+            offsets = [normal_quantile(sum(any_event.y) / length(any_event.y)),
+                normal_quantile(sum(cause) / length(cause))]
+            design = any_event.X
+            size(mapped, 1) == count(>(0), status) || error("an event row is missing")
+        end
+        # One grid for both models: the midpoint grid of the first model's
+        # rows, whose values include every value of the second model's rows.
+        grid = BARTData(design, zeros(size(design, 1))).cutpoints
+        data = (kind = :crisk, specific = specific, X = X, times = times, status = status,
+            probes = probes, K = K, offsets = offsets, grid = grid,
+            grid_times = first.times, engine_model = specific ? "crisk" : "crisk2",
+            design = design, digest = digest(X, times, status))
+    elseif id == "recur_n100_T20"
+        X, times, delta, probes = _recurrent_data(seed)
+        expansion = recurrent_expansion(times, delta, X; sojourn = :since_event_start)
+        offset = normal_quantile(sum(expansion.y) / length(expansion.y))
+        grid = BARTData(expansion.X, Float64.(expansion.y)).cutpoints
+        data = (kind = :recurrent, X = X, times = times, delta = delta, probes = probes,
+            offset = offset, grid = grid, grid_times = expansion.times, test = expansion.test,
+            engine_model = "recur", design = vcat(expansion.X, expansion.test),
+            digest = digest(X, times, delta))
     else
         error("unknown M8 workload $id")
     end
@@ -157,7 +240,10 @@ function workload(entry)
         any(in(set), view(data.design, :, j)) &&
             error("a training value of $id equals a cutpoint")
         # The probes hold covariates only; a survival design has time first.
-        column = data.kind === :survival ? j - 1 : j
+        # Recurrent probes are training subjects, whose prediction rows are
+        # part of `design`.
+        data.kind === :recurrent && continue
+        column = data.kind in (:survival, :crisk) ? j - 1 : j
         1 <= column <= size(data.probes, 2) && any(in(set), view(data.probes, :, column)) &&
             error("a probe of $id equals a cutpoint")
     end
@@ -213,6 +299,33 @@ function run_package(data, plan, seed_label)
         end
         series["sigma2"] = chains_by_draws(fit.fit.sigma .^ 2)
         series["tree_size"] = chains_by_draws(fit.fit.nleaves ./ data.m)
+    elseif data.kind === :crisk
+        fit = bart_competing_risks(data.times, data.status, data.X; K = data.K,
+            construction = data.specific ? :cause_specific : :any_cause, cutpoints = data.grid,
+            prior..., run...)
+        fit.times == data.grid_times || error("the grid of the competing-risks fit moved")
+        # The package's default offsets are those supplied to the engine.
+        realized = [fit.fit1.model.offset, fit.fit2.model.offset]
+        realized ≈ data.offsets || error("the package's offsets $realized differ from " *
+                                         "$(data.offsets)")
+        r = cumulative_incidence(fit, data.probes; draws = true)
+        for q in axes(data.probes, 1), j in Int.(data.model["report_times"])
+            series["f(S(t_$j | probe $q))"] = chains_by_draws(r.survival[:, :, q, j])
+            series["f(F1(t_$j | probe $q))"] = chains_by_draws(r.cif1[:, :, q, j])
+            series["f(F2(t_$j | probe $q))"] = chains_by_draws(r.cif2[:, :, q, j])
+        end
+        series["tree_size"] = chains_by_draws(fit.fit1.nleaves ./ data.m)
+        series["tree_size_2"] = chains_by_draws(fit.fit2.nleaves ./ data.m)
+    elseif data.kind === :recurrent
+        fit = bart_recurrent(data.times, data.delta, data.X; sojourn = :since_event_start,
+            outcome = ProbitOutcome(; offset = data.offset), cutpoints = data.grid, prior...,
+            run...)
+        fit.times == data.grid_times || error("the grid of the recurrent fit moved")
+        r = cumulative_intensity(fit; draws = true)
+        for (q, subject) in enumerate(data.probes), j in Int.(data.model["report_times"])
+            series["f(Lambda(t_$j | probe $q))"] = chains_by_draws(r.cumulative[:, :, subject, j])
+        end
+        series["tree_size"] = chains_by_draws(fit.fit.nleaves ./ data.m)
     else
         fit = bart(data.X, data.y; weights = data.w, weight_convention = :sd_multiplier,
             sigest = Float64(data.model["sigest"]), nu = Float64(data.model["nu"]),
@@ -252,10 +365,15 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
     end
     _tsv(joinpath(dir, "xinfo.tsv"), xinfo)
     _tsv(joinpath(dir, "X.tsv"), data.X)
-    _tsv(joinpath(dir, "probes.tsv"), data.probes)
-    response = data.kind in (:survival, :aft) ? data.times : data.y
-    _tsv(joinpath(dir, "y.tsv"), reshape(Float64.(response), :, 1))
-    data.kind in (:survival, :aft) &&
+    _tsv(joinpath(dir, "probes.tsv"), reshape(Float64.(data.probes), size(data.probes, 1), :))
+    if data.kind === :recurrent
+        _tsv(joinpath(dir, "y.tsv"), data.times)
+        _tsv(joinpath(dir, "status.tsv"), data.delta)
+    else
+        response = data.kind in (:survival, :aft, :crisk) ? data.times : data.y
+        _tsv(joinpath(dir, "y.tsv"), reshape(Float64.(response), :, 1))
+    end
+    data.kind in (:survival, :aft, :crisk) &&
         _tsv(joinpath(dir, "status.tsv"), reshape(Float64.(data.status), :, 1))
     data.kind === :weighted && _tsv(joinpath(dir, "w.tsv"), reshape(data.w, :, 1))
     settings = Pair{String,Any}["model" => data.engine_model, "chains" => plan["chains"],
@@ -274,6 +392,10 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
     elseif data.kind === :aft
         push!(settings, "offset" => repr(data.offset), "sigest" => data.model["sigest"],
             "nu" => data.model["nu"], "q" => data.model["q"])
+    elseif data.kind === :crisk
+        push!(settings, "offsets" => join(repr.(data.offsets), ','), "K" => data.K)
+    elseif data.kind === :recurrent
+        push!(settings, "offset" => repr(data.offset))
     else
         # wbart centres at fmean and does not rescale: the package's prior in
         # original units (lab/wiki/parity/bart-r.md, matching checklist).
@@ -316,6 +438,23 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
         for q in 1:nq, j in Int.(data.model["report_times"])
             series["f(S(t_$j | probe $q))"] = column(2 + (q - 1) * K + j)
         end
+    elseif data.kind === :crisk
+        # surv.test, cif.test, cif.test2 (each nq K columns), splits2, splits.
+        K = length(data.grid_times)
+        for q in 1:nq, j in Int.(data.model["report_times"])
+            series["f(S(t_$j | probe $q))"] = column(2 + (q - 1) * K + j)
+            series["f(F1(t_$j | probe $q))"] = column(2 + nq * K + (q - 1) * K + j)
+            series["f(F2(t_$j | probe $q))"] = column(2 + 2 * nq * K + (q - 1) * K + j)
+        end
+        series["tree_size"] = (column(size(values[1], 1)) .+ data.m) ./ data.m
+        series["tree_size_2"] = (column(size(values[1], 1) - 1) .+ data.m) ./ data.m
+    elseif data.kind === :recurrent
+        # cum.test: every training subject at every grid time.
+        K = length(data.grid_times)
+        for (q, subject) in enumerate(data.probes), j in Int.(data.model["report_times"])
+            series["f(Lambda(t_$j | probe $q))"] = column(2 + (subject - 1) * K + j)
+        end
+        series["tree_size"] = (column(size(values[1], 1)) .+ data.m) ./ data.m
     else
         name = data.kind === :aft ? "f(mean log time, probe " : "f(probe "
         for q in 1:nq
@@ -326,6 +465,13 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
     end
     realized = Dict(String(split(line, '\t')[1]) => String(strip(split(line, '\t')[2]))
                     for line in readlines(joinpath(dir, "realized.tsv")))
+    if data.kind === :recurrent
+        # The engine's prediction design against the package's.
+        rows = [parse.(Float64, split(line, '\t')) for line in readlines(joinpath(dir,
+            "tx_test.tsv"))]
+        engine_test = permutedims(reduce(hcat, rows))
+        realized["tx_test_equal"] = string(engine_test == data.test)
+    end
     return series, realized
 end
 
