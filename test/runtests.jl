@@ -171,6 +171,10 @@ reference_transition(; kwargs...) =
     # M7 part 2: leaf regression on a basis, native and in the profile.
     _inc("test_leaf_regression.jl")
     _inc("test_compat_stochtree_m7.jl")
+    # M7 part 3: additive random effects, native and in the profile.
+    _inc("test_random_effects.jl")
+    _inc("test_compat_stochtree_m7_models.jl")
+    _inc("test_heteroskedastic.jl")
     # M8: the R BART superset - logit, multinomial, time-to-event models,
     # hot-deck imputation.
     _inc("test_logit.jl")

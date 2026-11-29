@@ -314,6 +314,17 @@ The result of [`sample`](@ref) for the StochTree profile.
 - `traces`: one [`StochTreeSweepTrace`](@ref) per MCMC sweep.
 - `gfr_traces`: one [`StochTreeGFRSweepTrace`](@ref) per grow-from-root
   sweep.
+- `rfx`: the [`StochTreeRandomEffects`](@ref) of the run in its final state,
+  or `nothing`; then per sweep `rfx_beta` (components x groups x sweeps, the
+  random effects `alpha .* xi` on the standardized scale as the engine stores
+  them), `rfx_alpha`, `rfx_xi` and `rfx_sigma` (the diagonal of `Sigma_xi`).
+  With random effects `y_hat` includes their prediction, as `bart()`'s
+  `y_hat_train` does.
+- `variance`: the [`StochTreeVarianceForest`](@ref) in its final state, or
+  `nothing`; then `sigma2_x` holds per sweep the conditional variance of every
+  observation in the units of the response (`bart()`'s `sigma2_x_hat_train`:
+  `exp(g(x)) * sigma2_init * scale^2`), and `variance_traces` the variance
+  forest's tree traces per MCMC sweep.
 """
 struct StochTreeChain
     calibration::StochTreeCalibration
@@ -324,12 +335,26 @@ struct StochTreeChain
     traces::Vector{StochTreeSweepTrace}
     num_gfr::Int
     gfr_traces::Vector{StochTreeGFRSweepTrace}
+    rfx::Union{Nothing,StochTreeRandomEffects}
+    rfx_beta::Array{Float64,3}
+    rfx_alpha::Matrix{Float64}
+    rfx_xi::Array{Float64,3}
+    rfx_sigma::Matrix{Float64}
+    variance::Union{Nothing,StochTreeVarianceForest}
+    sigma2_x::Matrix{Float64}
+    variance_traces::Vector{Vector{StochTreeTreeTrace}}
 end
+
+StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr, gfr_traces) =
+    StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr, gfr_traces,
+        nothing, zeros(0, 0, 0), zeros(0, 0), zeros(0, 0, 0), zeros(0, 0), nothing,
+        zeros(0, 0), Vector{StochTreeTreeTrace}[])
 
 """
     Compat.sample(profile::StochTree, X, y; num_mcmc, source, config = StochTreeConfig(),
                   num_gfr = 0, gfr = StochTreeGFRConfig(), basis = nothing,
-                  eigen_fma = Sys.ARCH === :aarch64, callback = nothing)
+                  rfx = nothing, variance = nothing, eigen_fma = Sys.ARCH === :aarch64,
+                  callback = nothing, variance_callback = nothing)
 
 Run the StochTree 0.4.5 Gaussian sampler from the engine's starting state and
 return a [`StochTreeChain`](@ref): `num_gfr` grow-from-root sweeps
@@ -360,6 +385,25 @@ so `config.sample_sigma2_leaf` must then be `false`. `eigen_fma` says whether
 the engine's Eigen fused its packet multiply-add (it does on 64-bit ARM); it
 matters for the multivariate model only.
 
+`rfx` (milestone M7) is a [`StochTreeRandomEffects`](@ref), the engine's
+`rfx_group_ids_train` and `rfx_basis_train`: an additive random-effects term
+updated at the end of every sweep, after the variance draws and with the
+error variance just drawn, as `bart()` orders it. The object is updated in
+place and returned in the chain. Before a chain without grow-from-root sweeps
+its parameters return to their starting values; after grow-from-root sweeps
+its predictions are recomputed from the last of them, as the engine resets
+its tracker.
+
+`variance` (milestone M7) is a [`StochTreeVarianceForestConfig`](@ref), the
+engine's `variance_forest_params`: a forest for the log of the conditional
+variance ([`StochTreeVarianceForest`](@ref)), updated after the mean forest in
+every sweep, whose exponential weights the mean forest's sufficient
+statistics ([`StochTreeWeightedLeaf`](@ref)). The engine then does not sample
+the global error variance, so `config.sample_sigma2_global` must be `false`;
+the profile covers it with constant mean leaves and pure MCMC (`num_gfr = 0`).
+`variance_callback(sweep, forest)`, if given, is called after every sweep
+with the [`StochTreeVarianceForest`](@ref).
+
 # Example
 
 ```jldoctest
@@ -379,13 +423,31 @@ julia> size(chain.y_hat), length(chain.sigma2)
 function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
     num_mcmc::Integer, source::VariateSource, config::StochTreeConfig = StochTreeConfig(),
     num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), basis = nothing,
-    eigen_fma::Bool = Sys.ARCH === :aarch64, callback = nothing)
+    rfx::Union{Nothing,StochTreeRandomEffects} = nothing,
+    variance::Union{Nothing,StochTreeVarianceForestConfig} = nothing,
+    eigen_fma::Bool = Sys.ARCH === :aarch64, callback = nothing, variance_callback = nothing)
     num_mcmc >= 0 || throw(ArgumentError("num_mcmc must be nonnegative, got $num_mcmc"))
     num_gfr >= 0 || throw(ArgumentError("num_gfr must be nonnegative, got $num_gfr"))
     all(isfinite, X) || throw(ArgumentError("X must be finite"))
+    if variance !== nothing
+        num_gfr == 0 || throw(ArgumentError(
+            "the profile's variance forest covers pure MCMC (num_gfr = 0), got num_gfr = $num_gfr"))
+        basis === nothing || throw(ArgumentError(
+            "the profile's variance forest covers constant mean leaves (basis = nothing)"))
+        config.sample_sigma2_global && throw(ArgumentError(
+            "the engine does not sample the global error variance with a variance forest (it " *
+            "warns and switches it off); set sample_sigma2_global = false"))
+    end
     calibration = stochtree_calibrate(profile, config, y)
     model = stochtree_leaf_model(config, calibration, basis; eigen_fma)
     state = stochtree_initial_state(profile, config, calibration, X; model)
+    vforest = nothing
+    if variance !== nothing
+        vforest = stochtree_variance_forest(profile, variance, calibration, size(X)...)
+        state = StochTreeState(state.X, state.residual, state.trees, state.tree_prediction,
+            state.forest_prediction, state.weights, state.sigma2, state.tau,
+            StochTreeWeightedLeaf(vforest.var_weights))
+    end
     n = length(y)
     total = num_gfr + num_mcmc
     sigma2 = Vector{Float64}(undef, total)
@@ -394,30 +456,82 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
     traces = Vector{StochTreeSweepTrace}(undef, num_mcmc)
     gfr_traces = Vector{StochTreeGFRSweepTrace}(undef, num_gfr)
     scale = calibration.outcome_scale
+    if rfx !== nothing
+        length(rfx.prediction) == n || throw(ArgumentError(
+            "the random effects have $(length(rfx.prediction)) observations for $n"))
+        all(iszero, rfx.prediction) || throw(ArgumentError(
+            "the random effects must be in their starting state (a new StochTreeRandomEffects)"))
+    end
+    k, G = rfx === nothing ? (0, 0) : (num_components(rfx), num_groups(rfx))
+    rfx_beta = zeros(k, G, rfx === nothing ? 0 : total)
+    rfx_xi = zeros(k, G, rfx === nothing ? 0 : total)
+    rfx_alpha = zeros(k, rfx === nothing ? 0 : total)
+    rfx_sigma = zeros(k, rfx === nothing ? 0 : total)
+    sigma2_x = zeros(n, vforest === nothing ? 0 : total)
+    variance_traces = Vector{Vector{StochTreeTreeTrace}}(undef, vforest === nothing ? 0 : num_mcmc)
     function record!(sweep)
         sigma2[sweep] = state.sigma2 * (scale * scale)
         sigma2_leaf[sweep] = state.tau
         for i in 1:n
             y_hat[i, sweep] = state.forest_prediction[i] * scale + calibration.outcome_mean
         end
+        if vforest !== nothing
+            for i in 1:n
+                sigma2_x[i, sweep] = strict_exp(profile.math, vforest.forest_prediction[i]) *
+                                     calibration.sigma2_init * scale * scale
+            end
+        end
+        rfx === nothing && return
+        stored = stochtree_rfx_stored_prediction(rfx)
+        for i in 1:n
+            y_hat[i, sweep] = y_hat[i, sweep] + stored[i] * scale
+        end
+        rfx_beta[:, :, sweep] = stochtree_rfx_coefficients(rfx)
+        rfx_xi[:, :, sweep] = rfx.xi
+        rfx_alpha[:, sweep] = rfx.alpha
+        for c in 1:k
+            rfx_sigma[c, sweep] = rfx.group_cov[c, c]
+        end
     end
+    rfx_update!() = rfx === nothing ||
+                    stochtree_rfx_sample!(rfx, state.residual, state.sigma2, source)
     if num_gfr > 0
         presort = StochTreePresort(state.X)
         for sweep in 1:num_gfr
             gfr_traces[sweep] = stochtree_gfr_sweep!(profile, config, gfr, calibration, state,
                 presort, source)
+            rfx_update!()
             record!(sweep)
             callback === nothing || callback(sweep, state, gfr_traces[sweep])
         end
-        num_mcmc > 0 && stochtree_warm_start!(state)
+        if num_mcmc > 0
+            stochtree_warm_start!(state)
+            rfx === nothing || stochtree_rfx_warm_reset!(rfx, state.residual)
+        end
     else
         stochtree_root_reset!(state)
+        vforest === nothing || stochtree_variance_root_reset!(profile, vforest)
+        rfx === nothing || stochtree_rfx_root_reset!(rfx, state.residual)
     end
     for sweep in 1:num_mcmc
-        traces[sweep] = stochtree_sweep!(profile, config, calibration, state, source)
+        if vforest === nothing
+            traces[sweep] = stochtree_sweep!(profile, config, calibration, state, source)
+        else
+            # The mean forest, then the variance forest, then the variance updates.
+            begin_block!(source)
+            mean_traces = stochtree_tree_sweep!(profile, config, state, source)
+            variance_traces[sweep] = stochtree_variance_sweep!(profile, vforest, state.X,
+                state.residual, state.sigma2, source)
+            traces[sweep] = StochTreeSweepTrace(mean_traces,
+                stochtree_variance_updates!(profile, config, calibration, state, source)...)
+        end
+        rfx_update!()
         record!(num_gfr + sweep)
         callback === nothing || callback(num_gfr + sweep, state, traces[sweep])
+        variance_callback === nothing || vforest === nothing ||
+            variance_callback(num_gfr + sweep, vforest)
     end
     return StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr,
-        gfr_traces)
+        gfr_traces, rfx, rfx_beta, rfx_alpha, rfx_xi, rfx_sigma, vforest, sigma2_x,
+        variance_traces)
 end

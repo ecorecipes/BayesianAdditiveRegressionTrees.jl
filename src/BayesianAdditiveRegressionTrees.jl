@@ -127,6 +127,9 @@ export predict_latent, class_probabilities, split_probabilities, posterior_inclu
 export grow_from_root!
 # M7: leaf regression on a basis (src/leafregression.jl).
 export BasisBARTSampler, BasisBARTFit, basis_bart, basis_coefficients
+# M7 part 3: additive random effects.
+export RandomEffectsFit, bart_random_effects, random_effects
+export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
@@ -169,6 +172,8 @@ include("integrations.jl")
 include("statsapi.jl")
 include("gfr.jl")
 include("leafregression.jl")
+include("randomeffects.jl")
+include("heteroskedastic.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

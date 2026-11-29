@@ -57,6 +57,8 @@ makedocs(;
         "Comparison with Other Engines" => "comparison.md",
         "Grow-from-Root Warm Starts" => "gfr.md",
         "Leaf Regression on a Basis" => "leaf_regression.md",
+        "Random Effects" => "random_effects.md",
+        "Heteroskedastic Regression" => "heteroskedastic.md",
     ],
 )
 

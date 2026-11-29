@@ -18,6 +18,8 @@ package. HTML and PDF renders are local-only build artifacts.
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 | 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
 | 09 | [Leaf regression on a basis](09_leaf_regression/09_leaf_regression.md) | [StochTree](09_leaf_regression/R/09_leaf_regression.md) |
+| 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
+| 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.

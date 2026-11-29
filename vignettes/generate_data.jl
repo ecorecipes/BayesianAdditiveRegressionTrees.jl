@@ -197,3 +197,71 @@ for (generator, directory) in ((gen_friedman, "01_introduction"),
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
+
+# ── 11_random_effects: data.csv, data_test.csv ──────────────────────────────
+#   20 schools; x1, ..., x5 ~ U(0, 1) and z ~ N(0, 1) independently;
+#   school intercepts u0 ~ N(0, 0.8^2) and slopes on z u1 ~ N(0, 0.5^2);
+#   f(x) = 2 sin(pi x1) + 2 (x2 - 0.5)^2 * 4 - x3
+#   y = f(x) + u0[s] + u1[s] z + e,  e ~ N(0, 0.5^2)
+# 600 training rows (30 per school) and 400 test rows (20 per school), with
+# the true f, u0[s] and u1[s] in every row.
+function gen_random_effects()
+    rng = Xoshiro(20261212)
+    G, n_per, ntest_per, p = 20, 30, 20, 5
+    u0 = 0.8 .* randn(rng, G)
+    u1 = 0.5 .* randn(rng, G)
+    school = repeat(1:G, n_per)
+    school_test = repeat(1:G, ntest_per)
+    n, ntest = length(school), length(school_test)
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    z = randn(rng, n)
+    ztest = randn(rng, ntest)
+    noise = 0.5 .* randn(rng, n)
+    f(X) = [2 * sin(pi * X[i, 1]) + 8 * (X[i, 2] - 0.5)^2 - X[i, 3] for i in axes(X, 1)]
+    names = ["x$j" for j in 1:p]
+    label(s) = "school$(lpad(s, 2, '0'))"
+    write_csv(joinpath(VIGNETTES, "11_random_effects", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["z" => z, "school" => label.(school),
+                "y" => f(X) .+ u0[school] .+ u1[school] .* z .+ noise, "f" => f(X),
+                "u0" => u0[school], "u1" => u1[school]]))
+    write_csv(joinpath(VIGNETTES, "11_random_effects", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["z" => ztest, "school" => label.(school_test), "f" => f(Xtest),
+                "u0" => u0[school_test], "u1" => u1[school_test]]))
+end
+
+for (generator, directory) in ((gen_random_effects, "11_random_effects"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
+# ── 17_heteroskedastic: data.csv, data_test.csv ─────────────────────────────
+#   x1, ..., x5 ~ U(0, 1) independently;
+#   f(x) = 4 sin(pi x1) + 2 x2,   s(x) = 0.1 + 1.4 x3^2
+#   y = f(x) + s(x) e,  e ~ N(0, 1)
+# 800 training rows (predictors, y, the true f and s) and 500 test rows
+# (predictors, a fresh response y, the true f and s).
+function gen_heteroskedastic()
+    rng = Xoshiro(20261217)
+    n, ntest, p = 800, 500, 5
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    e = randn(rng, n)
+    etest = randn(rng, ntest)
+    f(X) = [4 * sin(pi * X[i, 1]) + 2 * X[i, 2] for i in axes(X, 1)]
+    s(X) = [0.1 + 1.4 * X[i, 3]^2 for i in axes(X, 1)]
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "17_heteroskedastic", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["y" => f(X) .+ s(X) .* e, "f" => f(X), "s" => s(X)]))
+    write_csv(joinpath(VIGNETTES, "17_heteroskedastic", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["y" => f(Xtest) .+ s(Xtest) .* etest, "f" => f(Xtest), "s" => s(Xtest)]))
+end
+
+for (generator, directory) in ((gen_heteroskedastic, "17_heteroskedastic"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end

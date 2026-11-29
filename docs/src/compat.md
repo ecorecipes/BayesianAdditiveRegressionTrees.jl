@@ -29,9 +29,12 @@ leaves and numeric predictors, by MCMC and, since milestone M7, by
 grow-from-root sweeps followed by MCMC from the last of them (`num_gfr` of
 `Compat.sample`), and, also since M7, leaf regression on a basis of one or
 two columns (`basis` of `Compat.sample`; see
-[Leaf Regression on a Basis](leaf_regression.md)). It does not cover variance
-forests, random effects, categorical predictors, predictor subsampling or
-more than one chain. It is not wired into [`bart`](@ref); it is run with
+[Leaf Regression on a Basis](leaf_regression.md)), and additive random
+effects with one or two basis columns (`rfx` of `Compat.sample`; see
+[Random Effects](random_effects.md)), and a learned variance forest by MCMC
+(`variance` of `Compat.sample`; see
+[Heteroskedastic Regression](heteroskedastic.md)). It does not cover
+categorical predictors, predictor subsampling or more than one chain. It is not wired into [`bart`](@ref); it is run with
 `Compat.sample`.
 
 ## What was checked
@@ -164,5 +167,5 @@ BayesianAdditiveRegressionTrees.Compat.divergences
 
 ```@autodocs
 Modules = [BayesianAdditiveRegressionTrees.Compat]
-Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/leaf_models.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl"]
+Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/leaf_models.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl", "stochtree/random_effects.jl", "stochtree/variance_forest.jl"]
 ```

@@ -38,6 +38,29 @@ Every behaviour change adds an entry here. Released sections are not edited.
   stored M4 fixtures are unchanged by it. Five entries added to the
   divergence register. New fixture set `test/fixtures/stochtree-0.4.5-m7/`,
   made from the unpatched engine by `test/reference/stochtree/m7/`.
+- **Random effects (M7).** New exports `bart_random_effects`,
+  `RandomEffectsFit` and `random_effects`, with methods of `fitted`,
+  `predict` and `sigma`: BART with parameter-expanded normal random effects
+  (intercepts, or slopes on a caller-supplied basis) as a Gibbs block around
+  `BARTSampler` and `set_offset!`. `bart` does not take random effects. No
+  existing draw, fingerprint or format changes.
+- **Heteroskedastic BART (M7).** New exports `bart_heteroskedastic`,
+  `HeteroskedasticFit` and `conditional_variance`, with methods of `fitted`,
+  `predict` and `posterior_predictive`: a log-linear variance ensemble with
+  conjugate inverse-gamma leaves beside the mean ensemble, which runs as a
+  `BARTSampler` with precision weights. No existing draw, fingerprint or
+  format changes.
+- **StochTree profile: random effects and variance forests (M7).**
+  `Compat.sample` takes `rfx = StochTreeRandomEffects(groups, basis)` and
+  `variance = StochTreeVarianceForestConfig(m)` (with `variance_callback`):
+  StochTree 0.4.5's additive random effects (one or two basis columns, MCMC
+  and grow-from-root) and its variance forest (MCMC), bit-identical to the
+  engine on a development machine (fixture set
+  `test/fixtures/stochtree-0.4.5-m7-models/`). `StochTreeChain` gained
+  fields for the random-effect samples and the conditional variances; its
+  old constructor keeps its meaning. Seven entries added to the divergence
+  register. `test/reference/stochtree/m7/build-m7-kernels.sh` takes the
+  harness source as an optional second argument (default unchanged).
 - **R BART superset (M8).** New outcome models, written clean-room from the
   approved specifications of BART 2.9.10: `LogitOutcome` (logit BART sampled
   exactly by Pólya-Gamma augmentation; model record `LogitModelConfig`,

@@ -229,6 +229,87 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "in floating point the draw uses an undefined factor.",
         "Not reproduced: the profile raises StochTreeInvalidState.",
         "The posterior precision is factorized and a failure is an error."),
+    # Additive random effects (milestone M7, part 3),
+    # lab/wiki/parity/stochtree-random-effects.md.
+    Divergence(:rfx_prior_means_are_starting_values,
+        "R/bart.R (random_effects_params working_parameter_prior_mean and " *
+        "group_parameter_prior_mean); src/random_effects.cpp, WorkingParameterMean and " *
+        "GroupParameterMean",
+        "The prior means of the working parameter and of the group parameters are used only " *
+        "as starting values: the conditional means the engine computes have no prior-mean " *
+        "term, so every update draws from the conditional of a zero-mean prior. With the " *
+        "default (zero) the two coincide, and the chain starts at alpha = 0 and xi = 0, so " *
+        "the first update of every group parameter ignores the data.",
+        "Reproduced: StochTreeRandomEffects takes the means as starting values.",
+        "Zero-mean priors; the chain starts at alpha = 1 and xi = 0."),
+    Divergence(:rfx_variance_component_update,
+        "src/random_effects.cpp, VarianceComponentShape and VarianceComponentScale",
+        "Each diagonal entry s of the group-parameter covariance has an inverse-gamma " *
+        "(shape a, scale b) prior and the group parameters are N(0, s), so its conditional " *
+        "is inverse-gamma with shape a + G/2 and scale b + sum(xi^2)/2. The engine draws " *
+        "from shape a + G and scale b + sum(xi^2): both increments are doubled. The " *
+        "conditional mean is about the same for many groups, but the draw is too " *
+        "concentrated and the chain does not target the posterior of the stated model.",
+        "Reproduced exactly (stochtree_rfx_variance_parameters).",
+        "Shape a + G/2 and scale b + sum(xi^2)/2, the conditional of the stated model, " *
+        "checked against a closed form and by simulation."),
+    Divergence(:rfx_tracker_reset_rounding,
+        "src/random_effects.cpp, RandomEffectsTracker::ResetFromSample, called through " *
+        "resetRandomEffectsTracker in R/bart.R after grow-from-root sweeps",
+        "Before the MCMC chain the random effects are reset from the last grow-from-root " *
+        "sample, which is the current state: each residual r becomes (r - p) + q with p the " *
+        "prediction recomputed from that state and q the tracker's, the same number, so " *
+        "only the rounding of r - p changes r. Without grow-from-root sweeps the reset " *
+        "returns the parameters to their starting values.",
+        "Reproduced (stochtree_rfx_warm_reset!, stochtree_rfx_root_reset!).",
+        "There is no reset."),
+    Divergence(:rfx_eigen_blocked_product,
+        "src/random_effects.cpp (X_group.transpose() * X_group); Eigen 3.4.1 as vendored, " *
+        "GeneralProduct.h and GeneralBlockPanelKernel.h",
+        "The Gram matrix of a group's basis rows is an Eigen product whose evaluation path " *
+        "depends on the group size: coefficient by coefficient (a vectorized reduction) for " *
+        "fewer than 20 - 2k rows, otherwise a matrix-vector fallback (one column) or the " *
+        "blocked matrix-product kernel (two columns), which accumulates each column with a " *
+        "multiply-add and from 48 rows on splits the inner dimension into blocks whose size " *
+        "depends on the processor's cache. The returned bits therefore depend on the group " *
+        "sizes, the platform's fused multiply-add and its cache sizes.",
+        "Reproduced for one basis column at any group size and for two columns up to 47 rows " *
+        "per group; a larger group with two columns raises an ArgumentError.",
+        "Ordinary sums; no claim to the engine's bits."),
+    # Learned variance forests (milestone M7, part 3),
+    # lab/wiki/parity/stochtree-variance-forest.md.
+    Divergence(:variance_forest_fixes_global_variance,
+        "R/bart.R (runtime checks for the variance forest)",
+        "With a variance forest bart() does not sample the global error variance although " *
+        "sample_sigma2_global defaults to TRUE: it warns and switches the update off, so the " *
+        "variance of observation i is sigma2_init * exp(g(x_i)) with sigma2_init the variance " *
+        "of the standardized response, and the scale of the variance is carried by the " *
+        "forest alone.",
+        "The profile requires sample_sigma2_global = false with a variance forest instead of " *
+        "switching it off.",
+        "sigma2 keeps the package's noise prior and is sampled; the variance is " *
+        "sigma2 * exp(g(x))."),
+    Divergence(:variance_weights_round_trip,
+        "include/stochtree/tree_sampler.h, UpdateVarModelTree; src/forest.cpp, " *
+        "initialize_forest_model_active_forest_cpp; include/stochtree/data.h, " *
+        "SetVarWeightValue",
+        "The mean forest reads variance weights w_i that stand for exp(g(x_i)) but are not " *
+        "recomputed from g: they start at sigma2_init itself (not exp of the trees' sum), " *
+        "and every update of a variance tree replaces w by exp(log(w) - g_t) before and " *
+        "exp(log(w) + g_t) after, two log and exp round trips per tree and sweep, so w drifts " *
+        "from exp(g) by rounding.",
+        "Reproduced exactly (stochtree_variance_tree_update!, stochtree_variance_root_reset!).",
+        "The weights are exp(-g(x_i)) computed from the ensemble at every sweep."),
+    Divergence(:variance_forest_lgamma,
+        "src/leaf_model.cpp, LogLinearVarianceLeafModel::SuffStatLogMarginalLikelihood " *
+        "(boost::math::lgamma)",
+        "The log marginal likelihood of a variance-forest node calls Boost's lgamma, whose " *
+        "last bits may differ from other implementations.",
+        "Not reproduced: the profile uses SpecialFunctions.loggamma. The value enters only " *
+        "the comparison of the log acceptance ratio with the log of a uniform, never the " *
+        "state, so the trajectories are identical unless a comparison falls within a few " *
+        "units in the last place; none did in the fixtures.",
+        "SpecialFunctions.loggamma."),
 ]
 
 divergences(::StochTree) = _STOCHTREE_DIVERGENCES

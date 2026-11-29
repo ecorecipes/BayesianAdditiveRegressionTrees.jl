@@ -36,6 +36,7 @@ using Random: AbstractRNG
 
 using ..BayesianAdditiveRegressionTrees: Tree, grow!, prune!, leaves, cherries
 using ..BayesianAdditiveRegressionTrees: ROOT_NODE, NO_NODE, _is_leaf, _is_cherry, _rand_gamma
+using ..BayesianAdditiveRegressionTrees: loggamma as _loggamma
 
 include("arithmetic.jl")
 include("variates.jl")
@@ -51,6 +52,8 @@ include("stochtree/transforms.jl")
 include("stochtree/structures.jl")
 include("stochtree/kernels.jl")
 include("stochtree/leaf_models.jl")
+include("stochtree/random_effects.jl")
+include("stochtree/variance_forest.jl")
 include("stochtree/moves.jl")
 include("stochtree/gfr.jl")
 include("stochtree/sampler.jl")

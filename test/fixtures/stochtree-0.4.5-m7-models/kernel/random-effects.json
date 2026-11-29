@@ -1,0 +1,3010 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "kernel",
+"id": "stochtree-random-effects-kernels",
+"description": "One random-effects update of the engine (src/random_effects.cpp and include/stochtree/random_effects.h) with the standard normals given, evaluated by those expressions compiled against the Eigen the engine vendors with the engine's compiler and flags (rfx-kernels.cpp). Every case is a slice of the two blobs: its input record in the extension's `inputs` (k, G, n, sigma2, X, zero-based groups, residual, prediction, alpha, xi, Sigma_alpha, Sigma_xi, prior scale, normals, as the harness reads them) and the expected `outputs`, in order: for every group the posterior mean, covariance and draw of its parameter; the working parameter's mean, covariance and draw; the variance scales; the residual after the update; the new predictions; the residual after the tracker's reset; the stored prediction. Groups of 16 to 47 rows with two basis columns take Eigen's blocked matrix product.",
+"function": "stochtree_random_effects",
+"cases": [
+{
+"name": "case-1",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 0
+},
+"input_length": {
+"type": "i64",
+"value": 173
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 0
+},
+"output_length": {
+"type": "i64",
+"value": 154
+},
+"outputs_sha256": {
+"type": "str",
+"value": "0a65c984072e4808c397b7250431d34c5fb190220acf2dd48e8bef0ec670c145"
+}
+}
+},
+{
+"name": "case-2",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 173
+},
+"input_length": {
+"type": "i64",
+"value": 87
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 154
+},
+"output_length": {
+"type": "i64",
+"value": 85
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5af9dbcb12316e89eae13c685b62a12c2f75b6326df136ab5cddbdc19670533a"
+}
+}
+},
+{
+"name": "case-3",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 260
+},
+"input_length": {
+"type": "i64",
+"value": 493
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 239
+},
+"output_length": {
+"type": "i64",
+"value": 410
+},
+"outputs_sha256": {
+"type": "str",
+"value": "eac966f574d640ffaa38ca86e3876490f73058f7183a5e4b1f44d5822713aac0"
+}
+}
+},
+{
+"name": "case-4",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 753
+},
+"input_length": {
+"type": "i64",
+"value": 101
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 649
+},
+"output_length": {
+"type": "i64",
+"value": 98
+},
+"outputs_sha256": {
+"type": "str",
+"value": "002f50640bf1fe029fd2acd9655ae9105510f064b8a0431876650eeab199bdf1"
+}
+}
+},
+{
+"name": "case-5",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 854
+},
+"input_length": {
+"type": "i64",
+"value": 95
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 747
+},
+"output_length": {
+"type": "i64",
+"value": 82
+},
+"outputs_sha256": {
+"type": "str",
+"value": "0967c79ca9c186e6d8892b9b6c6936272e155fd980673dbcc8751146dfbaa768"
+}
+}
+},
+{
+"name": "case-6",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 949
+},
+"input_length": {
+"type": "i64",
+"value": 133
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 829
+},
+"output_length": {
+"type": "i64",
+"value": 130
+},
+"outputs_sha256": {
+"type": "str",
+"value": "8ec4ee59355c1ec16dbdf7541d69106df8794565a1abead776d6dacd7741261e"
+}
+}
+},
+{
+"name": "case-7",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 1082
+},
+"input_length": {
+"type": "i64",
+"value": 80
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 959
+},
+"output_length": {
+"type": "i64",
+"value": 70
+},
+"outputs_sha256": {
+"type": "str",
+"value": "68555de731902fb1b727e5eca8c1d7ac756f78677d56f914b0e1daf29acf178e"
+}
+}
+},
+{
+"name": "case-8",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 1162
+},
+"input_length": {
+"type": "i64",
+"value": 111
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 1029
+},
+"output_length": {
+"type": "i64",
+"value": 109
+},
+"outputs_sha256": {
+"type": "str",
+"value": "2d449e47ddce034eec8b7abd244bd09be6cdd893deae30549f834e0b537e19b0"
+}
+}
+},
+{
+"name": "case-9",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 1273
+},
+"input_length": {
+"type": "i64",
+"value": 617
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 1138
+},
+"output_length": {
+"type": "i64",
+"value": 514
+},
+"outputs_sha256": {
+"type": "str",
+"value": "d1a5fab7aaa8f71f8216898d0f5a2ab05822907a8193af55cc64f9631d29d0ef"
+}
+}
+},
+{
+"name": "case-10",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 1890
+},
+"input_length": {
+"type": "i64",
+"value": 147
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 1652
+},
+"output_length": {
+"type": "i64",
+"value": 147
+},
+"outputs_sha256": {
+"type": "str",
+"value": "996c12bfbf940b0c261a359050d891d87eca1bec0d4befd4ad2094b730b212b0"
+}
+}
+},
+{
+"name": "case-11",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 2037
+},
+"input_length": {
+"type": "i64",
+"value": 100
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 1799
+},
+"output_length": {
+"type": "i64",
+"value": 86
+},
+"outputs_sha256": {
+"type": "str",
+"value": "a974326fa0dd4ab86775841abd07f360222e6cb34399ab6805b5715e57a12049"
+}
+}
+},
+{
+"name": "case-12",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 2137
+},
+"input_length": {
+"type": "i64",
+"value": 555
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 1885
+},
+"output_length": {
+"type": "i64",
+"value": 555
+},
+"outputs_sha256": {
+"type": "str",
+"value": "9fa0422638fa54e24fbfe9294167df59b04e0ba06f88d6994381a59b18c40826"
+}
+}
+},
+{
+"name": "case-13",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 2692
+},
+"input_length": {
+"type": "i64",
+"value": 192
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 2440
+},
+"output_length": {
+"type": "i64",
+"value": 174
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5318581eb696e21476c01dfa4c9e9c4ad91e72b2215e359b2c8297ee1b6c923d"
+}
+}
+},
+{
+"name": "case-14",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 2884
+},
+"input_length": {
+"type": "i64",
+"value": 89
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 2614
+},
+"output_length": {
+"type": "i64",
+"value": 88
+},
+"outputs_sha256": {
+"type": "str",
+"value": "98b876e221cbd9961ff7b69fccf38063bc276dc156398da375c50d9b944f04d3"
+}
+}
+},
+{
+"name": "case-15",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 2973
+},
+"input_length": {
+"type": "i64",
+"value": 578
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 2702
+},
+"output_length": {
+"type": "i64",
+"value": 478
+},
+"outputs_sha256": {
+"type": "str",
+"value": "2d347f1849e74188fa6633f5b990cbb6e7391eb5c3e9d99a036b643217b01a52"
+}
+}
+},
+{
+"name": "case-16",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 3551
+},
+"input_length": {
+"type": "i64",
+"value": 217
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 3180
+},
+"output_length": {
+"type": "i64",
+"value": 216
+},
+"outputs_sha256": {
+"type": "str",
+"value": "0ab90b58ece11781822cf70aff39996d66a95279105a664a0633ea08a1bc6876"
+}
+}
+},
+{
+"name": "case-17",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 3768
+},
+"input_length": {
+"type": "i64",
+"value": 198
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 3396
+},
+"output_length": {
+"type": "i64",
+"value": 174
+},
+"outputs_sha256": {
+"type": "str",
+"value": "4a19b8c42f815f6ea879a5f8d6354f2f9d7778c54d8f23940c8d8b37c5ffe933"
+}
+}
+},
+{
+"name": "case-18",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 3966
+},
+"input_length": {
+"type": "i64",
+"value": 353
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 3570
+},
+"output_length": {
+"type": "i64",
+"value": 352
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1bb788e0b749380717afc936ba21bbb53622316d4358cb34765a28214a6c3cea"
+}
+}
+},
+{
+"name": "case-19",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 4319
+},
+"input_length": {
+"type": "i64",
+"value": 189
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 3922
+},
+"output_length": {
+"type": "i64",
+"value": 162
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5de686800dec367047659e0dbcc2901e80a661d0dc1a73b395154e1e98e567c7"
+}
+}
+},
+{
+"name": "case-20",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 4508
+},
+"input_length": {
+"type": "i64",
+"value": 99
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 4084
+},
+"output_length": {
+"type": "i64",
+"value": 97
+},
+"outputs_sha256": {
+"type": "str",
+"value": "54394263887113181b6bfc9e9db7083ce775775bd8d2b78df7288e1290b90d63"
+}
+}
+},
+{
+"name": "case-21",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 4607
+},
+"input_length": {
+"type": "i64",
+"value": 190
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 4181
+},
+"output_length": {
+"type": "i64",
+"value": 158
+},
+"outputs_sha256": {
+"type": "str",
+"value": "772f4feed1a4acf553a8259595a0500b59c8254171e3bdf58889314579ac2b04"
+}
+}
+},
+{
+"name": "case-22",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 4797
+},
+"input_length": {
+"type": "i64",
+"value": 61
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 4339
+},
+"output_length": {
+"type": "i64",
+"value": 58
+},
+"outputs_sha256": {
+"type": "str",
+"value": "552242b4ffb52f6f8f13fdb99d1b374cd6f56da5eee899177a83140fdd5246a1"
+}
+}
+},
+{
+"name": "case-23",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 4858
+},
+"input_length": {
+"type": "i64",
+"value": 272
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 4397
+},
+"output_length": {
+"type": "i64",
+"value": 238
+},
+"outputs_sha256": {
+"type": "str",
+"value": "55208b6589025d857c60e58bfd64fedf4471cf6ffd91b12a476b5ea2080e9a2f"
+}
+}
+},
+{
+"name": "case-24",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 5130
+},
+"input_length": {
+"type": "i64",
+"value": 385
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 4635
+},
+"output_length": {
+"type": "i64",
+"value": 384
+},
+"outputs_sha256": {
+"type": "str",
+"value": "bc3308dfc2363747af841576c05a58b64423d028e7f69c2b1f5ef56b7fc15b0d"
+}
+}
+},
+{
+"name": "case-25",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 5515
+},
+"input_length": {
+"type": "i64",
+"value": 207
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5019
+},
+"output_length": {
+"type": "i64",
+"value": 186
+},
+"outputs_sha256": {
+"type": "str",
+"value": "9bfb8d1c22cdf08cd346f13c12b98811fd2f065e3e936bde34487a5f9edf91ab"
+}
+}
+},
+{
+"name": "case-26",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 5722
+},
+"input_length": {
+"type": "i64",
+"value": 107
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5205
+},
+"output_length": {
+"type": "i64",
+"value": 105
+},
+"outputs_sha256": {
+"type": "str",
+"value": "89ab48c73fa8d2d0d99eaef2ab5e623a66aea4e6b50e8b685ad8afa525d94ac4"
+}
+}
+},
+{
+"name": "case-27",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 5829
+},
+"input_length": {
+"type": "i64",
+"value": 403
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5310
+},
+"output_length": {
+"type": "i64",
+"value": 338
+},
+"outputs_sha256": {
+"type": "str",
+"value": "ea7f8dca3e843112962828985d218690d640f1548fc117363c93b986c4db9e3a"
+}
+}
+},
+{
+"name": "case-28",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6232
+},
+"input_length": {
+"type": "i64",
+"value": 195
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5648
+},
+"output_length": {
+"type": "i64",
+"value": 195
+},
+"outputs_sha256": {
+"type": "str",
+"value": "9a060adb9a7d502140249e75b84dbe3722efb69403def7de2daa2f3bc9e6d0db"
+}
+}
+},
+{
+"name": "case-29",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6427
+},
+"input_length": {
+"type": "i64",
+"value": 100
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5843
+},
+"output_length": {
+"type": "i64",
+"value": 86
+},
+"outputs_sha256": {
+"type": "str",
+"value": "b7d6eba4e24a42ead1e2802255c931b9fa45a85042fa54cb7fe1169b633d4798"
+}
+}
+},
+{
+"name": "case-30",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6527
+},
+"input_length": {
+"type": "i64",
+"value": 163
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 5929
+},
+"output_length": {
+"type": "i64",
+"value": 161
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1f5b5893d2e84c15c37526404eb3e9fc5f80040be7656c505f4dc4a01285f650"
+}
+}
+},
+{
+"name": "case-31",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6690
+},
+"input_length": {
+"type": "i64",
+"value": 127
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 6090
+},
+"output_length": {
+"type": "i64",
+"value": 122
+},
+"outputs_sha256": {
+"type": "str",
+"value": "023c1e5e42ddefc2d6a44fc2b2c1269ff83d519d45fddf8e771a25b5c57b299e"
+}
+}
+},
+{
+"name": "case-32",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6817
+},
+"input_length": {
+"type": "i64",
+"value": 47
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 6212
+},
+"output_length": {
+"type": "i64",
+"value": 45
+},
+"outputs_sha256": {
+"type": "str",
+"value": "96af43d0465bb366e8e214e4ff873085003eedee71157155bb047c9ba0c88d26"
+}
+}
+},
+{
+"name": "case-33",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 6864
+},
+"input_length": {
+"type": "i64",
+"value": 619
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 6257
+},
+"output_length": {
+"type": "i64",
+"value": 506
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5e22a6b61c8a4f09a9bae8e36c8f4229dad924a36b93e723d3752ab22e9bb117"
+}
+}
+},
+{
+"name": "case-34",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 7483
+},
+"input_length": {
+"type": "i64",
+"value": 145
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 6763
+},
+"output_length": {
+"type": "i64",
+"value": 144
+},
+"outputs_sha256": {
+"type": "str",
+"value": "e2168fa98cba0d843e2309974dab5792245b03fc5b9b1bd6dd15ad94e4552bed"
+}
+}
+},
+{
+"name": "case-35",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 7628
+},
+"input_length": {
+"type": "i64",
+"value": 167
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 6907
+},
+"output_length": {
+"type": "i64",
+"value": 154
+},
+"outputs_sha256": {
+"type": "str",
+"value": "72f186c732f754e9e8f9891eae4a307f7ab860936b9f5a6e440336fbc1bab55f"
+}
+}
+},
+{
+"name": "case-36",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 7795
+},
+"input_length": {
+"type": "i64",
+"value": 125
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7061
+},
+"output_length": {
+"type": "i64",
+"value": 122
+},
+"outputs_sha256": {
+"type": "str",
+"value": "aa815f9c0a04d7fd69ec40cdd676952e8d6768e5ac8c230d00678875e7e55473"
+}
+}
+},
+{
+"name": "case-37",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 7920
+},
+"input_length": {
+"type": "i64",
+"value": 114
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7183
+},
+"output_length": {
+"type": "i64",
+"value": 102
+},
+"outputs_sha256": {
+"type": "str",
+"value": "05bfcf2fdcab396e2a72a1ddbcd5be6907ad72ada8e564af5bb806c9a4d0046b"
+}
+}
+},
+{
+"name": "case-38",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8034
+},
+"input_length": {
+"type": "i64",
+"value": 87
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7285
+},
+"output_length": {
+"type": "i64",
+"value": 85
+},
+"outputs_sha256": {
+"type": "str",
+"value": "9fa2d5b2c3c765373295d8fba3079b6b0e38eba855afb53dfe459fe3bd054252"
+}
+}
+},
+{
+"name": "case-39",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8121
+},
+"input_length": {
+"type": "i64",
+"value": 390
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7370
+},
+"output_length": {
+"type": "i64",
+"value": 318
+},
+"outputs_sha256": {
+"type": "str",
+"value": "b85cf6e122243ef4d697e8dfbddbad537a998600d884bdd4a125c0819391bd31"
+}
+}
+},
+{
+"name": "case-40",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8511
+},
+"input_length": {
+"type": "i64",
+"value": 143
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7688
+},
+"output_length": {
+"type": "i64",
+"value": 143
+},
+"outputs_sha256": {
+"type": "str",
+"value": "b54dc3ec3ef525cd5624bb237d260d95317ebe7c09a4e83d7bf4ac855884e43c"
+}
+}
+},
+{
+"name": "case-41",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8654
+},
+"input_length": {
+"type": "i64",
+"value": 55
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7831
+},
+"output_length": {
+"type": "i64",
+"value": 50
+},
+"outputs_sha256": {
+"type": "str",
+"value": "4a5e0c25e48a5133b60c55209b971d5732466fce963b76419eabdb589c7e63fa"
+}
+}
+},
+{
+"name": "case-42",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8709
+},
+"input_length": {
+"type": "i64",
+"value": 229
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 7881
+},
+"output_length": {
+"type": "i64",
+"value": 226
+},
+"outputs_sha256": {
+"type": "str",
+"value": "18d2ece1d2600f72ba454a817dc1d311b5e7b446d42d81d27d88fec647fa11c8"
+}
+}
+},
+{
+"name": "case-43",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 8938
+},
+"input_length": {
+"type": "i64",
+"value": 154
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8107
+},
+"output_length": {
+"type": "i64",
+"value": 134
+},
+"outputs_sha256": {
+"type": "str",
+"value": "dca78bb1b517f2aa17e41a4856ad13c154f49157bf289890c574f35735311400"
+}
+}
+},
+{
+"name": "case-44",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9092
+},
+"input_length": {
+"type": "i64",
+"value": 75
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8241
+},
+"output_length": {
+"type": "i64",
+"value": 73
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5c70f51c1a45779f280c50b772bc270fbb6496d2b0ab2917ccf72df18d813a94"
+}
+}
+},
+{
+"name": "case-45",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9167
+},
+"input_length": {
+"type": "i64",
+"value": 195
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8314
+},
+"output_length": {
+"type": "i64",
+"value": 162
+},
+"outputs_sha256": {
+"type": "str",
+"value": "9c5440237c2039ac997642cf2409a3c0dc4c773934d10ced9c4f5617c682fa9b"
+}
+}
+},
+{
+"name": "case-46",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9362
+},
+"input_length": {
+"type": "i64",
+"value": 103
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8476
+},
+"output_length": {
+"type": "i64",
+"value": 101
+},
+"outputs_sha256": {
+"type": "str",
+"value": "443f1a85ad2640efba7e7c7c3f02ccc7944fd7845b6fd17e64fa086e54aa2294"
+}
+}
+},
+{
+"name": "case-47",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9465
+},
+"input_length": {
+"type": "i64",
+"value": 85
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8577
+},
+"output_length": {
+"type": "i64",
+"value": 74
+},
+"outputs_sha256": {
+"type": "str",
+"value": "3a739c67a8fbe65e5f8cf962767a1cc7dd2199c88bba672b8d289f5ab8b356f8"
+}
+}
+},
+{
+"name": "case-48",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9550
+},
+"input_length": {
+"type": "i64",
+"value": 135
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8651
+},
+"output_length": {
+"type": "i64",
+"value": 133
+},
+"outputs_sha256": {
+"type": "str",
+"value": "d6932c28e0a41cf5e355717453e981d0b3d0405a22c062caf62753f4aee6dd76"
+}
+}
+},
+{
+"name": "case-49",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9685
+},
+"input_length": {
+"type": "i64",
+"value": 217
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8784
+},
+"output_length": {
+"type": "i64",
+"value": 194
+},
+"outputs_sha256": {
+"type": "str",
+"value": "26e111d6cd59bd9a05eef0e179a8aaaffd7e9b0b7cce7a8473440a0feed87556"
+}
+}
+},
+{
+"name": "case-50",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 9902
+},
+"input_length": {
+"type": "i64",
+"value": 155
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 8978
+},
+"output_length": {
+"type": "i64",
+"value": 153
+},
+"outputs_sha256": {
+"type": "str",
+"value": "dac702adeae9463ee732f45f74cf0d4bf35341b665ca3a93a68039a574c0beae"
+}
+}
+},
+{
+"name": "case-51",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 10057
+},
+"input_length": {
+"type": "i64",
+"value": 414
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 9131
+},
+"output_length": {
+"type": "i64",
+"value": 342
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1bc8cb1caf5ee426fabbe0361a2e6df495bdd29fcbc5ba389961d6a9b56c3aa4"
+}
+}
+},
+{
+"name": "case-52",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 10471
+},
+"input_length": {
+"type": "i64",
+"value": 175
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 9473
+},
+"output_length": {
+"type": "i64",
+"value": 175
+},
+"outputs_sha256": {
+"type": "str",
+"value": "ecad9b946869bf8d24841e07a237b299af639e2516589a68ae83b99bb5749f57"
+}
+}
+},
+{
+"name": "case-53",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 10646
+},
+"input_length": {
+"type": "i64",
+"value": 177
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 9648
+},
+"output_length": {
+"type": "i64",
+"value": 162
+},
+"outputs_sha256": {
+"type": "str",
+"value": "8bd5c8f9c75469724495300d5051bec8c3bb2c33ac0460ee15a3f1f111d4d372"
+}
+}
+},
+{
+"name": "case-54",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 10823
+},
+"input_length": {
+"type": "i64",
+"value": 375
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 9810
+},
+"output_length": {
+"type": "i64",
+"value": 373
+},
+"outputs_sha256": {
+"type": "str",
+"value": "742aae316510e89c2819f68de468c19823421e425cb912974c61e8dfd7340710"
+}
+}
+},
+{
+"name": "case-55",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11198
+},
+"input_length": {
+"type": "i64",
+"value": 144
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10183
+},
+"output_length": {
+"type": "i64",
+"value": 126
+},
+"outputs_sha256": {
+"type": "str",
+"value": "8915e0ec8707cb42a24045e3f4a4222370e5b6757ff8af24b8c63f5e59c3aaee"
+}
+}
+},
+{
+"name": "case-56",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11342
+},
+"input_length": {
+"type": "i64",
+"value": 69
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10309
+},
+"output_length": {
+"type": "i64",
+"value": 66
+},
+"outputs_sha256": {
+"type": "str",
+"value": "d9f401a6c1b4f6ac5bd9fc7675c53abe7fad9a8f63573a31142cb7f8ebbadd8a"
+}
+}
+},
+{
+"name": "case-57",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11411
+},
+"input_length": {
+"type": "i64",
+"value": 230
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10375
+},
+"output_length": {
+"type": "i64",
+"value": 190
+},
+"outputs_sha256": {
+"type": "str",
+"value": "c544ecb511f9a4c2671c904cc2ebdc504726354ae956001f8c41ba91e78deba3"
+}
+}
+},
+{
+"name": "case-58",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11641
+},
+"input_length": {
+"type": "i64",
+"value": 109
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10565
+},
+"output_length": {
+"type": "i64",
+"value": 108
+},
+"outputs_sha256": {
+"type": "str",
+"value": "4bc8fe920801045220effddd3b6d71bdb61a4eab2238a8040479942fda7b397e"
+}
+}
+},
+{
+"name": "case-59",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11750
+},
+"input_length": {
+"type": "i64",
+"value": 85
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10673
+},
+"output_length": {
+"type": "i64",
+"value": 74
+},
+"outputs_sha256": {
+"type": "str",
+"value": "7708a2423d2d22e35597670f8d52b46e83f11a6e66c024e4ffe80397c76e8658"
+}
+}
+},
+{
+"name": "case-60",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 11835
+},
+"input_length": {
+"type": "i64",
+"value": 289
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 10747
+},
+"output_length": {
+"type": "i64",
+"value": 288
+},
+"outputs_sha256": {
+"type": "str",
+"value": "e270ac693295859b83df0c3ff432acbf1c3c4974dfb274dd32881781bfefd4b5"
+}
+}
+},
+{
+"name": "case-61",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 12124
+},
+"input_length": {
+"type": "i64",
+"value": 104
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11035
+},
+"output_length": {
+"type": "i64",
+"value": 94
+},
+"outputs_sha256": {
+"type": "str",
+"value": "62c9daca272e09c55991edf1c22ba126b8fbcf86795bd44551700f87b7e1eca8"
+}
+}
+},
+{
+"name": "case-62",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 12228
+},
+"input_length": {
+"type": "i64",
+"value": 169
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11129
+},
+"output_length": {
+"type": "i64",
+"value": 168
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1d4467a5f402e4d50c8c0df8b7881a99abde70ce798d4027dbfeaab31a386c64"
+}
+}
+},
+{
+"name": "case-63",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 12397
+},
+"input_length": {
+"type": "i64",
+"value": 463
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11297
+},
+"output_length": {
+"type": "i64",
+"value": 386
+},
+"outputs_sha256": {
+"type": "str",
+"value": "221876ef1c470ec6c82dd0b787e84be145cd6cecbda17f815e275f15347a1e9a"
+}
+}
+},
+{
+"name": "case-64",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 12860
+},
+"input_length": {
+"type": "i64",
+"value": 149
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11683
+},
+"output_length": {
+"type": "i64",
+"value": 148
+},
+"outputs_sha256": {
+"type": "str",
+"value": "18367ab66aa4654d5086ae857631ded58ec1e1a025ca92ebba0e0b9f2a66ce25"
+}
+}
+},
+{
+"name": "case-65",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 13009
+},
+"input_length": {
+"type": "i64",
+"value": 143
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11831
+},
+"output_length": {
+"type": "i64",
+"value": 130
+},
+"outputs_sha256": {
+"type": "str",
+"value": "d20cd1fa49243328cd94ce5cdea64f579f07b2a2effe4d212353c643ad4d73c5"
+}
+}
+},
+{
+"name": "case-66",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 13152
+},
+"input_length": {
+"type": "i64",
+"value": 495
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 11961
+},
+"output_length": {
+"type": "i64",
+"value": 495
+},
+"outputs_sha256": {
+"type": "str",
+"value": "80cf6a9f03663c82f86f7cbe57880631881e13a4c3cf8461c1378cfbdf4b97cd"
+}
+}
+},
+{
+"name": "case-67",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 13647
+},
+"input_length": {
+"type": "i64",
+"value": 248
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 12456
+},
+"output_length": {
+"type": "i64",
+"value": 214
+},
+"outputs_sha256": {
+"type": "str",
+"value": "7627791501e48aa2e540a9cb556c1b88a68c61d605443a6e2db9353f40606e39"
+}
+}
+},
+{
+"name": "case-68",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 13895
+},
+"input_length": {
+"type": "i64",
+"value": 119
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 12670
+},
+"output_length": {
+"type": "i64",
+"value": 117
+},
+"outputs_sha256": {
+"type": "str",
+"value": "b08cad7e0259bfc4bcc5a5d17371f76593beda7f8cabd582b1f8b527dbb48d3e"
+}
+}
+},
+{
+"name": "case-69",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 14014
+},
+"input_length": {
+"type": "i64",
+"value": 335
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 12787
+},
+"output_length": {
+"type": "i64",
+"value": 274
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1a58e9857f47eaa6100eeeabb5a06838d0c77b29170c261b553181580f478b5a"
+}
+}
+},
+{
+"name": "case-70",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 14349
+},
+"input_length": {
+"type": "i64",
+"value": 223
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13061
+},
+"output_length": {
+"type": "i64",
+"value": 223
+},
+"outputs_sha256": {
+"type": "str",
+"value": "90e730b048066d24b643555e2fdc6bbbf525f451fbbdc38ec864bd749b83883f"
+}
+}
+},
+{
+"name": "case-71",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 14572
+},
+"input_length": {
+"type": "i64",
+"value": 79
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13284
+},
+"output_length": {
+"type": "i64",
+"value": 74
+},
+"outputs_sha256": {
+"type": "str",
+"value": "2c8a7c99bb8efb9fcfa43b2b2176dd9d1883d27200007440e7ac51824e4195b3"
+}
+}
+},
+{
+"name": "case-72",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 14651
+},
+"input_length": {
+"type": "i64",
+"value": 261
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13358
+},
+"output_length": {
+"type": "i64",
+"value": 258
+},
+"outputs_sha256": {
+"type": "str",
+"value": "4b6a0178f74326dcded4920e7bd0d80112b927d0e8386f8ce9bde14c6ed779c1"
+}
+}
+},
+{
+"name": "case-73",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 14912
+},
+"input_length": {
+"type": "i64",
+"value": 182
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13616
+},
+"output_length": {
+"type": "i64",
+"value": 166
+},
+"outputs_sha256": {
+"type": "str",
+"value": "0585ec1b93afe8543a0f5aaf282d87a107979763ec945f6a02306904d3915769"
+}
+}
+},
+{
+"name": "case-74",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 15094
+},
+"input_length": {
+"type": "i64",
+"value": 183
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13782
+},
+"output_length": {
+"type": "i64",
+"value": 183
+},
+"outputs_sha256": {
+"type": "str",
+"value": "69ed2a7a32255544efcbfbc7fc84db0e6b8e324d8e1cf897d17b425747b21ec7"
+}
+}
+},
+{
+"name": "case-75",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 15277
+},
+"input_length": {
+"type": "i64",
+"value": 837
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 13965
+},
+"output_length": {
+"type": "i64",
+"value": 690
+},
+"outputs_sha256": {
+"type": "str",
+"value": "7f277d909cf644e54d648b307a99eeaf8421f1a90b3a5570d0a3fcd27614e1a2"
+}
+}
+},
+{
+"name": "case-76",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 16114
+},
+"input_length": {
+"type": "i64",
+"value": 133
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 14655
+},
+"output_length": {
+"type": "i64",
+"value": 132
+},
+"outputs_sha256": {
+"type": "str",
+"value": "1b98e45e487d1d47371574f47f7f16679790b9740d6f14581237c03a7f084277"
+}
+}
+},
+{
+"name": "case-77",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 16247
+},
+"input_length": {
+"type": "i64",
+"value": 125
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 14787
+},
+"output_length": {
+"type": "i64",
+"value": 106
+},
+"outputs_sha256": {
+"type": "str",
+"value": "a939c6839def758a93e56b16028b7cab3275a592c9b3153fa265e014691bf005"
+}
+}
+},
+{
+"name": "case-78",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 16372
+},
+"input_length": {
+"type": "i64",
+"value": 281
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 14893
+},
+"output_length": {
+"type": "i64",
+"value": 278
+},
+"outputs_sha256": {
+"type": "str",
+"value": "c3906e3c8170b8ab847af5c4beed858d7dc59ef8b43c24230cd8624accb66fb8"
+}
+}
+},
+{
+"name": "case-79",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 16653
+},
+"input_length": {
+"type": "i64",
+"value": 277
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 15171
+},
+"output_length": {
+"type": "i64",
+"value": 242
+},
+"outputs_sha256": {
+"type": "str",
+"value": "acd0c8c737ae9f8e740dca984a19384cdceeac575d4507daea53cf960801cfd9"
+}
+}
+},
+{
+"name": "case-80",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 16930
+},
+"input_length": {
+"type": "i64",
+"value": 107
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 15413
+},
+"output_length": {
+"type": "i64",
+"value": 105
+},
+"outputs_sha256": {
+"type": "str",
+"value": "3ff3b9666ad5191ddc180e50970359c634d231a0be0860208044ad75396635d3"
+}
+}
+},
+{
+"name": "case-81",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 17037
+},
+"input_length": {
+"type": "i64",
+"value": 527
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 15518
+},
+"output_length": {
+"type": "i64",
+"value": 442
+},
+"outputs_sha256": {
+"type": "str",
+"value": "dbd77f607436439064f125df648c7ab46e2bfbb0a98b3782ee7f4f25de3c7798"
+}
+}
+},
+{
+"name": "case-82",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 17564
+},
+"input_length": {
+"type": "i64",
+"value": 105
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 15960
+},
+"output_length": {
+"type": "i64",
+"value": 104
+},
+"outputs_sha256": {
+"type": "str",
+"value": "b846e275ea93cc761d8920e3d7aa95e09dd1819cc2e793799e7f65c11211f6bd"
+}
+}
+},
+{
+"name": "case-83",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 17669
+},
+"input_length": {
+"type": "i64",
+"value": 217
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 16064
+},
+"output_length": {
+"type": "i64",
+"value": 194
+},
+"outputs_sha256": {
+"type": "str",
+"value": "0784e37f15119c4b83e1016e1938130489ec4afbf3093a25a46ff671307aca80"
+}
+}
+},
+{
+"name": "case-84",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 17886
+},
+"input_length": {
+"type": "i64",
+"value": 221
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 16258
+},
+"output_length": {
+"type": "i64",
+"value": 218
+},
+"outputs_sha256": {
+"type": "str",
+"value": "f3456cbfd4eb4292c121ddc953fc171bb9fd9fcb52bce2f59ed0c6057a538eff"
+}
+}
+},
+{
+"name": "case-85",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 18107
+},
+"input_length": {
+"type": "i64",
+"value": 164
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 16476
+},
+"output_length": {
+"type": "i64",
+"value": 142
+},
+"outputs_sha256": {
+"type": "str",
+"value": "c31de2a9301f6bcb917ecdba882d9265457543884c07ef08da7513036e5faef4"
+}
+}
+},
+{
+"name": "case-86",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 18271
+},
+"input_length": {
+"type": "i64",
+"value": 189
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 16618
+},
+"output_length": {
+"type": "i64",
+"value": 188
+},
+"outputs_sha256": {
+"type": "str",
+"value": "746f32d050a55cc437c335016c2d59226598ebbdb8dbf7fbf3db48d1245fe34b"
+}
+}
+},
+{
+"name": "case-87",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 18460
+},
+"input_length": {
+"type": "i64",
+"value": 682
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 16806
+},
+"output_length": {
+"type": "i64",
+"value": 566
+},
+"outputs_sha256": {
+"type": "str",
+"value": "f506993f5ad64a2553ceec5b687482311542894c006ff76f1cd24404d2d413db"
+}
+}
+},
+{
+"name": "case-88",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 19142
+},
+"input_length": {
+"type": "i64",
+"value": 183
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 17372
+},
+"output_length": {
+"type": "i64",
+"value": 183
+},
+"outputs_sha256": {
+"type": "str",
+"value": "f017d63f048e0bed598f91448a860c0a6b1e0177173155de7c695478248632da"
+}
+}
+},
+{
+"name": "case-89",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 19325
+},
+"input_length": {
+"type": "i64",
+"value": 172
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 17555
+},
+"output_length": {
+"type": "i64",
+"value": 158
+},
+"outputs_sha256": {
+"type": "str",
+"value": "84e06442a265b853baed37724107f28780b580019799f0e01492120707a9d135"
+}
+}
+},
+{
+"name": "case-90",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 19497
+},
+"input_length": {
+"type": "i64",
+"value": 255
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 17713
+},
+"output_length": {
+"type": "i64",
+"value": 253
+},
+"outputs_sha256": {
+"type": "str",
+"value": "55a97e80cfaeab3205c6abaa21b602e8781d76e073409161623e4379f32d89cc"
+}
+}
+},
+{
+"name": "case-91",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 19752
+},
+"input_length": {
+"type": "i64",
+"value": 130
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 17966
+},
+"output_length": {
+"type": "i64",
+"value": 110
+},
+"outputs_sha256": {
+"type": "str",
+"value": "691c216d62ae18575ded32f0da5d5139cdf787951566cbfca96d14e27402537c"
+}
+}
+},
+{
+"name": "case-92",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 19882
+},
+"input_length": {
+"type": "i64",
+"value": 131
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 18076
+},
+"output_length": {
+"type": "i64",
+"value": 129
+},
+"outputs_sha256": {
+"type": "str",
+"value": "29b17d0f6c0c5c32bcd27ecfda4832b64d8df423022e45bab2dd9aa3c80042c7"
+}
+}
+},
+{
+"name": "case-93",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 20013
+},
+"input_length": {
+"type": "i64",
+"value": 329
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 18205
+},
+"output_length": {
+"type": "i64",
+"value": 274
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5c1a10c5165c51d30df7816a244f11976cf1350b97d927917fe77d0770b492d3"
+}
+}
+},
+{
+"name": "case-94",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 20342
+},
+"input_length": {
+"type": "i64",
+"value": 163
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 18479
+},
+"output_length": {
+"type": "i64",
+"value": 161
+},
+"outputs_sha256": {
+"type": "str",
+"value": "623e556f6a076f73bdd83f103527da0e3fbab8b112203e50a58dc1ff956b6262"
+}
+}
+},
+{
+"name": "case-95",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 20505
+},
+"input_length": {
+"type": "i64",
+"value": 100
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 18640
+},
+"output_length": {
+"type": "i64",
+"value": 86
+},
+"outputs_sha256": {
+"type": "str",
+"value": "4b41a8b0a4184be1b2cc79342606ea2508db5a7843046129866702e4033b6fd8"
+}
+}
+},
+{
+"name": "case-96",
+"inputs": {
+"eigen_fma": {
+"type": "bool",
+"value": true
+},
+"input_offset": {
+"type": "i64",
+"value": 20605
+},
+"input_length": {
+"type": "i64",
+"value": 129
+}
+},
+"expected": {
+"output_offset": {
+"type": "i64",
+"value": 18726
+},
+"output_length": {
+"type": "i64",
+"value": 126
+},
+"outputs_sha256": {
+"type": "str",
+"value": "5fb51f7789bc586867e72782ab73474c51997dd663856fe645383d9723e0eb9c"
+}
+}
+}
+],
+"tolerances": {
+"outputs_sha256": {
+"class": "exact_bits"
+}
+},
+"extensions": {
+"stochtree": {
+"inputs": {
+"type": "f64[]",
+"shape": [20734],
+"blob": {
+"path": "blobs/rfx-kernel-inputs.f64le",
+"sha256": "7774a3a9e524c2ce38b36f67cd130b6d98e0f9b21d8ff0a0ad0bb77f9c06b9db"
+}
+},
+"outputs": {
+"type": "f64[]",
+"shape": [18852],
+"blob": {
+"path": "blobs/rfx-kernel-outputs.f64le",
+"sha256": "f7c58f170737e553a594f47864000fbc97a8f29a16eea046e05e806475310a81"
+}
+}
+}
+}
+}

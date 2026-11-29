@@ -11,7 +11,7 @@ in tests.
 
 | Upstream project | Version or commit | Licence | Files in this repository | Provenance record |
 | :---- | :---- | :---- | :---- | :---- |
-| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md`, `lab/wiki/provenance/stochtree-leaf-regression-port.md` |
+| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md`, `lab/wiki/provenance/stochtree-leaf-regression-port.md`, `lab/wiki/provenance/stochtree-random-effects-port.md`, `lab/wiki/provenance/stochtree-variance-forest-port.md` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 
@@ -27,10 +27,15 @@ in tests.
   `src/compat/stochtree/gfr_sweep.jl` (the grow-from-root sampler; the
   presorted index structure in `gfr.jl` is written independently), and
   `src/compat/stochtree/leaf_models.jl` (leaf regression on a basis, M7
-  part 2). The other files under `src/compat/` contain no ported code.
+  part 2), `src/compat/stochtree/random_effects.jl` (additive random
+  effects, M7 part 3) and `src/compat/stochtree/variance_forest.jl` (the
+  learned variance forest, M7 part 3). The other files under `src/compat/`
+  contain no ported code.
 - Provenance records: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`,
   `lab/wiki/provenance/stochtree-gfr-port.md`,
-  `lab/wiki/provenance/stochtree-leaf-regression-port.md`
+  `lab/wiki/provenance/stochtree-leaf-regression-port.md`,
+  `lab/wiki/provenance/stochtree-random-effects-port.md`,
+  `lab/wiki/provenance/stochtree-variance-forest-port.md`
 
 Only StochTree's own code was translated. Nothing was taken from the headers
 its dependency notice (`CPP_DEPS_LICENSE.md`) attributes to Apache-2.0
@@ -51,7 +56,12 @@ unpacked from StochTree's CRAN archive (MPL-2.0), which are not copied into
 this repository. `leaf_models.jl` reproduces the order of Eigen's
 floating-point operations for 2 x 2 matrices, established by reading its
 headers for behaviour and by comparison with that harness; no Eigen code is
-translated.
+translated. `test/reference/stochtree/m7/rfx-kernels.cpp`, likewise a test
+harness, contains expressions copied from StochTree's
+`src/random_effects.cpp`, `include/stochtree/random_effects.h` and
+`include/stochtree/normal_sampler.h` under the same notice, compiled the same
+way; `random_effects.jl` reproduces the order of Eigen's operations on the
+random-effects model's matrices, established the same way.
 
 ```text
 MIT License

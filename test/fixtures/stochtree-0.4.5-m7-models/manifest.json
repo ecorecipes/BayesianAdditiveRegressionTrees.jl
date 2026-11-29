@@ -1,0 +1,262 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-m7-models",
+  "synthetic": false,
+  "description": "Golden fixtures from StochTree 0.4.5 (R package, the unpatched build of the reference environment) for milestone M7, part 3: additive random effects with one and two basis columns, by MCMC and by grow-from-root followed by MCMC, and learned variance forests by MCMC: whole runs from the seed alone, and the random-effects kernels.",
+  "generated_at": "2026-11-29T01:11:28Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (unpatched build of the reference environment)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/m7/make-m7-models-fixtures.jl",
+    "sha256": "b3c3928def6292b3cc9e3d08d0fff56a4cddbdf66528d366fe9e719793bef004"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest)."
+  },
+  "variate_source": {
+    "kind": "reimplemented_generator",
+    "detail": "No variate is recorded: the trajectories carry the seed, and the port must reproduce the engine's generator and transforms."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "blobs/rfx-kernel-inputs.f64le",
+      "role": "blob",
+      "bytes": 165872,
+      "sha256": "7774a3a9e524c2ce38b36f67cd130b6d98e0f9b21d8ff0a0ad0bb77f9c06b9db"
+    },
+    {
+      "path": "blobs/rfx-kernel-outputs.f64le",
+      "role": "blob",
+      "bytes": 150816,
+      "sha256": "f7c58f170737e553a594f47864000fbc97a8f29a16eea046e05e806475310a81"
+    },
+    {
+      "path": "kernel/random-effects.json",
+      "role": "kernel",
+      "bytes": 41381,
+      "sha256": "ed1644ad2b59f8ff07f4cec256b9304b58de8acc76728e70959928b3d7c1e852"
+    },
+    {
+      "path": "blobs/rfx-intercept-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 2400,
+      "sha256": "deda2e3885e7056e3b65a05a83f54529a0318df6e5761c09e75348646e1d5be5"
+    },
+    {
+      "path": "blobs/rfx-intercept-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 1200,
+      "sha256": "28b46eb7c6c90a117a5b1c918238c57f17f969d2692503c0b4d1d24e2ff37d2b"
+    },
+    {
+      "path": "blobs/rfx-intercept-gfr-rfx_group.f64le",
+      "role": "blob",
+      "bytes": 1200,
+      "sha256": "9dd3bb649792dbd1cfd32253b9b41fb81cd142acff36423718fb7e7de7da39e0"
+    },
+    {
+      "path": "blobs/rfx-intercept-gfr-rfx_basis.f64le",
+      "role": "blob",
+      "bytes": 1200,
+      "sha256": "4b8f1fdf84b712b0651b192a183f273d6a2bc0aa4df2d8b1d946f03c74c081b7"
+    },
+    {
+      "path": "trajectory/rfx-intercept-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 19061,
+      "sha256": "6e54a7a4a475951cfd75e03e90a4238fe6b1159514337560a4acbad242d69f45"
+    },
+    {
+      "path": "blobs/rfx-intercept-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1120,
+      "sha256": "ee33e2c88fed64f0d7c87ee7ebb2b2f955ea8e73db25e8b74cf3ee86f4642f8a"
+    },
+    {
+      "path": "blobs/rfx-intercept-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "61868518b79e8c97ae098010f96958317745c1b928f9a9e8a70b0a9caada4d1c"
+    },
+    {
+      "path": "blobs/rfx-intercept-mcmc-rfx_group.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "5e123db8bdd211c7402b9fe0ae342efdc6e4ebef74718de63396aac9968655ef"
+    },
+    {
+      "path": "blobs/rfx-intercept-mcmc-rfx_basis.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "7d356afa365a27eee4a8c84dbe4d3d48d90583bb4281b0dfa390d42f66aeb427"
+    },
+    {
+      "path": "trajectory/rfx-intercept-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 27350,
+      "sha256": "ab693504e478afae7a48389b3d64cb287e5c7dc2765412d800d511ff17cbc54d"
+    },
+    {
+      "path": "blobs/rfx-slope-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 1376,
+      "sha256": "c81dce2ec1561ceace83184a952793d2ab675b93ef4f41c1f7228fb5ff275146"
+    },
+    {
+      "path": "blobs/rfx-slope-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 688,
+      "sha256": "6914fc4aab2e4c6acca22e2a379b868e20366c31a92bd2eab067592a41e56205"
+    },
+    {
+      "path": "blobs/rfx-slope-gfr-rfx_group.f64le",
+      "role": "blob",
+      "bytes": 688,
+      "sha256": "d4c2172500aa0e70387b5904a301374552915a5464053872df0297dc8f846004"
+    },
+    {
+      "path": "blobs/rfx-slope-gfr-rfx_basis.f64le",
+      "role": "blob",
+      "bytes": 1376,
+      "sha256": "c57ebacea7671d3a35a52c5f6766f17563a2fb8300c1128b9924751be498d547"
+    },
+    {
+      "path": "trajectory/rfx-slope-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 23011,
+      "sha256": "2418a441fa9f3b4a109235d5299121cf033f1f63a95ce2009b18c76519425a11"
+    },
+    {
+      "path": "blobs/rfx-slope-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 768,
+      "sha256": "83be1afc9ad2f781ed4acd7e6883ab7339f8c027f28284c7075f75bf151996c6"
+    },
+    {
+      "path": "blobs/rfx-slope-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 384,
+      "sha256": "9f956fdff2e9395643410e8fbbb8507d9fe6b44dd3150b9c24f92cf3b0d6f15b"
+    },
+    {
+      "path": "blobs/rfx-slope-mcmc-rfx_group.f64le",
+      "role": "blob",
+      "bytes": 384,
+      "sha256": "8eb9274343e9e276fc9ead2b6676985a529daa5bc8f49d934238025a997e3a8b"
+    },
+    {
+      "path": "blobs/rfx-slope-mcmc-rfx_basis.f64le",
+      "role": "blob",
+      "bytes": 768,
+      "sha256": "c8e2d8f0888bbce8edf695ea1c8cbabb90fdfe703b272f3dacc190c1a5594ddb"
+    },
+    {
+      "path": "trajectory/rfx-slope-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 33707,
+      "sha256": "2bf9117398e896fdc314b751de8b4cd1c62f42a50920fbbef22c0ed967ffd011"
+    },
+    {
+      "path": "blobs/variance-larger-X.f64le",
+      "role": "blob",
+      "bytes": 4800,
+      "sha256": "b77a6a8ee5cf8c32a7d7c1478c814992446cedee452f628e15ae775829b47a64"
+    },
+    {
+      "path": "blobs/variance-larger-y.f64le",
+      "role": "blob",
+      "bytes": 1600,
+      "sha256": "aba7fe9536200e144d30656d142417ba276053f1aa7ac25e64d1d80e67e3a36b"
+    },
+    {
+      "path": "trajectory/variance-larger-seed.json",
+      "role": "trajectory",
+      "bytes": 16933,
+      "sha256": "d571f8b56fd3c21414faa6a81062b5c684dcb018648a6b9db843418cdc71e616"
+    },
+    {
+      "path": "blobs/variance-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1920,
+      "sha256": "7dc8105ecbaa3ceda7742a5a87f368a95ebdfee976bda2f9a30e3c95b1f8a176"
+    },
+    {
+      "path": "blobs/variance-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "533770303a4aaecda135e86dbdf331665aedb31d5399e942fce269d415c7fd86"
+    },
+    {
+      "path": "trajectory/variance-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 18549,
+      "sha256": "0e121a062d2de7160503cae9cdd9fc20b2ea6119a6c031aa251138ca770c2668"
+    },
+    {
+      "path": "blobs/variance-rfx-X.f64le",
+      "role": "blob",
+      "bytes": 1600,
+      "sha256": "ea2a6bd4bc3c2333d342c0ab260ace5396aa8c433713b2d89d1ac6b2c8ce921a"
+    },
+    {
+      "path": "blobs/variance-rfx-y.f64le",
+      "role": "blob",
+      "bytes": 800,
+      "sha256": "a30c801fee85c1f669e89130473ada08a2dff229c75b42e15d29e80607c8b9ad"
+    },
+    {
+      "path": "blobs/variance-rfx-rfx_group.f64le",
+      "role": "blob",
+      "bytes": 800,
+      "sha256": "715fde3f38f628f143f2b8adfe5fe5067a590530e62a697a0197e6470d8416d8"
+    },
+    {
+      "path": "blobs/variance-rfx-rfx_basis.f64le",
+      "role": "blob",
+      "bytes": 800,
+      "sha256": "c08966543ff025ba74e2ce4905181ba53ce3d9dd1aa5508025efd7fcc60f8017"
+    },
+    {
+      "path": "trajectory/variance-rfx-seed.json",
+      "role": "trajectory",
+      "bytes": 23873,
+      "sha256": "5b1c286792ec1061f5f0930c51929fb393d939e0c8b4ff4a69a5b027146bbc5d"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "kernel_harness": "test/reference/stochtree/m7/rfx-kernels.cpp",
+      "kernel_harness_sha256": "1270801f4dc61168d3e32149f9586775200b16097dd9568c54e49cb7e9abd711",
+      "kernel_harness_compile": "clang++ -arch arm64 -falign-functions=64 -Wall -g -O2 -std=gnu++17 -ffp-contract=off",
+      "eigen_fma": true,
+      "reference_manifest_lenient": true,
+      "cases": ["rfx-intercept-gfr", "rfx-intercept-mcmc", "rfx-slope-gfr", "rfx-slope-mcmc", "variance-larger", "variance-mcmc", "variance-rfx"]
+    }
+  }
+}
