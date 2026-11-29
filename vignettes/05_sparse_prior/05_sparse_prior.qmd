@@ -1,0 +1,228 @@
+---
+title: "Variable selection with the sparse prior"
+author: "Simon Frost"
+format:
+  html:
+    code-fold: false
+    toc: true
+  gfm:
+    toc: true
+  pdf:
+    toc: true
+engine: julia
+---
+
+## Overview
+
+In BART the variable of each split rule is drawn uniformly from the
+predictors. With many predictors of which few matter, the trees then spend
+most of their splits on noise, and the split counts of the irrelevant
+predictors are not small. Linero (2018) replaced the uniform choice with
+split probabilities $s = (s_1, \dots, s_p)$ that are themselves unknown,
+
+$$
+s \sim \operatorname{Dirichlet}(\alpha / p, \dots, \alpha / p), \qquad
+\frac{\alpha}{\alpha + \rho} \sim \operatorname{Beta}(a, b),
+$$
+
+with $\rho = p$, $a = 0.5$ and $b = 1$ by default. A small concentration
+$\alpha$ puts most of the mass of $s$ on a few predictors, and the sampler
+learns $s$ and $\alpha$ from the trees. In the package this is
+`split_prior = DirichletSplitPrior()`. This vignette fits a problem with 100
+predictors, five of which matter, under the uniform and the sparse prior and
+compares their fits and their posterior inclusion probabilities.
+
+## Setup
+
+```{julia}
+using BayesianAdditiveRegressionTrees
+using CSV
+using DataFrames
+using Plots
+using Printf
+using Statistics
+```
+
+## Data
+
+One hundred independent uniform predictors, of which the first five enter
+the mean through Friedman's function, with unit Gaussian noise:
+
+$$
+f(x) = 10 \sin(\pi x_1 x_2) + 20 (x_3 - 0.5)^2 + 10 x_4 + 5 x_5, \qquad
+y = f(x) + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, 1).
+$$
+
+There are 500 training rows and 500 test rows (with the true $f$).
+
+```{julia}
+df = CSV.read("data.csv", DataFrame)
+test = CSV.read("data_test.csv", DataFrame)
+names_x = ["x$j" for j in 1:100]
+X = Matrix(df[:, names_x]); y = df.y
+Xtest = Matrix(test[:, names_x])
+size(X), size(Xtest)
+```
+
+## Fitting
+
+The same model and run under the two split priors: 200 trees, two chains of
+1000 draws after 1000 burn-in sweeps each, and the same seed.
+
+```{julia}
+uniform = bart(X, y; nburn = 1000, nsave = 1000, nchains = 2, seed = 5,
+    feature_names = names_x)
+```
+
+```{julia}
+sparse = bart(X, y; nburn = 1000, nsave = 1000, nchains = 2, seed = 5,
+    feature_names = names_x, split_prior = DirichletSplitPrior())
+```
+
+## Accuracy
+
+The error of each posterior mean against the true $f$ on the test rows:
+
+```{julia}
+rmse(fit) = sqrt(mean(abs2, vec(mean(predict(fit, Xtest); dims = 2)) .- test.f))
+@printf("test RMSE against f: uniform %.3f, sparse %.3f\n", rmse(uniform), rmse(sparse))
+@printf("posterior mean of sigma: uniform %.3f, sparse %.3f (truth 1)\n",
+    mean(sigma(uniform)), mean(sigma(sparse)))
+```
+
+The sparse fit's error is about half the uniform fit's. Both estimate a
+noise standard deviation below the true 1; with 200 trees and 500 rows the
+ensemble absorbs some of the noise.
+
+## Posterior inclusion probabilities
+
+`posterior_inclusion_probabilities` gives, for each predictor, the fraction
+of draws in which at least one split rule of the ensemble uses it:
+
+```{julia}
+pip_uniform = posterior_inclusion_probabilities(uniform)
+pip_sparse = posterior_inclusion_probabilities(sparse)
+p1 = scatter(1:100, pip_uniform; label = "uniform", markersize = 3,
+    xlabel = "predictor", ylabel = "inclusion probability", legend = :right)
+scatter!(p1, 1:100, pip_sparse; label = "sparse", markersize = 3)
+vline!(p1, [5.5]; color = :black, linestyle = :dash, label = nothing)
+p1
+```
+
+The dashed line separates the five predictors that enter $f$ from the 95
+that do not.
+
+```{julia}
+summary_row(pip) = (relevant_min = minimum(pip[1:5]),
+    irrelevant_median = median(pip[6:end]), irrelevant_max = maximum(pip[6:end]),
+    irrelevant_above_half = count(>(0.5), pip[6:end]))
+DataFrame([(prior = "uniform", summary_row(pip_uniform)...),
+    (prior = "sparse", summary_row(pip_sparse)...)])
+```
+
+Under the uniform prior almost every predictor is used in most draws: 200
+trees have room for many splits, and a split on noise costs little. The
+inclusion probability does not separate the relevant predictors from the
+others. Under the sparse prior the five relevant predictors are used in every
+draw, and the typical irrelevant one in a small fraction of the draws, though a few
+come close to one half. The rule that selects the predictors with an
+inclusion probability above one half (the median probability model) picks the
+five relevant ones and the irrelevant predictors counted in the last column,
+here one that is just above the threshold:
+
+```{julia}
+names_x[pip_sparse .> 0.5]
+```
+
+An inclusion probability is a posterior probability under the model, not a
+test with a guaranteed error rate. A predictor near one half is one the data
+neither clearly need nor clearly exclude.
+
+## Split proportions
+
+`variable_inclusion` gives the split counts and, per draw, the proportion of
+all split rules that use each predictor (Chipman, George and McCulloch
+2010). The ten largest mean proportions under each prior:
+
+```{julia}
+function top10(fit)
+    v = variable_inclusion(fit)
+    order = sortperm(v.mean_proportion; rev = true)[1:10]
+    return DataFrame(predictor = v.names[order],
+        mean_proportion = round.(v.mean_proportion[order]; digits = 3),
+        inclusion = round.(v.inclusion_probability[order]; digits = 3))
+end
+hcat(rename(top10(uniform), [:uniform, :proportion_u, :inclusion_u]),
+    rename(top10(sparse), [:sparse, :proportion_s, :inclusion_s]))
+```
+
+Under the uniform prior the five relevant predictors have the largest
+proportions, but each takes only a few per cent of the splits, and the
+proportions of the noise predictors are not far behind. Under the sparse
+prior the relevant predictors take almost all the splits.
+
+## The split probabilities and the concentration
+
+A fit with the sparse prior keeps the draws of $s$ (`split_probabilities`,
+draws × chains × predictors) and of $\alpha$ (`fit.concentration`):
+
+```{julia}
+s = split_probabilities(sparse)
+s_mean = vec(mean(s; dims = (1, 2)))
+bar(1:100, s_mean; label = nothing, xlabel = "predictor",
+    ylabel = "posterior mean of s", title = "Split probabilities")
+```
+
+```{julia}
+round.(s_mean[1:5]; digits = 3), round(sum(s_mean[6:end]); digits = 3)
+```
+
+The posterior mean of $s$ puts almost all its mass on the first five
+predictors (the second number is the total over the other 95), and the most
+on $x_1$ and $x_2$, which interact in $\sin(\pi x_1 x_2)$ and need many splits
+to represent.
+
+```{julia}
+alpha = vec(sparse.concentration)
+histogram(alpha; bins = 40, normalize = :pdf, label = nothing,
+    xlabel = "concentration alpha", title = "Posterior of the concentration")
+```
+
+```{julia}
+@printf("posterior mean of alpha %.2f, 95%% interval (%.2f, %.2f)\n",
+    mean(alpha), quantile(alpha, 0.025), quantile(alpha, 0.975))
+```
+
+The concentration is small compared with $p = 100$: the data favour a
+sparse $s$. `DirichletSplitPrior(; concentration = α0)` fixes it instead of
+learning it, and `groups` makes the dummy columns of a categorical
+predictor, or any other set of columns, share one probability (see the
+docstring of `DirichletSplitPrior`).
+
+## Cost
+
+The sparse prior adds work to every sweep: the update of $s$ and $\alpha$,
+and the weighted choice of the split variable. One more run of each, one
+chain of 400 sweeps, with the code already compiled, on the machine that
+rendered this page (an Apple M3 Pro, one thread):
+
+```{julia}
+t_uniform = @elapsed bart(X, y; nburn = 200, nsave = 200, seed = 5)
+t_sparse = @elapsed bart(X, y; nburn = 200, nsave = 200, seed = 5,
+    split_prior = DirichletSplitPrior())
+@printf("400 sweeps, one chain: uniform %.2f s, sparse %.2f s\n", t_uniform, t_sparse)
+@printf("load average at the time: %.1f (12 cores)\n", Sys.loadavg()[1])
+```
+
+Here the sparse sweep takes several times as long as the uniform one. These
+are single timings on one machine with 100 predictors, not a benchmark.
+
+## Notes
+
+- `DirichletSplitPrior` is supported with the package's default tree prior
+  only; with `constraint_policy = :globally_conditioned_prior` (and so with
+  the fixed-depth model) it raises an error, because the update of $s$ would
+  need a normalizing constant the package cannot compute.
+- The R companion fits the same data with `wbart(..., sparse = TRUE)` of the
+  BART package. Its model differs (its cutpoint grid and its tree prior), so
+  its numbers are not expected to match these.
