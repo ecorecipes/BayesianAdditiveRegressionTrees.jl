@@ -29,6 +29,10 @@ coefficients.
   ensemble.
 - `fitted_mean`: the posterior mean of the regression function at the
   training rows.
+- `probe_draws`, `probe_coefficients`: with `probes`, the `nsave × nchains ×
+  q` draws of the regression function and the `nsave × nchains × q × R`
+  draws of the coefficient functions at the probe rows, in response units
+  (empty otherwise).
 - `acceptance`: proposed and accepted grow and prune moves.
 - `seed`: the realized seed; `nburn`, `nthin`.
 
@@ -67,6 +71,8 @@ struct FlexFit
     sigma::Matrix{Float64}
     varcounts::Array{Int,4}
     fitted_mean::Vector{Float64}
+    probe_draws::Array{Float64,3}
+    probe_coefficients::Array{Float64,4}
     acceptance::NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed, :prune_accepted),
         NTuple{4,Int}}
     seed::UInt64
@@ -146,6 +152,7 @@ end
               leaf_sd = nothing, leaf_mean = 0.0, nu = 3.0, calibration_q = 0.9,
               sigest = nothing, cutpoints = nothing, standardize_modifiers = true,
               nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
+              keep_trees = true, probes = nothing, probes_Z = nothing,
               seed = nothing, rng = nothing) -> FlexFit
 
 Fit a Gaussian sum-of-trees model in which an unordered categorical
@@ -215,6 +222,14 @@ frozen grid (`cutpoints`, as for [`BARTData`](@ref)): `x <= c` goes left.
 - `ntrees`, `alpha`, `beta`, `leaf_sd`, `leaf_mean`: a scalar or one value
   per ensemble.
 
+# Draws kept
+
+The saved trees (all ensembles, every saved iteration) are what `predict`
+and [`varying_coefficients`](@ref) use. With `keep_trees = false` they are
+not kept, and only `sigma`, `varcounts`, `fitted_mean` and the draws at
+`probes` (a table of rows, with modifiers `probes_Z` when the model has
+them) are available, which bounds the memory of long runs.
+
 # Sampler
 
 Each iteration updates every tree of every ensemble in turn (a grow or
@@ -256,7 +271,8 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     beta = 2.0, leaf_sd = nothing, leaf_mean = 0.0, nu::Real = 3.0,
     calibration_q::Real = 0.9, sigest = nothing, cutpoints = nothing,
     standardize_modifiers::Bool = true, nburn = 1000, nsave = 1000, nthin = 1,
-    nchains = 1, seed = nothing, rng = nothing)
+    nchains = 1, keep_trees::Bool = true, probes = nothing, probes_Z = nothing,
+    seed = nothing, rng = nothing)
     warmup = _check_integer("nburn", nburn; min = 0)
     draws = _check_integer("nsave", nsave; min = 1)
     step = _check_integer("nthin", nthin; min = 1)
@@ -336,18 +352,32 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     end
     lambda = calibrate_lambda(sigest_value / ysd, nu_value, calibration_q)
     realized_seed = _resolve_seed(seed, rng)
+    probe_codes, probe_z = if probes === nothing
+        probes_Z === nothing || throw(ArgumentError("probes_Z needs probes"))
+        zeros(Int32, 0, length(names)), Vector{Float64}[]
+    else
+        c = _flex_encode(layout, probes, "probes")
+        _, pz = _flex_modifiers(probes_Z, size(c, 1))
+        length(pz) == R - 1 || throw(ArgumentError("the model has $(R - 1) modifier(s); " *
+            "probes_Z has $(length(pz))"))
+        c, pz
+    end
+    nprobe = size(probe_codes, 1)
 
     nsave_total = draws
-    trees = Matrix{Vector{Vector{_FlexTree}}}(undef, nsave_total, chains)
+    trees = Matrix{Vector{Vector{_FlexTree}}}(undef, keep_trees ? nsave_total : 0,
+        keep_trees ? chains : 0)
+    probe_draws = zeros(nsave_total, chains, nprobe)
+    probe_coefficients = zeros(nsave_total, chains, nprobe, R)
     sig = Matrix{Float64}(undef, nsave_total, chains)
     p = length(names)
     varcounts = zeros(Int, nsave_total, chains, p, R)
     fitted_sums = zeros(n, chains)
     counts = zeros(Int, 4, chains)
     function run_chain(chain)
-        local_rng = _chain_rng(realized_seed, chain)
-        ens = [_flex_ensemble(priors[r], zs[r], M[r], taus[r], mus[r]) for r in 1:R]
-        sampler = _FlexSampler(local_rng, codes, ytil, ens, (sigest_value / ysd)^2,
+        local local_rng = _chain_rng(realized_seed, chain)
+        local ens = [_flex_ensemble(priors[r], zs[r], M[r], taus[r], mus[r]) for r in 1:R]
+        local sampler = _FlexSampler(local_rng, codes, ytil, ens, (sigest_value / ysd)^2,
             nu_value, lambda)
         for _ in 1:warmup
             _flex_iterate!(sampler)
@@ -356,7 +386,27 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
             for _ in 1:step
                 _flex_iterate!(sampler)
             end
-            trees[d, chain] = [[copy(tree) for tree in e.trees] for e in sampler.ensembles]
+            keep_trees &&
+                (trees[d, chain] = [[copy(tree) for tree in e.trees] for e in sampler.ensembles])
+            if nprobe > 0
+                # `local`: names of bart_flex's own scope (beta is a keyword)
+                # would otherwise be shared by the chains' tasks.
+                local raw = zeros(R)
+                for q in 1:nprobe
+                    for (r, e) in enumerate(sampler.ensembles)
+                        raw[r] = 0.0
+                        for tree in e.trees
+                            raw[r] += tree.value[_flex_leaf(tree, probe_codes, q, e.prior.numeric)]
+                        end
+                    end
+                    local fq, bq = _flex_original_scale(raw, ymean, ysd, zmean, zsd,
+                        [probe_z[r][q] for r in 1:R-1])
+                    probe_draws[d, chain, q] = fq
+                    for r in 1:R
+                        probe_coefficients[d, chain, q, r] = bq[r]
+                    end
+                end
+            end
             sig[d, chain] = sqrt(sampler.sigma2) * ysd
             for (r, e) in enumerate(sampler.ensembles), tree in e.trees, id in eachindex(tree.used)
                 (tree.used[id] && !_flex_isleaf(tree, id)) || continue
@@ -380,10 +430,34 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     return FlexFit(names, copy(layout.kind), [copy(l) for l in layout.levels],
         [names[s] for s in sets], modifier_names,
         [(names[f], names[c]) for (f, c, _) in layout.nesting], M, alphas, betas, taus, mus,
-        nu_value, lambda, sigest_value, sig, varcounts, fitted_mean,
+        nu_value, lambda, sigest_value, sig, varcounts, fitted_mean, probe_draws,
+        probe_coefficients,
         (grow_proposed = total[1], grow_accepted = total[2], prune_proposed = total[3],
             prune_accepted = total[4]), realized_seed, warmup, step, layout, priors, ymean,
         ysd, zmean, zsd, trees)
+end
+
+# The regression function and the coefficients in response units from the
+# internal-scale ensemble values `raw` (intercept first) and the modifiers.
+function _flex_original_scale(raw::Vector{Float64}, ymean, ysd, zmean, zsd,
+    z::Vector{Float64})
+    R = length(raw)
+    beta = zeros(R)
+    intercept = raw[1]
+    f = raw[1]
+    for r in 2:R
+        intercept -= zmean[r] / zsd[r] * raw[r]
+        beta[r] = ysd * raw[r] / zsd[r]
+        f += raw[r] * (z[r-1] - zmean[r]) / zsd[r]
+    end
+    beta[1] = ymean + ysd * intercept
+    return ymean + ysd * f, beta
+end
+
+function _flex_check_trees(fit)
+    isempty(fit.trees) && throw(ArgumentError("the fit was made with keep_trees = false; " *
+        "use fit.probe_draws and fit.probe_coefficients"))
+    return nothing
 end
 
 # Internal-scale coefficient draws at coded rows: ndraws × n × R, chains
@@ -435,6 +509,7 @@ julia> size(varying_coefficients(fit, X))
 ```
 """
 function varying_coefficients(fit::FlexFit, X)
+    _flex_check_trees(fit)
     codes = _flex_encode(fit.layout, X, "X")
     raw = _flex_raw_coefficients(fit, codes)
     R = length(fit.ensembles)
@@ -472,6 +547,7 @@ julia> size(predict(fit, (g = ["a", "b", "b"],)))
 ```
 """
 function predict(fit::FlexFit, X; Z = nothing)
+    _flex_check_trees(fit)
     codes = _flex_encode(fit.layout, X, "X")
     n = size(codes, 1)
     R = length(fit.ensembles)

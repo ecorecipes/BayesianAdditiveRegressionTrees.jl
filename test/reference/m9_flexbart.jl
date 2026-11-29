@@ -190,7 +190,7 @@ function julia_series(entry, data, plan; seed)
     kw = Dict{Symbol,Any}(:ntrees => R == 1 ? ntrees[1] : ntrees, :leaf_sd => R == 1 ? tau[1] : tau,
         :alpha => 0.95, :beta => 2.0, :nu => 3.0, :calibration_q => 0.9, :sigest => sigest,
         :missing_level => true, :nburn => burn, :nsave => nsave, :nchains => chains,
-        :seed => seed)
+        :seed => seed, :probes => data.probes, :probes_Z => data.Zprobe, :keep_trees => false)
     if haskey(data, :adjacency)
         kw[:adjacency] = Dict("g" => data.adjacency)
         kw[:graph_cut] = :uniform_edge
@@ -202,16 +202,16 @@ function julia_series(entry, data, plan; seed)
     end
     fit = bart_flex(data.train, data.y; Z = data.Z, kw...)
     series = Pair{String,Matrix{Float64}}[]
-    shape(v) = reshape(v, nsave, chains)
-    pred = predict(fit, data.probes; Z = data.Zprobe)
-    for q in axes(pred, 2)
-        push!(series, "f(probe:$q)" => shape(pred[:, q]))
+    # Draws at the probes recorded during sampling (keep_trees = false keeps
+    # the memory of long runs bounded); the same values as predict and
+    # varying_coefficients on kept trees.
+    for q in axes(fit.probe_draws, 3)
+        push!(series, "f(probe:$q)" => fit.probe_draws[:, :, q])
     end
     if R > 1
-        beta = varying_coefficients(fit, data.probes)
-        nlev = size(beta, 2) ÷ 2
+        nlev = size(fit.probe_coefficients, 3) ÷ 2
         for r in 1:R, q in 1:nlev
-            push!(series, "f(beta$(r - 1), probe:$q)" => shape(beta[:, q, r]))
+            push!(series, "f(beta$(r - 1), probe:$q)" => fit.probe_coefficients[:, :, q, r])
         end
     end
     push!(series, "sigma2" => fit.sigma .^ 2)
@@ -311,7 +311,7 @@ the screen. Returns a Dict for the summary.
 """
 function compare_workload(entry, plan_name::AbstractString, seed_label::Integer,
     outdir::AbstractString; manifest = manifest())
-    plan = manifest[plan_name]
+    plan = merge(manifest[plan_name], get(get(entry, "plan_override", Dict()), plan_name, Dict()))
     data = workload(entry)
     dir = joinpath(outdir, string(entry["id"], "__", plan_name, "__", seed_label))
     eng, realized = engine_series(entry, data, plan, seed_label, dir)

@@ -2,7 +2,13 @@
   "manifest_version": 1,
   "declared": "2026-11-29T02:47:00Z",
   "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen of the package's categorical-subset model (bart_flex) against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/flexbart.md; the R help page of flexBART(); one black-box smoke run of flexBART on a toy categorical varying-coefficient problem (seed 1, 200 rows, six levels, two ensembles of 20 trees; only the output names, shapes and scaling_info were looked at); the package's analytic tests (test/test_flex.jl); the generated data, whose digests and least-squares sigest values are below. No package run on these workloads was made before this declaration.",
-  "amendments": [],
+  "amendments": [
+    {
+      "when": "2026-11-29T03:20:00Z, after the full plan of the seven original workloads (results/summary-m9-flexbart-full.json) and before any run of the plan added here",
+      "what": "amendment 1: the full plan of the workload mixed is lengthened to chains 8, burn 2000, nsave 40000 (thin 1 on both sides), key plan_override of that workload; margins and predictions unchanged. The package side of the harness now records the draws at the probes during sampling (bart_flex keyword probes, keep_trees = false) instead of predicting from kept trees, to bound memory; the two give identical values (test/test_flex.jl). No other workload, margin or prediction changed.",
+      "why": "in the full plan both sides missed the R-hat gate (1.01) on six of the eight f functionals of mixed (package 1.011 to 1.037, engine 1.005 to 1.045; bulk ESS 276 to 921), so the verdicts were diagnostics_failed and the f prediction was neither confirmed nor refuted; CLAUDE.md: lengthen a chain rather than widen a bound"
+    }
+  ],
   "policy": {
     "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
     "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
@@ -29,81 +35,279 @@
   },
   "workloads": [
     {
-      "id": "cat_uniform", "generator_name": "cat_uniform", "generator_seed": 2026113001,
+      "id": "cat_uniform",
+      "generator_name": "cat_uniform",
+      "generator_seed": 2026113001,
       "generator": "m9_flexbart.jl _cat_uniform: one categorical g with levels g01..g08, 240 rows (30 per level, shuffled); y = mu(g) + 0.5 e, mu = (1, 1, 1, -1, -1, 0, 0, 2); probes: the eight levels",
       "data_sha256": "39910958c1f5f00b449ff95056218ef320543738d24002e205938051af7fbdb9",
-      "model": {"ntrees": [50], "sigest_standardized": 0.478231, "engine_formula": "Y ~ bart(g)"},
-      "functionals": ["f(probe:q), q = 1..8", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}}
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.478231,
+        "engine_formula": "Y ~ bart(g)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..8",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      }
     },
     {
-      "id": "network_grid", "generator_name": "network_grid", "generator_seed": 2026113002,
+      "id": "network_grid",
+      "generator_name": "network_grid",
+      "generator_seed": 2026113002,
       "generator": "_network_grid: one categorical g with levels v01..v12 on a 3 x 4 grid graph (level (r - 1) 4 + c at row r, column c; edges between grid neighbours), 240 rows; y = 0.8 (r - 2) + 0.6 sin(c) + 0.5 e; probes: the twelve levels; adjacency_list = list(g = A) / adjacency = g => A, graph_cut_type = 2 / graph_cut = :uniform_edge",
       "data_sha256": "c36b0bddfab207741de34d23b8d7a3c5a446033476ad559a24e0ddf9809164c8",
-      "model": {"ntrees": [50], "sigest_standardized": 0.542765, "engine_formula": "Y ~ bart(g)"},
-      "functionals": ["f(probe:q), q = 1..12", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}}
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.542765,
+        "engine_formula": "Y ~ bart(g)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..12",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      }
     },
     {
-      "id": "missing_level", "generator_name": "missing_level", "generator_seed": 2026113003,
+      "id": "missing_level",
+      "generator_name": "missing_level",
+      "generator_seed": 2026113003,
       "generator": "_missing_level: one categorical g with levels g01..g06, 240 rows, each value missing with probability 0.15 (49 missing); y = mu(g) + 0.5 e, mu = (1, 1, -1, -1, 0, 0.5), 1.5 when missing; probes: the six levels and a missing value",
       "data_sha256": "0056701ef9f295add4f8fade100a74e797582addc5d5f50d732be34fdc429b6d",
-      "model": {"ntrees": [50], "sigest_standardized": 0.496876, "engine_formula": "Y ~ bart(g)"},
-      "functionals": ["f(probe:q), q = 1..7 (7 = missing)", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}}
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.496876,
+        "engine_formula": "Y ~ bart(g)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..7 (7 = missing)",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      }
     },
     {
-      "id": "vc", "generator_name": "vc", "generator_seed": 2026113004,
+      "id": "vc",
+      "generator_name": "vc",
+      "generator_seed": 2026113004,
       "generator": "_vc: categorical g with levels g01..g06, 300 rows, modifier z standard normal; y = b0(g) + b1(g) z + 0.5 e, b0 = (0, 0, 1, 1, -1, -1), b1 = (1, 1, 1, -1, -1, 0.5); probes: the six levels at z = -1, then at z = 1",
       "data_sha256": "9013abf35e0126ef921cc227cb40931aac66b87848dd6dd874a0dfc95ccc4dfa",
-      "model": {"ntrees": [30, 30], "sigest_standardized": 0.806691, "engine_formula": "Y ~ bart(g) + z * bart(g)"},
-      "functionals": ["f(probe:q), q = 1..12", "f(beta0, probe:q) and f(beta1, probe:q), q = 1..6, original scale", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}}
+      "model": {
+        "ntrees": [
+          30,
+          30
+        ],
+        "sigest_standardized": 0.806691,
+        "engine_formula": "Y ~ bart(g) + z * bart(g)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..12",
+        "f(beta0, probe:q) and f(beta1, probe:q), q = 1..6, original scale",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      }
     },
     {
-      "id": "mixed", "generator_name": "mixed", "generator_seed": 2026113005,
+      "id": "mixed",
+      "generator_name": "mixed",
+      "generator_seed": 2026113005,
       "generator": "_mixed: numeric x uniform on (0, 1) and categorical g with levels g01..g04, 300 rows; y = 2 sin(2 pi x) + (0, 0, 1, 1)[g] + 0.4 e; probes: x in (0.15, 0.35, 0.6, 0.85) with g01, then with g03",
       "data_sha256": "9e7c75865a1f33c92530d48bb9afa7aa3a9829d57f8c763b32ee92f446e99ec1",
-      "model": {"ntrees": [50], "sigest_standardized": 0.594599, "engine_formula": "Y ~ bart(x + g)"},
-      "functionals": ["f(probe:q), q = 1..8", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "none", "sigma2": "none", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}},
-      "note": "the numeric rule priors differ (D1 to D3): no prediction for the short plan, which runs inside Pkg.test; a pass predicted for the full plan"
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.594599,
+        "engine_formula": "Y ~ bart(x + g)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..8",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "none",
+          "sigma2": "none",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      },
+      "note": "the numeric rule priors differ (D1 to D3): no prediction for the short plan, which runs inside Pkg.test; a pass predicted for the full plan",
+      "plan_override": {
+        "full": {
+          "nsave": 40000
+        }
+      },
+      "amendment": 1
     },
     {
-      "id": "nested_option0", "generator_name": "nested", "generator_seed": 2026113006,
+      "id": "nested_option0",
+      "generator_name": "nested",
+      "generator_seed": 2026113006,
       "generator": "_nested: fine f with levels f01..f09 nested in coarse c with levels c01..c03 (f0k in c0ceil(k/3)), 270 rows (30 per fine level); y = (1, -1, 0)[c] + (0.5, -0.5, 0, 0, 0.5, -0.5, 0.5, 0, -0.5)[f] + 0.5 e; probes: the nine fine levels with their coarse levels",
       "data_sha256": "1529034bd36e87d03df7ea5264da4f2068181a2c6f6f144247cb484897461c9a",
-      "model": {"ntrees": [50], "sigest_standardized": 0.476571, "engine_formula": "Y ~ bart(f + c)", "engine_nest": "option0", "nest_option": 0},
-      "functionals": ["f(probe:q), q = 1..9", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none"}},
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.476571,
+        "engine_formula": "Y ~ bart(f + c)",
+        "engine_nest": "option0",
+        "nest_option": 0
+      },
+      "functionals": [
+        "f(probe:q), q = 1..9",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none"
+        }
+      },
       "note": "engine: nest_v = TRUE, nest_v_option = 0, nest_c = TRUE; package: nest_variables = true, nest_option = 0, nest_levels = true"
     },
     {
-      "id": "nested_default", "generator_name": "nested", "generator_seed": 2026113006,
+      "id": "nested_default",
+      "generator_name": "nested",
+      "generator_seed": 2026113006,
       "generator": "the data of nested_option0",
       "data_sha256": "1529034bd36e87d03df7ea5264da4f2068181a2c6f6f144247cb484897461c9a",
-      "model": {"ntrees": [50], "sigest_standardized": 0.476571, "engine_formula": "Y ~ bart(f + c)", "engine_nest": "default", "nest_option": 3},
-      "functionals": ["f(probe:q), q = 1..9", "sigma2", "tree_size"],
-      "expected": {"short": {"f": "fail", "sigma2": "fail", "tree_size": "fail"}, "full": {"f": "fail", "sigma2": "fail", "tree_size": "fail"}},
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sigest_standardized": 0.476571,
+        "engine_formula": "Y ~ bart(f + c)",
+        "engine_nest": "default",
+        "nest_option": 3
+      },
+      "functionals": [
+        "f(probe:q), q = 1..9",
+        "sigma2",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "fail",
+          "sigma2": "fail",
+          "tree_size": "fail"
+        },
+        "full": {
+          "f": "fail",
+          "sigma2": "fail",
+          "tree_size": "fail"
+        }
+      },
       "note": "engine defaults when nesting is detected (nest_v = TRUE, nest_v_option = 3, nest_c = TRUE); package nest_option = 3 with nest_levels. Option 3 makes no predictor of a two-predictor component eligible at a node without a categorical run (D17); the engine then splits on the first predictor (edge case 9), the package keeps the node terminal, so the package's trees never split. A predicted divergence, recorded to show its size"
     }
   ],
   "short": {
     "purpose": "inside Pkg.test (test/reference/test_m9_flexbart_oracles.jl): the adapter runs and reports the requested settings, and no functional with a predicted pass fails",
-    "chains": 4, "burn": 500, "nsave": 1000,
-    "seed_labels": ["2026113011"],
-    "margins": {"mean_function_probe": 0.1, "sigma2": 0.02, "tree_size": 0.2}
+    "chains": 4,
+    "burn": 500,
+    "nsave": 1000,
+    "seed_labels": [
+      "2026113011"
+    ],
+    "margins": {
+      "mean_function_probe": 0.1,
+      "sigma2": 0.02,
+      "tree_size": 0.2
+    }
   },
   "full": {
     "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl; results in test/reference/results/summary-m9-flexbart-full.json and lab/wiki/parity/flexbart.md",
-    "chains": 8, "burn": 2000, "nsave": 4000,
-    "seed_labels": ["2026113012"],
-    "margins": {"mean_function_probe": 0.05, "sigma2": 0.01, "tree_size": 0.05}
+    "chains": 8,
+    "burn": 2000,
+    "nsave": 4000,
+    "seed_labels": [
+      "2026113012"
+    ],
+    "margins": {
+      "mean_function_probe": 0.05,
+      "sigma2": 0.01,
+      "tree_size": 0.05
+    }
   },
   "expectation_rule": "expected values are predictions written before any run: pass or fail per functional group (f, sigma2, tree_size), or none where no prediction is made; a prediction that turns out wrong is reported, not corrected",
   "not_run": [
-    {"features": "network cut types 1, 3 and 4", "reason": "the package implements types 2 (uniform_edge) and 3 (balanced_edge) only; type 3 is tested against the enumerated prior (test/test_flex.jl) but not screened"},
-    {"features": "the sparse Dirichlet prior, probit, logit and heteroskedastic flexBART models", "reason": "not part of these sub-milestones; bart_flex has none of them"},
-    {"features": "D6 (a network on a categorical predictor that is not the first)", "reason": "a known engine departure from its manual; the screen uses one categorical predictor per network workload"}
+    {
+      "features": "network cut types 1, 3 and 4",
+      "reason": "the package implements types 2 (uniform_edge) and 3 (balanced_edge) only; type 3 is tested against the enumerated prior (test/test_flex.jl) but not screened"
+    },
+    {
+      "features": "the sparse Dirichlet prior, probit, logit and heteroskedastic flexBART models",
+      "reason": "not part of these sub-milestones; bart_flex has none of them"
+    },
+    {
+      "features": "D6 (a network on a categorical predictor that is not the first)",
+      "reason": "a known engine departure from its manual; the screen uses one categorical predictor per network workload"
+    }
   ]
 }

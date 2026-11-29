@@ -332,5 +332,18 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
         @test all(f4.varcounts[:, :, 2, 1] .== 0)
         @test all(f4.varcounts[:, :, 1, 2] .== 0)
         @test f4.ensembles == [["g"], ["x"]]
+        # Draws at probes equal predictions from the kept trees; without the
+        # trees only the probe draws remain.
+        P = (g = Union{Missing,String}["a", missing, "d"], x = [0.1, 0.5, 0.9])
+        Pz = [1.0, -0.5, 0.3]
+        f5 = bart_flex(X, y; kw..., nchains = 2, seed = 5, probes = P, probes_Z = Pz)
+        f6 = bart_flex(X, y; kw..., nchains = 2, seed = 5, probes = P, probes_Z = Pz,
+            keep_trees = false)
+        @test f5.sigma == f1.sigma
+        @test reshape(f5.probe_draws, 40, 3) ≈ predict(f5, P; Z = Pz) rtol = 1e-12
+        @test reshape(f5.probe_coefficients, 40, 3, 2) ≈ varying_coefficients(f5, P) rtol = 1e-12
+        @test f6.probe_draws == f5.probe_draws
+        @test_throws ArgumentError predict(f6, P; Z = Pz)
+        @test_throws ArgumentError bart_flex(X, y; kw..., seed = 5, probes = P)
     end
 end
