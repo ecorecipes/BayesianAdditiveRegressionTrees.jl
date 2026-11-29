@@ -14,11 +14,11 @@ package. HTML and PDF renders are local-only build artifacts.
 | 01 | [Introduction: regression on Friedman data](01_introduction/01_introduction.md) | [dbarts](01_introduction/R/01_introduction.md) |
 | 02 | [Priors and calibration](02_priors_and_calibration/02_priors_and_calibration.md) | [BART](02_priors_and_calibration/R/02_priors_and_calibration.md) |
 | 03 | [Convergence and diagnostics](03_convergence_and_diagnostics/03_convergence_and_diagnostics.md) | [BART, coda](03_convergence_and_diagnostics/R/03_convergence_and_diagnostics.md) |
+| 04 | [Classification: probit, logit and several classes](04_classification/04_classification.md) | [BART](04_classification/R/04_classification.md) |
 | 06 | [Categorical predictors and missing data](06_categorical_and_missing/06_categorical_and_missing.md) | [dbarts](06_categorical_and_missing/R/06_categorical_and_missing.md) |
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 | 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
 | 09 | [Leaf regression on a basis](09_leaf_regression/09_leaf_regression.md) | [StochTree](09_leaf_regression/R/09_leaf_regression.md) |
-| 04 | [Classification: probit, logit and several classes](04_classification/04_classification.md) | [BART](04_classification/R/04_classification.md) |
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
