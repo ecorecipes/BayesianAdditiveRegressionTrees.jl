@@ -54,9 +54,9 @@ julia> X = reshape(collect(0.0:0.025:1.975), 80, 1);
 
 julia> Y = hcat(ifelse.(vec(X) .< 1, -1.0, 1.0), Float64.(vec(X) .> 1));
 
-julia> fit = fixed_depth_mvbart(X, Y; outcome_types = [:continuous, :binary],
+julia> fit = bart_multivariate(X, Y; outcome_types = [:continuous, :binary],
            max_depth = 2, ntrees = 20, nburn = 200, nsave = 200, seed = 11)
-MultivariateFixedDepthFit(200 draws x 1 chains, 2 components [continuous, binary], 20 trees of maximum depth 2, Float64)
+MultivariateFit(200 draws x 1 chains, 2 components [continuous, binary], 20 trees of maximum depth 2, Float64)
 
 julia> f = predict(fit, [0.5; 1.5;;]);   # rows of Xnew by components
 
@@ -88,11 +88,11 @@ and left 4 short of its convergence gates, so it is inconclusive as a whole.
 Details are in the project's parity report (`lab/wiki/parity/bartz-multivariate.md`).
 
 ```@docs
-MultivariateFixedDepthSampler
-fixed_depth_mvbart
-MultivariateFixedDepthFit
-predict(::MultivariateFixedDepthFit, ::Any)
-fitted(::MultivariateFixedDepthFit)
+MultivariateSampler
+bart_multivariate
+MultivariateFit
+predict(::MultivariateFit, ::Any)
+fitted(::MultivariateFit)
 error_covariance
 leaf_covariance
 ```

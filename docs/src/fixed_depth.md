@@ -38,7 +38,7 @@ julia> X = reshape(collect(0.0:0.025:1.975), 80, 1);
 
 julia> y = ifelse.(vec(X) .< 1, -1.0, 1.0);
 
-julia> fit = fixed_depth_bart(X, y; max_depth = 2, ntrees = 20, nburn = 100, nsave = 100,
+julia> fit = bart_fixed_depth(X, y; max_depth = 2, ntrees = 20, nburn = 100, nsave = 100,
            nchains = 2, seed = 11)
 FixedDepthFit(100 draws x 2 chains, 20 trees of maximum depth 2, Float64)
 
@@ -50,7 +50,7 @@ true
 
 ```@docs
 FixedDepthSampler
-fixed_depth_bart
+bart_fixed_depth
 FixedDepthFit
 sample!(::FixedDepthSampler, ::Any)
 fitted(::FixedDepthSampler)
@@ -92,7 +92,7 @@ Metal.jl, which supports `Float32` only:
 ```julia
 using BayesianAdditiveRegressionTrees, KernelAbstractions, Metal
 
-fit = fixed_depth_bart(X, y; float_type = Float32, device = MetalBackend())
+fit = bart_fixed_depth(X, y; float_type = Float32, device = MetalBackend())
 predict(fit, Xnew; device = MetalBackend())
 ```
 

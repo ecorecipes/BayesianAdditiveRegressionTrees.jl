@@ -212,8 +212,8 @@ import SpecialFunctions
             atol = 1e-6)
         @test BART._student_t_cdf(0.0, 7.0) ≈ 0.5
         # Variable importance.
-        vi = bma_variable_importance(fit)
-        @test sum(vi.importance) ≈ 1
+        vi = variable_inclusion(fit)
+        @test sum(vi.pooled_proportion) ≈ 1
         @test all(0 .<= vi.inclusion_probability .<= 1 + 1e-12)
         @test occursin("approximate", sprint(show, fit))
         # Errors.

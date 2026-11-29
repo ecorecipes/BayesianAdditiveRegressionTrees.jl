@@ -432,7 +432,7 @@ function compare_workload(entry::AbstractDict, plan_name::AbstractString,
     nchains, nburn, nsave = plan["chains"], plan["burn"], plan["nsave"]
     nthin = get(plan, "thin", 1)
     start = time()
-    fit = fixed_depth_mvbart(data.X, data.Y; outcome_types = kinds, nchains = nchains,
+    fit = bart_multivariate(data.X, data.Y; outcome_types = kinds, nchains = nchains,
         nburn = nburn, nsave = nsave, nthin = nthin, seed = seed_label, max_depth = D,
         ntrees = model["ntrees"], min_leaf_n = model["min_leaf_n"], alpha = model["alpha"],
         beta = model["beta"], k = model["k"], sigma_df = model["sigma_df"],

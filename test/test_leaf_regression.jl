@@ -88,7 +88,7 @@ end
             W = randn(rng, n, d)
             A = randn(rng, d, d)
             Sigma0 = A * A' + 0.3I
-            s = BasisBARTSampler(X, randn(rng, n), W; ntrees = 1, seed = trial,
+            s = BasisSampler(X, randn(rng, n), W; ntrees = 1, seed = trial,
                 leaf_covariance = Sigma0, sample_sigma2 = false, initial_sigma2 = 0.4)
             v = s.sigma2
             S0 = s.leaf_covariance              # transformed scale
@@ -102,7 +102,7 @@ end
         end
         # A basis of ones is the constant-leaf model with leaf variance tau2.
         X = reshape(collect(1.0:6.0), 6, 1)
-        s = BasisBARTSampler(X, [0.1, -0.3, 0.7, 0.2, -0.5, 0.9], ones(6); ntrees = 4,
+        s = BasisSampler(X, [0.1, -0.3, 0.7, 0.2, -0.5, 0.9], ones(6); ntrees = 4,
             seed = 1, sample_sigma2 = false, initial_sigma2 = 0.25)
         r = [0.4, -0.1, 0.3, -0.8, 0.6, 0.05]
         s.residual .= r
@@ -119,7 +119,7 @@ end
         W = hcat(ones(n), collect(range(-1.0, 1.0; length = n)))
         y = [0.3, -0.2, 0.5, 0.1, 0.4, -0.6, 0.2, 0.8, -0.1]
         Sigma0 = [0.5 0.1; 0.1 0.3]
-        s = BasisBARTSampler(X, y, W; ntrees = 1, seed = 21, leaf_covariance = Sigma0,
+        s = BasisSampler(X, y, W; ntrees = 1, seed = 21, leaf_covariance = Sigma0,
             sample_sigma2 = false, initial_sigma2 = 0.2)
         v = s.sigma2
         S0 = s.leaf_covariance
@@ -156,7 +156,7 @@ end
             hcat(ones(n), collect(range(-1.0, 1.0; length = n)))
         y = [0.4 * (i > n / 2 ? 1 : -1) * W[i, end] for i in 1:n] .+ 0.3 .* randn(rng, n)
         kw = (; cutpoints, max_depth, sample_sigma2 = false, initial_sigma2 = v)
-        s = BasisBARTSampler(X, y, W; ntrees = 1, seed = 0, kw...)
+        s = BasisSampler(X, y, W; ntrees = 1, seed = 0, kw...)
         support = TreeReference.Support(Matrix{Float64}(X), deepcopy(s.data.cutpoints),
             s.prior.alpha, s.prior.beta, s.prior.max_depth, s.prior.min_leaf_n, ones(1))
         return (; X, y, W, kw, support, r = copy(s.data.y), S0 = s.leaf_covariance)
@@ -173,7 +173,7 @@ end
         @test sum(exact) ≈ 1
         # The posterior is spread: several trees carry real mass.
         @test count(>(0.02), exact) >= 4
-        s = BasisBARTSampler(p.X, p.y, p.W; ntrees = 1, seed = 40 + d, p.kw...)
+        s = BasisSampler(p.X, p.y, p.W; ntrees = 1, seed = 40 + d, p.kw...)
         sample!(s, 1_000)
         mean, se = lr_batch_stats(length(trees), LR_BATCHES, 5_000) do
             sample!(s, 1)
@@ -202,7 +202,7 @@ end
         exact = exp.(logpost .- maximum(logpost))
         exact ./= sum(exact)
         index = Dict(TreeReference.key(tree) => i for (i, (tree, _)) in enumerate(trees))
-        s = BasisBARTSampler(p.X, p.y, p.W; ntrees = 2, seed = 60, p.kw...)
+        s = BasisSampler(p.X, p.y, p.W; ntrees = 2, seed = 60, p.kw...)
         sample!(s, 1_000)
         mean, se = lr_batch_stats(nt * nt, LR_BATCHES, 5_000) do
             sample!(s, 1)
@@ -219,8 +219,8 @@ end
         X = reshape(collect(0.0:0.025:0.975), 40, 1)
         w = repeat([-1.0, 1.0], 20)
         y = ifelse.(vec(X) .< 0.5, 2.0, -2.0) .* w
-        a = basis_bart(X, y, w; ntrees = 8, nsave = 100, nburn = 100, seed = 7)
-        b = basis_bart(X, y, w; ntrees = 8, nsave = 100, nburn = 100, seed = 7)
+        a = bart_basis(X, y, w; ntrees = 8, nsave = 100, nburn = 100, seed = 7)
+        b = bart_basis(X, y, w; ntrees = 8, nsave = 100, nburn = 100, seed = 7)
         @test sigma(a) == sigma(b)
         @test a.seed == 7
         beta = basis_coefficients(a, X)
@@ -234,12 +234,12 @@ end
         @test predict(a, X, w) ≈ fitted(a)
         @test predict(a, [0.2; 0.8;;], [1.0, 1.0]) ≈ a.data.transform.offset .+ slope[[9, 33]]
         # Unseeded runs record the seed they drew, which reproduces them.
-        c = basis_bart(X, y, w; ntrees = 3, nsave = 5, nburn = 5)
+        c = bart_basis(X, y, w; ntrees = 3, nsave = 5, nburn = 5)
         @test c.seed isa UInt64
-        @test sigma(basis_bart(X, y, w; ntrees = 3, nsave = 5, nburn = 5, seed = c.seed)) ==
+        @test sigma(bart_basis(X, y, w; ntrees = 3, nsave = 5, nburn = 5, seed = c.seed)) ==
               sigma(c)
         # A sampler's fit and the fit at the same rows agree.
-        s = BasisBARTSampler(X, y, hcat(ones(40), w); ntrees = 4, seed = 9)
+        s = BasisSampler(X, y, hcat(ones(40), w); ntrees = 4, seed = 9)
         sample!(s, 10)
         @test predict(s, X, hcat(ones(40), w)) ≈ fitted(s)
         @test s.nsweeps == 10
@@ -247,22 +247,22 @@ end
             s.data.bins, s.basis)
         @test s.residual ≈ r atol = 1e-12
         @test sprint(show, s) ==
-              "BasisBARTSampler(40 observations, 1 predictors, 2 basis columns, 4 trees, 10 sweeps)"
+              "BasisSampler(40 observations, 1 predictors, 2 basis columns, 4 trees, 10 sweeps)"
     end
 
     @testset "argument errors" begin
         X = reshape(collect(1.0:10.0), 10, 1)
         y = collect(1.0:10.0)
-        @test_throws ArgumentError BasisBARTSampler(X, y, ones(9))
-        @test_throws ArgumentError BasisBARTSampler(X, y, fill(NaN, 10))
-        @test_throws ArgumentError BasisBARTSampler(X, y, ones(10); leaf_covariance = [1.0 0; 0 1])
-        @test_throws ArgumentError BasisBARTSampler(X, y, ones(10, 2);
+        @test_throws ArgumentError BasisSampler(X, y, ones(9))
+        @test_throws ArgumentError BasisSampler(X, y, fill(NaN, 10))
+        @test_throws ArgumentError BasisSampler(X, y, ones(10); leaf_covariance = [1.0 0; 0 1])
+        @test_throws ArgumentError BasisSampler(X, y, ones(10, 2);
             leaf_covariance = [1.0 2.0; 2.0 1.0])
-        @test_throws ArgumentError BasisBARTSampler(X, y, ones(10); sample_sigma2 = 1)
-        @test_throws ArgumentError BasisBARTSampler(X, y, ones(10); seed = 1, rng = StableRNG(1))
-        s = BasisBARTSampler(X, y, ones(10); ntrees = 2, seed = 1)
+        @test_throws ArgumentError BasisSampler(X, y, ones(10); sample_sigma2 = 1)
+        @test_throws ArgumentError BasisSampler(X, y, ones(10); seed = 1, rng = StableRNG(1))
+        s = BasisSampler(X, y, ones(10); ntrees = 2, seed = 1)
         @test_throws ArgumentError sample!(s, -1)
         @test_throws ArgumentError predict(s, X, ones(10, 2))
-        @test_throws ArgumentError basis_bart(X, y, ones(10); nsave = 0)
+        @test_throws ArgumentError bart_basis(X, y, ones(10); nsave = 0)
     end
 end

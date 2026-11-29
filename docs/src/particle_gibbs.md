@@ -37,9 +37,9 @@ julia> counts = [round(Int, 2 + 3 * (x > 0.5) + sin(7x)) for x in X[:, 1]];
 
 julia> poisson(mu) = sum(counts .* mu .- exp.(mu));   # log link, constants dropped
 
-julia> fit = pg_bart(X, poisson; leaf_sd = 0.3, ntrees = 20, nburn = 200, nsave = 200,
+julia> fit = bart_particle_gibbs(X, poisson; leaf_sd = 0.3, ntrees = 20, nburn = 200, nsave = 200,
            seed = 1)
-PGBARTFit(200 draws, 20 trees, 10 particles, Float64)
+ParticleGibbsFit(200 draws, 20 trees, 10 particles, Float64)
 
 julia> rate = exp.(predict(fit, [0.25; 0.75;;]));
 
@@ -73,10 +73,10 @@ ParticleGibbsSampler
 sample!(::ParticleGibbsSampler, ::Any)
 set_loglikelihood!
 predict(::ParticleGibbsSampler{T}, ::Any) where {T}
-pg_bart
-PGBARTFit
-fitted(::PGBARTFit)
-predict(::PGBARTFit{T}, ::Any) where {T}
+bart_particle_gibbs
+ParticleGibbsFit
+fitted(::ParticleGibbsFit)
+predict(::ParticleGibbsFit{T}, ::Any) where {T}
 ```
 
 ## What a step does

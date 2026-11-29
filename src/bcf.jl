@@ -17,7 +17,7 @@
 #      on predictors `[X pi]` whose offset is `tau(x_i) z_i` (`set_offset!`),
 #      which draws `sigma2` from its conditional at the end of the sweep;
 #   2. the trees of `tau` given `mu` and `sigma2`: one sweep of a
-#      `BasisBARTSampler` on `X` with basis `z` and the partial residual
+#      `BasisSampler` on `X` with basis `z` and the partial residual
 #      `y* - mu(x)`, with `sigma2` fixed at the value of block 1.
 #
 # Each block is an exact conditional update of the package's (its grow/prune
@@ -166,7 +166,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     mu = BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu, beta = beta_mu,
         min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu,
         calibration_q = calibration_q, sigest = sigest, rng = stream)
-    tau = BasisBARTSampler(X, y, z; ntrees = ntrees_tau, k = k_tau, alpha = alpha_tau,
+    tau = BasisSampler(X, y, z; ntrees = ntrees_tau, k = k_tau, alpha = alpha_tau,
         beta = beta_tau, min_leaf_n = min_leaf_n, max_depth = max_depth_tau, nu = nu,
         calibration_q = calibration_q, sigest = mu.sigest, sample_sigma2 = false,
         initial_sigma2 = Float64(mu.sigma2), rng = stream)

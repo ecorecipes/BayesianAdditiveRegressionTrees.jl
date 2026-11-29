@@ -491,7 +491,7 @@ end
 # ─── The sampler ────────────────────────────────────────────────────────────
 
 """
-    MultivariateFixedDepthSampler(X, Y; outcome_types = :continuous, max_depth = 5,
+    MultivariateSampler(X, Y; outcome_types = :continuous, max_depth = 5,
                                   kwargs...)
 
 One chain of the **fixed-depth model with vector leaves** for a response `Y`
@@ -550,7 +550,7 @@ has a prior) and `P` (if it has one) from their conjugate conditionals.
 Not available: error scales, missing responses, the decision-node minimum and
 sparsity of bartz, and GPU backends.
 
-Advance the chain with [`sample!`](@ref); [`fixed_depth_mvbart`](@ref) runs
+Advance the chain with [`sample!`](@ref); [`bart_multivariate`](@ref) runs
 chains and keeps draws.
 
 # Example
@@ -562,15 +562,15 @@ julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
 julia> Y = hcat(sin.(3 .* vec(X)), Float64.(vec(X) .> 1));
 
-julia> s = MultivariateFixedDepthSampler(X, Y; outcome_types = [:continuous, :binary],
+julia> s = MultivariateSampler(X, Y; outcome_types = [:continuous, :binary],
            max_depth = 3, ntrees = 10, seed = 1)
-MultivariateFixedDepthSampler(40 observations, 1 predictors, 2 components [continuous, binary], 10 trees of maximum depth 3, 0 sweeps, Float64)
+MultivariateSampler(40 observations, 1 predictors, 2 components [continuous, binary], 10 trees of maximum depth 3, 0 sweeps, Float64)
 
 julia> size(sample!(s, 20).leaf)
 (2, 15, 10)
 ```
 """
-mutable struct MultivariateFixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
+mutable struct MultivariateSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
     I<:Unsigned} <: _FDHeapSampler{T}
     const data::BARTData{T,B}        # bins and cutpoints (its response is unused)
     const kinds::Vector{Symbol}
@@ -620,17 +620,17 @@ mutable struct MultivariateFixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:Abs
     prune_accepted::Int
 end
 
-ncomponents(s::MultivariateFixedDepthSampler) = length(s.kinds)
+ncomponents(s::MultivariateSampler) = length(s.kinds)
 
-function Base.show(io::IO, s::MultivariateFixedDepthSampler{T}) where {T}
+function Base.show(io::IO, s::MultivariateSampler{T}) where {T}
     n, p = size(s.data.bins)
-    print(io, "MultivariateFixedDepthSampler(", n, " observations, ", p, " predictors, ",
+    print(io, "MultivariateSampler(", n, " observations, ", p, " predictors, ",
         ncomponents(s), " components [", join(s.kinds, ", "), "], ", size(s.cut, 2),
         " trees of maximum depth ", s.max_depth, ", ", s.nsweeps, " sweeps, ", T, ")")
     return nothing
 end
 
-function MultivariateFixedDepthSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
+function MultivariateSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
     max_depth = 5, ntrees = 200, k = 2.0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
     tau_num = nothing, sigma_mu_df = nothing, leaf_precision = nothing, offset = nothing,
     sigma_df = 3.0, sigma_scale = nothing, sigma_init = nothing, error_precision = nothing,
@@ -700,7 +700,7 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
         zero(T))
     scratch = _MVScratch{T}(K)
     Lambda = T.(priors.leaf_precision)
-    s = MultivariateFixedDepthSampler{T,B,Xoshiro,I}(data, kinds, priors, D, nmin,
+    s = MultivariateSampler{T,B,Xoshiro,I}(data, kinds, priors, D, nmin,
         Float64(a), Float64(b), ncuts, p_split, zeros(Int32, ninternal, m),
         zeros(Int32, ninternal, m), growable, zeros(T, K, nnodes, m), count,
         fill(one(I), n, m), y, target, residual, offset, binary, _chain_rng(seed, chain),
@@ -714,7 +714,7 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
     return s
 end
 
-function _mv_update_logdet_prior!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_update_logdet_prior!(s::MultivariateSampler{T}) where {T}
     K = ncomponents(s)
     L = zeros(T, K, K)
     _mv_chol_gersh!(L, s.leaf_precision, s.scratch.work)
@@ -727,7 +727,7 @@ end
 # Apply the decision on tree `prev` (if `prev > 0`) to the residuals and its
 # leaf indices, route the rows of tree `cur` through its proposed grow, and
 # sum the residual vectors by slot. Returns the row count of `count_node`.
-function _mv_pass!(s::MultivariateFixedDepthSampler{T}, prev::Int, cur::Int,
+function _mv_pass!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     move::_FDMove, nslots::Int, count_node::Int) where {T}
     bins = s.data.bins
     residual = s.residual
@@ -767,7 +767,7 @@ function _mv_pass!(s::MultivariateFixedDepthSampler{T}, prev::Int, cur::Int,
     return count
 end
 
-function _mv_finish!(s::MultivariateFixedDepthSampler, prev::Int)
+function _mv_finish!(s::MultivariateSampler, prev::Int)
     residual = s.residual
     K = size(residual, 1)
     @inbounds for i in axes(residual, 2)
@@ -781,7 +781,7 @@ function _mv_finish!(s::MultivariateFixedDepthSampler, prev::Int)
 end
 
 # Recompute the residuals from the targets and the trees.
-function _mv_refresh!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_refresh!(s::MultivariateSampler{T}) where {T}
     K = ncomponents(s)
     f = zeros(T, K)
     @inbounds for i in axes(s.residual, 2)
@@ -801,7 +801,7 @@ end
 
 # ─── Decision and leaves ────────────────────────────────────────────────────
 
-function _mv_decide!(s::MultivariateFixedDepthSampler{T}, t::Int, move::_FDMove{T},
+function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
     nslots::Int, count_left::Int) where {T}
     rng = s.rng
     P = s.error_precision
@@ -916,7 +916,7 @@ end
 
 # The row count of `node` in the grown version of tree `t` and the node whose
 # current leaf value it carries (the split leaf for the children of a grow).
-@inline function _mv_node_count_old(s::MultivariateFixedDepthSampler, t::Int,
+@inline function _mv_node_count_old(s::MultivariateSampler, t::Int,
     move::_FDMove, node::Int, count_left::Int)
     u = move.node
     if move.grow && (node >> 1) == u && u > 0
@@ -941,7 +941,7 @@ end
 # The latent variables of the binary components: N(f, 1) truncated to the
 # side of zero given by the label, with f the offset plus the forest (bartz
 # `step_z`; the error precision of a binary component is one).
-function _mv_step_latent!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_step_latent!(s::MultivariateSampler{T}) where {T}
     isempty(s.binary) && return nothing
     for i in axes(s.target, 2), j in s.binary
         f = Float64(s.target[j, i]) - Float64(s.residual[j, i])
@@ -954,7 +954,7 @@ end
 
 # The leaves of the forest: their number and the sum of their outer
 # products (bartz `leaf_scatter`), in Float64.
-function _mv_leaf_scatter(s::MultivariateFixedDepthSampler)
+function _mv_leaf_scatter(s::MultivariateSampler)
     K = ncomponents(s)
     ninternal = _fd_ninternal(s.max_depth)
     S = zeros(K, K)
@@ -972,7 +972,7 @@ end
 
 # Lambda | leaves ~ Wishart(df + leaves, (rate + scatter)^-1) (bartz
 # `step_leaf_prior_cov_inv`).
-function _mv_step_leaf_precision!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_step_leaf_precision!(s::MultivariateSampler{T}) where {T}
     s.priors.leaf_df === nothing && return nothing
     total, S = _mv_leaf_scatter(s)
     W = _mv_rand_wishart(s.rng, s.priors.leaf_df + total, s.priors.leaf_rate + S)
@@ -985,7 +985,7 @@ end
 # continuous; independent gammas `Gamma(marginal_df / 2 + n / 2, rate_jj / 2 +
 # ss_j / 2)` for the continuous entries with mixed kinds, ones for the binary
 # ones (bartz `step_error_cov_inv`).
-function _mv_step_error_precision!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_step_error_precision!(s::MultivariateSampler{T}) where {T}
     s.sample_error_precision || return nothing
     K = ncomponents(s)
     n = size(s.residual, 2)
@@ -1020,7 +1020,7 @@ end
 
 # ─── Sweeps ─────────────────────────────────────────────────────────────────
 
-function _mv_sweep!(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_sweep!(s::MultivariateSampler{T}) where {T}
     _mv_step_latent!(s)
     m = size(s.cut, 2)
     for t in 1:m
@@ -1043,7 +1043,7 @@ function _mv_sweep!(s::MultivariateFixedDepthSampler{T}) where {T}
     return nothing
 end
 
-function sample!(s::MultivariateFixedDepthSampler, nsweeps)
+function sample!(s::MultivariateSampler, nsweeps)
     count = _check_integer("nsweeps", nsweeps; min = 0)
     for _ in 1:count
         _mv_sweep!(s)
@@ -1053,11 +1053,11 @@ end
 
 # The offset plus the forest at the training rows, `K x n`, on the latent
 # scale of the binary components.
-function _mv_forest_train(s::MultivariateFixedDepthSampler)
+function _mv_forest_train(s::MultivariateSampler)
     return s.target .- s.residual
 end
 
-function tree_depths(s::MultivariateFixedDepthSampler)
+function tree_depths(s::MultivariateSampler)
     ninternal = _fd_ninternal(s.max_depth)
     return [maximum((_fd_depth(node) + 1 for node in 1:ninternal if s.cut[node, t] != 0);
         init = 0) for t in axes(s.cut, 2)]
@@ -1065,7 +1065,7 @@ end
 
 # Recompute leaf indices, counts and the forest from the trees and compare
 # them with the cached ones (tests); returns the largest residual error.
-function _mv_check(s::MultivariateFixedDepthSampler{T}) where {T}
+function _mv_check(s::MultivariateSampler{T}) where {T}
     bins = s.data.bins
     n = size(s.residual, 2)
     ninternal = _fd_ninternal(s.max_depth)
@@ -1104,10 +1104,10 @@ end
 # ─── Fits ───────────────────────────────────────────────────────────────────
 
 """
-    MultivariateFixedDepthFit
+    MultivariateFit
 
-What [`fixed_depth_mvbart`](@ref) returns: the retained draws of the
-fixed-depth model with vector leaves ([`MultivariateFixedDepthSampler`](@ref)).
+What [`bart_multivariate`](@ref) returns: the retained draws of the
+fixed-depth model with vector leaves ([`MultivariateSampler`](@ref)).
 
 - `data`: the binned training predictors ([`BARTData`](@ref); its response
   slot is unused), `outcome_types`, `max_depth`, `priors` (the realized
@@ -1135,15 +1135,15 @@ julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
 julia> Y = hcat(vec(X), vec(X) .^ 2);
 
-julia> fit = fixed_depth_mvbart(X, Y; max_depth = 2, ntrees = 5, nburn = 5, nsave = 10,
+julia> fit = bart_multivariate(X, Y; max_depth = 2, ntrees = 5, nburn = 5, nsave = 10,
            seed = 3)
-MultivariateFixedDepthFit(10 draws x 1 chains, 2 components [continuous, continuous], 5 trees of maximum depth 2, Float64)
+MultivariateFit(10 draws x 1 chains, 2 components [continuous, continuous], 5 trees of maximum depth 2, Float64)
 
 julia> size(fit.error_precision)
 (2, 2, 10, 1)
 ```
 """
-struct MultivariateFixedDepthFit{T<:AbstractFloat,B<:Unsigned}
+struct MultivariateFit{T<:AbstractFloat,B<:Unsigned}
     data::BARTData{T,B}
     outcome_types::Vector{Symbol}
     max_depth::Int
@@ -1164,8 +1164,8 @@ struct MultivariateFixedDepthFit{T<:AbstractFloat,B<:Unsigned}
     prune_proposed::Int
 end
 
-function Base.show(io::IO, fit::MultivariateFixedDepthFit{T}) where {T}
-    print(io, "MultivariateFixedDepthFit(", fit.nsave, " draws x ", fit.nchains, " chains, ",
+function Base.show(io::IO, fit::MultivariateFit{T}) where {T}
+    print(io, "MultivariateFit(", fit.nsave, " draws x ", fit.nchains, " chains, ",
         length(fit.outcome_types), " components [", join(fit.outcome_types, ", "), "], ",
         size(fit.cut, 2), " trees of maximum depth ", fit.max_depth, ", ", T, ")")
     return nothing
@@ -1176,11 +1176,11 @@ const _MV_SAMPLER_KEYWORDS = (:outcome_types, :max_depth, :ntrees, :k, :alpha, :
     :sigma_init, :error_precision, :sample_error_precision, :refresh_every)
 
 """
-    fixed_depth_mvbart(X, Y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
-                       kwargs...) -> MultivariateFixedDepthFit
+    bart_multivariate(X, Y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
+                       kwargs...) -> MultivariateFit
 
 Fit the fixed-depth model with vector leaves of
-[`MultivariateFixedDepthSampler`](@ref), whose keywords are accepted
+[`MultivariateSampler`](@ref), whose keywords are accepted
 (`outcome_types`, `max_depth = 5`, the priors, `float_type`, `cutpoints`,
 `seed`, `rng`). Each chain runs `nburn` sweeps that are discarded and then
 keeps `nsave` draws, one every `nthin` sweeps. Chain `c` uses the random
@@ -1202,7 +1202,7 @@ julia> X = reshape(collect(0.0:0.025:1.975), 80, 1);
 
 julia> Y = hcat(ifelse.(vec(X) .< 1, -1.0, 1.0), Float64.(vec(X) .> 1));
 
-julia> fit = fixed_depth_mvbart(X, Y; outcome_types = [:continuous, :binary],
+julia> fit = bart_multivariate(X, Y; outcome_types = [:continuous, :binary],
            max_depth = 2, ntrees = 20, nburn = 200, nsave = 200, seed = 11);
 
 julia> f = predict(fit, [0.5; 1.5;;]);   # 2 x 2: rows of Xnew, components
@@ -1211,12 +1211,12 @@ julia> f[1, 1] < -0.8 && f[2, 1] > 0.8 && f[1, 2] < 0.2 && f[2, 2] > 0.8
 true
 ```
 """
-function fixed_depth_mvbart(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nthin = 1,
+function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nthin = 1,
     nchains = 1, seed = nothing, rng = nothing, float_type = Float64, cutpoints = nothing,
     kwargs...)
     for key in keys(kwargs)
         key in _MV_SAMPLER_KEYWORDS || throw(ArgumentError(
-            "unsupported keyword $key = $(repr(kwargs[key])) for fixed_depth_mvbart; " *
+            "unsupported keyword $key = $(repr(kwargs[key])) for bart_multivariate; " *
             "supported: nburn, nsave, nthin, nchains, seed, rng, float_type, cutpoints, " *
             join(_MV_SAMPLER_KEYWORDS, ", ")))
     end
@@ -1278,7 +1278,7 @@ function fixed_depth_mvbart(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nt
     else
         foreach(run_chain, 1:chains)
     end
-    return MultivariateFixedDepthFit{T,eltype(data.bins)}(data, kinds, D, priors, var, cut,
+    return MultivariateFit{T,eltype(data.bins)}(data, kinds, D, priors, var, cut,
         leaf, error_precision, leaf_precision, realized_seed, draws, warmup, step, chains,
         sum(s.grow_accepted for s in samplers), sum(s.grow_proposed for s in samplers),
         sum(s.prune_accepted for s in samplers), sum(s.prune_proposed for s in samplers))
@@ -1286,7 +1286,7 @@ end
 
 # The offset plus the forest of every draw at the rows of `bins`,
 # `K x nrows x ndraws`, summed over trees in tree order in `T`.
-function _mv_forest_draws(fit::MultivariateFixedDepthFit{T}, bins::AbstractMatrix) where {T}
+function _mv_forest_draws(fit::MultivariateFit{T}, bins::AbstractMatrix) where {T}
     K = length(fit.outcome_types)
     nrows = size(bins, 1)
     ndraws = size(fit.leaf, 4)
@@ -1314,7 +1314,7 @@ function _mv_forest_draws(fit::MultivariateFixedDepthFit{T}, bins::AbstractMatri
 end
 
 """
-    predict(fit::MultivariateFixedDepthFit, Xnew; draws = false, scale = :response)
+    predict(fit::MultivariateFit, Xnew; draws = false, scale = :response)
 
 The regression function of a multivariate fixed-depth fit at the rows of
 `Xnew`: an `nrows × K` matrix of posterior means, or with `draws = true` an
@@ -1330,14 +1330,14 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+julia> fit = bart_multivariate(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
            nburn = 5, nsave = 10, seed = 3);
 
 julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
 ((40, 2), (10, 1, 40, 2))
 ```
 """
-function predict(fit::MultivariateFixedDepthFit, Xnew; draws::Bool = false,
+function predict(fit::MultivariateFit, Xnew; draws::Bool = false,
     scale::Symbol = :response)
     T = eltype(fit.leaf)
     Xnew isa AbstractMatrix || throw(ArgumentError(
@@ -1361,10 +1361,10 @@ function predict(fit::MultivariateFixedDepthFit, Xnew; draws::Bool = false,
 end
 
 """
-    fitted(fit::MultivariateFixedDepthFit; scale = :response) -> Matrix
+    fitted(fit::MultivariateFit; scale = :response) -> Matrix
 
 The posterior mean of the regression function at the training rows of a
-[`MultivariateFixedDepthFit`](@ref), `n × K`: `predict` on the training design.
+[`MultivariateFit`](@ref), `n × K`: `predict` on the training design.
 
 # Example
 
@@ -1373,14 +1373,14 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+julia> fit = bart_multivariate(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
            nburn = 5, nsave = 5, seed = 3);
 
 julia> size(fitted(fit))
 (40, 2)
 ```
 """
-function fitted(fit::MultivariateFixedDepthFit; scale::Symbol = :response)
+function fitted(fit::MultivariateFit; scale::Symbol = :response)
     X = fit.data.bins
     # Route the training bins directly.
     scale in (:response, :latent) || throw(ArgumentError(
@@ -1395,9 +1395,9 @@ function fitted(fit::MultivariateFixedDepthFit; scale::Symbol = :response)
 end
 
 """
-    error_covariance(fit::MultivariateFixedDepthFit) -> Array
+    error_covariance(fit::MultivariateFit) -> Array
 
-The draws of the error covariance `P⁻¹` of a [`MultivariateFixedDepthFit`](@ref),
+The draws of the error covariance `P⁻¹` of a [`MultivariateFit`](@ref),
 `(K, K, nsave, nchains)`. A binary component has latent error variance one
 and, with mixed kinds, no covariance with the others (bartz's model).
 
@@ -1408,20 +1408,20 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+julia> fit = bart_multivariate(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
            nburn = 5, nsave = 4, seed = 3);
 
 julia> size(error_covariance(fit))
 (2, 2, 4, 1)
 ```
 """
-error_covariance(fit::MultivariateFixedDepthFit) = _mv_invert_draws(fit.error_precision)
+error_covariance(fit::MultivariateFit) = _mv_invert_draws(fit.error_precision)
 
 """
-    leaf_covariance(fit::MultivariateFixedDepthFit) -> Array
+    leaf_covariance(fit::MultivariateFit) -> Array
 
 The draws of the leaf prior covariance `Λ⁻¹` of a
-[`MultivariateFixedDepthFit`](@ref), `(K, K, nsave, nchains)`; constant
+[`MultivariateFit`](@ref), `(K, K, nsave, nchains)`; constant
 unless the fit had `sigma_mu_df`.
 
 # Example
@@ -1431,14 +1431,14 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_mvbart(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
+julia> fit = bart_multivariate(X, hcat(vec(X), -vec(X)); max_depth = 2, ntrees = 5,
            nburn = 5, nsave = 4, sigma_mu_df = 4.0, seed = 3);
 
 julia> size(leaf_covariance(fit))
 (2, 2, 4, 1)
 ```
 """
-leaf_covariance(fit::MultivariateFixedDepthFit) = _mv_invert_draws(fit.leaf_precision)
+leaf_covariance(fit::MultivariateFit) = _mv_invert_draws(fit.leaf_precision)
 
 function _mv_invert_draws(A::Array{T,4}) where {T}
     out = similar(A)

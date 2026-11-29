@@ -771,9 +771,9 @@ end
 # ─── Fits ───────────────────────────────────────────────────────────────────
 
 """
-    PGBARTFit
+    ParticleGibbsFit
 
-The result of [`pg_bart`](@ref): saved draws of the sum of trees at the
+The result of [`bart_particle_gibbs`](@ref): saved draws of the sum of trees at the
 training rows (`draws`, observations by draws), the saved forests for
 prediction at new rows, and the settings. `fitted(fit)` is the posterior
 mean at the training rows and `predict(fit, X)` the draws at new rows.
@@ -785,14 +785,14 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(1.0:10.0), 10, 1);
 
-julia> fit = pg_bart(X, mu -> -sum(abs2, mu .- 2); leaf_sd = 1.0, ntrees = 3, nburn = 10,
+julia> fit = bart_particle_gibbs(X, mu -> -sum(abs2, mu .- 2); leaf_sd = 1.0, ntrees = 3, nburn = 10,
            nsave = 20, seed = 5);
 
 julia> size(fit.draws), length(fit.forests)
 ((10, 20), 20)
 ```
 """
-struct PGBARTFit{T<:AbstractFloat,B<:Unsigned}
+struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
     ensemble::_PGEnsemble{T,B}
     draws::Matrix{T}
     forests::Vector{Vector{Tree{T}}}
@@ -805,20 +805,20 @@ struct PGBARTFit{T<:AbstractFloat,B<:Unsigned}
     kept_fraction::Float64
 end
 
-function Base.show(io::IO, fit::PGBARTFit{T}) where {T}
-    print(io, "PGBARTFit(", size(fit.draws, 2), " draws, ", fit.ensemble.ntrees,
+function Base.show(io::IO, fit::ParticleGibbsFit{T}) where {T}
+    print(io, "ParticleGibbsFit(", size(fit.draws, 2), " draws, ", fit.ensemble.ntrees,
         " trees, ", fit.nparticles, " particles, ", T, ")")
     return nothing
 end
 
 """
-    pg_bart(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
-            seed = nothing, rng = nothing, kwargs...) -> PGBARTFit
+    bart_particle_gibbs(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
+            seed = nothing, rng = nothing, kwargs...) -> ParticleGibbsFit
 
 Run a [`ParticleGibbsSampler`](@ref) (every other keyword is passed to it)
 for `nburn` steps and then save `nsave` draws, one every `nthin` steps, of
 the sum of trees at the training rows and of the forest. Returns a
-[`PGBARTFit`](@ref).
+[`ParticleGibbsFit`](@ref).
 
 # Example
 
@@ -831,15 +831,15 @@ julia> y = ifelse.(X[:, 1] .< 0.5, 0, 1);
 
 julia> bernoulli(mu) = sum(@. y * mu - log1p(exp(mu)));      # logit link
 
-julia> fit = pg_bart(X, bernoulli; leaf_sd = 0.5, ntrees = 10, nburn = 100,
+julia> fit = bart_particle_gibbs(X, bernoulli; leaf_sd = 0.5, ntrees = 10, nburn = 100,
            nsave = 100, seed = 4)
-PGBARTFit(100 draws, 10 trees, 10 particles, Float64)
+ParticleGibbsFit(100 draws, 10 trees, 10 particles, Float64)
 
 julia> f = predict(fit, [0.1; 0.9;;]); sum(f[1, :]) < 0 < sum(f[2, :])
 true
 ```
 """
-function pg_bart(X, loglik; nburn = 200, nsave = 1000, nthin = 1, kwargs...)
+function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, kwargs...)
     burn = _check_integer("nburn", nburn; min = 0)
     save = _check_integer("nsave", nsave; min = 1)
     thin = _check_integer("nthin", nthin; min = 1)
@@ -855,23 +855,23 @@ function pg_bart(X, loglik; nburn = 200, nsave = 1000, nthin = 1, kwargs...)
         forests[d] = [copy(state.tree) for state in s.trees]
     end
     kept = (s.nkept - kept0) / max(s.nupdates - updates0, 1)
-    return PGBARTFit(s.ensemble, draws, forests, s.nparticles, s.batch, s.leaf_refresh,
+    return ParticleGibbsFit(s.ensemble, draws, forests, s.nparticles, s.batch, s.leaf_refresh,
         burn, thin, s.seed, kept)
 end
 
 """
-    fitted(fit::PGBARTFit) -> Vector
+    fitted(fit::ParticleGibbsFit) -> Vector
 
 The posterior mean of the sum of trees at the training rows.
 """
-fitted(fit::PGBARTFit) = vec(sum(fit.draws; dims = 2)) ./ size(fit.draws, 2)
+fitted(fit::ParticleGibbsFit) = vec(sum(fit.draws; dims = 2)) ./ size(fit.draws, 2)
 
 """
-    predict(fit::PGBARTFit, X) -> Matrix
+    predict(fit::ParticleGibbsFit, X) -> Matrix
 
 The saved draws of the sum of trees at the rows of `X` (rows by draws).
 """
-function predict(fit::PGBARTFit{T}, X) where {T}
+function predict(fit::ParticleGibbsFit{T}, X) where {T}
     bins = bin_predictors(fit.ensemble.data, X)
     out = Matrix{T}(undef, size(bins, 1), length(fit.forests))
     for (d, forest) in enumerate(fit.forests)

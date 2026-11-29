@@ -688,7 +688,7 @@ _mia_std(x::AbstractVector{Float64}) =
 
 The result of [`bart_mia`](@ref): retained draws of a sum-of-trees model
 whose rules carry a direction for missing values. Use `predict`,
-[`sigma`](@ref), `fitted`, [`inclusion_proportions`](@ref),
+[`sigma`](@ref), `fitted`, [`variable_inclusion`](@ref variable_inclusion(::MIAFit)),
 [`interaction_counts`](@ref) and [`acceptance_rates`](@ref).
 
 Fields (read-only): `names` (model-matrix columns: the predictors, then the
@@ -1110,17 +1110,19 @@ end
 # ─── Inclusion and interaction counts ───────────────────────────────────────
 
 """
-    inclusion_proportions(fit::MIAFit; type = :splits)
-        -> (; names, counts, proportions)
+    variable_inclusion(fit::MIAFit; unit = :splits)
+        -> (; names, counts, pooled_proportion)
 
 The variable inclusion proportions of bartMachine (Kapelner and Bleich 2016,
-section 4.10). With `type = :splits` the count of a model-matrix column at a
+section 4.10). With `unit = :splits` the count of a model-matrix column at a
 draw is the number of rules, over all trees, that split on it; with
-`type = :trees` the number of trees with at least one such rule. `counts` is
-`nsave × nchains × p`; `proportions[j]` is the count of column `j` summed over
-all retained draws and chains divided by the sum over all columns, so the
-proportions sum to one (`NaN` when no draw has a rule). Every model-matrix
-column, missingness indicators included, is a separate column.
+`unit = :trees` the number of trees with at least one such rule. `counts` is
+`nsave × nchains × p`; `pooled_proportion[j]` is the count of column `j`
+summed over all retained draws and chains divided by the sum over all
+columns, so the proportions sum to one (`NaN` when no draw has a rule). This
+is a ratio of sums, not the mean over draws of the per-draw proportions that
+the method for a [`BARTFit`](@ref) reports as `mean_proportion`. Every
+model-matrix column, missingness indicators included, is a separate column.
 
 # Example
 
@@ -1131,16 +1133,16 @@ julia> X = [collect(0.0:0.1:3.0) ones(31)];
 
 julia> fit = bart_mia(X, sin.(X[:, 1]); ntrees = 5, nburn = 20, nsave = 20, seed = 2);
 
-julia> props = inclusion_proportions(fit);
+julia> props = variable_inclusion(fit);
 
-julia> props.proportions
+julia> props.pooled_proportion
 2-element Vector{Float64}:
  1.0
  0.0
 ```
 """
-function inclusion_proportions(fit::MIAFit; type::Symbol = :splits)
-    _check_option("type", type, (:splits, :trees))
+function variable_inclusion(fit::MIAFit; unit::Symbol = :splits)
+    _check_option("unit", unit, (:splits, :trees))
     f = fit.forests
     p = length(fit.names)
     counts = zeros(Int, fit.nsave, fit.nchains, p)
@@ -1153,21 +1155,21 @@ function inclusion_proportions(fit::MIAFit; type::Symbol = :splits)
             node = pop!(stack)
             f.left[node] == 0 && continue
             j = f.var[node]
-            if type === :splits
+            if unit === :splits
                 counts[d, c, j] += 1
             else
                 used[j] = true
             end
             push!(stack, k + f.left[node], k + f.right[node])
         end
-        if type === :trees
+        if unit === :trees
             for j in 1:p
                 used[j] && (counts[d, c, j] += 1)
             end
         end
     end
     totals = vec(sum(counts; dims = (1, 2)))
-    return (names = copy(fit.names), counts = counts, proportions = totals ./ sum(totals))
+    return (names = copy(fit.names), counts = counts, pooled_proportion = totals ./ sum(totals))
 end
 
 """

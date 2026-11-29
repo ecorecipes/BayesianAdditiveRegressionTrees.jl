@@ -329,7 +329,7 @@ end
         n = 30
         X = rand(rng, n, 2)
         Y = hcat(3 .* randn(rng, n) .+ 1, Float64.(rand(rng, n) .< 0.3), randn(rng, n))
-        s = MultivariateFixedDepthSampler(X, Y; outcome_types = [:continuous, :binary,
+        s = MultivariateSampler(X, Y; outcome_types = [:continuous, :binary,
                 :continuous], ntrees = 20, max_depth = 3, seed = 1)
         pr = s.priors
         prop = clamp(sum(Y[:, 2]) / n, 1 / (n + 1), n / (n + 1))
@@ -344,31 +344,31 @@ end
         @test pr.error_precision ≈ Diagonal([1 / v[1], 1.0, 1 / v[3]])
         @test pr.error_df == 3.0 + 2 && pr.error_marginal_df == 3.0
         @test s.target[2, :] == fill(pr.offset[2], n)
-        c = MultivariateFixedDepthSampler(X, Y[:, [1, 3]]; ntrees = 20, sigma_mu_df = 4.0,
+        c = MultivariateSampler(X, Y[:, [1, 3]]; ntrees = 20, sigma_mu_df = 4.0,
             sigma_scale = [1.0, 2.0], seed = 1).priors
         @test c.error_mode === :dense
         @test c.error_rate ≈ Diagonal([3.0, 12.0])
         @test c.leaf_df == 5.0
         @test c.leaf_rate ≈ Diagonal(4.0 .* (tau[[1, 3]] ./ (2 * sqrt(20))) .^ 2)
-        b = MultivariateFixedDepthSampler(X, Y[:, [2, 2]]; outcome_types = :binary, ntrees = 5,
+        b = MultivariateSampler(X, Y[:, [2, 2]]; outcome_types = :binary, ntrees = 5,
             seed = 1)
         @test b.priors.error_mode === :fixed && b.error_precision == Diagonal(ones(2))
         @test !b.sample_error_precision
         # Errors.
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y; outcome_types = :binary)
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y; outcome_types = [:continuous])
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y; outcome_types = :count)
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y[:, 2:2];
+        @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = :binary)
+        @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = [:continuous])
+        @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = :count)
+        @test_throws ArgumentError MultivariateSampler(X, Y[:, 2:2];
             outcome_types = :binary, sigma_init = 1.0)
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y[:, [1, 3]];
+        @test_throws ArgumentError MultivariateSampler(X, Y[:, [1, 3]];
             leaf_precision = [1.0 0.0; 0.0 1.0], sigma_mu_df = 3.0)
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y[:, [1, 3]];
+        @test_throws ArgumentError MultivariateSampler(X, Y[:, [1, 3]];
             error_precision = [1.0 2.0; 2.0 1.0])
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, Y; outcome_types =
+        @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types =
             [:continuous, :binary, :continuous], error_precision = [1.0 0.1 0; 0.1 1 0; 0 0 1])
-        @test_throws ArgumentError MultivariateFixedDepthSampler(X, vec(Y[:, 1]))
-        @test_throws ArgumentError fixed_depth_mvbart(X, Y[:, [1, 3]]; chain = 2)
-        @test_throws ArgumentError predict(fixed_depth_mvbart(X, Y[:, [1, 3]]; ntrees = 2,
+        @test_throws ArgumentError MultivariateSampler(X, vec(Y[:, 1]))
+        @test_throws ArgumentError bart_multivariate(X, Y[:, [1, 3]]; chain = 2)
+        @test_throws ArgumentError predict(bart_multivariate(X, Y[:, [1, 3]]; ntrees = 2,
             max_depth = 1, nburn = 0, nsave = 1, seed = 1), X; scale = :probability)
     end
 
@@ -388,7 +388,7 @@ end
         worst = 0.0
         for (name, m, D) in (("one tree, max_depth = 2", 1, 2), ("two trees, max_depth = 1", 2, 1))
             @testset "$name" begin
-                s0 = MultivariateFixedDepthSampler(X, Y; ntrees = m, max_depth = D, alpha = 0.6,
+                s0 = MultivariateSampler(X, Y; ntrees = m, max_depth = D, alpha = 0.6,
                     beta = 1.0, offset = 0.0, leaf_precision = Lambda, error_precision = P,
                     sample_error_precision = false, seed = 0)
                 cuts = deepcopy(s0.data.cutpoints)
@@ -409,7 +409,7 @@ end
                 probe_bins = bin_predictors(s0.data, reshape(probes, :, 1))
                 index = mvfd_index(trees, size(s0.cut, 1))
                 for seed in 1:2
-                    s = MultivariateFixedDepthSampler(X, Y; ntrees = m, max_depth = D,
+                    s = MultivariateSampler(X, Y; ntrees = m, max_depth = D,
                         alpha = 0.6, beta = 1.0, offset = 0.0, leaf_precision = Lambda,
                         error_precision = P, sample_error_precision = false, seed = seed)
                     sample!(s, 1_000)
@@ -450,7 +450,7 @@ end
                 if any(continuous)
                     options = (; options..., sigma_scale = [0.8, 1.2], sigma_df = 4.0)
                 end
-                s0 = MultivariateFixedDepthSampler(X, Y0; seed = 0, options...)
+                s0 = MultivariateSampler(X, Y0; seed = 0, options...)
                 pr = s0.priors
                 cuts = deepcopy(s0.data.cutpoints)
                 trees, masses = mvfd_support(X, cuts, 0.6, 1.0, case.D)
@@ -502,7 +502,7 @@ end
                 index = mvfd_index(trees, size(s0.cut, 1))
                 probe_bins = bin_predictors(s0.data, reshape(probes, :, 1))
                 for seed in 1:2
-                    s = MultivariateFixedDepthSampler(X, Y0; seed = seed, options...)
+                    s = MultivariateSampler(X, Y0; seed = seed, options...)
                     data_rng = StableRNG(100 + seed)
                     draw_data! = function (s)
                         forest = s.target .- s.residual      # offset + forest
@@ -543,24 +543,24 @@ end
             Float64.(X[:, 2] .+ 0.2 .* randn(rng, n) .> 0.5), X[:, 3] .+ 0.1 .* randn(rng, n))
         kinds = [:continuous, :binary, :continuous]
         for T in (Float64, Float32)
-            s = MultivariateFixedDepthSampler(X, Y; outcome_types = kinds, ntrees = 10,
+            s = MultivariateSampler(X, Y; outcome_types = kinds, ntrees = 10,
                 max_depth = 3, float_type = T, sigma_mu_df = 5.0, seed = 3)
             sample!(s, 250)
             @test BART._mv_check(s) < (T === Float64 ? 1e-10 : 1e-3)
             @test all(<=(3), tree_depths(s))
             @test s.error_precision[2, 2] == 1 && s.error_precision[1, 3] == 0
         end
-        fit = fixed_depth_mvbart(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
+        fit = bart_multivariate(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
             nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9)
         # Chain c of the fit is the sampler of (seed, c), threads or not.
         for c in 1:2
-            s = MultivariateFixedDepthSampler(X, Y; outcome_types = kinds, ntrees = 10,
+            s = MultivariateSampler(X, Y; outcome_types = kinds, ntrees = 10,
                 max_depth = 3, seed = 9, chain = c)
             sample!(s, 30 + 2 * 20)
             @test fit.leaf[:, :, :, c*20] == s.leaf
             @test fit.error_precision[:, :, 20, c] == s.error_precision
         end
-        again = fixed_depth_mvbart(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
+        again = bart_multivariate(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
             nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9)
         @test again.leaf == fit.leaf
         p = predict(fit, X)

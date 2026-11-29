@@ -146,7 +146,7 @@ and Jensen 2014), as in bartMachine's `var_selection_by_permute`, on refits
 of the [`bart_mia`](@ref) model with `ntrees` trees.
 
 1. The observed proportion `p_j` of each model-matrix column is the
-   split-type inclusion proportion ([`inclusion_proportions`](@ref)) averaged
+   split-type inclusion proportion ([`variable_inclusion`](@ref variable_inclusion(::MIAFit))) averaged
    over `nreplicates` fits on the data.
 2. For each of `npermutations` permutations of `y`, a fit on the permuted
    response gives the null proportions `p*_{j,i}`.
@@ -207,7 +207,7 @@ function permutation_selection(X, y::AbstractVector; nreplicates = 10, npermutat
         ys[reps+i] = y[randperm(perm_rng, n)]
     end
     fit_seeds = UInt64[rand(_chain_rng(realized, 1 + i), UInt64) for i in 1:(reps+perms)]
-    props = _mia_refits(fit -> inclusion_proportions(fit).proportions, design, ys, fit_seeds,
+    props = _mia_refits(fit -> variable_inclusion(fit).pooled_proportion, design, ys, fit_seeds,
         keywords)
     p = length(design.names)
     observed = sum(props[1:reps]) ./ reps

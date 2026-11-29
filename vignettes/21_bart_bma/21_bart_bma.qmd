@@ -120,7 +120,7 @@ bartBMA's summaries: the weighted share of splits on each predictor, and the
 weighted probability that a predictor is used at all.
 
 ```{julia}
-vi = bma_variable_importance(bma)
-DataFrame(variable = vi.names, importance = round.(vi.importance; digits = 3),
+vi = variable_inclusion(bma)
+DataFrame(variable = vi.names, importance = round.(vi.pooled_proportion; digits = 3),
     inclusion = round.(vi.inclusion_probability; digits = 3))
 ```

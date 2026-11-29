@@ -60,5 +60,5 @@ bart_bma
 BMAFit
 predict(::BMAFit, ::Any)
 predictive_interval(::BMAFit, ::Any)
-bma_variable_importance
+variable_inclusion(::BMAFit)
 ```

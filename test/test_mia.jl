@@ -529,7 +529,7 @@ end
         @test_throws ArgumentError bart_mia(X, y; move_probabilities = (1.0, 0.0, 1.0))
         @test_throws ArgumentError bart_mia(X, fill(1.0, 8))
         @test_throws ArgumentError predict(fit, [1.0 2.0 3.0])
-        @test_throws ArgumentError inclusion_proportions(fit; type = :nodes)
+        @test_throws ArgumentError variable_inclusion(fit; unit = :nodes)
     end
 
     @testset "inclusion proportions and interaction counts" begin
@@ -560,11 +560,11 @@ end
             treesc .+= seen
             pairs .+= present
         end
-        props = inclusion_proportions(fit)
+        props = variable_inclusion(fit)
         @test vec(sum(props.counts; dims = (1, 2))) == splits
-        @test props.proportions ≈ splits ./ sum(splits)
-        @test props.proportions[3] == 0
-        tprops = inclusion_proportions(fit; type = :trees)
+        @test props.pooled_proportion ≈ splits ./ sum(splits)
+        @test props.pooled_proportion[3] == 0
+        tprops = variable_inclusion(fit; unit = :trees)
         @test vec(sum(tprops.counts; dims = (1, 2))) == treesc
         ic = interaction_counts(fit)
         @test ic.counts == pairs

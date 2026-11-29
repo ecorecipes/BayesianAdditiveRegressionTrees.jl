@@ -215,11 +215,11 @@ end
         @test_throws "max_depth must be at most 15" FixedDepthSampler(X, y; max_depth = 16)
         @test_throws ArgumentError FixedDepthSampler(X, y; max_depth = -1)
         @test_throws "device = :gpu is not supported" FixedDepthSampler(X, y; device = :gpu)
-        @test_throws "unsupported keyword swap_weight" fixed_depth_bart(X, y; swap_weight = 0.1)
-        @test_throws "chain is an option of FixedDepthSampler" fixed_depth_bart(X, y; chain = 2)
+        @test_throws "unsupported keyword swap_weight" bart_fixed_depth(X, y; swap_weight = 0.1)
+        @test_throws "chain is an option of FixedDepthSampler" bart_fixed_depth(X, y; chain = 2)
         @test_throws ArgumentError FixedDepthSampler(X, y; sample_sigma2 = 1)
         @test_throws ArgumentError FixedDepthSampler(X, y; refresh_every = 0)
-        fit = fixed_depth_bart(X, y; max_depth = 2, ntrees = 3, nburn = 2, nsave = 3,
+        fit = bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, nburn = 2, nsave = 3,
             seed = 1)
         @test_throws "device = :gpu is not supported" predict(fit, X; device = :gpu)
         @test_throws "Xnew must have the 1 columns of X" predict(fit, zeros(2, 2))
@@ -382,7 +382,7 @@ end
         probes = [0.25 0.5 0.5; 0.75 0.2 0.5; 0.4 0.9 0.1]
         keywords = (ntrees = 20, max_depth = 3, min_leaf_n = 3)
         nchains, nburn, nsave = 4, 500, 10_000
-        fd = fixed_depth_bart(X, y; nchains = nchains, nburn = nburn, nsave = nsave,
+        fd = bart_fixed_depth(X, y; nchains = nchains, nburn = nburn, nsave = nsave,
             seed = 101, keywords...)
         pointer = bart(X, y; nchains = nchains, nburn = nburn, nsave = nsave, seed = 202,
             constraint_policy = :globally_conditioned_prior, keywords...)
@@ -413,13 +413,13 @@ end
     @testset "fits, prediction and reproducibility" begin
         X = reshape(collect(0.0:0.025:1.975), 80, 1)
         y = ifelse.(vec(X) .< 1, -1.0, 1.0)
-        fit = fixed_depth_bart(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+        fit = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
             nchains = 3, seed = 8)
-        again = fixed_depth_bart(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+        again = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
             nchains = 3, seed = 8)
         @test fit.leaf == again.leaf && fit.cut == again.cut && fit.sigma == again.sigma
         # Chain c is the c-th stream of the seed, whatever the number of chains.
-        single = fixed_depth_bart(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+        single = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
             nchains = 1, seed = 8)
         @test single.leaf == fit.leaf[:, :, 1:15]
         draws = predict(fit, X; draws = true)

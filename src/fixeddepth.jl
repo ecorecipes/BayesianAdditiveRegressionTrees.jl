@@ -238,7 +238,7 @@ so its `maxdepth = 6` is `max_depth = 5` here.
   for [`BARTSampler`](@ref) and [`BARTData`](@ref); chain `c` of a seed uses
   the random stream of `(seed, c)`.
 
-Advance the chain with [`sample!`](@ref); [`fixed_depth_bart`](@ref) runs
+Advance the chain with [`sample!`](@ref); [`bart_fixed_depth`](@ref) runs
 chains and keeps draws.
 
 # Example
@@ -924,7 +924,7 @@ end
 """
     FixedDepthFit
 
-What [`fixed_depth_bart`](@ref) returns: the retained draws of the
+What [`bart_fixed_depth`](@ref) returns: the retained draws of the
 fixed-depth model ([`FixedDepthSampler`](@ref)).
 
 - `data`, `model`: the training [`BARTData`](@ref) and the
@@ -949,7 +949,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_bart(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10,
+julia> fit = bart_fixed_depth(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10,
            nburn = 20, nsave = 20, seed = 5)
 FixedDepthFit(20 draws x 1 chains, 10 trees of maximum depth 3, Float64)
 
@@ -980,7 +980,7 @@ function Base.show(io::IO, fit::FixedDepthFit{T}) where {T}
 end
 
 """
-    fixed_depth_bart(X, y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
+    bart_fixed_depth(X, y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
                      kwargs...) -> FixedDepthFit
 
 Fit the fixed-depth model of [`FixedDepthSampler`](@ref), whose keywords are
@@ -999,7 +999,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.025:1.975), 80, 1);
 
-julia> fit = fixed_depth_bart(X, ifelse.(vec(X) .< 1, -1.0, 1.0); max_depth = 2,
+julia> fit = bart_fixed_depth(X, ifelse.(vec(X) .< 1, -1.0, 1.0); max_depth = 2,
            ntrees = 20, nburn = 100, nsave = 100, nchains = 2, seed = 11);
 
 julia> f = predict(fit, [0.5; 1.5;;]);
@@ -1008,13 +1008,13 @@ julia> f[1] < -0.8 && f[2] > 0.8
 true
 ```
 """
-function fixed_depth_bart(X::AbstractMatrix, y::AbstractVector; nburn = 1000, nsave = 1000,
+function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, nsave = 1000,
     nthin = 1, nchains = 1, seed = nothing, rng = nothing, float_type = Float64,
     cutpoints = nothing, sigest = nothing, device = nothing, kwargs...)
     for key in keys(kwargs)
         key === :chain && throw(ArgumentError(
             "chain is an option of FixedDepthSampler and cannot be passed to " *
-            "fixed_depth_bart, got chain = $(repr(kwargs[key]))"))
+            "bart_fixed_depth, got chain = $(repr(kwargs[key]))"))
     end
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -1069,7 +1069,7 @@ const _FD_SAMPLER_KEYWORDS = (:max_depth, :ntrees, :k, :nu, :calibration_q, :alp
 function _fd_sampler_defaults(kwargs)
     for key in keys(kwargs)
         key in _FD_SAMPLER_KEYWORDS || throw(ArgumentError(
-            "unsupported keyword $key = $(repr(kwargs[key])) for fixed_depth_bart; supported: " *
+            "unsupported keyword $key = $(repr(kwargs[key])) for bart_fixed_depth; supported: " *
             "nburn, nsave, nthin, nchains, seed, rng, float_type, cutpoints, sigest, device, " *
             join(_FD_SAMPLER_KEYWORDS, ", ")))
     end
@@ -1113,7 +1113,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_bart(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10,
+julia> fit = bart_fixed_depth(X, sin.(3 .* vec(X)); max_depth = 3, ntrees = 10,
            nburn = 10, nsave = 10, seed = 3);
 
 julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
@@ -1160,7 +1160,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_bart(X, vec(X); max_depth = 2, ntrees = 5, nburn = 5, nsave = 5,
+julia> fit = bart_fixed_depth(X, vec(X); max_depth = 2, ntrees = 5, nburn = 5, nsave = 5,
            seed = 3);
 
 julia> length(fitted(fit))
@@ -1184,7 +1184,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
 
-julia> fit = fixed_depth_bart(X, vec(X); max_depth = 2, ntrees = 5, nburn = 5, nsave = 5,
+julia> fit = bart_fixed_depth(X, vec(X); max_depth = 2, ntrees = 5, nburn = 5, nsave = 5,
            nchains = 2, seed = 3);
 
 julia> size(sigma(fit))

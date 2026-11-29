@@ -27,9 +27,9 @@ julia> z = repeat([-1.0, 1.0], 20);
 
 julia> y = 1.0 .+ ifelse.(vec(X) .< 0.5, 2.0, -2.0) .* z;   # the slope on z changes sign
 
-julia> fit = basis_bart(X, y, hcat(ones(40), z); ntrees = 10, nsave = 300, nburn = 300,
+julia> fit = bart_basis(X, y, hcat(ones(40), z); ntrees = 10, nsave = 300, nburn = 300,
            seed = 1)
-BasisBARTFit(300 draws, 10 trees, 2 basis columns)
+BasisFit(300 draws, 10 trees, 2 basis columns)
 
 julia> beta = basis_coefficients(fit, [0.2; 0.8;;]);     # (2, 2, 300): coefficient, row, draw
 
@@ -39,10 +39,10 @@ julia> slope[1] > 1.5 && slope[2] < -1.5
 true
 ```
 
-[`basis_bart`](@ref) runs one chain and keeps its draws in a
-[`BasisBARTFit`](@ref); [`basis_coefficients`](@ref) gives the draws of
+[`bart_basis`](@ref) runs one chain and keeps its draws in a
+[`BasisFit`](@ref); [`basis_coefficients`](@ref) gives the draws of
 ``\beta(x)`` and `predict(fit, X, basis)` the posterior mean of the fitted
-mean. [`BasisBARTSampler`](@ref) is the chain itself, advanced by
+mean. [`BasisSampler`](@ref) is the chain itself, advanced by
 [`sample!`](@ref).
 
 The response is transformed as by [`bart`](@ref), to the interval
@@ -53,14 +53,14 @@ the package's leaf variance times the identity, which suits basis columns of
 order one; rescale the basis or pass `leaf_covariance` otherwise.
 
 ```@docs
-BasisBARTSampler
-basis_bart
-BasisBARTFit
+BasisSampler
+bart_basis
+BasisFit
 basis_coefficients
-fitted(::BasisBARTSampler)
-predict(::BasisBARTSampler, ::AbstractMatrix, ::Any)
-fitted(::BasisBARTFit)
-predict(::BasisBARTFit, ::AbstractMatrix, ::Any)
+fitted(::BasisSampler)
+predict(::BasisSampler, ::AbstractMatrix, ::Any)
+fitted(::BasisFit)
+predict(::BasisFit, ::AbstractMatrix, ::Any)
 ```
 
 ## What a sweep does

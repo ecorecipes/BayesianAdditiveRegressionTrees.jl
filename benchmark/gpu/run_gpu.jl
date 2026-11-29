@@ -105,7 +105,7 @@ for (i, n) in enumerate(plan["sizes"])
     if n == first(plan["sizes"])
         Xnew = rand(StableRNG(2026112969), 10_000, 10)
         for T in (Float32, Float64)
-            fit = fixed_depth_bart(X, y; nburn = 50, nsave = 100, float_type = T, keywords...)
+            fit = bart_fixed_depth(X, y; nburn = 50, nsave = 100, float_type = T, keywords...)
             for config in plan["configurations"]
                 id = config["id"]
                 float_of(id) === T || continue

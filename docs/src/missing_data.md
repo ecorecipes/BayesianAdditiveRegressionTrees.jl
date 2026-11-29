@@ -65,19 +65,19 @@ acceptance_rates(::MIAFit)
 ## Inclusion proportions and interactions
 
 ```jldoctest mia
-julia> props = inclusion_proportions(fit);
+julia> props = variable_inclusion(fit);
 
 julia> props.names
 2-element Vector{String}:
  "x1"
  "M_x1"
 
-julia> sum(props.proportions) ≈ 1
+julia> sum(props.pooled_proportion) ≈ 1
 true
 ```
 
 ```@docs
-inclusion_proportions
+variable_inclusion(::MIAFit)
 interaction_counts
 ```
 

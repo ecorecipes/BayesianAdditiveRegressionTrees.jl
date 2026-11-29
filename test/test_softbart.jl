@@ -257,7 +257,7 @@ const SBR = M9SoftReference
                 # The leaf and the stump both have substantial mass, so the
                 # birth-death balance is tested, not only the stump's interior.
                 @test 0.3 < exact.p_stump < 0.7
-                fit = soft_bart(X, y; common..., kw..., seed = 13)
+                fit = bart_soft(X, y; common..., kw..., seed = 13)
                 @test maximum(fit.nleaves) <= 2
                 stump = permutedims(Float64.(fit.nleaves .== 2))
                 est, se = batch_mean(stump)
@@ -286,7 +286,7 @@ const SBR = M9SoftReference
                                      log(S._normal_cdf(-(a + m))) for yi in y) for m in grid]
         w = exp.(lp .- maximum(lp))
         exact = sum(w .* S._normal_cdf.(a .+ grid)) / sum(w)
-        fit = soft_bart(X, y; outcome = :probit, ntrees = 1, alpha = 1e-12, sparse = false,
+        fit = bart_soft(X, y; outcome = ProbitOutcome(), ntrees = 1, alpha = 1e-12, sparse = false,
             update_sigma_mu = false, sigma_mu = smu, nchains = 4, nburn = 200, nsave = 10_000,
             seed = 14)
         @test fit.probit_offset ≈ a
@@ -301,12 +301,12 @@ const SBR = M9SoftReference
         rng = StableRNG(15)
         X = rand(rng, 60, 3)
         y = sin.(3 .* X[:, 1]) .+ 0.1 .* randn(rng, 60)
-        fit = soft_bart(X, y; nburn = 20, nsave = 10, nchains = 2, seed = 16)
-        again = soft_bart(X, y; nburn = 20, nsave = 10, nchains = 2, seed = 16)
+        fit = bart_soft(X, y; nburn = 20, nsave = 10, nchains = 2, seed = 16)
+        again = bart_soft(X, y; nburn = 20, nsave = 10, nchains = 2, seed = 16)
         @test again.sigma == fit.sigma && again.bandwidths == fit.bandwidths
         @test predict(again, X) == predict(fit, X)
         # A chain depends on (seed, chain) only, not on threads or chain count.
-        single = soft_bart(X, y; nburn = 20, nsave = 10, nchains = 1, seed = 16)
+        single = bart_soft(X, y; nburn = 20, nsave = 10, nchains = 1, seed = 16)
         @test single.sigma[:, 1] == fit.sigma[:, 1]
         @test size(predict(fit, X; draws = true)) == (10, 2, 60)
         @test length(fitted(fit)) == 60
@@ -314,9 +314,9 @@ const SBR = M9SoftReference
         @test all(isapprox.(sum(fit.split_proportions; dims = 3), 1; atol = 1e-12))
         @test length(posterior_inclusion_probabilities(fit)) == 3
         @test fit.seed == 16
-        @test sprint(show, fit) == "SoftBARTFit(gaussian, 10 draws x 2 chains, 20 soft trees)"
+        @test sprint(show, fit) == "SoftFit(gaussian, 10 draws x 2 chains, 20 soft trees)"
         # Groups: one Dirichlet component per group.
-        g = soft_bart(X, y; groups = [1, 1, 2], nburn = 4, nsave = 2, seed = 1)
+        g = bart_soft(X, y; groups = [1, 1, 2], nburn = 4, nsave = 2, seed = 1)
         @test size(g.split_proportions, 3) == 2
         @test length(posterior_inclusion_probabilities(g)) == 2
         # Predictor maps fitted on the training rows.
@@ -327,18 +327,22 @@ const SBR = M9SoftReference
         @test BART._soft_apply.(Ref(m2), [5.0, 7.0, 9.0]) == [0.0, 1.0, 2.0]
         @test BART._soft_apply(BART._soft_column_map([4.0, 4.0], :ecdf), 4.0) == 4.0
         # Refusals.
-        @test_throws ArgumentError soft_bart(X, y; outcome = :logit)
-        @test_throws ArgumentError soft_bart(X, y; predictors = :ranks)
-        @test_throws ArgumentError soft_bart(X, y; alpha = 1.0)
-        @test_throws ArgumentError soft_bart(X, [y; 1.0])
-        @test_throws ArgumentError soft_bart(X, fill(2.0, 60))
-        @test_throws ArgumentError soft_bart(X, ones(Int, 60); outcome = :probit)
-        @test_throws ArgumentError soft_bart(X, Int.(y .> 0.5); outcome = :probit,
+        @test_throws ArgumentError bart_soft(X, y; outcome = LogitOutcome())
+        @test_throws TypeError bart_soft(X, y; outcome = :probit)
+        fixed = bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(; offset = 0.25),
+            ntrees = 2, nburn = 2, nsave = 2, seed = 1)
+        @test fixed.probit_offset == 0.25
+        @test_throws ArgumentError bart_soft(X, y; predictors = :ranks)
+        @test_throws ArgumentError bart_soft(X, y; alpha = 1.0)
+        @test_throws ArgumentError bart_soft(X, [y; 1.0])
+        @test_throws ArgumentError bart_soft(X, fill(2.0, 60))
+        @test_throws ArgumentError bart_soft(X, ones(Int, 60); outcome = ProbitOutcome())
+        @test_throws ArgumentError bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(),
             sigma_hat = 1.0)
-        @test_throws ArgumentError soft_bart(X, Int.(y .> 0.5); outcome = :probit,
+        @test_throws ArgumentError bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(),
             update_sigma = true)
-        @test_throws ArgumentError soft_bart(X, y; seed = 1, rng = Xoshiro(1))
-        @test_throws ArgumentError soft_bart([X[:, 1:2] fill(NaN, 60)], y)
+        @test_throws ArgumentError bart_soft(X, y; seed = 1, rng = Xoshiro(1))
+        @test_throws ArgumentError bart_soft([X[:, 1:2] fill(NaN, 60)], y)
         @test_throws ArgumentError predict(fit, X[:, 1:2])
     end
 
@@ -346,7 +350,7 @@ const SBR = M9SoftReference
         rng = StableRNG(17)
         X = rand(rng, 200, 8)
         y = 2 .* sin.(pi .* X[:, 1]) .+ 2 .* X[:, 2] .+ 0.3 .* randn(rng, 200)
-        fit = soft_bart(X, y; nburn = 300, nsave = 200, seed = 18)
+        fit = bart_soft(X, y; nburn = 300, nsave = 200, seed = 18)
         pip = posterior_inclusion_probabilities(fit)
         @test pip[1] > 0.9 && pip[2] > 0.9
         @test maximum(pip[3:end]) < 0.5

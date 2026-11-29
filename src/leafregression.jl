@@ -28,7 +28,7 @@
 using LinearAlgebra: cholesky, Symmetric, logdet, I, ldiv!
 
 """
-    BasisBARTSampler(X, y, basis; kwargs...)
+    BasisSampler(X, y, basis; kwargs...)
 
 One chain of BART with leaf regression on a basis: each leaf of each tree
 holds a vector of `d = size(basis, 2)` coefficients, and the forest predicts
@@ -65,8 +65,8 @@ is `scale` times the transformed one.
 - `cutpoints = nothing`: passed to [`BARTData`](@ref).
 
 Advance the chain with [`sample!`](@ref); [`fitted`](@ref
-fitted(::BasisBARTSampler)) and `predict(sampler, X, basis)` give the
-current fit in original units. [`basis_bart`](@ref) runs a chain and keeps
+fitted(::BasisSampler)) and `predict(sampler, X, basis)` give the
+current fit in original units. [`bart_basis`](@ref) runs a chain and keeps
 draws.
 
 # Example
@@ -78,8 +78,8 @@ julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0) ./ 10;
 
 julia> y = ifelse.(vec(X) .< 0.5, 1.0, -1.0) .* w;
 
-julia> sampler = BasisBARTSampler(X, y, w; ntrees = 5, seed = 1)
-BasisBARTSampler(20 observations, 1 predictors, 1 basis columns, 5 trees, 0 sweeps)
+julia> sampler = BasisSampler(X, y, w; ntrees = 5, seed = 1)
+BasisSampler(20 observations, 1 predictors, 1 basis columns, 5 trees, 0 sweeps)
 
 julia> sample!(sampler, 20);
 
@@ -87,7 +87,7 @@ julia> sampler.nsweeps, length(fitted(sampler))
 (20, 20)
 ```
 """
-mutable struct BasisBARTSampler{B<:Unsigned,R<:AbstractRNG}
+mutable struct BasisSampler{B<:Unsigned,R<:AbstractRNG}
     const data::BARTData{Float64,B}
     const basis::Matrix{Float64}
     const model::GaussianModelConfig
@@ -126,7 +126,7 @@ function _basis_matrix(basis, n::Int)
     return W
 end
 
-function BasisBARTSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
+function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
     max_depth = nothing, leaf_covariance = nothing, sigest = nothing, sample_sigma2 = true,
     initial_sigma2 = nothing, grow_weight = 0.5, prune_weight = 0.5, seed = nothing,
@@ -165,14 +165,14 @@ function BasisBARTSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 
     zero_residual = zeros(n)
     foreach(t -> refresh_leaf_stats!(t, zero_residual), trees)
     coefficients = [zeros(d, length(t.tree.value)) for t in trees]
-    return BasisBARTSampler(data, W, model, prior, proposal, covariance, inv(factor),
+    return BasisSampler(data, W, model, prior, proposal, covariance, inv(factor),
         logdet(factor), sigest_value, sample_sigma2, trees, coefficients, copy(data.y),
         zero_residual, ProposalWorkspace(data), stream, realized_seed, Float64(sigma2), 0)
 end
 
-function Base.show(io::IO, s::BasisBARTSampler)
+function Base.show(io::IO, s::BasisSampler)
     n, p = size(s.data.bins)
-    print(io, "BasisBARTSampler(", n, " observations, ", p, " predictors, ", size(s.basis, 2),
+    print(io, "BasisSampler(", n, " observations, ", p, " predictors, ", size(s.basis, 2),
         " basis columns, ", length(s.trees), " trees, ", s.nsweeps, " sweeps)")
     return nothing
 end
@@ -197,7 +197,7 @@ end
 
 # The leaf terms of the integrated log likelihood (file header), and the
 # Cholesky factor of the posterior precision with b / v.
-function _basis_leaf_terms(s::BasisBARTSampler, rows)
+function _basis_leaf_terms(s::BasisSampler, rows)
     G, b = _basis_stats(s.basis, s.residual, rows)
     v = s.sigma2
     P = s.leaf_precision .+ G ./ v
@@ -207,9 +207,9 @@ function _basis_leaf_terms(s::BasisBARTSampler, rows)
     return (-0.5 * (s.logdet_covariance + logdet(factor)) + 0.5 * sum(abs2, z), factor, bv)
 end
 
-_basis_log_marginal(s::BasisBARTSampler, rows) = first(_basis_leaf_terms(s, rows))
+_basis_log_marginal(s::BasisSampler, rows) = first(_basis_leaf_terms(s, rows))
 
-function _basis_ensure!(s::BasisBARTSampler, t::Int)
+function _basis_ensure!(s::BasisSampler, t::Int)
     capacity = length(s.trees[t].tree.value)
     current = s.coefficients[t]
     if size(current, 2) < capacity
@@ -221,7 +221,7 @@ function _basis_ensure!(s::BasisBARTSampler, t::Int)
 end
 
 # Add (sign = +1) or subtract (sign = -1) tree t's fit to the residual.
-function _basis_apply_fit!(s::BasisBARTSampler, t::Int, sign::Float64)
+function _basis_apply_fit!(s::BasisSampler, t::Int, sign::Float64)
     state = s.trees[t]
     beta = s.coefficients[t]
     W = s.basis
@@ -238,7 +238,7 @@ function _basis_apply_fit!(s::BasisBARTSampler, t::Int, sign::Float64)
 end
 
 # One grow/prune step of tree t against the current partial residual.
-function _basis_structure_step!(s::BasisBARTSampler, t::Int)
+function _basis_structure_step!(s::BasisSampler, t::Int)
     state = s.trees[t]
     ws = s.workspace
     trace = propose!(s.rng, state, ws, s.data, s.prior, s.proposal, s.zero_residual, 1.0, 1.0)
@@ -265,7 +265,7 @@ function _basis_structure_step!(s::BasisBARTSampler, t::Int)
 end
 
 # Draw the coefficients of every leaf of tree t from their conditional.
-function _basis_draw_leaves!(s::BasisBARTSampler, t::Int)
+function _basis_draw_leaves!(s::BasisSampler, t::Int)
     beta = _basis_ensure!(s, t)
     state = s.trees[t]
     d = size(s.basis, 2)
@@ -284,7 +284,7 @@ function _basis_draw_leaves!(s::BasisBARTSampler, t::Int)
     return nothing
 end
 
-function _basis_sweep!(s::BasisBARTSampler)
+function _basis_sweep!(s::BasisSampler)
     for t in eachindex(s.trees)
         _basis_apply_fit!(s, t, 1.0)
         _basis_structure_step!(s, t)
@@ -300,9 +300,9 @@ function _basis_sweep!(s::BasisBARTSampler)
 end
 
 """
-    sample!(sampler::BasisBARTSampler, nsweeps) -> sampler
+    sample!(sampler::BasisSampler, nsweeps) -> sampler
 
-Advance a [`BasisBARTSampler`](@ref) by `nsweeps` sweeps. A sweep updates
+Advance a [`BasisSampler`](@ref) by `nsweeps` sweeps. A sweep updates
 every tree in turn: its fit is added back to the residual, its structure is
 updated by one grow or prune Metropolis-Hastings step with the coefficients
 integrated out, the coefficients of each leaf are drawn from their normal
@@ -316,13 +316,13 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.1:1.9), 20, 1); W = hcat(ones(20), vec(X));
 
-julia> sampler = BasisBARTSampler(X, 1 .+ 2 .* vec(X), W; ntrees = 3, seed = 2);
+julia> sampler = BasisSampler(X, 1 .+ 2 .* vec(X), W; ntrees = 3, seed = 2);
 
 julia> sample!(sampler, 5).nsweeps
 5
 ```
 """
-function sample!(s::BasisBARTSampler, nsweeps)
+function sample!(s::BasisSampler, nsweeps)
     count = _check_integer("nsweeps", nsweeps; min = 0)
     for _ in 1:count
         _basis_sweep!(s)
@@ -344,7 +344,7 @@ function _basis_forest_fit(trees, coefficients, bins::AbstractMatrix, W::Matrix{
 end
 
 """
-    fitted(sampler::BasisBARTSampler)
+    fitted(sampler::BasisSampler)
 
 The current fit of the forest at the training rows, in original units:
 `offset + scale * basis[i, :]' * beta(X[i, :])`.
@@ -356,19 +356,19 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.1:1.9), 20, 1);
 
-julia> sampler = BasisBARTSampler(X, 2 .* vec(X), ones(20); ntrees = 2, seed = 3);
+julia> sampler = BasisSampler(X, 2 .* vec(X), ones(20); ntrees = 2, seed = 3);
 
 julia> fitted(sampler) ≈ fill(sampler.data.transform.offset, 20)   # every leaf is zero
 true
 ```
 """
-function fitted(s::BasisBARTSampler)
+function fitted(s::BasisSampler)
     f = _basis_forest_fit((t.tree for t in s.trees), s.coefficients, s.data.bins, s.basis)
     return [mean_to_original(s.data.transform, x) for x in f]
 end
 
 """
-    predict(sampler::BasisBARTSampler, X, basis)
+    predict(sampler::BasisSampler, X, basis)
 
 The current fit of the forest at new rows `X` with basis rows `basis`, in
 original units.
@@ -380,13 +380,13 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.1:1.9), 20, 1);
 
-julia> sampler = BasisBARTSampler(X, 2 .* vec(X), ones(20); ntrees = 2, seed = 3);
+julia> sampler = BasisSampler(X, 2 .* vec(X), ones(20); ntrees = 2, seed = 3);
 
 julia> sample!(sampler, 3); length(predict(sampler, [0.5; 1.5;;], [1.0, 1.0]))
 2
 ```
 """
-function predict(s::BasisBARTSampler, X::AbstractMatrix, basis)
+function predict(s::BasisSampler, X::AbstractMatrix, basis)
     bins = bin_predictors(s.data, X)
     W = _basis_matrix(basis, size(bins, 1))
     size(W, 2) == size(s.basis, 2) || throw(ArgumentError(
@@ -398,10 +398,10 @@ end
 # ─── Retained draws ──────────────────────────────────────────────────────
 
 """
-    BasisBARTFit
+    BasisFit
 
-What [`basis_bart`](@ref) returns: the retained draws of one chain of
-[`BasisBARTSampler`](@ref).
+What [`bart_basis`](@ref) returns: the retained draws of one chain of
+[`BasisSampler`](@ref).
 
 - `data`: the training [`BARTData`](@ref) (grid and response transform).
 - `trees`, `coefficients`: per draw, the tree structures and the matrices of
@@ -413,7 +413,7 @@ What [`basis_bart`](@ref) returns: the retained draws of one chain of
 - `seed`, `nsave`, `nburn`, `nthin`.
 
 Use `predict(fit, X, basis)`, [`basis_coefficients`](@ref),
-[`fitted`](@ref fitted(::BasisBARTFit)) and [`sigma`](@ref).
+[`fitted`](@ref fitted(::BasisFit)) and [`sigma`](@ref).
 
 # Example
 
@@ -422,13 +422,13 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0);
 
-julia> fit = basis_bart(X, 3 .* w, w; ntrees = 4, nsave = 10, nburn = 10, seed = 9);
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 10, nburn = 10, seed = 9);
 
 julia> fit.nsave, length(fit.trees[1]), size(fit.basis)
 (10, 4, (20, 1))
 ```
 """
-struct BasisBARTFit
+struct BasisFit
     data::BARTData{Float64}
     trees::Vector{Vector{Tree{Float64}}}
     coefficients::Vector{Vector{Matrix{Float64}}}
@@ -441,16 +441,16 @@ struct BasisBARTFit
     nthin::Int
 end
 
-function Base.show(io::IO, fit::BasisBARTFit)
-    print(io, "BasisBARTFit(", fit.nsave, " draws, ", length(first(fit.trees)), " trees, ",
+function Base.show(io::IO, fit::BasisFit)
+    print(io, "BasisFit(", fit.nsave, " draws, ", length(first(fit.trees)), " trees, ",
         size(fit.basis, 2), " basis columns)")
     return nothing
 end
 
 """
-    basis_bart(X, y, basis; nsave = 1000, nburn = 1000, nthin = 1, kwargs...) -> BasisBARTFit
+    bart_basis(X, y, basis; nsave = 1000, nburn = 1000, nthin = 1, kwargs...) -> BasisFit
 
-Fit BART with leaf regression on `basis` ([`BasisBARTSampler`](@ref), whose
+Fit BART with leaf regression on `basis` ([`BasisSampler`](@ref), whose
 keywords are accepted): one chain, `nburn` sweeps discarded, then `nsave`
 draws kept, one every `nthin` sweeps, as in [`bart`](@ref). Without `seed`
 or `rng` the run is unseeded and the seed it drew is recorded in the fit.
@@ -464,8 +464,8 @@ julia> X = reshape(collect(0.0:0.025:0.975), 40, 1); w = repeat([-1.0, 1.0], 20)
 
 julia> y = ifelse.(vec(X) .< 0.5, 2.0, -2.0) .* w;     # the slope on w changes sign at 0.5
 
-julia> fit = basis_bart(X, y, w; ntrees = 10, nsave = 200, nburn = 200, seed = 4)
-BasisBARTFit(200 draws, 10 trees, 1 basis columns)
+julia> fit = bart_basis(X, y, w; ntrees = 10, nsave = 200, nburn = 200, seed = 4)
+BasisFit(200 draws, 10 trees, 1 basis columns)
 
 julia> slope = dropdims(sum(basis_coefficients(fit, [0.2; 0.8;;]); dims = 3); dims = 3) ./ 200;
 
@@ -473,12 +473,12 @@ julia> slope[1, 1] > 1.5 && slope[1, 2] < -1.5
 true
 ```
 """
-function basis_bart(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
+function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     nburn = 1000, nthin = 1, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
-    s = BasisBARTSampler(X, y, basis; kwargs...)
+    s = BasisSampler(X, y, basis; kwargs...)
     sample!(s, warmup)
     scale = Float64(s.data.transform.scale)
     trees = Vector{Vector{Tree{Float64}}}(undef, draws)
@@ -490,12 +490,12 @@ function basis_bart(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
         coefficients[k] = [copy(beta) for beta in s.coefficients]
         sigmas[k] = sqrt(s.sigma2) * scale
     end
-    return BasisBARTFit(s.data, trees, coefficients, sigmas, s.leaf_covariance .* scale^2,
+    return BasisFit(s.data, trees, coefficients, sigmas, s.leaf_covariance .* scale^2,
         copy(s.basis), s.seed, draws, warmup, step)
 end
 
 """
-    basis_coefficients(fit::BasisBARTFit, X) -> Array{Float64,3}
+    basis_coefficients(fit::BasisFit, X) -> Array{Float64,3}
 
 The draws of the coefficient function `beta(x) = sum_t beta_t(x)` at the rows
 of `X`, in original units (response units per unit of the basis), as an
@@ -509,16 +509,16 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0);
 
-julia> fit = basis_bart(X, 3 .* w, w; ntrees = 4, nsave = 5, nburn = 5, seed = 5);
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 5, nburn = 5, seed = 5);
 
 julia> size(basis_coefficients(fit, X))
 (1, 20, 5)
 ```
 """
-basis_coefficients(fit::BasisBARTFit, X::AbstractMatrix) =
+basis_coefficients(fit::BasisFit, X::AbstractMatrix) =
     _basis_coefficient_draws(fit, bin_predictors(fit.data, X))
 
-function _basis_coefficient_draws(fit::BasisBARTFit, bins::AbstractMatrix)
+function _basis_coefficient_draws(fit::BasisFit, bins::AbstractMatrix)
     n = size(bins, 1)
     d = size(fit.basis, 2)
     scale = Float64(fit.data.transform.scale)
@@ -533,7 +533,7 @@ function _basis_coefficient_draws(fit::BasisBARTFit, bins::AbstractMatrix)
 end
 
 """
-    predict(fit::BasisBARTFit, X, basis)
+    predict(fit::BasisFit, X, basis)
 
 The posterior mean of the fitted mean at the rows of `X` with basis rows
 `basis`, in original units: the average over the draws of
@@ -546,16 +546,16 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0);
 
-julia> fit = basis_bart(X, 3 .* w, w; ntrees = 4, nsave = 50, nburn = 50, seed = 6);
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 50, nburn = 50, seed = 6);
 
 julia> length(predict(fit, X, w))
 20
 ```
 """
-predict(fit::BasisBARTFit, X::AbstractMatrix, basis) =
+predict(fit::BasisFit, X::AbstractMatrix, basis) =
     _basis_posterior_mean(fit, bin_predictors(fit.data, X), basis)
 
-function _basis_posterior_mean(fit::BasisBARTFit, bins::AbstractMatrix, basis)
+function _basis_posterior_mean(fit::BasisFit, bins::AbstractMatrix, basis)
     beta = _basis_coefficient_draws(fit, bins)
     W = _basis_matrix(basis, size(beta, 2))
     size(W, 2) == size(fit.basis, 2) || throw(ArgumentError(
@@ -572,7 +572,7 @@ function _basis_posterior_mean(fit::BasisBARTFit, bins::AbstractMatrix, basis)
 end
 
 """
-    fitted(fit::BasisBARTFit)
+    fitted(fit::BasisFit)
 
 The posterior mean of the fitted mean at the training rows and the training
 basis, in original units: `predict(fit, X, basis)` with the data the fit was
@@ -585,16 +585,16 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0);
 
-julia> fit = basis_bart(X, 3 .* w, w; ntrees = 4, nsave = 20, nburn = 20, seed = 7);
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 20, nburn = 20, seed = 7);
 
 julia> length(fitted(fit))
 20
 ```
 """
-fitted(fit::BasisBARTFit) = _basis_posterior_mean(fit, fit.data.bins, fit.basis)
+fitted(fit::BasisFit) = _basis_posterior_mean(fit, fit.data.bins, fit.basis)
 
 """
-    sigma(fit::BasisBARTFit)
+    sigma(fit::BasisFit)
 
 The draws of the noise standard deviation, in original units.
 
@@ -605,10 +605,10 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0);
 
-julia> fit = basis_bart(X, 3 .* w, w; ntrees = 4, nsave = 10, nburn = 10, seed = 8);
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 10, nburn = 10, seed = 8);
 
 julia> length(sigma(fit)), all(>(0), sigma(fit))
 (10, true)
 ```
 """
-sigma(fit::BasisBARTFit) = copy(fit.sigma)
+sigma(fit::BasisFit) = copy(fit.sigma)

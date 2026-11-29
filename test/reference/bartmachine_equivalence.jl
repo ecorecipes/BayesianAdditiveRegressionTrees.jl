@@ -189,7 +189,7 @@ function julia_series(fit, probes)
         push!(out, "f(probe:$q)" => permutedims(draws[:, :, q]))
     end
     push!(out, "sigma2" => permutedims(sigma(fit) .^ 2))
-    counts = inclusion_proportions(fit).counts
+    counts = variable_inclusion(fit).counts
     for (j, name) in enumerate(fit.names)
         push!(out, "variable_count[$name]" => permutedims(Float64.(counts[:, :, j])))
     end

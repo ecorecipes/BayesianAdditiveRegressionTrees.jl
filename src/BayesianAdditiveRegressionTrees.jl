@@ -66,8 +66,8 @@ Exports:
   the MLJ model [`BARTRegressor`](@ref) (with MLJModelInterface loaded).
 - Grow-from-root warm start (M7): [`grow_from_root!`](@ref), an approximate
   sampler to start the exact chain of a [`BARTSampler`](@ref) from.
-- Leaf regression on a basis (M7): [`BasisBARTSampler`](@ref),
-  [`basis_bart`](@ref), [`BasisBARTFit`](@ref), [`basis_coefficients`](@ref).
+- Leaf regression on a basis (M7): [`BasisSampler`](@ref),
+  [`bart_basis`](@ref), [`BasisFit`](@ref), [`basis_coefficients`](@ref).
 """
 module BayesianAdditiveRegressionTrees
 
@@ -126,7 +126,7 @@ export predict_latent, class_probabilities, split_probabilities, posterior_inclu
 # M7: grow-from-root sweeps (src/gfr.jl).
 export grow_from_root!
 # M7: leaf regression on a basis (src/leafregression.jl).
-export BasisBARTSampler, BasisBARTFit, basis_bart, basis_coefficients
+export BasisSampler, BasisFit, bart_basis, basis_coefficients
 # M7 part 3: additive random effects.
 export RandomEffectsFit, bart_random_effects, random_effects
 export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
@@ -146,22 +146,25 @@ export BARTClassifier
 export bart_flex, FlexFit, varying_coefficients
 # M9: particle Gibbs with a likelihood supplied by the caller, and the
 # AbstractMCMC/Distributions entry points for Turing (src/pgbart.jl).
-export ParticleGibbsSampler, set_loglikelihood!, pg_bart, PGBARTFit, bart_prior, PGBART
+export ParticleGibbsSampler, set_loglikelihood!, bart_particle_gibbs, ParticleGibbsFit, bart_prior, PGBART
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
-export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
+export FixedDepthSampler, FixedDepthFit, bart_fixed_depth
 # M9: multivariate and mixed outcomes on the fixed-depth model (bartz port).
-export MultivariateFixedDepthSampler, MultivariateFixedDepthFit, fixed_depth_mvbart
+export MultivariateSampler, MultivariateFit, bart_multivariate
 export error_covariance, leaf_covariance
 # M9: soft trees with learned bandwidths (src/softbart.jl).
-export SoftBARTFit, soft_bart
+export SoftFit, bart_soft
 # M9: bartMachine features - missingness incorporated in attributes,
 # permutation variable selection, interaction detection (src/mia.jl,
 # src/mia_selection.jl).
-export MIAFit, bart_mia, inclusion_proportions, interaction_counts
+export MIAFit, bart_mia, interaction_counts
 export PermutationSelection, permutation_selection, interaction_detection
 # M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
 # (src/bartbma.jl).
-export BMAFit, bart_bma, bma_variable_importance
+export BMAFit, bart_bma
+# Public but not exported (decision 0016): the exception types callers may
+# catch. The experimental `Compat` submodule is neither.
+public NotImplementedError, NumericalStateError
 
 include("validation.jl")
 include("splitpriors.jl")

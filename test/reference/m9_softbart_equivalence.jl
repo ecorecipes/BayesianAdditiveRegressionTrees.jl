@@ -112,14 +112,14 @@ function run_package(data, plan, seed_label)
     T = Int(model["ntrees"])
     series = Dict{String,Matrix{Float64}}()
     if data.kind == "probit"
-        fit = soft_bart(data.X, data.y; outcome = :probit, ntrees = T, k = Float64(model["k"]),
+        fit = bart_soft(data.X, data.y; outcome = ProbitOutcome(), ntrees = T, k = Float64(model["k"]),
             predictors = :ecdf, run...)
         p = predict(fit, data.probes; draws = true)
         for q in axes(data.probes, 1)
             series["f(P(y=1), probe $q)"] = chains_by_draws(p[:, :, q])
         end
     else
-        fit = soft_bart(data.X, data.y; ntrees = T, alpha = Float64(model["alpha"]),
+        fit = bart_soft(data.X, data.y; ntrees = T, alpha = Float64(model["alpha"]),
             beta = Float64(model["beta"]), width = Float64(model["width"]),
             bandwidth_rate = Float64(model["tau_rate"]),
             update_bandwidth = model["update_tau"], sparse = model["update_s"],

@@ -1,4 +1,4 @@
-# Reference suite for M9 (soft trees): the package's soft_bart against
+# Reference suite for M9 (soft trees): the package's bart_soft against
 # SoftBart 1.0.3 on the workloads of test/reference/m9-softbart-manifest.json,
 # short plan, and, for the one-tree workloads, both against the exact
 # posterior. The test checks that the engine reports the settings requested

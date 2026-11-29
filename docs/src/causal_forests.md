@@ -72,7 +72,7 @@ A sweep has two blocks, each an exact conditional update:
    [`BARTSampler`](@ref) on ``[X\ \hat\pi]`` whose offset is ``\tau(x_i) z_i``
    ([`set_offset!`](@ref));
 2. the treatment trees given ``\mu`` and ``\sigma^2``: one sweep of a
-   [`BasisBARTSampler`](@ref) on ``X`` with basis ``z`` and the partial
+   [`BasisSampler`](@ref) on ``X`` with basis ``z`` and the partial
    residual ``y^* - \mu(x)``.
 
 These are checked without the package's code: the long-run frequencies of

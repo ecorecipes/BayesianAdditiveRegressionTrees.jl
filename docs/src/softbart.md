@@ -17,7 +17,7 @@ tree is learned: a small ``\tau`` recovers the hard split, a large one a
 gentle ramp. The fitted function is smooth, and a sum of a few soft trees can
 represent a smooth trend that a hard ensemble approximates with many steps.
 
-[`soft_bart`](@ref) fits the model:
+[`bart_soft`](@ref) fits the model:
 
 ```jldoctest soft
 julia> using BayesianAdditiveRegressionTrees
@@ -26,26 +26,26 @@ julia> X = reshape(collect(0.005:0.01:0.995), 100, 1);
 
 julia> y = sin.(2pi .* vec(X)) .+ 0.1 .* cos.(37 .* (1:100));
 
-julia> fit = soft_bart(X, y; nburn = 200, nsave = 200, seed = 3)
-SoftBARTFit(gaussian, 200 draws x 1 chain, 20 soft trees)
+julia> fit = bart_soft(X, y; nburn = 200, nsave = 200, seed = 3)
+SoftFit(gaussian, 200 draws x 1 chain, 20 soft trees)
 
 julia> size(predict(fit, X; draws = true))
 (200, 1, 100)
 ```
 
 `predict(fit, X)` is the posterior mean of the regression function in the
-original units (of ``P(y = 1)`` for `outcome = :probit`), `fitted(fit)` the
+original units (of ``P(y = 1)`` for `outcome = ProbitOutcome()`), `fitted(fit)` the
 same at the training rows, and [`posterior_inclusion_probabilities`](@ref)
 the fraction of draws in which a group of columns is used. The fit also
 holds the draws of ``\sigma``, of the leaf scale, of every tree's bandwidth
 (`fit.bandwidths`), of the split proportions and of their concentration.
 
 ```@docs
-soft_bart
-SoftBARTFit
-predict(::SoftBARTFit, ::Any)
-fitted(::SoftBARTFit)
-posterior_inclusion_probabilities(::SoftBARTFit)
+bart_soft
+SoftFit
+predict(::SoftFit, ::Any)
+fitted(::SoftFit)
+posterior_inclusion_probabilities(::SoftFit)
 ```
 
 ## The prior

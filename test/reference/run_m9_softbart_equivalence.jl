@@ -1,5 +1,5 @@
 # The plans of test/reference/m9-softbart-manifest.json: the package's
-# soft_bart against SoftBart 1.0.3 and, on the one-tree workloads, both
+# bart_soft against SoftBart 1.0.3 and, on the one-tree workloads, both
 # against the exact posterior. Long chains; run outside `Pkg.test()`.
 #
 #     julia +1.13 --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'

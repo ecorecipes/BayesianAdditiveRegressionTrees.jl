@@ -51,13 +51,13 @@ const FDK_KA = KernelAbstractions
     @testset "prediction on the CPU backend equals the host's" begin
         Xnew = rand(StableRNG(3), 150, 5)
         for T in (Float32, Float64)
-            fit = fixed_depth_bart(X, y; max_depth = 4, ntrees = 10, nburn = 5, nsave = 7,
+            fit = bart_fixed_depth(X, y; max_depth = 4, ntrees = 10, nburn = 5, nsave = 7,
                 nchains = 2, float_type = T, seed = 2)
             @test predict(fit, Xnew; draws = true, device = cpu) ==
                   predict(fit, Xnew; draws = true)
             @test fitted(fit; device = cpu) == fitted(fit)
         end
-        fit = fixed_depth_bart(X, y; max_depth = 3, ntrees = 5, nburn = 5, nsave = 5,
+        fit = bart_fixed_depth(X, y; max_depth = 3, ntrees = 5, nburn = 5, nsave = 5,
             float_type = Float32, device = cpu, seed = 6)
         @test fit.device == "KernelAbstractions POCLBackend" ||
               startswith(fit.device, "KernelAbstractions")

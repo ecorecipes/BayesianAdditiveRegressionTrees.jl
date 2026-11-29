@@ -654,11 +654,13 @@ function predictive_interval(fit::BMAFit, Xnew; level = 0.95, precision = 1e-5)
 end
 
 """
-    bma_variable_importance(fit::BMAFit) -> (; names, importance, inclusion_probability)
+    variable_inclusion(fit::BMAFit) -> (; names, pooled_proportion, inclusion_probability)
 
-bartBMA's variable summaries: `importance[v]` is `Σ_S w_S c_v(S)` divided by
-its sum over predictors, `c_v(S)` the number of splits on `v` in model `S`;
-`inclusion_probability[v]` is `Σ_S w_S 1{c_v(S) > 0}`.
+bartBMA's variable summaries, averaged over the retained sums of trees `S`
+with their weights `w_S`: `pooled_proportion[v]` is `Σ_S w_S c_v(S)` divided
+by its sum over predictors, `c_v(S)` the number of splits on `v` in model
+`S` (bartBMA's variable importance); `inclusion_probability[v]` is
+`Σ_S w_S 1{c_v(S) > 0}`.
 
 # Example
 
@@ -669,13 +671,13 @@ julia> x = collect(range(0, 1; length = 40)); X = [x reverse(x) .^ 0];
 
 julia> fit = bart_bma(X, ifelse.(x .< 0.5, 0.0, 1.0); ntrees = 1);
 
-julia> bma_variable_importance(fit).importance
+julia> variable_inclusion(fit).pooled_proportion
 2-element Vector{Float64}:
  1.0
  0.0
 ```
 """
-function bma_variable_importance(fit::BMAFit)
+function variable_inclusion(fit::BMAFit)
     p = length(fit.names)
     weighted = zeros(p)
     inclusion = zeros(p)
@@ -687,6 +689,6 @@ function bma_variable_importance(fit::BMAFit)
         weighted .+= fit.weights[k] .* counts
         inclusion .+= fit.weights[k] .* (counts .> 0)
     end
-    return (names = copy(fit.names), importance = weighted ./ sum(weighted),
+    return (names = copy(fit.names), pooled_proportion = weighted ./ sum(weighted),
         inclusion_probability = inclusion)
 end

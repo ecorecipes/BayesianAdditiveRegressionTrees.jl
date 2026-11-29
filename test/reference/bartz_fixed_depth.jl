@@ -397,7 +397,7 @@ function compare_workload(entry::AbstractDict, plan_name::AbstractString,
         alpha = model["alpha"], beta = model["beta"], k = model["k"], nu = model["nu"],
         calibration_q = model["calibration_q"])
     start = time()
-    fit = fixed_depth_bart(data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
+    fit = bart_fixed_depth(data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
         nthin = nthin, seed = seed_label, keywords...)
     package_seconds = time() - start
     transform = fit.data.transform

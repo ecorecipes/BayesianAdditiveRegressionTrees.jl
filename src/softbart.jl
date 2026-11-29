@@ -647,9 +647,9 @@ end
 # ─── Fit ────────────────────────────────────────────────────────────────────
 
 """
-    SoftBARTFit
+    SoftFit
 
-The result of [`soft_bart`](@ref): posterior draws of a soft-tree ensemble
+The result of [`bart_soft`](@ref): posterior draws of a soft-tree ensemble
 with learned bandwidths, of size `(nsave, nchains)` in every per-draw field.
 
 - `outcome`: `:gaussian` or `:probit`.
@@ -672,13 +672,13 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
 
-julia> fit = soft_bart(X, sin.(4 .* vec(X)); ntrees = 5, nburn = 20, nsave = 10, seed = 1);
+julia> fit = bart_soft(X, sin.(4 .* vec(X)); ntrees = 5, nburn = 20, nsave = 10, seed = 1);
 
-julia> fit isa SoftBARTFit, size(fit.sigma), size(fit.bandwidths)
+julia> fit isa SoftFit, size(fit.sigma), size(fit.bandwidths)
 (true, (10, 1), (10, 1, 5))
 ```
 """
-struct SoftBARTFit
+struct SoftFit
     outcome::Symbol
     maps::Vector{_SoftColumnMap}
     forests::Matrix{Vector{_SoftTree}}
@@ -703,8 +703,8 @@ struct SoftBARTFit
     acceptance::Dict{Symbol,NTuple{2,Int}}
 end
 
-function Base.show(io::IO, fit::SoftBARTFit)
-    print(io, "SoftBARTFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
+function Base.show(io::IO, fit::SoftFit)
+    print(io, "SoftFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
         " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees)")
     return nothing
 end
@@ -712,7 +712,7 @@ end
 const _SOFT_PREDICTORS = (:ecdf, :identity)
 
 """
-    soft_bart(X, y; outcome = :gaussian, ntrees = 20, k = nothing,
+    bart_soft(X, y; outcome = GaussianOutcome(), ntrees = 20, k = nothing,
               nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
               alpha = 0.95, beta = 2.0, width = 0.1, bandwidth_rate = 10.0,
               update_bandwidth = true, sparse = true, groups = nothing,
@@ -720,7 +720,7 @@ const _SOFT_PREDICTORS = (:ecdf, :identity)
               concentration_shape = (0.5, 1.0), sigma_hat = nothing,
               sigma_mu = nothing, update_sigma = nothing, update_sigma_mu = true,
               predictors = :ecdf, standardize = true, seed = nothing,
-              rng = nothing) -> SoftBARTFit
+              rng = nothing) -> SoftFit
 
 Fit a sum of soft decision trees with learned bandwidths (Linero and Yang
 2018), the model of SoftBart. A soft tree sends `x` left at a branch on
@@ -736,10 +736,11 @@ and `A = concentration_scale` (by default the number of columns). `sigma` has
 a half-Cauchy prior of scale `sigma_hat` and `sigma_mu` one of scale its
 initial value.
 
-`outcome = :gaussian` standardizes `y` (unless `standardize = false`);
-`outcome = :probit` takes 0/1 labels and fits `P(y = 1) = Phi(a + f(x))`
-with `a` the normal quantile of the mean label and `sigma = 1`, by data
-augmentation. The leaf scale starts at `3 / (k sqrt(ntrees))`, with
+`outcome = GaussianOutcome()` standardizes `y` (unless `standardize = false`);
+`outcome = ProbitOutcome()` takes 0/1 labels and fits `P(y = 1) = Phi(a + f(x))`
+with `a` the normal quantile of the mean label (or the outcome's `offset`
+when one is given) and `sigma = 1`, by data augmentation. Other outcomes are
+refused. The leaf scale starts at `3 / (k sqrt(ntrees))`, with
 `k = 2` (Gaussian) or `1` (probit) by default. `sigma_hat` defaults to the
 package's [`noise_scale_estimate`](@ref) on the standardized response.
 
@@ -768,14 +769,14 @@ julia> X = reshape(collect(0.005:0.01:0.995), 100, 1);
 
 julia> y = sin.(2pi .* vec(X)) .+ 0.1 .* cos.(37 .* (1:100));
 
-julia> fit = soft_bart(X, y; nburn = 200, nsave = 200, seed = 3)
-SoftBARTFit(gaussian, 200 draws x 1 chain, 20 soft trees)
+julia> fit = bart_soft(X, y; nburn = 200, nsave = 200, seed = 3)
+SoftFit(gaussian, 200 draws x 1 chain, 20 soft trees)
 
 julia> maximum(abs, predict(fit, X) .- sin.(2pi .* vec(X))) < 0.2
 true
 ```
 """
-function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
+function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 20, k = nothing,
     nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, alpha::Real = 0.95,
     beta::Real = 2.0, width::Real = 0.1, bandwidth_rate::Real = 10.0,
     update_bandwidth::Bool = true, sparse::Bool = true, groups = nothing,
@@ -783,7 +784,9 @@ function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
     concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
     update_sigma = nothing, update_sigma_mu::Bool = true, predictors::Symbol = :ecdf,
     standardize::Bool = true, seed = nothing, rng = nothing)
-    _check_option("outcome", outcome, (:gaussian, :probit))
+    (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(ArgumentError(
+        "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"))
+    kind = outcome isa GaussianOutcome ? :gaussian : :probit
     _check_option("predictors", predictors, _SOFT_PREDICTORS)
     T = _check_integer("ntrees", ntrees; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -815,7 +818,7 @@ function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
     maps = [_soft_column_map(view(Xraw, :, j), predictors) for j in 1:P]
     Xs = _soft_transform(maps, Xraw)
     labels = nothing
-    if outcome === :gaussian
+    if kind === :gaussian
         yraw = Float64[]
         for (i, v) in enumerate(y)
             (v isa Real && !ismissing(v) && isfinite(v)) || throw(ArgumentError(
@@ -845,7 +848,7 @@ function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
         update_sigma === true && throw(ArgumentError(
             "update_sigma = true does not apply to a probit outcome (sigma is fixed at 1)"))
         center, scale = 0.0, 1.0
-        offset = _normal_quantile(nones / n)
+        offset = outcome.offset === nothing ? _normal_quantile(nones / n) : outcome.offset
         ys = zeros(n)
         kk = k === nothing ? 1.0 : _check_positive("k", k)
         sh = 1.0
@@ -877,7 +880,7 @@ function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
                 _soft_iterate!(s)
             end
             forests[d, c] = [copy(t) for t in s.trees]
-            sig[d, c] = outcome === :gaussian ? s.sigma * scale : NaN
+            sig[d, c] = kind === :gaussian ? s.sigma * scale : NaN
             sigmu[d, c] = s.sigma_mu
             props[d, c, :] = exp.(s.logs)
             conc[d, c] = s.concentration
@@ -901,14 +904,14 @@ function soft_bart(X, y; outcome::Symbol = :gaussian, ntrees = 20, k = nothing,
     end
     acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
         sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
-    yout = outcome === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
-    return SoftBARTFit(outcome, maps, forests, sig, sigmu, tau, props, conc, counts, nleaves,
+    yout = kind === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
+    return SoftFit(kind, maps, forests, sig, sigmu, tau, props, conc, counts, nleaves,
         group, center, scale, offset, Xs, yout, realized_seed, warmup, draws, step, C,
         acceptance)
 end
 
 # The draws of f (normalised scale) at the transformed rows Z: (nsave, nchains, nrows).
-function _soft_latent_draws(fit::SoftBARTFit, Z::Matrix{Float64})
+function _soft_latent_draws(fit::SoftFit, Z::Matrix{Float64})
     out = zeros(fit.nsave, fit.nchains, size(Z, 1))
     for c in 1:fit.nchains, d in 1:fit.nsave
         acc = zeros(size(Z, 1))
@@ -920,13 +923,13 @@ function _soft_latent_draws(fit::SoftBARTFit, Z::Matrix{Float64})
     return out
 end
 
-function _soft_output(fit::SoftBARTFit, latent::Array{Float64,3})
+function _soft_output(fit::SoftFit, latent::Array{Float64,3})
     fit.outcome === :probit && return _normal_cdf.(latent .+ fit.probit_offset)
     return latent .* fit.response_scale .+ fit.response_offset
 end
 
 """
-    predict(fit::SoftBARTFit, X; draws = false)
+    predict(fit::SoftFit, X; draws = false)
 
 The posterior mean at the rows of `X` of the regression function in original
 units (Gaussian) or of the probability `P(y = 1)` (probit). With
@@ -940,7 +943,7 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
 
-julia> fit = soft_bart(X, Float64.(vec(X) .> 0.5); outcome = :probit, ntrees = 5,
+julia> fit = bart_soft(X, Float64.(vec(X) .> 0.5); outcome = ProbitOutcome(), ntrees = 5,
            nburn = 50, nsave = 20, seed = 2);
 
 julia> p = predict(fit, [0.1; 0.9;;]); p[1] < 0.5 < p[2]
@@ -950,14 +953,14 @@ julia> size(predict(fit, X; draws = true))
 (20, 1, 50)
 ```
 """
-function predict(fit::SoftBARTFit, X; draws::Bool = false)
+function predict(fit::SoftFit, X; draws::Bool = false)
     out = _soft_output(fit, _soft_latent_draws(fit, _soft_transform(fit.maps, X)))
     draws && return out
     return vec(sum(out; dims = (1, 2))) ./ (fit.nsave * fit.nchains)
 end
 
 """
-    fitted(fit::SoftBARTFit)
+    fitted(fit::SoftFit)
 
 The posterior mean of the regression function (Gaussian, original units) or
 of `P(y = 1)` (probit) at the training rows.
@@ -969,19 +972,19 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
 
-julia> fit = soft_bart(X, vec(X); ntrees = 5, nburn = 20, nsave = 10, seed = 4);
+julia> fit = bart_soft(X, vec(X); ntrees = 5, nburn = 20, nsave = 10, seed = 4);
 
 julia> length(fitted(fit))
 50
 ```
 """
-function fitted(fit::SoftBARTFit)
+function fitted(fit::SoftFit)
     out = _soft_output(fit, _soft_latent_draws(fit, fit.X))
     return vec(sum(out; dims = (1, 2))) ./ (fit.nsave * fit.nchains)
 end
 
 """
-    posterior_inclusion_probabilities(fit::SoftBARTFit; groups = fit.groups)
+    posterior_inclusion_probabilities(fit::SoftFit; groups = fit.groups)
 
 For each group of columns (by default the groups of the split prior), the
 fraction of draws, pooled over chains, in which some branch of the ensemble
@@ -994,13 +997,13 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> X = hcat(collect(0.01:0.02:0.99), fill(0.5, 50));
 
-julia> fit = soft_bart(X, sin.(4 .* X[:, 1]); ntrees = 5, nburn = 20, nsave = 10, seed = 5);
+julia> fit = bart_soft(X, sin.(4 .* X[:, 1]); ntrees = 5, nburn = 20, nsave = 10, seed = 5);
 
 julia> length(posterior_inclusion_probabilities(fit))
 2
 ```
 """
-function posterior_inclusion_probabilities(fit::SoftBARTFit; groups = fit.groups)
+function posterior_inclusion_probabilities(fit::SoftFit; groups = fit.groups)
     group = _check_groups(groups)
     nsave, nchains, p = size(fit.varcounts)
     length(group) == p || throw(ArgumentError(

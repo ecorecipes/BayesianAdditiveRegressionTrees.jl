@@ -66,12 +66,12 @@ size(X), size(Xtest)
 
 ## Fitting
 
-The basis has a column of ones and the column $z$. `basis_bart` runs one
+The basis has a column of ones and the column $z$. `bart_basis` runs one
 chain and keeps its draws; here 1000 draws after 1000 burn-in sweeps of 50
 trees.
 
 ```{julia}
-fit = basis_bart(X, y, hcat(ones(length(z)), z); ntrees = 50, nsave = 1000,
+fit = bart_basis(X, y, hcat(ones(length(z)), z); ntrees = 50, nsave = 1000,
     nburn = 1000, seed = 2026)
 ```
 
@@ -146,7 +146,7 @@ dependence on $z$ is unknown.
 - The default prior on a leaf's coefficients is the package's leaf variance
   times the identity, which suits basis columns of order one; rescale the
   basis or pass `leaf_covariance` otherwise.
-- `BasisBARTSampler` is the chain object, advanced with `sample!`, for
+- `BasisSampler` is the chain object, advanced with `sample!`, for
   schemes that need the state between sweeps.
 - The package's compatibility mode reproduces StochTree 0.4.5's leaf
   regression, with one and with two basis columns, bit for bit; see the

@@ -4,6 +4,34 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **One naming scheme for the public API (M10,
+  `lab/wiki/decisions/0016-api-naming.md`).** Every model other than `bart`
+  and `bcf` is fitted by `bart_<model>`, returns a `<Model>Fit` and, where it
+  has one, is sampled by a `<Model>Sampler`. Nothing has been released, so the
+  old names are removed without deprecations; entries below this one use the
+  names that were current when they were written. Numerical results are
+  unchanged: no fingerprint, pinned draw or fixture moves.
+
+  | Before | After |
+  | :---- | :---- |
+  | `basis_bart` | `bart_basis` |
+  | `BasisBARTFit` | `BasisFit` |
+  | `BasisBARTSampler` | `BasisSampler` |
+  | `soft_bart` | `bart_soft` |
+  | `SoftBARTFit` | `SoftFit` |
+  | `fixed_depth_bart` | `bart_fixed_depth` |
+  | `fixed_depth_mvbart` | `bart_multivariate` |
+  | `MultivariateFixedDepthFit` | `MultivariateFit` |
+  | `MultivariateFixedDepthSampler` | `MultivariateSampler` |
+  | `pg_bart` | `bart_particle_gibbs` |
+  | `PGBARTFit` | `ParticleGibbsFit` |
+  | `bma_variable_importance(fit)` (field `importance`) | `variable_inclusion(fit::BMAFit)` (field `pooled_proportion`) |
+  | `inclusion_proportions(fit; type)` (field `proportions`) | `variable_inclusion(fit::MIAFit; unit)` (field `pooled_proportion`) |
+  | `soft_bart(...; outcome = :gaussian / :probit)` | `bart_soft(...; outcome = GaussianOutcome() / ProbitOutcome())`; a `ProbitOutcome(; offset)` now sets the probit offset |
+
+  `NotImplementedError` and `NumericalStateError` are declared `public`
+  (not exported).
+
 - **Particle Gibbs with any likelihood, and BART inside Turing (M9).** New
   exports `ParticleGibbsSampler`, `set_loglikelihood!`, `pg_bart`,
   `PGBARTFit`, `bart_prior` and `PGBART`, with methods of `sample!`,

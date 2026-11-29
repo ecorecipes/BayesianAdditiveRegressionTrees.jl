@@ -70,10 +70,10 @@ using Random: Xoshiro
         direct = BART._mia_fit(BART._mia_design(X, nothing, false), y;
             BART._mia_refit_keywords(10, (; nburn = 50, nsave = 100))...,
             seed = first_seed)
-        @test inclusion_proportions(direct).proportions == let
-            props = [inclusion_proportions(BART._mia_fit(BART._mia_design(X, nothing, false), y;
+        @test variable_inclusion(direct).pooled_proportion == let
+            props = [variable_inclusion(BART._mia_fit(BART._mia_design(X, nothing, false), y;
                 BART._mia_refit_keywords(10, (; nburn = 50, nsave = 100))...,
-                seed = rand(BART._chain_rng(sel.seed, 1 + i), UInt64))).proportions for i in 1:3]
+                seed = rand(BART._chain_rng(sel.seed, 1 + i), UInt64))).pooled_proportion for i in 1:3]
             @test sel.observed ≈ sum(props) ./ 3
             props[1]
         end

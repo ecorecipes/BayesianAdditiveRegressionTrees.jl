@@ -58,8 +58,8 @@ end
         X, y = friedman_data(3, 800, 5)
         keywords = (max_depth = 4, ntrees = 20, nburn = 10, nsave = 15, nchains = 2,
             float_type = Float32, seed = 21)
-        on_gpu = fixed_depth_bart(X, y; device = gpu, keywords...)
-        on_cpu = fixed_depth_bart(X, y; device = cpu, keywords...)
+        on_gpu = bart_fixed_depth(X, y; device = gpu, keywords...)
+        on_cpu = bart_fixed_depth(X, y; device = cpu, keywords...)
         @test on_gpu.cut == on_cpu.cut && on_gpu.var == on_cpu.var
         @test on_gpu.leaf == on_cpu.leaf && on_gpu.sigma == on_cpu.sigma
         Xnew = rand(Xoshiro(4), 300, 5)
@@ -69,7 +69,7 @@ end
         @test predict(on_gpu, Xnew; device = gpu) == predict(on_gpu, Xnew)
         @test fitted(on_gpu; device = gpu) == fitted(on_gpu)
         @test_throws "has no Float64 support" FixedDepthSampler(X, y; device = gpu)
-        host64 = fixed_depth_bart(X, y; max_depth = 2, ntrees = 3, nburn = 1, nsave = 2,
+        host64 = bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, nburn = 1, nsave = 2,
             seed = 1)
         @test_throws "has no Float64 support" predict(host64, Xnew; device = gpu)
     end

@@ -6,7 +6,11 @@
 # lists; this checks every exported binding in the suite itself.
 
 @testset "Public bindings have attached docstrings" begin
-    exported = filter(n -> n !== :BayesianAdditiveRegressionTrees, names(BART))
+    exported = filter(n -> n !== :BayesianAdditiveRegressionTrees && Base.isexported(BART, n),
+        names(BART))
+    # Public but not exported (decision 0016): only the exception types.
+    @test sort(filter(n -> !Base.isexported(BART, n), names(BART))) ==
+          [:NotImplementedError, :NumericalStateError]
 
     # Nothing is re-exported, so every export is the package's own. Pinning
     # the list makes an addition or removal a deliberate change here too, and
@@ -46,7 +50,7 @@
         :class_probabilities, :split_probabilities, :posterior_inclusion_probabilities,
         # M7
         Symbol("grow_from_root!"),
-        :BasisBARTSampler, :BasisBARTFit, :basis_bart, :basis_coefficients,
+        :BasisSampler, :BasisFit, :bart_basis, :basis_coefficients,
         # M8: the R BART superset.
         :LogitOutcome, :LogitModelConfig, :logit_model_config, :MultinomialFit,
         :bart_multinomial, :survival_expansion, :SurvivalFit, :bart_survival,
@@ -61,20 +65,20 @@
         # M8 follow-up.
         :BARTClassifier,
         # M9: the fixed-depth model.
-        :FixedDepthSampler, :FixedDepthFit, :fixed_depth_bart,
+        :FixedDepthSampler, :FixedDepthFit, :bart_fixed_depth,
         # M9: multivariate and mixed outcomes on the fixed-depth model.
-        :MultivariateFixedDepthSampler, :MultivariateFixedDepthFit, :fixed_depth_mvbart,
+        :MultivariateSampler, :MultivariateFit, :bart_multivariate,
         :error_covariance, :leaf_covariance,
         # M9: soft trees.
-        :SoftBARTFit, :soft_bart,
+        :SoftFit, :bart_soft,
         # M9: categorical subset rules and varying coefficients (src/flex/).
         :bart_flex, :FlexFit, :varying_coefficients,
         # M9: bartMachine features and BART-BMA.
-        :MIAFit, :bart_mia, :inclusion_proportions, :interaction_counts,
+        :MIAFit, :bart_mia, :interaction_counts,
         :PermutationSelection, :permutation_selection, :interaction_detection,
-        :BMAFit, :bart_bma, :bma_variable_importance,
+        :BMAFit, :bart_bma,
         # M9: particle Gibbs and the Turing entry points.
-        :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :pg_bart, :PGBARTFit,
+        :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :bart_particle_gibbs, :ParticleGibbsFit,
         :bart_prior, :PGBART])
 
     # The docstrings this package attached to a name, read from the package's
@@ -98,6 +102,9 @@
             push!(without_example, String(n))
     end
 
+    for n in (:NotImplementedError, :NumericalStateError)
+        isempty(own_docs(n)) && push!(undocumented, String(n))
+    end
     isempty(undocumented) ||
         @info "Exported bindings with no attached docstring" undocumented
     @test undocumented == String[]
