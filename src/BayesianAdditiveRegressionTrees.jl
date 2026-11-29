@@ -144,6 +144,9 @@ export BARTClassifier
 # M9: categorical subset rules, network and nested priors, varying
 # coefficients (src/flex/).
 export bart_flex, FlexFit, varying_coefficients
+# M9: particle Gibbs with a likelihood supplied by the caller, and the
+# AbstractMCMC/Distributions entry points for Turing (src/pgbart.jl).
+export ParticleGibbsSampler, set_loglikelihood!, pg_bart, PGBARTFit, bart_prior, PGBART
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
 export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
 # M9: soft trees with learned bandwidths (src/softbart.jl).
@@ -212,6 +215,8 @@ include(joinpath("flex", "predictors.jl"))
 include(joinpath("flex", "rules.jl"))
 include(joinpath("flex", "sampler.jl"))
 include(joinpath("flex", "fit.jl"))
+# M9: particle Gibbs for a sum of trees with any likelihood (src/pgbart.jl).
+include("pgbart.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
 include("compat/Compat.jl")

@@ -69,7 +69,10 @@
         # M9: bartMachine features and BART-BMA.
         :MIAFit, :bart_mia, :inclusion_proportions, :interaction_counts,
         :PermutationSelection, :permutation_selection, :interaction_detection,
-        :BMAFit, :bart_bma, :bma_variable_importance])
+        :BMAFit, :bart_bma, :bma_variable_importance,
+        # M9: particle Gibbs and the Turing entry points.
+        :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :pg_bart, :PGBARTFit,
+        :bart_prior, :PGBART])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

@@ -45,6 +45,7 @@ include("m9_softbart_reference.jl")
 # kernel and exact posteriors of the categorical-subset model. Does not use
 # the package.
 include("flex_reference.jl")
+include("pgbart_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -84,6 +85,7 @@ push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_oracles.jl"))
 # M9: BART-BMA (approximate) against bartBMA 1.0, the predictive comparison
 # of test/reference/bartbma-comparison-manifest.json.
 push!(REFERENCE_FILES, joinpath("reference", "test_bartbma_oracles.jl"))
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_pymc_bart_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -224,6 +226,9 @@ reference_transition(; kwargs...) =
     _inc("test_mia_selection.jl")
     # M9 "BART-BMA" (approximate): the deterministic components.
     _inc("test_bartbma.jl")
+    # M9: particle Gibbs with any likelihood, and inside a Turing model.
+    _inc("test_pgbart.jl")
+    _inc("test_pgbart_turing.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

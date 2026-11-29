@@ -436,6 +436,10 @@ function gen_cloglog()
 end
 
 for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 13_soft_trees: data.csv, data_test.csv ──────────────────────────────────
 #   x1, ..., x10 ~ U(0, 1) independently; only x1, x2, x3 enter the mean:
 #   f(x) = sin(2 pi x1) + 2 x2^2 + x3,  y = f(x) + 0.3 e,  e ~ N(0, 1)
@@ -457,6 +461,10 @@ function gen_soft_trees()
 end
 
 for (generator, directory) in ((gen_soft_trees, "13_soft_trees"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 19_categorical_subsets: data.csv, network.csv ───────────────────────────
 #   data.csv: g has levels g1, ..., g8, each row missing with probability
 #   0.1 (an empty field); z ~ N(0, 1);
@@ -541,6 +549,46 @@ function gen_bart_bma()
 end
 
 for (generator, directory) in ((gen_bart_bma, "21_bart_bma"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
+# ── 14_bart_in_turing: data.csv, data_test.csv ──────────────────────────────
+#   x1, x2 ~ U(0, 1) independently; f(x) = 1 + sin(2 pi x1) + 0.5 x2;
+#   y | x ~ NegativeBinomial with mean exp(f(x)) and size r = 3, drawn as
+#   Poisson(lambda), lambda ~ Gamma(shape 3, scale exp(f) / 3) (the gamma as a
+#   sum of three exponentials, the Poisson by inversion).
+# 300 training rows and 200 test rows (predictors, y and the true f).
+function gen_bart_in_turing()
+    rng = Xoshiro(20261401)
+    r = 3
+    function draw(n)
+        X = rand(rng, n, 2)
+        f = [1 + sin(2pi * X[i, 1]) + 0.5 * X[i, 2] for i in 1:n]
+        y = zeros(Int, n)
+        for i in 1:n
+            lambda = exp(f[i]) / r * sum(randexp(rng) for _ in 1:r)
+            u = rand(rng)
+            k, p = 0, exp(-lambda)
+            c = p
+            while u > c
+                k += 1
+                p *= lambda / k
+                c += p
+            end
+            y[i] = k
+        end
+        return X, y, f
+    end
+    X, y, f = draw(300)
+    Xtest, ytest, ftest = draw(200)
+    write_csv(joinpath(VIGNETTES, "14_bart_in_turing", "data.csv"),
+        ["x1" => X[:, 1], "x2" => X[:, 2], "y" => y, "f" => f])
+    write_csv(joinpath(VIGNETTES, "14_bart_in_turing", "data_test.csv"),
+        ["x1" => Xtest[:, 1], "x2" => Xtest[:, 2], "y" => ytest, "f" => ftest])
+end
+
+for (generator, directory) in ((gen_bart_in_turing, "14_bart_in_turing"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
