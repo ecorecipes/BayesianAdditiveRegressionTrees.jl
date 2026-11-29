@@ -273,6 +273,24 @@ end
         @test_throws "status must hold 0 or 1" bart_aft(times, status .+ 1, reshape(x, 40, 1))
     end
 
+    @testset "competing risks with component fits of different bin types" begin
+        # 300 distinct covariate values give the first model more than 255
+        # cutpoints (UInt16 bins); the 30 subjects with an event give the
+        # cause model fewer (UInt8). Both constructions must accept that.
+        rng = StableRNG(2026112911)
+        x = reshape(rand(rng, 300), 300, 1)
+        times = 1 .+ rand(rng, 1:4, 300) .+ 0.0
+        status = [i <= 30 ? 1 + i % 2 : 0 for i in 1:300]
+        for construction in (:any_cause, :cause_specific)
+            fit = bart_competing_risks(times, status, x; construction = construction,
+                ntrees = 3, nburn = 2, nsave = 2, seed = 1)
+            construction === :any_cause &&
+                @test eltype(fit.fit1.data.bins) != eltype(fit.fit2.data.bins)
+            r = cumulative_incidence(fit, [0.5;;]; draws = true)
+            @test all(r.survival .+ r.cif1 .+ r.cif2 .≈ 1)
+        end
+    end
+
     @testset "time-dependent covariates match the recorded black-box outputs" begin
         # Black-box runs of surv.pre.bart (BART 2.9.10) with ztimes and zdelta,
         # M8 follow-up session; outputs copied as literals. Columns of X:

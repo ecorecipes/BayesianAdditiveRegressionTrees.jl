@@ -65,6 +65,14 @@ at `t_j` given none before. No proportional-hazards assumption is made.
 `K` coarsens the time grid to quantiles of the times, as in BART's
 `surv.bart`.
 
+A covariate that switches on during follow-up, such as a treatment started
+at time `u`, is declared with `time_dependent = a => b` (BART's `ztimes` and
+`zdelta`): column `a` of `X` holds `u` and column `b` its indicator `e`. On
+the row at grid time `t_j` the indicator becomes `e 1{t_j >= u}` and column
+`a` the time since the switch, `t_j - u`, or `t_j` while it is off. The
+survival and hazard functions apply the same rule to each new row, so a row
+of `Xnew` describes one covariate history.
+
 ## Competing risks and recurrent events
 
 [`bart_competing_risks`](@ref) fits two causes either by cause-specific
