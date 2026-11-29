@@ -1,0 +1,120 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-11-28T23:20:00Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M8 statistical-equivalence screen of the package against BART 2.9.10 (pbart, gbart type lbart, mbart, mbart2, surv.bart, abart, wbart with w). Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specifications lab/wiki/specs/bart-r-pbart-lbart.md, bart-r-multinomial.md, bart-r-survival.md, bart-r-hotdeck-and-weights.md and the wbart page with addendum 1; the formals of the R functions; black-box runs of surv.pre.bart, crisk.pre.bart and recur.pre.bart on toy inputs (no sampling); the generated data (class balance, event counts, grid), whose digests are below.",
+  "amendments": [],
+  "policy": {
+    "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed before each serial call; the package receives seed = seed_label (multinomial, survival and AFT wrappers derive their component seeds from it)",
+  "engine": {
+    "id": "bart-r",
+    "version": "2.9.10",
+    "adapter": "test/reference/adapters/bart_r_m8.R",
+    "kernel": "engine default (grow and prune only; grows from a single-split tree accepted with half the stated ratio, wbart addendum 1, which the binary and survival pages carry over)",
+    "regime": "exact_predictive: the engine's stated target is not its stationary law (addendum 1 factor kappa; for logit also the latent-variance update; for abart also the noise-variance update), so the screen measures the size of the departure on each functional"
+  },
+  "package": {
+    "tree_prior": "constraint_policy = :globally_conditioned_prior, min_leaf_n = 5, variable_mass = :uniform_all_variables (the target the approved wbart page states)",
+    "grid": "the package's midpoint grid of the training design, supplied to the engine as xinfo",
+    "samplers": "probit: Albert and Chib; logit: Polya-Gamma augmentation; AFT: censored latents with the exact noise-variance conditional; multinomial and survival: independent binary fits (src/multinomial.jl, src/survival.jl)"
+  },
+  "workloads": [
+    {
+      "id": "probit_n200_p2", "engine_function": "pbart", "generator_seed": 2026112901,
+      "generator": "m8_equivalence.jl _binary_data(seed, :probit): X uniform 200 x 2, P(y = 1) = Phi(1.5 sin(pi x1) + (x2 - 0.5) - 0.8); probes (0.1, 0.5), (0.3, 0.2), (0.5, 0.5), (0.7, 0.8), (0.9, 0.5)",
+      "data_sha256": "47a74bb05810343446dc4a7e549855943a73aeaaa46c320f7899fb1ba955a6e8",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "offset": "Phi^-1(mean(y)), supplied to both"},
+      "functionals": ["f(P(y=1), probe q), q = 1..5", "tree_size"],
+      "expected": {"short": {"f": "pass", "tree_size": "none"}, "full": {"f": "pass", "tree_size": "fail"}}
+    },
+    {
+      "id": "logit_n200_p2", "engine_function": "gbart(type = 'lbart')", "generator_seed": 2026112902,
+      "generator": "_binary_data(seed, :logit): P(y = 1) = L(2.5 sin(pi x1) + 1.6 (x2 - 0.5) - 1.3); the same probes",
+      "data_sha256": "4e288661734f0a38c7cba8af44b48b5616430742ec7122435bb3ef2c87a0671b",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "tau_numerator": 6.0, "offset": "0, supplied to both (removes the engine's omission of the offset, binary page row 7)"},
+      "functionals": ["f(P(y=1), probe q), q = 1..5", "tree_size"],
+      "expected": {"short": {"f": "none", "tree_size": "none"}, "full": {"f": "none", "tree_size": "fail"}},
+      "note": "no prediction for the probabilities: the engine's latent-variance step does not condition on the latent and its stationary law is not established (binary page, Not established 2)"
+    },
+    {
+      "id": "mbart_n300_p2", "engine_function": "mbart(type = 'pbart')", "generator_seed": 2026112903,
+      "generator": "_categorical_data(seed): X uniform 300 x 2; y = 1 with probability Phi(2 (0.35 - x1)), else 2 with probability Phi(2 (x2 - 0.5)), else 3; probes (0.2, 0.5), (0.5, 0.2), (0.5, 0.8), (0.8, 0.5)",
+      "data_sha256": "cccbd9b6233e18322dc8348746e213ab51c952d33018e0e75a2230ee4bd5e9c0",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "offsets": "Phi^-1 of each model's proportion of ones in its conditional set, supplied to both (the engine takes a length-K vector and ignores the last entry)"},
+      "functionals": ["f(pi_j, probe q), j = 1..3, q = 1..4"],
+      "expected": {"short": {"f": "pass"}, "full": {"f": "pass"}}
+    },
+    {
+      "id": "mbart2_n300_p2", "engine_function": "mbart2(type = 'lbart')", "generator_seed": 2026112903,
+      "generator": "the data of mbart_n300_p2",
+      "data_sha256": "cccbd9b6233e18322dc8348746e213ab51c952d33018e0e75a2230ee4bd5e9c0",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "tau_numerator": 6.0, "offsets": "L^-1 of each category's proportion, supplied to both"},
+      "functionals": ["f(pi_j, probe q), j = 1..3, q = 1..4 (softmax of the three one-against-rest latents, per draw)"],
+      "expected": {"short": {"f": "none"}, "full": {"f": "none"}},
+      "note": "logit components: no prediction, as for logit_n200_p2; the offsets are not zero, so the engine's omission of the offset in the latent-variance step also applies"
+    },
+    {
+      "id": "surv_n150_K12", "engine_function": "surv.bart(type = 'pbart', K = 12)", "generator_seed": 2026112904,
+      "generator": "_survival_data(seed): x uniform; event time Weibull with shape 1.5 and rate exp(1.5 x - 0.5); censoring uniform on (0, 3); probes x = 0.2, 0.5, 0.8",
+      "data_sha256": "99eaedb742726501466ad3f25f6582c58843074c159aba1203ffd3d5ccfb3da3",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "K": 12, "offset": "Phi^-1 of the mean outcome over all person-time rows, supplied to both", "report_times": [3, 6, 9, 12]},
+      "functionals": ["f(S(t_j | probe q)), j in (3, 6, 9, 12), q = 1..3"],
+      "expected": {"short": {"f": "pass"}, "full": {"f": "pass"}}
+    },
+    {
+      "id": "aft_uncensored_n120", "engine_function": "abart", "generator_seed": 2026112905,
+      "generator": "_aft_data(seed, false): x uniform; log T = 0.5 + sin(2 pi x) + 0.3 N(0, 1); every time observed; probes x = 0.1, 0.35, 0.6, 0.85",
+      "data_sha256": "e938fc73a551025d15bd42299d0b00d123106c1e78244bca1cbc6eddd030ca55",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "offset": "mean log time, supplied to both", "sigest": 0.3, "nu": 3.0, "q": 0.9},
+      "plans": {"short": {"thin": 1, "nsave": 1000}, "full": {"thin": 1, "nsave": 10000}},
+      "functionals": ["f(mean log time, probe q), q = 1..4", "sigma2", "tree_size"],
+      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail"}},
+      "note": "control: with no censored row the engine's noise-variance update is the exact conditional; thin is 1 because abart fails with keepevery > 1 (survival page, observation 7)"
+    },
+    {
+      "id": "aft_censored_n120", "engine_function": "abart", "generator_seed": 2026112906,
+      "generator": "_aft_data(seed, true): as above with log C = 1 + 0.5 N(0, 1); 35 of 120 censored",
+      "data_sha256": "5b219005bdebd6d8a0ca2b1aa8927d265e95fd903b44c88aa026af431ef20069",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "offset": "mean log time over all subjects, supplied to both", "sigest": 0.3, "nu": 3.0, "q": 0.9},
+      "plans": {"short": {"thin": 1, "nsave": 1000}, "full": {"thin": 1, "nsave": 10000}},
+      "functionals": ["f(mean log time, probe q), q = 1..4", "sigma2", "tree_size"],
+      "expected": {"short": {"f": "none", "sigma2": "none", "tree_size": "none"}, "full": {"f": "none", "sigma2": "fail", "tree_size": "fail"}},
+      "note": "the engine draws sigma^2 from the censoring values rather than the latents (survival page row 6); predicted: its sigma^2 is larger"
+    },
+    {
+      "id": "wbart_sd_n120", "engine_function": "wbart(w = ...)", "generator_seed": 2026112907,
+      "generator": "_weighted_data(seed): x uniform; w uniform on (0.5, 2); y = sin(2 pi x) + 0.3 w N(0, 1); probes x = 0.1, 0.35, 0.6, 0.85",
+      "data_sha256": "ab282dbdf98fdfcb7f61b9947853c352320ec7fa7a172983f157703600195c6e",
+      "model": {"ntrees": 50, "k": 2.0, "alpha": 0.95, "beta": 2.0, "sigest": 0.3, "nu": 3.0, "q": 0.9, "weights": "standard-deviation multipliers w; the package's prior passed to the engine in original units (fmean, sigmaf, lambda, sigdf), as in the M4 wbart adapter"},
+      "functionals": ["f(probe q), q = 1..4", "sigma2", "tree_size"],
+      "expected": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail"}}
+    }
+  ],
+  "short": {
+    "purpose": "inside Pkg.test (test/reference/test_m8_oracles.jl): the adapter runs and reports the requested settings, and no functional with a predicted pass fails",
+    "chains": 4, "burn": 300, "thin": 2, "nsave": 500,
+    "seed_labels": ["2026112911"],
+    "margins": {"mean_function_probe": 0.05, "sigma2": 0.02, "tree_size": 0.1}
+  },
+  "full": {
+    "purpose": "run outside Pkg.test by test/reference/run_m8_equivalence.jl; results in test/reference/results/summary-m8-full.json and lab/wiki/parity/bart-r-m8.md",
+    "chains": 8, "burn": 2000, "thin": 5, "nsave": 2000,
+    "seed_labels": ["2026112912"],
+    "margins": {"mean_function_probe": 0.02, "sigma2": 0.005, "tree_size": 0.02}
+  },
+  "expectation_rule": "expected values are predictions written before any run: pass or fail per functional group (f, sigma2, tree_size), or none where no prediction is made; a prediction that turns out wrong is reported, not corrected",
+  "not_run": [
+    {"features": "crisk.bart, crisk2.bart, recur.bart", "reason": "not screened in this round: their component fits are the binary sampler on deterministic expansions that are tested against black-box outputs; to be added as workloads by an amendment"},
+    {"features": "hot-deck imputation", "reason": "the engine does not return the imputed matrix; the package's imputation is tested against the exact law of the specified rule (test/test_hotdeck.jl)"},
+    {"features": "lbart (tau.interval scale) and the default logit offset", "reason": "lbart differs from gbart(type = 'lbart') only in the leaf scale, which the package reaches through tau_numerator; the offset omission is screened through mbart2's non-zero offsets"}
+  ]
+}

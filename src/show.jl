@@ -11,7 +11,8 @@ end
 # The outcome model in words, from the likelihood the configuration records.
 _outcome_label(model) =
     model.likelihood === :gaussian_identity ? "Gaussian BART" :
-    model.likelihood === :probit_bernoulli ? "probit BART" : string(model.likelihood)
+    model.likelihood === :probit_bernoulli ? "probit BART" :
+    model.likelihood === :logit_bernoulli ? "logit BART" : string(model.likelihood)
 
 function Base.show(io::IO, ::MIME"text/plain", fit::BARTFit{T}) where {T}
     n, p = size(fit.data.bins)

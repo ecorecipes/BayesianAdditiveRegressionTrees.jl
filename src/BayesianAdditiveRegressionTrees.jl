@@ -123,6 +123,13 @@ export set_response!, set_offset!, set_weights!, split_state
 export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
 # M7: grow-from-root sweeps (src/gfr.jl).
 export grow_from_root!
+# M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
+export LogitOutcome, LogitModelConfig, logit_model_config
+export MultinomialFit, bart_multinomial
+export survival_expansion, SurvivalFit, bart_survival, survival_function, hazard_function
+export CompetingRisksFit, bart_competing_risks, cumulative_incidence
+export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
+export AFTFit, bart_aft, hotdeck_impute
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -138,11 +145,19 @@ include("treeprior.jl")
 include("splitupdates.jl")
 include("proposals.jl")
 include("outcomes.jl")
+# M8: the logit outcome and the binary-outcome family (src/logit.jl).
+include("logit.jl")
 include("calibration.jl")
 include("sampler.jl")
 include("fit.jl")
 include("predict.jl")
 include("outcome_predict.jl")
+# M8: categorical outcomes from binary fits (src/multinomial.jl).
+include("multinomial.jl")
+# M8: time-to-event models (src/survival.jl).
+include("survival.jl")
+# M8: hot-deck imputation of missing predictors (src/hotdeck.jl).
+include("hotdeck.jl")
 include("diagnostics.jl")
 include("summaries.jl")
 include("serialization.jl")

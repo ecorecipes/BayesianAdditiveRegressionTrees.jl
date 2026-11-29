@@ -4,16 +4,17 @@
 # probit (outcomes.jl). predict.jl calls these hooks.
 
 @inline _draw_value(fit::BARTFit{T}, f) where {T} =
-    fit.model isa ProbitModelConfig ? T(_normal_cdf(fit.model.offset + Float64(f))) :
+    fit.model isa _BinaryConfig ? T(_binary_cdf(fit.model, fit.model.offset + Float64(f))) :
     mean_to_original(fit.data.transform, f)
 
 # The term a posterior mean accumulates per draw, and the mean from the
 # average of the terms. Gaussian: the mean on the transformed scale, mapped
 # back once. Probit: the mean of the probabilities.
 @inline _mean_term(fit::BARTFit, f) =
-    fit.model isa ProbitModelConfig ? _normal_cdf(fit.model.offset + Float64(f)) : Float64(f)
+    fit.model isa _BinaryConfig ? _binary_cdf(fit.model, fit.model.offset + Float64(f)) :
+    Float64(f)
 @inline _mean_value(fit::BARTFit{T}, average::Float64) where {T} =
-    fit.model isa ProbitModelConfig ? T(average) : mean_to_original(fit.data.transform, average)
+    fit.model isa _BinaryConfig ? T(average) : mean_to_original(fit.data.transform, average)
 
 # Replace probabilities by Bernoulli draws, one uniform per element in the
 # storage order of `dest`.
@@ -25,8 +26,8 @@ function _bernoulli_draws!(dest::AbstractArray{T}, rng::AbstractRNG) where {T}
 end
 
 function _require_probit(fit::BARTFit, name)
-    fit.model isa ProbitModelConfig || throw(ArgumentError(
-        "$name needs a probit fit (outcome = ProbitOutcome()), got a fit of a " *
+    fit.model isa _BinaryConfig || throw(ArgumentError(
+        "$name needs a binary fit (ProbitOutcome() or LogitOutcome()), got a fit of a " *
         "$(nameof(typeof(fit.model)))"))
     return nothing
 end

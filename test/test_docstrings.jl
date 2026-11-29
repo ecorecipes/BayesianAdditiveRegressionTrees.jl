@@ -45,7 +45,13 @@
         Symbol("set_offset!"), Symbol("set_weights!"), :split_state, :predict_latent,
         :class_probabilities, :split_probabilities, :posterior_inclusion_probabilities,
         # M7
-        Symbol("grow_from_root!")])
+        Symbol("grow_from_root!"),
+        # M8: the R BART superset.
+        :LogitOutcome, :LogitModelConfig, :logit_model_config, :MultinomialFit,
+        :bart_multinomial, :survival_expansion, :SurvivalFit, :bart_survival,
+        :survival_function, :hazard_function, :CompetingRisksFit, :bart_competing_risks,
+        :cumulative_incidence, :recurrent_expansion, :RecurrentFit, :bart_recurrent,
+        :cumulative_intensity, :AFTFit, :bart_aft, :hotdeck_impute])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another
