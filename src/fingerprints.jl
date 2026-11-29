@@ -55,7 +55,7 @@ const _TRANSITION_OPTIONS = (
     leaf_update = ((:conditional_after_structure_attempt,), ()),
     variance_update = ((:inverse_gamma_after_sweep,), (:fixed_variance,)),
     initialization = ((:root_only,), ()),
-    adaptation = ((:none,), (:grow_from_root_warm_start,)),
+    adaptation = ((:none, :grow_from_root_warm_start), ()),
     save_schedule = ((:burn_then_thin_times_nsave,), ()),
 )
 
@@ -604,6 +604,12 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `nthin = 1`: after `nburn` sweeps the sampler runs `nthin * nsave` sweeps
   and keeps every `nthin`-th; at least 1.
 - `nchains = 1`: number of chains, at least 1.
+- `ngfr = 0`: grow-from-root sweeps ([`grow_from_root!`](@ref)) that each
+  chain runs before its `nburn` exact sweeps, an approximate warm start; at
+  least 0.
+- `adaptation`: `:none` when `ngfr = 0` and `:grow_from_root_warm_start`
+  otherwise. It follows from `ngfr` and need not be given; a value that
+  contradicts `ngfr` raises `ArgumentError`.
 
 Options with one supported value:
 
@@ -618,7 +624,6 @@ Options with one supported value:
 - `leaf_update = :conditional_after_structure_attempt`
 - `variance_update = :inverse_gamma_after_sweep`
 - `initialization = :root_only`
-- `adaptation = :none`
 - `save_schedule = :burn_then_thin_times_nsave`
 
 # Example
@@ -661,6 +666,10 @@ struct TransitionConfig
     save_schedule::Symbol
     nchains::Int
     seed::UInt64
+    # M10: the number of grow-from-root warm-start sweeps per chain. Written
+    # to the canonical string (format 2) only when positive, so every
+    # configuration without them keeps format 1 and its digest.
+    ngfr::Int
 
     function TransitionConfig(;
         seed,
@@ -678,13 +687,21 @@ struct TransitionConfig
         leaf_update = :conditional_after_structure_attempt,
         variance_update = :inverse_gamma_after_sweep,
         initialization = :root_only,
-        adaptation = :none,
+        adaptation = nothing,
         nburn = 1000,
         nsave = 1000,
         nthin = 1,
         save_schedule = :burn_then_thin_times_nsave,
         nchains = 1,
+        ngfr = 0,
     )
+        ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
+        implied = ngfr_checked > 0 ? :grow_from_root_warm_start : :none
+        adaptation_checked = adaptation === nothing ? implied :
+                             _transition_option(:adaptation, adaptation)
+        adaptation_checked === implied || throw(ArgumentError(
+            "adaptation = $(repr(adaptation_checked)) contradicts ngfr = $ngfr_checked; " *
+            "adaptation is :grow_from_root_warm_start exactly when ngfr > 0"))
         change_checked = _check_nonnegative("change_weight", change_weight)
         swap_checked = _check_nonnegative("swap_weight", swap_weight)
         nsave_checked = _check_integer("nsave", nsave; min = 1)
@@ -707,13 +724,14 @@ struct TransitionConfig
             _transition_option(:variance_update, variance_update),
             _transition_option(:initialization, initialization),
             _check_positive("initial_sigma2", initial_sigma2),
-            _transition_option(:adaptation, adaptation),
+            adaptation_checked,
             _check_integer("nburn", nburn; min = 0),
             nsave_checked,
             nthin_checked,
             _transition_option(:save_schedule, save_schedule),
             _check_integer("nchains", nchains; min = 1),
             _check_seed("seed", seed),
+            ngfr_checked,
         )
     end
 end
@@ -731,6 +749,9 @@ const _MODEL_FORMAT = "bart-gaussian-model/2"
 const _MODEL_FORMAT_V3 = "bart-gaussian-model/3"
 const _PROBIT_FORMAT = "bart-probit-model/1"
 const _TRANSITION_FORMAT = "bart-transition/1"
+# Runs with grow-from-root warm-start sweeps (M10): the keys of format 1 with
+# `ngfr` after `adaptation`. Every other run keeps format 1 and its digest.
+const _TRANSITION_FORMAT_V2 = "bart-transition/2"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -882,8 +903,9 @@ function _canonical_string(c::ProbitModelConfig)
 end
 
 function _canonical_string(t::TransitionConfig)
+    warm = t.ngfr > 0 ? ("ngfr" => t.ngfr,) : ()
     return _canonical_json((
-        "format" => _TRANSITION_FORMAT,
+        "format" => t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,
         "grow_weight" => t.grow_weight,
         "prune_weight" => t.prune_weight,
@@ -899,6 +921,7 @@ function _canonical_string(t::TransitionConfig)
         "initialization" => t.initialization,
         "initial_sigma2" => t.initial_sigma2,
         "adaptation" => t.adaptation,
+        warm...,
         "nburn" => t.nburn,
         "nsave" => t.nsave,
         "nthin" => t.nthin,

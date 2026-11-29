@@ -420,8 +420,11 @@ function _pooled_moments(transform::ResponseTransform{T}, sums::Matrix{Float64},
     return mean, sd
 end
 
-function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, nburn::Int,
-    nsave::Int, nthin::Int)
+function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
+    nburn::Int, nsave::Int, nthin::Int)
+    # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so the
+    # chain is exactly the one of a run without it.
+    ngfr > 0 && grow_from_root!(sampler, ngfr)
     sample!(sampler, nburn)
     before = move_counts(sampler)
     for draw in 1:nsave
@@ -504,6 +507,14 @@ Run:
 - `nchains = 1`: independent chains from the same initial state with
   different random streams. With more than one thread they run in parallel;
   the result does not depend on the number of threads.
+- `ngfr = 0`: grow-from-root sweeps ([`grow_from_root!`](@ref)) that each
+  chain runs before its `nburn` sweeps, an approximate warm start (the
+  `num_gfr` of StochTree, with the package's own tree prior). The sweeps are
+  never saved; the saved draws come from the exact sampler that follows, so
+  `nburn` may be short but should not be zero for draws to be from near the
+  posterior. Recorded in `fit.transition` (`ngfr`, and
+  `adaptation = :grow_from_root_warm_start`); only the default
+  `constraint_policy` is supported.
 - `seed = nothing`, `rng = nothing`: `seed` (an integer in
   `0:typemax(UInt64)`) determines every chain. With `rng`, the seed is one
   `UInt64` drawn from it; with neither, one drawn from the default generator.
@@ -550,7 +561,7 @@ true
 ```
 """
 function bart(X::AbstractMatrix, y::AbstractVector;
-    nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing,
+    nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, ngfr = 0, seed = nothing, rng = nothing,
     retain = :trees, probes = nothing, sigest = nothing, float_type = Float64,
     cutpoints = nothing, response_transform = nothing, feature_names = nothing,
     preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
@@ -595,7 +606,11 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         initial_sigma2 = Float64(first_sampler.sigma2), grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
-        nchains = nchains)
+        nchains = nchains, ngfr = ngfr)
+    if transition.ngfr > 0 && first_sampler.prior.grid
+        throw(NotImplementedError("constraint_policy with ngfr > 0",
+            repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))
+    end
     samplers = [first_sampler]
     for chain in 2:transition.nchains
         push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
@@ -653,13 +668,14 @@ bart(X, y; kwargs...) = _bart_nonmatrix(X, y; kwargs...)
 function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
     transition::TransitionConfig)
     nburn, nsave, nthin = transition.nburn, transition.nsave, transition.nthin
+    ngfr = transition.ngfr
     nchains = length(samplers)
     if nchains == 1 || Threads.nthreads() == 1
-        return [_run_chain!(output, samplers[chain], chain, nburn, nsave, nthin)
+        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin)
                 for chain in 1:nchains]
     end
-    tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, nburn, nsave, nthin)
-             for chain in 1:nchains]
+    tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave,
+                 nthin) for chain in 1:nchains]
     results = map(tasks) do task
         try
             fetch(task)

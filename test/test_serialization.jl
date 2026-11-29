@@ -109,7 +109,7 @@
             @test load_fit(text) == fit
             document = JSON.parse(read(text, String))
             @test document["format"] == "BayesianAdditiveRegressionTrees.jl fit"
-            @test document["version"] == 1
+            @test document["version"] == 2
         end
     end
 
@@ -128,19 +128,42 @@
         document = BART._fit_document(fit)
         @test BART._fit_from_document(document) == fit
         future = deepcopy(document)
-        future["version"] = 2
-        @test occursin("unsupported fit format version 2",
+        future["version"] = 3
+        @test occursin("unsupported fit format version 3",
             message_of(() -> BART._fit_from_document(future)))
         # The version check also runs through both codecs.
         io = IOBuffer()
         write(io, BART._BINARY_MAGIC)
         BART._write_binary(io, future)
-        @test occursin("unsupported fit format version 2",
+        @test occursin("unsupported fit format version 3",
             message_of(() -> load_fit(seekstart(io))))
         text = IOBuffer()
         BART._write_json_document(text, future)
-        @test occursin("unsupported fit format version 2",
+        @test occursin("unsupported fit format version 3",
             message_of(() -> load_fit(seekstart(text))))
+        # Version 1 (before M10) had no `ngfr` in the transition; such a record
+        # is read as a run without warm-start sweeps, through both codecs.
+        old = deepcopy(document)
+        old["version"] = 1
+        delete!(old["fit"]["fields"]["transition"]["fields"], "ngfr")
+        @test BART._fit_from_document(deepcopy(old)) == fit
+        io1 = IOBuffer()
+        write(io1, BART._BINARY_MAGIC)
+        BART._write_binary(io1, old)
+        @test load_fit(seekstart(io1)) == fit
+        text1 = IOBuffer()
+        BART._write_json_document(text1, old)
+        @test load_fit(seekstart(text1)) == fit
+        # A version 1 record that already has the field is damaged.
+        bad = deepcopy(document)
+        bad["version"] = 1
+        @test occursin("version 1 record has an ngfr field",
+            message_of(() -> BART._fit_from_document(bad)))
+        # A version 2 record without it is damaged too.
+        missing_field = deepcopy(document)
+        delete!(missing_field["fit"]["fields"]["transition"]["fields"], "ngfr")
+        @test occursin("corrupt fit record",
+            message_of(() -> BART._fit_from_document(missing_field)))
         other = deepcopy(document)
         other["format"] = "something else"
         @test occursin("not a BayesianAdditiveRegressionTrees fit record",
@@ -182,5 +205,23 @@
             @test predict(loaded, newX; draws = true) == predict(probit, newX; draws = true)
             @test partial_dependence(loaded, :g).draws == partial_dependence(probit, :g).draws
         end
+    end
+
+    @testset "a record written before M10 (format version 1)" begin
+        # test/fixtures/fit-format-v1/small.bart was written by the package at
+        # commit fb4b14e (before the `ngfr` field) with
+        # bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128) on the
+        # data below. It loads as a run without warm-start sweeps, keeps its
+        # fingerprints, and equals the same fit made now (no draw moved).
+        X = reshape(collect(0.0:0.05:1.95), 40, 1)
+        y = sin.(3 .* vec(X))
+        old = load_fit(joinpath(_TESTDIR, "fixtures", "fit-format-v1", "small.bart"))
+        @test old.transition.ngfr == 0
+        @test old.transition_fingerprint ==
+              "c9985b8f0c6ee6210be3b5fc72bed0f6cb632f3bf8d2acc254021b4999a886ba"
+        @test old.model_fingerprint ==
+              "872c95f81b3399fa85a0ab8e4d9a49c35943d06ba5127d2400bc54e4577ca613"
+        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128)
+        @test predict(old, [0.5;;]) == [0.938406267589089]
     end
 end

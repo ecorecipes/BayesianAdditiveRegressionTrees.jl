@@ -79,9 +79,36 @@
         @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
         @test issubset(model_keys, Set(keys(v3)))
         transition_keys = Set(keys(parsed_transition))
+        # Format 1 serializes every field but `ngfr`, which format 2 adds
+        # (M10) and which appears only when it is positive.
         for f in fieldnames(TransitionConfig)
+            f === :ngfr && continue
             @test String(f) in transition_keys
         end
+    end
+
+    @testset "warm-start runs: transition format 2 (M10)" begin
+        # Pinned in M10 when the format was introduced; format 1 above is
+        # unchanged.
+        warm_string = replace(transition_string,
+            "\"format\":\"bart-transition/1\"" => "\"format\":\"bart-transition/2\"",
+            "\"adaptation\":\"none\"," =>
+                "\"adaptation\":\"grow_from_root_warm_start\",\"ngfr\":5,")
+        warm_digest = "a0ed8e8d65c502094e9e15c358c57ecbb7783c473c584ba00277ce941146eae7"
+        warm = reference_transition(; ngfr = 5)
+        @test warm.adaptation === :grow_from_root_warm_start
+        @test BART._canonical_string(warm) == warm_string
+        @test transition_fingerprint(warm) == warm_digest
+        @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
+        @test issubset(Set(String.(fieldnames(TransitionConfig))),
+            Set(keys(JSON.parse(warm_string))))
+        @test transition_fingerprint(reference_transition(; ngfr = 5,
+            adaptation = :grow_from_root_warm_start)) == warm_digest
+        @test transition_fingerprint(reference_transition(; ngfr = 0, adaptation = :none)) ==
+              transition_digest
+        @test_throws ArgumentError reference_transition(; ngfr = 5, adaptation = :none)
+        @test_throws ArgumentError reference_transition(; adaptation = :grow_from_root_warm_start)
+        @test_throws ArgumentError reference_transition(; ngfr = -1)
     end
 
     @testset "repeatable and independent of how a value is written" begin
@@ -193,6 +220,7 @@
             (; nsave = 500),
             (; nthin = 2),
             (; nchains = 4),
+            (; ngfr = 1),
         )
         digests = [transition_fingerprint(reference_transition(; kw...)) for kw in changes]
         @test all(!=(transition_digest), digests)
@@ -202,7 +230,9 @@
               transition_digest
 
         varied = Set(Symbol(only(keys(kw))) for kw in changes)
-        single_valued = Set(keys(BART._TRANSITION_OPTIONS))
+        # `adaptation` follows from `ngfr`.
+        single_valued = setdiff(Set(keys(BART._TRANSITION_OPTIONS)), Set([:adaptation]))
+        push!(varied, :adaptation)
         @test union(varied, single_valued) == Set(fieldnames(TransitionConfig))
     end
 end

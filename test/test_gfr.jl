@@ -239,6 +239,45 @@ const GFR_CASES = [
             println("  exact chain after grow-from-root: worst |z| = ", round(worst; digits = 2))
     end
 
+    @testset "bart(...; ngfr): the warm start inside a fit (M10)" begin
+        X = reshape(collect(0.0:0.05:1.95), 40, 1)
+        y = sin.(3 .* vec(X))
+        run(; kw...) = bart(X, y; ntrees = 8, nburn = 5, nsave = 4, nthin = 2, seed = 11, kw...)
+        warm = run(; ngfr = 3, nchains = 2)
+        @test warm.transition.ngfr == 3
+        @test warm.transition.adaptation === :grow_from_root_warm_start
+        @test warm.transition_fingerprint == transition_fingerprint(warm.transition)
+        @test JSON.parse(BART._canonical_string(warm.transition))["format"] ==
+              "bart-transition/2"
+        # The sweeps count in nsweeps, and are not saved.
+        @test warm.nsweeps == [3 + 5 + 4 * 2, 3 + 5 + 4 * 2]
+        @test size(sigma(warm)) == (4, 2)
+        @test warm == run(; ngfr = 3, nchains = 2)
+        # Each chain is the embeddable sampler warmed up and then sampled.
+        for chain in 1:2
+            sampler = BARTSampler(X, y; ntrees = 8, seed = 11, chain = chain)
+            grow_from_root!(sampler, 3)
+            sample!(sampler, 5)
+            sigmas = Float64[]
+            for _ in 1:4
+                sample!(sampler, 2)
+                push!(sigmas, sigma_to_original(sampler.data.transform, sqrt(sampler.sigma2)))
+            end
+            @test sigma(warm)[:, chain] ≈ sigmas
+        end
+        # ngfr = 0 is the run without warm start, bit for bit (format 1).
+        cold = run()
+        @test cold.transition.ngfr == 0 && cold.transition.adaptation === :none
+        @test cold == run(; ngfr = 0)
+        @test cold.transition_fingerprint != run(; ngfr = 1).transition_fingerprint
+        # Refusals.
+        @test_throws ArgumentError run(; ngfr = -1)
+        @test_throws BART.NotImplementedError run(; ngfr = 1,
+            constraint_policy = :globally_conditioned_prior)
+        # A warm-started fit is saved and loaded as any other.
+        @test BART._fit_from_document(BART._fit_document(warm)) == warm
+    end
+
     @testset "sampler state, models and options" begin
         X = reshape(collect(0.0:0.05:1.95), 40, 1)
         y = sin.(3 .* vec(X))

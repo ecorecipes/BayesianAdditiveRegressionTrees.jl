@@ -12,10 +12,10 @@
 # fingerprints and the cutpoint and feature digests, so a record that was
 # damaged or edited is rejected rather than loaded.
 #
-# Layout of a document (format version 1):
+# Layout of a document (format version 2):
 #
 #     {"format": "BayesianAdditiveRegressionTrees.jl fit",
-#      "version": 1,
+#      "version": 2,
 #      "package_version": "0.1.0-DEV",   (informational)
 #      "fit": <node>}
 #
@@ -38,9 +38,15 @@
 # A struct is rebuilt from its fields by name, so a field added to a type in
 # a later version is a format change: bump `_FIT_FORMAT_VERSION`, and keep a
 # reader for the old version or reject it with a message.
+#
+# Version 2 (M10) adds the field `ngfr` (grow-from-root warm-start sweeps) to
+# the transition configuration. A version 1 record is read as a run without
+# them: the field is supplied as 0, which reproduces its recorded transition
+# fingerprint (format 1 of the canonical string has no `ngfr` key).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 1
+const _FIT_FORMAT_VERSION = 2
+const _FIT_FORMAT_VERSIONS_READ = (1, 2)
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -215,11 +221,13 @@ function _fit_from_document(document)
         "not a BayesianAdditiveRegressionTrees fit record: format is " *
         "$(repr(get(document, "format", nothing)))"))
     version = get(document, "version", nothing)
-    version == _FIT_FORMAT_VERSION || throw(ArgumentError(
+    version in _FIT_FORMAT_VERSIONS_READ || throw(ArgumentError(
         "unsupported fit format version $(repr(version)); this version of the package " *
-        "reads version $_FIT_FORMAT_VERSION only (the record was written by package version " *
-        "$(repr(get(document, "package_version", "unknown"))))"))
-    fit = _decode_node(_field(document, "fit"))
+        "reads versions $(join(_FIT_FORMAT_VERSIONS_READ, " and ")) (the record was written " *
+        "by package version $(repr(get(document, "package_version", "unknown"))))"))
+    root = _field(document, "fit")
+    version == 1 && _upgrade_v1!(root)
+    fit = _decode_node(root)
     fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
     model_fingerprint(fit.model) == fit.model_fingerprint ||
         _throw_corrupt("the model configuration does not match its fingerprint")
@@ -229,6 +237,22 @@ function _fit_from_document(document)
         fit.model.features_sha256 == fit.data.features_sha256 ||
         _throw_corrupt("the model configuration does not match the stored data")
     return fit
+end
+
+# A version 1 record has no `ngfr` in its transition configuration: supply
+# the value 0 of a run without warm-start sweeps. Anything else that does not
+# match the current layout is still rejected by `_decode_struct`.
+function _upgrade_v1!(root)
+    root isa AbstractDict || _throw_corrupt("the fit node is not a dictionary")
+    fields = get(root, "fields", nothing)
+    fields isa AbstractDict || return root
+    transition = get(fields, "transition", nothing)
+    transition isa AbstractDict || return root
+    tfields = get(transition, "fields", nothing)
+    tfields isa AbstractDict || return root
+    haskey(tfields, "ngfr") && _throw_corrupt("a version 1 record has an ngfr field")
+    tfields["ngfr"] = _node("int", "v" => Int64(0))
+    return root
 end
 
 # ─── Binary codec ───────────────────────────────────────────────────────────

@@ -4,6 +4,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart(...; ngfr)`: grow-from-root warm start inside a fit (M10).** Each
+  chain runs `ngfr` grow-from-root sweeps (`grow_from_root!`, approximate,
+  never saved) before its `nburn` exact sweeps. `TransitionConfig` gains the
+  field `ngfr`; `adaptation = :grow_from_root_warm_start` is now supported and
+  follows from `ngfr > 0` (a contradicting value is an `ArgumentError`). The
+  canonical transition string of a warm-started run has the new format
+  `bart-transition/2` (an `ngfr` key after `adaptation`); every run without
+  warm start keeps format `bart-transition/1` and its digest, so no pinned
+  digest or draw moves. **Fit format version 2**: the saved transition
+  carries `ngfr`. `load_fit` reads versions 1 and 2; a version 1 record is
+  read as a run with `ngfr = 0`, which reproduces its recorded fingerprint
+  (`test/fixtures/fit-format-v1/small.bart` was written before the change).
+
 - **One naming scheme for the public API (M10,
   `lab/wiki/decisions/0016-api-naming.md`).** Every model other than `bart`
   and `bcf` is fitted by `bart_<model>`, returns a `<Model>Fit` and, where it

@@ -174,9 +174,17 @@
             @test_throws ArgumentError reference_model(; name => :no_such_option)
         end
         for (name, (supported, planned)) in pairs(BART._TRANSITION_OPTIONS)
-            @test length(supported) == 1
-            @test getfield(reference_transition(; name => only(supported)), name) ===
-                  only(supported)
+            if name === :adaptation
+                # M10: two values, each implied by `ngfr`.
+                @test supported == (:none, :grow_from_root_warm_start)
+                @test reference_transition(; adaptation = :none).adaptation === :none
+                @test reference_transition(; ngfr = 1,
+                    adaptation = :grow_from_root_warm_start).ngfr == 1
+            else
+                @test length(supported) == 1
+                @test getfield(reference_transition(; name => only(supported)), name) ===
+                      only(supported)
+            end
             for value in planned
                 @test_throws NotImplementedError reference_transition(; name => value)
             end
@@ -216,15 +224,19 @@
         @test_throws NotImplementedError reference_transition(; algorithm = :particle_gibbs)
         @test_throws NotImplementedError reference_transition(;
             algorithm = :grow_from_root_approximate)
-        @test_throws NotImplementedError reference_transition(;
+        # M10: the grow-from-root warm start is implemented and follows from
+        # `ngfr`; stating it without sweeps is a contradiction.
+        @test reference_transition(; ngfr = 2).adaptation === :grow_from_root_warm_start
+        @test_throws ArgumentError reference_transition(;
             adaptation = :grow_from_root_warm_start)
         @test_throws "algorithm = :particle_gibbs is not implemented; supported: :local_mh_gibbs" reference_transition(;
             algorithm = :particle_gibbs)
     end
 
-    @testset "NotImplementedError is internal" begin
+    @testset "NotImplementedError is public, not exported" begin
         @test NotImplementedError <: Exception
-        @test !(:NotImplementedError in names(BART))
+        @test !Base.isexported(BART, :NotImplementedError)
+        @test Base.ispublic(BART, :NotImplementedError)
         err = NotImplementedError("routing", ":soft", ":hard_le_left_gt_right")
         @test sprint(showerror, err) ==
               "NotImplementedError: routing = :soft is not implemented; " *

@@ -34,10 +34,20 @@ julia> sampler.nsweeps
 205
 ```
 
-Keep draws only from the exact sweeps that follow. [`bart`](@ref) does not
-take a number of grow-from-root sweeps: the record of a run
-([`TransitionConfig`](@ref)) has no field for it yet, and a fit whose
-transition could not be reproduced from its record is not offered.
+Keep draws only from the exact sweeps that follow.
+
+[`bart`](@ref) does the same in every chain with `ngfr`, the number of
+grow-from-root sweeps run before the `nburn` exact sweeps (StochTree calls
+it `num_gfr`). The grow-from-root sweeps are never saved, and the run's
+record ([`TransitionConfig`](@ref)) states them, so the fit can be
+reproduced from it:
+
+```jldoctest gfr
+julia> fit = bart(X, y; ntrees = 10, ngfr = 5, nburn = 100, nsave = 100, seed = 3);
+
+julia> fit.transition.ngfr, fit.transition.adaptation, fit.nsweeps
+(5, :grow_from_root_warm_start, [205])
+```
 
 ```@docs
 grow_from_root!
