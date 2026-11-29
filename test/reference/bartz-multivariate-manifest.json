@@ -2,7 +2,13 @@
   "manifest_version": 1,
   "declared": "2026-11-29T04:27:00Z",
   "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model with vector leaves (fixed_depth_mvbart, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels, and before any P0 comparison of the multivariate kernels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; lab/wiki/provenance/fixed-depth-multivariate.md), the package's own tests (exact posteriors and Geweke tests, test/test_fixed_depth_mv.jl), and the generated data (cutpoint counts, response ranges and means), whose digests are below.",
-  "amendments": [],
+  "amendments": [
+    {
+      "when": "2026-11-29T04:35:00Z, after the full plan (results/summary-bartz-mv-full.json) and before any run of the plan added here",
+      "what": "amendment 1: plan 'long' added (4 chains, burn 5000, thin 25, nsave 2000, seed label 2026112971). No workload, functional, margin, policy or prediction changed; the predictions of 'full' apply to 'long'.",
+      "why": "in the full plan 12 of 21 functionals missed a readiness gate on one side or both (bulk ESS 32 to 380 against 400, split R-hat up to 1.20 against 1.01); none failed and every |delta| was below its bound (largest |delta| / bound 0.56). CLAUDE.md: lengthen the chains, never change a margin."
+    }
+  ],
   "policy": {
     "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
     "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
@@ -65,7 +71,8 @@
       },
       "expected": {
         "short": {"sigma": "pass", "f_continuous": "pass", "tree_size": "none"},
-        "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
+        "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"},
+        "long": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
       }
     },
     {
@@ -95,7 +102,8 @@
       },
       "expected": {
         "short": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "none", "tree_size": "none"},
-        "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"}
+        "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"},
+        "long": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"}
       }
     }
   ],
@@ -113,6 +121,14 @@
     "thin": 5,
     "nsave": 2000,
     "seed_labels": ["2026112991"]
+  },
+  "long": {
+    "purpose": "the screen after amendment 1, by test/reference/run_bartz_multivariate.jl long; reported in lab/wiki/parity/bartz-multivariate.md",
+    "chains": 4,
+    "burn": 5000,
+    "thin": 25,
+    "nsave": 2000,
+    "seed_labels": ["2026112971"]
   },
   "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group; 'none' means no prediction (the short plan is too short for the readiness gates on that group). The short-plan test fails only on a 'fail' verdict for a group predicted to pass; every verdict is reported."
 }
