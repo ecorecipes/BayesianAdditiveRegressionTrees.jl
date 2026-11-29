@@ -1,73 +1,28 @@
 """
     BayesianAdditiveRegressionTrees
 
-Bayesian additive regression trees in Julia. Milestones M0 to M3 of its
-roadmap are done and M5 is in progress: it fits Gaussian regression with
-constant leaves by a backfitting Markov chain, on numeric matrices or on
-tables with categorical and missing values. [`bart`](@ref) fits it and
-returns a [`BARTFit`](@ref), from which
-`predict`, [`posterior_predictive`](@ref), [`credible_interval`](@ref),
-[`predictive_interval`](@ref) and [`sigma`](@ref) produce results in the
-original units of the response. The layers underneath (training data, prior
-calibration, analytic leaf kernels, trees and partitions, the tree prior and
-the proposals) are exported and tested separately.
+Bayesian additive regression trees in Julia: the classic sum-of-trees model
+fitted by an exact Markov chain ([`bart`](@ref), returning a
+[`BARTFit`](@ref)), its outcome models (probit, logit, multinomial,
+complementary log-log, survival, competing risks, recurrent events,
+accelerated failure time), and the model extensions of other BART engines,
+each fitted by its own `bart_<model>` function or by [`bcf`](@ref). Results
+are in the original units of the response; `predict`, `fitted`,
+[`sigma`](@ref), [`posterior_predictive`](@ref), [`credible_interval`](@ref)
+and [`predictive_interval`](@ref) are the shared verbs, with a method for
+each fit type that supports them (the API overview of the manual has the
+table). The layers underneath (training data, prior calibration, analytic
+leaf kernels, trees and partitions, the tree prior, the proposals and the
+embeddable sampler) are exported and tested separately.
 
-The model is the package's own finite-grid contract and is not claimed to be
-equivalent to the defaults of any other BART implementation.
+The models are the package's own finite-grid contracts and are not claimed
+to be equivalent to the defaults of any other BART implementation. Ported
+algorithms are checked against their source engine in the experimental,
+unexported `Compat` submodule; algorithms reimplemented from papers are
+checked analytically and by statistical comparison. Grow-from-root and
+BART-BMA are approximate and say so.
 
-Exports:
-
-- Configuration and fingerprints: [`GaussianModelConfig`](@ref),
-  [`TransitionConfig`](@ref), [`model_fingerprint`](@ref),
-  [`transition_fingerprint`](@ref).
-- Data: [`BARTData`](@ref), [`bin_predictors`](@ref),
-  [`ResponseTransform`](@ref), [`transform_response`](@ref),
-  [`mean_to_original`](@ref), [`sigma_to_original`](@ref),
-  [`variance_to_original`](@ref), [`sigma_to_transformed`](@ref),
-  [`loglikelihood_to_original`](@ref).
-- Prior calibration: [`leaf_scale`](@ref), [`calibrate_lambda`](@ref),
-  [`check_calibration`](@ref), [`gaussian_model_config`](@ref).
-- Gaussian leaf kernels: [`LeafSufficientStats`](@ref),
-  [`leaf_sufficient_stats`](@ref), [`leaf_log_marginal`](@ref),
-  [`leaf_log_marginal_reference`](@ref), [`leaf_conditional`](@ref),
-  [`leaf_conditional_reference`](@ref), [`draw_leaf_mean`](@ref),
-  [`noise_variance_conditional`](@ref), [`draw_noise_variance`](@ref).
-- Trees and routing: [`Tree`](@ref), [`grow!`](@ref), [`prune!`](@ref),
-  [`leaves`](@ref), [`internal_nodes`](@ref), [`cherries`](@ref),
-  [`tree_key`](@ref), [`validate_tree`](@ref), [`leaf_node`](@ref),
-  [`leaf_nodes`](@ref), [`leaf_node_reference`](@ref).
-- Observation partitions and legal rules: [`TreeState`](@ref),
-  [`refresh_leaf_stats!`](@ref), [`legal_rules`](@ref),
-  [`legal_rules_reference`](@ref), [`validate_state`](@ref).
-- Tree prior: [`TreePrior`](@ref), [`split_probability`](@ref),
-  [`node_split_probability`](@ref), [`rule_log_prior`](@ref),
-  [`logprior`](@ref), [`draw_tree`](@ref).
-- Grow and prune proposals: [`GrowPruneProposal`](@ref),
-  [`move_probabilities`](@ref), [`ProposalWorkspace`](@ref),
-  [`ProposalTrace`](@ref), [`propose_grow!`](@ref), [`propose_prune!`](@ref),
-  [`propose!`](@ref), [`commit!`](@ref), [`rollback!`](@ref),
-  [`structure_step!`](@ref).
-- Fitting: [`bart`](@ref), [`BARTFit`](@ref), [`noise_scale_estimate`](@ref),
-  [`BARTSampler`](@ref), [`sample!`](@ref), [`validate_sampler`](@ref).
-- Prediction: `predict`, `predict!`, [`posterior_predictive`](@ref),
-  [`posterior_predictive!`](@ref), [`credible_interval`](@ref),
-  [`predictive_interval`](@ref), [`sigma`](@ref), and the StatsAPI verbs
-  `fitted`, `residuals`, `response` and `nobs`. `StatsAPI.fit(BARTFit, X, y)`
-  is defined; the name `fit` is not exported.
-- Diagnostics: [`move_counts`](@ref), [`acceptance_rates`](@ref),
-  [`tree_sizes`](@ref), [`tree_depths`](@ref), [`varcount`](@ref),
-  [`convergence_diagnostics`](@ref).
-- Predictors from tables (M5): [`PredictorMap`](@ref),
-  [`PredictorVariable`](@ref), [`encode_predictors`](@ref),
-  [`predictor_groups`](@ref), [`MidpointGrid`](@ref), [`QuantileGrid`](@ref),
-  [`UniformGrid`](@ref).
-- Summaries and saved fits (M5): [`variable_inclusion`](@ref),
-  [`partial_dependence`](@ref), [`save_fit`](@ref), [`load_fit`](@ref), and
-  the MLJ model [`BARTRegressor`](@ref) (with MLJModelInterface loaded).
-- Grow-from-root warm start (M7): [`grow_from_root!`](@ref), an approximate
-  sampler to start the exact chain of a [`BARTSampler`](@ref) from.
-- Leaf regression on a basis (M7): [`BasisSampler`](@ref),
-  [`bart_basis`](@ref), [`BasisFit`](@ref), [`basis_coefficients`](@ref).
+Public but not exported: `NotImplementedError` and `NumericalStateError`.
 """
 module BayesianAdditiveRegressionTrees
 

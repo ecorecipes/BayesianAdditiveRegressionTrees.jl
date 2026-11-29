@@ -119,56 +119,6 @@ The profile's `math` keyword chooses where `log` and `pow` come from:
 C library of the running system, which is what an engine built there calls)
 or a `ReplayMath` that returns recorded values and checks the arguments.
 
-## Variate sources
-
-```@docs
-BayesianAdditiveRegressionTrees.Compat
-BayesianAdditiveRegressionTrees.Compat.VariateSource
-BayesianAdditiveRegressionTrees.Compat.draw_uniform
-BayesianAdditiveRegressionTrees.Compat.draw_standard_normal
-BayesianAdditiveRegressionTrees.Compat.draw_gamma
-BayesianAdditiveRegressionTrees.Compat.begin_block!
-BayesianAdditiveRegressionTrees.Compat.consumed
-BayesianAdditiveRegressionTrees.Compat.finish!
-BayesianAdditiveRegressionTrees.Compat.RNGSource
-BayesianAdditiveRegressionTrees.Compat.TapeSource
-BayesianAdditiveRegressionTrees.Compat.TapeError
-BayesianAdditiveRegressionTrees.Compat.RecordingSource
-BayesianAdditiveRegressionTrees.Compat.MT19937
-BayesianAdditiveRegressionTrees.Compat.next_u32!
-```
-
-## Strict arithmetic
-
-```@docs
-BayesianAdditiveRegressionTrees.Compat.MathProvider
-BayesianAdditiveRegressionTrees.Compat.JuliaMath
-BayesianAdditiveRegressionTrees.Compat.SystemLibm
-BayesianAdditiveRegressionTrees.Compat.system_libm_name
-BayesianAdditiveRegressionTrees.Compat.system_libm_available
-BayesianAdditiveRegressionTrees.Compat.ReplayMath
-BayesianAdditiveRegressionTrees.Compat.ReplayMismatch
-BayesianAdditiveRegressionTrees.Compat.strict_log
-BayesianAdditiveRegressionTrees.Compat.strict_pow
-BayesianAdditiveRegressionTrees.Compat.strict_exp
-BayesianAdditiveRegressionTrees.Compat.strict_sum
-BayesianAdditiveRegressionTrees.Compat.strict_sum_squares
-```
-
-## Profiles
-
-```@docs
-BayesianAdditiveRegressionTrees.Compat.AbstractProfile
-BayesianAdditiveRegressionTrees.Compat.profile_id
-BayesianAdditiveRegressionTrees.Compat.engine_version
-BayesianAdditiveRegressionTrees.Compat.math_provider
-BayesianAdditiveRegressionTrees.Compat.Divergence
-BayesianAdditiveRegressionTrees.Compat.divergences
-```
-
-## The StochTree 0.4.5 profile
-
-```@autodocs
-Modules = [BayesianAdditiveRegressionTrees.Compat]
-Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/leaf_models.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl", "stochtree/random_effects.jl", "stochtree/variance_forest.jl"]
-```
+The types and functions of the submodule are on two further pages:
+[Compatibility Mode: variate sources, arithmetic and profiles](compat_api.md) and
+[Compatibility Mode: the StochTree 0.4.5 profile](compat_stochtree.md).

@@ -36,7 +36,8 @@ coefficients.
 - `acceptance`: proposed and accepted grow and prune moves.
 - `seed`: the realized seed; `nburn`, `nthin`.
 
-Use `predict(fit, X; Z)`, [`varying_coefficients`](@ref) and `sigma(fit)`.
+Use `predict(fit, X; Z)`, `fitted(fit)` (the posterior mean at the training
+rows, `fitted_mean`), [`varying_coefficients`](@ref) and `sigma(fit)`.
 
 # Example
 
@@ -526,11 +527,13 @@ function varying_coefficients(fit::FlexFit, X)
 end
 
 """
-    predict(fit::FlexFit, X; Z = nothing) -> Matrix{Float64}
+    predict(fit::FlexFit, X; Z = nothing, draws = false)
 
-Posterior draws of the regression function of a [`bart_flex`](@ref) fit at
-the rows of `X` (and of the modifiers `Z`, required when the fit has them),
-in the units of the response: an `ndraws × n` matrix, chain 1's draws first.
+The regression function of a [`bart_flex`](@ref) fit at the rows of `X` (and
+of the modifiers `Z`, required when the fit has them), in the units of the
+response: the posterior mean, a vector with one element per row, or with
+`draws = true` the draws, an array of size `(nsave, nchains, nrows)`, as for
+every other fit type.
 
 # Example
 
@@ -542,11 +545,11 @@ julia> X = (g = repeat(["a", "b"], 20),);
 julia> fit = bart_flex(X, [g == "a" ? 1.0 : 2.0 for g in X.g] .+ 0.01 .* sin.(1:40);
                        ntrees = 5, nburn = 50, nsave = 20, seed = 4);
 
-julia> size(predict(fit, (g = ["a", "b", "b"],)))
-(20, 3)
+julia> size(predict(fit, (g = ["a", "b", "b"],))), size(predict(fit, (g = ["a"],); draws = true))
+((3,), (20, 1, 1))
 ```
 """
-function predict(fit::FlexFit, X; Z = nothing)
+function predict(fit::FlexFit, X; Z = nothing, draws::Bool = false)
     _flex_check_trees(fit)
     codes = _flex_encode(fit.layout, X, "X")
     n = size(codes, 1)
@@ -563,7 +566,11 @@ function predict(fit::FlexFit, X; Z = nothing)
         end
         out[d, i] = fit.ymean + fit.ysd * value
     end
-    return out
+    nsave, nchains = size(fit.sigma)
+    draws && return reshape(out, nsave, nchains, n)
+    return vec(sum(out; dims = 1)) ./ size(out, 1)
 end
 
 sigma(fit::FlexFit) = copy(fit.sigma)
+# M10: the verb every other fit type with a training mean has.
+fitted(fit::FlexFit) = copy(fit.fitted_mean)

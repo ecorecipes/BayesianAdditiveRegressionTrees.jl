@@ -835,7 +835,7 @@ julia> fit = bart_particle_gibbs(X, bernoulli; leaf_sd = 0.5, ntrees = 10, nburn
            nsave = 100, seed = 4)
 ParticleGibbsFit(100 draws, 10 trees, 10 particles, Float64)
 
-julia> f = predict(fit, [0.1; 0.9;;]); sum(f[1, :]) < 0 < sum(f[2, :])
+julia> f = predict(fit, [0.1; 0.9;;]); f[1] < 0 < f[2]
 true
 ```
 """
@@ -867,17 +867,23 @@ The posterior mean of the sum of trees at the training rows.
 fitted(fit::ParticleGibbsFit) = vec(sum(fit.draws; dims = 2)) ./ size(fit.draws, 2)
 
 """
-    predict(fit::ParticleGibbsFit, X) -> Matrix
+    predict(fit::ParticleGibbsFit, X; draws = false)
 
-The saved draws of the sum of trees at the rows of `X` (rows by draws).
+The sum of trees at the rows of `X` (on the scale of the caller's
+likelihood): the posterior mean, a vector with one element per row, or with
+`draws = true` the saved draws, an array of size `(nsave, 1, nrows)` (one
+chain), as for the other fit types. `fit.draws` holds the draws at the
+training rows, rows by draws.
 """
-function predict(fit::ParticleGibbsFit{T}, X) where {T}
+function predict(fit::ParticleGibbsFit{T}, X; draws::Bool = false) where {T}
     bins = bin_predictors(fit.ensemble.data, X)
-    out = Matrix{T}(undef, size(bins, 1), length(fit.forests))
+    nsave = length(fit.forests)
+    out = Array{T,3}(undef, nsave, 1, size(bins, 1))
     for (d, forest) in enumerate(fit.forests)
-        out[:, d] = _pg_forest_predict(T, forest, bins)
+        out[d, 1, :] = _pg_forest_predict(T, forest, bins)
     end
-    return out
+    draws && return out
+    return vec(sum(out; dims = (1, 2))) ./ nsave
 end
 
 # ─── Prior draws (used by the Distributions extension) ──────────────────────

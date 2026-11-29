@@ -4,6 +4,16 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Shared verbs and the manual's API pages (M10).** `predict` on a
+  `FlexFit` and on a `ParticleGibbsFit` now returns the posterior mean (a
+  vector), and with `draws = true` the draws as an `(nsave, nchains, nrows)`
+  array, like every other fit type; before, both returned a draws matrix.
+  `fitted(::FlexFit)` is new. The API reference is split into an overview
+  (with a table of which fit type has which verb), configuration, fitting,
+  the sampler and trees; the compatibility-mode page into an overview and
+  three reference pages; the navigation is grouped; a Vignettes page lists
+  the vignettes. No page exceeds Documenter's size warning.
+
 - **`bart(...; ngfr)`: grow-from-root warm start inside a fit (M10).** Each
   chain runs `ngfr` grow-from-root sweeps (`grow_from_root!`, approximate,
   never saved) before its `nburn` exact sweeps. `TransitionConfig` gains the

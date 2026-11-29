@@ -1,0 +1,51 @@
+# Compatibility Mode: variate sources, arithmetic and profiles
+
+The building blocks of the experimental `Compat` submodule; what it is for
+and how a profile is run are on [Compatibility Mode](compat.md).
+
+## Variate sources
+
+```@docs
+BayesianAdditiveRegressionTrees.Compat
+BayesianAdditiveRegressionTrees.Compat.VariateSource
+BayesianAdditiveRegressionTrees.Compat.draw_uniform
+BayesianAdditiveRegressionTrees.Compat.draw_standard_normal
+BayesianAdditiveRegressionTrees.Compat.draw_gamma
+BayesianAdditiveRegressionTrees.Compat.begin_block!
+BayesianAdditiveRegressionTrees.Compat.consumed
+BayesianAdditiveRegressionTrees.Compat.finish!
+BayesianAdditiveRegressionTrees.Compat.RNGSource
+BayesianAdditiveRegressionTrees.Compat.TapeSource
+BayesianAdditiveRegressionTrees.Compat.TapeError
+BayesianAdditiveRegressionTrees.Compat.RecordingSource
+BayesianAdditiveRegressionTrees.Compat.MT19937
+BayesianAdditiveRegressionTrees.Compat.next_u32!
+```
+
+## Strict arithmetic
+
+```@docs
+BayesianAdditiveRegressionTrees.Compat.MathProvider
+BayesianAdditiveRegressionTrees.Compat.JuliaMath
+BayesianAdditiveRegressionTrees.Compat.SystemLibm
+BayesianAdditiveRegressionTrees.Compat.system_libm_name
+BayesianAdditiveRegressionTrees.Compat.system_libm_available
+BayesianAdditiveRegressionTrees.Compat.ReplayMath
+BayesianAdditiveRegressionTrees.Compat.ReplayMismatch
+BayesianAdditiveRegressionTrees.Compat.strict_log
+BayesianAdditiveRegressionTrees.Compat.strict_pow
+BayesianAdditiveRegressionTrees.Compat.strict_exp
+BayesianAdditiveRegressionTrees.Compat.strict_sum
+BayesianAdditiveRegressionTrees.Compat.strict_sum_squares
+```
+
+## Profiles
+
+```@docs
+BayesianAdditiveRegressionTrees.Compat.AbstractProfile
+BayesianAdditiveRegressionTrees.Compat.profile_id
+BayesianAdditiveRegressionTrees.Compat.engine_version
+BayesianAdditiveRegressionTrees.Compat.math_provider
+BayesianAdditiveRegressionTrees.Compat.Divergence
+BayesianAdditiveRegressionTrees.Compat.divergences
+```

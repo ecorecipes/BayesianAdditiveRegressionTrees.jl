@@ -39,6 +39,11 @@ makedocs(;
         repolink = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
         prettyurls = get(ENV, "CI", "false") == "true",
         canonical = "https://ecorecipes.github.io/BayesianAdditiveRegressionTrees.jl",
+        # The search index covers every page of the manual and grows with it
+        # (560 KiB at M10, over the 500 KiB default warning); 1 MiB still
+        # loads quickly. Page sizes keep the default limits: a page over
+        # 100 KiB is split instead (lab/wiki/milestones/m10-completion.md).
+        search_size_threshold_warn = 2^20,
     ),
     # Pages are added as their features land; the site does not document an
     # unbuilt feature (lab/wiki/plan/package-style.md).
@@ -47,27 +52,44 @@ makedocs(;
         "Getting Started" => "getting_started.md",
         "The BART Model" => "model.md",
         "Predictors" => "predictors.md",
+        "Outcome Models" => [
+            "Binary, Categorical and Time-to-Event Outcomes" => "outcomes.md",
+            "Complementary Log-Log Outcomes" => "cloglog.md",
+            "Heteroskedastic Regression" => "heteroskedastic.md",
+            "Multivariate and Mixed Outcomes" => "multivariate.md",
+        ],
+        "Model Extensions" => [
+            "Leaf Regression on a Basis" => "leaf_regression.md",
+            "Random Effects" => "random_effects.md",
+            "Bayesian Causal Forests" => "causal_forests.md",
+            "Soft Trees" => "softbart.md",
+            "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
+            "Missing Data, Variable Selection and Interactions" => "missing_data.md",
+            "BART-BMA (Approximate)" => "bart_bma.md",
+        ],
+        "Samplers" => [
+            "Grow-from-Root Warm Starts" => "gfr.md",
+            "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
+            "Particle Gibbs and Turing" => "particle_gibbs.md",
+        ],
         "Diagnostics" => "diagnostics.md",
         "Integrations" => "integrations.md",
-        "Binary, Categorical and Time-to-Event Outcomes" => "outcomes.md",
-        "API Reference" => "api.md",
-        "API Reference: fitting and prediction" => "api_sampler.md",
-        "API Reference: trees and moves" => "api_trees.md",
-        "Compatibility Mode" => "compat.md",
         "Comparison with Other Engines" => "comparison.md",
-        "Grow-from-Root Warm Starts" => "gfr.md",
-        "Leaf Regression on a Basis" => "leaf_regression.md",
-        "Random Effects" => "random_effects.md",
-        "Heteroskedastic Regression" => "heteroskedastic.md",
-        "Bayesian Causal Forests" => "causal_forests.md",
-        "Complementary Log-Log Outcomes" => "cloglog.md",
-        "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
-        "Multivariate and Mixed Outcomes" => "multivariate.md",
-        "Soft Trees" => "softbart.md",
-        "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
-        "Missing Data, Variable Selection and Interactions" => "missing_data.md",
-        "BART-BMA (Approximate)" => "bart_bma.md",
-        "Particle Gibbs and Turing" => "particle_gibbs.md",
+        "Compatibility Mode" => [
+            "Overview" => "compat.md",
+            "Variate Sources, Arithmetic and Profiles" => "compat_api.md",
+            "The StochTree 0.4.5 Profile" => "compat_stochtree.md",
+            "StochTree 0.4.5: Grow-from-Root and Model Extensions" =>
+                "compat_stochtree_models.md",
+        ],
+        "Vignettes" => "vignettes.md",
+        "API Reference" => [
+            "Overview" => "api.md",
+            "Configuration, Data and Kernels" => "api_config.md",
+            "Fitting and Prediction" => "api_fit.md",
+            "The Sampler" => "api_sampler.md",
+            "Trees and Moves" => "api_trees.md",
+        ],
     ],
 )
 

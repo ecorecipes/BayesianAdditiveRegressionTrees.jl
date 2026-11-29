@@ -315,13 +315,15 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
         @test f1.levels[1] == ["a", "b", "c", "d", "missing"]
         @test size(f1.varcounts) == (20, 2, 2, 2)
         beta = varying_coefficients(f1, X)
-        pred = predict(f1, X; Z = z)
-        @test size(pred) == (40, n)
+        pred = reshape(predict(f1, X; Z = z, draws = true), 40, n)
+        @test size(predict(f1, X; Z = z, draws = true)) == (20, 2, n)
         @test pred ≈ beta[:, :, 1] .+ beta[:, :, 2] .* z' rtol = 1e-10
         @test vec(sum(pred; dims = 1)) ./ 40 ≈ f1.fitted_mean rtol = 1e-10
+        @test predict(f1, X; Z = z) ≈ f1.fitted_mean rtol = 1e-10
+        @test fitted(f1) == f1.fitted_mean
         @test_throws ArgumentError predict(f1, X)
         # New data with a missing value use the missing level.
-        @test size(predict(f1, (g = [missing], x = [0.5]); Z = [0.0])) == (40, 1)
+        @test size(predict(f1, (g = [missing], x = [0.5]); Z = [0.0], draws = true)) == (20, 2, 1)
         f3 = bart_flex((g = ["a", "b", "c", "d"][1 .+ (0:n-1) .% 4], x = x), y; ntrees = 5,
             nburn = 5, nsave = 5, seed = 1)
         @test_throws ArgumentError predict(f3, (g = [missing], x = [0.5]))
@@ -340,7 +342,7 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
         f6 = bart_flex(X, y; kw..., nchains = 2, seed = 5, probes = P, probes_Z = Pz,
             keep_trees = false)
         @test f5.sigma == f1.sigma
-        @test reshape(f5.probe_draws, 40, 3) ≈ predict(f5, P; Z = Pz) rtol = 1e-12
+        @test f5.probe_draws ≈ predict(f5, P; Z = Pz, draws = true) rtol = 1e-12
         @test reshape(f5.probe_coefficients, 40, 3, 2) ≈ varying_coefficients(f5, P) rtol = 1e-12
         @test f6.probe_draws == f5.probe_draws
         @test_throws ArgumentError predict(f6, P; Z = Pz)

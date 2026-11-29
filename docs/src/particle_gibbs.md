@@ -41,9 +41,9 @@ julia> fit = bart_particle_gibbs(X, poisson; leaf_sd = 0.3, ntrees = 20, nburn =
            seed = 1)
 ParticleGibbsFit(200 draws, 20 trees, 10 particles, Float64)
 
-julia> rate = exp.(predict(fit, [0.25; 0.75;;]));
+julia> rate = exp.(predict(fit, [0.25; 0.75;;]; draws = true));
 
-julia> sum(rate[1, :]) / 200 < sum(rate[2, :]) / 200
+julia> sum(rate[:, 1, 1]) / 200 < sum(rate[:, 1, 2]) / 200
 true
 ```
 

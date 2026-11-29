@@ -32,7 +32,7 @@ julia> y = [mu[v] for v in g] .+ 0.2 .* sin.(1:120);
 
 julia> fit = bart_flex((g = g,), y; ntrees = 20, nburn = 200, nsave = 200, seed = 1);
 
-julia> f = vec(sum(predict(fit, (g = ["a", "c", "e"],)); dims = 1)) ./ 200;
+julia> f = predict(fit, (g = ["a", "c", "e"],));
 
 julia> all(abs.(f .- [1.0, -1.0, 0.0]) .< 0.2)
 true

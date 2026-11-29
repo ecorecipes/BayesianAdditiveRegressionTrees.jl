@@ -4,96 +4,91 @@
 BayesianAdditiveRegressionTrees
 ```
 
-## Configuration
+## Naming
 
-```@docs
-GaussianModelConfig
-TransitionConfig
-```
+Every model is fitted by one function: [`bart`](@ref) for the classic
+model, [`bcf`](@ref) for Bayesian causal forests and `bart_<model>` for
+every other model. Each returns a `<Model>Fit`, and a model with an
+embeddable sampler has a `<Model>Sampler` (decision 0016 in the repository's
+wiki). Run lengths are `nburn`, `nsave`, `nthin` and `nchains`, randomness
+is `seed` or `rng`, the number of trees is `ntrees`, and an outcome is an
+[`AbstractOutcome`](@ref) object.
 
-## Model configurations for other outcomes and split priors
+| Function | Fit | Sampler | Page |
+| :---- | :---- | :---- | :---- |
+| [`bart`](@ref) | [`BARTFit`](@ref) | [`BARTSampler`](@ref) | [Getting Started](getting_started.md), [Outcomes](outcomes.md) |
+| [`bart_basis`](@ref) | [`BasisFit`](@ref) | [`BasisSampler`](@ref) | [Leaf Regression on a Basis](leaf_regression.md) |
+| [`bart_random_effects`](@ref) | [`RandomEffectsFit`](@ref) | | [Random Effects](random_effects.md) |
+| [`bart_heteroskedastic`](@ref) | [`HeteroskedasticFit`](@ref) | | [Heteroskedastic Regression](heteroskedastic.md) |
+| [`bcf`](@ref) | [`BCFFit`](@ref) | | [Bayesian Causal Forests](causal_forests.md) |
+| [`bart_cloglog`](@ref) | [`CloglogFit`](@ref) | | [Complementary Log-Log Outcomes](cloglog.md) |
+| [`bart_multinomial`](@ref) | [`MultinomialFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_survival`](@ref) | [`SurvivalFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_competing_risks`](@ref) | [`CompetingRisksFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_recurrent`](@ref) | [`RecurrentFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_aft`](@ref) | [`AFTFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_fixed_depth`](@ref) | [`FixedDepthFit`](@ref) | [`FixedDepthSampler`](@ref) | [Fixed-Depth Trees](fixed_depth.md) |
+| [`bart_multivariate`](@ref) | [`MultivariateFit`](@ref) | [`MultivariateSampler`](@ref) | [Multivariate Outcomes](multivariate.md) |
+| [`bart_soft`](@ref) | [`SoftFit`](@ref) | | [Soft Trees](softbart.md) |
+| [`bart_flex`](@ref) | [`FlexFit`](@ref) | | [Categorical Subsets](categorical_subsets.md) |
+| [`bart_mia`](@ref) | [`MIAFit`](@ref) | | [Missing Data and Selection](missing_data.md) |
+| [`bart_bma`](@ref) | [`BMAFit`](@ref) | | [BART-BMA](bart_bma.md) |
+| [`bart_particle_gibbs`](@ref) | [`ParticleGibbsFit`](@ref) | [`ParticleGibbsSampler`](@ref) | [Particle Gibbs](particle_gibbs.md) |
 
-Exported by milestone M5's sampler work; their docstrings describe them.
+## Which verbs each fit has
 
-```@docs
-AbstractModelConfig
-ProbitModelConfig
-probit_model_config
-AbstractSplitPrior
-UniformSplitPrior
-FixedSplitPrior
-DirichletSplitPrior
-```
+`predict(fit, X)` returns the posterior mean in the units of the response;
+where it takes `draws = true` it returns the draws as an array of size
+`(nsave, nchains, nrows)` (with a trailing outcome dimension for vector
+outcomes). A dot means the verb has no method for that fit type: calling it
+raises a `MethodError`, and the model's own page says what to use instead
+(the survival fits, for example, are summarised by
+[`survival_function`](@ref) and its relatives, and hold their underlying
+[`BARTFit`](@ref) in `fit.fit`).
 
-## Fingerprints
+| Fit | `predict` | `draws = true` | `fitted` | `sigma` | `posterior_predictive` | `credible_interval` | `predictive_interval` | `variable_inclusion` | `save_fit` |
+| :---- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `BARTFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `BasisFit` | yes | . | yes | yes | . | . | . | . | . |
+| `RandomEffectsFit` | yes | . | yes | yes | . | . | . | . | . |
+| `HeteroskedasticFit` | yes | . | yes | . | yes | . | . | . | . |
+| `BCFFit` | yes | . | yes | yes | . | . | . | . | . |
+| `CloglogFit` | yes (probabilities) | . | yes | . | . | . | . | . | . |
+| `MultinomialFit` | yes (probabilities) | yes | . | . | . | . | . | . | . |
+| `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | . | . |
+| `FixedDepthFit` | yes | yes | yes | yes | . | . | . | . | . |
+| `MultivariateFit` | yes | yes | yes | . | . | . | . | . | . |
+| `SoftFit` | yes | yes | yes | . | . | . | . | . | . |
+| `FlexFit` | yes | yes | yes | yes | . | . | . | . | . |
+| `MIAFit` | yes | yes | yes | yes | . | . | . | yes | . |
+| `BMAFit` | yes | . | . | . | . | . | yes | yes | . |
+| `ParticleGibbsFit` | yes | yes | yes | . | . | . | . | . | . |
 
-```@docs
-model_fingerprint
-transition_fingerprint
-```
+`sigma` is absent where there is no single noise scale (a variance forest,
+a covariance matrix, binary outcomes, a likelihood supplied by the caller);
+the model's page names its replacement ([`conditional_variance`](@ref),
+[`error_covariance`](@ref)). Only a [`BARTFit`](@ref) can be saved and
+loaded; the other fit types are listed as open items on the repository's
+wiki.
 
-## Training data
+## Pages
 
-```@docs
-BARTData
-bin_predictors
-```
+- [Configuration, data and kernels](api_config.md): the model and
+  transition records, fingerprints, training data, response transform,
+  prior calibration and leaf kernels.
+- [Fitting and prediction](api_fit.md): [`bart`](@ref), [`BARTFit`](@ref),
+  prediction, intervals, fitted values and outcomes.
+- [The sampler](api_sampler.md): [`BARTSampler`](@ref), embedding it in
+  another sampler, and chain diagnostics.
+- [Trees and moves](api_trees.md): trees, partitions, the tree prior and
+  the proposals.
 
-## Response transform
+## Exceptions
 
-```@docs
-ResponseTransform
-transform_response
-mean_to_original
-sigma_to_original
-variance_to_original
-sigma_to_transformed
-loglikelihood_to_original
-```
-
-## Prior calibration
-
-```@docs
-leaf_scale
-calibrate_lambda
-check_calibration
-gaussian_model_config
-```
-
-## Gaussian leaf kernels
-
-The noise variance `v` and the leaf prior variance `tau2` are variances on
-the transformed response scale. Each kernel has an optimized form, which
-reads sufficient statistics, and a slow reference form, which reads the
-residuals; the test suite checks both against a dense-covariance calculation
-and a high-precision calculation.
-
-```@docs
-LeafSufficientStats
-leaf_sufficient_stats
-leaf_log_marginal
-leaf_log_marginal_reference
-leaf_conditional
-leaf_conditional_reference
-draw_leaf_mean
-noise_variance_conditional
-draw_noise_variance
-```
-
-## Fitting and prediction
-
-`bart`, `BARTFit`, `predict`, the intervals, `BARTSampler` and the
-diagnostics are on their own page:
-[API Reference: fitting and prediction](api_sampler.md).
-
-## Trees, prior and moves
-
-Trees, observation partitions, the tree prior and the grow and prune
-proposals are on their own page: [API Reference: trees and moves](api_trees.md).
-
-## Internals
-
-Not exported, and not covered by any stability promise.
+Public but not exported (declared with `public`): refer to them as
+`BayesianAdditiveRegressionTrees.NotImplementedError` and
+`BayesianAdditiveRegressionTrees.NumericalStateError`, for example to catch
+them.
 
 ```@docs
 BayesianAdditiveRegressionTrees.NotImplementedError

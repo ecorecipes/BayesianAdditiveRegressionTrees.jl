@@ -331,7 +331,8 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
             seed = 3)
         @test size(fit.draws) == (12, 7) && length(fit.forests) == 7
         @test fitted(fit) ≈ vec(sum(fit.draws; dims = 2)) ./ 7
-        @test predict(fit, X) ≈ fit.draws
+        @test predict(fit, X; draws = true)[:, 1, :] ≈ permutedims(fit.draws)
+        @test predict(fit, X) ≈ fitted(fit)
         @test 0 <= fit.kept_fraction <= 1
         @test sprint(show, fit) == "ParticleGibbsFit(7 draws, 3 trees, 10 particles, Float64)"
         @test_throws ArgumentError bart_particle_gibbs(X, ll; leaf_sd = 0.5, nsave = 0)
