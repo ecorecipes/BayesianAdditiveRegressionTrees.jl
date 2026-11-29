@@ -60,6 +60,7 @@ makedocs(;
         "Random Effects" => "random_effects.md",
         "Heteroskedastic Regression" => "heteroskedastic.md",
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
+        "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
     ],
 )
 

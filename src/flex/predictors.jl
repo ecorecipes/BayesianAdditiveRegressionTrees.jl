@@ -20,19 +20,17 @@ const _FLEX_MAX_LEVELS = 64
 # The label of the dedicated missing level.
 const _FLEX_MISSING_LABEL = "missing"
 
-"""
-    _FlexLayout
-
-The frozen description of the predictors of a fit: for predictor `j`,
-`kind[j]` is `:numeric` (an ordered categorical column is numeric, coded by
-the position of its level) or `:categorical`; `cutpoints[j]` the grid of a
-numeric predictor; `levels[j]` the level labels of a categorical predictor
-(code `k` is `levels[j][k + 1]`); `ordered_levels[j]` the levels of an
-ordered column; `missing_code[j]` the zero-based code of the dedicated
-missing level, or -1; `adjacency[j]` the level graph of a network predictor.
-`nesting` holds the detected nested pairs: `(fine, coarse, map)` with
-`map[k + 1]` the coarse code of fine code `k`.
-"""
+#     _FlexLayout
+#
+# The frozen description of the predictors of a fit: for predictor `j`,
+# `kind[j]` is `:numeric` (an ordered categorical column is numeric, coded by
+# the position of its level) or `:categorical`; `cutpoints[j]` the grid of a
+# numeric predictor; `levels[j]` the level labels of a categorical predictor
+# (code `k` is `levels[j][k + 1]`); `ordered_levels[j]` the levels of an
+# ordered column; `missing_code[j]` the zero-based code of the dedicated
+# missing level, or -1; `adjacency[j]` the level graph of a network predictor.
+# `nesting` holds the detected nested pairs: `(fine, coarse, map)` with
+# `map[k + 1]` the coarse code of fine code `k`.
 struct _FlexLayout
     names::Vector{String}
     kind::Vector{Symbol}
