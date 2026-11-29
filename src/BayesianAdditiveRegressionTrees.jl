@@ -146,6 +146,9 @@ export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
 # src/mia_selection.jl).
 export MIAFit, bart_mia, inclusion_proportions, interaction_counts
 export PermutationSelection, permutation_selection, interaction_detection
+# M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
+# (src/bartbma.jl).
+export BMAFit, bart_bma, bma_variable_importance
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -189,6 +192,8 @@ include("fixeddepth.jl")
 # M9: the MIA model of bartMachine and its selection and interaction tools.
 include("mia.jl")
 include("mia_selection.jl")
+# M9: BART-BMA (approximate).
+include("bartbma.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

@@ -196,6 +196,8 @@ reference_transition(; kwargs...) =
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")
     _inc("test_mia_selection.jl")
+    # M9 "BART-BMA" (approximate): the deterministic components.
+    _inc("test_bartbma.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
