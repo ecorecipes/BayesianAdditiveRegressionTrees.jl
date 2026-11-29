@@ -20,7 +20,7 @@ lab/code/*
 
 # Reference environment installed by test/reference/setup.sh: R library,
 # Python virtual environment, Julia depot, downloads, logs and manifest.
-test/reference/.env/
+test/reference/.env
 
 # Records of the equivalence runs (test/reference/run_equivalence.jl): draws
 # of every chain, tens of megabytes. The summaries are tracked.

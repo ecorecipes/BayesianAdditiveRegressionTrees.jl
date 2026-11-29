@@ -17,7 +17,7 @@
 # implemented, rejected with `NotImplementedError`.
 
 const _MODEL_OPTIONS = (
-    likelihood = ((:gaussian_identity, :probit_bernoulli), (:logit_bernoulli,)),
+    likelihood = ((:gaussian_identity, :probit_bernoulli, :logit_bernoulli), ()),
     routing = ((:hard_le_left_gt_right,), (:soft,)),
     # The three kinds a `ResponseTransform` records and the two cutpoint
     # sources a `BARTData` records (data.jl).
@@ -357,7 +357,8 @@ struct GaussianModelConfig <: AbstractModelConfig
                 constraint_checked)
         _model_option(:likelihood, likelihood) === :gaussian_identity || throw(ArgumentError(
             "a GaussianModelConfig has likelihood = :gaussian_identity, got " *
-            "$(repr(likelihood)); a probit model is a ProbitModelConfig"))
+            "$(repr(likelihood)); a probit model is a ProbitModelConfig and a logit model a " *
+            "LogitModelConfig"))
         return new(
             _check_label("model_id", model_id),
             _model_option(:likelihood, likelihood),

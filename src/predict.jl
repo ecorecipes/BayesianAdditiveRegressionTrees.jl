@@ -241,7 +241,7 @@ function _posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
         "array with $(ndims(dest)) dimensions"))
     _predict!(dest, fit, Xnew; chunk_size = chunk_size)
     # Probit: Bernoulli outcomes from the predicted probabilities.
-    fit.model isa ProbitModelConfig && return _bernoulli_draws!(dest, rng)
+    fit.model isa _BinaryConfig && return _bernoulli_draws!(dest, rng)
     sigma = fit.sigma
     # The variates are taken in the storage order of `dest` (draw fastest,
     # then chain, then row), so the result does not depend on `chunk_size`.
@@ -316,8 +316,8 @@ julia> size(sigma(fit)), all(>(0), sigma(fit))
 ```
 """
 function sigma(fit::BARTFit)
-    fit.model isa ProbitModelConfig && throw(ArgumentError(
-        "a probit model has no noise standard deviation: its latent variance is one"))
+    fit.model isa _BinaryConfig && throw(ArgumentError("a $(_link_name(fit.model)) model " *
+        "has no noise standard deviation"))
     return copy(fit.sigma)
 end
 
@@ -442,7 +442,7 @@ true
 """
 function predictive_interval(fit::BARTFit, Xnew; level = 0.95,
     rng::AbstractRNG = default_rng(), chunk_size = 1024)
-    fit.model isa ProbitModelConfig && throw(ArgumentError(
+    fit.model isa _BinaryConfig && throw(ArgumentError(
         "a predictive interval of a 0/1 outcome is not informative; use " *
         "class_probabilities or credible_interval of the probability"))
     return _interval(fit, Xnew, level, chunk_size, rng)

@@ -32,6 +32,12 @@ include("m4_exact_support.jl")
 include("m5_move_reference.jl")
 include("m5_probit_reference.jl")
 include("m5_ensemble_reference.jl")
+# M8 support: the exact posterior of a one-tree binary model with a general
+# link (logit), by quadrature. Does not use the package.
+include("m8_binary_reference.jl")
+# M8 support: the exact posterior of a one-tree accelerated failure time model
+# with right censoring, by quadrature. Does not use the package.
+include("m8_aft_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -52,6 +58,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_classic_oracles.jl"))
 # M5 sampler core: dbarts probit and precision weights against exact
 # posteriors (test/reference/m5-oracle-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m5_oracles.jl"))
+# M8: BART 2.9.10's binary, categorical, survival, AFT and weighted samplers
+# against the package (test/reference/m8-equivalence-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -162,6 +171,12 @@ reference_transition(; kwargs...) =
     # M7 part 2: leaf regression on a basis, native and in the profile.
     _inc("test_leaf_regression.jl")
     _inc("test_compat_stochtree_m7.jl")
+    # M8: the R BART superset - logit, multinomial, time-to-event models,
+    # hot-deck imputation.
+    _inc("test_logit.jl")
+    _inc("test_multinomial.jl")
+    _inc("test_survival.jl")
+    _inc("test_hotdeck.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

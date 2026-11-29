@@ -267,9 +267,11 @@ end
 # slices of its own index, so the chains can run on different threads.
 struct _Output{T<:AbstractFloat,B<:Unsigned}
     transform::ResponseTransform{T}
-    # Probit: values are stored as probabilities Phi(offset + f).
+    # Binary: values are stored as probabilities F(offset + f), with F the
+    # normal (probit) or logistic (logit) distribution function.
     probit::Bool
     offset::Float64
+    logit::Bool
     split::Array{Float64,3}
     concentration::Matrix{Float64}
     keep_trees::Bool
@@ -297,8 +299,9 @@ function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
     keep_trees = :trees in retain
     keep_fitted = :fitted in retain
     keep_probes = :probes in retain
-    probit = model isa ProbitModelConfig
+    probit = model isa _BinaryConfig
     return _Output{T,B}(data.transform, probit, probit ? model.offset : 0.0,
+        model isa LogitModelConfig,
         zeros(nsave, nchains, ngroups), zeros(ngroups > 0 ? nsave : 0, nchains),
         keep_trees, keep_fitted, keep_probes,
         zeros(T, probit ? 0 : nsave, probit ? 0 : nchains), zeros(n, nchains), zeros(n, nchains),
@@ -385,10 +388,12 @@ end
 # The value accumulated for the pooled moments: the fit on the transformed
 # scale, or the probability for probit.
 @inline _stored_value(output::_Output, f) =
-    output.probit ? _normal_cdf(output.offset + Float64(f)) : Float64(f)
+    output.probit ? _output_cdf(output, output.offset + Float64(f)) : Float64(f)
+@inline _output_cdf(output::_Output, x::Float64) =
+    output.logit ? _logistic_cdf(x) : _normal_cdf(x)
 # The value of a stored draw: original units, or the probability.
 @inline _original_value(output::_Output{T}, f) where {T} =
-    output.probit ? T(_normal_cdf(output.offset + Float64(f))) :
+    output.probit ? T(_output_cdf(output, output.offset + Float64(f))) :
     mean_to_original(output.transform, f)
 
 # Pooled mean and standard deviation, in original units, from per-chain sums
@@ -478,7 +483,9 @@ Model:
   `sigest` and no response transform, uses `ntrees = 50` by default and the
   leaf prior `N(0, (3 / (k sqrt(ntrees)))²)` on the latent scale
   ([`ProbitModelConfig`](@ref)); its fitted values and predictions are
-  probabilities.
+  probabilities. [`LogitOutcome`](@ref) is the same with the logistic link
+  and the leaf prior `N(0, (tau_numerator / (k sqrt(ntrees)))²)`
+  ([`LogitModelConfig`](@ref)).
 - `split_prior = UniformSplitPrior()`: the weights of the split variables;
   [`FixedSplitPrior`](@ref) or the sparse [`DirichletSplitPrior`](@ref),
   whose draws are kept in the fit.
@@ -556,13 +563,13 @@ function bart(X::AbstractMatrix, y::AbstractVector;
             "$(repr(kwargs[key]))"))
     end
     retained = _check_retain(retain, probes)
-    probit = outcome isa ProbitOutcome
+    probit = outcome isa _BinaryOutcome
     labels = nothing
     if probit
-        sigest === nothing || throw(ArgumentError(
-            "a probit model has no noise scale; sigest must not be given, got $(repr(sigest))"))
-        response_transform === nothing || throw(ArgumentError(
-            "a probit model has no response transform, got $(repr(response_transform))"))
+        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
+            "noise scale; sigest must not be given, got $(repr(sigest))"))
+        response_transform === nothing || throw(ArgumentError("a $(_link_name(outcome)) " *
+            "model has no response transform, got $(repr(response_transform))"))
         labels = _check_binary_labels(y)
         F = _check_float_type(float_type)
         data = BARTData(X, F[b ? one(F) : zero(F) for b in labels]; float_type = float_type,
