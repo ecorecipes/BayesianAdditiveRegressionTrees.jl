@@ -164,7 +164,7 @@ _model_settings(entry) = (m = entry["model"];
 # Named series (chains × draws) of the engine's draws.
 function engine_series(dir, nprobes)
     header, rows = _read_table(joinpath(dir, "draws.tsv"))
-    data = [parse(Float64, x) for r in rows, x in r]
+    data = reduce(vcat, [permutedims(parse.(Float64, r)) for r in rows])
     chain = Int.(data[:, 1])
     chains = maximum(chain)
     ndraw = count(==(1), chain)

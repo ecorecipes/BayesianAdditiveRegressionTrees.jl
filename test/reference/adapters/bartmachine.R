@@ -24,7 +24,9 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 dir <- args[1]
-options(java.parameters = "-Xmx4g")
+# bartMachine 1.4.2's Java code uses the incubator vector API; without the
+# module the first model fails with NoClassDefFoundError (observed).
+options(java.parameters = c("-Xmx4g", "--add-modules=jdk.incubator.vector"))
 suppressPackageStartupMessages(library(bartMachine))
 
 settings <- utils::read.table(file.path(dir, "settings.tsv"), header = FALSE, sep = "\t",
