@@ -1,0 +1,888 @@
+# Particle Gibbs for a sum of trees with a likelihood supplied by the caller
+# (milestone M9, "particle-Gibbs BART usable inside a Turing model").
+#
+# Written from the papers, not from any implementation (clean room; PyMC-BART
+# is Apache-2.0 but reimplemented from its paper by the licensing policy):
+#
+# - B. Lakshminarayanan, D. M. Roy and Y. W. Teh (2015), "Particle Gibbs for
+#   Bayesian additive regression trees", AISTATS: one tree at a time is
+#   replaced by conditional sequential Monte Carlo (CSMC) over the growth of
+#   the tree, the nodes of each particle expanded in first-in first-out
+#   order, the prior as proposal, the current tree kept as the reference
+#   particle, multinomial resampling at every stage, the new tree drawn
+#   from the final weights.
+# - C. Andrieu, A. Doucet and R. Holenstein (2010), "Particle Markov chain
+#   Monte Carlo methods", JRSS B: the CSMC kernel leaves the target invariant.
+# - M. Quiroga, P. G. Garay, J. M. Alonso, J. M. Loyola and O. A. Martin
+#   (2022), "Bayesian additive regression trees for probabilistic
+#   programming", arXiv:2206.03619: the likelihood is any log density of the
+#   sum-of-trees vector, so the trees can sit inside a probabilistic program.
+# - I. Murray, R. P. Adams and D. J. C. MacKay (2010), "Elliptical slice
+#   sampling", AISTATS: the refresh of a tree's leaf values under their
+#   Gaussian prior.
+#
+# The model. `mu = sum_j g(X; T_j, M_j)` at the rows of `X`; every `T_j` from
+# the package's tree prior (`TreePrior`, local legal-rule policy) and every
+# leaf value independently `N(0, leaf_sd^2)`; the likelihood is
+# `exp(loglik(mu))`. The Lakshminarayanan et al. sampler integrates Gaussian
+# leaves analytically; with a general likelihood that is not possible, so a
+# particle carries leaf values. A node gets a value from the prior when it is
+# created, and the node's value is no longer used once it splits. With the
+# values of internal nodes as auxiliary variables, independent `N(0,
+# leaf_sd^2)` under the extended target, the sequence of growth decisions is
+# drawn from the prior and the incremental weight of a stage is the
+# likelihood ratio `exp(loglik(new) - loglik(old))`; the final target is the
+# tree prior times the leaf prior times the likelihood, and the auxiliaries
+# marginalize away. The reference particle replays the current tree in the
+# same order, with fresh auxiliary values for its internal nodes (an exact
+# Gibbs draw: they are independent of everything else). This departs from
+# PyMC-BART's leaf treatment, which draws leaf values around a data-derived
+# mean without a matching correction (the paper, section 3): here every step
+# is exact for the stated prior. A particle whose nodes are all decided is
+# carried forward with incremental weight one, and the stages end when every
+# particle is complete, as in Lakshminarayanan et al.
+#
+# After the CSMC choice the leaf values of the tree are refreshed by one
+# elliptical slice step (default), which leaves the conditional of the values
+# given the structure invariant and needs only evaluations of `loglik`.
+
+const _PG_LEAF_REFRESH = (:elliptical_slice, :none)
+
+# The prior of the ensemble: training design, tree prior, number of trees and
+# leaf scale. Shared by the sampler and by the Distributions extension.
+struct _PGEnsemble{T<:AbstractFloat,B<:Unsigned}
+    data::BARTData{T,B}
+    prior::TreePrior
+    ntrees::Int
+    leaf_sd::Float64
+end
+
+function _pg_ensemble(X; ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.0,
+    max_depth = nothing, min_leaf_n = 1, variable_weights = nothing, cutpoints = nothing,
+    feature_names = nothing)
+    X isa AbstractMatrix || throw(ArgumentError(
+        "X must be an AbstractMatrix (rows are observations), got $(typeof(X))"))
+    leaf_sd === nothing && throw(ArgumentError(
+        "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
+        "sum of trees, must be supplied; there is no response from which to set it"))
+    sd = _check_positive("leaf_sd", leaf_sd)
+    m = _check_integer("ntrees", ntrees; min = 1)
+    data = BARTData(X, zeros(size(X, 1)); cutpoints = cutpoints,
+        feature_names = feature_names, response_transform = ResponseTransform(0.0, 1.0))
+    prior = TreePrior(; alpha = alpha, beta = beta, max_depth = max_depth,
+        min_leaf_n = min_leaf_n, variable_weights = variable_weights)
+    return _PGEnsemble(data, prior, m, Float64(sd))
+end
+
+# ─── Particles ──────────────────────────────────────────────────────────────
+
+mutable struct _PGParticle{T<:AbstractFloat}
+    state::TreeState{T}
+    # Nodes waiting for their decision, first in first out: queue[head:end].
+    queue::Vector{Int32}
+    head::Int
+    # The tree's value at every training row.
+    g::Vector{T}
+    loglik::Float64
+end
+
+_pg_active(p::_PGParticle) = p.head <= length(p.queue)
+
+function _copy_tree!(dst::Tree{T}, src::Tree{T}) where {T}
+    copy!(dst.parent, src.parent)
+    copy!(dst.left, src.left)
+    copy!(dst.right, src.right)
+    copy!(dst.variable, src.variable)
+    copy!(dst.cutpoint, src.cutpoint)
+    copy!(dst.depth, src.depth)
+    copy!(dst.value, src.value)
+    copy!(dst.used, src.used)
+    copy!(dst.free, src.free)
+    dst.nfree = src.nfree
+    dst.nleaves = src.nleaves
+    dst.ncherries = src.ncherries
+    return dst
+end
+
+function _copy_state!(dst::TreeState{T}, src::TreeState{T}) where {T}
+    _copy_tree!(dst.tree, src.tree)
+    copy!(dst.indices, src.indices)
+    copy!(dst.first, src.first)
+    copy!(dst.count, src.count)
+    copy!(dst.stats, src.stats)
+    copy!(dst.splittable, src.splittable)
+    dst.ngrowable = src.ngrowable
+    return dst
+end
+
+function _copy_particle!(dst::_PGParticle{T}, src::_PGParticle{T}) where {T}
+    _copy_state!(dst.state, src.state)
+    copy!(dst.queue, src.queue)
+    dst.head = src.head
+    copyto!(dst.g, src.g)
+    dst.loglik = src.loglik
+    return dst
+end
+
+function _copy_state(src::TreeState{T}) where {T}
+    dst = _tree_state_unchecked(Tree{T}(; capacity = 1), 0)
+    return _copy_state!(dst, src)
+end
+
+# ─── The sampler ────────────────────────────────────────────────────────────
+
+"""
+    ParticleGibbsSampler(X, loglik; leaf_sd, ntrees = 50, nparticles = 10,
+                         batch = ntrees, leaf_refresh = :elliptical_slice,
+                         alpha = 0.95, beta = 2.0, max_depth = nothing,
+                         min_leaf_n = 1, variable_weights = nothing,
+                         cutpoints = nothing, feature_names = nothing,
+                         seed = nothing, rng = nothing)
+
+A particle-Gibbs sampler for a sum of `ntrees` regression trees whose
+likelihood is supplied by the caller: `loglik(mu)` returns the log
+likelihood (up to a constant) of the vector `mu` of the sum of trees at the
+rows of `X`. The likelihood can be anything, so the trees can be one part
+of a larger model; [`set_loglikelihood!`](@ref) replaces it when the other
+parameters of that model change.
+
+The prior is the package's tree prior ([`TreePrior`](@ref) with `alpha`,
+`beta`, `max_depth`, `min_leaf_n`, `variable_weights`; cutpoints from the
+rows of `X` as in [`BARTData`](@ref)) and independent `N(0, leaf_sd^2)`
+leaf values; `leaf_sd` must be given, on the scale of `mu`. The prior
+standard deviation of `mu` at any point is `leaf_sd * sqrt(ntrees)`.
+
+One step ([`sample!`](@ref)) replaces `batch` trees, in cyclic order, each
+by conditional sequential Monte Carlo with `nparticles` particles grown
+from the prior (the current tree is the reference particle), and then, with
+`leaf_refresh = :elliptical_slice`, refreshes the tree's leaf values by one
+elliptical slice step; `:none` skips the refresh. Every step leaves the
+posterior invariant. `loglik` is called with a vector it must not modify or
+keep; it is called about `nparticles` times per node of the trees grown.
+
+`seed` or `rng` as for [`BARTSampler`](@ref): with neither, a seed is drawn
+from the default generator and recorded in the field `seed`. The trees
+start as single leaves of value zero.
+
+The fields `trees` (one [`TreeState`](@ref) per tree, leaf values in
+`tree.value`) and `mu` hold the current state; [`fitted`](@ref) returns a
+copy of `mu`, and `predict(sampler, X)` evaluates the current trees at new
+rows.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(range(0, 1; length = 40)), 40, 1);
+
+julia> y = [x < 0.5 ? 1 : 6 for x in X[:, 1]];     # counts
+
+julia> poisson(mu) = sum(y .* mu .- exp.(mu));     # log likelihood, log link
+
+julia> s = ParticleGibbsSampler(X, poisson; leaf_sd = 0.5, ntrees = 10, seed = 1);
+
+julia> sample!(s, 200);
+
+julia> f = fitted(s); exp(f[1]) < 3 < exp(f[end])
+true
+```
+"""
+mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
+    const ensemble::_PGEnsemble{T,B}
+    # Any callable; replaced by `set_loglikelihood!`, so not a type parameter.
+    loglik::Any
+    const nparticles::Int
+    const batch::Int
+    const leaf_refresh::Symbol
+    const trees::Vector{TreeState{T}}
+    # n x ntrees: the value of each tree at each training row.
+    const fits::Matrix{T}
+    const mu::Vector{T}
+    loglik_value::Float64
+    const rng::R
+    const seed::Union{Nothing,UInt64}
+    cursor::Int
+    nsteps::Int
+    # Counters: tree updates, updates that kept the reference tree's
+    # structure, log-likelihood evaluations.
+    nupdates::Int
+    nkept::Int
+    nevaluations::Int
+    # Workspace.
+    const particles::Vector{_PGParticle{T}}
+    const spare::Vector{_PGParticle{T}}
+    const root::TreeState{T}
+    const base::Vector{T}
+    const work::Vector{T}
+    const logw::Vector{Float64}
+    const ancestors::Vector{Int}
+    const refnode::Vector{Int32}
+    const legal_first::Vector{Int32}
+    const legal_count::Vector{Int32}
+    const hist::Vector{Int32}
+    const scratch::Vector{Int32}
+end
+
+function ParticleGibbsSampler(X, loglik; ntrees = 50, leaf_sd = nothing, alpha = 0.95,
+    beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
+    cutpoints = nothing, feature_names = nothing, kwargs...)
+    ens = _pg_ensemble(X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
+        max_depth = max_depth, min_leaf_n = min_leaf_n,
+        variable_weights = variable_weights, cutpoints = cutpoints,
+        feature_names = feature_names)
+    return _pg_sampler(ens, loglik; kwargs...)
+end
+
+function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothing,
+    leaf_refresh = :elliptical_slice, seed = nothing, rng = nothing,
+    trees = nothing) where {T}
+    N = _check_integer("nparticles", nparticles; min = 2)
+    m = ens.ntrees
+    b = batch === nothing ? m : _check_integer("batch", batch; min = 1)
+    b <= m || throw(ArgumentError(
+        "batch must be at most ntrees = $m, got $(repr(batch))"))
+    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(ArgumentError(
+        "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
+        "$(repr(leaf_refresh))"))
+    stream, realized = _resolve_stream(seed, rng, 1)
+    data = ens.data
+    n, p = size(data.bins)
+    root = TreeState(data, ens.prior)
+    states = if trees === nothing
+        [_copy_state(root) for _ in 1:m]
+    else
+        length(trees) == m || throw(ArgumentError(
+            "trees must hold ntrees = $m tree states, got $(length(trees))"))
+        [_copy_state(t) for t in trees]
+    end
+    fits = zeros(T, n, m)
+    for j in 1:m
+        _pg_tree_values!(view(fits, :, j), states[j])
+    end
+    mu = vec(sum(fits; dims = 2))
+    newparticle() = _PGParticle{T}(_copy_state(root), Int32[], 1, zeros(T, n), 0.0)
+    s = ParticleGibbsSampler(ens, loglik, N, b, leaf_refresh, states, fits, mu, NaN,
+        stream, realized, 1, 0, 0, 0, 0, [newparticle() for _ in 1:N],
+        [newparticle() for _ in 1:N], root, zeros(T, n), zeros(T, n), zeros(N),
+        zeros(Int, N), zeros(Int32, 1), zeros(Int32, p), zeros(Int32, p),
+        _histogram_scratch(data), Vector{Int32}(undef, n))
+    s.loglik_value = _pg_loglik!(s, s.mu)
+    return s
+end
+
+function Base.show(io::IO, s::ParticleGibbsSampler{T}) where {T}
+    n, p = size(s.ensemble.data.bins)
+    print(io, "ParticleGibbsSampler{", T, "}(", n, " observations, ", p, " predictors, ",
+        s.ensemble.ntrees, " trees, ", s.nparticles, " particles, ", s.nsteps, " steps)")
+    return nothing
+end
+
+# The value of a tree at every training row, from its partition.
+function _pg_tree_values!(g::AbstractVector, state::TreeState)
+    tree = state.tree
+    for node in _node_ids(tree)
+        (tree.used[node] && _is_leaf(tree, node)) || continue
+        v = tree.value[node]
+        for i in _node_rows(state, node)
+            g[i] = v
+        end
+    end
+    return g
+end
+
+function _pg_loglik!(s::ParticleGibbsSampler, mu::AbstractVector)
+    s.nevaluations += 1
+    value = s.loglik(mu)
+    value isa Real || throw(ArgumentError(
+        "loglik must return a real number, got $(repr(value)) of type $(typeof(value))"))
+    isnan(value) && throw(ArgumentError(
+        "loglik returned NaN; it must return a number or -Inf"))
+    return Float64(value)
+end
+
+# loglik(base + g), through the work vector.
+function _pg_loglik_at!(s::ParticleGibbsSampler, g::AbstractVector)
+    work = s.work
+    base = s.base
+    @inbounds for i in eachindex(work)
+        work[i] = base[i] + g[i]
+    end
+    return _pg_loglik!(s, work)
+end
+
+"""
+    set_loglikelihood!(sampler::ParticleGibbsSampler, loglik) -> sampler
+
+Replace the log likelihood of the sum of trees, for example after the other
+parameters of an enclosing model have been updated, and recompute its value
+at the current trees. The trees are not changed. The new function is
+called as `loglik(mu)` like the one given to
+[`ParticleGibbsSampler`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:20.0), 20, 1); y = 0.1 .* X[:, 1];
+
+julia> gaussian(sigma) = mu -> -sum(abs2, y .- mu) / (2 * sigma^2);
+
+julia> s = ParticleGibbsSampler(X, gaussian(1.0); leaf_sd = 0.3, ntrees = 5, seed = 2);
+
+julia> sample!(s, 10); set_loglikelihood!(s, gaussian(0.5)); sample!(s, 10);
+
+julia> length(fitted(s))
+20
+```
+"""
+function set_loglikelihood!(s::ParticleGibbsSampler, loglik)
+    s.loglik = loglik
+    s.loglik_value = _pg_loglik!(s, s.mu)
+    return s
+end
+
+"""
+    sample!(sampler::ParticleGibbsSampler, nsteps) -> sampler
+
+Run `nsteps` steps of a [`ParticleGibbsSampler`](@ref); each step replaces
+`batch` trees by conditional sequential Monte Carlo and refreshes their leaf
+values.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:10.0), 10, 1);
+
+julia> s = ParticleGibbsSampler(X, mu -> -sum(abs2, mu .- 1); leaf_sd = 0.5, ntrees = 4,
+           seed = 3);
+
+julia> sample!(s, 5).nsteps
+5
+```
+"""
+function sample!(s::ParticleGibbsSampler, nsteps)
+    count = _check_integer("nsteps", nsteps; min = 0)
+    for _ in 1:count
+        _pg_step!(s, s.rng)
+    end
+    return s
+end
+
+fitted(s::ParticleGibbsSampler) = copy(s.mu)
+
+"""
+    predict(sampler::ParticleGibbsSampler, X) -> Vector
+
+The sum of the current trees of a [`ParticleGibbsSampler`](@ref) at the rows
+of `X`, binned on the training cutpoints.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:10.0), 10, 1);
+
+julia> s = ParticleGibbsSampler(X, mu -> -sum(abs2, mu .- 1); leaf_sd = 0.5, ntrees = 4,
+           seed = 3);
+
+julia> sample!(s, 20); predict(s, X) ≈ fitted(s)
+true
+```
+"""
+function predict(s::ParticleGibbsSampler{T}, X) where {T}
+    bins = bin_predictors(s.ensemble.data, X)
+    return _pg_forest_predict(T, [state.tree for state in s.trees], bins)
+end
+
+function _pg_forest_predict(::Type{T}, trees, bins::AbstractMatrix) where {T}
+    out = zeros(T, size(bins, 1))
+    for tree in trees, i in axes(bins, 1)
+        out[i] += tree.value[leaf_node(tree, bins, i)]
+    end
+    return out
+end
+
+# One step: `batch` trees in cyclic order, then the sum of trees recomputed
+# from the per-tree values so that no rounding accumulates.
+function _pg_step!(s::ParticleGibbsSampler{T}, rng::AbstractRNG) where {T}
+    m = s.ensemble.ntrees
+    for _ in 1:s.batch
+        j = s.cursor
+        _pg_update_tree!(s, rng, j)
+        s.cursor = j == m ? 1 : j + 1
+    end
+    fill!(s.mu, zero(T))
+    for j in 1:m, i in eachindex(s.mu)
+        s.mu[i] += s.fits[i, j]
+    end
+    s.loglik_value = _pg_loglik!(s, s.mu)
+    s.nsteps += 1
+    return s
+end
+
+@inline _pg_leaf_draw(rng::AbstractRNG, sd::Float64, ::Type{T}) where {T} =
+    T(sd * randn(rng))
+
+# Start a particle at the root with value `v`.
+function _pg_reset!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, v::T) where {T}
+    _copy_state!(particle.state, s.root)
+    particle.state.tree.value[ROOT_NODE] = v
+    empty!(particle.queue)
+    push!(particle.queue, ROOT_NODE)
+    particle.head = 1
+    fill!(particle.g, v)
+    particle.loglik = _pg_loglik_at!(s, particle.g)
+    return particle
+end
+
+# Split leaf `node` of a particle with the rule (variable, cutpoint) and
+# child values vl, vr; the children join the queue.
+function _pg_split!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, node::Int32,
+    variable::Integer, cutpoint::Integer, vl::T, vr::T) where {T}
+    state = particle.state
+    data = s.ensemble.data
+    prior = s.ensemble.prior
+    bins = data.bins
+    count = Int(state.count[node])
+    depth = Int(state.tree.depth[node])
+    scratch = s.scratch
+    nleft = _split_into!(scratch, state.indices, Int(state.first[node]), count, bins,
+        variable, cutpoint)
+    left_splittable =
+        _has_legal_rule(bins, view(scratch, 1:nleft), prior, depth + 1, s.hist)
+    right_splittable =
+        _has_legal_rule(bins, view(scratch, nleft+1:count), prior, depth + 1, s.hist)
+    empty = _empty_leaf_stats(T)
+    l, r = _apply_grow!(state, node, variable, cutpoint, scratch, nleft, left_splittable,
+        right_splittable, empty, empty)
+    state.tree.value[l] = vl
+    state.tree.value[r] = vr
+    g = particle.g
+    for i in _node_rows(state, l)
+        g[i] = vl
+    end
+    for i in _node_rows(state, r)
+        g[i] = vr
+    end
+    push!(particle.queue, l)
+    push!(particle.queue, r)
+    return (l, r)
+end
+
+# The decision of the next node of a free particle, drawn from the prior.
+# Returns whether the tree changed.
+function _pg_propose!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
+    particle::_PGParticle{T}) where {T}
+    node = particle.queue[particle.head]
+    particle.head += 1
+    state = particle.state
+    state.splittable[node] || return false
+    prior = s.ensemble.prior
+    depth = Int(state.tree.depth[node])
+    rand(rng) < _node_split(prior, depth, state.count[node]) || return false
+    nvariables, weight_sum = _enumerate_legal!(s.legal_first, s.legal_count, s.hist,
+        s.ensemble.data.bins, _node_rows(state, node), prior, depth)
+    variable, cutpoint = _draw_rule(rng, prior, s.legal_first, s.legal_count, nvariables,
+        weight_sum)
+    sd = s.ensemble.leaf_sd
+    vl = _pg_leaf_draw(rng, sd, T)
+    vr = _pg_leaf_draw(rng, sd, T)
+    _pg_split!(s, particle, node, variable, cutpoint, vl, vr)
+    return true
+end
+
+# The decision of the next node of the reference particle: replay the
+# reference tree. A child that is a leaf of the reference keeps its value; a
+# child that is internal there gets a fresh auxiliary value from the prior.
+function _pg_replay!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
+    particle::_PGParticle{T}, reference::Tree{T}) where {T}
+    node = particle.queue[particle.head]
+    particle.head += 1
+    refnode = s.refnode
+    u = refnode[node]
+    _is_leaf(reference, u) && return false
+    rl, rr = reference.left[u], reference.right[u]
+    sd = s.ensemble.leaf_sd
+    vl = _is_leaf(reference, rl) ? reference.value[rl] : _pg_leaf_draw(rng, sd, T)
+    vr = _is_leaf(reference, rr) ? reference.value[rr] : _pg_leaf_draw(rng, sd, T)
+    l, r = _pg_split!(s, particle, node, reference.variable[u], reference.cutpoint[u], vl,
+        vr)
+    cap = max(Int(l), Int(r))
+    length(refnode) < cap && resize!(refnode, max(cap, 2 * length(refnode)))
+    refnode[l] = rl
+    refnode[r] = rr
+    return true
+end
+
+# Draw an index in 1:N in proportion to exp.(logw), by inversion.
+function _pg_draw_index(rng::AbstractRNG, logw::Vector{Float64}, top::Float64,
+    total::Float64)
+    target = rand(rng) * total
+    cumulative = 0.0
+    last = 0
+    for i in eachindex(logw)
+        w = exp(logw[i] - top)
+        w > 0 || continue
+        cumulative += w
+        last = i
+        cumulative > target && return i
+    end
+    return last
+end
+
+function _pg_weight_total(logw::Vector{Float64})
+    top = maximum(logw)
+    top == -Inf && throw(ArgumentError(
+        "every particle has log likelihood -Inf; the likelihood gives probability zero " *
+        "to every tree proposed, including the current one"))
+    total = 0.0
+    for w in logw
+        total += exp(w - top)
+    end
+    return top, total
+end
+
+# Replace tree j by conditional SMC, then refresh its leaves.
+function _pg_update_tree!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int) where {T}
+    m = s.ensemble.ntrees
+    n = length(s.mu)
+    base = s.base
+    for i in 1:n
+        base[i] = s.mu[i] - s.fits[i, j]
+    end
+    reference = s.trees[j].tree
+    particles = s.particles
+    N = s.nparticles
+    sd = s.ensemble.leaf_sd
+    logw = s.logw
+    # Stage 0: every particle is a root with a value from the prior; the
+    # reference's root keeps its value if it is a leaf.
+    root_value = _is_leaf(reference, ROOT_NODE) ? reference.value[ROOT_NODE] :
+                 _pg_leaf_draw(rng, sd, T)
+    _pg_reset!(s, particles[1], root_value)
+    s.refnode[ROOT_NODE] = ROOT_NODE
+    for i in 2:N
+        _pg_reset!(s, particles[i], _pg_leaf_draw(rng, sd, T))
+    end
+    for i in 1:N
+        logw[i] = particles[i].loglik
+    end
+    while any(_pg_active, particles)
+        # Conditional multinomial resampling: slot 1 keeps the reference.
+        top, total = _pg_weight_total(logw)
+        ancestors = s.ancestors
+        ancestors[1] = 1
+        for i in 2:N
+            ancestors[i] = _pg_draw_index(rng, logw, top, total)
+        end
+        spare = s.spare
+        for i in 2:N
+            _copy_particle!(spare[i], particles[ancestors[i]])
+        end
+        for i in 2:N
+            particles[i], spare[i] = spare[i], particles[i]
+        end
+        # Propagate and weight.
+        for i in 1:N
+            particle = particles[i]
+            if !_pg_active(particle)
+                logw[i] = 0.0
+                continue
+            end
+            changed = i == 1 ? _pg_replay!(s, rng, particle, reference) :
+                      _pg_propose!(s, rng, particle)
+            if changed
+                old = particle.loglik
+                particle.loglik = _pg_loglik_at!(s, particle.g)
+                logw[i] = particle.loglik - old
+                isnan(logw[i]) && (logw[i] = -Inf)  # -Inf - (-Inf)
+            else
+                logw[i] = 0.0
+            end
+        end
+    end
+    top, total = _pg_weight_total(logw)
+    k = _pg_draw_index(rng, logw, top, total)
+    chosen = particles[k]
+    s.nupdates += 1
+    k == 1 && (s.nkept += 1)
+    _copy_state!(s.trees[j], chosen.state)
+    copyto!(view(s.fits, :, j), chosen.g)
+    loglik = chosen.loglik
+    if s.leaf_refresh === :elliptical_slice
+        loglik = _pg_elliptical_slice!(s, rng, j, loglik)
+    end
+    for i in 1:n
+        s.mu[i] = base[i] + s.fits[i, j]
+    end
+    return s
+end
+
+# One elliptical slice step (Murray, Adams and MacKay 2010, figure 2) on the
+# leaf values of tree j under their N(0, leaf_sd^2) prior, the other trees
+# fixed. `loglik` is the current value of loglik(base + g_j).
+function _pg_elliptical_slice!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int,
+    loglik::Float64) where {T}
+    state = s.trees[j]
+    tree = state.tree
+    leaves_ids = Int32[node for node in _node_ids(tree)
+                       if tree.used[node] && _is_leaf(tree, node)]
+    L = length(leaves_ids)
+    current = T[tree.value[u] for u in leaves_ids]
+    nu = T[_pg_leaf_draw(rng, s.ensemble.leaf_sd, T) for _ in 1:L]
+    threshold = loglik + log(rand(rng))
+    theta = 2pi * rand(rng)
+    lo, hi = theta - 2pi, theta
+    g = view(s.fits, :, j)
+    proposal = similar(current)
+    while true
+        c, sn = cos(theta), sin(theta)
+        for a in 1:L
+            proposal[a] = current[a] * c + nu[a] * sn
+        end
+        for (a, u) in enumerate(leaves_ids)
+            v = proposal[a]
+            for i in _node_rows(state, u)
+                g[i] = v
+            end
+        end
+        value = _pg_loglik_at!(s, g)
+        if value > threshold
+            for (a, u) in enumerate(leaves_ids)
+                tree.value[u] = proposal[a]
+            end
+            return value
+        end
+        theta < 0 ? (lo = theta) : (hi = theta)
+        if hi - lo < 1e-12
+            # The bracket has shrunk onto the current point (theta = 0),
+            # which always satisfies the slice; restore it exactly.
+            for (a, u) in enumerate(leaves_ids)
+                v = current[a]
+                for i in _node_rows(state, u)
+                    g[i] = v
+                end
+            end
+            return loglik
+        end
+        theta = lo + (hi - lo) * rand(rng)
+    end
+end
+
+# ─── Fits ───────────────────────────────────────────────────────────────────
+
+"""
+    PGBARTFit
+
+The result of [`pg_bart`](@ref): saved draws of the sum of trees at the
+training rows (`draws`, observations by draws), the saved forests for
+prediction at new rows, and the settings. `fitted(fit)` is the posterior
+mean at the training rows and `predict(fit, X)` the draws at new rows.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(1.0:10.0), 10, 1);
+
+julia> fit = pg_bart(X, mu -> -sum(abs2, mu .- 2); leaf_sd = 1.0, ntrees = 3, nburn = 10,
+           nsave = 20, seed = 5);
+
+julia> size(fit.draws), length(fit.forests)
+((10, 20), 20)
+```
+"""
+struct PGBARTFit{T<:AbstractFloat,B<:Unsigned}
+    ensemble::_PGEnsemble{T,B}
+    draws::Matrix{T}
+    forests::Vector{Vector{Tree{T}}}
+    nparticles::Int
+    batch::Int
+    leaf_refresh::Symbol
+    nburn::Int
+    nthin::Int
+    seed::Union{Nothing,UInt64}
+    kept_fraction::Float64
+end
+
+function Base.show(io::IO, fit::PGBARTFit{T}) where {T}
+    print(io, "PGBARTFit(", size(fit.draws, 2), " draws, ", fit.ensemble.ntrees,
+        " trees, ", fit.nparticles, " particles, ", T, ")")
+    return nothing
+end
+
+"""
+    pg_bart(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
+            seed = nothing, rng = nothing, kwargs...) -> PGBARTFit
+
+Run a [`ParticleGibbsSampler`](@ref) (every other keyword is passed to it)
+for `nburn` steps and then save `nsave` draws, one every `nthin` steps, of
+the sum of trees at the training rows and of the forest. Returns a
+[`PGBARTFit`](@ref).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(range(0, 1; length = 30)), 30, 1);
+
+julia> y = ifelse.(X[:, 1] .< 0.5, 0, 1);
+
+julia> bernoulli(mu) = sum(@. y * mu - log1p(exp(mu)));      # logit link
+
+julia> fit = pg_bart(X, bernoulli; leaf_sd = 0.5, ntrees = 10, nburn = 100,
+           nsave = 100, seed = 4)
+PGBARTFit(100 draws, 10 trees, 10 particles, Float64)
+
+julia> f = predict(fit, [0.1; 0.9;;]); sum(f[1, :]) < 0 < sum(f[2, :])
+true
+```
+"""
+function pg_bart(X, loglik; nburn = 200, nsave = 1000, nthin = 1, kwargs...)
+    burn = _check_integer("nburn", nburn; min = 0)
+    save = _check_integer("nsave", nsave; min = 1)
+    thin = _check_integer("nthin", nthin; min = 1)
+    s = ParticleGibbsSampler(X, loglik; kwargs...)
+    sample!(s, burn)
+    n = length(s.mu)
+    draws = Matrix{eltype(s.mu)}(undef, n, save)
+    forests = Vector{Vector{Tree{eltype(s.mu)}}}(undef, save)
+    updates0, kept0 = s.nupdates, s.nkept
+    for d in 1:save
+        sample!(s, thin)
+        draws[:, d] = s.mu
+        forests[d] = [copy(state.tree) for state in s.trees]
+    end
+    kept = (s.nkept - kept0) / max(s.nupdates - updates0, 1)
+    return PGBARTFit(s.ensemble, draws, forests, s.nparticles, s.batch, s.leaf_refresh,
+        burn, thin, s.seed, kept)
+end
+
+"""
+    fitted(fit::PGBARTFit) -> Vector
+
+The posterior mean of the sum of trees at the training rows.
+"""
+fitted(fit::PGBARTFit) = vec(sum(fit.draws; dims = 2)) ./ size(fit.draws, 2)
+
+"""
+    predict(fit::PGBARTFit, X) -> Matrix
+
+The saved draws of the sum of trees at the rows of `X` (rows by draws).
+"""
+function predict(fit::PGBARTFit{T}, X) where {T}
+    bins = bin_predictors(fit.ensemble.data, X)
+    out = Matrix{T}(undef, size(bins, 1), length(fit.forests))
+    for (d, forest) in enumerate(fit.forests)
+        out[:, d] = _pg_forest_predict(T, forest, bins)
+    end
+    return out
+end
+
+# ─── Prior draws (used by the Distributions extension) ──────────────────────
+
+# A draw of the ensemble from its prior: tree states and leaf values.
+function _pg_prior_draw(rng::AbstractRNG, ens::_PGEnsemble{T}) where {T}
+    states = Vector{TreeState{T}}(undef, ens.ntrees)
+    mu = zeros(T, size(ens.data.bins, 1))
+    g = similar(mu)
+    for j in 1:ens.ntrees
+        state = draw_tree(rng, ens.data, ens.prior)
+        tree = state.tree
+        for node in _node_ids(tree)
+            (tree.used[node] && _is_leaf(tree, node)) || continue
+            tree.value[node] = _pg_leaf_draw(rng, ens.leaf_sd, T)
+        end
+        _pg_tree_values!(g, state)
+        mu .+= g
+        states[j] = state
+    end
+    return mu, states
+end
+
+# ─── Entry points of the AbstractMCMC/Distributions extension ───────────────
+
+const _PPL_TYPES = Dict{Symbol,Type}()
+
+function _ppl_type(name::Symbol)
+    haskey(_PPL_TYPES, name) || throw(ArgumentError(
+        "$name needs the AbstractMCMC, Distributions and LogDensityProblems packages: " *
+        "run `using Turing` (which loads all three), or load them directly, first"))
+    return _PPL_TYPES[name]
+end
+
+"""
+    bart_prior(X; leaf_sd, ntrees = 50, alpha = 0.95, beta = 2.0,
+               max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
+               cutpoints = nothing)
+
+The prior of a sum of `ntrees` trees at the rows of `X`, as a multivariate
+distribution for use in a probabilistic program: `f ~ bart_prior(X; ...)`
+in a Turing model makes `f` the vector of the sum of trees at those rows.
+Sample it with [`PGBART`](@ref), alone or as a component of Turing's
+`Gibbs`. Needs the AbstractMCMC, Distributions and LogDensityProblems
+packages (`using Turing` loads them).
+
+The prior is that of [`ParticleGibbsSampler`](@ref). `rand` draws from it.
+It has no density with respect to Lebesgue measure; `logpdf` returns 0,
+its density with respect to itself, so the log density a Turing model
+reports excludes this prior and a sampler of `f` other than `PGBART` would
+be wrong. To predict at new points, include them as rows of `X` and leave
+them out of the likelihood; the prior (cutpoints and legal rules) is then
+defined by all the rows.
+
+# Example
+
+```julia
+using Turing, BayesianAdditiveRegressionTrees
+@model function poisson_bart(X, y, prior)
+    f ~ prior
+    y .~ Poisson.(exp.(f))
+end
+prior = bart_prior(X; leaf_sd = 0.3, ntrees = 20)
+chain = sample(poisson_bart(X, y, prior), externalsampler(PGBART(prior)), 1000)
+```
+"""
+bart_prior(X; kwargs...) = _ppl_type(:BARTPriorDistribution)(_pg_ensemble(X; kwargs...))
+
+"""
+    PGBART(prior; nparticles = 10, batch = nothing,
+           leaf_refresh = :elliptical_slice)
+
+The particle-Gibbs sampler of a [`bart_prior`](@ref) variable as an
+`AbstractMCMC.AbstractSampler` on an `AbstractMCMC.LogDensityModel` whose
+log density is that of the model with the tree variable as its parameter
+vector. In Turing, wrap it with `externalsampler`, alone or in `Gibbs` with
+other samplers for the other variables: `Gibbs(:f => externalsampler(PGBART(prior)),
+:sigma => NUTS())`. `prior` must be the object the model draws the variable
+from. One step replaces `batch` trees (default: all of them) as in
+[`ParticleGibbsSampler`](@ref).
+
+The chain starts from the prior draw that initialized the variable (Turing's
+default) or, if the initial vector is constant, from single-leaf trees with
+that constant split evenly; any other initial vector is refused, since it
+cannot be mapped to trees. Between steps the vector must not be changed by
+another component; that is checked.
+
+# Example
+
+```julia
+using Turing, BayesianAdditiveRegressionTrees
+@model function regression(X, y, prior)
+    sigma ~ truncated(Normal(0, 1); lower = 0)
+    f ~ prior
+    y ~ MvNormal(f, sigma^2 * I)
+end
+prior = bart_prior(X; leaf_sd = 0.1, ntrees = 50)
+sampler = Gibbs(:f => externalsampler(PGBART(prior)), :sigma => NUTS())
+chain = sample(regression(X, y, prior), sampler, 1000)
+```
+"""
+PGBART(prior; kwargs...) = _ppl_type(:PGBART)(prior; kwargs...)
