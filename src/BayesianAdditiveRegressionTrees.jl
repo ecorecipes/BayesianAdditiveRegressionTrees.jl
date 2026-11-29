@@ -139,6 +139,8 @@ export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
 export AFTFit, bart_aft, hotdeck_impute
 # M8 follow-up: the MLJ classifier (ext/, constructed in src/integrations.jl).
 export BARTClassifier
+# M9: soft trees with learned bandwidths (src/softbart.jl).
+export SoftBARTFit, soft_bart
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -176,6 +178,8 @@ include("gfr.jl")
 include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
+# M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).
+include("softbart.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

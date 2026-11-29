@@ -38,6 +38,9 @@ include("m8_binary_reference.jl")
 # M8 support: the exact posterior of a one-tree accelerated failure time model
 # with right censoring, by quadrature. Does not use the package.
 include("m8_aft_reference.jl")
+# M9 support: the soft-tree model and the exact posterior of a one-tree
+# problem by quadrature. Does not use the package.
+include("m9_softbart_reference.jl")
 # The Julia side of the classic-engine oracles: workload preparation, record
 # validation, diagnostics and the equivalence screen. Loading it needs no
 # engine.
@@ -181,6 +184,8 @@ reference_transition(; kwargs...) =
     _inc("test_multinomial.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
+    # M9: soft trees with learned bandwidths (SoftBart model).
+    _inc("test_softbart.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
