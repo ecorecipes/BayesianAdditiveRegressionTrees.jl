@@ -6,8 +6,10 @@
 #         StableRNGs, MCMCDiagnosticTools and Statistics> \
 #         test/reference/run_bartz_equivalence.jl [plan] [output directory]
 #
-# `plan` is "full" (default), "short", "long" or "long2" (amendments 1 and 2). Writes the comparison of every
-# workload to <output>/bartz-p2-<plan>.json and a summary without draws to
+# `plan` is "full" (default), "short", "long" or "long2" (amendments 1 and 2),
+# or "amendment3" (the Friedman workload with noise sd 3 alone). Writes the
+# comparison of every workload the plan runs
+# (BartzFixedDepth.workloads_for) to <output>/bartz-p2-<plan>.json and a summary without draws to
 # test/reference/results/summary-bartz-<plan>.json; also runs the P0 kernel
 # comparison and writes it next to the summary.
 
@@ -22,7 +24,7 @@ output = length(ARGS) >= 2 ? mkpath(ARGS[2]) : mktempdir()
 BartzFixedDepth.available() || error("bartz 0.14.0 is not installed (test/reference/setup_bartz.sh)")
 manifest = BartzFixedDepth.manifest()
 results = Any[]
-for label in manifest[plan]["seed_labels"], entry in manifest["workloads"]
+for label in manifest[plan]["seed_labels"], entry in BartzFixedDepth.workloads_for(manifest, plan)
     result = BartzFixedDepth.compare_workload(entry, plan, parse(Int, label);
         dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
     c = result["comparison"]

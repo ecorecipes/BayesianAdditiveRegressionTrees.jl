@@ -343,6 +343,21 @@ end
 
 manifest() = JSON.parsefile(MANIFEST_PATH)
 
+"""
+    workloads_for(manifest, plan_name) -> Vector
+
+The workloads a plan runs. A plan that lists `workloads` runs only those; a
+workload that lists `plans` runs only under those (amendment 3 added a
+workload for one plan of its own). Without either list, every workload runs
+under every plan, as before amendment 3.
+"""
+function workloads_for(manifest::AbstractDict, plan_name::AbstractString)
+    plan = manifest[plan_name]
+    return [entry for entry in manifest["workloads"]
+            if (!haskey(plan, "workloads") || entry["id"] in plan["workloads"]) &&
+               (!haskey(entry, "plans") || plan_name in entry["plans"])]
+end
+
 friedman(x) = 10 * sin(pi * x[1] * x[2]) + 20 * (x[3] - 0.5)^2 + 10 * x[4] + 5 * x[5]
 
 """
@@ -355,9 +370,14 @@ function workload(entry::AbstractDict)
     rng = StableRNG(entry["generator_seed"])
     id = entry["id"]
     if startswith(id, "friedman")
-        n, p = 400, 10
+        # `n` and `noise_sd` are declared by the workload of amendment 3; the
+        # first Friedman workload declares neither (400 rows, unit noise).
+        n, p = get(entry, "n", 400), 10
+        noise_sd = get(entry, "noise_sd", nothing)
         X = rand(rng, n, p)
-        y = [friedman(view(X, i, :)) for i in 1:n] .+ randn(rng, n)
+        noise = randn(rng, n)
+        noise_sd === nothing || (noise .*= noise_sd)
+        y = [friedman(view(X, i, :)) for i in 1:n] .+ noise
         probes = [0.5 0.5 0.5 0.5 0.5 fill(0.5, 1, 5);
             0.2 0.8 0.3 0.6 0.4 fill(0.5, 1, 5);
             0.9 0.9 0.5 0.1 0.9 fill(0.5, 1, 5);

@@ -15,12 +15,13 @@ on:
         type: boolean
         default: false
       equivalence_plan:
-        description: 'With run_m8_m9_equivalence: which declared plan each screen runs. full = each manifest''s full plan (all eight screens); amendment-1 = the lengthened plans of amendment 1 (softbart full_long, pymc-bart full_long, bartmachine, bartz and bartz-multivariate long); amendment-2 = the plans of amendment 2 (softbart full_long2, bartmachine, bartz and bartz-multivariate long2). Screens without such a plan are skipped.'
+        description: 'With run_m8_m9_equivalence: which declared plan each screen runs. full = each manifest''s full plan (all eight screens); amendment-1 = the lengthened plans of amendment 1 (softbart full_long, pymc-bart full_long, bartmachine, bartz and bartz-multivariate long); amendment-2 = the plans of amendment 2 (softbart full_long2, bartmachine, bartz and bartz-multivariate long2); amendment-3 = the bartz plan amendment3 (the Friedman workload with noise sd 3 alone). Screens without such a plan are skipped.'
         type: choice
         options:
           - full
           - amendment-1
           - amendment-2
+          - amendment-3
         default: full
   pull_request:
     branches:
@@ -147,8 +148,9 @@ jobs:
     #
     # `equivalence_plan` selects the plan: `full` (the default, the behaviour
     # before the input existed), `amendment-1` or `amendment-2` (the lengthened
-    # plans declared by those amendments; a screen that declares none is
-    # skipped after the first step).
+    # plans declared by those amendments) or `amendment-3` (the bartz plan
+    # `amendment3`, the workload added by that amendment); a screen that
+    # declares none is skipped after the first step.
     name: Equivalence plan ${{ inputs.equivalence_plan || 'full' }} ${{ matrix.screen }} - ubuntu-24.04
     if: github.event_name == 'workflow_dispatch' && inputs.run_m8_m9_equivalence
     permissions:
@@ -177,6 +179,7 @@ jobs:
             amendment-1/bartmachine|amendment-1/bartz|amendment-1/bartz-multivariate) plan=long ;;
             amendment-2/softbart) plan=full_long2 ;;
             amendment-2/bartmachine|amendment-2/bartz|amendment-2/bartz-multivariate) plan=long2 ;;
+            amendment-3/bartz) plan=amendment3 ;;
             *) plan= ;;
           esac
           echo "name=$plan" >> "$GITHUB_OUTPUT"
