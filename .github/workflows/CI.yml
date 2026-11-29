@@ -10,6 +10,10 @@ on:
         description: 'In the reference job, also run the full equivalence plans (long)'
         type: boolean
         default: false
+      run_m8_m9_equivalence:
+        description: 'Run the full M8 and M9 equivalence plans, one job per screen (long)'
+        type: boolean
+        default: false
   pull_request:
     branches:
       - main
@@ -97,10 +101,13 @@ jobs:
       # Sets up R, Python, Java and Julia at the versions in
       # test/reference/pins.env, installs the engines, validates and uploads
       # the manifest.
+      # python-engines: the bartz and PyMC-BART suites of M9 are registered
+      # reference suites, so the strict mode needs their environments too.
       - name: Reference environment
         uses: ./.github/actions/reference-environment
         with:
           runner-label: ubuntu-24.04
+          python-engines: 'true'
       - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
       - name: Run tests
         run: |
@@ -119,6 +126,68 @@ jobs:
         with:
           name: reference-results-${{ github.sha }}
           path: reference-results/
+          if-no-files-found: warn
+          retention-days: 90
+  equivalence-m8-m9:
+    # The full plans of the M8 and M9 statistical-equivalence screens on the
+    # pinned reference platform (until M10 they had run on the development
+    # machine only; lab/wiki/plan/open-items.md). One job per screen, so a
+    # screen's six-hour limit is its own. Manual only: dispatch CI.yml with
+    # `run_m8_m9_equivalence`. Margins, chains and seeds are those declared
+    # in each screen's manifest under test/reference/; nothing here changes
+    # them. Only result JSON is uploaded.
+    name: Full equivalence plan ${{ matrix.screen }} - ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch' && inputs.run_m8_m9_equivalence
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [m8, flexbart, softbart, bartmachine, bartbma, bartz, bartz-multivariate, pymc-bart]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reference environment
+        uses: ./.github/actions/reference-environment
+        with:
+          runner-label: ubuntu-24.04
+          python-engines: ${{ (matrix.screen == 'bartz' || matrix.screen == 'bartz-multivariate' || matrix.screen == 'pymc-bart') && 'true' || 'false' }}
+      - name: Instantiate the runner environment
+        run: |
+          . test/reference/.env/activate.sh
+          julia --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
+      - name: Run the full plan
+        env:
+          OUT: ${{ github.workspace }}/reference-results/${{ matrix.screen }}
+        run: |
+          set -euo pipefail
+          . test/reference/.env/activate.sh
+          mkdir -p "$OUT"
+          runner=(julia -t 4 --project=test/reference/runner)
+          case "${{ matrix.screen }}" in
+            m8) "${runner[@]}" test/reference/run_m8_equivalence.jl --plan full --out "$OUT" ;;
+            flexbart) "${runner[@]}" test/reference/run_m9_flexbart.jl --plan full --out "$OUT" ;;
+            softbart) "${runner[@]}" test/reference/run_m9_softbart_equivalence.jl --plan full --out "$OUT" ;;
+            pymc-bart) "${runner[@]}" test/reference/run_m9_pymc_bart_equivalence.jl --plan full --out "$OUT" ;;
+            bartmachine) "${runner[@]}" test/reference/run_bartmachine_equivalence.jl full --checks ;;
+            bartbma) "${runner[@]}" test/reference/run_bartbma_comparison.jl ;;
+            bartz) "${runner[@]}" test/reference/run_bartz_equivalence.jl full "$OUT" ;;
+            bartz-multivariate) "${runner[@]}" test/reference/run_bartz_multivariate.jl full "$OUT" ;;
+          esac 2>&1 | tee "$OUT/run.log"
+      - name: Upload result records
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: equivalence-${{ matrix.screen }}-${{ github.sha }}
+          path: |
+            reference-results/
+            test/reference/results/
           if-no-files-found: warn
           retention-days: 90
   docs:

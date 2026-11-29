@@ -13,6 +13,15 @@ name: parity-fixtures
 
 on:
   workflow_dispatch:
+    inputs:
+      sets:
+        description: >-
+          Which fixture sets to generate: the Gaussian MCMC sets (M4), the
+          M7 sets (grow-from-root, leaf regression, random effects and
+          variance forest, causal forests and cloglog), or both
+        type: choice
+        options: [gaussian, m7, all]
+        default: gaussian
 
 permissions:
   contents: read
@@ -24,6 +33,7 @@ concurrency:
 jobs:
   stochtree:
     name: StochTree 0.4.5 fixtures (ubuntu-24.04, x86-64)
+    if: inputs.sets == 'gaussian' || inputs.sets == 'all'
     # The pinned reference platform. Not ubuntu-latest: that label moves.
     runs-on: ubuntu-24.04
     timeout-minutes: 240
@@ -102,6 +112,85 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stochtree-parity-fixtures-${{ github.sha }}
+          path: parity-out/
+          if-no-files-found: error
+          retention-days: 90
+
+  stochtree-m7:
+    # The four fixture sets of milestone M7, generated and checked on the
+    # pinned reference platform (until M10 only on the development machine;
+    # lab/wiki/milestones/m7-stochtree-superset.md). The grow-from-root set
+    # needs an instrumented build (generate-gfr-fixtures.sh builds its own);
+    # the other three are whole runs of the unpatched engine, two of them
+    # with a kernel harness built against StochTree's vendored Eigen.
+    name: StochTree 0.4.5 M7 fixtures (ubuntu-24.04, x86-64)
+    if: inputs.sets == 'm7' || inputs.sets == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Reference environment
+        id: reference
+        uses: ./.github/actions/reference-environment
+        with:
+          runner-label: ubuntu-24.04
+
+      - name: Generate the M7 fixtures
+        env:
+          REFERENCE_RUNNER: ubuntu-24.04
+        run: |
+          . test/reference/.env/activate.sh
+          mkdir -p parity-out/m7
+          test/reference/stochtree/generate-gfr-fixtures.sh "$PWD/parity-out/m7" full
+          test/reference/stochtree/m7/generate-m7-fixtures.sh "$PWD/parity-out/m7"
+          test/reference/stochtree/m7/generate-m7-models-fixtures.sh "$PWD/parity-out/m7"
+          test/reference/stochtree/m7/generate-m7-part4-fixtures.sh "$PWD/parity-out/m7"
+          ( cd parity-out && find . -name manifest.json -exec sha256sum {} + | sort -k2 ) | tee parity-out/manifest-hashes.txt
+          du -sh parity-out/m7/*
+
+      # The M7 parity tests against the sets just generated, on the platform
+      # that generated them.
+      - name: Check the generated sets
+        run: julia --color=no test/reference/stochtree/check-fixtures.jl --m7 "$PWD/parity-out/m7" 2>&1 | tee parity-out/check-m7.log
+
+      # The sets in the repository were generated on macOS arm64, where
+      # Eigen fuses multiply-adds; the two-column kernels are expected to
+      # round differently here (divergence multivariate_eigen_rounding), so
+      # this step reports and does not fail the job.
+      - name: Check the sets in the repository
+        continue-on-error: true
+        run: julia --color=no test/reference/stochtree/check-fixtures.jl --m7 2>&1 | tee parity-out/check-m7-repository.log
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### StochTree M7 parity fixtures"
+            echo
+            echo "Reference manifest SHA-256: \`${{ steps.reference.outputs.manifest-sha256 }}\`"
+            echo
+            echo '```'
+            cat parity-out/manifest-hashes.txt 2>/dev/null || true
+            for log in parity-out/check-*.log; do
+              [ -f "$log" ] || continue
+              echo "--- $log"
+              grep -E "^platform:|ULP|bit-identical|identical|Test Summary|^StochTree parity fixtures|Some tests did not pass" "$log" || true
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload fixtures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stochtree-m7-parity-fixtures-${{ github.sha }}
           path: parity-out/
           if-no-files-found: error
           retention-days: 90

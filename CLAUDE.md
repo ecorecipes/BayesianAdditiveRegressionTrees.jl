@@ -1,25 +1,17 @@
 # CLAUDE.md
 
 BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
-Bayesian additive regression trees. Milestones M0 to M3 of
-`lab/wiki/plan/roadmap.md` are done: the data layer, prior calibration, the
-analytic Gaussian leaf kernels, trees, the tree prior, grow and prune
-proposals, a Gaussian backfitting sampler (`bart`, `BARTSampler`),
-prediction and intervals in original units, retention policies. M4 is
-recorded on a development machine only: a compatibility profile for
-StochTree and statistical comparisons with dbarts, BART and BayesTree
-(`lab/wiki/parity/`). M5 is in progress in two strands
-(`lab/wiki/milestones/m5-classic-completeness.md`). The interface strand has
-added table input with a train-fitted preprocessing map (dummy and ordered
-coding, missing-value imputation and indicators), capped cutpoint grids,
-variable inclusion, partial dependence, convergence diagnostics through
-MCMCDiagnosticTools, versioned save and load, and extensions for
-StatsModels, CategoricalArrays, MLJ, MCMCChains, Plots (RecipesBase) and
-JSON. The sampler-core strand has added change and swap moves, a probit
-outcome (`ProbitOutcome`), known observation weights in two conventions,
-split priors including the Dirichlet sparse prior, and an embeddable
-sampler (`set_response!`, `set_offset!`, `set_weights!`); its state is on
-that page. Julia 1.13 is the minimum (`Project.toml`). Read the
+Bayesian additive regression trees. Milestones M0 to M9 of
+`lab/wiki/plan/roadmap.md` are merged: the classic model and its sampler
+(`bart`, `BARTSampler`), the interface and sampler-core work of M5, the
+performance work of M6, StochTree's models (M7), R BART's outcomes (M8) and
+the specialist engines of M9 (flexBART, bartMachine, bartBMA, SoftBart,
+bartz, PyMC-BART). M10 (completion, `lab/wiki/milestones/m10-completion.md`)
+is in progress: one naming scheme for the API (decision 0016: `bart`, `bcf`
+and `bart_<model>` returning a `<Model>Fit`), release readiness without a
+release (decision 0011). What is still open, engine by engine and milestone
+by milestone, is on `lab/wiki/plan/open-items.md`. Julia 1.13 is the
+minimum (`Project.toml`). Read the
 roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
@@ -75,15 +67,18 @@ Environment switches for tests that need a live R or Python engine:
 | `BART_TEST_PROGRESS=true` | Print each test file before it runs, and the worst z-scores of the sampler tests |
 | `BART_TEST_LONG=true` | Run the long statistical checks: the Friedman sanity test on 20 seeds instead of 3 |
 
-One reference suite is registered, `test/reference/test_classic_oracles.jl`:
-black-box adapters for dbarts, BART `wbart` and BayesTree and the short plans
-of `test/reference/equivalence-manifest.json`. It needs the three engines at
-their pinned releases, which `test/reference/setup.sh` installs into the
-git-ignored `test/reference/.env/`; it finds that directory by itself, with
-no `activate.sh`. Without the engines it is skipped, and with
-`BART_REQUIRE_REFERENCE=true` their absence is an error. A green run with
-engines absent is a weaker claim than the reference job's; say which one you
-mean.
+The reference suites are registered in `test/runtests.jl`
+(`REFERENCE_FILES`): the classic engines (dbarts, BART `wbart`, BayesTree;
+`test_classic_oracles.jl`), dbarts probit and weights (M5), R BART's M8
+samplers, flexBART, bartz (fixed-depth and multivariate), SoftBart,
+bartMachine, bartBMA and PyMC-BART. Each needs its engines at their pinned
+releases, which `test/reference/setup.sh` (and `setup_bartz.sh`,
+`setup_pymc_bart.sh`) install into the git-ignored `test/reference/.env/`;
+the suites find that directory by themselves. Without the engines a suite is
+skipped, and with `BART_REQUIRE_REFERENCE=true` their absence is an error.
+A green run with engines absent is a weaker claim than the reference job's;
+say which one you mean. `BART_SKIP_TURING=true` skips the Turing subprocess
+test (`test/turing`).
 
 The equivalence screen is declared in that manifest before it is run:
 workloads, functionals, margins, chains, lengths and seeds. Do not change a
@@ -151,17 +146,12 @@ the two engines sample the same posterior; matched comparisons are M4.
 
 ## Benchmarks
 
-`benchmark/` holds the workload preparation, the engine adapters
-(`benchmark/src/BARTBench.jl`), the run plans in `workloads.json`, a
-BenchmarkTools suite (`benchmarks.jl`), profiling, memory and JET audit
-scripts, and recorded results under `benchmark/results/`. Reports are in
-`lab/wiki/benchmarks/`. Declare a plan in `workloads.json` before running
-it; record extensions as amendments. Do not add placeholder analyses or
-invented numbers.
-
-`test/test_pinned_draws.jl` holds SHA-256 digests of sampler output. An
-optimisation must leave them unchanged; a change that moves one changes the
-draws and needs a decision and re-validation, not a re-pin.
+The benchmark kit is in `benchmark/` (its README describes it); reports with
+their hardware and software manifests are under `lab/wiki/benchmarks/`. A
+number goes into the README, docs or wiki only from such a report. JET is
+not a dependency: `benchmark/jet_audit.jl` (type stability of the sweep) and
+`benchmark/jet_entry_points.jl` (error analysis of every fitting function)
+run in a temporary environment.
 
 ## Clean-room roles
 

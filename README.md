@@ -2,87 +2,88 @@
 
 [![CI](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/actions/workflows/CI.yml)
 
-An MIT-licensed Julia package for Bayesian additive regression trees (BART),
-under construction. It fits Gaussian BART regression models and predicts
-from them.
+An MIT-licensed Julia package for Bayesian additive regression trees (BART).
+It covers the models of the BART engines surveyed in its
+[software review](lab/reviews/bart-review/BART-software-review.md) (BART,
+dbarts, BayesTree, bartMachine, bartBMA, SoftBart, bcf, flexBART, XBART,
+StochTree, bartz, PyMC-BART, BART.jl and BartPy) in idiomatic Julia on
+permissively licensed dependencies.
 
-## Status: milestone M5 in progress
+## Status: release-ready work in progress, not released
 
-M0 to M3 of the [roadmap](lab/wiki/plan/roadmap.md) are done, M4 (parity and
-oracles) is recorded on a development machine, and M5 ("Classic
-completeness") is in progress. The package fits Gaussian regression by
-Markov chain Monte Carlo. Its predictors can be a matrix or a table with
-categorical and missing values, and a fit can be summarized, diagnosed,
-saved and used through StatsModels, MLJ, MCMCChains and Plots. It is not
-registered and has had no release. Its sampler
-has been compared with three classic R implementations on matched models
-(milestone M4, in progress): it agrees with dbarts restricted to grow and
-prune moves, and the other two were found not to sample the targets their
-specifications state; see "Comparison with Other Engines" in the
-documentation. Those runs were made on one development machine. Treat the
-package as work in progress.
+Milestones M0 to M9 of the [roadmap](lab/wiki/plan/roadmap.md) are merged
+and M10 (completion) is in progress. The package is not registered and has
+had no release: tagging, releasing and registering are the maintainer's
+decision ([decision 0011](lab/wiki/decisions/0011-no-release-metal-gpu.md)).
+The version stays `0.1.0-DEV`. Every comparison with another engine listed
+below was run on one development machine (an Apple M3 Pro, macOS arm64)
+unless the table says otherwise; the pinned reference runner (GitHub's
+`ubuntu-24.04`) has so far run only the StochTree Gaussian profile's
+fixtures and the short classic-engine suite. Treat the package as work in
+progress: the [known divergences and open items](lab/wiki/plan/open-items.md)
+page lists what remains.
 
-## Features
+## What it fits
 
-- `bart(X, y)`: fit a Gaussian BART model with one or several chains. A seed
-  reproduces a multi-chain run whatever the number of threads.
-- `predict` (posterior mean or draws of the regression function at new
-  rows), `posterior_predictive` (draws of new outcomes), `credible_interval`
-  (for the regression function) and `predictive_interval` (for a new
-  observation), and `sigma`, all in the original units of the response.
-  In-place and chunked forms are provided.
-- Retention policies: keep the trees (compact: predictor index, cutpoint
-  index and leaf values), the fitted draws at the training rows, the draws at
-  fixed probe points, or summaries only. A fit without trees refuses
-  prediction at new points and says so.
-- `BARTSampler` and `sample!`: one chain as a mutable object that can be
-  advanced, inspected and continued.
-- Tables and formulas: `bart(table, y)` and, with StatsModels,
-  `bart(@formula(y ~ x1 + x2), table)`. A train-fitted preprocessing map
-  (`PredictorMap`) dummy codes unordered categoricals, codes ordered ones as
-  integers, and handles missing values by explicit options (error, imputation,
-  or imputation with indicator columns). It is kept in the fit, applied
-  unchanged to new tables at prediction, and recorded in the model
-  fingerprint.
-- Cutpoint grids: every training midpoint (default), or at most `m` per
-  predictor by quantiles (`QuantileGrid(m)`) or evenly spaced
-  (`UniformGrid(m)`), or supplied grids.
-- Diagnostics: `acceptance_rates`, `move_counts`, `tree_sizes`,
-  `tree_depths`, `varcount`; `convergence_diagnostics` and the display of a
-  fit report R-hat and effective sample sizes of the noise standard
-  deviation, with plain warnings, when MCMCDiagnosticTools is loaded.
-- Summaries: `variable_inclusion` (split counts and proportions, with a
-  factor's dummy columns counted as one variable) and `partial_dependence`
-  (with credible bands and ICE curves).
-- `save_fit` and `load_fit`: a versioned, platform-independent format, binary
-  on the standard library or JSON text with the JSON extension, with
-  bit-identical predictions after a round trip.
-- Extensions: StatsModels formulas, CategoricalArrays columns, an MLJ model
-  (`BARTRegressor`), `MCMCChains.Chains(fit)`, MCMCDiagnosticTools, Plots
-  recipes, JSON.
-- StatsAPI verbs: `predict`, `predict!`, `fitted`, `residuals`, `response`,
-  `nobs`, and `StatsAPI.fit(BARTFit, X, y)`.
-- `Float64` by default, `Float32` on request.
-- Every fit records its realized model and run as `GaussianModelConfig` and
-  `TransitionConfig`, with a fingerprint of each. The model fingerprint
-  identifies the posterior target; the transition fingerprint identifies the
-  sampler run.
-- The layers underneath are exported and tested on their own: validated
-  training data with frozen cutpoint grids (`BARTData`), prior calibration
-  (`calibrate_lambda`, `noise_scale_estimate`), the closed-form Gaussian leaf
-  kernels, node-pool trees with observation partitions (`Tree`, `TreeState`),
-  the tree prior (`TreePrior`, `logprior`, `draw_tree`) and the grow and prune
-  proposals (`structure_step!`, `ProposalTrace`).
-- Clear errors for everything else. An option the roadmap plans but the
-  package does not implement raises an error that states what was received.
+Every model is fitted by one function, `bart` for the classic model,
+`bcf` for causal forests and `bart_<model>` for the others; each returns a
+`<Model>Fit` ([decision 0016](lab/wiki/decisions/0016-api-naming.md)).
 
-How it is tested: the closed-form kernels against analytic fixtures and
-high-precision arithmetic; the tree moves by complete enumeration of small
-tree spaces with detailed balance checked for every pair of trees; and the
-whole sampler against the exact posterior of small problems (leaf values
-integrated analytically, the noise variance numerically), with Monte Carlo
-standard errors. The milestone pages under `lab/wiki/milestones/` give the
-numbers.
+| Function | Model | Exact or approximate |
+| :---- | :---- | :---- |
+| `bart` | Gaussian regression, probit and logit classification, known observation weights, split priors including the Dirichlet sparse prior, tables with categorical and missing values, grow-from-root warm start (`ngfr`) | exact MCMC (the warm-start sweeps are approximate and never saved) |
+| `bart_multinomial`, `bart_survival`, `bart_competing_risks`, `bart_recurrent`, `bart_aft` | categorical outcomes and time-to-event models of R BART | exact MCMC |
+| `bart_basis`, `bart_random_effects`, `bart_heteroskedastic`, `bcf`, `bart_cloglog` | leaf regression on a basis, additive random effects, a learned variance forest, Bayesian causal forests, complementary log-log outcomes (StochTree's models) | exact MCMC |
+| `bart_flex` | categorical subset rules, network and nested priors, varying coefficients (flexBART) | exact MCMC |
+| `bart_mia` | missingness incorporated in attributes, permutation variable selection, interaction detection (bartMachine) | exact MCMC |
+| `bart_soft` | soft trees with learned bandwidths (SoftBart) | exact MCMC |
+| `bart_fixed_depth`, `bart_multivariate` | fixed-depth trees with CPU and GPU (KernelAbstractions, Metal) backends; vector and mixed outcomes (bartz) | exact MCMC |
+| `bart_particle_gibbs`, `PGBART` | particle Gibbs with a likelihood supplied by the caller, usable inside Turing (PyMC-BART) | exact for the stated prior |
+| `bart_bma` | BART-BMA, greedy model averaging of sums of trees (bartBMA) | approximate, labelled so |
+
+Shared verbs: `predict` (posterior mean, or draws with `draws = true`),
+`fitted`, `sigma`, `posterior_predictive`, `credible_interval`,
+`predictive_interval`, `variable_inclusion`, all in the original units of
+the response; not every fit type has every verb, and the manual's API
+overview has the table. A `BARTFit` can be saved and loaded
+(`save_fit`, `load_fit`, versioned format), summarised
+(`partial_dependence`, `convergence_diagnostics`) and used through the
+StatsModels, MLJ, MCMCChains, Plots and JSON extensions. `BARTSampler` is
+one chain that can be embedded in another sampler (`set_response!`,
+`set_offset!`, `set_weights!`).
+
+## How it is checked
+
+Correctness here means, in this order, the analytic and exhaustive tests
+and then parity or statistical equivalence with a named engine. The test
+suite checks the closed-form kernels against analytic fixtures and
+high-precision arithmetic, the tree moves by complete enumeration of small
+tree spaces with detailed balance for every pair of trees, and each sampler
+against the exact posterior of small problems with Monte Carlo standard
+errors. Algorithms from permissively licensed engines are ported and
+compared bit for bit in an experimental compatibility mode; algorithms from
+GPL engines are reimplemented from papers and manuals under a clean-room
+protocol and compared statistically.
+
+| Engine (release) | Package feature | Route | Evidence | Where run |
+| :---- | :---- | :---- | :---- | :---- |
+| StochTree 0.4.5 | Gaussian MCMC, grow-from-root, leaf regression, random effects, variance forest, BCF, cloglog | port (compatibility mode) and native reimplementation | P0, P1a, P1b bit parity of the profile (BCF in restricted cases) | Gaussian MCMC also on `ubuntu-24.04`; the rest on the dev Mac |
+| dbarts 0.9-34 | `bart` | clean room | P2 equivalence with dbarts restricted to grow and prune | dev Mac; reduced checks also on `ubuntu-24.04` |
+| BART 2.9.10 | `bart`, binary, categorical, survival, AFT, weights | clean room | P2 for probit, `mbart`, survival, competing risks, recurrent events, uncensored AFT, weights; `wbart`, logit and censored AFT differ for recorded reasons | dev Mac |
+| BayesTree 0.3-1.5 | `bart` | clean room | differs from its stated target for a recorded reason; matches its specified kernel | dev Mac |
+| flexBART 2.0.6 | `bart_flex` | clean room | P2 | dev Mac |
+| bartMachine 1.4.2 | `bart_mia` | clean room | P2 (28 of 33 functionals pass, 5 without a verdict) | dev Mac |
+| SoftBart 1.0.3 | `bart_soft` | clean room | P2 on one-tree and probit problems; Friedman regression inconclusive | dev Mac |
+| bartBMA 1.0 | `bart_bma` | clean room | predictive comparison only; predictions disagree on Friedman data | dev Mac |
+| bartz 0.14.0 | `bart_fixed_depth`, `bart_multivariate` | port | P0 kernels (within 2 ULP); P2 inconclusive on Friedman and on the multivariate screen | dev Mac (GPU: Metal only) |
+| PyMC-BART 0.13.1 | `bart_particle_gibbs`, `PGBART` | reimplemented from the paper | P2 screen, different targets (the engine states no leaf prior) | dev Mac |
+| bcf, XBART, BART.jl, BartPy | covered by `bcf`, grow-from-root and `bart` | from papers | not compared directly | none |
+
+P-levels follow the [compatibility-mode design](lab/wiki/plan/parity-mode.md):
+P0 kernels, P1a single transitions, P1b whole runs bit for bit, P2
+statistical equivalence. The reports are under
+[`lab/wiki/parity/`](lab/wiki/parity/index.md); a recorded divergence of an
+engine from its own specification is reported there, not copied.
 
 ## Quick start
 
@@ -104,20 +105,10 @@ predictive_interval(fit, Xnew; level = 0.9)    # for a new observation
 sigma(fit)                                     # 1000 × 2 draws of the noise SD
 ```
 
-The [Getting Started](docs/src/getting_started.md) page of the documentation
-walks through this, [The BART Model](docs/src/model.md) states the model and
-the sampler precisely, [Predictors](docs/src/predictors.md) covers tables,
-categorical and missing values, and the [vignettes](vignettes/README.md)
-analyse simulated data sets with a known truth.
-
-## Aim
-
-A registered package whose functionality covers the BART engines surveyed in
-the [software review](lab/reviews/bart-review/BART-software-review.md), in
-idiomatic Julia on permissively licensed dependencies. The order of work, and
-the gate each milestone must pass, are in the roadmap. No speed or coverage
-claim is made here until the corresponding milestone has produced the
-evidence for it.
+The [Getting Started](docs/src/getting_started.md) page walks through this,
+[The BART Model](docs/src/model.md) states the model and the sampler, and
+the [vignettes](vignettes/README.md) analyse simulated data with a known
+truth beside a companion in R or Python.
 
 ## Installation
 
@@ -130,61 +121,52 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 
 ## Scope and limitations
 
-- **One model.** Gaussian regression with constant leaves. Classification
-  and every other outcome model, heteroskedastic noise, survival and causal
-  models are not implemented.
-- **Predictors.** Categorical predictors are dummy coded or integer coded
-  and missing values imputed (optionally with indicators) by a map fitted on
-  the training rows. Missing values are not routed inside splits (BARTm) and
-  categorical subset rules are not implemented; both are planned for later
-  milestones.
-- **The model is the package's own.** Cutpoints are every midpoint between
-  adjacent training values, the rule prior gives mass only to rules that
-  leave training rows on both sides, and a node that cannot split is a leaf
-  with prior probability one. These choices are stated in the documentation
-  and differ in detail from other implementations' defaults; no equivalence
-  with any of them is claimed. Options of `bart` can state the tree priors
-  of dbarts, BART and BayesTree for a matched comparison; they are not the
-  defaults.
+- **The models are the package's own.** Cutpoints are every midpoint
+  between adjacent training values (or a capped grid), the rule prior gives
+  mass only to rules that leave training rows on both sides, and a node
+  that cannot split is a leaf. These choices differ in detail from other
+  engines' defaults, and no equivalence with any default is claimed.
+  Options of `bart` can state the tree priors of dbarts, BART and BayesTree
+  for a matched comparison.
+- **Approximate methods are labelled.** Grow-from-root sweeps and BART-BMA
+  are approximate; nothing else is.
+- **Uneven coverage of options.** Several models lack options the classic
+  model has: several chains, observation weights, `Float32`, change and swap
+  moves or grow-from-root for some of them; save and load exist for
+  `BARTFit` only. The [open items](lab/wiki/plan/open-items.md) page lists
+  each gap.
 - **Noise calibration.** When `sigest` is not supplied it is estimated by
-  least squares, with the sample standard deviation of the response as the
-  fallback when no residual degree of freedom is left or the residual is
-  zero, and an error for a constant response. The value used and how it was
-  obtained are recorded in the fit. This rule is the package's own.
-- **Moves.** Grow and prune by default. Change and swap moves are available
-  (`change_weight`, `swap_weight`) and are exact for the package's tree
-  priors; on the one workload measured they did not improve the effective
-  sample size per sweep and took about twice as long per sweep.
+  least squares with stated fallbacks; the value and its origin are
+  recorded in the fit. The default estimate ignores observation weights.
 - **Convergence.** R-hat and effective sample sizes are computed for the
-  noise standard deviation (with MCMCDiagnosticTools loaded); passing them is
-  necessary, not sufficient. On the Friedman data of vignette 03,
-  chains of the default length, and of ten times that length, fail the
-  thresholds on the noise standard deviation.
+  noise standard deviation (with MCMCDiagnosticTools loaded). On the
+  Friedman data of vignette 03 the noise standard deviation mixes slowly and
+  fails the thresholds at the default length and at ten times it.
 - **Default prior and the noise level.** On data with a strong signal and
-  little noise, the default prior with many trees can fit part of the noise,
-  and the posterior of the noise standard deviation then sits below the true
-  value. The first vignette shows this on simulated data, and the dbarts
-  companion beside it shows the same pattern.
+  little noise the default prior with many trees can fit part of the noise,
+  and the posterior of the noise standard deviation then sits below the
+  true value; dbarts shows the same pattern.
 - **Speed.** On one machine (Apple M3 Pro, one core), against dbarts
   restricted to grow and prune moves on the same model, the package's
   sampling took 1.6 to 2 times as long as dbarts' for the same effective
-  sample size per draw, on Friedman data (n = 1,000 and 10,000) and Concrete
-  ([M6 benchmark report](lab/wiki/benchmarks/m6-2026-11-28.md)). The package
-  is slower than dbarts there; no engine's chains passed the convergence
-  thresholds in those runs. A sweep allocates nothing, and that is tested.
-- **Reproducibility** from a seed holds on one machine and Julia version.
-  Across platforms the draws can differ.
-
-The parts of M5 and everything after it on the
-[roadmap](lab/wiki/plan/roadmap.md) that this list does not name are not
-implemented.
+  sample size per draw ([M6 benchmark report](lab/wiki/benchmarks/m6-2026-11-28.md)).
+  No engine's chains passed the convergence thresholds in those runs. A
+  sweep allocates nothing, and that is tested.
+- **GPU.** The fixed-depth model's KernelAbstractions backend is tested on
+  Apple Metal (in `Float32`) on the development machine only; CUDA, ROCm
+  and oneAPI are untested, and CI has no GPU.
+- **Compatibility mode** (`BayesianAdditiveRegressionTrees.Compat`) is
+  experimental and unexported; it exists to check ports, not to fit models.
+- **Reproducibility** from a seed holds on one machine and Julia version,
+  including multi-chain threaded runs. Across platforms the draws can
+  differ.
 
 ## Repository layout
 
 | Path | Contents |
 | :---- | :---- |
 | `src/`, `test/`, `docs/` | The package, its tests and its Documenter site |
-| `vignettes/` | Quarto vignettes with their data and R companions |
+| `vignettes/` | Quarto vignettes with their data and R or Python companions |
 | `benchmark/` | Benchmark apparatus, profiling and memory scripts; see its README |
 | `lab/reviews/` | The software review and benchmark kit the plan is built on (read-only inputs) |
 | `lab/wiki/` | Plans, designs, decisions and validation records |

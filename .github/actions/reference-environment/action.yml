@@ -18,6 +18,12 @@ inputs:
   stochtree-py-source:
     description: Rebuild stochtree (Python) from its sdist with contraction off
     default: 'false'
+  python-engines:
+    description: >-
+      Also build the bartz 0.14.0 and PyMC-BART 0.13.1 virtual environments
+      (setup_bartz.sh, setup_pymc_bart.sh) that the M9 reference suites need,
+      on the CPython of pins.env
+    default: 'false'
 
 outputs:
   manifest-sha256:
@@ -76,8 +82,12 @@ runs:
         key: >-
           reference-env-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.runner-version }}-${{
           inputs.optional-soft-fail }}-${{ inputs.strict-fp }}-${{ inputs.stochtree-py-source }}-${{
+          inputs.python-engines }}-${{
           hashFiles('test/reference/pins.env', 'test/reference/requirements.txt',
-          'test/reference/install-r-engines.R', 'test/reference/setup.sh') }}
+          'test/reference/install-r-engines.R', 'test/reference/setup.sh',
+          'test/reference/setup_bartz.sh', 'test/reference/setup_pymc_bart.sh',
+          'test/reference/requirements-bartz.txt',
+          'test/reference/requirements-pymc-bart.txt') }}
 
     - name: Install the reference engines
       shell: bash
@@ -88,6 +98,21 @@ runs:
         REFERENCE_STRICT_FP: ${{ inputs.strict-fp == 'true' && '1' || '0' }}
         WITH_STOCHTREE_PY_SOURCE: ${{ inputs.stochtree-py-source == 'true' && '1' || '0' }}
       run: test/reference/setup.sh
+
+    # The M9 Python engines get their own virtual environments (their
+    # dependencies are pinned by version, not by hash, so they install on
+    # Linux as on the development machine). The CPython that setup-python
+    # installed at the version of pins.env is used, so no uv download is
+    # needed.
+    - name: Install the M9 Python engines (bartz, PyMC-BART)
+      if: inputs.python-engines == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        python_bin="$(command -v python)"
+        "$python_bin" --version
+        BARTZ_PYTHON="$python_bin" test/reference/setup_bartz.sh
+        PYMC_BART_PYTHON="$python_bin" test/reference/setup_pymc_bart.sh
 
     - name: Validate manifest against schema
       id: manifest
