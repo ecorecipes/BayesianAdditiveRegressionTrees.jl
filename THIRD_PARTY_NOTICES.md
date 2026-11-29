@@ -14,6 +14,7 @@ in tests.
 | StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md`, `lab/wiki/provenance/stochtree-leaf-regression-port.md`, `lab/wiki/provenance/stochtree-random-effects-port.md`, `lab/wiki/provenance/stochtree-variance-forest-port.md`, `lab/wiki/provenance/stochtree-bcf-port.md`, `lab/wiki/provenance/stochtree-cloglog-port.md` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
+| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `lab/wiki/provenance/fixed-depth-heap-sampler.md` |
 
 ## StochTree
 
@@ -190,6 +191,46 @@ SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
 FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+```
+
+## bartz
+
+- Source: https://github.com/bartz-org/bartz
+- Version or commit: release 0.14.0, the PyPI source distribution
+  `bartz-0.14.0.tar.gz` (SHA-256
+  `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4`)
+- Licence: MIT
+- Files in this repository: `src/fixeddepth.jl` (the heap layout of a tree,
+  the grow/prune proposal and its Metropolis-Hastings ratio, the univariate
+  likelihood ratio and leaf conditional, the cached leaf indices), and
+  `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` (the device
+  design: leaf indices per row and tree, per-leaf reductions; the kernels
+  themselves are written for KernelAbstractions). `test/reference/adapters/bartz_fixed_depth.py`
+  calls bartz and contains none of its code.
+- Provenance record: `lab/wiki/provenance/fixed-depth-heap-sampler.md`
+
+```text
+MIT License
+
+Copyright (c) 2024-2026 The Bartz Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```
 
 ## Format of an entry
