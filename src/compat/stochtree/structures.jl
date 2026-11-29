@@ -40,6 +40,9 @@ behaviour depends on.
   engine's stack of free slots.
 - `indices`, `first`, `count`: the observations (one-based) of every node as
   a contiguous range of `indices`; a child's range is part of its parent's.
+- `vectors`: the leaf vectors of a multivariate leaf regression (milestone
+  M7), one column per node id; empty (no rows) for a scalar leaf, whose value
+  is in `tree.value`.
 """
 mutable struct StochTreeTree
     const tree::Tree{Float64}
@@ -53,6 +56,7 @@ mutable struct StochTreeTree
     const first::Vector{Int32}
     const count::Vector{Int32}
     const scratch::Vector{Int32}
+    vectors::Matrix{Float64}
 end
 
 function _sync_capacity!(t::StochTreeTree)
@@ -63,6 +67,11 @@ function _sync_capacity!(t::StochTreeTree)
         resize!(t.engine_id, capacity)
         resize!(t.first, capacity)
         resize!(t.count, capacity)
+        if size(t.vectors, 2) < capacity
+            grown = zeros(size(t.vectors, 1), capacity)
+            copyto!(view(grown, :, 1:size(t.vectors, 2)), t.vectors)
+            t.vectors = grown
+        end
         for node in old+1:capacity
             t.threshold[node] = 0.0
             t.engine_id[node] = -1
@@ -74,16 +83,20 @@ function _sync_capacity!(t::StochTreeTree)
 end
 
 """
-    StochTreeTree(n)
+    StochTreeTree(n; leaf_dimension = 1)
 
 A root-only tree over `n` observations in their natural order, which is the
-engine's starting state.
+engine's starting state. With `leaf_dimension` above 1 the leaves hold
+vectors of that length (multivariate leaf regression), all zero.
 """
-function StochTreeTree(n::Integer)
+function StochTreeTree(n::Integer; leaf_dimension::Integer = 1)
     n >= 1 || throw(ArgumentError("n must be at least 1, got $n"))
+    leaf_dimension >= 1 ||
+        throw(ArgumentError("leaf_dimension must be at least 1, got $leaf_dimension"))
+    rows = leaf_dimension == 1 ? 0 : Int(leaf_dimension)
     t = StochTreeTree(Tree{Float64}(), Float64[], Int32[], Int32[ROOT_NODE], Int32[],
         Int32[ROOT_NODE], Int32[], collect(Int32(1):Int32(n)), Int32[], Int32[],
-        Vector{Int32}(undef, n))
+        Vector{Int32}(undef, n), zeros(rows, 0))
     _sync_capacity!(t)
     t.engine_id[ROOT_NODE] = 0
     t.first[ROOT_NODE] = 1

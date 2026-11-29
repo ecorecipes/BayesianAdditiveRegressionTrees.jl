@@ -1,0 +1,184 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-m7",
+  "synthetic": false,
+  "description": "Golden fixtures from StochTree 0.4.5 (R package, the unpatched build of the reference environment) for milestone M7, part 2: leaf regression on a basis with one and with two basis columns, by MCMC and by grow-from-root followed by MCMC, whole runs from the seed alone, and the multivariate leaf kernels.",
+  "generated_at": "2026-11-29T00:01:18Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (unpatched build of the reference environment)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/m7/make-m7-fixtures.jl",
+    "sha256": "2df72be41ecf8ecadf589bbf08e548cc12d4678df3d4c7065315797396a0fe44"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest)."
+  },
+  "variate_source": {
+    "kind": "reimplemented_generator",
+    "detail": "No variate is recorded: the trajectories carry the seed, and the port must reproduce the engine's generator and transforms."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "kernel/multivariate-leaf.json",
+      "role": "kernel",
+      "bytes": 138422,
+      "sha256": "7b089ba09a7d552308e090c714c3ef4224327d9152a94c1f8a2e2c834faf06e3"
+    },
+    {
+      "path": "blobs/basis-mv-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "47385d766da434ac581d5e2c9aef64d896b4baf5d5259c09a641bb980f999ec5"
+    },
+    {
+      "path": "blobs/basis-mv-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "aa6fd3afd011e891252899f8eae82802eb8dfb2f43b02f6a14ab8bf019bd8e62"
+    },
+    {
+      "path": "blobs/basis-mv-gfr-basis.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "550a4ed6010483603da09b11d8bcc7e4f50d4429a1bd8e7f517ad287f1c000aa"
+    },
+    {
+      "path": "trajectory/basis-mv-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 8180,
+      "sha256": "3c5fb3877fa5b819c235dc91b6eecc46a1ff18556803106727dd2ce371957f16"
+    },
+    {
+      "path": "blobs/basis-mv-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1152,
+      "sha256": "045dcf74adbae5f78a5f01471b707040a405719eca1c90ebd9b0dfc40caf281f"
+    },
+    {
+      "path": "blobs/basis-mv-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 384,
+      "sha256": "5014d076b8885a404d763199ca090ce97f42eb6430f50b3e81079692a8f72c10"
+    },
+    {
+      "path": "blobs/basis-mv-mcmc-basis.f64le",
+      "role": "blob",
+      "bytes": 768,
+      "sha256": "a9e0c4a80e9ed74b59646267b16e13637b97195d0b295d69481de772d6f65379"
+    },
+    {
+      "path": "trajectory/basis-mv-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 11425,
+      "sha256": "75d0d8c33977a03fb0800f101af6d9097c412811b99d57f45b9d94da4f81ffba"
+    },
+    {
+      "path": "blobs/basis-mv-moderate-X.f64le",
+      "role": "blob",
+      "bytes": 6400,
+      "sha256": "92c3e8ba5a737596e0fdb64c5c84e7903b62a84e44ffcbfd58f30c4999ca2118"
+    },
+    {
+      "path": "blobs/basis-mv-moderate-y.f64le",
+      "role": "blob",
+      "bytes": 1600,
+      "sha256": "92f36183926630e343d8e676b2416c62cf398edf1099a4af4f0a50cdee969da1"
+    },
+    {
+      "path": "blobs/basis-mv-moderate-basis.f64le",
+      "role": "blob",
+      "bytes": 3200,
+      "sha256": "7499a49f1b192405ca07aa02fc88153331b66003a6c0faf7b7926ac0a5d1d72b"
+    },
+    {
+      "path": "trajectory/basis-mv-moderate-seed.json",
+      "role": "trajectory",
+      "bytes": 11371,
+      "sha256": "6990c032335a1c166b56f6b9912e5e5b6be29bc02a4dafc4b7ddbd91dd52780a"
+    },
+    {
+      "path": "blobs/basis-uni-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "9df824c685a96441be3dd65e0c72e02c8fa0a8ac05e9a08a7eaa180d59978731"
+    },
+    {
+      "path": "blobs/basis-uni-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "a799b30122392b990550c316bd5ee811dbcd0740ec3547849172a4900d4bd592"
+    },
+    {
+      "path": "blobs/basis-uni-gfr-basis.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "01643b52a642d6ddccc59055993a8582ccc99259c81120532ab6d34c3a9a4b01"
+    },
+    {
+      "path": "trajectory/basis-uni-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 9470,
+      "sha256": "deb6d10f2e4153a11938ddbe76bd5747143b41d9cf0c71f86468862042d295e3"
+    },
+    {
+      "path": "blobs/basis-uni-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1152,
+      "sha256": "6308ded25296741da2720fa1581010bf9eca24c1f7294f068bd8e57a8861f668"
+    },
+    {
+      "path": "blobs/basis-uni-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 384,
+      "sha256": "b813c9bdb3aff57f5863b1290267938b5f60ed0f9a9e5aec3420b43ea813953e"
+    },
+    {
+      "path": "blobs/basis-uni-mcmc-basis.f64le",
+      "role": "blob",
+      "bytes": 384,
+      "sha256": "455dc8b1f90d8a544b28199c313630ef382a9c81614e58fafbd1fe6f7ce3fbe6"
+    },
+    {
+      "path": "trajectory/basis-uni-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 16169,
+      "sha256": "f64d1cb5d8d92c13ddcb152fba3440d6dde72991dc3ee520508f87122e64826f"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "kernel_harness": "test/reference/stochtree/m7/leaf-kernels.cpp",
+      "kernel_harness_sha256": "103c573f0265f0f67c463d9f1dc8fcb894ebd97bc0049f97275bb875bf27a5c2",
+      "kernel_harness_compile": "clang++ -arch arm64 -falign-functions=64 -Wall -g -O2 -std=gnu++17 -ffp-contract=off",
+      "eigen_fma": true,
+      "reference_manifest_lenient": true,
+      "cases": ["basis-mv-gfr", "basis-mv-mcmc", "basis-mv-moderate", "basis-uni-gfr", "basis-uni-mcmc"]
+    }
+  }
+}

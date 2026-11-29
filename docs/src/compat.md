@@ -27,9 +27,12 @@ One profile exists: `Compat.StochTree(v"0.4.5")`, the Gaussian BART of
 [StochTree](https://github.com/StochasticTree/stochtree) 0.4.5 with constant
 leaves and numeric predictors, by MCMC and, since milestone M7, by
 grow-from-root sweeps followed by MCMC from the last of them (`num_gfr` of
-`Compat.sample`). It does not cover variance forests, random effects, leaf
-regression, categorical predictors, predictor subsampling or more than one
-chain. It is not wired into [`bart`](@ref); it is run with `Compat.sample`.
+`Compat.sample`), and, also since M7, leaf regression on a basis of one or
+two columns (`basis` of `Compat.sample`; see
+[Leaf Regression on a Basis](leaf_regression.md)). It does not cover variance
+forests, random effects, categorical predictors, predictor subsampling or
+more than one chain. It is not wired into [`bart`](@ref); it is run with
+`Compat.sample`.
 
 ## What was checked
 
@@ -61,6 +64,15 @@ of five grow-from-root sweeps. The register lists five behaviours of the
 engine found on the way, among them that `bart()` drops the
 `cutpoint_grid_size` and `num_features_subsample` it is given, and that a
 thinned bin which meets a tie never closes.
+
+Leaf regression on a basis has a third fixture set, made from the unpatched
+engine's public output (no instrumented build): the two-column kernels
+(log marginal likelihood, posterior mean and covariance, normal draw)
+evaluated by the engine's own expressions with the Eigen it vendors, equal
+bit for bit; and five whole runs from the seed, with one and with two basis
+columns, by MCMC and by grow-from-root then MCMC, in which every forest the
+engine kept (every split and every coefficient), every fitted value and
+every variance is identical, with the system's and with Julia's `log`.
 
 Those fixtures are development evidence. The record is the set a CI
 workflow generates on the project's pinned reference platform, a Linux
@@ -152,5 +164,5 @@ BayesianAdditiveRegressionTrees.Compat.divergences
 
 ```@autodocs
 Modules = [BayesianAdditiveRegressionTrees.Compat]
-Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl"]
+Pages = ["stochtree/profile.jl", "stochtree/transforms.jl", "stochtree/structures.jl", "stochtree/kernels.jl", "stochtree/leaf_models.jl", "stochtree/moves.jl", "stochtree/sampler.jl", "stochtree/gfr.jl", "stochtree/gfr_sweep.jl"]
 ```

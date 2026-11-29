@@ -66,6 +66,8 @@ Exports:
   the MLJ model [`BARTRegressor`](@ref) (with MLJModelInterface loaded).
 - Grow-from-root warm start (M7): [`grow_from_root!`](@ref), an approximate
   sampler to start the exact chain of a [`BARTSampler`](@ref) from.
+- Leaf regression on a basis (M7): [`BasisBARTSampler`](@ref),
+  [`basis_bart`](@ref), [`BasisBARTFit`](@ref), [`basis_coefficients`](@ref).
 """
 module BayesianAdditiveRegressionTrees
 
@@ -123,6 +125,8 @@ export set_response!, set_offset!, set_weights!, split_state
 export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
 # M7: grow-from-root sweeps (src/gfr.jl).
 export grow_from_root!
+# M7: leaf regression on a basis (src/leafregression.jl).
+export BasisBARTSampler, BasisBARTFit, basis_bart, basis_coefficients
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -149,6 +153,7 @@ include("serialization.jl")
 include("integrations.jl")
 include("statsapi.jl")
 include("gfr.jl")
+include("leafregression.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

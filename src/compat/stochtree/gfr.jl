@@ -262,7 +262,8 @@ Returns a [`StochTreeGFRNodeTrace`](@ref).
 function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
     gfr::StochTreeGFRConfig, t::StochTreeTree, sorted::Matrix{Int32}, X::Matrix{Float64},
     residual::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64, tau::Float64,
-    source::VariateSource, queue::Vector{Int32}, node::Int32)
+    source::VariateSource, queue::Vector{Int32}, node::Int32,
+    model::StochTreeLeafModel = StochTreeConstantLeaf())
     depth = Int(t.tree.depth[node])
     range = _node_range(t, node)
     engine_node = t.engine_id[node]
@@ -274,8 +275,8 @@ function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
     end
     math = profile.math
     p = size(X, 2)
-    node_stat = stochtree_node_stats(residual, t.indices, range)
-    no_split_log_ml = stochtree_log_marginal(profile, tau, node_stat, sigma2)
+    node_stat = stochtree_node_stats(model, residual, t.indices, range)
+    no_split_log_ml = stochtree_log_marginal(profile, model, tau, node_stat, sigma2)
     msl = config.min_samples_leaf
 
     log_evaluations = [Float64[] for _ in 1:p+1]
@@ -288,23 +289,18 @@ function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
         begins, lengths, values = stochtree_cutpoint_strides(X, column, range, j,
             gfr.cutpoint_grid_size)
         split_values[j] = values
-        n_left = 0
-        w_left = 0.0
-        s_left = 0.0
+        left = _stochtree_empty_stat(model)
         for bin in 1:length(begins)-1
             for position in begins[bin]:begins[bin+1]-1
-                n_left += 1
-                w_left += 1.0
-                s_left += residual[column[position]]
+                left = _stochtree_accumulate(model, left, residual, column[position])
             end
-            left = StochTreeSuffStat(n_left, w_left, s_left)
-            right = StochTreeSuffStat(node_stat.n - n_left, node_stat.sum_w - w_left,
-                node_stat.sum_yw - s_left)
+            right = _stochtree_subtract(node_stat, left)
             if left.n >= msl && right.n >= msl
                 valid += 1
                 push!(candidate_bins[j], bin)
-                push!(log_evaluations[j], stochtree_log_marginal(profile, tau, left, sigma2) +
-                                          stochtree_log_marginal(profile, tau, right, sigma2))
+                push!(log_evaluations[j],
+                    stochtree_log_marginal(profile, model, tau, left, sigma2) +
+                    stochtree_log_marginal(profile, model, tau, right, sigma2))
             end
         end
     end
@@ -370,7 +366,8 @@ end
 """
     stochtree_gfr_tree_update!(profile, config, gfr, X, presort, residual,
                                tree_prediction, forest_prediction, weights,
-                               sigma2, tau, source) -> (tree, trace)
+                               sigma2, tau, source; model = StochTreeConstantLeaf())
+        -> (tree, trace)
 
 One grow-from-root update of one tree, as the engine performs it:
 
@@ -388,38 +385,25 @@ function stochtree_gfr_tree_update!(profile::StochTree, config::StochTreeConfig,
     gfr::StochTreeGFRConfig, X::Matrix{Float64}, presort::StochTreePresort,
     residual::Vector{Float64}, tree_prediction::AbstractVector{Float64},
     forest_prediction::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64,
-    tau::Float64, source::VariateSource)
+    tau::Float64, source::VariateSource; model::StochTreeLeafModel = StochTreeConstantLeaf())
     for i in eachindex(residual)
         residual[i] = residual[i] + tree_prediction[i]
     end
 
-    t = StochTreeTree(length(residual))
-    t.tree.value[ROOT_NODE] = 0.0
+    t = StochTreeTree(length(residual); leaf_dimension = leaf_dimension(model))
+    _stochtree_set_root!(t, model, 0.0)
     sorted = copy(presort.order)
     queue = Int32[ROOT_NODE]
     nodes = StochTreeGFRNodeTrace[]
     while !isempty(queue)
         node = popfirst!(queue)
         push!(nodes, stochtree_gfr_node!(profile, config, gfr, t, sorted, X, residual, weights,
-            sigma2, tau, source, queue, node))
+            sigma2, tau, source, queue, node, model))
     end
 
     # Steps 3 and 4 are those of the MCMC update (stochtree_tree_update!).
-    for leaf in t.leaves
-        stat = stochtree_node_stats(residual, t.indices, _node_range(t, leaf))
-        mean, variance = stochtree_leaf_posterior(tau, stat, sigma2)
-        t.tree.value[leaf] = stochtree_leaf_draw(mean, variance, draw_standard_normal(source))
-    end
-    for leaf in t.leaves
-        value = t.tree.value[leaf]
-        for position in _node_range(t, leaf)
-            i = t.indices[position]
-            delta = value - tree_prediction[i]
-            tree_prediction[i] = value
-            forest_prediction[i] = forest_prediction[i] + delta
-            residual[i] = residual[i] - value
-        end
-    end
+    _stochtree_draw_leaves!(t, model, residual, tau, sigma2, source)
+    _stochtree_update_predictions!(t, model, residual, tree_prediction, forest_prediction)
     return (t, StochTreeGFRTreeTrace(nodes))
 end
 

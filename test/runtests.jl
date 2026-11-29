@@ -159,6 +159,9 @@ reference_transition(; kwargs...) =
     # 0.4.5 profile's grow-from-root sampler against its fixtures.
     _inc("test_gfr.jl")
     _inc("test_compat_stochtree_gfr.jl")
+    # M7 part 2: leaf regression on a basis, native and in the profile.
+    _inc("test_leaf_regression.jl")
+    _inc("test_compat_stochtree_m7.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

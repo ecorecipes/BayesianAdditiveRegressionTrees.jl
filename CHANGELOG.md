@@ -22,6 +22,22 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `cutpoint_grid_size` keys; `build-instrumented.sh` can build a second
   engine with a further patch (`STOCHTREE_INSTRUMENTED_OUT`,
   `STOCHTREE_EXTRA_PATCH`). Defaults of both are unchanged.
+- **Leaf regression on a basis (M7).** New exports `BasisBARTSampler`,
+  `basis_bart`, `BasisBARTFit` and `basis_coefficients`, with methods of
+  `sample!`, `fitted`, `predict` and `sigma`: BART whose leaves hold
+  coefficients on a caller-supplied basis, under the package's tree prior
+  and noise prior. `bart` does not take a basis. No existing draw,
+  fingerprint or format changes.
+- **StochTree profile: leaf regression (M7).** `Compat.sample` takes `basis`
+  (one or two columns) and `eigen_fma`; new `StochTreeLeafModel` types and
+  kernels in `src/compat/stochtree/leaf_models.jl`; `StochTreeTree` gained a
+  field `vectors` and `StochTreeState` a field `model` (the eight-argument
+  constructor still builds constant leaves). Before an MCMC chain without
+  grow-from-root sweeps `Compat.sample` now applies the engine's root reset
+  of the residual (`stochtree_root_reset!`) for constant leaves too; the
+  stored M4 fixtures are unchanged by it. Five entries added to the
+  divergence register. New fixture set `test/fixtures/stochtree-0.4.5-m7/`,
+  made from the unpatched engine by `test/reference/stochtree/m7/`.
 
 - **Performance (M6).** Faster sweeps and prediction with the same draws:
   for a given seed every draw, fit and prediction is bit-identical to

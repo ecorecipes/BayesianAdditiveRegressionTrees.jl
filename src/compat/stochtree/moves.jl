@@ -8,7 +8,8 @@
 #   files include/stochtree/tree_sampler.h (`MCMCSampleTreeOneIter`,
 #   `MCMCGrowTreeOneIter`, `MCMCPruneTreeOneIter`, `UpdateMeanModelTree` and
 #   the body of the loop of `MCMCSampleOneIter`) and src/leaf_model.cpp
-#   (`GaussianConstantLeafModel::SampleLeafParameters`)
+#   (`GaussianConstantLeafModel::SampleLeafParameters`); the leaf models of
+#   milestone M7 enter through leaf_models.jl
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
@@ -73,7 +74,8 @@ end
 
 function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
     X::Matrix{Float64}, residual::Vector{Float64}, weights::Vector{Float64},
-    sigma2::Float64, tau::Float64, prob_grow_old::Float64, source::VariateSource)
+    sigma2::Float64, tau::Float64, prob_grow_old::Float64, source::VariateSource,
+    model::StochTreeLeafModel)
     num_leaves = length(t.leaves)
     leaf = t.leaves[_stochtree_discrete(source, fill(1.0 / num_leaves, num_leaves))+1]
     leaf_depth = Int(t.tree.depth[leaf])
@@ -92,11 +94,11 @@ function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochT
     split_value = stochtree_split_point(draw_uniform(source), var_min, var_max)
 
     node_stat, left_stat, right_stat =
-        stochtree_split_stats(residual, X, t.indices, range, variable, split_value)
-    left_log_ml = stochtree_log_marginal(profile, tau, left_stat, sigma2)
-    right_log_ml = stochtree_log_marginal(profile, tau, right_stat, sigma2)
+        stochtree_split_stats(model, residual, X, t.indices, range, variable, split_value)
+    left_log_ml = stochtree_log_marginal(profile, model, tau, left_stat, sigma2)
+    right_log_ml = stochtree_log_marginal(profile, model, tau, right_stat, sigma2)
     split_log_ml = left_log_ml + right_log_ml
-    no_split_log_ml = stochtree_log_marginal(profile, tau, node_stat, sigma2)
+    no_split_log_ml = stochtree_log_marginal(profile, model, tau, node_stat, sigma2)
     left_n, right_n = left_stat.n, right_stat.n
 
     if !(left_n >= config.min_samples_leaf && right_n >= config.min_samples_leaf)
@@ -136,7 +138,7 @@ end
 
 function _stochtree_prune!(profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
     X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64, tau::Float64,
-    prob_grow_old::Float64, source::VariateSource)
+    prob_grow_old::Float64, source::VariateSource, model::StochTreeLeafModel)
     num_leaves = length(t.leaves)
     num_leaf_parents = length(t.leaf_parents)
     node = t.leaf_parents[_stochtree_discrete(source,
@@ -144,13 +146,13 @@ function _stochtree_prune!(profile::StochTree, config::StochTreeConfig, t::Stoch
     depth = Int(t.tree.depth[node])
     left, right = t.tree.left[node], t.tree.right[node]
 
-    left_stat = stochtree_node_stats(residual, t.indices, _node_range(t, left))
-    right_stat = stochtree_node_stats(residual, t.indices, _node_range(t, right))
-    node_stat = stochtree_node_stats(residual, t.indices, _node_range(t, node))
-    left_log_ml = stochtree_log_marginal(profile, tau, left_stat, sigma2)
-    right_log_ml = stochtree_log_marginal(profile, tau, right_stat, sigma2)
+    left_stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, left))
+    right_stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, right))
+    node_stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, node))
+    left_log_ml = stochtree_log_marginal(profile, model, tau, left_stat, sigma2)
+    right_log_ml = stochtree_log_marginal(profile, model, tau, right_stat, sigma2)
     split_log_ml = left_log_ml + right_log_ml
-    no_split_log_ml = stochtree_log_marginal(profile, tau, node_stat, sigma2)
+    no_split_log_ml = stochtree_log_marginal(profile, model, tau, node_stat, sigma2)
 
     pg = _split_probability(profile, config, 1 + depth)
     pgl = _split_probability(profile, config, 1 + depth + 1)
@@ -199,7 +201,8 @@ Base.showerror(io::IO, err::StochTreeInvalidState) =
 
 """
     stochtree_tree_update!(profile, config, t, X, residual, tree_prediction,
-                           forest_prediction, weights, sigma2, tau, source)
+                           forest_prediction, weights, sigma2, tau, source;
+                           model = StochTreeConstantLeaf())
 
 One update of one tree, as the engine performs it, returning a
 [`StochTreeTreeTrace`](@ref):
@@ -213,12 +216,15 @@ One update of one tree, as the engine performs it, returning a
 
 A grow is possible when some leaf holds more than `2 * min_samples_leaf`
 observations and a prune when the tree is not a single node. `tree_prediction`
-is that tree's prediction per observation.
+is that tree's prediction per observation. `model` is the
+[`StochTreeLeafModel`](@ref); for multivariate leaf regression `tau` is not
+used (the prior covariance is the model's).
 """
 function stochtree_tree_update!(profile::StochTree, config::StochTreeConfig,
     t::StochTreeTree, X::Matrix{Float64}, residual::Vector{Float64},
     tree_prediction::AbstractVector{Float64}, forest_prediction::Vector{Float64},
-    weights::Vector{Float64}, sigma2::Float64, tau::Float64, source::VariateSource)
+    weights::Vector{Float64}, sigma2::Float64, tau::Float64, source::VariateSource;
+    model::StochTreeLeafModel = StochTreeConstantLeaf())
     for i in eachindex(residual)
         residual[i] = residual[i] + tree_prediction[i]
     end
@@ -238,24 +244,11 @@ function stochtree_tree_update!(profile::StochTree, config::StochTreeConfig,
     step = _stochtree_discrete(source, [prob_grow, 1.0 - prob_grow])
     trace = step == 0 ?
             _stochtree_grow!(profile, config, t, X, residual, weights, sigma2, tau, prob_grow,
-        source) :
-            _stochtree_prune!(profile, config, t, X, residual, sigma2, tau, prob_grow, source)
+        source, model) :
+            _stochtree_prune!(profile, config, t, X, residual, sigma2, tau, prob_grow, source,
+        model)
 
-    for leaf in t.leaves
-        stat = stochtree_node_stats(residual, t.indices, _node_range(t, leaf))
-        mean, variance = stochtree_leaf_posterior(tau, stat, sigma2)
-        t.tree.value[leaf] = stochtree_leaf_draw(mean, variance, draw_standard_normal(source))
-    end
-
-    for leaf in t.leaves
-        value = t.tree.value[leaf]
-        for position in _node_range(t, leaf)
-            i = t.indices[position]
-            delta = value - tree_prediction[i]
-            tree_prediction[i] = value
-            forest_prediction[i] = forest_prediction[i] + delta
-            residual[i] = residual[i] - value
-        end
-    end
+    _stochtree_draw_leaves!(t, model, residual, tau, sigma2, source)
+    _stochtree_update_predictions!(t, model, residual, tree_prediction, forest_prediction)
     return trace
 end

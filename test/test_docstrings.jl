@@ -45,7 +45,8 @@
         Symbol("set_offset!"), Symbol("set_weights!"), :split_state, :predict_latent,
         :class_probabilities, :split_probabilities, :posterior_inclusion_probabilities,
         # M7
-        Symbol("grow_from_root!")])
+        Symbol("grow_from_root!"),
+        :BasisBARTSampler, :BasisBARTFit, :basis_bart, :basis_coefficients])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

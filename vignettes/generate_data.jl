@@ -163,11 +163,37 @@ function gen_gfr()
         vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
 end
 
+# ── 09_leaf_regression: data.csv, data_test.csv ─────────────────────────────
+#   x1, ..., x5 ~ U(0, 1) and z ~ N(0, 1) independently; the mean is linear in
+#   z with an intercept and a slope that vary with x:
+#   a(x) = 2 sin(pi x1),  b(x) = 1 + 2 [x2 > 0.5] - x3
+#   y = a(x) + b(x) z + e,  e ~ N(0, 0.5^2)
+# 600 training rows (predictors, z, y and the true a and b) and 400 test rows
+# (predictors, z and the true a and b).
+function gen_leaf_regression()
+    rng = Xoshiro(20261209)
+    n, ntest, p = 600, 400, 5
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    z = randn(rng, n)
+    ztest = randn(rng, ntest)
+    noise = 0.5 .* randn(rng, n)
+    a(X) = [2 * sin(pi * X[i, 1]) for i in axes(X, 1)]
+    b(X) = [1 + 2 * (X[i, 2] > 0.5) - X[i, 3] for i in axes(X, 1)]
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "09_leaf_regression", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["z" => z, "y" => a(X) .+ b(X) .* z .+ noise, "a" => a(X), "b" => b(X)]))
+    write_csv(joinpath(VIGNETTES, "09_leaf_regression", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["z" => ztest, "a" => a(Xtest), "b" => b(Xtest)]))
+end
+
 for (generator, directory) in ((gen_friedman, "01_introduction"),
     (gen_priors, "02_priors_and_calibration"),
     (gen_convergence, "03_convergence_and_diagnostics"),
     (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"),
-    (gen_gfr, "08_grow_from_root"))
+    (gen_gfr, "08_grow_from_root"), (gen_leaf_regression, "09_leaf_regression"))
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end

@@ -1,0 +1,168 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-basis-mv-gfr-seed",
+"description": "A whole run of case `basis-mv-gfr` from the engine's seed alone, read from the public output of bart() on the unpatched engine: the forests it kept (its own JSON), the fitted values and the variances, after every sweep. Leaf regression on two basis columns: 3 grow-from-root sweeps, then 15 MCMC sweeps; 3 trees, 60 observations.",
+"transition": "stochtree_bart",
+"n_sweeps": 18,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [18],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"num_leaves": {
+"type": "i64[]",
+"shape": [3, 18],
+"values": [2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+}
+},
+"continuous": {
+"sigma2_returned": {
+"type": "f64[]",
+"shape": [18],
+"bits": ["3fe0ae7906855ecc", "3fb0bba2bd89af60", "3f7793561a63c3f3", "3f76c5b38a46631b", "3f785fe2bc522256", "3f8112f903a2f554", "3f76b3415d04faaa", "3f7ff179df7baf51", "3f86483fc01288f4", "3f7e3104c3770002", "3f7e9fecfc94309e", "3f756f3e120cf914", "3f7c224403219654", "3f71aedcb01d8f10", "3f73f51787d56c30", "3f76bddb26f45708", "3f731a2333dc9368", "3f76680988fbe60d"],
+"decimal": [0.5212979438174101, 0.0653630936373566, 0.00575574525849819, 0.005559636429460803, 0.0059508187160948935, 0.008336968825796966, 0.005542044950117267, 0.007798648897487785, 0.010879991578182736, 0.007370966537052938, 0.0074767358103252895, 0.0052330422047915, 0.006868615792063066, 0.004317152082737655, 0.004872409740836622, 0.005552154601238042, 0.004663598547072968, 0.005470311399898187]
+}
+},
+"hashes": {
+"structure": {
+"definition": "m7_structure_words of test/reference/stochtree/m7/m7_layout.jl over the forest bart() kept for the sweep: slot tables, leaf lists and free-slot stacks of every tree, as 64-bit integers.",
+"gate": "always",
+"sha256": ["bca4299edf262b442d7841644ef7945f786da94d875fcf3d76a741b6688ff768", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de", "23d24dd4f8aa3156ee25e2ff6ec514b08264e58de12f454d683b709c261843de"]
+},
+"tree_values": {
+"definition": "m7_value_words of the same file: the threshold of every internal node and the leaf values (every coefficient) of every leaf, slot by slot.",
+"gate": "reference_platform",
+"sha256": ["ac0e0169469155eb01613e2d991733dbbba1c2e45b27c52afa10bce1161be754", "674e5b385f44d242b057dc5cda60606bf5dc83a201425043fdb4258ba332a8bf", "d67c3ab8d1ec5a48aba2766d08623793e65cd8dbfea5304734e2298b7c34b591", "e9cfa5874f7594ce6db6d99d119a29a760a372a0ef4c8364ef62933d1630b182", "79296e4a410e357864848d89dd362d545f100d5bacf6c891278b7464dee43e60", "18ab2a6abdf2cb6794d9124f016422dbe51672bd4022db0d06e24484c86c7555", "55e6ba5a1f1e0cd5735ebe640c37f8ab50d441d0e186869a4fd2dea9adb74044", "4f3d669081b38f46ec44003b9548d80598c7d59fae7039705bd2c02b3aa0a572", "71c142af4684135d06a410b900fa91fed4a4e08c8398fd88b97417f2ab661c38", "e4ed15686a5b2519c6ce1d1bd8a823e4b3fe1e294f55ec387ebcb7d984a2ea71", "5a1244264a78a62f802fac7f8bae1b8565763e4407690964aa5c714b4f802baa", "43bce76846c563fc84027a3461849e11763028ee907cdc325f724f2df1cf9b65", "c01e35aa1d2d304a56a0c8a273af8299204a56efa11d024d7312436eb494a020", "51d63ce9e80fe3b3e3e2c41b5fb6956fcb85b1d6c4d1485aa39b3cdbbe4c0451", "06f911a4a26325f9679efd5172026bc80d23868e681f2e7a28b917d069896bf4", "49cf14b9b91fe941256447955cd0cc07f2831ce67b499516291d53605fd84d69", "c8f7c9f40579ad00190a7ca58b7d27a7e2e9087be7a46606da10b764b604b308", "587abc9e18b725d4ce0a7215ca3ca063fecf8f6f33bb21760c5a8b23f9194667"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train that bart() returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["60b77067c39a428b583d52b2e9493080110a2b9df946b8f881b61642e36ec867", "ea11da5becc5a881a4f475333e8207c0eb450bf5adf028e8ea975c7bd4ef26eb", "2f54623fdfe755db03d3674c24adac5b062747fb07f6feb0eff6b0de52a27797", "a327f3111c7f56b6aeedac22ce130f9384ff3f7154182c098e5c6d4baa91b393", "5aab9351acc18db6708f97c1547f360f3c37cf5f21023b39e3d9654423977834", "7202ae9b7a53a2132c49917ac54b66194622c221a81de7d68c5970f1faaf0d2a", "d724d9450b179a1b4dfd21b0067733949733d3eb0343aeb518cbb889e6de218c", "d5c4482b114aa8d65086e29c1d1279d1f353f73e1819767dfe36caa823f21d20", "7bc0e2e27ba0f71d846ed099d29bec94986be64ecf5ab69e780956bbbf831b45", "3dafc9c4a824a5116231861d8dc200a24a86bfc1e2b860e5b405a19e406a7ce4", "b998bfcf271bf9fa4045ff588c48be98119e10ef67fa0116d04c039e69eaed4f", "3d1257df705d6fdb3ff9fe4aea41415680767aca37cb57e9ebbcb34c45bceb7a", "e1a27d0723775a06c2684f6ae0a7cd588b42d6e7ef5e6fe4e9a3461411f3f896", "c832b95b0a4daa3b3080820a45eb31b2537fd10a76b78ad74950b0d4396b70c4", "574c834c5067c532c6c44d9b2d58464df6017e80aa716fd522cb22107aded6a0", "1966342f23b2e1c95815f64fba1baf9b86d4eb0d79d951a494faea119c211dcb", "1faf1d48040a06d966b47f005c66a4ff9df696aec1600761258251f1e9612687", "eebb78ff9bc845013f190a786f4e7d6f478b66cb13b222a48d1120ce41a7d1b9"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {
+"sweeps.sigma2_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the other seed trajectories of the profile: the port computes the normal and gamma variates, whose log calls can differ from the engine's library by 1 ULP, and a difference is carried along the chain. On the generating platform with the system library the test requires identical bits."
+}
+},
+"extensions": {
+"stochtree": {
+"case": "basis-mv-gfr",
+"note": "Leaf regression on two basis columns: 3 grow-from-root sweeps, then 15 MCMC sweeps; 3 trees, 60 observations.",
+"config": {
+"function": {
+"type": "str",
+"value": "bart"
+},
+"num_trees": {
+"type": "i64",
+"value": 3
+},
+"num_gfr": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 15
+},
+"seed": {
+"type": "i64",
+"value": 2564
+},
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "f64",
+"bits": "4000000000000000",
+"decimal": 2.0
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 3
+},
+"max_depth": {
+"type": "i64",
+"value": 10
+},
+"standardize": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_leaf": {
+"type": "bool",
+"value": false
+},
+"leaf_dimension": {
+"type": "i64",
+"value": 2
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [60, 2],
+"blob": {
+"path": "blobs/basis-mv-gfr-X.f64le",
+"sha256": "47385d766da434ac581d5e2c9aef64d896b4baf5d5259c09a641bb980f999ec5"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [60],
+"blob": {
+"path": "blobs/basis-mv-gfr-y.f64le",
+"sha256": "aa6fd3afd011e891252899f8eae82802eb8dfb2f43b02f6a14ab8bf019bd8e62"
+}
+},
+"basis": {
+"type": "f64[]",
+"shape": [60, 2],
+"blob": {
+"path": "blobs/basis-mv-gfr-basis.f64le",
+"sha256": "550a4ed6010483603da09b11d8bcc7e4f50d4429a1bd8e7f517ad287f1c000aa"
+}
+}
+}
+}
+}

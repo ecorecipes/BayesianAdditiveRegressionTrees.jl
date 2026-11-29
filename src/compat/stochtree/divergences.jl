@@ -179,6 +179,56 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "running forest prediction is replaced by a fresh sum over the trees.",
         "Reproduced (stochtree_warm_start!).",
         "The residual is carried over unchanged."),
+    # Leaf regression on a basis (milestone M7, part 2),
+    # lab/wiki/parity/stochtree-leaf-regression.md.
+    Divergence(:root_reset_residual_rounding,
+        "R/bart.R (the start of an MCMC chain without grow-from-root sweeps: " *
+        "resetActiveForest, set_root_leaves, resetForestModel); src/partition_tracker.cpp, " *
+        "ForestTracker::ReconstituteFromForest",
+        "Before an MCMC chain that has no grow-from-root sweeps before it, bart() resets the " *
+        "starting forest to roots, sets their values again and rebuilds its tracker, which " *
+        "replaces each residual r by (r - new) + old for every tree with new and old the same " *
+        "prediction. The rounding of r - new can change the last bit of r.",
+        "Reproduced (stochtree_root_reset!), for constant leaves and with a basis.",
+        "There is no such step; the residual is the response minus a forest of zeros."),
+    Divergence(:leaf_regression_starting_fit,
+        "R/bart.R, the initialization of the mean forest when leaf_basis_train is given",
+        "With a basis, the starting value of the forest (the mean of the scaled response) is " *
+        "fitted by least squares on the basis with R's lm when it exceeds 1e-5 in magnitude, " *
+        "and the coefficients divided by num_trees start every tree. With standardize = TRUE " *
+        "the mean is rounding noise and every coefficient starts at mean / num_trees.",
+        "Not reproduced: the profile raises an ArgumentError when the starting value exceeds " *
+        "1e-5 (it does not reproduce R's QR decomposition).",
+        "Every tree starts as a root whose coefficients are zero."),
+    Divergence(:multivariate_leaf_scale_fixed,
+        "R/bart.R (sample_sigma2_leaf with ncol(leaf_basis_train) > 1)",
+        "With more than one basis column bart() does not sample the leaf scale, although " *
+        "sample_sigma2_leaf defaults to TRUE: it warns and switches the update off. The prior " *
+        "covariance of a leaf stays at diag(2 v / num_trees), v the variance of the scaled " *
+        "response. With one basis column the scalar leaf scale is sampled as for constant " *
+        "leaves.",
+        "The profile requires sample_sigma2_leaf = false for two columns instead of " *
+        "switching it off.",
+        "The prior covariance of a leaf is fixed in both models (leaf_covariance)."),
+    Divergence(:multivariate_eigen_rounding,
+        "src/leaf_model.cpp (GaussianMultivariateRegressionLeafModel); " *
+        "include/stochtree/normal_sampler.h; Eigen 3.4.1 as vendored",
+        "The two-column model evaluates its log marginal likelihood, posterior and normal " *
+        "draw with Eigen on dynamic-size matrices. Small products are evaluated two rows at a " *
+        "time with Eigen's packet multiply-add, which is fused (vfmaq_f64) on 64-bit ARM and " *
+        "not on x86-64 without FMA flags; so the engine's bits depend on the platform it was " *
+        "built for. The posterior covariance is the LU inverse of the precision, computed " *
+        "twice (once for the mean), and is not exactly symmetric; the Cholesky factor reads " *
+        "its lower triangle.",
+        "Reproduced for two basis columns, with the fusion chosen by eigen_fma (default: " *
+        "fused on 64-bit ARM).",
+        "Cholesky factorization of the posterior precision; no claim to the engine's bits."),
+    Divergence(:multivariate_unchecked_cholesky,
+        "include/stochtree/normal_sampler.h, MultivariateNormalSampler::Sample",
+        "The Cholesky factorization of the posterior covariance is not checked; if it fails " *
+        "in floating point the draw uses an undefined factor.",
+        "Not reproduced: the profile raises StochTreeInvalidState.",
+        "The posterior precision is factorized and a failure is an error."),
 ]
 
 divergences(::StochTree) = _STOCHTREE_DIVERGENCES

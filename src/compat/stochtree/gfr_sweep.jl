@@ -34,7 +34,7 @@ function stochtree_gfr_sweep!(profile::StochTree, config::StochTreeConfig,
     for j in eachindex(state.trees)
         tree, traces[j] = stochtree_gfr_tree_update!(profile, config, gfr, state.X, presort,
             state.residual, view(state.tree_prediction, :, j), state.forest_prediction,
-            state.weights, sigma2, tau, source)
+            state.weights, sigma2, tau, source; model = state.model)
         state.trees[j] = tree
     end
     return StochTreeGFRSweepTrace(traces,
@@ -63,7 +63,8 @@ function stochtree_warm_start!(state::StochTreeState)
         t = state.trees[j]
         for leaf in t.leaves
             for position in _node_range(t, leaf)
-                recomputed[t.indices[position], j] = t.tree.value[leaf]
+                i = t.indices[position]
+                recomputed[i, j] = _stochtree_leaf_prediction(t, state.model, leaf, i)
             end
         end
     end
