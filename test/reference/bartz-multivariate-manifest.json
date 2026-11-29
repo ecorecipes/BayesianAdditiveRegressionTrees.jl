@@ -1,0 +1,118 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-11-29T04:27:00Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model with vector leaves (fixed_depth_mvbart, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels, and before any P0 comparison of the multivariate kernels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; lab/wiki/provenance/fixed-depth-multivariate.md), the package's own tests (exact posteriors and Geweke tests, test/test_fixed_depth_mv.jl), and the generated data (cutpoint counts, response ranges and means), whose digests are below.",
+  "amendments": [],
+  "policy": {
+    "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "package: fixed_depth_mvbart(...; seed = seed_label, nchains), chain c using the stream (seed_label, c); bartz: chain c is jax.random.key((seed_label mod 1000000) * 10 + c), split once per step",
+  "engine": {
+    "id": "bartz",
+    "version": "0.14.0",
+    "adapter": "test/reference/adapters/bartz_multivariate.py (command chains), environment test/reference/setup_bartz.sh",
+    "settings": "bartz.mcmcstep.init with the package's binned design (X transposed, uint16), max_split = the number of cutpoints of each column, y = the response transposed (K x n, float32; binary components 0/1), outcome_type = the kinds of the components, offset = the package's realized offset, p_nonterminal = make_p_nonterminal(max_depth + 1, alpha, beta), leaf_prior_cov_inv = Wishart(leaf_df, leaf_rate, leaf_precision) when the leaf precision is sampled and Wishart(None, None, leaf_precision) otherwise, error_cov_inv = Wishart(error_df, error_rate, error_precision) with every component continuous and DiagWishart(error_df, error_rate, error_precision) with mixed kinds (the package's realized priors, which follow bartz's interface rules), min_points_per_leaf = min_leaf_n, min_points_per_decision_node = None, filter_splitless_vars = the number of columns without a cutpoint, other arguments at their defaults (float32, no sparsity, no quantization, no error scales, no missing values)",
+    "regime": "same model: bartz's prior with min_points_per_leaf and no decision-node minimum is the package's globally conditioned grid prior with max_depth = bartz levels - 1 and the leaf-size indicator; the offset, leaf and error precision priors and initial values are passed from the package"
+  },
+  "package": {
+    "sampler": "fixed_depth_mvbart (MultivariateFixedDepthSampler), float_type = Float64, refresh_every = 100",
+    "grid": "the package's default midpoint grid of the training design, shared with bartz as the binned design"
+  },
+  "functionals": {
+    "sigma(i,j)": "entry (i, j) of the error covariance (inverse of the error precision), units of the response",
+    "f(j,q)": "component j of the regression function (offset plus forest; latent scale for a binary component) at probe row q",
+    "leafcov(i,j)": "entry (i, j) of the leaf prior covariance (inverse of the leaf precision); only where it is sampled",
+    "tree_size_mean_leaves": "the number of leaves per tree, averaged over the trees of a draw (bartz grove.forest_mean_leaves)"
+  },
+  "functional_groups": {
+    "sigma": "sigma(i,j)",
+    "f_continuous": "f(j,q) for a continuous component j",
+    "f_latent": "f(j,q) for a binary component j",
+    "leaf_covariance": "leafcov(i,j)",
+    "tree_size": "tree_size_mean_leaves"
+  },
+  "workloads": [
+    {
+      "id": "mv_continuous_n300_p3_d3",
+      "generator_seed": 2026112961,
+      "generator": "bartz_multivariate.jl workload: X uniform 300 x 3 (StableRNG), f1 = 2 sin(pi x1), f2 = x2 + [x1 > 0.5], Y = (f1, f2) + N_2(0, [0.25 0.1; 0.1 0.16]); probes: three rows given in the generator",
+      "data_sha256": "c4492c2e73d5d945ef1d215ea0dccfc9bb071dd57b00cec2383652b7229eb630",
+      "model": {
+        "outcome_types": ["continuous", "continuous"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": null,
+        "priors": "the package defaults (bartz's interface rules): offset the component means, leaf precision diag(1 / sigma_mu^2) fixed, dense Wishart error precision"
+      },
+      "functional_list": ["sigma(1,1)", "sigma(1,2)", "sigma(2,2)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.025,
+        "f_continuous": 0.1,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "short": {"sigma": "pass", "f_continuous": "pass", "tree_size": "none"},
+        "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
+      }
+    },
+    {
+      "id": "mixed_n400_p3_d3",
+      "generator_seed": 2026112962,
+      "generator": "bartz_multivariate.jl workload: X uniform 400 x 3 (StableRNG), y1 = 2 x1 - 1 + x3 + N(0, 0.09), y2 = [1.5 [x2 > 0.5] - 0.75 + N(0, 1) > 0]; probes: three rows given in the generator",
+      "data_sha256": "4828cfc7e619ad2d41d9e0c1739218f8217bf63807b758fdf49ed4f9ce860993",
+      "model": {
+        "outcome_types": ["continuous", "binary"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": 6.0,
+        "priors": "the package defaults (bartz's interface rules): offset the mean and Phi^-1 of the proportion of ones, Wishart leaf precision with sigma_mu_df = 6, diagonal error precision (gamma for the continuous entry, one for the binary)"
+      },
+      "functional_list": ["sigma(1,1)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "leafcov(1,1)", "leafcov(1,2)", "leafcov(2,2)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.01,
+        "f_continuous": 0.1,
+        "f_latent": 0.2,
+        "leaf_covariance": 0.01,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "short": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "none", "tree_size": "none"},
+        "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"}
+      }
+    }
+  ],
+  "short": {
+    "purpose": "inside Pkg.test (test/reference/test_bartz_multivariate_oracles.jl): the adapter runs, and no functional with a predicted pass fails",
+    "chains": 4,
+    "burn": 300,
+    "nsave": 500,
+    "seed_labels": ["2026112981"]
+  },
+  "full": {
+    "purpose": "the screen, by test/reference/run_bartz_multivariate.jl outside Pkg.test; reported in lab/wiki/parity/bartz-multivariate.md",
+    "chains": 4,
+    "burn": 2000,
+    "thin": 5,
+    "nsave": 2000,
+    "seed_labels": ["2026112991"]
+  },
+  "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group; 'none' means no prediction (the short plan is too short for the readiness gates on that group). The short-plan test fails only on a 'fail' verdict for a group predicted to pass; every verdict is reported."
+}
