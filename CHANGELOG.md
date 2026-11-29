@@ -4,6 +4,22 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Particle Gibbs with any likelihood, and BART inside Turing (M9).** New
+  exports `ParticleGibbsSampler`, `set_loglikelihood!`, `pg_bart`,
+  `PGBARTFit`, `bart_prior` and `PGBART`, with methods of `sample!`,
+  `fitted` and `predict`: a sum of trees whose likelihood is a function of
+  the vector of the sum of trees supplied by the caller, sampled by
+  conditional SMC over tree growth (Lakshminarayanan, Roy and Teh 2015) with
+  importance-corrected leaf proposals and an elliptical slice refresh, exact
+  for the stated prior. A new package extension on AbstractMCMC,
+  Distributions and LogDensityProblems (weak dependencies) makes
+  `bart_prior(X)` a distribution and `PGBART(prior)` an AbstractMCMC sampler
+  that Turing composes in `Gibbs` through `externalsampler`. The Turing tests
+  run in their own environment (`test/turing`; `BART_SKIP_TURING=true`
+  skips them). The reference environment gains `setup_pymc_bart.sh`
+  (PyMC-BART 0.13.1 in its own venv) and the reference suite
+  `test_m9_pymc_bart_oracles.jl`. Pinned draws unchanged.
+
 - **Categorical subset rules, network and nested priors, missing level,
   varying coefficients (M9).** New exports `bart_flex`, `FlexFit` and
   `varying_coefficients`, with methods of `predict` and `sigma`: a Gaussian
