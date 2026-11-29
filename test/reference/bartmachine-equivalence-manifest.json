@@ -2,7 +2,13 @@
  "manifest_version": 1,
  "declared": "2026-11-28T21:30:00Z",
  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds, agreement checks and predicted verdicts for the M9 screen of the package's MIA model (bart_mia, permutation_selection, interaction_detection) against bartMachine 1.4.2. Written and committed before any run of bartMachine on any data (the engine was installed and loaded, and the formals of bartMachine, var_selection_by_permute and interaction_investigator were listed; nothing was fitted). Seen beforehand: the approved specification lab/wiki/specs/bartmachine.md; the package's own exact tests (test/test_mia.jl); the generated data, whose digests are below.",
- "amendments": [],
+ "amendments": [
+  {
+   "when": "2026-11-29T03:20:00Z, after the short and full plans (results/summary-bartmachine-short.json, summary-bartmachine-full.json) and before any run of the plan added here",
+   "what": "amendment 1: plan 'long' added (4 chains, burn 2000, nsave 40000, seed label 2026112965), predictions as for 'full'. No workload, functional, margin, policy, prediction or check changed.",
+   "why": "in the full plan no functional failed, but 25 of 33 missed a readiness gate (R-hat or ESS) on at least one side; CLAUDE.md: lengthen a chain rather than change a margin"
+  }
+ ],
  "policy": {
   "source": "m8-equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
   "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
@@ -32,8 +38,30 @@
   "variable_count[name]": "split count of a model-matrix column at a draw (engine: get_var_counts_over_chain(type = \"splits\"))"
  },
  "plans": {
-  "short": {"chains": 2, "burn": 250, "nsave": 1000, "seed_labels": ["2026112961"]},
-  "full": {"chains": 4, "burn": 1000, "nsave": 5000, "seed_labels": ["2026112962"]}
+  "short": {
+   "chains": 2,
+   "burn": 250,
+   "nsave": 1000,
+   "seed_labels": [
+    "2026112961"
+   ]
+  },
+  "full": {
+   "chains": 4,
+   "burn": 1000,
+   "nsave": 5000,
+   "seed_labels": [
+    "2026112962"
+   ]
+  },
+  "long": {
+   "chains": 4,
+   "burn": 2000,
+   "nsave": 40000,
+   "seed_labels": [
+    "2026112965"
+   ]
+  }
  },
  "workloads": [
   {
@@ -48,11 +76,41 @@
     "y": "0416329bdb5b86606efb7f98b49ee3418344dcad154b2bbd39fcd18140460eb8",
     "probes": "928bed5f5cc93ea9a4aac664ca536682f2371e4dc34daafc05fc5bd9b953b4aa"
    },
-   "model": {"ntrees": 50, "alpha": 0.95, "beta": 2.0, "k": 2.0, "q": 0.9, "nu": 3.0, "indicators": false, "use_xoshiro": true},
-   "margins": {"mean_function_probe": 0.4, "sigma2": 0.15, "tree_size": 0.1, "variable_counts": 2.0},
+   "model": {
+    "ntrees": 50,
+    "alpha": 0.95,
+    "beta": 2.0,
+    "k": 2.0,
+    "q": 0.9,
+    "nu": 3.0,
+    "indicators": false,
+    "use_xoshiro": true
+   },
+   "margins": {
+    "mean_function_probe": 0.4,
+    "sigma2": 0.15,
+    "tree_size": 0.1,
+    "variable_counts": 2.0
+   },
    "expected": {
-    "short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"},
-    "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail", "variable_count": "none"}
+    "short": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "none",
+     "variable_count": "none"
+    },
+    "full": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
+    },
+    "long": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
+    }
    }
   },
   {
@@ -67,11 +125,41 @@
     "y": "dc61b5b85492112c8e22c8526a08196558601e19897ec7f38137eb23e488de3a",
     "probes": "acf5ffe43b7b61598bba9719f6d89c4e7301e3f4ed3301c105db8e34272607f7"
    },
-   "model": {"ntrees": 50, "alpha": 0.95, "beta": 2.0, "k": 2.0, "q": 0.9, "nu": 3.0, "indicators": true, "use_xoshiro": true},
-   "margins": {"mean_function_probe": 0.25, "sigma2": 0.05, "tree_size": 0.1, "variable_counts": 2.0},
+   "model": {
+    "ntrees": 50,
+    "alpha": 0.95,
+    "beta": 2.0,
+    "k": 2.0,
+    "q": 0.9,
+    "nu": 3.0,
+    "indicators": true,
+    "use_xoshiro": true
+   },
+   "margins": {
+    "mean_function_probe": 0.25,
+    "sigma2": 0.05,
+    "tree_size": 0.1,
+    "variable_counts": 2.0
+   },
    "expected": {
-    "short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"},
-    "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail", "variable_count": "none"}
+    "short": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "none",
+     "variable_count": "none"
+    },
+    "full": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
+    },
+    "long": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
+    }
    }
   }
  ],
@@ -79,19 +167,33 @@
   "workload": "mcar_friedman_n250_p10",
   "engine_call": "var_selection_by_permute(fit, num_reps_for_avg, num_permute_samples, num_trees_for_permute, alpha, plot = FALSE) on a fit with the workload's model and burn, nsave below",
   "package_call": "permutation_selection with nreplicates, npermutations, ntrees = ntrees_permute, alpha, nburn = min(burn, 250), nsave = max(100, nsave) and sigest = :var (the engine's regression refit settings, specification table of section 'Settings of the refits')",
-  "burn": 250, "nsave": 1000, "nreplicates": 10, "npermutations": 100, "ntrees_permute": 20, "alpha": 0.05,
+  "burn": 250,
+  "nsave": 1000,
+  "nreplicates": 10,
+  "npermutations": 100,
+  "ntrees_permute": 20,
+  "alpha": 0.05,
   "seed_label": "2026112963",
   "check": "set equality of the columns selected by each threshold",
-  "expected": {"local": "none", "global_max": "agree", "global_se": "agree"}
+  "expected": {
+   "local": "none",
+   "global_max": "agree",
+   "global_se": "agree"
+  }
  },
  "interaction": {
   "workload": "mcar_friedman_n250_p10",
   "engine_call": "interaction_investigator(fit, num_replicates_for_avg, num_trees_bottleneck, plot = FALSE); counts recomputed from interaction_counts (the two cells of a pair summed), not from the halved averages",
   "package_call": "interaction_detection with nreplicates, ntrees = ntrees_bottleneck, nburn = burn, nsave = nsave",
-  "burn": 250, "nsave": 1000, "nreplicates": 5, "ntrees_bottleneck": 20,
+  "burn": 250,
+  "nsave": 1000,
+  "nreplicates": 5,
+  "ntrees_bottleneck": 20,
   "seed_label": "2026112964",
   "check": "the top-ranked pair of distinct columns by mean count",
-  "expected": {"top_pair": "agree"}
+  "expected": {
+   "top_pair": "agree"
+  }
  },
  "not_screened": "the probit (classification) model; var_selection_by_permute_cv; investigate_var_importance; covariate prior vectors; random-forest and mean imputation (not implemented)"
 }

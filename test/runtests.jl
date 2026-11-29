@@ -65,6 +65,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
 push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
+# M9: the MIA model against bartMachine 1.4.2, short plan of
+# test/reference/bartmachine-equivalence-manifest.json (needs a JDK).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
