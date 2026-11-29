@@ -60,6 +60,8 @@ makedocs(;
         "Random Effects" => "random_effects.md",
         "Heteroskedastic Regression" => "heteroskedastic.md",
         "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
+        "Missing Data, Variable Selection and Interactions" => "missing_data.md",
+        "BART-BMA (Approximate)" => "bart_bma.md",
     ],
 )
 

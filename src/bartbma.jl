@@ -127,11 +127,9 @@ function _bma_system(trees, ystar::Vector{Float64}, a::Float64)
     return M, Wy, maps
 end
 
-"""
-The log marginal likelihood `l(S)` of a model, up to a constant common to
-all models with the same `n`, `nu` and `lambda` (internal; the tests check it
-against the multivariate normal density).
-"""
+# The log marginal likelihood `l(S)` of a model, up to a constant common to
+# all models with the same `n`, `nu` and `lambda` (internal; the tests check it
+# against the multivariate normal density).
 function _bma_loglik(trees, ystar::Vector{Float64}, h::_BMAHyper)
     M, Wy, _ = _bma_system(trees, ystar, h.a)
     C = cholesky(Symmetric(M))
@@ -167,13 +165,11 @@ end
     return m * (log(2pi) + log(v) + 1)
 end
 
-"""
-Changepoints of a sequence for changes in mean and variance under the normal
-segment cost, a penalty `pen` per changepoint and segments of at least two
-values: the exact minimiser of the penalised cost (optimal partitioning,
-which PELT computes with pruning). Returns the ends of all segments but the
-last, in increasing order (internal).
-"""
+# Changepoints of a sequence for changes in mean and variance under the normal
+# segment cost, a penalty `pen` per changepoint and segments of at least two
+# values: the exact minimiser of the penalised cost (optimal partitioning,
+# which PELT computes with pruning). Returns the ends of all segments but the
+# last, in increasing order (internal).
 function _bma_changepoints(z::AbstractVector{Float64}, pen::Float64)
     n = length(z)
     n < 4 && return Int[]
@@ -211,14 +207,12 @@ function _bma_changepoints(z::AbstractVector{Float64}, pen::Float64)
     return cps
 end
 
-"""
-The candidate rules `(v, s)` from a residual vector over all training rows:
-per predictor the PELT changepoints of the residuals ordered by the predictor
-(or `gridsize - 2` interior grid values); a rule is kept when more than two
-rows fall on each side; rules are ranked by the residual sum of squares of a
-two-mean fit over the whole sample, and the first `round(N percent / 100)`
-of the `N` pooled rules are kept (all of them if that is zero) (internal).
-"""
+# The candidate rules `(v, s)` from a residual vector over all training rows:
+# per predictor the PELT changepoints of the residuals ordered by the predictor
+# (or `gridsize - 2` interior grid values); a rule is kept when more than two
+# rows fall on each side; rules are ranked by the residual sum of squares of a
+# two-mean fit over the whole sample, and the first `round(N percent / 100)`
+# of the `N` pooled rules are kept (all of them if that is zero) (internal).
 function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Symbol,
     penalty::Float64, gridsize::Int, percent::Float64, allow_empty::Bool = false)
     n, p = size(X)
