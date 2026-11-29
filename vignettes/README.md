@@ -76,7 +76,9 @@ macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
 2026-11-28 while milestone M5 was in progress, and vignettes 04 and 12 and
 their companions on 2026-11-29 during the M8 follow-up, and vignettes 10 and 18 and their companions on
 2026-11-28 for milestone M7, part 4. Vignette 19 and its
-companion (flexBART 2.0.6) were rendered on 2026-11-29 during M9. A fit is reproducible from its seed on
+companion (flexBART 2.0.6) were rendered on 2026-11-29 during M9. Vignettes 09, 13,
+19, 20, 21 and 22 (Julia side only) were re-rendered on 2026-11-28 in M10 for the
+renamed functions; only names and timings changed. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 

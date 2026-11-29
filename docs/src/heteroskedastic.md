@@ -82,8 +82,7 @@ against the moments of their inverse-gamma conditional; and the long-run
 frequencies of the trees of a variance ensemble of one tree against the
 exact posterior over every tree of a small support.
 
-Not offered yet: a variance ensemble in [`bart`](@ref) itself, with a basis,
-random effects, observation weights, a binary outcome, several chains or
+Not offered yet: a variance ensemble with a basis, random effects, observation weights, a binary outcome, several chains or
 grow-from-root sweeps.
 
 ## StochTree's variance forest

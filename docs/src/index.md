@@ -1,7 +1,7 @@
 # BayesianAdditiveRegressionTrees.jl
 
-An MIT-licensed Julia package for Bayesian additive regression trees (BART),
-under construction.
+An MIT-licensed Julia package for Bayesian additive regression trees (BART).
+It is not registered and has had no release.
 
 BART models a response as a sum of many small regression trees, with priors
 that keep each tree small and each leaf value modest, and explores the
@@ -10,12 +10,15 @@ the regression function, so every prediction comes with an uncertainty.
 
 ## Status
 
-Milestones M0 to M3 of the
+Milestones M0 to M9 of the
 [roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md)
-are done, M4 (comparisons with other engines) is recorded on a development
-machine, and M5 ("Classic completeness") is in progress. The package fits
-regression with Gaussian noise; its predictors can be a matrix or a table
-with categorical and missing values.
+are merged and M10 (completion) is in progress. Besides the classic model,
+[`bart`](@ref) fits probit and logit classification, weighted regression and
+sparse split priors, and each model of the other BART engines has its own
+`bart_<model>` function (or [`bcf`](@ref)); the
+[API overview](api.md) lists them with the verbs each fit supports.
+Comparisons with other engines, and where each was run, are on
+[Comparison with Other Engines](comparison.md).
 
 ```@example
 using BayesianAdditiveRegressionTrees
@@ -61,14 +64,10 @@ What exists:
   [`TransitionConfig`](@ref), [`model_fingerprint`](@ref),
   [`transition_fingerprint`](@ref)).
 
-What does not exist in the parts documented here: outcome models other than
-Gaussian, observation weights, sparsity priors and change and swap
-proposals (all being added in milestone M5's sampler work and documented
-when they land), missing values routed inside splits, and categorical subset
-rules. Comparisons with other BART implementations are on
-[Comparison with Other Engines](comparison.md). Options that the roadmap
-plans but the package does not implement are rejected with an error that states what was received. Nothing
-is substituted silently.
+The other models are described on their own pages (see the navigation).
+Options that the roadmap plans but the package does not implement are
+rejected with an error that states what was received. Nothing is
+substituted silently.
 
 The model is the package's own; [The BART Model](model.md) states it and
 lists the points on which it differs from the defaults of other

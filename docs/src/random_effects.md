@@ -98,8 +98,7 @@ two-group problem. The quadrature test fails (|z| of 5.7, and 7.2 for the
 prior) when the variance update of StochTree 0.4.5 is put in its place; see
 below.
 
-Not offered yet: random effects in [`bart`](@ref) itself, a probit or logit
-outcome with random effects, observation weights, several chains, single
+Not offered yet: a probit or logit outcome with random effects, observation weights, several chains, single
 precision, and grow-from-root sweeps for this model.
 
 ## StochTree's random effects
