@@ -272,4 +272,72 @@ end
             outcome = ProbitOutcome())
         @test_throws "status must hold 0 or 1" bart_aft(times, status .+ 1, reshape(x, 40, 1))
     end
+
+    @testset "time-dependent covariates match the recorded black-box outputs" begin
+        # Black-box runs of surv.pre.bart (BART 2.9.10) with ztimes and zdelta,
+        # M8 follow-up session; outputs copied as literals. Columns of X:
+        # a covariate, the covariate event time u, its indicator e.
+        times, status = [2.5, 1.5, 3.0], [1, 1, 0]
+        X = [0.1 1.0 1.0; 0.2 5.0 0.0; 0.3 2.0 1.0]
+        e = survival_expansion(times, status, X; time_dependent = 2 => 3)
+        @test e.y == [0, 1, 1, 0, 0, 0]
+        @test e.X == [1.5 0.1 0.5 1; 2.5 0.1 1.5 1; 1.5 0.2 1.5 0; 1.5 0.3 1.5 0;
+            2.5 0.3 0.5 1; 3.0 0.3 1.0 1]
+        @test e.design(X) == [1.5 0.1 0.5 1; 2.5 0.1 1.5 1; 3.0 0.1 2.0 1; 1.5 0.2 1.5 0;
+            2.5 0.2 2.5 0; 3.0 0.2 3.0 0; 1.5 0.3 1.5 0; 2.5 0.3 0.5 1; 3.0 0.3 1.0 1]
+        # Two pairs act on their own columns.
+        X2 = hcat(X, [2.0, 1.0, 4.0], [1.0, 1.0, 1.0])
+        e2 = survival_expansion(times, status, X2; time_dependent = [2 => 3, 4 => 5])
+        @test e2.X == [1.5 0.1 0.5 1 1.5 0; 2.5 0.1 1.5 1 0.5 1; 1.5 0.2 1.5 0 0.5 1;
+            1.5 0.3 1.5 0 1.5 0; 2.5 0.3 0.5 1 2.5 0; 3.0 0.3 1.0 1 3.0 0]
+        # u at a grid time switches on there; with K the grid moves, u does not.
+        Xu = [0.1 1.5 1.0; 0.2 5.0 0.0; 0.3 2.5 1.0]
+        @test survival_expansion(times, status, Xu; time_dependent = 2 => 3).X[:, 3:4] ==
+              [0.0 1; 1.0 1; 1.5 0; 1.5 0; 0.0 1; 0.5 1]
+        eK = survival_expansion(times, status, X; K = 2, time_dependent = 2 => 3)
+        @test eK.y == [1, 1, 0, 0]
+        @test eK.X == [2.5 0.1 1.5 1; 2.5 0.2 2.5 0; 2.5 0.3 0.5 1; 3.0 0.3 1.0 1]
+        # Without pairs, nothing changes.
+        @test survival_expansion(times, status, X).X[:, 3:4] == X[[1, 1, 2, 3, 3, 3], 2:3]
+        # Refusals: the engine accepts an indicator of 2 (it then subtracts 2u)
+        # and a ztimes without zdelta is its own error; here both are errors.
+        @test_throws "must hold 0 or 1" survival_expansion(times, status,
+            [0.1 1.0 1.0; 0.2 5.0 0.0; 0.3 2.0 2.0]; time_dependent = 2 => 3)
+        @test_throws "must lie in 1:3" survival_expansion(times, status, X;
+            time_dependent = 2 => 4)
+        @test_throws "must be distinct" survival_expansion(times, status, X2;
+            time_dependent = [2 => 3, 3 => 4])
+        @test_throws "vector of pairs" survival_expansion(times, status, X;
+            time_dependent = (2, 3))
+    end
+
+    @testset "time-dependent covariates: survival function from the draws" begin
+        rng = StableRNG(2026112910)
+        n = 60
+        x = rand(rng, n)
+        u = 0.5 .+ 2 .* rand(rng, n)
+        indicator = Float64.(rand(rng, n) .< 0.6)
+        times = 0.2 .+ 3 .* rand(rng, n)
+        status = Int.(rand(rng, n) .< 0.7)
+        X = hcat(x, u, indicator)
+        fit = bart_survival(times, status, X; K = 8, time_dependent = 2 => 3, ntrees = 10,
+            nburn = 30, nsave = 20, nchains = 2, seed = 11)
+        @test fit.time_dependent == [2 => 3]
+        expansion = survival_expansion(times, status, X; K = 8, time_dependent = 2 => 3)
+        @test fit.fit.data.y == expansion.y
+        Xn = [0.3 1.0 1.0; 0.3 1.0 0.0; 0.7 9.0 1.0]
+        S = survival_function(fit, Xn; draws = true)
+        h = hazard_function(fit, Xn; draws = true)
+        p = predict(fit.fit, expansion.design(Xn); draws = true)
+        K = length(fit.times)
+        for d in (1, 13), c in (1, 2), r in 1:3
+            hazards = [p[d, c, (r-1)*K+j] for j in 1:K]
+            @test h[d, c, r, :] ≈ hazards
+            @test S[d, c, r, :] ≈ cumprod(1 .- hazards)
+        end
+        # A row whose indicator is 0 has the design of a row whose event is
+        # never reached: the time column holds t_j in both.
+        @test expansion.design(Xn[2:2, :]) == expansion.design([0.3 100.0 1.0])
+        @test_throws "must hold 0 or 1" survival_function(fit, [0.3 1.0 0.5])
+    end
 end

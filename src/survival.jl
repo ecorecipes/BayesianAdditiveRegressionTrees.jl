@@ -113,7 +113,8 @@ end
 # ─── Discrete-time survival ─────────────────────────────────────────────────
 
 """
-    survival_expansion(times, status, X = nothing; K = nothing, events = nothing)
+    survival_expansion(times, status, X = nothing; K = nothing, events = nothing,
+                       time_dependent = nothing)
         -> (; times, y, X, subject, index, design)
 
 Expand right-censored survival data into binary person-time rows, the data
@@ -131,6 +132,15 @@ Subject `i` with (mapped) time `s_i` contributes one row for each grid time
 `index` give each row's subject and grid index. `design(Xnew)` returns the
 prediction design: every row of `Xnew` at all grid times, row by row.
 
+`time_dependent` declares covariates that switch on at a time of their own
+(R BART's `ztimes` and `zdelta`): a pair `a => b`, or a vector of pairs, of
+column indices of `X`, column `a` holding the time `u` of the covariate's
+event and column `b` its indicator `e` (0 or 1). On the row at grid time
+`t_j` the indicator becomes `e 1{t_j >= u}`, and column `a` becomes the time
+since the covariate's event, `t_j - u`, when that indicator is 1, and `t_j`
+otherwise. The prediction design applies the same rule to each row of
+`Xnew`.
+
 # Example
 
 ```jldoctest
@@ -140,18 +150,81 @@ julia> e = survival_expansion([2.5, 1.5, 3.0], [1, 1, 0]);
 
 julia> e.times, e.y, e.X[:, 1]
 ([1.5, 2.5, 3.0], [0, 1, 1, 0, 0, 0], [1.5, 2.5, 1.5, 1.5, 2.5, 3.0])
+
+julia> X = [1.0 1.0; 5.0 0.0; 2.0 1.0];   # u and e of a time-dependent covariate
+
+julia> z = survival_expansion([2.5, 1.5, 3.0], [1, 1, 0], X; time_dependent = 1 => 2);
+
+julia> z.X[4:6, :]   # the third subject: e switches on at u = 2
+3×3 Matrix{Float64}:
+ 1.5  1.5  0.0
+ 2.5  0.5  1.0
+ 3.0  1.0  1.0
 ```
 """
-function survival_expansion(times, status, X = nothing; K = nothing, events = nothing)
+function survival_expansion(times, status, X = nothing; K = nothing, events = nothing,
+    time_dependent = nothing)
     t = _check_times("times", times)
     n = length(t)
     codes = _check_status(status, n, (0, 1))
     covariates = _covariates(X, n)
+    pairs = _check_time_dependent(time_dependent, covariates)
     grid, mapped, mapped_status = _survival_grid(t, codes; K = K, events = events)
-    return _expand(grid, mapped, mapped_status, covariates)
+    return _expand(grid, mapped, mapped_status, covariates, pairs)
 end
 
-function _expand(grid, mapped, event::AbstractVector, covariates)
+# Time-dependent covariates (specification, "Expansion", R BART's `ztimes`
+# and `zdelta`): each pair `a => b` names the column `a` of X holding the
+# time `u` of a covariate's event and the column `b` holding its indicator
+# `e` (0 or 1). On the person-time row at grid time `t_j` the indicator
+# becomes `e 1{t_j >= u}`, and column `a` becomes `t_j - u` when that is 1
+# (the time since the covariate's event) and `t_j` otherwise. The time
+# column itself is unchanged.
+function _check_time_dependent(time_dependent, covariates::AbstractMatrix)
+    time_dependent === nothing && return Pair{Int,Int}[]
+    list = time_dependent isa Pair ? [time_dependent] : time_dependent
+    (list isa AbstractVector && all(p -> p isa Pair{<:Integer,<:Integer}, list)) ||
+        throw(ArgumentError(
+            "time_dependent must be a pair or a vector of pairs of column indices " *
+            "(time column => indicator column), got $(repr(time_dependent))"))
+    pairs = Pair{Int,Int}[Int(first(p)) => Int(last(p)) for p in list]
+    p = size(covariates, 2)
+    columns = Int[]
+    for (a, b) in pairs
+        (1 <= a <= p && 1 <= b <= p) || throw(ArgumentError(
+            "time_dependent column indices must lie in 1:$p (the columns of X), got $a => $b"))
+        append!(columns, (a, b))
+    end
+    allunique(columns) || throw(ArgumentError(
+        "the columns of time_dependent must be distinct, got $(repr(pairs))"))
+    for (a, b) in pairs, i in axes(covariates, 1)
+        isfinite(covariates[i, a]) || throw(ArgumentError(
+            "the time-dependent time column $a must be finite, got $(covariates[i, a]) in row $i"))
+        covariates[i, b] in (0, 1) || throw(ArgumentError(
+            "the time-dependent indicator column $b must hold 0 or 1, got " *
+            "$(covariates[i, b]) in row $i"))
+    end
+    return pairs
+end
+
+# The predictor row of a person-time row: grid time `tj` first, then the
+# covariates of `row`, with the time-dependent pairs applied.
+function _person_time_row!(design, r, tj, covariates, row, pairs)
+    design[r, 1] = tj
+    for c in axes(covariates, 2)
+        design[r, c+1] = covariates[row, c]
+    end
+    for (a, b) in pairs
+        u = covariates[row, a]
+        on = covariates[row, b] == 1 && tj >= u
+        design[r, a+1] = on ? tj - u : tj
+        design[r, b+1] = on ? 1.0 : 0.0
+    end
+    return design
+end
+
+function _expand(grid, mapped, event::AbstractVector, covariates,
+    pairs::Vector{Pair{Int,Int}} = Pair{Int,Int}[])
     n, p = size(covariates)
     y = Int[]
     subject = Int[]
@@ -166,27 +239,23 @@ function _expand(grid, mapped, event::AbstractVector, covariates)
     end
     design = Matrix{Float64}(undef, length(y), p + 1)
     for (r, (i, j)) in enumerate(zip(subject, index))
-        design[r, 1] = grid[j]
-        for c in 1:p
-            design[r, c+1] = covariates[i, c]
-        end
+        _person_time_row!(design, r, grid[j], covariates, i, pairs)
     end
     return (times = grid, y = y, X = design, subject = subject, index = index,
-        design = Xnew -> _grid_design(grid, Xnew))
+        design = Xnew -> _grid_design(grid, Xnew, pairs))
 end
 
-# Every row of `Xnew` at all grid times, row by row, time first.
-function _grid_design(grid::Vector{Float64}, Xnew)
+# Every row of `Xnew` at all grid times, row by row, time first, with the
+# time-dependent pairs applied to each row's own event time and indicator.
+function _grid_design(grid::Vector{Float64}, Xnew,
+    pairs::Vector{Pair{Int,Int}} = Pair{Int,Int}[])
     covariates = Xnew === nothing ? zeros(1, 0) : Matrix{Float64}(Xnew)
+    isempty(pairs) || _check_time_dependent(pairs, covariates)
     nrows, p = size(covariates)
     K = length(grid)
     design = Matrix{Float64}(undef, nrows * K, p + 1)
     for h in 1:nrows, j in 1:K
-        r = (h - 1) * K + j
-        design[r, 1] = grid[j]
-        for c in 1:p
-            design[r, c+1] = covariates[h, c]
-        end
+        _person_time_row!(design, (h - 1) * K + j, grid[j], covariates, h, pairs)
     end
     return design
 end
@@ -195,9 +264,10 @@ end
     SurvivalFit
 
 The result of [`bart_survival`](@ref): a binary [`BARTFit`](@ref) of the
-discrete hazard on person-time rows (`fit`), the time grid (`times`) and the
-number of predictors besides time (`p`). Use [`survival_function`](@ref)
-and [`hazard_function`](@ref).
+discrete hazard on person-time rows (`fit`), the time grid (`times`), the
+number of predictors besides time (`p`) and the time-dependent covariate
+pairs (`time_dependent`, empty when there are none). Use
+[`survival_function`](@ref) and [`hazard_function`](@ref).
 
 # Example
 
@@ -215,11 +285,15 @@ struct SurvivalFit{F<:BARTFit}
     fit::F
     times::Vector{Float64}
     p::Int
+    time_dependent::Vector{Pair{Int,Int}}
 end
+
+SurvivalFit(fit::BARTFit, times::Vector{Float64}, p::Int) =
+    SurvivalFit(fit, times, p, Pair{Int,Int}[])
 
 """
     bart_survival(times, status, X = nothing; outcome = ProbitOutcome(), K = nothing,
-                  events = nothing, kwargs...) -> SurvivalFit
+                  events = nothing, time_dependent = nothing, kwargs...) -> SurvivalFit
 
 Fit the discrete-time survival model of R BART's `surv.bart`: the data are
 expanded by [`survival_expansion`](@ref) and a binary BART model (probit by
@@ -228,6 +302,11 @@ with time as the first predictor. Its probability `p(t_j, x) = F(o + f(t_j, x))`
 is the discrete hazard at grid time `t_j`, the probability of an event at
 `t_j` given none before; the default offset is `F⁻¹` of the mean outcome
 over all person-time rows. The model does not assume proportional hazards.
+
+`time_dependent` declares covariates that switch on during follow-up, as in
+[`survival_expansion`](@ref); [`survival_function`](@ref) and
+[`hazard_function`](@ref) then apply the same rule to each row of `Xnew`,
+whose time and indicator columns describe that row's own covariate history.
 
 The other keywords are passed to [`bart`](@ref) (`ntrees` defaults to 50
 for binary outcomes). `retain` must keep `:trees`.
@@ -250,11 +329,13 @@ julia> size(S), all(diff(vec(S)) .<= 0)
 ```
 """
 function bart_survival(times, status, X = nothing; outcome::_BinaryOutcome = ProbitOutcome(),
-    K = nothing, events = nothing, retain = :trees, kwargs...)
-    expansion = survival_expansion(times, status, X; K = K, events = events)
+    K = nothing, events = nothing, time_dependent = nothing, retain = :trees, kwargs...)
+    expansion = survival_expansion(times, status, X; K = K, events = events,
+        time_dependent = time_dependent)
     _check_keeps_trees(retain, kwargs)
     fit = bart(expansion.X, expansion.y; outcome = outcome, retain = retain, kwargs...)
-    return SurvivalFit(fit, expansion.times, size(expansion.X, 2) - 1)
+    pairs = _check_time_dependent(time_dependent, _covariates(X, length(times)))
+    return SurvivalFit(fit, expansion.times, size(expansion.X, 2) - 1, pairs)
 end
 
 function _check_keeps_trees(retain, kwargs)
@@ -272,14 +353,15 @@ end
 
 # The draws of the discrete hazard at every grid time for every row of Xnew,
 # nsave × nchains × nrows × K.
-function _hazard_draws(fit::BARTFit, grid::Vector{Float64}, Xnew, p::Int)
+function _hazard_draws(fit::BARTFit, grid::Vector{Float64}, Xnew, p::Int,
+    pairs::Vector{Pair{Int,Int}} = Pair{Int,Int}[])
     covariates = Xnew === nothing ? zeros(1, 0) : Matrix{Float64}(Xnew)
     size(covariates, 2) == p || throw(ArgumentError(
         "Xnew must have the $p covariate columns of the training data (time excluded), got " *
         "$(size(covariates, 2))"))
     nrows = size(covariates, 1)
     K = length(grid)
-    probability = predict(fit, _grid_design(grid, covariates); draws = true)
+    probability = predict(fit, _grid_design(grid, covariates, pairs); draws = true)
     nsave, nchains, _ = size(probability)
     out = Array{Float64,4}(undef, nsave, nchains, nrows, K)
     for h in 1:nrows, j in 1:K, c in 1:nchains, d in 1:nsave
@@ -318,7 +400,7 @@ julia> size(survival_function(fit, [0.0; 1.0;;]; draws = true))
 ```
 """
 function survival_function(fit::SurvivalFit, Xnew; draws::Bool = false)
-    out = _hazard_draws(fit.fit, fit.times, Xnew, fit.p)
+    out = _hazard_draws(fit.fit, fit.times, Xnew, fit.p, fit.time_dependent)
     for h in axes(out, 3), c in axes(out, 2), d in axes(out, 1)
         s = 1.0
         for j in axes(out, 4)
@@ -354,8 +436,10 @@ julia> size(h), all(0 .< h .< 1)
 ((1, 5), true)
 ```
 """
-hazard_function(fit::SurvivalFit, Xnew = nothing; draws::Bool = false) =
-    (out = _hazard_draws(fit.fit, fit.times, Xnew, fit.p); draws ? out : _posterior_mean4(out))
+function hazard_function(fit::SurvivalFit, Xnew = nothing; draws::Bool = false)
+    out = _hazard_draws(fit.fit, fit.times, Xnew, fit.p, fit.time_dependent)
+    return draws ? out : _posterior_mean4(out)
+end
 
 # ─── Competing risks ────────────────────────────────────────────────────────
 
