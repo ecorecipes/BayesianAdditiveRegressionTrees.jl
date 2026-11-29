@@ -4,12 +4,16 @@ version = "0.1.0-DEV"
 authors = ["Simon Frost <2164195+sdwfrost@users.noreply.github.com>"]
 
 [deps]
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
 StatsAPI = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
+
+[sources]
+EcologicalInterfaces = {url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
 
 [weakdeps]
 AbstractMCMC = "80f14c24-f653-4e6a-9b94-39d6b0f70001"
@@ -41,6 +45,7 @@ Aqua = "0.8"
 CategoricalArrays = "0.10, 1"
 DataFrames = "1"
 Distributions = "0.25"
+EcologicalInterfaces = "0.1"
 JSON = "0.21, 1"
 KernelAbstractions = "0.10"
 LinearAlgebra = "1"

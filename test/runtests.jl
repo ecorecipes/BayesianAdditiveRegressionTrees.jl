@@ -239,6 +239,7 @@ reference_transition(; kwargs...) =
     # M11: several chains, observation weights, the draw-based verbs and
     # serialization made uniform across the fit types.
     _inc("test_m11_uniform.jl")
+    _inc("test_ecological_interfaces.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

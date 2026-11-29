@@ -26,6 +26,7 @@ Public but not exported: `NotImplementedError` and `NumericalStateError`.
 """
 module BayesianAdditiveRegressionTrees
 
+using EcologicalInterfaces: EcologicalInterfaces
 # Column-pivoted QR for the least-squares noise-scale estimate.
 using LinearAlgebra: ColumnNorm, qr!
 # The Cholesky factors a BART-BMA fit holds, in the fit format (M11).
@@ -155,6 +156,7 @@ include("hotdeck.jl")
 include("diagnostics.jl")
 include("summaries.jl")
 include("integrations.jl")
+include("ecological_interfaces.jl")
 include("statsapi.jl")
 include("gfr.jl")
 include("leafregression.jl")
