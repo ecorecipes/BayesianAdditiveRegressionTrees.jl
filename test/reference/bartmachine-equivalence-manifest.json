@@ -1,0 +1,97 @@
+{
+ "manifest_version": 1,
+ "declared": "2026-11-28T21:30:00Z",
+ "declaration": "Workloads, functionals, margins, chains, run lengths, seeds, agreement checks and predicted verdicts for the M9 screen of the package's MIA model (bart_mia, permutation_selection, interaction_detection) against bartMachine 1.4.2. Written and committed before any run of bartMachine on any data (the engine was installed and loaded, and the formals of bartMachine, var_selection_by_permute and interaction_investigator were listed; nothing was fitted). Seen beforehand: the approved specification lab/wiki/specs/bartmachine.md; the package's own exact tests (test/test_mia.jl); the generated data, whose digests are below.",
+ "amendments": [],
+ "policy": {
+  "source": "m8-equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+  "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+  "z": 4.0,
+  "precision_fraction": 0.25,
+  "rhat_max": 1.01,
+  "ess_bulk_min": 400,
+  "ess_tail_min": 400,
+  "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+  "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+ },
+ "chain_seed_mapping": "engine chain c: set.seed(s) and bartMachine(seed = s) with s = (seed_label mod 2000000) * 1000 + c, one fit per chain (num_cores 1); the selection and interaction checks fit with chain 1's seed and call set.seed(chain 2's seed) before the check; the package receives seed = seed_label",
+ "engine": {
+  "id": "bartmachine",
+  "version": "1.4.2",
+  "adapter": "test/reference/adapters/bartmachine.R",
+  "settings": "use_missing_data = TRUE; use_missing_data_dummies_as_covars as the workload states; use_xoshiro = TRUE (fresh normals for leaves; the chi-squared library for sigma2 remains, specification table row 12); s_sq_y default (\"mse\"); mh_prob_steps default; run_in_sample = FALSE",
+  "regime": "exact_predictive: the engine's grow and prune ratios omit pi_P/pi_G and count all leaves, its eligibility counts a missing value as distinct, and its sigma2 chi-squared variates come from a finite library (specification, table rows 2 and 12, edge case 2), so its stationary law is not the stated posterior; the screen measures the size of the departure on each functional"
+ },
+ "package": {
+  "model": "bart_mia with the same ntrees, alpha, beta, k, nu, q, missing_indicators; sigest = :ols (residual sd, divisor n - 1, of least squares on all model-matrix columns with column-mean imputation, as the specification states for s_sq_y = \"mse\"); move probabilities (2.5, 2.5, 4)/9; reversible kernel with respect to the stated posterior"
+ },
+ "functionals": {
+  "f(probe:q)": "the regression function at probe q in the units of y (engine: bart_machine_get_posterior y_hat_posterior_samples)",
+  "sigma2": "noise variance in units of y squared (engine: get_sigsqs)",
+  "tree_size": "mean number of leaves per tree of a draw, 1 + splits / ntrees (engine: row sums of get_var_counts_over_chain(type = \"splits\"))",
+  "variable_count[name]": "split count of a model-matrix column at a draw (engine: get_var_counts_over_chain(type = \"splits\"))"
+ },
+ "plans": {
+  "short": {"chains": 2, "burn": 250, "nsave": 1000, "seed_labels": ["2026112961"]},
+  "full": {"chains": 4, "burn": 1000, "nsave": 5000, "seed_labels": ["2026112962"]}
+ },
+ "workloads": [
+  {
+   "id": "mcar_friedman_n250_p10",
+   "generator_id": "mcar_friedman",
+   "generator": "bartmachine_equivalence.jl workload: X uniform 250 x 10 (StableRNG), y = 10 sin(pi x1 x2) + 20 (x3 - 0.5)^2 + 10 x4 + 5 x5 + N(0, 1); then x1 and x4 each missing completely at random with probability 0.2 (55 and 65 missing); six probes at 0.5 with x1, x4, both, or neither missing, and two other points",
+   "generator_seed": 2026112951,
+   "n": 250,
+   "p": 10,
+   "data_sha256": {
+    "X": "c68208b7ed65a4c5462431bffdb3c6dc310d51736956963d7f79dbdda0ee3e2e",
+    "y": "0416329bdb5b86606efb7f98b49ee3418344dcad154b2bbd39fcd18140460eb8",
+    "probes": "928bed5f5cc93ea9a4aac664ca536682f2371e4dc34daafc05fc5bd9b953b4aa"
+   },
+   "model": {"ntrees": 50, "alpha": 0.95, "beta": 2.0, "k": 2.0, "q": 0.9, "nu": 3.0, "indicators": false, "use_xoshiro": true},
+   "margins": {"mean_function_probe": 0.4, "sigma2": 0.15, "tree_size": 0.1, "variable_counts": 2.0},
+   "expected": {
+    "short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"},
+    "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail", "variable_count": "none"}
+   }
+  },
+  {
+   "id": "mnar_indicators_n250_p5",
+   "generator_id": "mnar_indicators",
+   "generator": "bartmachine_equivalence.jl workload: X uniform 250 x 5 (StableRNG), y = 5 x1 + 4 sin(pi x2) + 3 x3 + N(0, 0.25); x2 missing with probability 0.7 when x2 > 0.6 (not at random); x3 missing with probability 0.3, and then y increased by 2 (informative missingness); 73 and 73 missing; missingness indicators on both sides (M_x2, M_x3); six probes with x2, x3, both or neither missing",
+   "generator_seed": 2026112952,
+   "n": 250,
+   "p": 5,
+   "data_sha256": {
+    "X": "b2f0bae09d8e014bb790116bdb52aa0bdf42f2c9cf61d5b7cf89b295d3932ff1",
+    "y": "dc61b5b85492112c8e22c8526a08196558601e19897ec7f38137eb23e488de3a",
+    "probes": "acf5ffe43b7b61598bba9719f6d89c4e7301e3f4ed3301c105db8e34272607f7"
+   },
+   "model": {"ntrees": 50, "alpha": 0.95, "beta": 2.0, "k": 2.0, "q": 0.9, "nu": 3.0, "indicators": true, "use_xoshiro": true},
+   "margins": {"mean_function_probe": 0.25, "sigma2": 0.05, "tree_size": 0.1, "variable_counts": 2.0},
+   "expected": {
+    "short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"},
+    "full": {"f": "pass", "sigma2": "pass", "tree_size": "fail", "variable_count": "none"}
+   }
+  }
+ ],
+ "selection": {
+  "workload": "mcar_friedman_n250_p10",
+  "engine_call": "var_selection_by_permute(fit, num_reps_for_avg, num_permute_samples, num_trees_for_permute, alpha, plot = FALSE) on a fit with the workload's model and burn, nsave below",
+  "package_call": "permutation_selection with nreplicates, npermutations, ntrees = ntrees_permute, alpha, nburn = min(burn, 250), nsave = max(100, nsave) and sigest = :var (the engine's regression refit settings, specification table of section 'Settings of the refits')",
+  "burn": 250, "nsave": 1000, "nreplicates": 10, "npermutations": 100, "ntrees_permute": 20, "alpha": 0.05,
+  "seed_label": "2026112963",
+  "check": "set equality of the columns selected by each threshold",
+  "expected": {"local": "none", "global_max": "agree", "global_se": "agree"}
+ },
+ "interaction": {
+  "workload": "mcar_friedman_n250_p10",
+  "engine_call": "interaction_investigator(fit, num_replicates_for_avg, num_trees_bottleneck, plot = FALSE); counts recomputed from interaction_counts (the two cells of a pair summed), not from the halved averages",
+  "package_call": "interaction_detection with nreplicates, ntrees = ntrees_bottleneck, nburn = burn, nsave = nsave",
+  "burn": 250, "nsave": 1000, "nreplicates": 5, "ntrees_bottleneck": 20,
+  "seed_label": "2026112964",
+  "check": "the top-ranked pair of distinct columns by mean count",
+  "expected": {"top_pair": "agree"}
+ },
+ "not_screened": "the probit (classification) model; var_selection_by_permute_cv; investigate_var_importance; covariate prior vectors; random-forest and mean imputation (not implemented)"
+}

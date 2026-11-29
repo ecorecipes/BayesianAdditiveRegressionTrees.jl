@@ -160,12 +160,14 @@ of the [`bart_mia`](@ref) model with `ntrees` trees.
    `p_j > 0`.
 
 The other keywords set every refit (observed and null alike): `nburn = 250`,
-`nsave = 1000`, `nthin`, `outcome`, `k`, `alpha`, `beta`, `nu`,
+`nsave = 1000`, `nthin`, `outcome`, `k`, `beta`, `nu`,
 `calibration_q`, `sigest = :var` (the response's standard deviation, as
 bartMachine's regression refits use), `move_probabilities`,
 `covariate_weights`. Each refit has one chain with its own seed derived from
 `seed`, and the refits run on threads when Julia has more than one; a seed
-reproduces the result whatever the number of threads.
+reproduces the result whatever the number of threads. `alpha` is the
+level of the thresholds here, so the refits keep the tree prior's default
+`alpha = 0.95`.
 
 A column whose null proportions are all equal (a constant column, which no
 rule can use) makes the global SE threshold undefined, and is an error.
