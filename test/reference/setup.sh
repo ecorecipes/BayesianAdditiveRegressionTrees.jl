@@ -34,6 +34,7 @@
 #
 # Switches (environment, 1 or 0):
 #   WITH_BARTMACHINE=1  WITH_BARTBMA=1  WITH_BARTPY=1  WITH_XBART_R=1
+#   WITH_FLEXBART=1
 #   WITH_XBART_PY=1     WITH_BARTJL=1   optional engines, on by default
 #   WITH_STOCHTREE_PY_SOURCE=0   rebuild stochtree (Python) from its sdist
 #   OPTIONAL_SOFT_FAIL=1   an optional engine that fails is recorded in the
@@ -74,10 +75,11 @@ WITH_BARTPY="${WITH_BARTPY:-1}"
 WITH_XBART_R="${WITH_XBART_R:-1}"
 WITH_XBART_PY="${WITH_XBART_PY:-1}"
 WITH_BARTJL="${WITH_BARTJL:-1}"
+WITH_FLEXBART="${WITH_FLEXBART:-1}"
 WITH_STOCHTREE_PY_SOURCE="${WITH_STOCHTREE_PY_SOURCE:-0}"
 OPTIONAL_SOFT_FAIL="${OPTIONAL_SOFT_FAIL:-1}"
 export REFERENCE_STRICT_FP="${REFERENCE_STRICT_FP:-0}"
-for switch in WITH_BARTMACHINE WITH_BARTBMA WITH_BARTPY WITH_XBART_R WITH_XBART_PY \
+for switch in WITH_FLEXBART WITH_BARTMACHINE WITH_BARTBMA WITH_BARTPY WITH_XBART_R WITH_XBART_PY \
     WITH_BARTJL WITH_STOCHTREE_PY_SOURCE OPTIONAL_SOFT_FAIL REFERENCE_STRICT_FP; do
     case "${!switch}" in
         0|1) ;;
@@ -135,6 +137,14 @@ optional_failed() {
 for var in CFLAGS CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS CXX20FLAGS CXX23FLAGS FFLAGS FCFLAGS; do
     echo "${var} += -ffp-contract=off"
 done > "$REFERENCE_DIR/Makevars"
+# A package that links LAPACK (flexBART) is linked with R's FLIBS. On macOS,
+# CRAN's R names the directories of a gfortran installation in FLIBS; when
+# that installation is absent, the runtime libraries R itself ships are used.
+flibs_dir="$(R CMD config FLIBS 2>/dev/null | tr ' ' '\n' | sed -n 's/^-L//p' | head -n 1)"
+if [[ "$(uname -s)" == "Darwin" && -n "$flibs_dir" && ! -d "$flibs_dir" ]]; then
+    r_lib_dir="$(R RHOME)/lib"
+    echo "FLIBS = $r_lib_dir/libgfortran.5.dylib $r_lib_dir/libquadmath.0.dylib" >> "$REFERENCE_DIR/Makevars"
+fi
 
 # activate.sh is what a later step sources to use the environment: the same
 # settings this script installs under, plus single-threaded numerics, because
@@ -169,7 +179,7 @@ command -v Rscript > /dev/null 2>&1 || { echo "setup.sh: Rscript is not on PATH"
 if [[ "$download_only" == "1" ]]; then
     log "Download-only check of the R engine archives"
     check_dir="$REFERENCE_DIR/download-check"
-    for group in core bartmachine bartbma xbart; do
+    for group in core flexbart bartmachine bartbma xbart; do
         REFERENCE_DIR="$check_dir" Rscript --vanilla "$here/install-r-engines.R" \
             --group "$group" --download-only
     done
@@ -239,7 +249,7 @@ if [[ "$OPTIONAL_SOFT_FAIL" == "1" ]]; then soft=(--soft); fi
 install_r() { Rscript --vanilla "$here/install-r-engines.R" "$@"; }
 
 # BART 2.9.10, dbarts 0.9-34, BayesTree 0.3-1.5, SoftBart 1.0.3, bcf 2.0.2,
-# flexBART 2.0.6, stochtree 0.4.5 (R). Strict: any mismatch stops the setup.
+# stochtree 0.4.5 (R). Strict: any mismatch stops the setup.
 # Under --lenient a failure is recorded instead, so that the rest of the
 # script can still be exercised on a machine that cannot build everything.
 log "R engines: core (strict)"
@@ -247,6 +257,11 @@ if [[ "$lenient" == "1" ]]; then
     install_r --group core --soft
 else
     install_r --group core
+fi
+
+if [[ "$WITH_FLEXBART" == "1" ]]; then
+    log "R engines: flexBART $FLEXBART_VERSION (optional)"
+    install_r --group flexbart ${soft[@]+"${soft[@]}"}
 fi
 
 if [[ "$WITH_BARTMACHINE" == "1" ]]; then

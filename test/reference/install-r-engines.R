@@ -9,7 +9,7 @@
 # archive's DESCRIPTION file and never opens engine source.
 #
 # Usage:
-#   Rscript install-r-engines.R --group <core|bartmachine|bartbma|xbart>
+#   Rscript install-r-engines.R --group <core|flexbart|bartmachine|bartbma|xbart>
 #                               [--soft] [--download-only]
 #
 #   --soft           record a failed engine in engines.d/ and exit 0, so an
@@ -53,7 +53,9 @@ engines <- list(
        sha256 = "77e4b7a7bfce94e33104bfbf87854242698638615656096eaff0bfe42ac9c798"),
   list(id = "bcf", group = "core", package = "bcf", version = "2.0.2",
        sha256 = "44ba07cbb4a7216de3958c1736987b3160a113edea4efcd71f620f77603ae228"),
-  list(id = "flexbart", group = "core", package = "flexBART", version = "2.0.6",
+  # Optional group (M9): installed by setup.sh with WITH_FLEXBART=1, soft by
+  # default. FLEXBART_VERSION and FLEXBART_SHA256 in pins.env repeat these.
+  list(id = "flexbart", group = "flexbart", package = "flexBART", version = "2.0.6",
        sha256 = "525cb0f20a00d6746db25001cf7ca9ff0ed2f8b7f5fe0eb541895e6a88cb19f9"),
   list(id = "stochtree-r", group = "core", package = "stochtree", version = "0.4.5",
        sha256 = "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864"),
