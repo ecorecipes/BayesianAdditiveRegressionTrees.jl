@@ -68,6 +68,10 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 # M9: the categorical-subset model against flexBART 2.0.6
 # (test/reference/m9-flexbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_oracles.jl"))
+# M9: the fixed-depth model against bartz 0.14.0, P0 kernels and the short
+# plan of test/reference/bartz-equivalence-manifest.json (needs
+# test/reference/setup_bartz.sh).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartz_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -191,6 +195,10 @@ reference_transition(; kwargs...) =
     # M9: categorical subset rules, network and nested priors, the missing
     # level and varying coefficients (src/flex/).
     _inc("test_flex.jl")
+    # M9 "Fixed-depth and GPU": the fixed-depth heap model (bartz port), and
+    # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
+    _inc("test_fixed_depth.jl")
+    _inc("test_fixed_depth_kernels.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

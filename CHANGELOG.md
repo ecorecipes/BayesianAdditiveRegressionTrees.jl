@@ -4,6 +4,21 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Fixed-depth model and GPU backend (M9).** New exports `FixedDepthSampler`,
+  `fixed_depth_bart` and `FixedDepthFit`, with methods of `sample!`,
+  `fitted`, `tree_depths`, `predict` and `sigma`: a distinct model whose
+  trees live in heap arrays with a hard maximum depth (part of the model's
+  tree prior, the package's `:globally_conditioned_prior` with `max_depth`
+  and `min_leaf_n`), sampled by a port of bartz 0.14.0 (MIT; notice in
+  `THIRD_PARTY_NOTICES.md`). A new package extension on KernelAbstractions
+  (weak dependency, compat 0.10) runs its row loops and prediction as
+  kernels on any KernelAbstractions backend (`device = ...`); tested on
+  Apple Metal in Float32, where the chain equals the CPU backend's bit for
+  bit. `KernelAbstractions` joins the test dependencies; Metal tests run
+  from `test/gpu/` on Apple Silicon only (`BART_REQUIRE_METAL`,
+  `BART_SKIP_METAL`). The bartz reference suite needs
+  `test/reference/setup_bartz.sh`. No existing draw, fingerprint or format
+  changes; the pinned draws are unchanged.
 - **Grow-from-root warm start (M7).** New exported `grow_from_root!(sampler,
   nsweeps)`: grow-from-root (XBART) sweeps of a `BARTSampler` under the
   package's own tree prior, with histogram sufficient statistics, as an

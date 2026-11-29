@@ -142,6 +142,8 @@ export BARTClassifier
 # M9: categorical subset rules, network and nested priors, varying
 # coefficients (src/flex/).
 export bart_flex, FlexFit, varying_coefficients
+# M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
+export FixedDepthSampler, FixedDepthFit, fixed_depth_bart
 
 include("validation.jl")
 include("splitpriors.jl")
@@ -179,6 +181,9 @@ include("gfr.jl")
 include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
+# M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
+# KernelAbstractions backends are in ext/.
+include("fixeddepth.jl")
 include("show.jl")
 # M9: categorical subset rules with network and nested priors, a dedicated
 # missing level and varying coefficients (flexBART sub-milestones).
