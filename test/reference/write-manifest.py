@@ -46,7 +46,7 @@ COMPONENTS = [
     ("bart-r",           "bart-r",      "R",      "BART",            "2.9.10",  "cran",   True),
     ("dbarts",           "dbarts",      "R",      "dbarts",          "0.9-34",  "cran",   True),
     ("bayestree",        "bayestree",   "R",      "BayesTree",       "0.3-1.5", "cran",   True),
-    ("softbart",         "softbart",    "R",      "SoftBart",        "1.0.3",   "cran",   True),
+    ("softbart",         "softbart",    "R",      "SoftBart",        "1.0.3",   "cran",   False),
     ("bcf",              "bcf",         "R",      "bcf",             "2.0.2",   "cran",   True),
     ("flexbart",         "flexbart",    "R",      "flexBART",        "2.0.6",   "cran",   True),
     ("stochtree-r",      "stochtree",   "R",      "stochtree",       "0.4.5",   "cran",   True),

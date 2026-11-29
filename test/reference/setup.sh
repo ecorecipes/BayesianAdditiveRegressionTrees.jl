@@ -75,10 +75,12 @@ WITH_XBART_R="${WITH_XBART_R:-1}"
 WITH_XBART_PY="${WITH_XBART_PY:-1}"
 WITH_BARTJL="${WITH_BARTJL:-1}"
 WITH_STOCHTREE_PY_SOURCE="${WITH_STOCHTREE_PY_SOURCE:-0}"
+WITH_SOFTBART="${WITH_SOFTBART:-1}"
 OPTIONAL_SOFT_FAIL="${OPTIONAL_SOFT_FAIL:-1}"
 export REFERENCE_STRICT_FP="${REFERENCE_STRICT_FP:-0}"
 for switch in WITH_BARTMACHINE WITH_BARTBMA WITH_BARTPY WITH_XBART_R WITH_XBART_PY \
-    WITH_BARTJL WITH_STOCHTREE_PY_SOURCE OPTIONAL_SOFT_FAIL REFERENCE_STRICT_FP; do
+    WITH_BARTJL WITH_STOCHTREE_PY_SOURCE OPTIONAL_SOFT_FAIL REFERENCE_STRICT_FP \
+    WITH_SOFTBART; do
     case "${!switch}" in
         0|1) ;;
         *) echo "setup.sh: $switch must be 0 or 1, got '${!switch}'" >&2; exit 2 ;;
@@ -238,7 +240,7 @@ soft=()
 if [[ "$OPTIONAL_SOFT_FAIL" == "1" ]]; then soft=(--soft); fi
 install_r() { Rscript --vanilla "$here/install-r-engines.R" "$@"; }
 
-# BART 2.9.10, dbarts 0.9-34, BayesTree 0.3-1.5, SoftBart 1.0.3, bcf 2.0.2,
+# BART 2.9.10, dbarts 0.9-34, BayesTree 0.3-1.5, bcf 2.0.2,
 # flexBART 2.0.6, stochtree 0.4.5 (R). Strict: any mismatch stops the setup.
 # Under --lenient a failure is recorded instead, so that the rest of the
 # script can still be exercised on a machine that cannot build everything.
@@ -281,6 +283,11 @@ fi
 if [[ "$WITH_BARTBMA" == "1" ]]; then
     log "R engines: bartBMA (optional)"
     install_r --group bartbma ${soft[@]+"${soft[@]}"}
+fi
+
+if [[ "$WITH_SOFTBART" == "1" ]]; then
+    log "R engines: SoftBart $SOFTBART_VERSION (optional)"
+    install_r --group softbart ${soft[@]+"${soft[@]}"}
 fi
 
 if [[ "$WITH_XBART_R" == "1" ]]; then
