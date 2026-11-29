@@ -161,10 +161,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   is the alias-table sampler (`walker_vose` upstream). The translation was
   made from StochTree's text under its MIT licence; this notice is
   reproduced as a precaution.
-- Copyright line: the licence file carries none; the copyright notice is in
-  the header `discrete_distribution.hpp` itself, which was not fetched
-  (only licence files were read). It is to be added here once taken from
-  that header.
+- Copyright line: "Copyright Steven Watanabe 2009-2011", from the comment
+  at the top of `include/boost/random/discrete_distribution.hpp` in
+  https://github.com/boostorg/random at tag `boost-1.86.0` (git ref
+  `29ac88879985418c6284587485d0ad8c36e33cbc`), fetched on 2026-11-28 (M10).
+  Only that header comment was read; no Boost code was read or copied.
 - Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
 
 ```text
