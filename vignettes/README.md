@@ -19,9 +19,11 @@ package. HTML and PDF renders are local-only build artifacts.
 | 07 | [Migrating from R and Python](07_migrating/07_migrating.md) | [dbarts, BART, StochTree](07_migrating/R/07_migrating.md) |
 | 08 | [Grow-from-root warm starts](08_grow_from_root/08_grow_from_root.md) | [StochTree](08_grow_from_root/R/08_grow_from_root.md) |
 | 09 | [Leaf regression on a basis](09_leaf_regression/09_leaf_regression.md) | [StochTree](09_leaf_regression/R/09_leaf_regression.md) |
+| 10 | [Causal inference with Bayesian causal forests](10_causal_forests/10_causal_forests.md) | [StochTree](10_causal_forests/R/10_causal_forests.md) |
 | 11 | [Random effects](11_random_effects/11_random_effects.md) | [StochTree](11_random_effects/R/11_random_effects.md) |
 | 12 | [Survival analysis: discrete time, competing risks and accelerated failure time](12_survival/12_survival.md) | [BART](12_survival/R/12_survival.md) |
 | 17 | [Heteroskedastic regression](17_heteroskedastic/17_heteroskedastic.md) | [StochTree](17_heteroskedastic/R/17_heteroskedastic.md) |
+| 18 | [Ordinal and binary outcomes with the complementary log-log link](18_cloglog/18_cloglog.md) | [StochTree](18_cloglog/R/18_cloglog.md) |
 
 The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
 when its feature exists.
@@ -66,7 +68,8 @@ The checked-in renders were made with Julia 1.13.4, R 4.6.0, dbarts 0.9-34,
 BART 2.9.10, StochTree 0.4.5, coda 0.19-4.1 and Quarto 1.9.38 on aarch64
 macOS. Vignettes 02, 03, 06 and 07 and their companions were rendered on
 2026-11-28 while milestone M5 was in progress, and vignettes 04 and 12 and
-their companions on 2026-11-29 during the M8 follow-up. A fit is reproducible from its seed on
+their companions on 2026-11-29 during the M8 follow-up, and vignettes 10 and 18 and their companions on
+2026-11-28 for milestone M7, part 4. A fit is reproducible from its seed on
 one machine; on another platform or library version the draws, and therefore
 the printed numbers, can differ.
 

@@ -373,3 +373,69 @@ for (generator, directory) in ((gen_heteroskedastic, "17_heteroskedastic"),)
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
+
+# ── 10_causal_forests: data.csv, data_test.csv ──────────────────────────────
+#   x1, ..., x5 ~ U(0, 1) independently;
+#   propensity pi(x) = 0.1 + 0.8 x1, treatment z ~ Bernoulli(pi(x));
+#   prognostic mu(x) = 1 + 3 x1 + sin(pi x2), effect tau(x) = 0.5 + 2 x3
+#   y = mu(x) + tau(x) z + e,  e ~ N(0, 0.5^2)
+# x1 drives both the treatment and the prognosis (confounding). 600 training
+# rows (predictors, z, the true propensity, y, the true mu and tau) and 400
+# test rows (predictors, the true propensity, mu and tau).
+function gen_causal()
+    rng = Xoshiro(20261210)
+    n, ntest, p = 600, 400, 5
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    u = rand(rng, n)
+    e = randn(rng, n)
+    prop(X) = [0.1 + 0.8 * X[i, 1] for i in axes(X, 1)]
+    mu(X) = [1 + 3 * X[i, 1] + sin(pi * X[i, 2]) for i in axes(X, 1)]
+    tau(X) = [0.5 + 2 * X[i, 3] for i in axes(X, 1)]
+    z = Float64.(u .< prop(X))
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "10_causal_forests", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p],
+            ["z" => z, "pi" => prop(X), "y" => mu(X) .+ tau(X) .* z .+ 0.5 .* e,
+                "mu" => mu(X), "tau" => tau(X)]))
+    write_csv(joinpath(VIGNETTES, "10_causal_forests", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["pi" => prop(Xtest), "mu" => mu(Xtest), "tau" => tau(Xtest)]))
+end
+
+# ── 18_cloglog: data.csv, data_test.csv ─────────────────────────────────────
+#   x1, ..., x4 ~ U(0, 1) independently;
+#   eta(x) = 1.5 sin(pi x1) + 2 (x2 - 0.5) - 2;
+#   four ordered categories 1..4 with the discrete hazards
+#   P(Y = k | Y >= k, x) = 1 - exp(-exp(g_k + eta(x))), (g_1, g_2, g_3) = (0, 0.5, 1),
+#   so P(Y <= k | x) = 1 - exp(-exp(eta(x)) c_k), c_k = sum_{j <= k} exp(g_j).
+# Y is drawn by inversion of one uniform per row. 800 training rows
+# (predictors, y, eta) and 500 test rows (predictors, eta and the true
+# probabilities p1, ..., p4).
+function gen_cloglog()
+    rng = Xoshiro(20261218)
+    n, ntest, p = 800, 500, 4
+    X = rand(rng, n, p)
+    Xtest = rand(rng, ntest, p)
+    u = rand(rng, n)
+    eta(X) = [1.5 * sin(pi * X[i, 1]) + 2 * (X[i, 2] - 0.5) - 2 for i in axes(X, 1)]
+    c = cumsum(exp.([0.0, 0.5, 1.0]))
+    function probabilities(e)
+        s = exp.(-exp(e) .* c)
+        return [1 - s[1], s[1] - s[2], s[2] - s[3], s[3]]
+    end
+    P = reduce(vcat, (probabilities(e)' for e in eta(X)))
+    y = [something(findfirst(>=(u[i]), cumsum(P[i, :])), 4) for i in 1:n]
+    Ptest = reduce(vcat, (probabilities(e)' for e in eta(Xtest)))
+    names = ["x$j" for j in 1:p]
+    write_csv(joinpath(VIGNETTES, "18_cloglog", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => y, "eta" => eta(X)]))
+    write_csv(joinpath(VIGNETTES, "18_cloglog", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p],
+            ["eta" => eta(Xtest)], ["p$k" => Ptest[:, k] for k in 1:4]))
+end
+
+for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end

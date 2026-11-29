@@ -1,0 +1,134 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-cloglog-binary-mcmc-seed",
+"description": "A whole run of case `cloglog-binary-mcmc` from the engine's seed alone, read from the public output of bart() with a cloglog link on the unpatched engine: the forests it kept (its own JSON), the returned fits and the sampled parameters, after every sweep. Binary outcome (labels 0 and 1) with the complementary log-log link, MCMC only: 5 trees, 80 observations, 2 predictors.",
+"transition": "stochtree_cloglog",
+"n_sweeps": 30,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [30],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"num_leaves": {
+"type": "i64[]",
+"shape": [5, 30],
+"values": [2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 3, 2, 4, 2, 2, 3, 2, 4, 2, 2, 3, 2, 3, 2, 3, 3, 2, 4, 2, 2, 3, 2, 4, 2, 2, 3, 2, 5, 2, 2, 3, 2, 4, 2, 2, 3, 2, 4, 2, 2, 3, 2, 3, 2, 2, 3, 2, 3, 2, 2, 2, 1, 3, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 3, 2, 2, 2, 2, 3, 2, 2]
+}
+},
+"continuous": {},
+"hashes": {
+"structure": {
+"definition": "m7_structure_words of test/reference/stochtree/m7/m7_layout.jl over the mean forest the engine kept for the sweep.",
+"gate": "always",
+"sha256": ["862114d79b53f0273561fedb788c4c1dc98da9638b8d03c2a7091127108da426", "0953abd491dd31f7ec48ecffb60b86401b5d97fbd3bf288dba9d707013b51cae", "0953abd491dd31f7ec48ecffb60b86401b5d97fbd3bf288dba9d707013b51cae", "ad31a559a47622d68d9aa577ff88fae93fddb499825bc0d70db5fa63bf5df833", "08db6dd9cbd0a11b055f6055890e83c7e15fbc117b7482484b083e52eaf14a5b", "08db6dd9cbd0a11b055f6055890e83c7e15fbc117b7482484b083e52eaf14a5b", "5bcdc3103684e2826153259cdf9045e82b3d4bec89918890031a5ad911e490ad", "5bcdc3103684e2826153259cdf9045e82b3d4bec89918890031a5ad911e490ad", "17a40d6a890904ad806f305240c75b9e06a60a5945022632ad9d3b4b8b5ef5ec", "d0cd59b38a3c9d10d5144a76e96579fa5aa801fc7ab0e18c8095754b06e72310", "d0cd59b38a3c9d10d5144a76e96579fa5aa801fc7ab0e18c8095754b06e72310", "9c1f41685c0f8e0839dc92d3323835aff23523bf3a9a47b56d97c03b4eead33e", "a5f08e0d3883079c7dd4179fe59543a278002fcb46703f94e424c383e844bb36", "a5f08e0d3883079c7dd4179fe59543a278002fcb46703f94e424c383e844bb36", "d35c1bcd64f23d95b3e3a87b8cd10c04b9e30726527633aef736f3f34d9a9d22", "ecde57e62136cc2d617432326b9ec3e7435fa06e7034949fa159a8b6174cd334", "579eb84166d76dc91e9f5cd695adb7f71cda47dde44235fa12fb0a276538ee4f", "61c3486bf40640957901676145910fcb99ba84c98167681b84d539118fabce55", "84189895e03ad3c79ce9d8642f130affbd0f719f52b77404a0077467ec63d696", "c2dcf46f82b275e39a0f89819dd46017be156e93cbc0eeffcd453b49bd9f5f62", "655f01f048f61af7008d6479d1193a69f1aceba98882d9895627eb91987b4c6e", "655f01f048f61af7008d6479d1193a69f1aceba98882d9895627eb91987b4c6e", "655f01f048f61af7008d6479d1193a69f1aceba98882d9895627eb91987b4c6e", "64b919309a39813a62df5961faa8eb8028b6c1df5acfbc63601fae98f41c09d4", "ecb88c94b5f2bc9fbdd6eb2ee99be7994369eb5c155a2c49e7745e3c50a41bf4", "ecb88c94b5f2bc9fbdd6eb2ee99be7994369eb5c155a2c49e7745e3c50a41bf4", "9357555b48c216d3675f90f6fd721cb4e9a06888f3f428bb96e06c55fdf23475", "2b5161cd989771bf920c81912f115697b87c61afb83857a95d5a85482ef27d71", "49d47f3e0ddef0084e2c6c04a54d108a8b13619f69eae4871d3a895ad7f83bc5", "724d38f65fc23c08dba89b061ec234a93350de749ae69ce34c90227c24078c5f"]
+},
+"tree_values": {
+"definition": "m7_value_words of the same file over the mean forest: thresholds and leaf values.",
+"gate": "reference_platform",
+"sha256": ["5a96a33490ec692524b247aa906f5694bb0c604af8dfd2147a0186f0d077482e", "655eb5d26a9fe403f5f31bf7f37c538b6508ab2a20f3c044fc6f0cd422eb56d6", "6b94aba0369dee3eccae03e875b5c78da59ca66aa3a346f5da088079c74e509c", "12766073c90ca95919753d9013699bafb1e614d91f1e0a3ce2e520711375875f", "ceca3d117ecf42d52fb032405d648f4b52c80fd59b3d4a6e4af0c7c4babc7bfe", "fa69d300fbd24f5476e1405ee69bbf9f995982f02494d15eb6b329369f70b3c3", "454d114338140e3262477e51c8ebbc227fb65518be3f26391087274b98b79c09", "0a15773660c2fb75e458103ded3095b45aebd63892f209869356bd1db3d0869d", "ea8ab8ad06873d011f8cc3578ead92e4ba9cb61178a351b8c47e5544cce590d2", "bf994a551f29745489426b5fad8969ae71dd704c9591fe23822131db3ffec405", "7ac386add05a8fb800886d8df45f0f3fd64421ac2dad9bdf34e04015751f7976", "f09d8f2ebc8e2b544814145ad5e098fc42aef62e91bb68a1f483527b9b56494b", "45bd7d99c6eb86fd1f69f4835c87fad7fd04d4530a5c39b34dea73b4a570bba0", "521a229c861d25546212deb8b9952a13bf85f059e3bdb356a3687d3b1d3149d3", "41166012a3ace0cd38f8ba0e377b8cafcb386c95f78eb3f880b418074e58221f", "16c2652f15bacb0f0f7671364458f9194c21b3af98dfa21c3a345c4dd822c4ad", "bb825f9b397d0dfe9ad3475f362fa86359b7968bb73aa0977dde14be2ef5d057", "df3d0b230b5ed5b18b52fde362ed829e19bcaee379a9b243d94685d283135b5a", "d30db65a7c0d825adfdc40aaf73dbf191884bea9e15cb44bcce41025299ef357", "a1dac3318e61a8426318b1cc11c0c08a722e442be1074dcdc7064cf99c4c2cf0", "76bbe8818571082ec1cb6e7f83f875062beb21965d4f9c8c1970d6c9cc09d75c", "3a7c216734d71a544cea4fda73eb743dce783a79b2e909ec83f7615b2e5101b5", "43af731598752353195e1c8d2834e385d71aa8a4375d81123a9a86827024d5dc", "79285cf09b850f8f79aecfe0b0936e9d23f6fee35af9aa108ff76214d598d369", "9f201fe32349ed5d4292cc281f575eaf2ffde77a31a9bd28dcf91f3e24b7ef08", "66899c231b06c37ecba41ba722ea4f20065e62619593e3d378406d451e93fee0", "2dd402581553d2595f10ffe361f9ff6392112544239e01aede7b92b744db0df6", "5ca743da1e2f4c04c27355986081c45ec8e1a198ca2c0c84519d1433d8c458d9", "9ba9f9d5721677e8f34081be2e42af56f105c22b1b8ae342862e5fb28517b5f6", "80f598e9659c07473764c60d1fa3b739727e6a8f9fa20ddcec35f6ca0d59564c"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train the engine returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["9461db0615c1ed923f867389e42fba17b4c6a45fce36c64ac06d419816b6bfcc", "5d5742831542eb23b0c023909e6dbda1e5db996012099aad689d4b508647830a", "9468d4974b82d3364c973c7a44feda1a5d8bd1aded27b0d061b86ae4190cb7f4", "9e40b4991b2a8146ca9f7af48ef85fc5e2be9537b9ee9180140461d9e81fb4ae", "1a4f036eff662cc055e133f2c56523ce9822411839be10db4610eb676c2e2f91", "c92f0de1e67ae1c7919b3e1ad4f5483f96931ddd63990508c14c3a9ce1967602", "d8ff7ff0bdf36898edd5169c105a799d5cf0cc39b052e173095b2db811181d2e", "3162e412aa74f12913f4b591c1feee7257a0458489ce6569c9c09cfa170eae32", "09ebe014fcd09c905f599a94b06fc83190a24235c065b8b51006e19f8fcb4010", "d0a635f27b82dfb9f5f0951e65a0c95a872c870661475a9dba419d2442de79d6", "af1c99b35fff590e7a2de64129ff6fa62230efcf20b3785477f708e8505560e1", "86988b18734cd9fd69f9d891f2ba809914c72c87752aa53e1288836bc45b52f5", "683169491ac90d02aec0bf75bc51fa3279a4a5f4f15ee78e5cea0d6912c2406e", "4d825ac867ebbc63a83f0b75f8ad2299ee9879084cc7670cab1d8f0b9bc966d3", "d3cd40ce78d76466dc93f1dddc527d6ae04895daa59bac81a16bf67b3f54f851", "575f5c5eb85a49f09974b86377575029807ec6ea3345de379eb5b83a949eb288", "31dfce9f4e8dc459b3007881d7cf54ddb1c1dc669cbca7d847683b196241734d", "6995b77264494b821bf2d560e2cce54c779f8a17c98bf38f635dbb6d01215ac3", "b3bcb8802520bcc3b89dcb7990a43dde8920f10f564f6d27d98955de4c81e31c", "1d07359fc01cd20c2e7ab4c9fc05397d1fa0b4d2317917817a7c000c5e418e3d", "57e715a4a33753ac9ca2141a2a923bb8efbbdd206f4b4b3e5afc0f9b35b4c4cd", "c0aea2885e376619ca3c3e40632d4e7d982ca638e096732e6b530117031b03f9", "25f3382fc2adefd39b43a25c6a2d29f0db48fa80b07d4cdb698e67cdd1fd8242", "b8a11d756972f6c5d90574a2adc4249a0880241f0829cd2b7140b70ea43fff82", "7b08d056c35d589ff392ecc163b478b37207decf625b9c1fc70b8025c54b72c4", "9cae43390850621f73f67705e3cccb245a7e8394aa0712e998ae70ce9ee2afe1", "f4f0e2d226ce7e21e6d42f93291d437843412664d1b5c3ab85a3c3ea628768a1", "6b11f3636098fe4bd864d39eeeb406ebf6466650d31c3543ff17e0f4528b16e6", "7dff8a1aa9a98723cf6b92bab0775698b6d9d8aa65b115312dbe684adcae883b", "e1e68569ca659b83cdc6e88ca78dbc77029350dfad09c1b38f150d2e7e50efce"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {},
+"extensions": {
+"stochtree": {
+"case": "cloglog-binary-mcmc",
+"note": "Binary outcome (labels 0 and 1) with the complementary log-log link, MCMC only: 5 trees, 80 observations, 2 predictors.",
+"config": {
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "i64",
+"value": 2
+},
+"function": {
+"type": "str",
+"value": "cloglog"
+},
+"max_depth": {
+"type": "i64",
+"value": 10
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 5
+},
+"num_gfr": {
+"type": "i64",
+"value": 0
+},
+"num_mcmc": {
+"type": "i64",
+"value": 30
+},
+"num_trees": {
+"type": "i64",
+"value": 5
+},
+"outcome": {
+"type": "str",
+"value": "binary"
+},
+"seed": {
+"type": "i64",
+"value": 3841
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [80, 2],
+"blob": {
+"path": "blobs/cloglog-binary-mcmc-X.f64le",
+"sha256": "2dc53bd7930425cabb85d0b4ea5b1ab1b2a3b1633851f920eaa38d81dae8a018"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [80],
+"blob": {
+"path": "blobs/cloglog-binary-mcmc-y.f64le",
+"sha256": "259a269eb5b07497b8a69e33192c38d86679ad18452a0b99e4b5646995cc9ca6"
+}
+}
+}
+}
+}

@@ -1,0 +1,255 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-bcf-binary-gfr-seed",
+"description": "A whole run of case `bcf-binary-gfr` from the engine's seed alone, read from the public output of bcf() on the unpatched engine: the forests it kept (its own JSON), the returned fits and the sampled parameters, after every sweep. Binary treatment: 3 grow-from-root sweeps then 15 MCMC sweeps from the last, the treatment forest's leaf scale sampled; 5 and 3 trees, 90 observations.",
+"transition": "stochtree_bcf",
+"n_sweeps": 18,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [18],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"mu_num_leaves": {
+"type": "i64[]",
+"shape": [5, 18],
+"values": [2, 1, 3, 2, 3, 2, 2, 3, 2, 2, 2, 4, 3, 2, 2, 2, 4, 3, 2, 2, 2, 5, 3, 2, 2, 2, 4, 3, 2, 2, 2, 4, 3, 2, 2, 2, 4, 3, 3, 2, 2, 4, 3, 2, 2, 2, 4, 3, 2, 2, 3, 4, 3, 2, 2, 3, 4, 3, 2, 2, 3, 4, 3, 2, 2, 3, 3, 3, 2, 2, 3, 4, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 2, 2, 2, 4, 2, 2, 1]
+},
+"tau_num_leaves": {
+"type": "i64[]",
+"shape": [3, 18],
+"values": [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 2, 3, 1, 2, 3, 1]
+}
+},
+"continuous": {
+"sigma2_returned": {
+"type": "f64[]",
+"shape": [18],
+"bits": ["3fd880e3e56f793a", "3fc207b0e6564fb4", "3facb7ce3f582456", "3fa800503abcf4c0", "3fa0d760aa1f1fae", "3fa141be89b14779", "3f9fa8b64dec5249", "3f9a4dc42d346c62", "3f9badc3c7e4acf2", "3f97e3628951fbc5", "3f9dcbec277cb3d5", "3fa0705652790255", "3f9ebb368b6c16c0", "3fa2026c259df450", "3fa0d44c8e04539d", "3f936e04393858fa", "3f9521b2e91442ce", "3f94afaf68411a4b"],
+"decimal": [0.382866834695864, 0.14085971114093143, 0.0560898258518782, 0.04687739102380695, 0.03289320065192612, 0.033704714115301244, 0.030917023187685442, 0.025687279948311555, 0.02703004748870525, 0.0233283420861843, 0.029098215017416457, 0.032107064788310304, 0.030011036166817773, 0.0351747318190766, 0.03286971315006968, 0.01897436713451215, 0.02063636348344993, 0.020201435793092675]
+},
+"leaf_scale_mu_returned": {
+"type": "f64[]",
+"shape": [18],
+"bits": ["3fce9129a4a01bd6", "3fcc31b3a2481c03", "3fc7ff90b5a054cc", "3fcae7cb0c1d92c8", "3fd77b463c0cd8ef", "3fcbfa858e455111", "3fc898c894686564", "3fc6f39cac685a05", "3fc7f6590f7c1065", "3fd49f9ef05379d8", "3fbf64aa4f26569a", "3fc94f53b8084325", "3fb62e00803a0352", "3fc0ee3fd29c32f6", "3fc61b888a915620", "3fc8d7c3766004e7", "3fc2ca2cb32312c0", "3fd1d9fb95a66ab6"],
+"decimal": [0.2388050130686838, 0.2202667753592494, 0.18748673313590414, 0.2101987656743829, 0.36689906944538014, 0.21858281561674933, 0.192162582840676, 0.17930944841710086, 0.1872054410561105, 0.3222424838003497, 0.12262978012435113, 0.19773336873961359, 0.08663943415195988, 0.13227079185198648, 0.17271525159837697, 0.19408458023102712, 0.14679487940715852, 0.27892961134208905]
+},
+"leaf_scale_tau_returned": {
+"type": "f64[]",
+"shape": [18],
+"bits": ["3fabf5d6eca02059", "3fab468d58195710", "3fcb1880a91f160f", "3fb79b8c43f47d3b", "3fb98b66ec2a099f", "3fb07bc5c9d40f08", "3fc6c03384110798", "3fd2120667c48deb", "3fb4ac73409ee969", "3fc9d48324624f95", "3fe05e3c041e75d6", "3fd1bd6372bdd5b2", "3feb5df18fe084d5", "3fc0bfe08553965b", "3fc61ec8c4d66a3f", "3fc05139b7c14b9d", "3fe49c1812ae3d36", "3fcfb0b245de7a16"],
+"decimal": [0.054609981903980205, 0.053272645000715824, 0.21168525941736546, 0.0922172227769708, 0.09978335633971945, 0.0643886201615339, 0.1777405161720338, 0.2823501599652604, 0.08075638129858977, 0.20179785992206392, 0.5115032272767006, 0.27718435483196935, 0.8552177248094731, 0.13085562238773005, 0.17281446086129112, 0.1274788043252472, 0.6440544476371659, 0.24757984553885198]
+}
+},
+"hashes": {
+"mu_structure": {
+"definition": "m7_structure_words of test/reference/stochtree/m7/m7_layout.jl over the mu forest the engine kept for the sweep.",
+"gate": "always",
+"sha256": ["1a4d721c39886c2362978967425dca3e9b7b1d7fb22240f0f962df2f5f2151fe", "87f92233acf5392d74bc81fc3360d7828423de7739350946fc1487dccb3e8516", "ce02e196077ecafca4644b5115a262d83de54cd2798a8299d287f1d3edbb963f", "ce02e196077ecafca4644b5115a262d83de54cd2798a8299d287f1d3edbb963f", "32c437e0d7aeb52e71db13cb811e9e9890dde037693897cf7d6429845bd6f6ed", "69f376185d92d786fd28cc26f44fed5ca02db3405e57110f483b4678386351ea", "69f376185d92d786fd28cc26f44fed5ca02db3405e57110f483b4678386351ea", "6397fd55aca78ba2bf10a3500485f12d3c640aecc92929162e406febd0b685af", "b3af07cd67fa3199bfbd13bd3c2b77896be38fd900fecc3e694f04d60f2d0b65", "b3af07cd67fa3199bfbd13bd3c2b77896be38fd900fecc3e694f04d60f2d0b65", "7a76aa1deaaaf803b3c793dcecc3dd9c4ca6da899e0bc08f3886cf6b7cb03a7a", "7a76aa1deaaaf803b3c793dcecc3dd9c4ca6da899e0bc08f3886cf6b7cb03a7a", "7a76aa1deaaaf803b3c793dcecc3dd9c4ca6da899e0bc08f3886cf6b7cb03a7a", "5cebac9af4eb1c3adb384a1baef044e7ca77d8432db73ac47d74f6a11316aa64", "af679d54a105211d74067ce6f27321c30ed7174c8e1169155afba17ba667dac2", "ea21d57c083f420dc9a71576ad2798ae8783e54aa601458ed7d0416a1c6fa7bb", "9a115d5d3cca220ba8da76020107db583bd22ee2e30d41455302f8685b3437f9", "8408f42605ac1e447950b11bd2a0915e25dc5177f5b6f3cc457b43bc568bbc20"]
+},
+"mu_tree_values": {
+"definition": "m7_value_words of the same file over the mu forest: thresholds and leaf values.",
+"gate": "reference_platform",
+"sha256": ["0315d8eb8b950594f2a1b82f7c0f9ae03884aa99ec92c8d7bda3c0527073851a", "09315f17e0b7947571208058ad10037161d64c3eb9ea12f5fbab5a5e85649ada", "d76ef3093d70f750cda5dd3c4874e4ec1741edd04f628312f39c13cd399abaa6", "ba04f22f18ff4493ab866f89aff313e8c35dab607650d7e408c526b8b75b450d", "33946d6f6f3628ee23ce529eb5180de3a7a0fee87f9c619815c626d7cce1da01", "619491c02a19fe7bc32e38b12f16a388f07d7d640ec0f563ef5f426c45438f61", "777c4b08f6c2a3227f2f1907dc488de9535f1037d1c9d756fda994e3ce356743", "438ed730836a157402f4ee6b5a214a72e3a6d7a1d67d5a7f146298b63b177fa3", "edf16592551dad37d36ad43e14beefdd0de10fe87ca41a77e71ade94a308f9ad", "05e15f1e7e4abc290fabc821389819472557995376aa2c88207d799ef69c1b51", "510fb381c03934dd7758b35abff53c1e45150b708731cc412177329b73077aaa", "d949f018e675f84766b40fb93f9c52c926d1cf3b7d652c02a0106458bfe84304", "e10add433a11369a869b552158519195052320782086c82469351a65c7531313", "03e7256d0645ae944304f7c02977818fb79a38d8118736958ed098c941d3d533", "e0576b77dc812120ff9f122db57079ca51f852ad51f8dfdb0ecb81784afe2407", "8496a33e17609c09dffe5e7cff09009ea41590996bcf8733902d8bcbb1e21860", "c13f7c37823a254e153ff55e24e833d05e63b799e15bf96857bf4aedaa101b31", "322429b30ef87cd5faee0f478d2b176181993aab1fa894b3905b5862662d55e0"]
+},
+"tau_structure": {
+"definition": "m7_structure_words of test/reference/stochtree/m7/m7_layout.jl over the tau forest the engine kept for the sweep.",
+"gate": "always",
+"sha256": ["b1e91c5a47e1faeae52e617b8190a2e966934dd926e1b695888eff48edf6ed1f", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "0e408c3a8101cf67c6e97dc27f85fd0d8d6b445c0c1931d37c5dd8704e5b9c0e", "292642abf9dcb815c285e06d3d34c6affe4880cddc89e8a80a8aa24f42d34f9d", "292642abf9dcb815c285e06d3d34c6affe4880cddc89e8a80a8aa24f42d34f9d", "2eff3b970a18779d23571b522810cfe3c8937400cf7190b3a50ce42e7e515c4e", "2eff3b970a18779d23571b522810cfe3c8937400cf7190b3a50ce42e7e515c4e"]
+},
+"tau_tree_values": {
+"definition": "m7_value_words of the same file over the tau forest: thresholds and leaf values.",
+"gate": "reference_platform",
+"sha256": ["87402804c42f41e9174dd248c449524b47d8fc8a75d565593e9621a0467a26ed", "812d017fb0e374174653861b5cbe7288129036dcd69e07e1efaa768348a63e51", "3d0b973e8e4fd4c1634c12e453a0d0cee9ad6bfd3d4c262a8ac4bd6f9b90a665", "2a30cf8f25c404f27c239d34a0b1c71e6a9da8e6917741d6f15a1117a50c1a36", "d0200a692100443f42d45a5925ba0ae02ffdd09967d77565d065a73659b662fb", "0e0c5c7d74fa57947669e5ca66311af9871b1e400511c0af38d252ab1325939d", "d6c271db4f8efd0e71e391852d2d492c51d66cb9e89e24459039d8f101f0fb1b", "781ce5cf3809633f175cd01d4daa64f5f4b034bc65f792960b69a54b807665d3", "fa565a21fa40b6a68cbd8823d60113c525664509504b78346cfc8549f95d19c5", "7c387bdd81dbe9052bfd922cb7346981344dd58afcb8f2c59c94a95633d3d1b8", "3ab4fc638b511cd10b4b568c0168c8478ec12e29d4001212c20bc3048e755827", "5621f0bea948ded14c6001ff86a1b631eee009748e82b9e58f2b2fc1a11bb522", "d03455370cd7330213825a7434d63db825882d68fce858da63207b4b1d7e4196", "62ab16daed8406264f6e5eea6f1d15e6915a12b623da06548e9d383cda7c854d", "ee0b4354a5f2227aa2d7ee2fb566dddd882c70b75bcf9cce9de35057460e4323", "155bd4d3f5ab54a0dd5c256c55a22220c5a1dc70f76d0ff10ac8da1e2326f9fc", "2ccce81c96f54e6584266e13172fa4487fe57d694cdaefb2b49ea2adf7dcdb77", "2acfb4a817d77de4c6567c8e9ab7db4de774663d435eeb5cd76342f842604b48"]
+},
+"mu_hat_returned": {
+"definition": "The column of mu_hat_train the engine returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["b223f7159e2627c4a9b991aba6ae25c9f11e4c246dbe70233bdd88fde5a20825", "8a4c240cdd2cfb48d24693375896fd931f37ef199c6458fe496420a8475b1dcd", "85c9e5992e00fddf1b240537009fdf29e2551087b27c13120051745b408b4711", "432b1926d351b438c1df79bf9bc3a92a13ce89796d233132e16480917e52fe24", "071a51f0fe61b253e65a2703fddc86fc24328f45e3feb322cb7aec831ba512f3", "26e82802725f8c53af6a52b91f64cab5cf1594d7e15a5e0a22a61a4f15f5ba5a", "452ec64fbe840f588a59ab1f9aded94130d7a993629c64c75118b83c27ea5c21", "e2ef7cfb48eff50a624746a396738d840e778b07214180d91cf4297ec10e8db0", "8fe130b2f3812744479513e7813662c699794fc6054ff5f2510bc5db9d49745f", "ae889c403a5087e99db0ccdc944a5750ba6f7ea8dc46210e8b4f02b3dfcfa081", "7987e652a5ce0c24029ae2e437ecea9220754914b248ea97313069748a5567c5", "d7a0d0460719a94a731aefd1b47a0f7b9e595b4fd42375545f7c96146cd4ddbd", "c7d8ed9ce1da3f4bdb0051d342a9bbe99fe1b51dd92792d6aaf7e49feaf07688", "713d2c0002dfad3c4bb79feecc14dddd348cf19bfee8f3c685daa58fe193ff13", "e006d1366d673af96a70856c144bb9a8f618c6a3d54e35fb7033e4f2b3613f12", "2c8c21aeaf6702a2534027e5d5410222d8f0ca247b36ffe97b8a2777be5f2ad7", "a151afc1bd28baaae97b8c1bca63b30d183cd900d6c4790f30dbbfbbaa0debaf", "d95f1dbaaf702e713746fccfcf6638620bbbce497a53f0325940ab81478ae0e8"]
+},
+"tau_hat_returned": {
+"definition": "The column of tau_hat_train the engine returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["7d6f7dee0da89af1de3e24b1cf73abeafa80a79437fcdbc713f1af4f0825fe09", "b2e6951a3f35e7046d5c4cc16d1b156318066b4ecd32f96d110cdaad79aa6946", "957244d2e7d14a86bfd09bbea652c5ce71d3624b103bf47c76d108c1ac5efcce", "74c6f7fe54499a08cb8bdd91345b8d5ac60891b8931f1dbb800c22df2e6cbd8a", "3c0ba07986e65c64379e0c67956e13c8cec9bdf9a3d4a5aa888b39438aaee9b6", "c4fbfd436d26187b9c0485f79d2c2822ca698c7cbd614557528dbfc910736985", "46d493601d941ff0cfa9fbf6c5ffd740815aca3efd08dc2d47dd1ec54d9d51e1", "840adec4b336acde119dd4747998fa2c1bdc2877331e8ce2e6e6562d2095d133", "6b100cd2423c2f3bde320175730f1b205663eebbc3f50110aaa56406de8371b8", "ed1b6603b2d8cb1b0d2689a142728ea935c143ae5ab62c7b73d72de09949984e", "3433297db883e1533ad5bb0b4c15d4230119b25567cbe132a025fef103c93225", "03d9001ca32de13804a176a7b813af1361a4251cbc4163d3de3310eeeb5b4641", "f684924879afd3d034f32ed2d7c0b9815499aa8f2cc0436dec7779f7c5c2f0f1", "23bc4c41a38363420ea972100fbf3eb169611b8066b8e94e5d896c5b45c9f65f", "4710ec3dc652b7142ab97d02677827da80cb2ab96954746123d88be97a95daab", "e7e77efaf2c3aa90a40d9c64d7e4b79b2e4def27d7f97df2c689c325c267c1c6", "dda8d7438ff9c85bb460f60c17a18d720ff8465041abc5495b8c34950d6ac3e2", "fbbee6a55d9e50216d936ef6b290269646f60ee02fddf462937ade0d5aed49fb"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train the engine returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["88a4ec25973d495982620835eb88a7c1c84b24c0f8569df59376e4ccfa09ba65", "5e2f8916a4df3ab3ab950307c9e2f9a778a43db7fa1bcab98aa5b01a98f8e37a", "8fc292fa27cab2194736fc29167c2bf40fa97b363c44b65c3b15b5a85c92b041", "624c605663916efa846687ba4c9085c3adeb0b992fa66fa0a4e1288ce13ee254", "5c33c40f2abc79af52d8d8781889ceba8e3f95f56e57c72c6238603f21a41926", "dccc44df19b9e651f906fbbaa46a5004ba182eab49408c1b4398f029ac57072f", "1fd0b4dad1b5ec83915c41f6ecb6f31da7c7d38bd90606ce436b67c70d79c77e", "e037e89ca7295df545f5934e4985355f558ee0d3ffc52a5ea1b0ebc67d37e986", "afb63cfde9099a6cced0e537a9111db7c5a313faa857031e7926e26add009f3f", "efd6977285ff50a8b125588db66a02666a18988d399a8a4eb3ed5d3b453e949f", "7a426098d2f73bf578ad3fb031a7911f26c2f4b88ae031ceedaf824f9f6a103d", "31545aa20aebe2bedb6ac1eaf055596f34ec5cab3a58f575c8bfbaa89046a6b4", "c28c94d88b862f4710fcb6605049e0f33bdee75359226be2a1b1ac7a9ed1af50", "f5a3611eb3683fed46385e9ae8090101e7b319311732e73451b37a12b7bfede0", "d7680d78edc2b9113338b1a4eb892b5deba1cf8a3d6c00763ac2e503b0849b54", "6ad21e1c52ec4d1d0d926752f0a4b8019b8bfb70285e16a76cfe59504fb56d0f", "9472eea22f99570cd15c68fcc79f2c1f216e532a6871043c78958ab9f1815331", "4715569d0fbeab88f9fc12231cd493c459c496c1b8a7c79b90bde9ee88480f54"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {
+"sweeps.sigma2_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the other seed trajectories of the profile: the port computes the normal and gamma variates and the model's exp, log, log1p and expm1, which can differ from the engine's library by 1 ULP, and a difference is carried along the chain. On the generating platform with the system library the test requires identical bits."
+},
+"sweeps.leaf_scale_mu_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the other seed trajectories of the profile: the port computes the normal and gamma variates and the model's exp, log, log1p and expm1, which can differ from the engine's library by 1 ULP, and a difference is carried along the chain. On the generating platform with the system library the test requires identical bits."
+},
+"sweeps.leaf_scale_tau_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the other seed trajectories of the profile: the port computes the normal and gamma variates and the model's exp, log, log1p and expm1, which can differ from the engine's library by 1 ULP, and a difference is carried along the chain. On the generating platform with the system library the test requires identical bits."
+}
+},
+"extensions": {
+"stochtree": {
+"case": "bcf-binary-gfr",
+"note": "Binary treatment: 3 grow-from-root sweeps then 15 MCMC sweeps from the last, the treatment forest's leaf scale sampled; 5 and 3 trees, 90 observations.",
+"config": {
+"adaptive_coding": {
+"type": "bool",
+"value": false
+},
+"alpha_mu": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"alpha_tau": {
+"type": "f64",
+"bits": "3fd0000000000000",
+"decimal": 0.25
+},
+"beta_mu": {
+"type": "i64",
+"value": 2
+},
+"beta_tau": {
+"type": "i64",
+"value": 3
+},
+"function": {
+"type": "str",
+"value": "bcf"
+},
+"max_depth_mu": {
+"type": "i64",
+"value": 10
+},
+"max_depth_tau": {
+"type": "i64",
+"value": 5
+},
+"min_samples_leaf_mu": {
+"type": "i64",
+"value": 5
+},
+"min_samples_leaf_tau": {
+"type": "i64",
+"value": 5
+},
+"num_gfr": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 15
+},
+"num_trees_mu": {
+"type": "i64",
+"value": 5
+},
+"num_trees_tau": {
+"type": "i64",
+"value": 3
+},
+"propensity_covariate": {
+"type": "str",
+"value": "prognostic"
+},
+"sample_intercept": {
+"type": "bool",
+"value": false
+},
+"sample_sigma2_global": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_leaf_mu": {
+"type": "bool",
+"value": true
+},
+"sample_sigma2_leaf_tau": {
+"type": "bool",
+"value": true
+},
+"seed": {
+"type": "i64",
+"value": 3587
+},
+"standardize": {
+"type": "bool",
+"value": true
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [90, 2],
+"blob": {
+"path": "blobs/bcf-binary-gfr-X.f64le",
+"sha256": "927854685285537a71fe628487082a586d7010220f50f650128443003d199ca8"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [90],
+"blob": {
+"path": "blobs/bcf-binary-gfr-y.f64le",
+"sha256": "5aee683d7d1a98b4a807abd18f198629fbbf426973ef547af78076dd19c391dc"
+}
+},
+"z": {
+"type": "f64[]",
+"shape": [90],
+"blob": {
+"path": "blobs/bcf-binary-gfr-z.f64le",
+"sha256": "074fe4f3cdb4c6d974ee1170e222588c1531fba53a0c62d045c38a35fe6922d3"
+}
+},
+"pi": {
+"type": "f64[]",
+"shape": [90],
+"blob": {
+"path": "blobs/bcf-binary-gfr-pi.f64le",
+"sha256": "3d7c32b2c0e4864203ffee2f8b7c8f541370debea7f76875f1de3a941223d08e"
+}
+}
+}
+}
+}

@@ -1,0 +1,106 @@
+# Bayesian Causal Forests
+
+A Bayesian causal forest (Hahn, Murray and Carvalho 2020) estimates how the
+effect of a treatment ``z`` on a response varies with covariates ``x``. It
+writes the response as a prognostic function plus a treatment effect times
+the treatment,
+
+```math
+y_i = \mu(x_i, \hat\pi_i) + \tau(x_i)\, z_i + \varepsilon_i,
+\qquad \varepsilon_i \sim N(0, \sigma^2),
+```
+
+with a separate sum of trees for each. The prognostic forest ``\mu`` sees an
+estimate ``\hat\pi`` of the propensity (``P(z = 1 \mid x)``, or for a
+continuous treatment ``E[z \mid x]``), which guards against the confounding
+that regularizing a single forest induces; the treatment forest ``\tau`` has
+fewer, shallower trees (depth prior ``0.25 (1 + d)^{-3}``), which shrinks the
+effect towards homogeneity. ``\tau(x)`` is the conditional average treatment
+effect (CATE) of one unit of treatment. This is the model of StochTree's
+`bcf()`.
+
+## Using it
+
+```jldoctest bcf
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.005:0.01:0.995), 100, 1); z = repeat([0.0, 1.0], 50);
+
+julia> y = sin.(3 .* vec(X)) .+ (1 .+ vec(X)) .* z .+ 0.1 .* cos.(97 .* (1:100));
+
+julia> fit = bcf(X, z, y; propensity = fill(0.5, 100), ntrees_mu = 20, ntrees_tau = 10,
+           nsave = 200, nburn = 200, seed = 1)
+BCFFit(200 draws, 20 prognostic trees, 10 treatment trees)
+
+julia> effect = vec(sum(cate(fit, [0.1; 0.9;;]); dims = 2)) ./ 200;
+
+julia> effect[2] > effect[1]       # the effect grows with x
+true
+```
+
+`propensity` is a required keyword: pass the estimated propensities (they
+become a predictor of the prognostic forest) or `nothing` to state that none
+is used. The package does not fit a propensity model for you. [`cate`](@ref)
+returns the draws of ``\tau(x)`` at given rows (rows by draws); [`ate`](@ref)
+the draws of the average of ``\tau`` over the training rows (or a subset,
+such as the treated rows for the effect on the treated);
+`predict(fit, X, Z; propensity)` and `fitted(fit)` the posterior mean of
+``\mu + \tau z``; `sigma(fit)` the draws of ``\sigma``.
+
+```@docs
+bcf
+BCFFit
+cate
+ate
+predict(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+fitted(::BCFFit)
+sigma(::BCFFit)
+```
+
+## The prior and a sweep
+
+Both forests use the package's tree prior and leaf prior on the transformed
+scale of [`bart`](@ref): ``N(0, 0.25 / (k^2 m))`` per leaf for ``m`` trees,
+with `k_mu`, `ntrees_mu` (default 2 and 200) for the prognostic forest and
+`k_tau`, `ntrees_tau` (default 2 and 50) for the treatment forest, whose
+leaves are coefficients on the treatment. ``\sigma^2`` has the noise prior of
+[`bart`](@ref).
+
+A sweep has two blocks, each an exact conditional update:
+
+1. the prognostic trees and ``\sigma^2`` given ``\tau``: one sweep of a
+   [`BARTSampler`](@ref) on ``[X\ \hat\pi]`` whose offset is ``\tau(x_i) z_i``
+   ([`set_offset!`](@ref));
+2. the treatment trees given ``\mu`` and ``\sigma^2``: one sweep of a
+   [`BasisBARTSampler`](@ref) on ``X`` with basis ``z`` and the partial
+   residual ``y^* - \mu(x)``.
+
+These are checked without the package's code: the long-run frequencies of
+the joint state of one prognostic and one treatment tree on a small support,
+and the posterior mean of ``\sigma^2``, against the exact posterior with every
+leaf integrated (the dense normal of the whole response) and ``\sigma^2``
+integrated numerically; and the recovery of heterogeneous effects of a binary
+and of a continuous treatment.
+
+Not offered: a treatment intercept, adaptive coding of a binary treatment,
+several treatment columns, random effects or a variance forest with it,
+observation weights, several chains and grow-from-root sweeps.
+
+## StochTree's `bcf()`
+
+The [Compatibility Mode](compat.md) profile reproduces StochTree 0.4.5's
+`bcf()` for a continuous outcome and one treatment column, by MCMC and by
+grow-from-root sweeps followed by MCMC, with `sample_intercept = FALSE`,
+`adaptive_coding = FALSE` and a supplied propensity (or none): with its
+defaults the engine draws the intercept and the codings with R's own
+generator and fits an internal propensity model, which the profile does not
+reproduce. Whole runs from the engine's seed are identical in every forest,
+fit and variance on the machine that generated the fixtures. The engine
+subtracts each starting forest from the residual twice, and in grow-from-root
+sweeps it records the treatment forest's leaf scale without using it; the
+profile reproduces both (see the divergence register).
+
+```@autodocs
+Modules = [BayesianAdditiveRegressionTrees.Compat]
+Pages = ["stochtree/bcf.jl"]
+```

@@ -59,5 +59,7 @@ include("stochtree/gfr.jl")
 include("stochtree/sampler.jl")
 include("stochtree/gfr_sweep.jl")
 include("stochtree/divergences.jl")
+include("stochtree/bcf.jl")
+include("stochtree/cloglog.jl")
 
 end # module Compat

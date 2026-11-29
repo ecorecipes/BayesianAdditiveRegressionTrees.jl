@@ -59,6 +59,8 @@ makedocs(;
         "Leaf Regression on a Basis" => "leaf_regression.md",
         "Random Effects" => "random_effects.md",
         "Heteroskedastic Regression" => "heteroskedastic.md",
+        "Bayesian Causal Forests" => "causal_forests.md",
+        "Complementary Log-Log Outcomes" => "cloglog.md",
     ],
 )
 

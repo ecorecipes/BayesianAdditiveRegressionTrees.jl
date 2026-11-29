@@ -1,0 +1,222 @@
+{
+  "format": "bart-parity-fixture/1",
+  "kind": "manifest",
+  "set_id": "stochtree-0.4.5-m7-part4",
+  "synthetic": false,
+  "description": "Golden fixtures from StochTree 0.4.5 (R package, the unpatched build of the reference environment) for milestone M7, part 4: Bayesian causal forests (bcf() with binary and continuous treatment, a supplied propensity or none, no treatment intercept, no adaptive coding) and complementary log-log binary and ordinal outcomes (bart()), by MCMC and by grow-from-root followed by MCMC: whole runs from the seed alone.",
+  "generated_at": "2026-11-29T02:14:17Z",
+  "engine": {
+    "id": "stochtree",
+    "version": "0.4.5",
+    "component": "stochtree-r (unpatched build of the reference environment)",
+    "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b"
+  },
+  "profile": {
+    "id": "stochtree-0.4.5-gaussian-mcmc"
+  },
+  "reference_environment": {
+    "manifest_sha256": "fa8b8ca4ef84ee65259e59d719b526775a1a4725774698fd370f04e4bf10d5a3",
+    "runner": "local"
+  },
+  "generator": {
+    "script": "test/reference/stochtree/m7/make-m7-part4-fixtures.jl",
+    "sha256": "9c7632d0db64ce5efe0bbbe57c72fd27adabbd0e3a5f3b1f32ea12ff2387f2d1"
+  },
+  "platform": {
+    "os": "macos",
+    "arch": "aarch64",
+    "libc": "libSystem macOS 26.7.3",
+    "compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)",
+    "fp_contract": "off",
+    "note": "DEVELOPMENT EVIDENCE: generated on a machine that is not the reference platform (lenient reference manifest)."
+  },
+  "variate_source": {
+    "kind": "reimplemented_generator",
+    "detail": "No variate is recorded: the trajectories carry the seed, and the port must reproduce the engine's generator and transforms."
+  },
+  "fingerprints": {
+    "model_fingerprint_sha256": null,
+    "transition_fingerprint_sha256": null
+  },
+  "tolerances": {},
+  "files": [
+    {
+      "path": "blobs/bcf-binary-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 1440,
+      "sha256": "927854685285537a71fe628487082a586d7010220f50f650128443003d199ca8"
+    },
+    {
+      "path": "blobs/bcf-binary-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 720,
+      "sha256": "5aee683d7d1a98b4a807abd18f198629fbbf426973ef547af78076dd19c391dc"
+    },
+    {
+      "path": "blobs/bcf-binary-gfr-z.f64le",
+      "role": "blob",
+      "bytes": 720,
+      "sha256": "074fe4f3cdb4c6d974ee1170e222588c1531fba53a0c62d045c38a35fe6922d3"
+    },
+    {
+      "path": "blobs/bcf-binary-gfr-pi.f64le",
+      "role": "blob",
+      "bytes": 720,
+      "sha256": "3d7c32b2c0e4864203ffee2f8b7c8f541370debea7f76875f1de3a941223d08e"
+    },
+    {
+      "path": "trajectory/bcf-binary-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 17117,
+      "sha256": "2d2bf8482b723c62515ed1b2ae8abaab16dae8f70297e5784cc5341e95c86890"
+    },
+    {
+      "path": "blobs/bcf-binary-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1280,
+      "sha256": "63813b1a5e54638d6f3af9954ca9c3ffbaa4954a4f17c6cbe6d8db7e61baaf41"
+    },
+    {
+      "path": "blobs/bcf-binary-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 640,
+      "sha256": "3a559685413707fb5091cfcb71eacaca4f916eb3365b195b2c788ec6795f13fa"
+    },
+    {
+      "path": "blobs/bcf-binary-mcmc-z.f64le",
+      "role": "blob",
+      "bytes": 640,
+      "sha256": "1b956c9b6e83ada0f242359f7b5cc03bf842854b835f4b16c8508426386d1c21"
+    },
+    {
+      "path": "blobs/bcf-binary-mcmc-pi.f64le",
+      "role": "blob",
+      "bytes": 640,
+      "sha256": "a12750f21c905e9d361072d1f6cf0abbdb30cfa642c7035b029834b5f4ac0296"
+    },
+    {
+      "path": "trajectory/bcf-binary-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 23118,
+      "sha256": "18dacdbe07316af04e5a909e459aa9b9749005d9e58eb0700fba30e557804b4c"
+    },
+    {
+      "path": "blobs/bcf-continuous-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1680,
+      "sha256": "d188865b3e904104e5cfc56c19f3dcf9acaf4638f92c37ad1a99b80d449e8d1e"
+    },
+    {
+      "path": "blobs/bcf-continuous-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "b0035d98ba39edb20d191c22f8a6fd06868e7f6f83b763ec8981f95217070680"
+    },
+    {
+      "path": "blobs/bcf-continuous-mcmc-z.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "e8466ba71e2c8237ebdbf16b7cec4b98ff64271b1a3b342390c4c1bcb29991f2"
+    },
+    {
+      "path": "blobs/bcf-continuous-mcmc-pi.f64le",
+      "role": "blob",
+      "bytes": 560,
+      "sha256": "1aa7b60d07b83f87a21e9d114077b350c34cf63dbc6e738e6e6d93d6f6685365"
+    },
+    {
+      "path": "trajectory/bcf-continuous-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 21531,
+      "sha256": "b006d035ecf526d5d13aab886dd42faaf2dc2a852551fea1458283ae24b6633e"
+    },
+    {
+      "path": "blobs/bcf-continuous-none-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 960,
+      "sha256": "d8c213e13220ba65fee288604bdbe3783b3a6bf4eeff5d6325b0685dc38ecc9c"
+    },
+    {
+      "path": "blobs/bcf-continuous-none-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "b1ef300b9859e8d98cfbef66ecc6788f6ecb9b883b33084e70fe02af2f41f3cb"
+    },
+    {
+      "path": "blobs/bcf-continuous-none-gfr-z.f64le",
+      "role": "blob",
+      "bytes": 480,
+      "sha256": "9b8eabe6cf1358b072a563e3f74ebca24219c9c93c772c2863839d5118afc807"
+    },
+    {
+      "path": "trajectory/bcf-continuous-none-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 13417,
+      "sha256": "692360a3c6e2058ce7d41503aadd236193d9118c9ef2bc860fa85d78e2f28a3c"
+    },
+    {
+      "path": "blobs/cloglog-binary-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 1280,
+      "sha256": "2dc53bd7930425cabb85d0b4ea5b1ab1b2a3b1633851f920eaa38d81dae8a018"
+    },
+    {
+      "path": "blobs/cloglog-binary-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 640,
+      "sha256": "259a269eb5b07497b8a69e33192c38d86679ad18452a0b99e4b5646995cc9ca6"
+    },
+    {
+      "path": "trajectory/cloglog-binary-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 9331,
+      "sha256": "64e14e800eae936b4c4fbbb6da65abcfd45804151438a4f43e9856bc4951eef8"
+    },
+    {
+      "path": "blobs/cloglog-ordinal-gfr-X.f64le",
+      "role": "blob",
+      "bytes": 1440,
+      "sha256": "f86cb8982d6fc7933bc3cf796f4230c17b3463dcca76da888aacc506af37f77d"
+    },
+    {
+      "path": "blobs/cloglog-ordinal-gfr-y.f64le",
+      "role": "blob",
+      "bytes": 720,
+      "sha256": "a7e87c53c8973401899a267bbd5899cd70b5b63512d9d28d39fe58a0d7826f83"
+    },
+    {
+      "path": "trajectory/cloglog-ordinal-gfr-seed.json",
+      "role": "trajectory",
+      "bytes": 8289,
+      "sha256": "903be2f41e6958bc86e9b31398ea6ed2d0215bf8916b201224d590b1df6ae274"
+    },
+    {
+      "path": "blobs/cloglog-ordinal-mcmc-X.f64le",
+      "role": "blob",
+      "bytes": 2400,
+      "sha256": "7cafbbd0397e7a48b82c2eacb76ca50c2d7177dbdda54bd2a172527b77f98506"
+    },
+    {
+      "path": "blobs/cloglog-ordinal-mcmc-y.f64le",
+      "role": "blob",
+      "bytes": 800,
+      "sha256": "fee43c2d50f644ca1df6e1810aa331cc3ee7510f3733e7b51ebb2a0439eca2e6"
+    },
+    {
+      "path": "trajectory/cloglog-ordinal-mcmc-seed.json",
+      "role": "trajectory",
+      "bytes": 13073,
+      "sha256": "7acac6f5ef83dde368bd594d1a6bbe4f606c3cdbba55736a7a5f0a9a5b7cd75c"
+    }
+  ],
+  "extensions": {
+    "stochtree": {
+      "commit": "1c289728d3410b6c97f2991a9c8e3a4b6ae3325b",
+      "source_archive": "https://cran.r-project.org/src/contrib/stochtree_0.4.5.tar.gz",
+      "source_archive_sha256": "9a6ad562fdf72e3dd69d1b173a8841db8610b9ddbc22166b31658cff4779e864",
+      "r_version": "R version 4.6.0 (2026-04-24) -- \"Because it was There\"",
+      "reference_manifest_lenient": true,
+      "cases": ["bcf-binary-gfr", "bcf-binary-mcmc", "bcf-continuous-mcmc", "bcf-continuous-none-gfr", "cloglog-binary-mcmc", "cloglog-ordinal-gfr", "cloglog-ordinal-mcmc"]
+    }
+  }
+}

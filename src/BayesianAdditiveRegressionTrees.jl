@@ -130,6 +130,8 @@ export BasisBARTSampler, BasisBARTFit, basis_bart, basis_coefficients
 # M7 part 3: additive random effects.
 export RandomEffectsFit, bart_random_effects, random_effects
 export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
+# M7 part 4: Bayesian causal forests and complementary log-log outcomes.
+export BCFFit, bcf, cate, ate, CloglogFit, bart_cloglog
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
@@ -176,6 +178,8 @@ include("gfr.jl")
 include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
+include("bcf.jl")
+include("cloglog.jl")
 include("show.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.

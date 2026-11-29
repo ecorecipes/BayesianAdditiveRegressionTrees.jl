@@ -33,7 +33,10 @@ two columns (`basis` of `Compat.sample`; see
 effects with one or two basis columns (`rfx` of `Compat.sample`; see
 [Random Effects](random_effects.md)), and a learned variance forest by MCMC
 (`variance` of `Compat.sample`; see
-[Heteroskedastic Regression](heteroskedastic.md)). It does not cover
+[Heteroskedastic Regression](heteroskedastic.md)), and Bayesian causal
+forests (`Compat.sample_bcf`; see [Bayesian Causal Forests](causal_forests.md))
+and complementary log-log outcomes (`Compat.sample_cloglog`; see
+[Complementary Log-Log Outcomes](cloglog.md)). It does not cover
 categorical predictors, predictor subsampling or more than one chain. It is not wired into [`bart`](@ref); it is run with
 `Compat.sample`.
 

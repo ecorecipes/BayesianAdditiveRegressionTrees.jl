@@ -1,0 +1,147 @@
+{
+"format": "bart-parity-fixture/1",
+"kind": "trajectory",
+"id": "stochtree-cloglog-ordinal-gfr-seed",
+"description": "A whole run of case `cloglog-ordinal-gfr` from the engine's seed alone, read from the public output of bart() with a cloglog link on the unpatched engine: the forests it kept (its own JSON), the returned fits and the sampled parameters, after every sweep. Ordinal outcome with three categories: 3 grow-from-root sweeps then 15 MCMC sweeps from the last; 4 trees, 90 observations.",
+"transition": "stochtree_cloglog",
+"n_sweeps": 18,
+"initial_state": {
+"forests": {
+"mean": {
+"rule": "le_left",
+"leaf_dimension": 1,
+"trees": []
+}
+},
+"residuals": null,
+"noise": null,
+"payload": {}
+},
+"variates": {
+"length": 0,
+"vocabulary": ["uniform", "standard_normal", "gamma"],
+"kind": {
+"type": "i64[]",
+"shape": [0],
+"values": []
+},
+"value": {
+"type": "f64[]",
+"shape": [0],
+"bits": [],
+"decimal": []
+}
+},
+"sweeps": {
+"variates_consumed": {
+"type": "i64[]",
+"shape": [18],
+"values": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+},
+"discrete": {
+"num_leaves": {
+"type": "i64[]",
+"shape": [4, 18],
+"values": [3, 4, 3, 5, 3, 3, 3, 3, 3, 2, 3, 3, 3, 2, 3, 3, 3, 2, 3, 3, 3, 1, 3, 3, 3, 2, 3, 3, 3, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3, 2, 2, 3, 3]
+}
+},
+"continuous": {
+"cutpoints_returned": {
+"type": "f64[]",
+"shape": [2, 18],
+"bits": ["0000000000000000", "bfa6d7f250c9c61b", "0000000000000000", "3fe199e92dd51d67", "0000000000000000", "3fe02dca0a01bbd0", "0000000000000000", "3f9aee2ba456ecc2", "0000000000000000", "3fdc6cb49bfc36ac", "0000000000000000", "3fc3b4c209d527ca", "0000000000000000", "3fe38adef58648c3", "0000000000000000", "3fe0c4d272fd858d", "0000000000000000", "3fe4bd3b0582eb08", "0000000000000000", "3fe268bd8ea9833e", "0000000000000000", "3fe0ec230a5417af", "0000000000000000", "3fd843b241b48e13", "0000000000000000", "3fdb411fbec95d80", "0000000000000000", "3fead458b7b2ffff", "0000000000000000", "3fd6e91ef3b71b7c", "0000000000000000", "3ff1a8c889ae8926", "0000000000000000", "3fd9bc2108a46f8f", "0000000000000000", "3fda30442fede9c0"],
+"decimal": [0.0, -0.04461629139121844, 0.0, 0.5500379462400077, 0.0, 0.5055895038075224, 0.0, 0.026299173264970895, 0.0, 0.44413485749178494, 0.0, 0.1539537952433519, 0.0, 0.610702018299229, 0.0, 0.5240261312393827, 0.0, 0.6480994327206142, 0.0, 0.5752857004518785, 0.0, 0.5288253022888422, 0.0, 0.3791318551686526, 0.0, 0.4258498538160538, 0.0, 0.8384212100863805, 0.0, 0.3579785709411494, 0.0, 1.1037068727678814, 0.0, 0.4021074852369048, 0.0, 0.4091959446010627]
+}
+},
+"hashes": {
+"structure": {
+"definition": "m7_structure_words of test/reference/stochtree/m7/m7_layout.jl over the mean forest the engine kept for the sweep.",
+"gate": "always",
+"sha256": ["fd6911bd8a6bf1ae045d95d30395b61942c94feda99cf7dd62dbc0c75cac2ce2", "6059382ddfd2b0907f43bccb5f9864f05ca28611768c0941a32ffa1001a15f0e", "ec35e0e82e8bb570830875c4f71a9c5403286021645ad82d48ac2d5d079fdff9", "ec35e0e82e8bb570830875c4f71a9c5403286021645ad82d48ac2d5d079fdff9", "ec35e0e82e8bb570830875c4f71a9c5403286021645ad82d48ac2d5d079fdff9", "884cb4c53ee2442fac52be9a400b88890b82bb46be740f39b9351e8219726e47", "0adf5ea52ebfd4ab9d4409a1724e428ccdda29adc98154728946b247f343e9e5", "0adf5ea52ebfd4ab9d4409a1724e428ccdda29adc98154728946b247f343e9e5", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986", "a77fe818ffb9f2aad26b77fca34c0037f7b4a97b78f650d19c6d9c160f6f3986"]
+},
+"tree_values": {
+"definition": "m7_value_words of the same file over the mean forest: thresholds and leaf values.",
+"gate": "reference_platform",
+"sha256": ["51ff27671568fe272709a5fe941c0d6ab62dedc54156bfb89f6d1d6b8cd8e512", "102d3035457b6fe0dd05cb6a61044738b59e9655c8cd81b6b366faad7bc46e88", "fb1edf8c6ec99d67b99c1ff194e6a85bf8473ecc87219df14c09bdd8799f8f21", "220388ef415a4197555a5e4390a8cc5e0b1a4b84075b3996616e2b3c2b0d6e6f", "cea9c53608c06ece595da3b6b822dcbf1ae00f370f4d24af966243a02d0e9a39", "a3b01c0dbc7bb6fd627fdad8b94fc9db32ace07490b9e3ce1f81eccd0abda2cb", "36b4eb5ea4444f57c963957c7a4ad36c0d957352685efff427f28be79f090066", "89c42935549e69fd71cad97db3b19990824bfb4218ee9983a8888ff50899d656", "ddcaf6baa17a684cb57d7cad0e651c0359c90f1dd72565507a39e87df5d8bdff", "74c4127023bf07363c5323f115345222807642a0fa3e74f2498fb567fb0814e1", "52f10ae89c70e3e99046a76fbe88ade6ddd74d47e2167567515cf800f7511f5c", "814c3f86bb0b14582de8c8a4e242e60c53f69f53132d7b122491729dae85bccc", "18ecd873eda189b922cd986fa741e151ef969e4823897210b59db8daca7aea6a", "6ccf800df93ab0b0fc2b5aebaf61a603ff77e1e4cd0313eea9055c139666b81c", "04493dca087fb4dbbc0046cf3432215a05c6243722b23f767a018b51b2e93018", "d266d0ae9592f8130572d38851485f2018ebeab8e733721211482431860bec7e", "788bc589b348022f35a51b2dafc97052f0437baf1237bc03304c00e7ab5282b7", "3edba973ca5d4be2a2a449ade695a8cd7067995f56caa3940c014e6d4675f0d3"]
+},
+"y_hat_returned": {
+"definition": "The column of y_hat_train the engine returned for the sweep.",
+"gate": "reference_platform",
+"sha256": ["02ef4221f41a0df3be711f4e7c834c2ab449d1470046edf712a0a3d1da6f9fd3", "9408e44ac1c7bea988fcc4e822c97f75649f97ac8a913e90db028a57f4c17e6c", "c61038968bb923901188db67e318c245dd2d33e52cfb4fae21c373995361e2ef", "46df95e35a0a8588221843decd9e929f1136802920d116bac6bed5b15ffb8f9a", "1ed4d6514495eb42b470a55fb5a9ccaee72f95b9c8882fdd4ee6730a09f6a53f", "a5be813c04df00e377621c1f946f6d7ab10a0b2518da8984433ca38be5a8c276", "83facae873a87ebb5c562d71655c93c2d16190c4fdb9b3f9e8d45d2d4db381da", "80e8a8fbc1f98eaa2bbc5a94a9a63ce6bca9c06707fd3f0cf9cb88a35a2e0301", "2a65676534801eb5a9d9477edc3f42025839e7e40adc98f5d9cb6f59aeba8784", "279d535d71334b4eff290d344764ce27f880bbc66916a1d570168cd261c57f89", "a7aa7e19a296a3dbfcdd79389241949d8c0818732e10460de8dfbe79687bf53b", "43b9b62f016c3d31f16da93baba935d1182cb415d7e8b35e2dac114c6a883ad5", "f41df3db19d79a1d590e4f3ae054f26c65e3749031a276f52fedae553a0996d9", "cfbc14fad872dfde46e99c63e97140598a6a1d0ff9f2a82b5698962ce9d0f185", "1a1c452e58f9ec116bc58173631eb878c1a288c0b832dfe09de80a6ae4d20460", "a8b99ef5abdc4e5be75c9a64a9734340c9a55aeecdb117d3a40a4e3cd8dd1b33", "4f602fb77479f1e9cfce42f20e863875c6487d179866e950f131431127f1452c", "c9882cbc2a309f43f88a3b746c7a1029c71f4a9f14a49528c952e03413e079a5"]
+}
+}
+},
+"checkpoints": [],
+"tolerances": {
+"sweeps.cutpoints_returned": {
+"class": "ulp_budget",
+"budget": 1024,
+"basis": "As for the other seed trajectories of the profile: the port computes the normal and gamma variates and the model's exp, log, log1p and expm1, which can differ from the engine's library by 1 ULP, and a difference is carried along the chain. On the generating platform with the system library the test requires identical bits."
+}
+},
+"extensions": {
+"stochtree": {
+"case": "cloglog-ordinal-gfr",
+"note": "Ordinal outcome with three categories: 3 grow-from-root sweeps then 15 MCMC sweeps from the last; 4 trees, 90 observations.",
+"config": {
+"alpha": {
+"type": "f64",
+"bits": "3fee666666666666",
+"decimal": 0.95
+},
+"beta": {
+"type": "i64",
+"value": 2
+},
+"function": {
+"type": "str",
+"value": "cloglog"
+},
+"max_depth": {
+"type": "i64",
+"value": 10
+},
+"min_samples_leaf": {
+"type": "i64",
+"value": 5
+},
+"num_gfr": {
+"type": "i64",
+"value": 3
+},
+"num_mcmc": {
+"type": "i64",
+"value": 15
+},
+"num_trees": {
+"type": "i64",
+"value": 4
+},
+"outcome": {
+"type": "str",
+"value": "ordinal"
+},
+"seed": {
+"type": "i64",
+"value": 3843
+}
+},
+"X": {
+"type": "f64[]",
+"shape": [90, 2],
+"blob": {
+"path": "blobs/cloglog-ordinal-gfr-X.f64le",
+"sha256": "f86cb8982d6fc7933bc3cf796f4230c17b3463dcca76da888aacc506af37f77d"
+}
+},
+"y": {
+"type": "f64[]",
+"shape": [90],
+"blob": {
+"path": "blobs/cloglog-ordinal-gfr-y.f64le",
+"sha256": "a7e87c53c8973401899a267bbd5899cd70b5b63512d9d28d39fe58a0d7826f83"
+}
+}
+}
+}
+}

@@ -310,6 +310,83 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "state, so the trajectories are identical unless a comparison falls within a few " *
         "units in the last place; none did in the fixtures.",
         "SpecialFunctions.loggamma."),
+    # Milestone M7, part 4: Bayesian causal forests and the cloglog model.
+    # The evidence is in lab/wiki/parity/stochtree-bcf.md and
+    # lab/wiki/parity/stochtree-cloglog.md.
+    Divergence(:bcf_initial_forest_subtracted_twice,
+        "R/bcf.R (prepare_for_sampler followed by adjust_residual for each forest); " *
+        "include/stochtree/tree_sampler.h, UpdateResidualEntireForest",
+        "bcf() initializes each forest, which subtracts its starting prediction from the " *
+        "residual, and then calls adjust_residual, which subtracts it again, both with the " *
+        "unreset accumulators of initial_residual_accumulation. The second call also leaves " *
+        "the tracker holding those running sums as the trees' predictions, which the reset " *
+        "before an MCMC chain, or the first grow-from-root update, adds back. With " *
+        "standardize = TRUE the starting prediction is rounding noise and so is the effect.",
+        "Reproduced exactly (stochtree_adjust_residual!).",
+        "The residual starts at the transformed response and both ensembles at zero."),
+    Divergence(:bcf_gfr_tau_leaf_scale,
+        "R/bcf.R, the grow-from-root loop (sample_sigma2_leaf_tau)",
+        "In a grow-from-root sweep bcf() draws the treatment forest's leaf scale and records " *
+        "it, but then updates the prognostic forest's configuration with the prognostic " *
+        "scale instead of the treatment forest's with the new one; the treatment forest keeps " *
+        "its starting scale through every grow-from-root sweep. The last draw takes effect " *
+        "when the MCMC chain starts from the last grow-from-root forest.",
+        "Reproduced exactly (sample_bcf).",
+        "The native bcf has no grow-from-root path and keeps the treatment leaf scale fixed."),
+    Divergence(:bcf_r_generator_options,
+        "R/bcf.R (sample_intercept, adaptive_coding, the internal propensity model)",
+        "With its defaults bcf() draws the treatment intercept tau_0 (sample_intercept = " *
+        "TRUE) and, for a binary treatment with adaptive_coding = TRUE, the codings b_0 and " *
+        "b_1 with R's rnorm after set.seed(random_seed), solves with R's linear algebra, and " *
+        "without a supplied propensity fits an internal bart() first.",
+        "Not reproduced: the profile requires sample_intercept = false, adaptive_coding = " *
+        "false and a supplied propensity (or propensity_covariate = :none), so that only " *
+        "the engine's own generator is used.",
+        "No intercept parameter (the treatment forest's leaves carry it), the treatment " *
+        "enters as given, and the propensity is a required, explicit argument."),
+    Divergence(:bcf_propensity_weight_sum,
+        "R/bcf.R (variable_weights_mu / sum(variable_weights_mu))",
+        "The variable weights of both forests are divided by their sum, taken by R's sum(), " *
+        "which accumulates in long double: 80-bit on x86-64, the same as double on 64-bit " *
+        "ARM. With the propensity appended, 1/p is divided by (p + 1)/p.",
+        "The profile sums left to right in double, which is R's arithmetic where long double " *
+        "is double (the generating platform); on x86-64 a weight can differ in its last bit. " *
+        "Not checked on the reference runner.",
+        "Split variables are drawn by the package's split prior."),
+    Divergence(:cloglog_leaf_prior_ignored,
+        "R/bart.R (cloglog_leaf_prior_shape, cloglog_leaf_prior_scale, cloglog_forest_shape, " *
+        "cloglog_forest_rate)",
+        "bart() reads mean_forest_params\$cloglog_leaf_prior_shape and _scale but never uses " *
+        "them: the leaves' prior exp(leaf) ~ Gamma(2, rate 2) and the cutpoint increments' " *
+        "prior, the same, are fixed. A caller's values are silently ignored, and what is " *
+        "called a scale is used as a rate.",
+        "Reproduced: the profile fixes shape and rate at 2.",
+        "bart_cloglog takes the shape and rate of both priors as keywords and uses them; " *
+        "the leaves' default is calibrated to the number of trees (shape m / c^2 + 1/2, " *
+        "rate m / c^2), so that the linear predictor has prior mean near zero."),
+    Divergence(:cloglog_first_cutpoint_drawn,
+        "src/ordinal_sampler.cpp, OrdinalSampler::UpdateGammaParams",
+        "Every cutpoint increment, the first included, is drawn from its gamma conditional; " *
+        "the first is then overwritten with gamma_0 = 0 for identifiability. The draw spends " *
+        "variates and is discarded; the state sampled is that of the model with gamma_0 fixed.",
+        "Reproduced exactly (stochtree_cloglog_cutpoints!).",
+        "gamma_0 is fixed at zero and not drawn."),
+    Divergence(:cloglog_latents_reset_before_chain,
+        "R/bart.R, the reset before the MCMC chain for a cloglog link",
+        "Before the MCMC chain bart() sets every latent variable to zero (after " *
+        "grow-from-root sweeps as well as from the root), so the first MCMC sweep samples the " *
+        "forest with latent values that are not a draw from their conditional; the chain " *
+        "corrects this from the second sweep on.",
+        "Reproduced exactly (sample_cloglog).",
+        "The latent variables are drawn from their conditional before the first forest " *
+        "update."),
+    Divergence(:cloglog_lgamma,
+        "src/leaf_model.cpp, CloglogOrdinalLeafModel::SuffStatLogMarginalLikelihood " *
+        "(boost::math::lgamma)",
+        "As variance_forest_lgamma: Boost's lgamma in the log marginal likelihood of a node.",
+        "Not reproduced: SpecialFunctions.loggamma; it enters only acceptance comparisons, and " *
+        "the fixtures' trajectories are identical.",
+        "SpecialFunctions.loggamma."),
 ]
 
 divergences(::StochTree) = _STOCHTREE_DIVERGENCES
