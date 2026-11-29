@@ -316,8 +316,10 @@ function compare_workload(entry, plan_name::AbstractString, seed_label::Integer,
     dir = joinpath(outdir, string(entry["id"], "__", plan_name, "__", seed_label))
     eng, realized = engine_series(entry, data, plan, seed_label, dir)
     jul, fit = julia_series(entry, data, plan; seed = seed_label)
+    # OracleRunner.summarize takes chains × draws.
     names = Set(first.(eng))
-    jul = [s for s in jul if first(s) in names]
+    jul = [first(s) => permutedims(last(s)) for s in jul if first(s) in names]
+    eng = [first(s) => permutedims(last(s)) for s in eng]
     comparison = OracleRunner.compare(jul, eng, plan["margins"], manifest["policy"];
         label_a = "julia", label_b = "flexbart")
     return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
