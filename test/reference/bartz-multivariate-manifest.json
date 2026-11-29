@@ -7,6 +7,12 @@
       "when": "2026-11-29T04:35:00Z, after the full plan (results/summary-bartz-mv-full.json) and before any run of the plan added here",
       "what": "amendment 1: plan 'long' added (4 chains, burn 5000, thin 25, nsave 2000, seed label 2026112971). No workload, functional, margin, policy or prediction changed; the predictions of 'full' apply to 'long'.",
       "why": "in the full plan 12 of 21 functionals missed a readiness gate on one side or both (bulk ESS 32 to 380 against 400, split R-hat up to 1.20 against 1.01); none failed and every |delta| was below its bound (largest |delta| / bound 0.56). CLAUDE.md: lengthen the chains, never change a margin."
+    },
+    {
+      "when": "2026-11-29T19:25:00Z, after the long plan (results/summary-bartz-mv-long.json) and the runner's full plan (CI run 46238612746), and before any run of the plan added here",
+      "what": "amendment 2: plan 'long2' added (8 chains, burn 10000, thin 250, nsave 2000: 510,000 sweeps a chain, ten times the long plan, with twice the chains; seed label 2026112974), for both workloads. No workload, functional, margin, policy or prediction changed; the predictions of 'long' apply to 'long2'.",
+      "seen_beforehand": "long: 17 of 21 pass, 4 missed a readiness gate (f(1,2) and f(1,1) on the package's R-hat, 1.011; f(2,3) of both workloads on both sides, bulk ESS 74 to 356, R-hat up to 1.085; probe 3 of each workload sits on a step of the generating function), none failed. The runner's full plan: 11 pass, no failure. No run of either side with the plan or seed label added here.",
+      "why": "CLAUDE.md: lengthen the chains, never change a margin. Twenty times the total sweeps of the long plan puts the worst functional's expected bulk ESS near 1500 on both sides."
     }
   ],
   "policy": {
@@ -72,7 +78,8 @@
       "expected": {
         "short": {"sigma": "pass", "f_continuous": "pass", "tree_size": "none"},
         "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"},
-        "long": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
+        "long": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"},
+        "long2": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
       }
     },
     {
@@ -103,7 +110,8 @@
       "expected": {
         "short": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "none", "tree_size": "none"},
         "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"},
-        "long": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"}
+        "long": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"},
+        "long2": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "leaf_covariance": "pass", "tree_size": "pass"}
       }
     }
   ],
@@ -129,6 +137,14 @@
     "thin": 25,
     "nsave": 2000,
     "seed_labels": ["2026112971"]
+  },
+  "long2": {
+    "purpose": "the screen after amendment 2, by test/reference/run_bartz_multivariate.jl long2; reported in lab/wiki/parity/bartz-multivariate.md",
+    "chains": 8,
+    "burn": 10000,
+    "thin": 250,
+    "nsave": 2000,
+    "seed_labels": ["2026112974"]
   },
   "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group; 'none' means no prediction (the short plan is too short for the readiness gates on that group). The short-plan test fails only on a 'fail' verdict for a group predicted to pass; every verdict is reported."
 }

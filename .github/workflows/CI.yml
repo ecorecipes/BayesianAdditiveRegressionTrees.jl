@@ -14,6 +14,14 @@ on:
         description: 'Run the full M8 and M9 equivalence plans, one job per screen (long)'
         type: boolean
         default: false
+      equivalence_plan:
+        description: 'With run_m8_m9_equivalence: which declared plan each screen runs. full = each manifest''s full plan (all eight screens); amendment-1 = the lengthened plans of amendment 1 (softbart full_long, pymc-bart full_long, bartmachine, bartz and bartz-multivariate long); amendment-2 = the plans of amendment 2 (softbart full_long2, bartmachine, bartz and bartz-multivariate long2). Screens without such a plan are skipped.'
+        type: choice
+        options:
+          - full
+          - amendment-1
+          - amendment-2
+        default: full
   pull_request:
     branches:
       - main
@@ -136,7 +144,12 @@ jobs:
     # `run_m8_m9_equivalence`. Margins, chains and seeds are those declared
     # in each screen's manifest under test/reference/; nothing here changes
     # them. Only result JSON is uploaded.
-    name: Full equivalence plan ${{ matrix.screen }} - ubuntu-24.04
+    #
+    # `equivalence_plan` selects the plan: `full` (the default, the behaviour
+    # before the input existed), `amendment-1` or `amendment-2` (the lengthened
+    # plans declared by those amendments; a screen that declares none is
+    # skipped after the first step).
+    name: Equivalence plan ${{ inputs.equivalence_plan || 'full' }} ${{ matrix.screen }} - ubuntu-24.04
     if: github.event_name == 'workflow_dispatch' && inputs.run_m8_m9_equivalence
     permissions:
       contents: read
@@ -150,41 +163,71 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Select the plan
+        id: plan
+        env:
+          KIND: ${{ inputs.equivalence_plan || 'full' }}
+          SCREEN: ${{ matrix.screen }}
+        run: |
+          # The plan name each runner script takes, by screen and kind; empty
+          # when the screen declares no plan of that kind.
+          case "$KIND/$SCREEN" in
+            full/*) plan=full ;;
+            amendment-1/softbart|amendment-1/pymc-bart) plan=full_long ;;
+            amendment-1/bartmachine|amendment-1/bartz|amendment-1/bartz-multivariate) plan=long ;;
+            amendment-2/softbart) plan=full_long2 ;;
+            amendment-2/bartmachine|amendment-2/bartz|amendment-2/bartz-multivariate) plan=long2 ;;
+            *) plan= ;;
+          esac
+          echo "name=$plan" >> "$GITHUB_OUTPUT"
+          if [ -z "$plan" ]; then
+            echo "The $SCREEN screen declares no $KIND plan; nothing is run."
+          else
+            echo "The $SCREEN screen runs plan $plan."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.plan.outputs.name != ''
         with:
           persist-credentials: false
       - name: Reference environment
+        if: steps.plan.outputs.name != ''
         uses: ./.github/actions/reference-environment
         with:
           runner-label: ubuntu-24.04
           python-engines: ${{ (matrix.screen == 'bartz' || matrix.screen == 'bartz-multivariate' || matrix.screen == 'pymc-bart') && 'true' || 'false' }}
       - name: Instantiate the runner environment
+        if: steps.plan.outputs.name != ''
         run: |
           . test/reference/.env/activate.sh
           julia --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
-      - name: Run the full plan
+      - name: Run the plan
+        if: steps.plan.outputs.name != ''
         env:
           OUT: ${{ github.workspace }}/reference-results/${{ matrix.screen }}
+          PLAN: ${{ steps.plan.outputs.name }}
         run: |
           set -euo pipefail
           . test/reference/.env/activate.sh
           mkdir -p "$OUT"
           runner=(julia -t 4 --project=test/reference/runner)
+          # The selection and interaction checks belong to the full plan only.
+          checks=()
+          [ "$PLAN" = full ] && checks=(--checks)
           case "${{ matrix.screen }}" in
-            m8) "${runner[@]}" test/reference/run_m8_equivalence.jl --plan full --out "$OUT" ;;
-            flexbart) "${runner[@]}" test/reference/run_m9_flexbart.jl --plan full --out "$OUT" ;;
-            softbart) "${runner[@]}" test/reference/run_m9_softbart_equivalence.jl --plan full --out "$OUT" ;;
-            pymc-bart) "${runner[@]}" test/reference/run_m9_pymc_bart_equivalence.jl --plan full --out "$OUT" ;;
-            bartmachine) "${runner[@]}" test/reference/run_bartmachine_equivalence.jl full --checks ;;
+            m8) "${runner[@]}" test/reference/run_m8_equivalence.jl --plan "$PLAN" --out "$OUT" ;;
+            flexbart) "${runner[@]}" test/reference/run_m9_flexbart.jl --plan "$PLAN" --out "$OUT" ;;
+            softbart) "${runner[@]}" test/reference/run_m9_softbart_equivalence.jl --plan "$PLAN" --out "$OUT" ;;
+            pymc-bart) "${runner[@]}" test/reference/run_m9_pymc_bart_equivalence.jl --plan "$PLAN" --out "$OUT" ;;
+            bartmachine) "${runner[@]}" test/reference/run_bartmachine_equivalence.jl "$PLAN" "${checks[@]}" ;;
             bartbma) "${runner[@]}" test/reference/run_bartbma_comparison.jl ;;
-            bartz) "${runner[@]}" test/reference/run_bartz_equivalence.jl full "$OUT" ;;
-            bartz-multivariate) "${runner[@]}" test/reference/run_bartz_multivariate.jl full "$OUT" ;;
+            bartz) "${runner[@]}" test/reference/run_bartz_equivalence.jl "$PLAN" "$OUT" ;;
+            bartz-multivariate) "${runner[@]}" test/reference/run_bartz_multivariate.jl "$PLAN" "$OUT" ;;
           esac 2>&1 | tee "$OUT/run.log"
       - name: Upload result records
-        if: always()
+        if: always() && steps.plan.outputs.name != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: equivalence-${{ matrix.screen }}-${{ github.sha }}
+          name: equivalence-${{ matrix.screen }}${{ steps.plan.outputs.name != 'full' && format('-{0}', steps.plan.outputs.name) || '' }}-${{ github.sha }}
           path: |
             reference-results/
             test/reference/results/

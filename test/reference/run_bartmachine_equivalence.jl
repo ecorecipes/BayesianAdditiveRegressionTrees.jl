@@ -4,7 +4,7 @@
 #     julia +1.13 -t 8 --project=test/reference/runner \
 #         test/reference/run_bartmachine_equivalence.jl [plan] [--checks]
 #
-# `plan` is "full" (default) or "short"; `--checks` also runs the declared
+# `plan` is "full" (default), "short", "long" or "long2"; `--checks` also runs the declared
 # selection and interaction agreement checks. Writes
 # test/reference/results/summary-bartmachine-<plan>.json; engine records go to
 # test/reference/results/records/bartmachine/ (git-ignored).

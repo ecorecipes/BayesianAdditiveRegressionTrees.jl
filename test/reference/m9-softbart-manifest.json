@@ -8,6 +8,12 @@
       "what": "amendment 1: (a) friedman_n200_p10 lengthened, thin 2 -> 10 (burn 2000, nsave 5000, 8 chains), as plan full_long; (b) probit_n300_p2 lengthened, thin 2 -> 5, in full_long; (c) a workload friedman_fixed_tau: the data and settings of friedman_n200_p10 with update_tau = false (every tree keeps width 0.1 on both sides), run in full_long only. No margin, original plan or original prediction changed; the full plan's results stand as recorded.",
       "seen_beforehand": "the full plan: both one-tree workloads as predicted (engine tree_size fail, package against exact pass on every functional); friedman_n200_p10 inconclusive, 15 of 17 functionals missing a readiness gate (package R-hat up to 1.27, engine up to 1.05), the package's mean sigma2 0.0297 and the engine's 0.0363; probit_n300_p2 4 of 5 pass, one missing the engine's R-hat gate (1.013)",
       "why": "CLAUDE.md: an inconclusive screen is lengthened, not widened. (c) separates the bandwidth reset of the engine's prior redraw, exact when the bandwidth is not updated (specification), from the departures that remain (the omitted 0.7 and the non-root change interval)"
+    },
+    {
+      "when": "2026-11-29T19:20:00Z, after the full and full_long plans (results/summary-m9-softbart-full.json, summary-m9-softbart-full_long.json) and the runner's full plan (CI run 46238612746), and before any run of the plan added here",
+      "what": "amendment 2: plan full_long2 for friedman_n200_p10 only: 8 chains, burn 5000, thin 50, nsave 5000 (255,000 iterations a chain, five times full_long), seed label 2026120114, the margins of full_long. The predictions of full_long apply unchanged (f pass, sigma2 pass, tree_size and variable_count none). No other workload, plan, margin or prediction changed. The runner (run_m9_softbart_equivalence.jl) now runs only the workloads whose 'plans' declare the requested plan, so --plan full no longer runs friedman_fixed_tau (declared for full_long only).",
+      "seen_beforehand": "full: friedman_n200_p10 inconclusive (15 of 17 gates missed); full_long: friedman_n200_p10 inconclusive (12 of 17; package R-hat up to 1.21, engine up to 1.03; sigma2 0.0290 package, 0.0365 engine), friedman_fixed_tau f 5 of 5 pass and sigma2 0.0353 against 0.0389, probit 5 of 5; the runner's full plan (same verdicts). Package-alone diagnostics, no engine run: a Geweke successive-conditional check and a flat-likelihood prior-recovery check of the whole transition (bandwidth learned) agree with the exact prior values within 1.4 standard errors; nine package chains of 55,000 iterations from initial bandwidths 0.01, 0.1 and 1.0 give sigma2 chain means 0.0284 to 0.0316 (pooled 0.0295, R-hat 1.04, bulk ESS 327; mean bandwidth 0.13 to 0.145), and nine with the bandwidth fixed give sigma2 0.0355 (R-hat 1.004, bulk ESS 2605). On that evidence the package's sigma2 is expected near 0.0295 and the engine's near 0.0365, a difference above the 0.005 margin; the declared prediction (pass) is not revised and will be reported as it falls.",
+      "why": "CLAUDE.md: an inconclusive screen is lengthened, not widened. The package-alone runs show no start dependence and no defect, only slow mixing with the bandwidth learned (the effective sample size of sigma2 is eight times smaller than with it fixed); five times the length of full_long is expected to bring the R-hat of f and sigma2 under 1.01 on both sides."
     }
   ],
   "policy": {
@@ -74,11 +80,11 @@
       "generator": "_friedman_data(seed): n = 200, x uniform on [0, 1]^10, y = Friedman(x) + N(0, 1) standardized by its mean and standard deviation (n - 1); probes: all 0.5; (0.2, 0.8, 0.5, ...); x3 = 0.9; x4 = 0.15; (0.8, 0.7, 0.3, 0.6, 0.85, 0.5, ...)",
       "data_sha256": "dc6e71387377a0b4e3cff24c1c1486911303aed4c101df09d603b47ccb05d103",
       "model": {"ntrees": 20, "alpha": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_hat": 0.5120055848936506, "sigma_mu": 0.33541019662496846, "update_sigma": true, "update_sigma_mu": true, "update_s": true, "update_alpha": true, "update_tau": true, "sigma_hat_note": "the package's noise_scale_estimate on the standardized response, supplied to both (the engine's own default is a cross-validated lasso)", "sigma_mu_note": "3 / (k sqrt(20)) with k = 2, the formula interfaces' leaf scale, supplied to both"},
-      "plans": {"short": {"nsave": 500}, "full": {"burn": 2000, "thin": 2, "nsave": 5000}, "full_long": {"thin": 10, "nsave": 5000}},
+      "plans": {"short": {"nsave": 500}, "full": {"burn": 2000, "thin": 2, "nsave": 5000}, "full_long": {"thin": 10, "nsave": 5000}, "full_long2": {"thin": 50, "nsave": 5000}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size (mean leaves per tree)", "variable_count[x_j], j = 1..10"],
-      "margins": {"short": {"mean_function_probe": 0.1, "sigma2": 0.02, "tree_size": 0.2, "variable_counts": 0.5}, "full": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}, "full_long": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}},
+      "margins": {"short": {"mean_function_probe": 0.1, "sigma2": 0.02, "tree_size": 0.2, "variable_counts": 0.5}, "full": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}, "full_long": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}, "full_long2": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}},
       "expected": {
-        "package_vs_engine": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}, "full_long": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}}
+        "package_vs_engine": {"short": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}, "full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}, "full_long": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}, "full_long2": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}}
       },
       "note": "the default chain (every switch the engine's default). The departures act on the tree structure; the prediction is that the function and the noise are not moved beyond the margins, and none is made for the structure"
     },
@@ -125,6 +131,12 @@
     "purpose": "amendment 1: the lengthened plans, run outside Pkg.test by run_m9_softbart_equivalence.jl --plan full_long --only friedman_n200_p10,probit_n300_p2,friedman_fixed_tau; results in results/summary-m9-softbart-full_long.json",
     "chains": 8, "burn": 2000, "thin": 10, "nsave": 5000,
     "seed_labels": ["2026120113"],
+    "margins": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}
+  },
+  "full_long2": {
+    "purpose": "amendment 2: run outside Pkg.test by run_m9_softbart_equivalence.jl --plan full_long2, which runs friedman_n200_p10 alone (the one workload that declares the plan); results in results/summary-m9-softbart-full_long2.json",
+    "chains": 8, "burn": 5000, "thin": 50, "nsave": 5000,
+    "seed_labels": ["2026120114"],
     "margins": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2}
   },
   "expectation_rule": "expected values are predictions written before any run: pass, fail or none (no prediction) per comparison and functional group (f, sigma2, tree_size, variable_count); a prediction that turns out wrong is reported, not corrected",

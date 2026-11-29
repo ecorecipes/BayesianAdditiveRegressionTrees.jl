@@ -7,6 +7,12 @@
       "when": "2026-11-29T03:05:00Z, after the full plan (results/summary-bartz-full.json) and before any run of the plan added here",
       "what": "amendment 1: plan 'long' added (4 chains, burn 5000, thin 25, nsave 2000, seed label 2026112971) and a 'thin' entry for plans (default 1; bartz keeps every thin-th state after the burn-in, as the package does). No workload, functional, margin, policy or prediction changed; the predictions of 'full' apply to 'long'.",
       "why": "in the full plan every functional of both workloads missed a readiness gate on both sides (bulk ESS 42 to 975 against 400, split R-hat up to 1.52 against 1.01); none failed, every |delta| was below its bound. CLAUDE.md: lengthen the chains, never change a margin. Thinning keeps the package's stored trees (Float64 heap arrays) to a few hundred megabytes."
+    },
+    {
+      "when": "2026-11-29T19:25:00Z, after the long plan (results/summary-bartz-long.json) and the runner's full plan (CI run 46238612746), and before any run of the plan added here",
+      "what": "amendment 2: plan 'long2' added (8 chains, burn 20000, thin 2000, nsave 2000: 4,020,000 sweeps a chain, twenty times the long plan, with twice the chains; seed label 2026112973), for both workloads. No workload, functional, margin, policy or prediction changed; the predictions of 'long' apply to 'long2'. No workload was added: the Friedman workload stays declared as it is, and the long plan's result on it stays inconclusive.",
+      "seen_beforehand": "long: step_n300_p4_d2 6 pass, f(5) missed bartz's tail ESS (66); friedman_n400_p10_d5 every functional missed a gate on both sides (bulk ESS 25 to 212 package, 30 to 178 bartz; split R-hat up to 1.46 and 1.32), none failed, largest |delta| / bound 0.68. The runner's full plan: same verdicts, bartz's draws differ on x86-64. No run of either side with the plan or seed label added here.",
+      "why": "CLAUDE.md: lengthen the chains, never change a margin. Bulk ESS grows about linearly with the number of sweeps; forty times the total sweeps of the long plan puts the worst functional's expected ESS near 1000 on both sides. Both sides take about 40 microseconds a sweep, so the plan is under an hour per side."
     }
   ],
   "policy": {
@@ -74,6 +80,11 @@
           "sigma2": "pass",
           "f": "pass",
           "tree_size": "pass"
+        },
+        "long2": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
         }
       }
     },
@@ -113,6 +124,11 @@
           "sigma2": "pass",
           "f": "pass",
           "tree_size": "pass"
+        },
+        "long2": {
+          "sigma2": "pass",
+          "f": "pass",
+          "tree_size": "pass"
         }
       }
     }
@@ -144,6 +160,16 @@
     "nsave": 2000,
     "seed_labels": [
       "2026112971"
+    ]
+  },
+  "long2": {
+    "purpose": "the screen after amendment 2, by test/reference/run_bartz_equivalence.jl long2; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "chains": 8,
+    "burn": 20000,
+    "thin": 2000,
+    "nsave": 2000,
+    "seed_labels": [
+      "2026112973"
     ]
   }
 }

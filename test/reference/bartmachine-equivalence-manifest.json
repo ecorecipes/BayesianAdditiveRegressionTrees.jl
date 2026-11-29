@@ -7,6 +7,12 @@
    "when": "2026-11-29T03:20:00Z, after the short and full plans (results/summary-bartmachine-short.json, summary-bartmachine-full.json) and before any run of the plan added here",
    "what": "amendment 1: plan 'long' added (4 chains, burn 2000, nsave 40000, seed label 2026112965), predictions as for 'full'. No workload, functional, margin, policy, prediction or check changed.",
    "why": "in the full plan no functional failed, but 25 of 33 missed a readiness gate (R-hat or ESS) on at least one side; CLAUDE.md: lengthen a chain rather than change a margin"
+  },
+  {
+   "when": "2026-11-29T19:30:00Z, after the long plan (results/summary-bartmachine-long.json) and the runner's full plan and checks (CI run 46238612746), and before any run of the plan added here",
+   "what": "amendment 2: plan 'long2' added (8 chains, burn 5000, 120000 iterations after burn-in of which every 10th is kept on both sides, so nsave 12000 and thin 10; seed label 2026112966; the engine's Java heap 8g). Harness: the adapter keeps every thin-th of the engine's draws and sets the Java heap from the plan (default 4g, as before); the package runs bart_mia with nthin = thin. No workload, functional, margin, policy, prediction or check changed; the predictions of 'long' apply to 'long2'. The selection and interaction checks are not part of this plan.",
+   "seen_beforehand": "long: 28 of 33 pass, 5 missed a readiness gate (f(probe:5) and sigma2 of mcar_friedman_n250_p10 on the package's R-hat, 1.011 and 1.012; f(probe:2), f(probe:4) and sigma2 of mnar_indicators_n250_p5 on the engine's R-hat, 1.019 to 1.031, bulk ESS above 1000 on both sides), none failed. The runner's full plan: same verdicts. A memory probe of the engine on synthetic data unrelated to either workload (n 250, 10 columns, two with missing values, 50 trees): 105,000 iterations a fit fail with the adapter's 4g heap; 125,000 complete with a 10g heap (peak resident memory 5.4 GB). No run of either side on the workloads with the plan or seed label added here.",
+   "why": "CLAUDE.md: lengthen a chain rather than change a margin. The gate misses are R-hat values of 1.01 to 1.03 with bulk ESS above 1000, the mark of chains that are long enough for the variance but not yet for agreement between chains; three times the length of the long plan with twice the chains. Thinning by ten on both sides keeps the engine's draw table and the package's stored trees to the size of the long plan."
   }
  ],
  "policy": {
@@ -61,6 +67,16 @@
    "seed_labels": [
     "2026112965"
    ]
+  },
+  "long2": {
+   "chains": 8,
+   "burn": 5000,
+   "nsave": 12000,
+   "thin": 10,
+   "java_heap": "8g",
+   "seed_labels": [
+    "2026112966"
+   ]
   }
  },
  "workloads": [
@@ -110,6 +126,12 @@
      "sigma2": "pass",
      "tree_size": "fail",
      "variable_count": "none"
+    },
+    "long2": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
     }
    }
   },
@@ -155,6 +177,12 @@
      "variable_count": "none"
     },
     "long": {
+     "f": "pass",
+     "sigma2": "pass",
+     "tree_size": "fail",
+     "variable_count": "none"
+    },
+    "long2": {
      "f": "pass",
      "sigma2": "pass",
      "tree_size": "fail",

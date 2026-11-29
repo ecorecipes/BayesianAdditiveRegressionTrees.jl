@@ -24,16 +24,19 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 dir <- args[1]
-# bartMachine 1.4.2's Java code uses the incubator vector API; without the
-# module the first model fails with NoClassDefFoundError (observed).
-options(java.parameters = c("-Xmx4g", "--add-modules=jdk.incubator.vector"))
-suppressPackageStartupMessages(library(bartMachine))
-
 settings <- utils::read.table(file.path(dir, "settings.tsv"), header = FALSE, sep = "\t",
                               stringsAsFactors = FALSE)
 setting <- function(key) settings[[2]][settings[[1]] == key]
 num <- function(key) as.numeric(setting(key))
 flag <- function(key) identical(setting(key), "true")
+# The Java heap: 4g unless the plan names another size (amendment 2 of the
+# manifest: 125,000 iterations of 50 trees need more than 4g). The heap
+# does not enter the engine's draws.
+heap <- if (length(setting("java_heap")) == 1) setting("java_heap") else "4g"
+# bartMachine 1.4.2's Java code uses the incubator vector API; without the
+# module the first model fails with NoClassDefFoundError (observed).
+options(java.parameters = c(paste0("-Xmx", heap), "--add-modules=jdk.incubator.vector"))
+suppressPackageStartupMessages(library(bartMachine))
 read_frame <- function(name) utils::read.table(file.path(dir, name), header = TRUE, sep = "\t",
                                                na.strings = "NA")
 
@@ -57,11 +60,16 @@ build <- function(seed, ntrees = as.integer(num("ntrees")), burn = as.integer(nu
 realized <- list()
 if (task == "draws") {
   rows <- list()
+  # thin: the engine runs nsave * thin iterations after burn-in and every
+  # thin-th is kept (the engine has no thinning of its own).
+  thin <- if (length(setting("thin")) == 1) as.integer(num("thin")) else 1L
+  nsave <- as.integer(num("nsave"))
+  keep <- seq.int(thin, nsave * thin, by = thin)
   for (chain in seq_len(as.integer(num("chains")))) {
-    bm <- build(chain_seed(chain))
-    post <- bart_machine_get_posterior(bm, probes)$y_hat_posterior_samples
-    sig <- get_sigsqs(bm)
-    counts <- get_var_counts_over_chain(bm, type = "splits")
+    bm <- build(chain_seed(chain), nsave = nsave * thin)
+    post <- bart_machine_get_posterior(bm, probes)$y_hat_posterior_samples[, keep, drop = FALSE]
+    sig <- get_sigsqs(bm)[keep]
+    counts <- get_var_counts_over_chain(bm, type = "splits")[keep, , drop = FALSE]
     f <- t(post)
     colnames(f) <- paste0("f", seq_len(ncol(f)))
     colnames(counts) <- paste0("count:", colnames(counts))
@@ -72,6 +80,11 @@ if (task == "draws") {
     realized$ndraws <- nrow(f)
     realized$nsigsq <- length(sig)
     realized$num_trees <- bm$num_trees
+    realized$thin <- thin
+    if (thin > 1) {
+      # Release the fit's Java objects before the next chain (long plans).
+      rm(bm); invisible(gc())
+    }
   }
   out <- do.call(rbind, rows)
   utils::write.table(out, file.path(dir, "draws.tsv"), sep = "\t", row.names = FALSE,
