@@ -499,6 +499,10 @@ function gen_subsets()
 end
 
 for (generator, directory) in ((gen_subsets, "19_categorical_subsets"),)
+    mkpath(joinpath(VIGNETTES, directory))
+    generator()
+end
+
 # ── 20_missing_data_selection: data.csv, data_test.csv ──────────────────────
 #   x1, ..., x8 ~ U(0, 1) independently; only x1, ..., x5 enter the mean:
 #   f(x) = Friedman's function, y = f(x) + 3 m4 + e, e ~ N(0, 1),
