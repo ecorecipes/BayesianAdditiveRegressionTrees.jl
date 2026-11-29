@@ -134,6 +134,8 @@ export survival_expansion, SurvivalFit, bart_survival, survival_function, hazard
 export CompetingRisksFit, bart_competing_risks, cumulative_incidence
 export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
 export AFTFit, bart_aft, hotdeck_impute
+# M8 follow-up: the MLJ classifier (ext/, constructed in src/integrations.jl).
+export BARTClassifier
 
 include("validation.jl")
 include("splitpriors.jl")

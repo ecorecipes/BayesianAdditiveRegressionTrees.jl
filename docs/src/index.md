@@ -48,7 +48,7 @@ What exists:
   [`partial_dependence`](@ref)). See [Diagnostics](diagnostics.md).
 - Saving and loading fits ([`save_fit`](@ref), [`load_fit`](@ref)) and
   extensions for StatsModels formulas, CategoricalArrays, MLJ
-  ([`BARTRegressor`](@ref)), MCMCChains, MCMCDiagnosticTools, Plots and
+  ([`BARTRegressor`](@ref), [`BARTClassifier`](@ref)), MCMCChains, MCMCDiagnosticTools, Plots and
   JSON. See [Integrations](integrations.md).
 - The layers underneath, each usable and tested on its own: validated
   training data ([`BARTData`](@ref)), prior calibration

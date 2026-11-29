@@ -179,6 +179,71 @@ using Statistics: median
         @test isempty(failures)
     end
 
+    @testset "MLJ classifier" begin
+        MMI = MLJModelInterface
+        # The probabilities of a vector of UnivariateFinite distributions. `pdf`
+        # belongs to the package that implements the distributions
+        # (CategoricalDistributions, loaded by MLJTestInterface), not to MMI.
+        pdf_of(d, level) = getfield(parentmodule(typeof(d)), :pdf).(d, level)
+        table = (x = x, g = categorical(g))
+        settings = (ntrees = 5, nburn = 10, nsave = 10, seed = 7)
+        map = PredictorMap(table)
+        encoded = encode_predictors(map, table)
+        # Two classes, pool order ("high" second): the binary fit of "high".
+        label = categorical(ifelse.(y .> median(y), "high", "low"); levels = ["low", "high"])
+        for link in (:probit, :logit)
+            model = BARTClassifier(; link = link, settings...)
+            @test model isa MMI.Probabilistic
+            @test BART._mlj_model_type(:BARTClassifier) === typeof(model)
+            @test MMI.load_path(typeof(model)) ==
+                  "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)"
+            fitresult, _, report = MMI.fit(model, 0, table, label)
+            outcome = link === :probit ? ProbitOutcome() : LogitOutcome()
+            reference = bart(encoded, Int.(label .== "high"); outcome = outcome, settings...)
+            @test fitresult.fit == reference
+            @test fitresult.preprocessing == map
+            @test MMI.fitted_params(model, fitresult).fit === fitresult.fit
+            @test report.seed == 7 && report.nclasses == 2
+            distributions = MMI.predict(model, fitresult, table)
+            p = predict(reference, encoded)
+            @test pdf_of(distributions, "high") ≈ p
+            @test pdf_of(distributions, "low") ≈ 1 .- p
+            @test Set(string.(MMI.classes(distributions[1]))) == Set(["low", "high"])
+        end
+        # Three classes: bart_multinomial on the pool codes, in pool order.
+        three = categorical(g; levels = ["c", "a", "b"])
+        codes = [findfirst(==(v), ["c", "a", "b"]) for v in g]
+        for construction in (:sequential, :one_vs_rest)
+            model = BARTClassifier(; construction = construction, settings...)
+            fitresult, _, report = MMI.fit(model, 0, table, three)
+            reference = bart_multinomial(encoded, codes; construction = construction,
+                settings...)
+            @test predict(fitresult.fit, encoded) == predict(reference, encoded)
+            @test report.nclasses == 3
+            distributions = MMI.predict(model, fitresult, table)
+            probabilities = predict(reference, encoded)
+            for (j, level) in enumerate(["c", "a", "b"])
+                @test pdf_of(distributions, level) ≈ probabilities[:, j]
+            end
+        end
+        # A class of the pool without training rows is an error, not a zero.
+        sparse = categorical(g[g.!="c"]; levels = ["a", "b", "c"])
+        sub = (x = x[g.!="c"], g = categorical(g[g.!="c"]))
+        @test occursin("no row has class c",
+            message_of(() -> MMI.fit(BARTClassifier(; settings...), 0, sub, sparse)))
+        bad = BARTClassifier(; settings...)
+        bad.link = :cloglog
+        @test !isempty(MMI.clean!(bad))
+        # MLJ's own interface tests, binary and multiclass. They construct
+        # the model from its type, so they run the default hyperparameters
+        # (50 trees, 1000 + 1000 sweeps) on small data sets.
+        for (X_mlj, y_mlj) in (MLJTestInterface.make_binary(), MLJTestInterface.make_multiclass())
+            failures, summary = MLJTestInterface.test([BART._mlj_model_type(:BARTClassifier)],
+                X_mlj, y_mlj; mod = @__MODULE__, level = 2, throw = false, verbosity = 0)
+            @test isempty(failures)
+        end
+    end
+
     @testset "Plots recipes through RecipesBase" begin
         # Plots answers this for its attributes; without Plots loaded every
         # attribute is accepted, so the recipe can be applied directly.

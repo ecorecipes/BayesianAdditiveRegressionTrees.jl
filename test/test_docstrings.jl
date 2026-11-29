@@ -52,7 +52,9 @@
         :bart_multinomial, :survival_expansion, :SurvivalFit, :bart_survival,
         :survival_function, :hazard_function, :CompetingRisksFit, :bart_competing_risks,
         :cumulative_incidence, :recurrent_expansion, :RecurrentFit, :bart_recurrent,
-        :cumulative_intensity, :AFTFit, :bart_aft, :hotdeck_impute])
+        :cumulative_intensity, :AFTFit, :bart_aft, :hotdeck_impute,
+        # M8 follow-up.
+        :BARTClassifier])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

@@ -38,8 +38,8 @@ meaning; `missing_values`, `impute` and `unseen_levels` are those of
 with `missing_values` other than `:error`, missing values; the target is a
 vector of reals. The fitted parameters are `(; fit)`, the [`BARTFit`](@ref),
 and the report holds the acceptance rates and the noise calibration.
-Training is unseeded unless `seed` is set. The interface is structured so
-that a classifier can be added with the probit outcome (roadmap M5).
+Training is unseeded unless `seed` is set. For classification see
+[`BARTClassifier`](@ref).
 
 # Example
 
@@ -52,3 +52,45 @@ predict(mach, Xnew)
 ```
 """
 BARTRegressor(; kwargs...) = _mlj_model_type(:BARTRegressor)(; kwargs...)
+
+"""
+    BARTClassifier(; link = :probit, construction = :sequential, ntrees = 50,
+                   k = 2.0, alpha = 0.95, beta = 2.0, nburn = 1000, nsave = 1000,
+                   nthin = 1, nchains = 1, seed = nothing,
+                   missing_values = :error, impute = :median,
+                   unseen_levels = :error)
+
+An MLJ model for BART classification: a probabilistic classifier whose
+prediction for each row is a `UnivariateFinite` distribution over the
+target's classes, with the posterior means of the class probabilities. It
+needs the MLJModelInterface package (`using MLJ` loads it), like
+[`BARTRegressor`](@ref).
+
+- Two classes: one binary fit of the second class of the target's pool
+  against the first, with [`ProbitOutcome`](@ref) (`link = :probit`) or
+  [`LogitOutcome`](@ref) (`link = :logit`) and their default offsets.
+- More classes: [`bart_multinomial`](@ref) with `link` and `construction`
+  (`:sequential`, R BART's `mbart`, or `:one_vs_rest`, `mbart2`), the classes
+  taken in the order of the pool.
+
+Every class of the target's pool must occur in the training rows; otherwise
+`fit` raises an error naming the absent classes. The target is a vector of
+`Multiclass` or `OrderedFactor` values; the features are as for
+[`BARTRegressor`](@ref), encoded by a [`PredictorMap`](@ref) fitted on the
+training table. The fitted parameters are `(; fit, preprocessing)`: the
+[`BARTFit`](@ref) or [`MultinomialFit`](@ref), which take encoded matrices
+([`encode_predictors`](@ref)), and the map. The report holds the realized
+seed and the number of classes. Training is unseeded unless `seed` is set.
+
+# Example
+
+```julia
+using MLJ, BayesianAdditiveRegressionTrees
+model = BARTClassifier(link = :logit, nburn = 200, nsave = 200, seed = 1)
+mach = machine(model, X, y)   # X a table, y a categorical vector
+fit!(mach)
+predict(mach, Xnew)           # UnivariateFinite distributions
+predict_mode(mach, Xnew)      # the most probable class
+```
+"""
+BARTClassifier(; kwargs...) = _mlj_model_type(:BARTClassifier)(; kwargs...)
