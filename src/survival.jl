@@ -469,9 +469,9 @@ julia> fit.construction, size(fit.fit2.data.bins, 1)   # 17 person-time rows, 3 
 (:cause_specific, 14)
 ```
 """
-# The two fits may differ in type: each model's design has its own cutpoint
-# count and therefore its own bin type.
 struct CompetingRisksFit{F1<:BARTFit,F2<:BARTFit}
+    # The two fits may differ in type: each model's design has its own
+    # cutpoint count and therefore its own bin type.
     construction::Symbol
     fit1::F1
     fit2::F2
