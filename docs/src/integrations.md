@@ -179,6 +179,16 @@ configuration, the sampler a `TransitionConfig`, the state a
 It waits on the embeddable sampler being completed in milestone M5, so that
 the interface is written once against its final form.
 
+## EcologicalInterfaces
+
+For a [`BARTFit`](@ref), the package implements two functions of
+[EcologicalInterfaces.jl](https://github.com/ecorecipes/EcologicalInterfaces.jl):
+`parameter_draws` returns the posterior draws as a column table with one
+row per saved draw across all chains, and `draw_weights` returns the matching
+uniform weights. Packages that consume these functions, such as a sample-based
+belief in a decision analysis, can then use a fit without depending on this
+package.
+
 ## API
 
 ```@docs
@@ -186,4 +196,6 @@ save_fit
 load_fit
 BARTRegressor
 BARTClassifier
+BayesianAdditiveRegressionTrees.EcologicalInterfaces.parameter_draws(::BARTFit)
+BayesianAdditiveRegressionTrees.EcologicalInterfaces.draw_weights(::BARTFit)
 ```
