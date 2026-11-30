@@ -1,0 +1,56 @@
+{
+  "schema": "bart-weights-models-screen/1",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the black-box comparison of the package's observation weights in leaf regression on a basis (bart_basis) and Bayesian causal forests (bcf) with StochTree 0.4.5's observation_weights, for the independent check of lab/wiki/specs/observation-weights-models.md. Written before any engine run on these workloads or with these seeds. Seen beforehand: StochTree 0.4.5's help pages of bart and bcf (observation_weights documented as y_i ~ N(mu(X_i), sigma^2 / w_i)); its permissive R and C++ source (lab/code/permissive/stochtree-0.4.5: R/bart.R passes observation_weights unchanged to the dataset's variance weights, include/stochtree/leaf_model.h divides every sufficient statistic by them, include/stochtree/variance_model.h divides the squared residuals by them; the random-effects dataset is created without them; a variance forest overwrites them); one black-box run of bart and bcf with weights on a 50-row toy (other data, other seeds) to learn the return values. The predictions below follow from that reading: the engine's effective model is y_i ~ N(mu(X_i), sigma^2 w_i).",
+  "engine": {"id": "stochtree", "version": "0.4.5", "interface": "R: stochtree::bart(leaf_basis_train, observation_weights), stochtree::bcf(observation_weights); num_gfr = 0, one thread", "adapter": "test/reference/adapters/stochtree_weights.R"},
+  "regime": "data_dominated: the engine's MCMC kernel has no enumerable stationary distribution (lab/wiki/parity/stochtree-gaussian-mcmc.md, divergence register: continuous thresholds, inconsistent move probabilities) and proposes its own cutpoints. The tree prior parameters, leaf prior variances, noise prior and minimum leaf size are matched (converted to the engine's standardized scale); the functionals are chosen where n = 400 observations dominate the prior. The screen tests the weighting of the likelihood, not the tree kernel.",
+  "workloads": [
+    {
+      "id": "basis_mixture",
+      "model": "bart_basis",
+      "data": "n = 400, x ~ U(0, 1), z ~ U(-1, 1) (StableRNG(20261130)), rows alternate between subpopulation A (odd rows) and B (even rows), y = 1 + 0.5 sin(2 pi x) + beta_h z + 0.3 e, beta_A = 2, beta_B = -1, e ~ N(0, 1). Basis [1, z]. Subpopulations are not identifiable from x, so the slope's posterior is pulled to the precision-weighted average of 2 and -1.",
+      "weights": "w = 4 on A rows, 1 on B rows",
+      "model_settings": {"ntrees": 20, "alpha": 0.95, "beta": 2.0, "min_leaf_n": 1, "max_depth": "none", "leaf_covariance": "sd(y)^2 / 20 times the identity, original units (the engine's default 1 / num_trees on its standardized scale)", "noise_prior": "the package's default (nu = 3, q = 0.9, default sigest) converted to the engine's IG(shape, scale) on its standardized scale", "leaf_scale_sampled": false},
+      "functionals": [
+        {"id": "slope_x0.1", "what": "posterior mean of predict(z = 1) - predict(z = 0) at x = 0.1, original units", "margin": 0.1},
+        {"id": "slope_x0.3", "what": "the same at x = 0.3", "margin": 0.1},
+        {"id": "slope_x0.5", "what": "the same at x = 0.5", "margin": 0.1},
+        {"id": "slope_x0.7", "what": "the same at x = 0.7", "margin": 0.1},
+        {"id": "slope_x0.9", "what": "the same at x = 0.9", "margin": 0.1},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation of an observation of weight one, original units", "margin": "5 percent of the package's value"}
+      ]
+    },
+    {
+      "id": "bcf_mixture",
+      "model": "bcf",
+      "data": "n = 400, x ~ U(0, 1), treatment z ~ Bernoulli(0.5) (StableRNG(20261131)), rows alternate between A (odd) and B (even), y = sin(2 pi x) + tau_h z + 0.3 e, tau_A = 2, tau_B = -1. Propensity 0.5 supplied to both engines and used as a prognostic covariate.",
+      "weights": "w = 4 on A rows, 1 on B rows",
+      "model_settings": {"ntrees_mu": 50, "ntrees_tau": 20, "alpha_mu": 0.95, "beta_mu": 2.0, "alpha_tau": 0.25, "beta_tau": 3.0, "min_leaf_n": 1, "max_depth": "none", "leaf_variances": "the package's defaults (0.25 / (k^2 m) on its transformed scale, k = 2) converted to the engine's standardized scale, not sampled", "noise_prior": "as above", "adaptive_coding": false},
+      "functionals": [
+        {"id": "ate", "what": "posterior mean of the average over the training rows of the conditional treatment effect", "margin": 0.1},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation of an observation of weight one", "margin": "5 percent of the package's value"}
+      ]
+    }
+  ],
+  "runs": {
+    "package": "nchains = 8 with seed 20261130 (basis) and 20261131 (bcf), nburn = 500, nsave = 1000",
+    "engine": "8 runs with random_seed 1 to 8, num_gfr = 0, num_burnin = 500, num_mcmc = 1000",
+    "arms": {
+      "P_w": "package, weights = w (precision convention)",
+      "P_inv": "package, weights = 1 ./ w (precision convention)",
+      "E_w": "engine, observation_weights = w",
+      "E_inv": "engine, observation_weights = 1 ./ w"
+    }
+  },
+  "decision": "Per functional: the difference D of the means of the per-chain posterior means (package minus engine) and its standard error SE = sqrt(s_p^2 / 8 + s_e^2 / 8) from the between-chain standard deviations. pass: |D| + 2 SE <= margin and SE <= margin / 4. fail: |D| - 2 SE > margin. Otherwise inconclusive. A comparison passes when every functional passes, fails when any fails.",
+  "comparisons": [
+    {"id": "documented", "package": "P_w", "engine": "E_w", "predicted": "fail", "why": "the engine's documented convention is the package's precision convention, but its implementation treats the weights as variance multipliers"},
+    {"id": "effective_engine", "package": "P_inv", "engine": "E_w", "predicted": "pass", "why": "the package with precisions 1 / w is the engine's effective model"},
+    {"id": "effective_package", "package": "P_w", "engine": "E_inv", "predicted": "pass", "why": "the engine given 1 / w fits the package's model with precisions w"}
+  ],
+  "not_compared": [
+    {"model": "bart_random_effects", "reason": "StochTree 0.4.5 creates its random-effects dataset without the observation weights, so its random-effects conditionals are unweighted while its forest and noise variance are weighted: no matched target"},
+    {"model": "bart_heteroskedastic", "reason": "StochTree 0.4.5 warns that weights with a variance forest are unreliable; the variance forest overwrites the dataset's variance weights with its own predictions: no matched target"},
+    {"engine": "dbarts, BART wbart", "reason": "weights for the constant-leaf model only, already compared in M5 (m5-oracle-manifest.json) and M8 (m8-equivalence-manifest.json); neither has leaf regression, random effects, a variance forest or causal forests"}
+  ],
+  "amendments": []
+}
