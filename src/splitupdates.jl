@@ -149,6 +149,15 @@ end
 # W_u the total weight of the variables that have a legal rule at u. A node
 # at which every variable has a legal rule contributes zero exactly (both
 # totals are one), and is skipped.
+#
+# Only which variables have a legal rule matters here, never the ranges, so
+# the lazy enumeration is used: under `min_leaf_n = 1` it decides each
+# variable by `_two_distinct`, which usually stops after a few rows, where
+# the full enumeration scans every row of the node for every variable. Both
+# give the same mask, count and total weight (and `_enumerate_legal_lazy!`
+# falls back to the full enumeration under `min_leaf_n > 1`), so the
+# acceptance ratio is the same float. The ranges left unresolved in
+# `legal_first` are scratch: every proposal enumerates its node again.
 function _log_normalizer_ratio(state::_SplitState, trees, bins::AbstractMatrix,
     prior::TreePrior, legal_first::Vector{Int32}, legal_count::Vector{Int32},
     hist::Vector{Int32})
@@ -158,8 +167,8 @@ function _log_normalizer_ratio(state::_SplitState, trees, bins::AbstractMatrix,
         tree = tree_state.tree
         for node in _node_ids(tree)
             (tree.used[node] && !_is_leaf(tree, node)) || continue
-            nvariables, current = _enumerate_legal!(legal_first, legal_count, hist, bins,
-                _node_rows(tree_state, node), prior, tree.depth[node])
+            nvariables, current = _enumerate_legal_lazy!(legal_first, legal_count, hist,
+                bins, _node_rows(tree_state, node), prior, tree.depth[node])
             nvariables == p && continue
             total += current - _log_sum_weights(state.proposal_log_weights, legal_count)
         end
