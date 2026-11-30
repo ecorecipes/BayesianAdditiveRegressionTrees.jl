@@ -4,10 +4,12 @@
 #     julia +1.13 -t 8 --project=test/reference/runner \
 #         test/reference/run_bartmachine_equivalence.jl [plan] [--checks]
 #
-# `plan` is "full" (default), "short", "long" or "long2"; `--checks` also runs the declared
-# selection and interaction agreement checks. Writes
-# test/reference/results/summary-bartmachine-<plan>.json; engine records go to
-# test/reference/results/records/bartmachine/ (git-ignored).
+# `plan` is "full" (default), "short", "long", "long2" or "selection_frequency";
+# `--checks` also runs the declared selection and interaction agreement checks.
+# "selection_frequency" (amendment 3) runs only the repeated selection of the
+# manifest's key `selection_frequency`, on both sides, and none of the screen.
+# Writes test/reference/results/summary-bartmachine-<plan>.json; engine
+# records go to test/reference/results/records/bartmachine/ (git-ignored).
 
 using BayesianAdditiveRegressionTrees, Dates, JSON, SHA, StableRNGs
 const _TESTDIR = dirname(@__DIR__)
@@ -20,9 +22,36 @@ plan = isempty(positional) ? "full" : positional[1]
 checks = "--checks" in ARGS
 BMEquivalence.available() || error("bartMachine 1.4.2 is not installed (test/reference/setup.sh)")
 manifest = BMEquivalence.manifest()
-seed_label = only(manifest["plans"][plan]["seed_labels"])
 out = joinpath(@__DIR__, "results")
 records = joinpath(out, "records", "bartmachine")
+if plan == "selection_frequency"
+    spec = manifest["selection_frequency"]
+    entry = only(e for e in manifest["workloads"] if e["id"] == spec["workload"])
+    println(stderr, "selection frequency on ", entry["id"], ", ", spec["repetitions"],
+        " repetitions a side, at ", now(UTC))
+    result = BMEquivalence.selection_frequency(entry, records; manifest = manifest)
+    c = result["comparison"]
+    for t in BMEquivalence.SELECTION_METHODS
+        println(stderr, "  ", rpad(t, 12), c["methods"][t]["verdict"], " ",
+            c["methods"][t]["counts"], " (expected ", c["methods"][t]["expected"], ")")
+    end
+    for row in c["rows"]
+        println(stderr, "    ", rpad(row["method"], 12), rpad(row["column"], 5),
+            " julia ", row["julia"], " engine ", row["engine"], " interval (",
+            round(row["lower"]; digits = 4), ", ", round(row["upper"]; digits = 4), ") ",
+            row["verdict"])
+    end
+    summary = Dict{String,Any}("manifest" => "test/reference/bartmachine-equivalence-manifest.json",
+        "plan" => plan, "declared_by" => spec["declared_by"], "written" => string(now(UTC)),
+        "julia" => string(VERSION), "threads" => Threads.nthreads(),
+        "engine" => "bartMachine 1.4.2", "selection_frequency" => result)
+    mkpath(out)
+    path = joinpath(out, "summary-bartmachine-$plan.json")
+    open(io -> JSON.print(io, summary, 1), path, "w")
+    println(stderr, "wrote ", path)
+    exit(0)
+end
+seed_label = only(manifest["plans"][plan]["seed_labels"])
 results = Any[]
 for entry in manifest["workloads"]
     println(stderr, "running ", entry["id"], " (", plan, ") at ", now(UTC))

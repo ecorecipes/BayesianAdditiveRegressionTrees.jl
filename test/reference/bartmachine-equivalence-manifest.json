@@ -13,6 +13,12 @@
    "what": "amendment 2: plan 'long2' added (8 chains, burn 5000, 120000 iterations after burn-in of which every 10th is kept on both sides, so nsave 12000 and thin 10; seed label 2026112966; the engine's Java heap 8g). Harness: the adapter keeps every thin-th of the engine's draws and sets the Java heap from the plan (default 4g, as before); the package runs bart_mia with nthin = thin. No workload, functional, margin, policy, prediction or check changed; the predictions of 'long' apply to 'long2'. The selection and interaction checks are not part of this plan.",
    "seen_beforehand": "long: 28 of 33 pass, 5 missed a readiness gate (f(probe:5) and sigma2 of mcar_friedman_n250_p10 on the package's R-hat, 1.011 and 1.012; f(probe:2), f(probe:4) and sigma2 of mnar_indicators_n250_p5 on the engine's R-hat, 1.019 to 1.031, bulk ESS above 1000 on both sides), none failed. The runner's full plan: same verdicts. A memory probe of the engine on synthetic data unrelated to either workload (n 250, 10 columns, two with missing values, 50 trees): 105,000 iterations a fit fail with the adapter's 4g heap; 125,000 complete with a 10g heap (peak resident memory 5.4 GB). No run of either side on the workloads with the plan or seed label added here.",
    "why": "CLAUDE.md: lengthen a chain rather than change a margin. The gate misses are R-hat values of 1.01 to 1.03 with bulk ESS above 1000, the mark of chains that are long enough for the variance but not yet for agreement between chains; three times the length of the long plan with twice the chains. Thinning by ten on both sides keeps the engine's draw table and the package's stored trees to the size of the long plan."
+  },
+  {
+   "when": "2026-11-30T22:05:00Z, after the selection and interaction checks of the full plan on the dev Mac and on the runner (CI run 46238612746) and the repeated black-box runs of the engine's selection recorded in lab/wiki/parity/bartmachine.md, and before any run of the plan added here",
+   "what": "amendment 3: plan 'selection_frequency' added (key selection_frequency): 300 independent repetitions on each side of permutation selection on mcar_friedman_n250_p10 with the settings of the full plan's selection check, the share of repetitions in which each threshold (local, global max, global SE) selects each column, and an equivalence test of the difference of shares with a margin of 0.15. Harness: bartmachine_equivalence.jl gains engine_selection and julia_selection (the two halves of selection_check, unchanged in behaviour), wilson, newcombe, frequency_verdict and selection_frequency; run_bartmachine_equivalence.jl runs the plan when given its name. No workload, functional, margin, policy, prediction or check of the existing plans changed; the single-run selection check and its predictions stay as declared, and its recorded outcome (global SE 'agree' not held on the runner) stands.",
+   "seen_beforehand": "The single-run selection check: dev Mac (seed label 2026112963) engine and package both global max {x2, x4}, global SE {x2, x4}, local engine {x1..x4} and package {x1..x5}; runner: engine global SE {x1, x2, x4}, local {x1..x5}. Engine runs of the selection check (the runner's and the dev Mac's single runs, three repeats on the dev Mac with seed label 2026112963 and one each with 2026112971 to 2026112974): global SE selected x1 in 5 of these 9 runs, and the engine's observed proportions differ between runs with the same seed. The package's selection is a deterministic function of its seed; only one package run on this workload (seed 2026112963) has been seen. A timing probe on synthetic data unrelated to the workload (StableRNG 777001, n 250, p 10, x1 and x4 missing at random, the same selection settings): one engine repetition 3.0 to 5.2 s including R and JVM start, one package repetition 2.0 to 3.8 s on 8 threads, dev Mac. The exact operating characteristics in selection_frequency.power were computed by enumeration from the rule alone, without any run. No run of either side with the seed labels added here.",
+   "why": "bartMachine's var_selection_by_permute is not reproducible under a fixed seed (its refits are not governed by set.seed or the fit's seed), so whether a column is selected in one run is a matter of chance on the engine's side, and the single-run set comparison cannot show agreement or disagreement. The share of independent runs selecting each column is the reproducible quantity; comparing it between the two sides is the check that is meaningful for this engine."
   }
  ],
  "policy": {
@@ -223,5 +229,57 @@
    "top_pair": "agree"
   }
  },
- "not_screened": "the probit (classification) model; var_selection_by_permute_cv; investigate_var_importance; covariate prior vectors; random-forest and mean imputation (not implemented)"
+ "not_screened": "the probit (classification) model; var_selection_by_permute_cv; investigate_var_importance; covariate prior vectors; random-forest and mean imputation (not implemented)",
+ "selection_frequency": {
+  "plan": "selection_frequency",
+  "declared_by": "amendment 3",
+  "workload": "mcar_friedman_n250_p10",
+  "engine_call": "as the full plan's selection check: per repetition one Rscript process of the adapter (task selection): a fit with the workload's model, burn and nsave below, seeded set.seed(s) and seed = s with s the chain seed of chain 1 of the repetition's seed label, then set.seed(chain 2's seed) and var_selection_by_permute(fit, num_reps_for_avg, num_permute_samples, num_trees_for_permute, alpha, plot = FALSE)",
+  "package_call": "as the full plan's selection check: permutation_selection with nreplicates, npermutations, ntrees = ntrees_permute, alpha, nburn = min(burn, 250), nsave = max(100, nsave), sigest = :var (default) and the workload's k, beta, nu, q and indicators; seed = the repetition's seed label as an integer",
+  "burn": 250,
+  "nsave": 1000,
+  "nreplicates": 10,
+  "npermutations": 100,
+  "ntrees_permute": 20,
+  "alpha": 0.05,
+  "methods": [
+   "local",
+   "global_max",
+   "global_se"
+  ],
+  "columns": "the ten model-matrix columns x1 to x10 (no indicators on this workload)",
+  "repetitions": 300,
+  "seed_label_base": "2026113000",
+  "seed_rule": "repetition r = 1, ..., 300 has seed label 2026113000 + r (2026113001 to 2026113300); the engine's chain seeds follow chain_seed_mapping ((label mod 2000000) * 1000 + chain), so 113001001 to 113300002, distinct from every earlier label; the package receives the label. Repetitions run one after another, the engine's and the package's alternating; the engine's refits use every core the machine reports and the package's refits Julia's threads.",
+  "independence": "the package's repetitions are independent by construction (distinct seeds, independent streams); the engine's are taken as independent because its refits are not governed by the seed (lab/wiki/parity/bartmachine.md, 'Why the selection differed on the runner') and each repetition is a separate R and JVM process",
+  "functional": "for each method t and column j, the share of repetitions in which t selects j: p_julia(t, j) = X_julia / R and p_engine(t, j) = X_engine / R, with X the number of the R repetitions that select j",
+  "statistic": "the difference d = p_julia - p_engine and Newcombe's (1998, method 10) hybrid score interval for it, built from the two Wilson score intervals at z = 1.6448536269514722 (the 0.95 normal quantile), i.e. a 90% two-sided interval",
+  "margin": 0.15,
+  "z": 1.6448536269514722,
+  "decision_rule": {
+   "pass": "the interval lies inside (-0.15, 0.15): equivalence by two one-sided tests, each at level 0.05",
+   "fail": "the interval lies entirely above 0.15 or entirely below -0.15: the shares differ by more than the margin, each side at level 0.05",
+   "inconclusive": "otherwise: the interval contains -0.15 or 0.15, including any interval wider than 0.3, which can never decide pass",
+   "method": "a method passes when all ten columns pass, fails when any column fails, and is inconclusive otherwise",
+   "multiple_comparisons": "a method's pass is an intersection-union test, so the claim that every column's difference lies within the margin has level 0.05 without adjustment; a fail of a column is a screen at level 0.05 per column, without simultaneous control over the 30 columns and methods"
+  },
+  "power": {
+   "method": "exact, by enumeration of both binomial counts (0..300 each) under the rule above; the shares are taken as binomial with independent repetitions",
+   "half_width_worst_case": "0.0669 at p_julia = p_engine = 0.5 (the interval is narrower near 0 and 1)",
+   "pass_probability_when_equal": "p = 0 or 0.02: 1.000; p = 0.1: 1.000; p = 0.25: 0.991; p = 0.5: 0.963",
+   "pass_probability_at_the_margin": "p_julia 0.65, p_engine 0.5: 0.052; p_julia 0.15, p_engine 0: 0.041 (the level of the equivalence test, 0.05)",
+   "fail_probability": "difference 0.25 (0.75 against 0.5): 0.823; 0.3 (0.8 against 0.5): 0.990; 0.35 (0.2 against 0.55): 1.000",
+   "other_points": "p_julia 0.55, p_engine 0.5: pass 0.804, inconclusive 0.196; 0.6 against 0.5: pass 0.355, inconclusive 0.643, fail 0.002",
+   "choice_of_R": "R = 300 gives a probability of at least 0.96 that a column with equal shares passes, whatever the share; R = 200 and 250 give 0.823 and 0.919 at p = 0.5. Several columns are expected near 0 or 1, where the probability is about 1, so the probability that a method with equal shares on every column passes is about 0.96^k for k columns with shares near 0.5",
+   "choice_of_margin": "0.15: a difference in how often a column is selected of less than about one run in seven is taken as agreement; the global SE share of x1 seen on the engine (5 of 9) is the case the check must resolve, and a margin smaller than 0.15 would need R above 500 for the same power"
+  },
+  "runtime_estimate": "dev Mac (Apple M3 Pro, 12 cores, 8 Julia threads): engine about 3.5 s and package about 2.2 s a repetition, so about 30 minutes for 300 of each. The reference runner (ubuntu-24.04, 4 cores, about 2.7 times slower): about 1.5 to 2 hours including the environment set-up, under the 6-hour job limit; the plan is not split",
+  "expected": {
+   "local": "none",
+   "global_max": "pass",
+   "global_se": "none"
+  },
+  "expected_reasons": "global max: x2 and x4, and no other column, were selected on both sides in the dev Mac's and the runner's single runs of the check. Global SE and local: the single runs disagreed on x1 (global SE) and x1, x5 (local), and the engine's eligibility rule (a missing value counts as distinct; specification, edge case 2) touches x1 and x4, the two columns with missing values, which may shift their shares; no direction is predicted",
+  "not_part": "the interaction check (its outcome, the top pair, would need its own frequency frame and runs; it is left as declared in the full plan)"
+ }
 }
