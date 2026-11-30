@@ -1,0 +1,12586 @@
+{
+ "declared_by": "amendment 3",
+ "engine": "bartMachine 1.4.2",
+ "julia": "1.13.4",
+ "manifest": "test/reference/bartmachine-equivalence-manifest.json",
+ "plan": "selection_frequency",
+ "selection_frequency": {
+  "comparison": {
+   "margin": 0.15,
+   "methods": {
+    "global_max": {
+     "counts": {
+      "fail": 0,
+      "inconclusive": 0,
+      "pass": 10
+     },
+     "expected": "pass",
+     "verdict": "pass"
+    },
+    "global_se": {
+     "counts": {
+      "fail": 0,
+      "inconclusive": 0,
+      "pass": 10
+     },
+     "expected": "none",
+     "verdict": "pass"
+    },
+    "local": {
+     "counts": {
+      "fail": 0,
+      "inconclusive": 0,
+      "pass": 10
+     },
+     "expected": "none",
+     "verdict": "pass"
+    }
+   },
+   "rows": [
+    {
+     "column": "x1",
+     "difference": 0.0033333333333333335,
+     "engine": 0.9966666666666667,
+     "julia": 1.0,
+     "lower": -0.005972054664078057,
+     "method": "local",
+     "upper": 0.01480096068414316,
+     "verdict": "pass"
+    },
+    {
+     "column": "x2",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "local",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x3",
+     "difference": 0.02,
+     "engine": 0.8366666666666667,
+     "julia": 0.8566666666666667,
+     "lower": -0.02856335959450948,
+     "method": "local",
+     "upper": 0.06854101695473826,
+     "verdict": "pass"
+    },
+    {
+     "column": "x4",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "local",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x5",
+     "difference": 0.06,
+     "engine": 0.2866666666666667,
+     "julia": 0.3466666666666667,
+     "lower": -0.0024729337691404354,
+     "method": "local",
+     "upper": 0.1218323268016136,
+     "verdict": "pass"
+    },
+    {
+     "column": "x6",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "local",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x7",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "local",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x8",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "local",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x9",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "local",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x10",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "local",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x1",
+     "difference": 0.0033333333333333335,
+     "engine": 0.38,
+     "julia": 0.38333333333333336,
+     "lower": -0.06167149850711037,
+     "method": "global_max",
+     "upper": 0.06829851850519573,
+     "verdict": "pass"
+    },
+    {
+     "column": "x2",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "global_max",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x3",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x4",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "global_max",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x5",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x6",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x7",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x8",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x9",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x10",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_max",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x1",
+     "difference": -0.05,
+     "engine": 0.6766666666666666,
+     "julia": 0.6266666666666667,
+     "lower": -0.11338732404115708,
+     "method": "global_se",
+     "upper": 0.013955384774687357,
+     "verdict": "pass"
+    },
+    {
+     "column": "x2",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "global_se",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x3",
+     "difference": -0.0033333333333333335,
+     "engine": 0.006666666666666667,
+     "julia": 0.0033333333333333335,
+     "lower": -0.016860233508234176,
+     "method": "global_se",
+     "upper": 0.008970355799444529,
+     "verdict": "pass"
+    },
+    {
+     "column": "x4",
+     "difference": 0.0,
+     "engine": 1.0,
+     "julia": 1.0,
+     "lower": -0.008937872175127981,
+     "method": "global_se",
+     "upper": 0.008937872175127981,
+     "verdict": "pass"
+    },
+    {
+     "column": "x5",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x6",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x7",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x8",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x9",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    },
+    {
+     "column": "x10",
+     "difference": 0.0,
+     "engine": 0.0,
+     "julia": 0.0,
+     "lower": -0.008937872175128179,
+     "method": "global_se",
+     "upper": 0.008937872175128179,
+     "verdict": "pass"
+    }
+   ],
+   "z": 1.6448536269514722
+  },
+  "counts": {
+   "engine": {
+    "global_max": {
+     "x1": 114,
+     "x10": 0,
+     "x2": 300,
+     "x3": 0,
+     "x4": 300,
+     "x5": 0,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    },
+    "global_se": {
+     "x1": 203,
+     "x10": 0,
+     "x2": 300,
+     "x3": 2,
+     "x4": 300,
+     "x5": 0,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    },
+    "local": {
+     "x1": 299,
+     "x10": 0,
+     "x2": 300,
+     "x3": 251,
+     "x4": 300,
+     "x5": 86,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    }
+   },
+   "julia": {
+    "global_max": {
+     "x1": 115,
+     "x10": 0,
+     "x2": 300,
+     "x3": 0,
+     "x4": 300,
+     "x5": 0,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    },
+    "global_se": {
+     "x1": 188,
+     "x10": 0,
+     "x2": 300,
+     "x3": 1,
+     "x4": 300,
+     "x5": 0,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    },
+    "local": {
+     "x1": 300,
+     "x10": 0,
+     "x2": 300,
+     "x3": 257,
+     "x4": 300,
+     "x5": 104,
+     "x6": 0,
+     "x7": 0,
+     "x8": 0,
+     "x9": 0
+    }
+   }
+  },
+  "mean_observed_proportion": {
+   "engine": {
+    "x1": 0.14519245032693212,
+    "x10": 0.04352104905100055,
+    "x2": 0.16758804252948856,
+    "x3": 0.13238932760035638,
+    "x4": 0.1821330495524278,
+    "x5": 0.12453838066137866,
+    "x6": 0.04575979300307515,
+    "x7": 0.06776877465631977,
+    "x8": 0.03897955998273592,
+    "x9": 0.05212957263628513
+   },
+   "julia": {
+    "x1": 0.1462822814551787,
+    "x10": 0.04234191195572789,
+    "x2": 0.16854363945532055,
+    "x3": 0.1325860940984717,
+    "x4": 0.18392277900730256,
+    "x5": 0.12521737083259724,
+    "x6": 0.04511292148308174,
+    "x7": 0.06733599475183714,
+    "x8": 0.037872231776738687,
+    "x9": 0.050784775183743934
+   }
+  },
+  "repetitions": 300,
+  "runs": {
+   "engine": [
+    {
+     "seed_label": "2026113001",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113002",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113003",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113004",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113005",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113006",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113007",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113008",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113009",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113010",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113011",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113012",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113013",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113014",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113015",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113016",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113017",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113018",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113019",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113020",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113021",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113022",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113023",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113024",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113025",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113026",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113027",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113028",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113029",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113030",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113031",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113032",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113033",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113034",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113035",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113036",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113037",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113038",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113039",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113040",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113041",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113042",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113043",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113044",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113045",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113046",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113047",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113048",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113049",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113050",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113051",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113052",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113053",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113054",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113055",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113056",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113057",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113058",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113059",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113060",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113061",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113062",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113063",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113064",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113065",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113066",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113067",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113068",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113069",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113070",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113071",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113072",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113073",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113074",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113075",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113076",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113077",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113078",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113079",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113080",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113081",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113082",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113083",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113084",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113085",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113086",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113087",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113088",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113089",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113090",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113091",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113092",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113093",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113094",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113095",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113096",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113097",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113098",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113099",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113100",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113101",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113102",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113103",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113104",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113105",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113106",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113107",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113108",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113109",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113110",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113111",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113112",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113113",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113114",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113115",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113116",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113117",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113118",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113119",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113120",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113121",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113122",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113123",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113124",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113125",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113126",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113127",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113128",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113129",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113130",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113131",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113132",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113133",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113134",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113135",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113136",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113137",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113138",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113139",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113140",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113141",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113142",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113143",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113144",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113145",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113146",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113147",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113148",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113149",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113150",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113151",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113152",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113153",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113154",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113155",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113156",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113157",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113158",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113159",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113160",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113161",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113162",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113163",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113164",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113165",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113166",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113167",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113168",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113169",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113170",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113171",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113172",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113173",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113174",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113175",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113176",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113177",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113178",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113179",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113180",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113181",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113182",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113183",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113184",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113185",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113186",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113187",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113188",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113189",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113190",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113191",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113192",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113193",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113194",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113195",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113196",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113197",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113198",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113199",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113200",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113201",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113202",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113203",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113204",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113205",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113206",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113207",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113208",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113209",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113210",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113211",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113212",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113213",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113214",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113215",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113216",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113217",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113218",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113219",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113220",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113221",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113222",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113223",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113224",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113225",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113226",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113227",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113228",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113229",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113230",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113231",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113232",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113233",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113234",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113235",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113236",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113237",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113238",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113239",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113240",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113241",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113242",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113243",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113244",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113245",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113246",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113247",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113248",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113249",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113250",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113251",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113252",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113253",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113254",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113255",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113256",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113257",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113258",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113259",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113260",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113261",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113262",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113263",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113264",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113265",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113266",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113267",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113268",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113269",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113270",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113271",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113272",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113273",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113274",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113275",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113276",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113277",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113278",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113279",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113280",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113281",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113282",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113283",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113284",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113285",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113286",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113287",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113288",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113289",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113290",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113291",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113292",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113293",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113294",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113295",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113296",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113297",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113298",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113299",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113300",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    }
+   ],
+   "julia": [
+    {
+     "seed_label": "2026113001",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113002",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113003",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113004",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113005",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113006",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113007",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113008",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113009",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113010",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113011",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113012",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113013",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113014",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113015",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113016",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113017",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113018",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113019",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113020",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113021",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113022",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113023",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113024",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113025",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113026",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113027",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113028",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113029",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113030",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113031",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113032",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113033",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113034",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113035",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113036",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113037",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113038",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113039",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113040",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113041",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113042",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113043",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113044",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113045",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113046",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113047",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113048",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113049",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113050",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113051",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113052",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113053",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113054",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113055",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113056",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113057",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113058",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113059",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113060",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113061",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113062",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113063",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113064",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113065",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113066",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113067",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113068",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113069",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113070",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113071",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113072",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113073",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113074",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113075",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113076",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113077",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113078",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113079",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113080",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113081",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113082",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113083",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113084",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113085",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113086",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113087",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113088",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113089",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113090",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113091",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113092",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113093",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113094",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113095",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113096",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113097",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113098",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113099",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113100",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113101",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113102",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113103",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113104",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113105",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113106",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113107",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113108",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113109",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113110",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113111",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113112",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113113",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113114",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113115",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113116",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113117",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113118",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113119",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113120",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113121",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113122",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113123",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113124",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113125",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113126",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113127",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113128",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113129",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113130",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113131",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113132",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113133",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113134",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113135",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113136",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113137",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113138",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113139",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113140",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113141",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113142",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113143",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113144",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113145",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113146",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113147",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113148",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113149",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113150",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113151",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113152",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113153",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113154",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113155",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113156",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113157",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113158",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113159",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113160",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113161",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113162",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113163",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113164",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113165",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113166",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113167",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113168",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113169",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113170",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113171",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113172",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113173",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113174",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113175",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113176",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113177",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113178",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113179",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113180",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113181",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113182",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113183",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113184",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113185",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113186",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113187",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113188",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113189",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113190",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113191",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113192",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113193",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113194",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113195",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113196",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113197",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113198",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113199",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113200",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113201",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113202",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113203",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113204",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113205",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113206",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113207",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113208",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113209",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113210",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113211",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113212",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113213",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113214",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113215",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113216",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113217",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113218",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113219",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113220",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113221",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113222",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113223",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113224",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113225",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113226",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113227",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113228",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113229",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113230",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113231",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113232",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113233",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113234",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113235",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113236",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113237",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113238",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113239",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113240",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113241",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113242",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113243",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113244",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113245",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113246",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113247",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113248",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113249",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113250",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113251",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113252",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113253",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113254",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113255",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113256",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113257",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113258",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113259",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113260",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113261",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113262",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113263",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113264",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113265",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113266",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113267",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113268",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113269",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113270",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113271",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113272",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113273",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113274",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113275",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113276",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113277",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113278",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113279",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113280",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113281",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113282",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113283",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113284",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113285",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113286",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113287",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113288",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113289",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113290",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113291",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113292",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113293",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113294",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113295",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113296",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113297",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113298",
+     "selected": {
+      "global_max": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x1",
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113299",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4",
+       "x5"
+      ]
+     }
+    },
+    {
+     "seed_label": "2026113300",
+     "selected": {
+      "global_max": [
+       "x2",
+       "x4"
+      ],
+      "global_se": [
+       "x2",
+       "x4"
+      ],
+      "local": [
+       "x1",
+       "x2",
+       "x3",
+       "x4"
+      ]
+     }
+    }
+   ]
+  },
+  "seconds": {
+   "engine": 3501.6550126075745,
+   "julia": 675.1740629673004
+  },
+  "seed_labels": [
+   "2026113001",
+   "2026113300"
+  ],
+  "workload": "mcar_friedman_n250_p10"
+ },
+ "threads": 8,
+ "written": "2026-11-30T23:10:03.331"
+}
