@@ -251,6 +251,40 @@ function compare_workload(entry, plan_name, seed_label, outdir; manifest = manif
         "comparison" => comparison)
 end
 
+# One run of each side's permutation selection with the settings of a
+# manifest block (`spec`: burn, nsave, nreplicates, npermutations,
+# ntrees_permute, alpha): the columns each threshold selects.
+const SELECTION_METHODS = ("local", "global_max", "global_se")
+
+function engine_selection(entry, spec, seed_label, dir)
+    settings = vcat(["task" => "selection", "seed_label" => seed_label,
+        "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
+        "npermutations" => spec["npermutations"], "ntrees_permute" => spec["ntrees_permute"],
+        "sel_alpha" => spec["alpha"]], _model_settings(entry))
+    run_engine(dir, settings)
+    _, rows = _read_table(joinpath(dir, "selection.tsv"))
+    selected = Dict(t => sort([String(r[2]) for r in rows if r[1] == t]) for t in SELECTION_METHODS)
+    header, prows = _read_table(joinpath(dir, "props.tsv"))
+    obs = only(r for r in prows if r[1] == "observed")
+    observed = Dict(String(header[j]) => parse(Float64, obs[j]) for j in 2:length(header))
+    return selected, observed
+end
+
+function julia_selection(entry, data, spec, seed::Integer)
+    m = entry["model"]
+    # The engine's regression refits keep min(burn, 250) and max(100, nsave)
+    # of the original fit (specification, "Settings of the refits").
+    sel = permutation_selection(_input(data.X), data.y;
+        nreplicates = Int(spec["nreplicates"]), npermutations = Int(spec["npermutations"]),
+        ntrees = Int(spec["ntrees_permute"]), alpha = Float64(spec["alpha"]),
+        nburn = min(Int(spec["burn"]), 250), nsave = max(100, Int(spec["nsave"])),
+        missing_indicators = m["indicators"], k = Float64(m["k"]), beta = Float64(m["beta"]),
+        nu = Float64(m["nu"]), calibration_q = Float64(m["q"]), seed = seed)
+    selected = Dict("local" => sort(sel.var"local"), "global_max" => sort(sel.global_max),
+        "global_se" => sort(sel.global_se))
+    return selected, sel
+end
+
 """
     selection_check(entry, seed_label, outdir; manifest) -> Dict
 
@@ -263,30 +297,136 @@ function selection_check(entry, seed_label, outdir; manifest = manifest())
     dir = joinpath(outdir, "$(entry["id"])__selection__$(seed_label)")
     data = workload(entry)
     write_workload(dir, entry, data)
-    settings = vcat(["task" => "selection", "seed_label" => seed_label,
-        "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
-        "npermutations" => spec["npermutations"], "ntrees_permute" => spec["ntrees_permute"],
-        "sel_alpha" => spec["alpha"]], _model_settings(entry))
-    run_engine(dir, settings)
-    _, rows = _read_table(joinpath(dir, "selection.tsv"))
-    engine = Dict(t => sort([String(r[2]) for r in rows if r[1] == t])
-                  for t in ("local", "global_max", "global_se"))
-    m = entry["model"]
-    # The engine's regression refits keep min(burn, 250) and max(100, nsave)
-    # of the original fit (specification, "Settings of the refits").
-    sel = permutation_selection(_input(data.X), data.y;
-        nreplicates = Int(spec["nreplicates"]), npermutations = Int(spec["npermutations"]),
-        ntrees = Int(spec["ntrees_permute"]), alpha = Float64(spec["alpha"]),
-        nburn = min(Int(spec["burn"]), 250), nsave = max(100, Int(spec["nsave"])),
-        missing_indicators = m["indicators"], k = Float64(m["k"]), beta = Float64(m["beta"]),
-        nu = Float64(m["nu"]), calibration_q = Float64(m["q"]),
-        seed = parse(Int, seed_label))
-    julia = Dict("local" => sort(sel.var"local"), "global_max" => sort(sel.global_max),
-        "global_se" => sort(sel.global_se))
+    engine, _ = engine_selection(entry, spec, seed_label, dir)
+    julia, sel = julia_selection(entry, data, spec, parse(Int, seed_label))
     return Dict{String,Any}("workload" => entry["id"], "engine" => engine, "julia" => julia,
         "agree" => Dict(t => engine[t] == julia[t] for t in keys(engine)),
         "julia_observed" => Dict(zip(sel.names, sel.observed)),
         "julia_multiplier" => sel.global_se_multiplier)
+end
+
+# ─── Selection frequency (amendment 3) ──────────────────────────────────────
+
+"""
+    wilson(x, n, z) -> (lower, upper)
+
+Wilson's score interval for a binomial proportion `x / n` at the normal
+quantile `z`.
+"""
+function wilson(x::Integer, n::Integer, z::Real)
+    p = x / n
+    d = 1 + z^2 / n
+    centre = (p + z^2 / (2n)) / d
+    half = z / d * sqrt(p * (1 - p) / n + z^2 / (4n^2))
+    return (max(0.0, centre - half), min(1.0, centre + half))
+end
+
+"""
+    newcombe(xa, na, xb, nb, z) -> (lower, upper)
+
+Newcombe's (1998, method 10) hybrid score interval for the difference
+`xa / na - xb / nb` of two independent proportions, built from the Wilson
+intervals of each at the normal quantile `z`.
+"""
+function newcombe(xa::Integer, na::Integer, xb::Integer, nb::Integer, z::Real)
+    pa, pb = xa / na, xb / nb
+    la, ua = wilson(xa, na, z)
+    lb, ub = wilson(xb, nb, z)
+    d = pa - pb
+    return (d - sqrt((pa - la)^2 + (ub - pb)^2), d + sqrt((ua - pa)^2 + (pb - lb)^2))
+end
+
+"""
+    frequency_verdict(lower, upper, margin) -> String
+
+The declared rule of amendment 3 on the interval of a difference of
+selection proportions: "pass" (equivalence by two one-sided tests) when the
+interval lies inside `(-margin, margin)`, "fail" when it lies entirely beyond
+`margin` or `-margin`, "inconclusive" otherwise.
+"""
+function frequency_verdict(lower, upper, margin)
+    -margin < lower && upper < margin && return "pass"
+    (lower > margin || upper < -margin) && return "fail"
+    return "inconclusive"
+end
+
+"""
+    frequency_seed_labels(spec) -> Vector{String}
+
+The seed label of each repetition: `seed_label_base + r` for `r` in
+`1:repetitions`.
+"""
+frequency_seed_labels(spec) =
+    [string(parse(Int, spec["seed_label_base"]) + r) for r in 1:Int(spec["repetitions"])]
+
+"""
+    selection_frequency(entry, outdir; manifest, sides) -> Dict
+
+Amendment 3: `repetitions` independent runs of each side's permutation
+selection on a workload (the engine one process each, the package one seed
+each), the number of runs in which each threshold selects each column, and
+the declared interval rule on the difference of proportions (package minus
+engine). `sides` limits the runs to "engine" or "julia" (both by default);
+the comparison is made only when both sides ran.
+"""
+function selection_frequency(entry, outdir; manifest = manifest(), sides = ("engine", "julia"),
+    log = stderr)
+    spec = manifest["selection_frequency"]
+    labels = frequency_seed_labels(spec)
+    R = length(labels)
+    data = workload(entry)
+    names = ["x$j" for j in axes(data.X, 2)]
+    counts = Dict(side => Dict(t => Dict(c => 0 for c in names) for t in SELECTION_METHODS)
+                  for side in sides)
+    observed = Dict(side => Dict(c => 0.0 for c in names) for side in sides)
+    seconds = Dict(side => 0.0 for side in sides)
+    runs = Dict(side => Any[] for side in sides)
+    for (r, label) in enumerate(labels), side in sides
+        started = time()
+        if side == "engine"
+            dir = joinpath(outdir, "$(entry["id"])__selection_frequency__$(label)")
+            write_workload(dir, entry, data)
+            selected, obs = engine_selection(entry, spec, label, dir)
+        else
+            selected, sel = julia_selection(entry, data, spec, parse(Int, label))
+            obs = Dict(zip(sel.names, sel.observed))
+        end
+        seconds[side] += time() - started
+        for t in SELECTION_METHODS, c in selected[t]
+            counts[side][t][c] += 1
+        end
+        for c in names
+            observed[side][c] += obs[c] / R
+        end
+        push!(runs[side], Dict("seed_label" => label, "selected" => selected))
+        r % 25 == 0 && println(log, "  ", side, " repetition ", r, " of ", R, " (",
+            round(seconds[side]; digits = 1), " s)")
+    end
+    out = Dict{String,Any}("workload" => entry["id"], "repetitions" => R,
+        "seed_labels" => [first(labels), last(labels)], "counts" => counts,
+        "mean_observed_proportion" => observed, "seconds" => seconds, "runs" => runs)
+    if all(in(sides), ("engine", "julia"))
+        z, margin = Float64(spec["z"]), Float64(spec["margin"])
+        rows = Any[]
+        for t in SELECTION_METHODS, c in names
+            xj, xe = counts["julia"][t][c], counts["engine"][t][c]
+            lo, hi = newcombe(xj, R, xe, R, z)
+            push!(rows, Dict("method" => t, "column" => c, "julia" => xj / R,
+                "engine" => xe / R, "difference" => (xj - xe) / R, "lower" => lo,
+                "upper" => hi, "verdict" => frequency_verdict(lo, hi, margin)))
+        end
+        methods = Dict{String,Any}()
+        for t in SELECTION_METHODS
+            v = [row["verdict"] for row in rows if row["method"] == t]
+            methods[t] = Dict("verdict" => any(==("fail"), v) ? "fail" :
+                                          all(==("pass"), v) ? "pass" : "inconclusive",
+                "counts" => Dict(k => count(==(k), v) for k in ("pass", "fail", "inconclusive")),
+                "expected" => spec["expected"][t])
+        end
+        out["comparison"] = Dict("margin" => margin, "z" => z, "rows" => rows,
+            "methods" => methods)
+    end
+    return out
 end
 
 """
