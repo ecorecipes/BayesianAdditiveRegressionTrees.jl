@@ -52,5 +52,7 @@
     {"model": "bart_heteroskedastic", "reason": "StochTree 0.4.5 warns that weights with a variance forest are unreliable; the variance forest overwrites the dataset's variance weights with its own predictions: no matched target"},
     {"engine": "dbarts, BART wbart", "reason": "weights for the constant-leaf model only, already compared in M5 (m5-oracle-manifest.json) and M8 (m8-equivalence-manifest.json); neither has leaf regression, random effects, a variance forest or causal forests"}
   ],
-  "amendments": []
+  "amendments": [
+    {"id": "amendment1", "date": "2026-11-30", "what": "After the first run (results/summary-weights-models-original.json: basis_mixture as predicted in all three comparisons; bcf_mixture 'documented' fail as predicted, 'effective_engine' and 'effective_package' fail against a prediction of pass), the engine's bcf was found to sample by default a global treatment-effect intercept tau_0 (treatment_effect_forest_params$sample_intercept = TRUE), a term the package's bcf does not have, whose conditional in R/bcf.R uses Z'Z and Z'r without the observation weights. The settings were not matched, an error of this manifest. Amendment: the adapter passes sample_intercept = FALSE for bcf; workloads, functionals, margins, chains, lengths, seeds, decision rule and predictions are unchanged. The original result stands as recorded and is reported.", "output": "results/summary-weights-models-amendment1.json"}
+  ]
 }

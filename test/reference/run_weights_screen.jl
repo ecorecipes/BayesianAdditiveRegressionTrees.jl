@@ -5,7 +5,7 @@
 #     julia +1.13 --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
 #     julia +1.13 -t 8 --project=test/reference/runner test/reference/run_weights_screen.jl
 #
-# Writes test/reference/results/summary-weights-models.json. The work
+# Writes test/reference/results/summary-weights-models-amendment1.json. The work
 # directories with the data and the engine's output go to
 # test/reference/results/records/weights/ (git-ignored). Every margin,
 # length, seed and rule is the manifest's; nothing here chooses one.
@@ -146,6 +146,8 @@ function bcf_engine_settings(data)
     return ["model" => "bcf", "ntrees_mu" => 50, "ntrees_tau" => 20,
         "leaf_variance_mu" => Float64(mu.tau2) * scale2 / sd2,
         "leaf_variance_tau" => tau.leaf_covariance[1, 1] * scale2 / sd2,
+        # Amendment 1: the engine's unweighted global treatment intercept off.
+        "sample_intercept" => "false",
         "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * scale2 / (2 * sd2)]
 end
 
@@ -210,7 +212,8 @@ function main()
         push!(summary["workloads"], Dict("id" => id, "engine_settings" => Dict(settings),
             "arms" => arms, "comparisons" => comparisons))
     end
-    path = joinpath(HERE, "results", "summary-weights-models.json")
+    # The original run (before amendment 1) is summary-weights-models-original.json.
+    path = joinpath(HERE, "results", "summary-weights-models-amendment1.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
     println(stderr, "wrote ", path)
 end

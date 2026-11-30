@@ -67,6 +67,7 @@ for (seed in seeds) {
                                                      alpha = 0.25, beta = 3,
                                                      min_samples_leaf = 1, max_depth = -1,
                                                      sample_sigma2_leaf = FALSE,
+                                                     sample_intercept = S[["sample_intercept"]] == "true",
                                                      sigma2_leaf_init = num("leaf_variance_tau")),
                observation_weights = data$w)
     stopifnot(identical(fit$model_params$propensity_covariate, "prognostic"))
