@@ -239,6 +239,10 @@ reference_transition(; kwargs...) =
     # M11: several chains, observation weights, the draw-based verbs and
     # serialization made uniform across the fit types.
     _inc("test_m11_uniform.jl")
+    # The independent check of the M11 weights derivation: replication,
+    # scale, Geweke joint-distribution tests (uses test_m11_uniform.jl's
+    # helpers, so it runs after it).
+    _inc("test_weights_verification.jl")
     _inc("test_ecological_interfaces.jl")
 
     for f in REFERENCE_FILES
