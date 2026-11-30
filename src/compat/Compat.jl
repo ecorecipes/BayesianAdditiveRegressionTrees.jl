@@ -4,8 +4,8 @@
 **Experimental.** Compatibility mode: reference profiles that reproduce the
 transition of a named release of another BART engine closely enough to be
 checked against it bit for bit. Nothing in this module is exported, its
-interface may change in any release, and it is planned to leave the package
-by version 1.0. The design is `lab/wiki/plan/parity-mode.md`.
+interface may change in any release. It ships with the package (decision
+0017). The design is `lab/wiki/plan/parity-mode.md`.
 
 A profile makes a parity claim, not a modelling recommendation: it
 reproduces its engine's conventions and its defects, which its divergence

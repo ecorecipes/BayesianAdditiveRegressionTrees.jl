@@ -2,8 +2,8 @@
 
 !!! warning "Experimental"
     Everything on this page is in the unexported submodule
-    `BayesianAdditiveRegressionTrees.Compat`. Its interface may change in any
-    release, and it is planned to leave the package by version 1.0. It exists
+    `BayesianAdditiveRegressionTrees.Compat`. It ships with the package, and
+    its interface may change in any release. It exists
     to check that code ported from another BART engine computes the same
     thing as that engine. It is not a way to fit a model: use
     [`bart`](@ref) for that.
