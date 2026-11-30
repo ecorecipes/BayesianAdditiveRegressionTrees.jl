@@ -170,14 +170,19 @@ so it discloses the training data up to the cutpoint grids.
 
 ## AbstractMCMC
 
-The package does not implement the AbstractMCMC interface yet. The design is
-noted in the milestone M5 page of the project wiki
-(`lab/wiki/milestones/m5-classic-completeness.md`): a BART model would be an
-`AbstractMCMC.AbstractModel` wrapping the training data and the model
-configuration, the sampler a `TransitionConfig`, the state a
-[`BARTSampler`](@ref), and a transition the scalar functionals of one sweep.
-It waits on the embeddable sampler being completed in milestone M5, so that
-the interface is written once against its final form.
+The particle-Gibbs sampler implements the AbstractMCMC interface, in a
+package extension that loads with AbstractMCMC, Distributions and
+LogDensityProblems. [`bart_prior`](@ref) is a Distributions.jl multivariate
+distribution for the sum of trees at the training rows, and [`PGBART`](@ref)
+is an `AbstractMCMC.AbstractSampler` on an `AbstractMCMC.LogDensityModel`
+(`step`, `getparams`, `setparams!!`). Turing runs it through
+`externalsampler`, inside `Gibbs` with other samplers; see
+[Particle Gibbs and Turing](particle_gibbs.md).
+
+The Gaussian samplers ([`bart`](@ref) and the other fitting functions) do not
+implement the interface. They run their own chains, and
+[`BARTSampler`](@ref) is the embeddable sampler for a caller that drives the
+sweeps itself.
 
 ## EcologicalInterfaces
 
