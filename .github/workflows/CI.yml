@@ -23,6 +23,24 @@ on:
           - amendment-2
           - amendment-3
         default: full
+      equivalence_screen:
+        description: 'With run_m8_m9_equivalence: run only this screen (all = every screen)'
+        type: choice
+        options:
+          - all
+          - m8
+          - flexbart
+          - softbart
+          - bartmachine
+          - bartbma
+          - bartz
+          - bartz-multivariate
+          - pymc-bart
+        default: all
+      equivalence_workload:
+        description: 'With equivalence_screen = bartz: run only this workload id of the plan (empty = all). Splits a plan that exceeds the 6-hour job limit; seeds, lengths and margins are unchanged.'
+        type: string
+        default: ''
   pull_request:
     branches:
       - main
@@ -170,7 +188,13 @@ jobs:
         env:
           KIND: ${{ inputs.equivalence_plan || 'full' }}
           SCREEN: ${{ matrix.screen }}
+          ONLY_SCREEN: ${{ inputs.equivalence_screen || 'all' }}
+          WORKLOAD: ${{ inputs.equivalence_workload }}
         run: |
+          if [ -n "$WORKLOAD" ] && [ "$ONLY_SCREEN" != bartz ]; then
+            echo "equivalence_workload needs equivalence_screen = bartz (got $ONLY_SCREEN)." >&2
+            exit 1
+          fi
           # The plan name each runner script takes, by screen and kind; empty
           # when the screen declares no plan of that kind.
           case "$KIND/$SCREEN" in
@@ -182,9 +206,14 @@ jobs:
             amendment-3/bartz) plan=amendment3 ;;
             *) plan= ;;
           esac
+          if [ "$ONLY_SCREEN" != all ] && [ "$ONLY_SCREEN" != "$SCREEN" ]; then
+            echo "Only the $ONLY_SCREEN screen was requested; nothing is run."
+            plan=
+          fi
           echo "name=$plan" >> "$GITHUB_OUTPUT"
+          echo "suffix=${plan}${WORKLOAD:+-$WORKLOAD}" >> "$GITHUB_OUTPUT"
           if [ -z "$plan" ]; then
-            echo "The $SCREEN screen declares no $KIND plan; nothing is run."
+            [ "$ONLY_SCREEN" = all ] && echo "The $SCREEN screen declares no $KIND plan; nothing is run."
           else
             echo "The $SCREEN screen runs plan $plan."
           fi
@@ -208,6 +237,7 @@ jobs:
         env:
           OUT: ${{ github.workspace }}/reference-results/${{ matrix.screen }}
           PLAN: ${{ steps.plan.outputs.name }}
+          WORKLOAD: ${{ inputs.equivalence_workload }}
         run: |
           set -euo pipefail
           . test/reference/.env/activate.sh
@@ -223,14 +253,14 @@ jobs:
             pymc-bart) "${runner[@]}" test/reference/run_m9_pymc_bart_equivalence.jl --plan "$PLAN" --out "$OUT" ;;
             bartmachine) "${runner[@]}" test/reference/run_bartmachine_equivalence.jl "$PLAN" "${checks[@]}" ;;
             bartbma) "${runner[@]}" test/reference/run_bartbma_comparison.jl ;;
-            bartz) "${runner[@]}" test/reference/run_bartz_equivalence.jl "$PLAN" "$OUT" ;;
+            bartz) "${runner[@]}" test/reference/run_bartz_equivalence.jl "$PLAN" "$OUT" "$WORKLOAD" ;;
             bartz-multivariate) "${runner[@]}" test/reference/run_bartz_multivariate.jl "$PLAN" "$OUT" ;;
           esac 2>&1 | tee "$OUT/run.log"
       - name: Upload result records
         if: always() && steps.plan.outputs.name != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: equivalence-${{ matrix.screen }}${{ steps.plan.outputs.name != 'full' && format('-{0}', steps.plan.outputs.name) || '' }}-${{ github.sha }}
+          name: equivalence-${{ matrix.screen }}${{ steps.plan.outputs.suffix != 'full' && format('-{0}', steps.plan.outputs.suffix) || '' }}-${{ github.sha }}
           path: |
             reference-results/
             test/reference/results/
