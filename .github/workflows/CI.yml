@@ -213,7 +213,9 @@ jobs:
           echo "name=$plan" >> "$GITHUB_OUTPUT"
           echo "suffix=${plan}${WORKLOAD:+-$WORKLOAD}" >> "$GITHUB_OUTPUT"
           if [ -z "$plan" ]; then
-            [ "$ONLY_SCREEN" = all ] && echo "The $SCREEN screen declares no $KIND plan; nothing is run."
+            if [ "$ONLY_SCREEN" = all ]; then
+              echo "The $SCREEN screen declares no $KIND plan; nothing is run."
+            fi
           else
             echo "The $SCREEN screen runs plan $plan."
           fi
