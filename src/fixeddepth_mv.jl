@@ -192,7 +192,7 @@ _MVScratch{T}(K::Int) where {T} = _MVScratch{T}(zeros(T, K, K), zeros(T, K, K),
 # `mf = P A^-1` (stored like bartz's `mean_factor`, so that the conditional
 # mean of the leaf is `mf' s` for a sum of residuals `s`), and the
 # log-determinant of `A`. bartz `_precompute_leaf_terms_mv` (`per_leaf`).
-function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T}, count::Integer,
+function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T}, count::Real,
     P::AbstractMatrix{T}, Lambda::AbstractMatrix{T}, scratch::_MVScratch{T}) where {T}
     A = scratch.A
     n = T(count)
@@ -220,7 +220,7 @@ end
 # The mean factor is again `P A^-1`, which applied to the sums of the observed
 # residuals gives bartz's `A^-1 B` with `B[a] = sum_b P[a, b] R[a, b]`.
 function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T},
-    counts::AbstractVector{<:Integer}, P::AbstractMatrix{T}, Lambda::AbstractMatrix{T},
+    counts::AbstractVector{<:Real}, P::AbstractMatrix{T}, Lambda::AbstractMatrix{T},
     scratch::_MVScratch{T}) where {T}
     A = scratch.A
     for j in axes(A, 2), i in axes(A, 1)
@@ -768,7 +768,7 @@ mutable struct MultivariateSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
     const slot_nodes::Vector{Int32}
     const sums::Matrix{Float64}      # K x maxslots
     const slot_count::Vector{Int}
-    const slot_valid::Matrix{Int}    # K x maxslots: observed entries (with a mask)
+    const slot_valid::Matrix{Float64} # K x maxslots: precision totals (mask, weights)
     const slot_old::Matrix{T}        # K x maxslots
     const delta::Matrix{T}           # K x nnodes
     const newidx::Vector{Int32}
@@ -782,9 +782,17 @@ mutable struct MultivariateSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
     grow_accepted::Int
     prune_proposed::Int
     prune_accepted::Int
+    # Backlog gap 7: known observation weights, one per row (bartz's
+    # `error_scale` of shape `(n,)` is `weight_convention = :sd_multiplier`):
+    # as supplied (or `nothing`), their convention, and the precisions
+    # `omega` (empty without weights or when every precision is one).
+    const weights::Union{Nothing,Vector{T}}
+    const weight_convention::Symbol
+    const precision::Vector{T}
 end
 
 ncomponents(s::MultivariateSampler) = length(s.kinds)
+_mv_weighted(s::MultivariateSampler) = !isempty(s.precision)
 
 function Base.show(io::IO, s::MultivariateSampler{T}) where {T}
     n, p = size(s.data.bins)
@@ -800,7 +808,7 @@ function MultivariateSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
     sigma_df = 3.0, sigma_scale = nothing, sigma_init = nothing, error_precision = nothing,
     sample_error_precision = true, float_type = Float64, refresh_every = 100,
     seed = nothing, rng = nothing, cutpoints = nothing, chain::Integer = 1,
-    missing = nothing)
+    missing = nothing, weights = nothing, weight_convention = :precision)
     data, Yt, kinds, mask = _mv_data(X, Y, outcome_types, float_type, cutpoints, missing)
     realized_seed = _resolve_seed(seed, rng)
     m = _check_integer("ntrees", ntrees; min = 1)
@@ -811,7 +819,8 @@ function MultivariateSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
     return _mv_sampler(data, Yt, kinds, priors; mask = mask, max_depth = max_depth, ntrees = m,
         alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
         sample_error_precision = sample_error_precision, refresh_every = refresh_every,
-        seed = realized_seed, chain = chain)
+        seed = realized_seed, chain = chain, weights = weights,
+        weight_convention = weight_convention)
 end
 
 function _mv_data(X, Y, outcome_types, float_type, cutpoints, missing = nothing)
@@ -834,7 +843,7 @@ end
 function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Symbol},
     priors::NamedTuple; max_depth, ntrees::Int, alpha, beta, min_leaf_n,
     sample_error_precision, refresh_every, seed::UInt64, chain::Integer,
-    mask = nothing) where {T,B}
+    mask = nothing, weights = nothing, weight_convention = :precision) where {T,B}
     D = _fd_check_depth(max_depth)
     a = _check_open_unit("alpha", alpha)
     b = _check_nonnegative("beta", beta)
@@ -843,6 +852,17 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
         "sample_error_precision must be true or false, got $(repr(sample_error_precision))"))
     refresh = _check_integer("refresh_every", refresh_every; min = 1)
     K, n = size(Yt)
+    convention = _check_weight_convention(weight_convention)
+    raw = weights === nothing ? nothing : _check_precision_weights(T, weights, n)
+    precision = T[]
+    if raw !== nothing
+        any(k -> k === :binary, kinds) && throw(NotImplementedError("weights",
+            "observation weights with a binary component", "weights with every " *
+            "component continuous (a weighted probit likelihood is a different model; " *
+            "lab/wiki/specs/observation-weights-models.md)"))
+        _precision_weights!(precision, raw, convention)
+        all(isone, precision) && empty!(precision)
+    end
     m = ntrees
     ninternal = _fd_ninternal(D)
     nnodes = _fd_nnodes(D)
@@ -883,9 +903,9 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
         seed, sample_error_precision && priors.error_mode !== :fixed, refresh,
         T.(priors.error_precision), Lambda, zero(T), fill(zero_move, m), zeros(Int32, nnodes),
         zeros(Int32, maxslots), zeros(Float64, K, maxslots), zeros(Int, maxslots),
-        zeros(Int, K, maxslots), zeros(T, K, maxslots), zeros(T, K, nnodes), Int32.(1:nnodes), Int32[],
+        zeros(Float64, K, maxslots), zeros(T, K, maxslots), zeros(T, K, nnodes), Int32.(1:nnodes), Int32[],
         zeros(Float64, K, maxslots), zeros(T, K, K, 3), zeros(T, K, K, 3), scratch, 0, 0, 0,
-        0, 0)
+        0, 0, raw, weights === nothing ? :none : convention, precision)
     _mv_update_logdet_prior!(s)
     return s
 end
@@ -920,7 +940,7 @@ function _mv_pass!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     c = move.cut
     left = 2u
     count = 0
-    if s.mask_mode !== :none
+    if s.mask_mode !== :none || _mv_weighted(s)
         return _mv_pass_masked!(s, prev, cur, move, nslots, count_node)
     end
     @inbounds for i in axes(residual, 2)
@@ -946,9 +966,11 @@ function _mv_pass!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     return count
 end
 
-# `_mv_pass!` with a missingness mask: the sums and the counts by slot are
-# over the observed entries only (bartz `sum_resid` of `resid * prec_scale`
-# with the precision scale zero at masked entries, and `compute_prec_trees`).
+# `_mv_pass!` with a missingness mask or observation weights: the sums and
+# the precision totals by slot are over the observed entries only, each
+# entry weighted by its row's precision `omega_i` (one without weights)
+# (bartz `sum_resid` of `resid * prec_scale` with the precision scale zero at
+# masked entries, and `compute_prec_trees`).
 function _mv_pass_masked!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     move::_FDMove, nslots::Int, count_node::Int) where {T}
     bins = s.data.bins
@@ -960,9 +982,12 @@ function _mv_pass_masked!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     slot = s.slot
     acc = s.acc
     valid = s.slot_valid
+    masked = s.mask_mode !== :none
+    weighted = _mv_weighted(s)
+    omega = s.precision
     K = size(residual, 1)
     fill!(view(acc, :, 1:nslots), 0.0)
-    fill!(view(valid, :, 1:nslots), 0)
+    fill!(view(valid, :, 1:nslots), 0.0)
     grow = move.grow
     u = move.node
     v = Int(move.var)
@@ -983,10 +1008,20 @@ function _mv_pass_masked!(s::MultivariateSampler{T}, prev::Int, cur::Int,
             index[i, cur] = b
         end
         k = slot[b]
-        for j in 1:K
-            if observed[j, i]
-                acc[j, k] += residual[j, i]
-                valid[j, k] += 1
+        if weighted
+            w = omega[i]
+            for j in 1:K
+                if !masked || observed[j, i]
+                    acc[j, k] += Float64(w * residual[j, i])
+                    valid[j, k] += Float64(w)
+                end
+            end
+        else
+            for j in 1:K
+                if observed[j, i]
+                    acc[j, k] += residual[j, i]
+                    valid[j, k] += 1
+                end
             end
         end
         count += b == count_node
@@ -1041,7 +1076,7 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
     sums = s.sums
     slot_count = s.slot_count
     slot_old = s.slot_old
-    masked = s.mask_mode !== :none
+    masked = s.mask_mode !== :none || _mv_weighted(s)
     entries = s.mask_mode === :entries
     valid = s.slot_valid
     # Counts, old values and partial-residual sums of the leaves of the grown
@@ -1175,7 +1210,7 @@ end
 end
 
 function _mv_draw_leaf!(out::AbstractVector{T}, rng::AbstractRNG, svec::AbstractVector{T},
-    count::Union{Integer,AbstractVector{<:Integer}}, P, Lambda, mf, L, z::Vector{T},
+    count::Union{Real,AbstractVector{<:Real}}, P, Lambda, mf, L, z::Vector{T},
     scratch) where {T}
     _mv_leaf_terms!(mf, L, count, P, Lambda, scratch)
     for j in eachindex(z)
@@ -1249,11 +1284,15 @@ function _mv_step_error_precision!(s::MultivariateSampler{T}) where {T}
         # the observed rows and their number (bartz `_step_error_cov_inv_mv`).
         S = zeros(K, K)
         nobs = 0
+        weighted = _mv_weighted(s)
         @inbounds for i in 1:n
             masked && !s.observed[1, i] && continue
             nobs += 1
+            # With weights the scatter is `sum omega_i r_i r_i'` and the
+            # degrees of freedom still count rows (precision weights).
+            w = weighted ? Float64(s.precision[i]) : 1.0
             for b in 1:K
-                rb = Float64(s.residual[b, i])
+                rb = weighted ? w * Float64(s.residual[b, i]) : Float64(s.residual[b, i])
                 for a in 1:K
                     S[a, b] += Float64(s.residual[a, i]) * rb
                 end
@@ -1269,7 +1308,8 @@ function _mv_step_error_precision!(s::MultivariateSampler{T}) where {T}
             for i in 1:n
                 masked && !s.observed[j, i] && continue
                 nobs += 1
-                ss += abs2(Float64(s.residual[j, i]))
+                ss += _mv_weighted(s) ? Float64(s.precision[i]) * abs2(Float64(s.residual[j, i])) :
+                      abs2(Float64(s.residual[j, i]))
             end
             # bartz `_step_error_cov_inv_diag`: the count of observed entries.
             shape = priors.error_marginal_df / 2 + nobs / 2
@@ -1431,6 +1471,10 @@ struct MultivariateFit{T<:AbstractFloat,B<:Unsigned}
     prune_accepted::Int
     prune_proposed::Int
     missing::Union{Nothing,Vector{Bool},Matrix{Bool}}
+    # Backlog gap 7 (fit format 5): the observation weights as supplied and
+    # their convention, or `nothing` and `:none`.
+    weights::Union{Nothing,Vector{T}}
+    weight_convention::Symbol
 end
 
 # The mask as the caller gives it (`true` masked): a vector of `n` for whole
@@ -1451,7 +1495,8 @@ end
 
 const _MV_SAMPLER_KEYWORDS = (:outcome_types, :max_depth, :ntrees, :k, :alpha, :beta,
     :min_leaf_n, :tau_num, :sigma_mu_df, :leaf_precision, :offset, :sigma_df, :sigma_scale,
-    :sigma_init, :error_precision, :sample_error_precision, :refresh_every, :missing)
+    :sigma_init, :error_precision, :sample_error_precision, :refresh_every, :missing,
+    :weights, :weight_convention)
 
 """
     bart_multivariate(X, Y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
@@ -1517,7 +1562,8 @@ function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nth
         alpha = 0.95, beta = 2.0, min_leaf_n = 1, tau_num = nothing, sigma_mu_df = nothing,
         leaf_precision = nothing, offset = nothing, sigma_df = 3.0, sigma_scale = nothing,
         sigma_init = nothing, error_precision = nothing, sample_error_precision = true,
-        refresh_every = 100, missing = nothing, kwargs...)
+        refresh_every = 100, missing = nothing, weights = nothing,
+        weight_convention = :precision, kwargs...)
     data, Yt, kinds, mask = _mv_data(X, Y, options.outcome_types, float_type, cutpoints,
         options.missing)
     realized_seed = _resolve_seed(seed, rng)
@@ -1531,7 +1577,8 @@ function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nth
         ntrees = m, alpha = options.alpha, beta = options.beta,
         min_leaf_n = options.min_leaf_n,
         sample_error_precision = options.sample_error_precision,
-        refresh_every = options.refresh_every, seed = realized_seed, chain = c)
+        refresh_every = options.refresh_every, seed = realized_seed, chain = c,
+        weights = options.weights, weight_convention = options.weight_convention)
                 for c in 1:chains]
     first = samplers[1]
     T = eltype(data.y)
@@ -1572,7 +1619,7 @@ function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nth
         leaf, error_precision, leaf_precision, realized_seed, draws, warmup, step, chains,
         sum(s.grow_accepted for s in samplers), sum(s.grow_proposed for s in samplers),
         sum(s.prune_accepted for s in samplers), sum(s.prune_proposed for s in samplers),
-        _mv_mask_record(mask))
+        _mv_mask_record(mask), first.weights, first.weight_convention)
 end
 
 # The offset plus the forest of every draw at the rows of `bins`,

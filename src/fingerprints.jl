@@ -374,20 +374,26 @@ struct GaussianModelConfig <: AbstractModelConfig
             "nu and lambda must give a positive finite noise scale nu * lambda / 2, " *
             "got nu = $(repr(nu)), lambda = $(repr(lambda))"))
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
-        # The contract disallows empty training leaves (AGENTS.md, "MVP
-        # contract"); an empty-leaf support policy is a different prior.
-        min_leaf_checked >= 1 ||
-            throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
         max_depth_checked =
             max_depth === nothing ? nothing : _check_integer("max_depth", max_depth; min = 0)
         variable_mass_checked = _model_option(:variable_mass, variable_mass)
         forced_checked = _model_option(:forced_terminal_policy, forced_terminal_policy)
         constraint_checked = _model_option(:constraint_policy, constraint_policy)
+        # The contract disallows empty training leaves (AGENTS.md, "MVP
+        # contract"); an empty-leaf support policy is a different prior. It
+        # exists only under the globally conditioned prior (backlog gap 7, the
+        # fixed-depth model): there the rule measure never looks at the
+        # training rows, and `min_leaf_n = 0` drops the indicator on the leaf
+        # counts, leaving the grid prior itself, normalized for every split
+        # weight vector. The pointer-based samplers refuse it (`TreePrior`).
+        min_leaf_checked >= 1 || constraint_checked === :globally_conditioned_prior ||
+            throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
         small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
             forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
         split_prior_checked, sparsity_checked, weights_checked, weights_digest =
             _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
-                constraint_checked)
+                constraint_checked; min_leaf_n = min_leaf_checked,
+                variable_mass = variable_mass_checked, small_node_n = small_n_checked)
         _model_option(:likelihood, likelihood) === :gaussian_identity || throw(ArgumentError(
             "a GaussianModelConfig has likelihood = :gaussian_identity, got " *
             "$(repr(likelihood)); a probit model is a ProbitModelConfig and a logit model a " *
@@ -465,16 +471,30 @@ _samples_leaf_variance(c::AbstractModelConfig) = c.leaf_variance_prior !== :fixe
 # their digest, checked together. Shared by the Gaussian and probit
 # configurations.
 function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
-    constraint_policy::Symbol)
+    constraint_policy::Symbol; min_leaf_n::Int = 1,
+    variable_mass::Symbol = :uniform_eligible_variables, small_node_n::Int = 0)
     split_prior isa AbstractSplitPrior || throw(ArgumentError(
         "split_prior must be an AbstractSplitPrior, got $(repr(split_prior))"))
     if split_prior isa DirichletSplitPrior
         (split_prior.groups !== nothing && split_prior.rho !== nothing) || throw(ArgumentError(
             "a DirichletSplitPrior in a model configuration must be realized (groups and " *
             "rho given), got $(repr(split_prior))"))
-        constraint_policy === :local_legal_rule_prior || throw(NotImplementedError(
-            "split_prior", "DirichletSplitPrior with constraint_policy = $(repr(constraint_policy))",
-            "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior"))
+        # Under the globally conditioned prior the tree prior is normalized
+        # by `Z(s)`, the prior probability that every leaf holds `min_leaf_n`
+        # rows, which depends on the split weights and is not computable; with
+        # `min_leaf_n = 0` (and no small-node factor, and the eligible-variable
+        # mass) there is no such indicator and `Z(s) = 1` exactly
+        # (lab/wiki/specs/dirichlet-split-prior.md, addendum of backlog gap 7).
+        exact_grid = constraint_policy === :globally_conditioned_prior && min_leaf_n == 0 &&
+                     variable_mass === :uniform_eligible_variables && small_node_n == 0
+        (constraint_policy === :local_legal_rule_prior || exact_grid) ||
+            throw(NotImplementedError("split_prior",
+                "DirichletSplitPrior with constraint_policy = $(repr(constraint_policy)), " *
+                "min_leaf_n = $min_leaf_n, variable_mass = $(repr(variable_mass)) and " *
+                "small_node_n = $small_node_n (the tree prior's normalizing constant " *
+                "depends on the split probabilities)",
+                "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior, or " *
+                "with :globally_conditioned_prior and min_leaf_n = 0"))
     end
     expected = split_prior isa DirichletSplitPrior ? :dirichlet : :off
     sparsity_checked = sparsity === nothing ? expected : _model_option(:sparsity, sparsity)

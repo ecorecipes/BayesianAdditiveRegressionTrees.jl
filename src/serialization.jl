@@ -68,9 +68,16 @@
 # loads as the same fit. Such a record that already holds one of the fields is
 # damaged.
 
+#
+# Version 5 (unreleased; backlog gap 7, bartz's options on the fixed-depth and
+# multivariate models) adds the fields of `_FIELDS_ADDED_V5`, read from an
+# older record in the same way: each takes the value of a fit made without
+# the option it records (`nothing`, and `:none` for a weight convention). A
+# record older than version 4 lacks the fields of both lists.
+
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 4
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
+const _FIT_FORMAT_VERSION = 5
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -99,6 +106,19 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
         "FixedDepthFit" => ["move_counts" => none],
     )
 end
+# Type name => the fields added in version 5, as `_FIELDS_ADDED_V4`.
+const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
+    no_weights = () -> _node("symbol", "v" => "none")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # The split-variable prior's draws, observation weights and a sampled
+        # leaf variance of the fixed-depth model (backlog gap 7).
+        "FixedDepthFit" => ["split_probabilities" => none, "concentration" => none,
+            "weights" => none, "weight_convention" => no_weights, "leaf_variance" => none],
+        # Observation weights of the multivariate model (backlog gap 7).
+        "MultivariateFit" => ["weights" => none, "weight_convention" => no_weights],
+    )
+end
+
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -345,6 +365,7 @@ function _fit_from_document(document)
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
     version < 4 && _upgrade_v3!(root)
+    version < 5 && _upgrade_added!(root, _FIELDS_ADDED_V5, 5)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -400,41 +421,51 @@ end
 # A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
 # the value of a fit made without the options they record, in every struct
 # node of the listed types, however deeply nested.
-function _upgrade_v3!(node)
+_upgrade_v3!(node) = _upgrade_added!(node, _FIELDS_ADDED_V4, 4)
+
+# Supply the fields of `added` (a `_FIELDS_ADDED_V*` list) that a record
+# older than `version` lacks.
+function _upgrade_added!(node, added_fields, version::Int)
     if node isa AbstractVector
-        foreach(_upgrade_v3!, node)
+        foreach(item -> _upgrade_added!(item, added_fields, version), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            added = get(added_fields, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
                 for (name, value) in added
                     haskey(fields, name) && _throw_corrupt(
-                        "a record older than version 4 has the field $(repr(name)) of " *
-                        "$(node["type"])")
+                        "a record older than version $version has the field " *
+                        "$(repr(name)) of $(node["type"])")
                     fields[name] = value()
                 end
             end
         end
-        foreach(_upgrade_v3!, values(node))
+        foreach(item -> _upgrade_added!(item, added_fields, version), values(node))
     end
     return node
 end
 
 # The inverse of `_upgrade_v3!`, for the tests: delete the fields of
-# `_FIELDS_ADDED_V4` from every struct node, as a record of version 3 has them.
-function _strip_v4_fields!(node)
+# `_FIELDS_ADDED_V4` and `_FIELDS_ADDED_V5` from every struct node, as a
+# record of version 3 has them.
+_strip_v4_fields!(node) = _strip_v5_fields!(_strip_added!(node, _FIELDS_ADDED_V4))
+
+# The same for a record of version 4: only the fields of `_FIELDS_ADDED_V5`.
+_strip_v5_fields!(node) = _strip_added!(node, _FIELDS_ADDED_V5)
+
+function _strip_added!(node, added_fields)
     if node isa AbstractVector
-        foreach(_strip_v4_fields!, node)
+        foreach(item -> _strip_added!(item, added_fields), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            added = get(added_fields, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
                 foreach(entry -> delete!(fields, first(entry)), added)
             end
         end
-        foreach(_strip_v4_fields!, values(node))
+        foreach(item -> _strip_added!(item, added_fields), values(node))
     end
     return node
 end

@@ -137,7 +137,7 @@ end
 #
 # The conditional variance of a leaf holding `count` rows and the factor that
 # turns the sum of its partial residuals into its conditional mean.
-@inline function _fd_leaf_terms(count::Integer, error_precision::T,
+@inline function _fd_leaf_terms(count::Real, error_precision::T,
     leaf_precision::T) where {T}
     var_post = inv(T(count) * error_precision + leaf_precision)
     return var_post, var_post * error_precision
@@ -149,7 +149,7 @@ end
 # sum `sums[3]` and `counts[3]` rows into children with `sums[1:2]` and
 # `counts[1:2]`: `log m(left) + log m(right) - log m(node)` up to the terms that
 # cancel. bartz `_compute_likelihood_ratio_uv`, evaluated in the same order.
-function _fd_log_likelihood_ratio(sums::NTuple{3,T}, counts::NTuple{3,<:Integer},
+function _fd_log_likelihood_ratio(sums::NTuple{3,T}, counts::NTuple{3,<:Real},
     error_precision::T, leaf_precision::T) where {T}
     lrt = ntuple(Val(3)) do j
         _, mean_factor = _fd_leaf_terms(counts[j], error_precision, leaf_precision)
@@ -274,7 +274,7 @@ mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:
     const seed::UInt64
     const sigest::Float64
     const sample_sigma2::Bool
-    const leaf_precision::T
+    leaf_precision::T
     const refresh_every::Int
     # Per-sweep and per-tree scratch, shared with the engine.
     const moves::Vector{_FDMove{T}}
@@ -292,7 +292,29 @@ mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:
     grow_accepted::Int
     prune_proposed::Int
     prune_accepted::Int
+    # Backlog gap 7. The split-variable prior (`ncuts` above is zero for a
+    # predictor of fixed weight zero, so that it is never eligible).
+    const split::_FDSplit
+    # Known observation weights: the weights as supplied (or `nothing`), their
+    # convention, and the precisions `omega` (empty when there are no weights
+    # or every precision is one, which takes the unweighted path); with
+    # precisions, the precision total of every slot of the grown tree.
+    const weights::Union{Nothing,Vector{T}}
+    const weight_convention::Symbol
+    const precision::Vector{T}
+    const slot_weight::Vector{Float64}
+    # A sampled leaf variance: the prior's (shape, scale) on the transformed
+    # scale, or `nothing`; the current draw is `1 / leaf_precision`.
+    const leaf_prior::Union{Nothing,NTuple{2,Float64}}
+    leaf_variance::Float64
 end
+
+_fd_weighted(s::FixedDepthSampler) = !isempty(s.precision)
+
+# The split-variable prior the proposal reads: the multivariate sampler has
+# the uniform one only.
+_fd_split(s::FixedDepthSampler) = s.split
+_fd_split(::_FDHeapSampler) = nothing
 
 function Base.show(io::IO, s::FixedDepthSampler{T}) where {T}
     n, p = size(s.data.bins)
@@ -330,6 +352,7 @@ end
 # number of rows in node `count_node` (the left child of a grow).
 function _fd_pass!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
     move::_FDMove, nslots::Int, count_node::Int) where {T}
+    _fd_weighted(s) && return _fd_pass_weighted!(e, s, prev, cur, move, nslots, count_node)
     bins = s.data.bins
     residual = e.residual
     index = e.index
@@ -365,8 +388,57 @@ function _fd_pass!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
     return count
 end
 
-# Apply the decision on the last tree and return the sum of squared residuals.
+# `_fd_pass!` with known precisions `omega` (backlog gap 7,
+# lab/wiki/specs/observation-weights.md): the slot sums are `sum omega_i r_i`,
+# and the precision total `sum omega_i` of every slot is summed with them
+# (the row count of the left child of a grow is still counted, for
+# `min_leaf_n`). Both are recomputed from the rows at every pass, so nothing
+# is derived by difference.
+function _fd_pass_weighted!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
+    move::_FDMove, nslots::Int, count_node::Int) where {T}
+    bins = s.data.bins
+    residual = e.residual
+    index = e.index
+    delta = s.delta
+    newidx = s.newidx
+    slot = s.slot
+    omega = s.precision
+    acc = e.acc
+    wacc = s.slot_weight
+    fill!(view(acc, 1:nslots), 0.0)
+    fill!(view(wacc, 1:nslots), 0.0)
+    grow = move.grow
+    u = move.node
+    v = Int(move.var)
+    c = move.cut
+    left = 2u
+    count = 0
+    for i in eachindex(residual)
+        r = residual[i]
+        if prev > 0
+            b = Int(index[i, prev])
+            r = r + delta[b]
+            residual[i] = r
+            index[i, prev] = newidx[b]
+        end
+        b = Int(index[i, cur])
+        if grow && b == u
+            b = left + (bins[i, v] >= c)
+            index[i, cur] = b
+        end
+        k = slot[b]
+        acc[k] += Float64(omega[i] * r)
+        wacc[k] += Float64(omega[i])
+        count += b == count_node
+    end
+    copyto!(s.sums, 1, acc, 1, nslots)
+    return count
+end
+
+# Apply the decision on the last tree and return the sum of squared residuals
+# (weighted by the precisions, if any).
 function _fd_finish!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int) where {T}
+    _fd_weighted(s) && return _fd_finish_weighted!(e, s, prev)
     residual = e.residual
     index = e.index
     delta = s.delta
@@ -378,6 +450,23 @@ function _fd_finish!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int) where {T}
         residual[i] = r
         index[i, prev] = newidx[b]
         ssr += Float64(r) * Float64(r)
+    end
+    return ssr
+end
+
+function _fd_finish_weighted!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int) where {T}
+    residual = e.residual
+    index = e.index
+    delta = s.delta
+    newidx = s.newidx
+    omega = s.precision
+    ssr = 0.0
+    for i in eachindex(residual)
+        b = Int(index[i, prev])
+        r = residual[i] + delta[b]
+        residual[i] = r
+        index[i, prev] = newidx[b]
+        ssr += Float64(omega[i]) * Float64(r) * Float64(r)
     end
     return ssr
 end
@@ -413,7 +502,9 @@ function FixedDepthSampler(X::AbstractMatrix, y::AbstractVector; max_depth = 5,
     ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
     min_leaf_n = 1, sigest = nothing, sample_sigma2 = true, initial_sigma2 = nothing,
     float_type = Float64, device = nothing, refresh_every = 100, seed = nothing,
-    rng = nothing, cutpoints = nothing, chain::Integer = 1)
+    rng = nothing, cutpoints = nothing, chain::Integer = 1,
+    split_prior = UniformSplitPrior(), weights = nothing, weight_convention = :precision,
+    sample_leaf_scale = false)
     data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints)
     sigest_value, _ = _resolve_sigest(X, y, sigest)
     realized_seed = _resolve_seed(seed, rng)
@@ -421,19 +512,40 @@ function FixedDepthSampler(X::AbstractMatrix, y::AbstractVector; max_depth = 5,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
         min_leaf_n = min_leaf_n, sample_sigma2 = sample_sigma2,
         initial_sigma2 = initial_sigma2, device = device, refresh_every = refresh_every,
-        seed = realized_seed, chain = chain)
+        seed = realized_seed, chain = chain, split_prior = split_prior, weights = weights,
+        weight_convention = weight_convention, sample_leaf_scale = sample_leaf_scale)
 end
 
 function _fd_sampler(data::BARTData{T,B}, sigest_value::Float64; max_depth, ntrees, k, nu,
     calibration_q, alpha, beta, min_leaf_n, sample_sigma2, initial_sigma2, device,
-    refresh_every, seed::UInt64, chain::Integer) where {T,B}
+    refresh_every, seed::UInt64, chain::Integer, split_prior = UniformSplitPrior(),
+    weights = nothing, weight_convention = :precision, sample_leaf_scale = false) where {T,B}
     D = _fd_check_depth(max_depth)
+    n = length(data.y)
+    convention = _check_weight_convention(weight_convention)
+    raw = weights === nothing ? nothing : _check_precision_weights(T, weights, n)
+    weight_fields = weights === nothing ? (;) :
+                    (weights = convention, weights_sha256 = _weights_digest(weights))
+    if weights !== nothing && device !== nothing
+        throw(NotImplementedError("weights", "observation weights with device = " *
+            "$(repr(device))", "weights with device = nothing (the host loops); the " *
+            "KernelAbstractions kernels sum unweighted residuals only"))
+    end
     model = gaussian_model_config(data; sigest = sigest_value, ntrees = ntrees, k = k,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
         min_leaf_n = min_leaf_n, max_depth = D,
         constraint_policy = :globally_conditioned_prior,
         forced_terminal_policy = :no_grid_rule_or_max_depth,
-        model_id = "fixed_depth_heap_grid_conditioned")
+        model_id = "fixed_depth_heap_grid_conditioned", split_prior = split_prior,
+        weight_fields...)
+    leaf_option = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
+    leaf_prior = nothing
+    if leaf_option !== nothing
+        leaf_prior = _realize_leaf_scale(leaf_option, _leaf_variance(model),
+            model.response_scale)
+        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = leaf_prior[1], leaf_variance_scale = leaf_prior[2])
+    end
     sample_sigma2 isa Bool ||
         throw(ArgumentError("sample_sigma2 must be true or false, got $(repr(sample_sigma2))"))
     refresh = _check_integer("refresh_every", refresh_every; min = 1)
@@ -444,9 +556,23 @@ function _fd_sampler(data::BARTData{T,B}, sigest_value::Float64; max_depth, ntre
     nnodes = _fd_nnodes(D)
     maxslots = 1 << D
     ncuts = Int32[length(c) for c in data.cutpoints]
+    split = _FDSplit(model.split_prior, length(ncuts))
+    # A predictor of fixed weight zero has no rule anywhere: it is never
+    # eligible, as if it had no cutpoint.
+    if model.split_prior isa FixedSplitPrior
+        for v in eachindex(ncuts)
+            model.split_prior.weights[v] > 0 || (ncuts[v] = 0)
+        end
+    end
     p_split = T[d < D ? T(model.alpha) / T(1 + d)^T(model.beta) : zero(T) for d in 0:D]
     I = _fd_index_type(D)
     engine = _fd_engine(device, T, I, data, m, maxslots)
+    precision = T[]
+    if raw !== nothing
+        _precision_weights!(precision, raw, convention)
+        # Unit precisions take the unweighted path, bit for bit.
+        all(isone, precision) && empty!(precision)
+    end
     count = zeros(Int32, nnodes, m)
     count[1, :] .= length(data.y)
     growable = zeros(Bool, ninternal, m)
@@ -460,7 +586,8 @@ function _fd_sampler(data::BARTData{T,B}, sigest_value::Float64; max_depth, ntre
         sample_sigma2, inv(T(_leaf_variance(model))), refresh, fill(zero_move, m),
         zeros(Int32, nnodes), zeros(Int32, maxslots), zeros(Float64, maxslots),
         zeros(Int, maxslots), zeros(T, maxslots), zeros(T, nnodes), Int32.(1:nnodes), Int32[], T(sigma2), 0, 0, 0, 0,
-        0)
+        0, split, raw, weights === nothing ? :none : convention, precision,
+        zeros(Float64, maxslots), leaf_prior, _leaf_variance(model))
 end
 
 # ─── Proposal (bartz propose_moves) ─────────────────────────────────────────
@@ -490,10 +617,17 @@ function _fd_propose(rng::AbstractRNG, s::_FDHeapSampler{T}, t::Int) where {T}
             node = candidate
             cumulative > target && break
         end
-        # A variable uniformly among those with an eligible cutpoint, then one
-        # of its cutpoints uniformly.
-        navail = _fd_num_available(var, cut, s.ncuts, node)
-        v, l, r = _fd_nth_available(var, cut, s.ncuts, node, rand(rng, 1:navail))
+        # A variable among those with an eligible cutpoint, uniformly or in
+        # proportion to its split weight (bartz `choose_variable`), then one of
+        # its cutpoints uniformly. The variable's proposal mass equals its
+        # prior mass, so the ratio has no variable term.
+        split = _fd_split(s)
+        v, l, r = if split === nothing || split.kind === :uniform
+            navail = _fd_num_available(var, cut, s.ncuts, node)
+            _fd_nth_available(var, cut, s.ncuts, node, rand(rng, 1:navail))
+        else
+            _fd_weighted_available(rng, split.log_weights, var, cut, s.ncuts, node)
+        end
         c = Int32(rand(rng, l:(r - Int32(1))))
         return _fd_move(s, t, true, node, v, c, logu)
     end
@@ -642,12 +776,19 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
     sums = s.sums
     slot_count = s.slot_count
     slot_old = s.slot_old
+    # With observation weights the precision total of a slot (`sum omega`)
+    # takes the place of its row count in every Gaussian term
+    # (lab/wiki/specs/observation-weights.md); the row counts still decide
+    # `min_leaf_n`.
+    weighted = _fd_weighted(s)
+    wslot = s.slot_weight
     for k in 1:nslots
         node = Int(s.slot_nodes[k])
         nb, old = _fd_node_count_old(s, t, move, node, count_left)
         slot_count[k] = nb
         slot_old[k] = old
-        sums[k] = Float64(T(sums[k]) + T(nb) * old)
+        sums[k] = weighted ? Float64(T(sums[k]) + T(wslot[k]) * old) :
+                  Float64(T(sums[k]) + T(nb) * old)
     end
     acc = false
     if move.allowed
@@ -656,7 +797,11 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
         nl, nr = slot_count[kl], slot_count[kr]
         sl, sr = T(sums[kl]), T(sums[kr])
         if nl >= s.model.min_leaf_n && nr >= s.model.min_leaf_n
-            llk = _fd_log_likelihood_ratio((sl, sr, sl + sr), (nl, nr, nl + nr),
+            llk = weighted ?
+                  _fd_log_likelihood_ratio((sl, sr, sl + sr),
+                (T(wslot[kl]), T(wslot[kr]), T(wslot[kl]) + T(wslot[kr])), error_precision,
+                leaf_precision) :
+                  _fd_log_likelihood_ratio((sl, sr, sl + sr), (nl, nr, nl + nr),
                 error_precision, leaf_precision)
             log_ratio = move.log_trans_prior + llk
             log_ratio = move.grow ? log_ratio : -log_ratio
@@ -678,13 +823,15 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
         if to_prune && (node >> 1) == u
             if node == 2u
                 kr = Int(s.slot[2u + 1])
-                leaf[u] = _fd_draw_leaf(rng, T(sums[k]) + T(sums[kr]),
-                    slot_count[k] + slot_count[kr], error_precision, leaf_precision)
+                prec = weighted ? T(wslot[k]) + T(wslot[kr]) : slot_count[k] + slot_count[kr]
+                leaf[u] = _fd_draw_leaf(rng, T(sums[k]) + T(sums[kr]), prec, error_precision,
+                    leaf_precision)
                 count[u] = slot_count[k] + slot_count[kr]
             end
             s.newidx[node] = u
         else
-            leaf[node] = _fd_draw_leaf(rng, T(sums[k]), slot_count[k], error_precision,
+            prec = weighted ? T(wslot[k]) : slot_count[k]
+            leaf[node] = _fd_draw_leaf(rng, T(sums[k]), prec, error_precision,
                 leaf_precision)
             count[node] = slot_count[k]
             s.newidx[node] = node
@@ -730,14 +877,14 @@ end
     return Int(s.count[node, t]), s.leaf[node, t]
 end
 
-@inline _fd_draw_leaf(rng::AbstractRNG, sum_residual::T, count::Integer,
+@inline _fd_draw_leaf(rng::AbstractRNG, sum_residual::T, count::Real,
     error_precision::T, leaf_precision::T) where {T} =
     _fd_leaf_value(sum_residual, count, error_precision, leaf_precision, randn(rng, T))
 
 # The conditional draw of a leaf from a standard normal variate `z`: the mean
 # `sum * mean_factor` plus `z * sqrt(var_post)` (bartz: `mean_post +
 # centered_leaves`).
-@inline function _fd_leaf_value(sum_residual::T, count::Integer, error_precision::T,
+@inline function _fd_leaf_value(sum_residual::T, count::Real, error_precision::T,
     leaf_precision::T, z::T) where {T}
     var_post, mean_factor = _fd_leaf_terms(count, error_precision, leaf_precision)
     return sum_residual * mean_factor + z * sqrt(var_post)
@@ -760,10 +907,14 @@ function _fd_sweep!(s::FixedDepthSampler{T}) where {T}
         prev = t
     end
     ssr = _fd_finish!(s.engine, s, prev)
+    # bartz `step`: the leaf prior, then the error, then the split
+    # probabilities (each only when the model has it).
+    _fd_step_leaf_variance!(s)
     if s.sample_sigma2
         sigma2 = draw_noise_variance(s.rng, s.model.nu, s.model.lambda, length(s.data.y), ssr)
         s.sigma2 = T(sigma2)
     end
+    _fd_update_split!(s.rng, s)
     s.nsweeps += 1
     s.nsweeps % s.refresh_every == 0 && _fd_refresh!(s.engine, s)
     return nothing
@@ -977,6 +1128,12 @@ struct FixedDepthFit{T<:AbstractFloat,B<:Unsigned}
     device::String
     move_counts::Union{Nothing,NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
         :prune_accepted),NTuple{4,Vector{Int}}}}
+    # Backlog gap 7 (fit format 5).
+    split_probabilities::Union{Nothing,Array{Float64,3}}
+    concentration::Union{Nothing,Matrix{Float64}}
+    weights::Union{Nothing,Vector{T}}
+    weight_convention::Symbol
+    leaf_variance::Union{Nothing,Matrix{Float64}}
 end
 
 function Base.show(io::IO, fit::FixedDepthFit{T}) where {T}
@@ -1039,6 +1196,11 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
     cut = zeros(Int32, _fd_ninternal(D), m, draws * chains)
     leaf = zeros(T, _fd_nnodes(D), m, draws * chains)
     sigmas = Matrix{T}(undef, draws, chains)
+    dirichlet = first.split.kind === :dirichlet
+    G = dirichlet ? length(first.split.state.log_s) : 0
+    split_draws = dirichlet ? zeros(Float64, draws, chains, G) : nothing
+    concentration = dirichlet ? zeros(Float64, draws, chains) : nothing
+    leaf_variance = first.leaf_prior === nothing ? nothing : zeros(Float64, draws, chains)
     scale = data.transform.scale
     # Move counts over the saved sweeps: each chain's counters after its
     # burn-in are subtracted at the end (the counters are only read).
@@ -1055,6 +1217,13 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
             cut[:, :, slot] .= s.cut
             leaf[:, :, slot] .= s.leaf
             sigmas[d, c] = scale * sqrt(s.sigma2)
+            if split_draws !== nothing
+                for g in 1:G
+                    split_draws[d, c, g] = exp(s.split.state.log_s[g])
+                end
+                concentration[d, c] = s.split.state.concentration
+            end
+            leaf_variance === nothing || (leaf_variance[d, c] = s.leaf_variance)
         end
         return nothing
     end
@@ -1077,11 +1246,13 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
         prune_accepted = [samplers[c].prune_accepted - counts_after_burn[c][4] for c in 1:chains])
     return FixedDepthFit{T,eltype(data.bins)}(data, first.model, D, var, cut, leaf,
         sigmas, realized_seed, draws, warmup, step, chains, _fd_engine_name(first.engine),
-        move_counts)
+        move_counts, split_draws, concentration, first.weights, first.weight_convention,
+        leaf_variance)
 end
 
 const _FD_SAMPLER_KEYWORDS = (:max_depth, :ntrees, :k, :nu, :calibration_q, :alpha,
-    :beta, :min_leaf_n, :sample_sigma2, :initial_sigma2, :refresh_every)
+    :beta, :min_leaf_n, :sample_sigma2, :initial_sigma2, :refresh_every, :split_prior,
+    :weights, :weight_convention, :sample_leaf_scale)
 
 function _fd_sampler_defaults(kwargs)
     for key in keys(kwargs)
@@ -1092,7 +1263,9 @@ function _fd_sampler_defaults(kwargs)
     end
     return (; max_depth = 5, ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9,
         alpha = 0.95, beta = 2.0, min_leaf_n = 1, sample_sigma2 = true,
-        initial_sigma2 = nothing, refresh_every = 100, kwargs...)
+        initial_sigma2 = nothing, refresh_every = 100, split_prior = UniformSplitPrior(),
+        weights = nothing, weight_convention = :precision, sample_leaf_scale = false,
+        kwargs...)
 end
 
 # The transformed-scale forest values of every draw at the rows of `bins`,
