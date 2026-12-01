@@ -31,7 +31,7 @@
 #
 # Seeds are fixed and were not selected.
 
-using LinearAlgebra: Symmetric, SymTridiagonal, eigen, I
+using LinearAlgebra: Symmetric, SymTridiagonal, eigen, I, cholesky, logdet, dot
 using Statistics: mean, std
 
 const XO_Z = 5.0
@@ -108,6 +108,12 @@ function xo_gauss_hermite(n)
     J = SymTridiagonal(zeros(n), [sqrt(k / 2) for k in 1:n-1])
     F = eigen(J)
     return F.values, sqrt(pi) .* F.vectors[1, :] .^ 2
+end
+
+function xo_logpdf(r, C)
+    F = cholesky(Symmetric(C))
+    q = F.L \ r
+    return -length(r) / 2 * log(2pi) - logdet(F) / 2 - dot(q, q) / 2
 end
 
 # The n x leaves design of a reference tree.
@@ -499,6 +505,132 @@ end
         end
     end
 
+    @testset "variances by arm: exact joint posterior with sigma_0 and sigma_1" begin
+        X = reshape(collect(0.0:6.0), 7, 1)
+        z = [0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0]
+        # The treated rows are far more spread than the control rows.
+        y = [0.1, 0.3, 2.2, -0.2, 0.5, 0.4, 2.6]
+        kw = (; propensity = nothing, ntrees_mu = 1, ntrees_tau = 1, max_depth_mu = 1,
+            max_depth_tau = 1, arm_variances = true)
+        data = BARTData(X, y)
+        ystar = Float64.(data.y)
+        model = BARTSampler(X, y; ntrees = 1, seed = 0).model
+        nu, lambda = model.nu, model.lambda
+        t_mu = 0.25 / (2.0^2 * 1)
+        t_tau = 0.25 / (2.0^2 * 1)
+        s_mu = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0, 1,
+            1, ones(1))
+        s_tau = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.25, 3.0, 1,
+            1, ones(1))
+        trees_mu = TreeReference.enumerate_trees(s_mu)
+        trees_tau = TreeReference.enumerate_trees(s_tau)
+        nm, nt = length(trees_mu), length(trees_tau)
+        a, b = nu / 2, nu * lambda / 2
+        # Simpson's rule in (u0, u1) = (log v0, log v1), each variance with
+        # its InverseGamma(nu/2, nu lambda/2) prior; the density of y* is the
+        # dense normal N(0, diag(v_{z_i}) + K).
+        function grid(intervals)
+            u = collect(range(-16.0, 9.0; length = intervals + 1))
+            h = u[2] - u[1]
+            w = [i == 1 || i == intervals + 1 ? 1.0 : (iseven(i) ? 4.0 : 2.0)
+                 for i in 1:intervals+1] .* (h / 3)
+            return u, w, a * log(b) - BART.loggamma(a) .- a .* u .- b ./ exp.(u)
+        end
+        function integrate_arms(K, u, w, lp)
+            G = length(u)
+            lw = zeros(G, G)
+            C = similar(K)
+            for g1 in 1:G, g0 in 1:G
+                v0, v1 = exp(u[g0]), exp(u[g1])
+                C .= K
+                for r in 1:7
+                    C[r, r] += z[r] == 1.0 ? v1 : v0
+                end
+                lw[g0, g1] = lp[g0] + lp[g1] + xo_logpdf(ystar, C)
+            end
+            top = maximum(lw)
+            dens = exp.(lw .- top) .* (w * w')
+            mass = sum(dens)
+            e0 = sum(dens .* exp.(u)) / mass
+            e1 = sum(dens .* exp.(u)') / mass
+            return top + log(mass), e0, e1
+        end
+        u, w, lp = grid(200)
+        logpost = zeros(nm, nt)
+        moments = zeros(nm, nt, 2)
+        common = zeros(nm, nt)            # one variance for both arms
+        for (i, (tm, pm)) in enumerate(trees_mu), (j, (tt, pt)) in enumerate(trees_tau)
+            Dm = xo_design(s_mu, tm)
+            E = z .* xo_design(s_tau, tt)
+            K = t_mu .* (Dm * Dm') .+ t_tau .* (E * E')
+            lm, e0, e1 = integrate_arms(K, u, w, lp)
+            logpost[i, j] = log(pm) + log(pt) + lm
+            moments[i, j, 1] = e0
+            moments[i, j, 2] = e1
+            lc = [lp[g] + xo_logpdf(ystar, exp(u[g]) * I + K) for g in eachindex(u)]
+            top = maximum(lc)
+            common[i, j] = log(pm) + log(pt) + top + log(sum(exp.(lc .- top) .* w))
+        end
+        exact = exp.(logpost .- maximum(logpost))
+        exact ./= sum(exact)
+        want_moments = [sum(exact .* moments[:, :, q]) for q in 1:2]
+        common = exp.(common .- maximum(common))
+        common ./= sum(common)
+        @test count(>(0.02), exact) >= 4
+        # The grid has converged: 300 intervals per axis agree with 200 on the
+        # pair of split trees far below the Monte Carlo resolution.
+        Dm = xo_design(s_mu, trees_mu[end][1])
+        E = z .* xo_design(s_tau, trees_tau[end][1])
+        K = t_mu .* (Dm * Dm') .+ t_tau .* (E * E')
+        c200 = integrate_arms(K, u, w, lp)
+        c300 = integrate_arms(K, grid(300)...)
+        @test abs(c200[1] - c300[1]) < 1e-6
+        @test abs(c200[2] - c300[2]) / c300[2] < 1e-5 && abs(c200[3] - c300[3]) / c300[3] < 1e-5
+        index_mu = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees_mu))
+        index_tau = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees_tau))
+        want = vec(exact)
+        chains = 40
+        for (label, extra, base_seed) in (("cold", (; nburn = 500), 5900),
+            ("after a warm start", (; nburn = 0, ngfr = 5), 6900))
+            freq = zeros(nm * nt, chains)
+            means = zeros(chains, 2)
+            for c in 1:chains
+                fit = bcf(X, z, y; kw..., extra..., nsave = 20_000, seed = base_seed + c)
+                @test fit.arm_variances
+                scale = Float64(fit.mu_data.transform.scale)
+                for d in 1:fit.nsave
+                    i = index_mu[tree_key(fit.mu_trees[d][1])]
+                    j = index_tau[tree_key(fit.tau_trees[d][1])]
+                    freq[(j-1)*nm+i, c] += 1 / fit.nsave
+                end
+                means[c, 1] = mean((fit.sigma ./ scale) .^ 2)
+                means[c, 2] = mean((fit.sigma1 ./ scale) .^ 2)
+            end
+            got = vec(mean(freq; dims = 2))
+            se = vec(std(freq; dims = 2)) ./ sqrt(chains)
+            zscores = abs.(got .- want) ./ max.(se, 1e-12)
+            @test maximum(zscores[want .> 1e-3]) < XO_Z
+            @test all(got[want .<= 1e-3] .< 5e-3)
+            @test maximum(se) < 0.01
+            zm = zeros(2)
+            for q in 1:2
+                se_q = std(means[:, q]) / sqrt(chains)
+                zm[q] = abs(mean(means[:, q]) - want_moments[q]) / se_q
+                @test zm[q] < XO_Z
+                @test se_q < 0.05 * want_moments[q]
+            end
+            get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
+                println("  bcf variances by arm, $label: worst |z| = ",
+                    round(maximum(zscores[want .> 1e-3]); digits = 2), ", largest se = ",
+                    round(maximum(se); digits = 4), ", |z| of E[v0], E[v1] = ",
+                    round.(zm; digits = 2))
+            # Negative control: the posterior with one common variance is far
+            # from these frequencies.
+            label == "cold" &&
+                @test maximum(abs.(got .- vec(common)) ./ max.(se, 1e-12)) > 20
+        end
+    end
+
     @testset "adaptive coding: fits, verbs, format 6 and refusals" begin
         X = reshape(collect(0.005:0.01:0.995), 100, 1)
         z = repeat([0.0, 1.0], 50)
@@ -540,13 +672,40 @@ end
         old = deepcopy(document)
         old["version"] = 5
         BART._strip_added_fields!(old["fit"], 5)
-        @test !haskey(old["fit"]["fields"], "adaptive_coding")
+        @test !haskey(old["fit"]["fields"], "adaptive_coding") &&
+              !haskey(old["fit"]["fields"], "arm_variances")
         @test same(BART._fit_from_document(old), plain)
         # With grow-from-root sweeps and multipliers.
         both = run(; adaptive_coding = true, ngfr = 3, nosplit_penalty_mu = 2.0,
             nosplit_penalty_tau = 0.5)
         @test both.nosplit_penalty_mu == 2.0 && both.nosplit_penalty_tau == 0.5
         @test same(BART._fit_from_document(BART._fit_document(both)), both)
+        # Variances by arm, alone and with adaptive coding and a warm start.
+        @test !plain.arm_variances && plain.sigma1 === nothing
+        arms = run(; arm_variances = true)
+        @test arms.arm_variances && size(arms.sigma1) == (150, 1)
+        @test same(arms, run(; arm_variances = true))
+        @test same(BART._fit_from_document(BART._fit_document(arms)), arms)
+        @test haskey(Dict(BART._scalar_functionals(arms)), "sigma1")
+        # The predictive noise of each row is its arm's.
+        pp = posterior_predictive(arms, [0.3; 0.3;;], [0.0, 1.0]; propensity = [0.5, 0.5],
+            rng = StableRNG(2))
+        mean_draws = predict(arms, [0.3; 0.3;;], [0.0, 1.0]; propensity = [0.5, 0.5],
+            draws = true)
+        noise = StableRNG(2)
+        manual = similar(mean_draws)
+        for row in 1:2, d in 1:150
+            sd = row == 2 ? arms.sigma1[d, 1] : arms.sigma[d, 1]
+            manual[d, 1, row] = mean_draws[d, 1, row] + sd * randn(noise)
+        end
+        @test pp ≈ manual
+        all3 = run(; arm_variances = true, adaptive_coding = true, ngfr = 2,
+            nosplit_penalty_tau = 2.0)
+        @test all3.arm_variances && all3.adaptive_coding
+        @test same(BART._fit_from_document(BART._fit_document(all3)), all3)
+        @test_throws ArgumentError bcf(X, X[:, 1], y; propensity = nothing, ntrees_mu = 2,
+            ntrees_tau = 2, nsave = 2, nburn = 0, arm_variances = true, seed = 1)
+        @test_throws ArgumentError run(; arm_variances = :yes)
         # Refusals.
         @test_throws ArgumentError bcf(X, X[:, 1], y; propensity = nothing, ntrees_mu = 2,
             ntrees_tau = 2, nsave = 2, nburn = 0, adaptive_coding = true, seed = 1)

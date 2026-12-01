@@ -39,6 +39,16 @@
 # block draws b_0 and b_1 from their independent normal conditionals given
 # both forests and sigma2 (`_bcf_draw_coding!`), again an exact conditional
 # update. Derivation: lab/wiki/provenance/xbart-gfr-options.md.
+#
+# Variances by arm (backlog gap 22; Krantsevich, He and Hahn 2023, section
+# 3.1, equation 4 and the last update of section 3.2): with
+# `arm_variances = true` the noise of row i has variance sigma_{z_i}^2 / w_i,
+# one variance per arm, each with the noise prior of the common variance.
+# The two forest blocks are unchanged given the variances (they run with
+# sigma2 = sigma_0^2 and precisions w_i sigma_0^2 / sigma_{z_i}^2), and the
+# variances are drawn after the prognostic block from their independent
+# inverse-gamma conditionals (`_bcf_draw_arm_variances!`) in place of the
+# common variance that block draws, an exact conditional update.
 
 """
     BCFFit
@@ -74,6 +84,9 @@ treatment-effect forest and of the noise standard deviation.
 - `nosplit_penalty_mu`, `nosplit_penalty_tau`: XBART's multipliers of the
   "no split" weight in the grow-from-root sweeps of either forest (`1.0`
   without them).
+- `arm_variances`: whether the noise variance differs between the arms;
+  `sigma` is then the control arm's noise standard deviation and `sigma1`
+  the treated arm's (`nothing` otherwise).
 - `adaptive_coding`: whether the treatment coding was learned; `b0` and `b1`
   are then the `nsave × nchains` draws of the coding of the control and of
   the treated arm (`nothing` otherwise), the treatment forest's coefficients
@@ -126,6 +139,10 @@ struct BCFFit
     adaptive_coding::Bool
     b0::Union{Nothing,Matrix{Float64}}
     b1::Union{Nothing,Matrix{Float64}}
+    # Gap 22 (fit format 6): one noise variance per arm; `sigma` then holds
+    # the control arm's draws and `sigma1` the treated arm's.
+    arm_variances::Bool
+    sigma1::Union{Nothing,Matrix{Float64}}
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -158,8 +175,8 @@ end
         weight_convention = :precision, sample_leaf_scale_mu = false,
         sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
         num_features_subsample_tau = nothing, nosplit_penalty_mu = 1.0,
-        nosplit_penalty_tau = 1.0, adaptive_coding = false, seed = nothing,
-        rng = nothing) -> BCFFit
+        nosplit_penalty_tau = 1.0, adaptive_coding = false, arm_variances = false,
+        seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -219,7 +236,15 @@ depends on which arm is labelled treated. `tau~` has the treatment forest's
 prior and `b_0`, `b_1` are drawn at every sweep from their normal
 conditionals, an exact Gibbs step; each chain starts from `b_0 = -1/2`,
 `b_1 = 1/2`. The draws are kept in `fit.b0` and `fit.b1`; [`cate`](@ref),
-`predict` and the other verbs include them. `nchains`
+`predict` and the other verbs include them.
+
+`arm_variances = true` (binary treatment only) gives each arm its own noise
+variance, `e_i ~ N(0, sigma_{z_i}^2)`, as XBCF does (Krantsevich, He and Hahn
+2023, section 3.1); both variances have the noise prior of the common one
+(`nu`, `calibration_q`, `sigest`) and are drawn at every sweep from their
+inverse-gamma conditionals. `fit.sigma` then holds the control arm's draws
+and `fit.sigma1` the treated arm's, and the predictive verbs add the noise
+of each row's arm. `nchains`
 chains are run, in parallel when Julia has several threads, each with
 `nburn` sweeps discarded and `nsave` kept, one every `nthin`; a seed alone
 reproduces the run. Without `seed` or `rng` the run is unseeded and the
@@ -256,7 +281,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     weight_convention = :precision, sample_leaf_scale_mu = false,
     sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
     num_features_subsample_tau = nothing, nosplit_penalty_mu = 1.0, nosplit_penalty_tau = 1.0,
-    adaptive_coding = false, seed = nothing, rng = nothing)
+    adaptive_coding = false, arm_variances = false, seed = nothing, rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -265,9 +290,12 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     z = _bcf_vector("Z", Z, n)
     adaptive_coding isa Bool || throw(ArgumentError(
         "adaptive_coding must be true or false, got $(repr(adaptive_coding))"))
-    if adaptive_coding
+    arm_variances isa Bool || throw(ArgumentError(
+        "arm_variances must be true or false, got $(repr(arm_variances))"))
+    for (flag, name) in ((adaptive_coding, "adaptive_coding"), (arm_variances, "arm_variances"))
+        flag || continue
         bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-        bad === nothing || throw(ArgumentError("adaptive_coding needs a binary (0/1) " *
+        bad === nothing || throw(ArgumentError("$name needs a binary (0/1) " *
             "treatment, got Z[$bad] = $(z[bad])"))
     end
     # The basis of the treatment forest: z, or b_{z_i} from b0 = -1/2,
@@ -327,6 +355,17 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         # Adaptive coding: the current (b0, b1) and the unit-basis fit tau~.
         coding = [-0.5, 0.5]
         unit_fit = adaptive_coding ? zeros(n) : Float64[]
+        # Variances by arm: the current (sigma_0^2, sigma_1^2), both starting
+        # at the common initial variance, and the supplied precisions; both
+        # samplers then carry per-row precisions.
+        arm_sigma2 = fill(Float64(mu.sigma2), 2)
+        base = Float64[]
+        if arm_variances
+            base = isempty(mu.workspace.weights) ? ones(n) :
+                   Float64.(mu.workspace.weights)
+            isempty(mu.workspace.weights) && append!(mu.workspace.weights, ones(n))
+            isempty(tau.precision) && append!(tau.precision, ones(n))
+        end
         function sweep!(gfr::Bool = false)
             for i in 1:n
                 offset[i] = scale * tau_fit[i]
@@ -337,6 +376,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
                 mu_fit[i] = Float64(mu.target[i] - mu.residual[i])
                 tau.residual[i] = ystar[i] - mu_fit[i] - tau_fit[i]
             end
+            arm_variances && _bcf_draw_arm_variances!(arm_sigma2, mu, tau, base, z)
             tau.sigma2 = Float64(mu.sigma2)
             gfr ? _basis_gfr_sweep!(tau, tau_ws, subsample_tau) : sample!(tau, 1)
             if adaptive_coding
@@ -358,6 +398,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         tau_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
         tau_coefficients = Vector{Vector{Vector{Float64}}}(undef, draws)
         sigma = Vector{Float64}(undef, draws)
+        sigma1 = Vector{Float64}(undef, arm_variances ? draws : 0)
         mu_leaf = Vector{Float64}(undef, mu_sampled ? draws : 0)
         tau_leaf = Vector{Float64}(undef, tau_sampled ? draws : 0)
         b0 = Vector{Float64}(undef, adaptive_coding ? draws : 0)
@@ -370,6 +411,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
             tau_trees[d] = [deepcopy(t.tree) for t in tau.trees]
             tau_coefficients[d] = [tau.coefficients[t][1, :] for t in eachindex(tau.trees)]
             sigma[d] = sqrt(Float64(mu.sigma2)) * scale
+            arm_variances && (sigma1[d] = sqrt(arm_sigma2[2]) * scale)
             mu_sampled && (mu_leaf[d] = Float64(mu.tau2))
             tau_sampled && (tau_leaf[d] = tau.leaf_covariance[1, 1])
             if adaptive_coding
@@ -379,7 +421,7 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         end
         return (mu_trees = mu_trees, tau_trees = tau_trees,
             tau_coefficients = tau_coefficients, sigma = sigma, mu_leaf = mu_leaf,
-            tau_leaf = tau_leaf, b0 = b0, b1 = b1)
+            tau_leaf = tau_leaf, b0 = b0, b1 = b1, sigma1 = sigma1)
     end
     mu0, tau0 = first_pair
     mu_sampled = _samples_leaf_variance(mu0.model)
@@ -398,7 +440,42 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         tau_sampled ? _chain_matrix([p.tau_leaf for p in parts]) : nothing, warm, subsample_mu,
         subsample_tau, penalty_mu, penalty_tau, adaptive_coding,
         adaptive_coding ? _chain_matrix([p.b0 for p in parts]) : nothing,
-        adaptive_coding ? _chain_matrix([p.b1 for p in parts]) : nothing)
+        adaptive_coding ? _chain_matrix([p.b1 for p in parts]) : nothing, arm_variances,
+        arm_variances ? _chain_matrix([p.sigma1 for p in parts]) : nothing)
+end
+
+# The variance block of `arm_variances` (file header), after the prognostic
+# block: from the residual r_i of the full model (the prognostic sampler's,
+# whose offset is the treatment term) and the supplied precisions w_i, draw
+#
+#     sigma_j^2 | . ~ InverseGamma((nu + n_j) / 2, (nu lambda + sum_{z_i = j} w_i r_i^2) / 2)
+#
+# for j = 0 then 1 (the conjugate update with the common variance's prior),
+# replacing the common variance the block drew; then run both samplers with
+# sigma2 = sigma_0^2 and precisions w_i sigma_0^2 / sigma_{z_i}^2.
+function _bcf_draw_arm_variances!(arm_sigma2::Vector{Float64}, mu::BARTSampler,
+    tau::BasisSampler, base::Vector{Float64}, z::Vector{Float64})
+    r = mu.residual
+    model = mu.model
+    for (j, arm) in ((1, 0.0), (2, 1.0))
+        count = 0
+        rss = 0.0
+        for i in eachindex(z)
+            z[i] == arm || continue
+            count += 1
+            rss += base[i] * Float64(r[i])^2
+        end
+        arm_sigma2[j] = draw_noise_variance(mu.rng, model.nu, model.lambda, count, rss)
+    end
+    v0 = arm_sigma2[1]
+    weights = mu.workspace.weights
+    for i in eachindex(z)
+        w = base[i] * (z[i] == 1.0 ? v0 / arm_sigma2[2] : 1.0)
+        weights[i] = w
+        tau.precision[i] = w
+    end
+    mu.sigma2 = v0
+    return arm_sigma2
 end
 
 # The third block of an adaptive-coding sweep (file header). Given the
@@ -623,10 +700,10 @@ end
 function _bcf_rows(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector, propensity)
     n = size(X, 1)
     z = _bcf_vector("Z", Z, n)
-    if fit.adaptive_coding
+    if fit.adaptive_coding || fit.arm_variances
         bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-        bad === nothing || throw(ArgumentError("this fit used adaptive coding of a binary " *
-            "treatment: Z must be 0 or 1, got Z[$bad] = $(z[bad])"))
+        bad === nothing || throw(ArgumentError("this fit has a binary treatment " *
+            "(adaptive coding or variances by arm): Z must be 0 or 1, got Z[$bad] = $(z[bad])"))
     end
     fit.with_propensity == (propensity !== nothing) || throw(ArgumentError(
         fit.with_propensity ? "this fit used a propensity: supply propensity" :
@@ -684,7 +761,8 @@ fitted(fit::BCFFit) = _bcf_mean(fit, fit.mu_data.bins, fit.tau_data.bins, fit.tr
     sigma(fit::BCFFit) -> Matrix{Float64}
 
 The draws of the noise standard deviation, in the units of the response, as
-an `nsave × nchains` matrix.
+an `nsave × nchains` matrix. For a fit with `arm_variances = true` these are
+the control arm's; the treated arm's are `fit.sigma1`.
 
 # Example
 
@@ -752,10 +830,19 @@ julia> size(posterior_predictive(fit, X[1:2, :], [0.0, 1.0]; propensity = nothin
 (20, 1, 2)
 ```
 """
-posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
-    rng::AbstractRNG = default_rng()) =
-    _add_gaussian_noise!(_bcf_mean_draws(fit, _bcf_rows(fit, X, Z, propensity)...),
-        fit.sigma, rng)
+function posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    rng::AbstractRNG = default_rng())
+    rows = _bcf_rows(fit, X, Z, propensity)
+    draws = _bcf_mean_draws(fit, rows...)
+    fit.arm_variances || return _add_gaussian_noise!(draws, fit.sigma, rng)
+    # One noise scale per arm (backlog gap 22): each row's arm.
+    z = rows[3]
+    sd = Array{Float64,3}(undef, size(draws))
+    for i in eachindex(z), c in 1:fit.nchains, d in 1:fit.nsave
+        sd[d, c, i] = z[i] == 1.0 ? fit.sigma1[d, c] : fit.sigma[d, c]
+    end
+    return _add_gaussian_noise!(draws, sd, rng)
+end
 
 """
     predictive_interval(fit::BCFFit, X, Z; propensity, level = 0.95,

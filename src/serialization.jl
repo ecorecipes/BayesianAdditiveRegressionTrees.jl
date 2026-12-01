@@ -88,8 +88,9 @@
 # `_FIELDS_ADDED_V6` in the same way: a record of version 1 to 5 is read with
 # each new field at the value of a fit made without the option it records.
 # Gap 22: the no-split multiplier of the grow-from-root sweeps (1.0) of a
-# transition and of a BCF fit, and a BCF fit's adaptive treatment coding
-# (`false`, no `b0`/`b1` draws).
+# transition and of a BCF fit, a BCF fit's adaptive treatment coding
+# (`false`, no `b0`/`b1` draws) and its variances by arm (`false`, no
+# `sigma1` draws).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 6
@@ -167,10 +168,12 @@ const _FIELDS_ADDED_V6 = let none = () -> _node("nothing"),
     Dict{String,Vector{Pair{String,Function}}}(
         # XBART's no-split multiplier of the grow-from-root sweeps (gap 22).
         "TransitionConfig" => ["nosplit_penalty" => unit],
-        # The same multiplier for the two forests of a BCF fit, and the
-        # treatment coding with the draws of b0 and b1 (gap 22).
+        # The same multiplier for the two forests of a BCF fit, the treatment
+        # coding with the draws of b0 and b1, and the variances by arm with
+        # the treated arm's noise scale (gap 22).
         "BCFFit" => ["nosplit_penalty_mu" => unit, "nosplit_penalty_tau" => unit,
-            "adaptive_coding" => no, "b0" => none, "b1" => none],
+            "adaptive_coding" => no, "b0" => none, "b1" => none,
+            "arm_variances" => no, "sigma1" => none],
     )
 end
 
