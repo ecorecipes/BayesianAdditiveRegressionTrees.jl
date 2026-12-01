@@ -71,6 +71,7 @@ makedocs(;
             "Grow-from-Root Warm Starts" => "gfr.md",
             "Fixed-Depth Trees and GPU Sampling" => "fixed_depth.md",
             "Particle Gibbs and Turing" => "particle_gibbs.md",
+            "Threads Within a Chain" => "threading.md",
         ],
         "Diagnostics" => "diagnostics.md",
         "Integrations" => "integrations.md",

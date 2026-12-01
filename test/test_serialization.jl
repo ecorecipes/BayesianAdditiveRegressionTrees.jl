@@ -128,18 +128,18 @@
         document = BART._fit_document(fit)
         @test BART._fit_from_document(document) == fit
         future = deepcopy(document)
-        future["version"] = 6
-        @test occursin("unsupported fit format version 6",
+        future["version"] = BART._FIT_FORMAT_VERSION + 1
+        @test occursin("unsupported fit format version $(BART._FIT_FORMAT_VERSION + 1)",
             message_of(() -> BART._fit_from_document(future)))
         # The version check also runs through both codecs.
         io = IOBuffer()
         write(io, BART._BINARY_MAGIC)
         BART._write_binary(io, future)
-        @test occursin("unsupported fit format version 6",
+        @test occursin("unsupported fit format version $(BART._FIT_FORMAT_VERSION + 1)",
             message_of(() -> load_fit(seekstart(io))))
         text = IOBuffer()
         BART._write_json_document(text, future)
-        @test occursin("unsupported fit format version 6",
+        @test occursin("unsupported fit format version $(BART._FIT_FORMAT_VERSION + 1)",
             message_of(() -> load_fit(seekstart(text))))
         # Version 1 (before M10) had no `ngfr` in the transition; such a record
         # is read as a run without warm-start sweeps, through both codecs.

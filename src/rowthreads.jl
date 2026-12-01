@@ -16,9 +16,10 @@
 #   `B` rows is summed by the serial kernel. A larger node is summed block by
 #   block, each block from zero, and the block results are added in block
 #   order by one more step of Neumaier's algorithm (the error terms added
-#   last), on one thread. The result depends on `B` and not on the number of
-#   threads; it differs from the serial sum in the last bits, so the option
-#   is recorded in the transition fingerprint.
+#   last), on one task. The result depends on `B` and not on the number of
+#   threads. Both orders are compensated and usually round alike, but a badly
+#   conditioned sum can differ from the serial one in the last bits, so the
+#   option is recorded in the transition fingerprint.
 #
 # Work items (one block of one node) are taken from an atomic counter by the
 # chain's task and the workers of its pool, whose number depends on the
@@ -58,8 +59,8 @@ _RowPool() = _RowPool(0, Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
 # none of this is used.
 mutable struct _RowParallel{T<:AbstractFloat}
     block::Int
-    # Upper bound on the tasks of one parallel region (tests set it to 1 to
-    # check that the single-task path allocates nothing).
+    # Upper bound on the tasks of a pool that `_with_row_pool` starts by
+    # default (`typemax(Int)`: one per thread).
     maxtasks::Int
     # The segments (row ranges `lo:hi` of one source vector) of the current
     # region, with a shift for the add-back of the restore or a value for the
