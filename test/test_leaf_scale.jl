@@ -304,10 +304,12 @@ end
         document = BART._fit_document(fixed)
         old = deepcopy(document)
         old["version"] = 3
-        delete!(old["fit"]["fields"], "leaf_variance")
-        for key in ("leaf_variance_prior", "leaf_variance_shape", "leaf_variance_scale")
-            delete!(old["fit"]["fields"]["model"]["fields"], key)
-        end
+        # A version 3 record has none of the fields of version 4 (the merged
+        # version also adds offsets, warm-up draws and a starting-ensemble
+        # digest).
+        BART._strip_v4_fields!(old["fit"])
+        @test !haskey(old["fit"]["fields"], "leaf_variance")
+        @test !haskey(old["fit"]["fields"]["model"]["fields"], "leaf_variance_prior")
         @test BART._fit_from_document(deepcopy(old)) == fixed
         bad = deepcopy(document)
         bad["version"] = 3
