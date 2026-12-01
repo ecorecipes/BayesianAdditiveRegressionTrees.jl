@@ -8,7 +8,10 @@
 # The claims: on Metal, in Float32, the sampler gives the same chain as the
 # same kernels on the KernelAbstractions CPU backend, bit for bit (tree
 # structures, leaf values, residuals, leaf indices and the noise variance),
-# and prediction equals the host's. Float64 on Metal is refused.
+# and prediction equals the host's. Float64 on Metal is refused. Prediction of
+# an MIA fit (backlog gap 21) in Float32 on Metal equals the host's Float32
+# path and the CPU backend's, bit for bit (test/test_mia_device.jl bounds the
+# difference from Float64).
 
 using Test
 using BayesianAdditiveRegressionTrees
@@ -95,5 +98,25 @@ end
         host64 = bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, nburn = 1, nsave = 2,
             seed = 1)
         @test_throws "has no Float64 support" predict(host64, Xnew; device = gpu)
+    end
+
+    @testset "MIA prediction (gap 21)" begin
+        rng = Xoshiro(8)
+        n = 400
+        X = Matrix{Union{Missing,Float64}}(round.(rand(rng, n, 5); digits = 2))
+        X[rand(rng, n) .< 0.25, 2] .= missing
+        y = [(ismissing(X[i, 2]) ? 1.0 : 3X[i, 2]) + X[i, 1] for i in 1:n] .+ 0.2 .* randn(rng, n)
+        fit = bart_mia(X, y; ntrees = 30, nburn = 30, nsave = 20, nchains = 2, seed = 9,
+            missing_indicators = true)
+        Xnew = Matrix{Union{Missing,Float64}}(rand(Xoshiro(10), 500, 5))
+        Xnew[1:50, 2] .= missing
+        Xnew[51:60, 1] .= missing
+        Xnew[61:160, :] .= X[1:100, :]
+        host32 = predict(fit, Xnew; draws = true, float_type = Float32)
+        @test predict(fit, Xnew; draws = true, device = gpu, float_type = Float32) == host32
+        @test predict(fit, Xnew; draws = true, device = cpu, float_type = Float32) == host32
+        @test fitted(fit; device = gpu, float_type = Float32) == fitted(fit; float_type = Float32)
+        @test predict(fit, Xnew; draws = true, device = cpu) == predict(fit, Xnew; draws = true)
+        @test_throws "has no Float64 support" predict(fit, Xnew; device = gpu)
     end
 end

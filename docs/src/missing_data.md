@@ -53,6 +53,21 @@ rule, its finite libraries of random variates), and how far its predictions
 and split counts are from the package's on declared workloads, is recorded in
 the repository's parity report (`lab/wiki/parity/bartmachine.md`).
 
+With KernelAbstractions loaded, `predict` and `fitted` take a `device`, as
+for [fixed-depth fits](fixed_depth.md): the rules are compared as integer
+ranks computed on the host, so every row takes the host's path on the
+device, and the sums over trees run as a kernel. In Float64 (for example on
+`KernelAbstractions.CPU()`) the result equals the host's bit for bit; Apple
+GPUs through Metal.jl need `float_type = Float32`, whose draws equal the
+host's Float32 computation bit for bit and differ from Float64 by at most the
+rounding bound stated in the docstring:
+
+```julia
+using KernelAbstractions, Metal
+
+predict(fit, Xnew; device = MetalBackend(), float_type = Float32)
+```
+
 ```@docs
 bart_mia
 MIAFit

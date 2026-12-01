@@ -1010,7 +1010,7 @@ function _mia_output(fit::MIAFit, values::Array{Float64,3}, draws::Bool)
 end
 
 """
-    predict(fit::MIAFit, Xnew; draws = false)
+    predict(fit::MIAFit, Xnew; draws = false, device = nothing, float_type = Float64)
 
 The regression function of an MIA fit at the rows of `Xnew`, in the units of
 the response (Gaussian) or as `P(y = 1)` (probit): the posterior mean, or
@@ -1018,6 +1018,19 @@ with `draws = true` the draws, an array of size `(nsave, nchains, nrows)`.
 `Xnew` has the fit's predictors; `missing` values are routed by the rules'
 directions in every draw, also in a predictor that had no missing training
 value, and the missingness indicators of the fit are computed from `Xnew`.
+
+With `device` set to a KernelAbstractions backend (package extension) the
+sums over trees run as a kernel on that device. Each rule is compared as an
+integer rank computed on the host, so every row takes the same path in every
+tree on every device; each draw is the sum over trees in tree order in
+`float_type`. With `float_type = Float64` the draws on a device equal the
+host's bit for bit. `float_type = Float32` (required on Apple Metal, which
+has no Float64) rounds the leaf values and sums them in Float32, on the host
+or on a device alike, bit for bit; such a draw differs from the Float64 draw
+on the forest's scale by at most `(γ₃₂(m) + γ₆₄(m))` times the sum of the
+absolute leaf values on the row's paths, `γ(m) = m u / (1 - m u)` with `u`
+the unit roundoff of each type and `m` the number of trees. The result is
+returned in Float64 in either case.
 
 # Example
 
@@ -1033,16 +1046,18 @@ julia> size(predict(fit, [2.5 missing]; draws = true))
 (20, 1, 1)
 ```
 """
-function predict(fit::MIAFit, Xnew; draws::Bool = false)
+function predict(fit::MIAFit, Xnew; draws::Bool = false, device = nothing,
+    float_type::Type = Float64)
     X = _mia_new_rows(fit.design, Xnew)
-    return _mia_output(fit, _mia_forest_values(fit, X), draws)
+    return _mia_output(fit, _mia_values(fit, X, device, float_type), draws)
 end
 
 """
-    fitted(fit::MIAFit) -> Vector{Float64}
+    fitted(fit::MIAFit; device = nothing, float_type = Float64) -> Vector{Float64}
 
 The posterior mean of the regression function at the training rows, in the
-units of the response (Gaussian) or as `P(y = 1)` (probit).
+units of the response (Gaussian) or as `P(y = 1)` (probit). `device` and
+`float_type` are those of [`predict`](@ref predict(::MIAFit, ::Any)).
 
 # Example
 
@@ -1058,7 +1073,8 @@ julia> length(fitted(fit))
 6
 ```
 """
-fitted(fit::MIAFit) = _mia_output(fit, _mia_forest_values(fit, fit.design.X), false)
+fitted(fit::MIAFit; device = nothing, float_type::Type = Float64) =
+    _mia_output(fit, _mia_values(fit, fit.design.X, device, float_type), false)
 
 """
     sigma(fit::MIAFit) -> Matrix{Float64}

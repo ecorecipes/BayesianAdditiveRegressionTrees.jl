@@ -240,6 +240,8 @@ reference_transition(; kwargs...) =
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")
     _inc("test_mia_selection.jl")
+    # Backlog gap 21: MIA prediction on a KernelAbstractions device.
+    _inc("test_mia_device.jl")
     # M9 "BART-BMA" (approximate): the deterministic components.
     _inc("test_bartbma.jl")
     # M9: particle Gibbs with any likelihood, and inside a Turing model.
@@ -275,6 +277,8 @@ reference_transition(; kwargs...) =
     # The four branches merged into fit format 5 (gaps 7, 10, 11, 12) with
     # each other.
     _inc("test_format5_interactions.jl")
+    # Gap 30: reading a model saved by StochTree (stored fixtures, no engine).
+    _inc("test_stochtree_import.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
