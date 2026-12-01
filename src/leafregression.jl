@@ -57,6 +57,14 @@ is `scale` times the transformed one.
   scale, which suits basis columns of order one.
 - `sample_sigma2 = true`: with `false` the noise variance stays at its
   initial value.
+- `sample_leaf_scale = false`: with one basis column, `true` or an
+  [`InverseGammaLeafScale`](@ref) gives the coefficient variance `τ²` an
+  inverse-gamma prior and draws it at every sweep, after the noise variance,
+  from its conditional given every leaf coefficient. Its default scale makes
+  the prior's harmonic mean the initial `leaf_covariance`; a given `scale`
+  is in squared units of the response per squared unit of the basis. With
+  more than one basis column it raises `NotImplementedError` (an
+  inverse-Wishart prior would be needed).
 - `initial_sigma2 = nothing`: the initial noise variance on the transformed
   scale; the default is the square of the calibrated noise scale.
 - `grow_weight = 0.5`, `prune_weight = 0.5`: the move weights of the grow and
@@ -104,9 +112,11 @@ mutable struct BasisSampler{B<:Unsigned,R<:AbstractRNG}
     const model::GaussianModelConfig
     const prior::TreePrior
     const proposal::GrowPruneProposal
+    # With a sampled leaf scale the two 1 x 1 matrices are overwritten in
+    # place and the log-determinant replaced at every sweep.
     const leaf_covariance::Matrix{Float64}
     const leaf_precision::Matrix{Float64}
-    const logdet_covariance::Float64
+    logdet_covariance::Float64
     const sigest::Float64
     const sample_sigma2::Bool
     const trees::Vector{TreeState{Float64}}
@@ -147,14 +157,14 @@ end
 const _BASIS_SAMPLER_KEYWORDS = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta,
     :min_leaf_n, :max_depth, :leaf_covariance, :sigest, :sample_sigma2, :initial_sigma2,
     :grow_weight, :prune_weight, :seed, :rng, :chain, :cutpoints, :weights,
-    :weight_convention)
+    :weight_convention, :sample_leaf_scale)
 
 function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
     max_depth = nothing, leaf_covariance = nothing, sigest = nothing, sample_sigma2 = true,
     initial_sigma2 = nothing, grow_weight = 0.5, prune_weight = 0.5, seed = nothing,
     rng = nothing, chain = 1, cutpoints = nothing, weights = nothing,
-    weight_convention = :precision)
+    weight_convention = :precision, sample_leaf_scale = false)
     data = BARTData(X, y; cutpoints = cutpoints)
     n = length(data.y)
     W = _basis_matrix(basis, n)
@@ -184,6 +194,15 @@ function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     factor = cholesky(Symmetric(covariance); check = false)
     factor.info == 0 ||
         throw(ArgumentError("leaf_covariance must be positive definite, got $(repr(covariance))"))
+    leaf_prior = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
+    if leaf_prior !== nothing
+        d == 1 || throw(NotImplementedError("sample_leaf_scale",
+            "$(repr(sample_leaf_scale)) with $d basis columns",
+            "sample_leaf_scale = false, or one basis column"))
+        shape, leaf_scale_b = _realize_leaf_scale(leaf_prior, covariance[1, 1], scale)
+        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = shape, leaf_variance_scale = leaf_scale_b)
+    end
     sample_sigma2 isa Bool ||
         throw(ArgumentError("sample_sigma2 must be true or false, got $(repr(sample_sigma2))"))
     sigma2 = initial_sigma2 === nothing ? model.sigest_transformed^2 :
@@ -357,8 +376,29 @@ function _basis_sweep!(s::BasisSampler)
         s.sigma2 = draw_noise_variance(s.rng, s.model.nu, s.model.lambda, length(s.residual),
             _weighted_sum_squares(s.residual, s.precision))
     end
+    _samples_leaf_variance(s.model) && _basis_draw_leaf_variance!(s)
     s.nsweeps += 1
     return s
+end
+
+# A sampled leaf scale (one basis column): the coefficient variance from its
+# inverse-gamma conditional given every leaf coefficient (src/leafscale.jl).
+function _basis_draw_leaf_variance!(s::BasisSampler)
+    count = 0
+    sumsq = 0.0
+    for (state, beta) in zip(s.trees, s.coefficients)
+        for leaf in leaves(state.tree)
+            b = beta[1, leaf]
+            count += 1
+            sumsq += b * b
+        end
+    end
+    tau2 = draw_leaf_variance(s.rng, s.model.leaf_variance_shape, s.model.leaf_variance_scale,
+        count, sumsq)
+    s.leaf_covariance[1, 1] = tau2
+    s.leaf_precision[1, 1] = inv(tau2)
+    s.logdet_covariance = log(tau2)
+    return tau2
 end
 
 """
@@ -369,7 +409,8 @@ every tree in turn: its fit is added back to the residual, its structure is
 updated by one grow or prune Metropolis-Hastings step with the coefficients
 integrated out, the coefficients of each leaf are drawn from their normal
 conditional, and the new fit is subtracted; then the noise variance is drawn
-from its inverse-gamma conditional unless `sample_sigma2 = false`.
+from its inverse-gamma conditional unless `sample_sigma2 = false`, and, with
+`sample_leaf_scale`, the coefficient variance from its own.
 
 # Example
 
@@ -471,7 +512,10 @@ of [`BasisSampler`](@ref).
   draws of chain `c` are elements `(c - 1) * nsave + 1` to `c * nsave`.
 - `sigma`: the noise standard deviation in original units, `nsave × nchains`.
 - `leaf_covariance`: the prior covariance of a leaf's coefficients in
-  original units.
+  original units (with `sample_leaf_scale`, its initial value).
+- `leaf_variance`: with `sample_leaf_scale`, the `nsave × nchains` draws of
+  the coefficient variance on the transformed scale; `nothing` otherwise.
+  [`leaf_scale`](@ref leaf_scale(::BasisFit)) returns their square roots.
 - `basis`: the training basis.
 - `weights`, `weight_convention`: the observation weights as supplied (empty
   and `:none` without weights).
@@ -510,6 +554,7 @@ struct BasisFit
     nburn::Int
     nthin::Int
     nchains::Int
+    leaf_variance::Union{Nothing,Matrix{Float64}}
 end
 
 # "200 draws" for one chain, "200 draws x 2 chains" for several.
@@ -567,6 +612,10 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     streams, realized = _chain_streams(seed, rng, chains)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = BasisSampler(X, y, basis; rng = streams[1], kwargs...)
+    # A sampled leaf scale overwrites the sampler's covariance; the fit
+    # records the initial one.
+    covariance0 = copy(first_sampler.leaf_covariance)
+    sampled = _samples_leaf_variance(first_sampler.model)
     function run_chain(c)
         s = c == 1 ? first_sampler : BasisSampler(X, y, basis; rng = streams[c], kwargs...)
         sample!(s, warmup)
@@ -574,21 +623,55 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
         trees = Vector{Vector{Tree{Float64}}}(undef, draws)
         coefficients = Vector{Vector{Matrix{Float64}}}(undef, draws)
         sigmas = Vector{Float64}(undef, draws)
+        leaf_variance = Vector{Float64}(undef, sampled ? draws : 0)
         for k in 1:draws
             sample!(s, step)
             trees[k] = [deepcopy(t.tree) for t in s.trees]
             coefficients[k] = [copy(beta) for beta in s.coefficients]
             sigmas[k] = sqrt(s.sigma2) * scale
+            sampled && (leaf_variance[k] = s.leaf_covariance[1, 1])
         end
-        return (trees = trees, coefficients = coefficients, sigma = sigmas)
+        return (trees = trees, coefficients = coefficients, sigma = sigmas,
+            leaf_variance = leaf_variance)
     end
     parts = _run_chains(run_chain, chains)
     s1 = first_sampler
     scale1 = Float64(s1.data.transform.scale)
     return BasisFit(s1.data, _pool_chains([p.trees for p in parts]),
         _pool_chains([p.coefficients for p in parts]), _chain_matrix([p.sigma for p in parts]),
-        s1.leaf_covariance .* scale1^2, copy(s1.basis), copy(s1.raw_weights),
-        s1.weight_convention, realized, draws, warmup, step, chains)
+        covariance0 .* scale1^2, copy(s1.basis), copy(s1.raw_weights),
+        s1.weight_convention, realized, draws, warmup, step, chains,
+        sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing)
+end
+
+"""
+    leaf_scale(fit::BasisFit) -> Matrix{Float64}
+
+The `nsave × nchains` draws of the standard deviation `τ` of a leaf
+coefficient of a [`bart_basis`](@ref) fit made with `sample_leaf_scale`, on
+the transformed scale (multiply by `fit.data.transform.scale` for response
+units per unit of the basis). A fit with a fixed leaf covariance raises an
+`ArgumentError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:0.95), 20, 1); w = collect(1.0:20.0) ./ 10;
+
+julia> fit = bart_basis(X, 3 .* w, w; ntrees = 4, nsave = 10, nburn = 10, seed = 9,
+           sample_leaf_scale = true);
+
+julia> size(leaf_scale(fit))
+(10, 1)
+```
+"""
+function leaf_scale(fit::BasisFit)
+    fit.leaf_variance === nothing && throw(ArgumentError(
+        "this fit has a fixed leaf covariance (it was made without sample_leaf_scale); it is " *
+        "fit.leaf_covariance"))
+    return sqrt.(fit.leaf_variance)
 end
 
 """

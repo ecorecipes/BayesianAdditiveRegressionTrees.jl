@@ -209,7 +209,7 @@ function Base.show(io::IO, fit::HeteroskedasticFit)
     return nothing
 end
 
-const _HETERO_REFUSED = (:prior_only, :outcome, :float_type, :chain)
+const _HETERO_REFUSED = (:prior_only, :outcome, :float_type, :chain, :sample_leaf_scale)
 
 """
     bart_heteroskedastic(X, y; ntrees = 200, ntrees_variance = 50, nsave = 1000,

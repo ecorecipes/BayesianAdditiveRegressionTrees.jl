@@ -4,6 +4,32 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Sampled leaf scales (backlog gap 1).** `bart`, `BARTSampler` (every
+  outcome, and the models built on `bart`), `bart_basis`/`BasisSampler`
+  (one basis column) and `bcf` (`sample_leaf_scale_mu`,
+  `sample_leaf_scale_tau`) take `sample_leaf_scale = true` or an
+  `InverseGammaLeafScale(; shape = 1.5, scale = nothing)`: the leaf variance
+  gets an inverse-gamma prior (by default with harmonic mean the fixed
+  value) and is drawn at every sweep from its conjugate conditional
+  (`leaf_variance_conditional`, `draw_leaf_variance`). Its draws are read
+  with `leaf_scale(fit)` (`leaf_scale(fit, :mu)`/`(fit, :tau)` for `bcf`)
+  and appear in `Chains(fit)` as `leaf_scale`. Off by default: every
+  existing fit, digest and pinned draw is unchanged. `ngfr > 0`,
+  `grow_from_root!`, `bart_random_effects`, `bart_heteroskedastic` and
+  `bart_basis` with several columns refuse it with `NotImplementedError`.
+  **Model fingerprint formats:** a configuration with
+  `leaf_variance_prior = :inverse_gamma` is serialized as
+  `bart-gaussian-model/4` (the keys of format 3 followed by
+  `leaf_variance_prior`, `leaf_variance_shape`, `leaf_variance_scale`),
+  `bart-probit-model/2` or `bart-logit-model/2`; a fixed leaf variance
+  keeps its format and digest. `GaussianModelConfig`, `ProbitModelConfig`
+  and `LogitModelConfig` gain those three fields; `BARTFit` and `BasisFit`
+  gain `leaf_variance`, `BCFFit` gains `mu_leaf_prior`, `tau_leaf_prior`,
+  `mu_leaf_variance` and `tau_leaf_variance`. **Fit format version 4**:
+  `load_fit` reads versions 1 to 4; a record of versions 1 to 3 is read as a
+  fit with fixed leaf variances, which reproduces its recorded
+  fingerprints.
+
 - **Unknown keywords refused by name (M10 superset audit).** `bart`,
   `bart_basis` and `bart_heteroskedastic` check the keywords they forward to
   their sampler. An unknown one (for example `bart(...; offset)`,

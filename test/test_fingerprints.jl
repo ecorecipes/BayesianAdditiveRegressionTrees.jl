@@ -69,8 +69,10 @@
         model_keys = Set(keys(parsed_model))
         # Format 2 serializes every field but the two that format 3 adds
         # (M5), which appear only when a split prior or weights are given.
+        # Nor the three of a sampled leaf variance, which format 4 adds.
         for f in fieldnames(GaussianModelConfig)
-            f in (:split_prior, :weights_sha256) && continue
+            f in (:split_prior, :weights_sha256, :leaf_variance_prior, :leaf_variance_shape,
+                :leaf_variance_scale) && continue
             @test (f === :ntrees ? "m" : String(f)) in model_keys
         end
         v3 = JSON.parse(BART._canonical_string(reference_model(; weights = :precision,
@@ -78,6 +80,12 @@
         @test v3["format"] == "bart-gaussian-model/3"
         @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
         @test issubset(model_keys, Set(keys(v3)))
+        v4 = JSON.parse(BART._canonical_string(reference_model(;
+            leaf_variance_prior = :inverse_gamma, leaf_variance_shape = 1.5,
+            leaf_variance_scale = 0.01)))
+        @test v4["format"] == "bart-gaussian-model/4"
+        @test v4["leaf_variance_scale"] == 0.01 && v4["split_prior"] == "uniform"
+        @test issubset(Set(keys(v3)), Set(keys(v4)))
         transition_keys = Set(keys(parsed_transition))
         # Format 1 serializes every field but `ngfr`, which format 2 adds
         # (M10) and which appears only when it is positive.
@@ -166,6 +174,11 @@
             (; split_prior = FixedSplitPrior([1.0, 2.0])),
             (; weights_sha256 = "1"^64, weights = :precision),
             (; weights_sha256 = "2"^64, weights = :precision),
+            # Backlog gap 1: the hyperparameters of a sampled leaf variance.
+            (; leaf_variance_shape = 1.5, leaf_variance_prior = :inverse_gamma,
+                leaf_variance_scale = 0.01),
+            (; leaf_variance_scale = 0.02, leaf_variance_prior = :inverse_gamma,
+                leaf_variance_shape = 1.5),
         )
         digests = [model_fingerprint(reference_model(; kw...)) for kw in changes]
         @test all(!=(model_digest), digests)

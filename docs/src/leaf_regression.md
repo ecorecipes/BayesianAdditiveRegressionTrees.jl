@@ -50,7 +50,11 @@ The response is transformed as by [`bart`](@ref), to the interval
 basis, and coefficients are reported in original units (response units per
 unit of the basis). The default prior covariance of a leaf's coefficients is
 the package's leaf variance times the identity, which suits basis columns of
-order one; rescale the basis or pass `leaf_covariance` otherwise.
+order one; rescale the basis or pass `leaf_covariance` otherwise. With one
+basis column, `sample_leaf_scale = true` gives the coefficient variance an
+inverse-gamma prior with harmonic mean that default (or the given
+`leaf_covariance`) and draws it at every sweep
+([`InverseGammaLeafScale`](@ref)); with several columns it is refused.
 
 ```@docs
 BasisSampler
@@ -65,6 +69,7 @@ sigma(::BasisFit)
 credible_interval(::BasisFit, ::AbstractMatrix, ::Any)
 posterior_predictive(::BasisFit, ::AbstractMatrix, ::Any)
 predictive_interval(::BasisFit, ::AbstractMatrix, ::Any)
+leaf_scale(::BasisFit)
 ```
 
 ## What a sweep does

@@ -22,7 +22,10 @@
 #
 # Each block is an exact conditional update of the package's (its grow/prune
 # Metropolis-Hastings step and conjugate leaf draws), so the chain leaves the
-# joint posterior invariant. The provenance record is
+# joint posterior invariant. With `sample_leaf_scale_mu` (`_tau`) each block
+# ends with a draw of its forest's leaf variance from its inverse-gamma
+# conditional given that forest's leaves (src/leafscale.jl), which is again
+# an exact conditional update. The provenance record is
 # lab/wiki/provenance/native-bcf.md.
 
 """
@@ -47,6 +50,12 @@ treatment-effect forest and of the noise standard deviation.
 - `weights`, `weight_convention`: the observation weights as supplied (empty
   and `:none` without weights).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
+- `mu_leaf_prior`, `tau_leaf_prior`: with `sample_leaf_scale_mu`
+  (`sample_leaf_scale_tau`), the realized `(shape, scale)` of the
+  inverse-gamma prior of that forest's leaf variance on the transformed
+  scale, and `mu_leaf_variance`, `tau_leaf_variance` its `nsave × nchains`
+  draws; `nothing` for a fixed leaf scale. Read them with
+  [`leaf_scale`](@ref leaf_scale(::BCFFit, ::Symbol)).
 
 # Example
 
@@ -78,6 +87,10 @@ struct BCFFit
     nburn::Int
     nthin::Int
     nchains::Int
+    mu_leaf_prior::Union{Nothing,Tuple{Float64,Float64}}
+    tau_leaf_prior::Union{Nothing,Tuple{Float64,Float64}}
+    mu_leaf_variance::Union{Nothing,Matrix{Float64}}
+    tau_leaf_variance::Union{Nothing,Matrix{Float64}}
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -107,7 +120,8 @@ end
         beta_mu = 2.0, k_tau = 2.0, alpha_tau = 0.25, beta_tau = 3.0, min_leaf_n = 1,
         max_depth_mu = nothing, max_depth_tau = nothing, nu = 3.0,
         calibration_q = 0.9, sigest = nothing, weights = nothing,
-        weight_convention = :precision, seed = nothing, rng = nothing) -> BCFFit
+        weight_convention = :precision, sample_leaf_scale_mu = false,
+        sample_leaf_scale_tau = false, seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -133,6 +147,17 @@ conditionals and that of `sigma²` are weighted. They are precision weights,
 not frequency weights: the conditional of `sigma²` has shape `(nu + n)/2`
 with `n` the number of rows, so integer weights do not reproduce a fit to
 rows repeated that many times.
+
+`sample_leaf_scale_mu` and `sample_leaf_scale_tau` (`false`, `true` or an
+[`InverseGammaLeafScale`](@ref)) give the leaf variance of the prognostic
+or the treatment forest an inverse-gamma prior, drawn at every sweep from
+its conditional given that forest's leaves; the default prior has shape 1.5
+and harmonic mean the fixed leaf variance above, and a given `scale` is in
+squared response units (per squared unit of treatment for `tau`). This is
+StochTree's `sample_sigma2_leaf` of `bcf()` (on for the prognostic forest
+and off for the treatment forest by default there) with the package's
+calibration. The half-Cauchy and half-normal scale priors of Hahn, Murray
+and Carvalho (2020) are not implemented.
 
 A sweep updates the prognostic trees and `sigma²` given the treatment term,
 then the treatment trees given the prognostic fit and `sigma²`. `nchains`
@@ -169,7 +194,8 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     k_mu = 2.0, alpha_mu = 0.95, beta_mu = 2.0, k_tau = 2.0, alpha_tau = 0.25,
     beta_tau = 3.0, min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing,
     nu = 3.0, calibration_q = 0.9, sigest = nothing, weights = nothing,
-    weight_convention = :precision, seed = nothing, rng = nothing)
+    weight_convention = :precision, sample_leaf_scale_mu = false,
+    sample_leaf_scale_tau = false, seed = nothing, rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -186,11 +212,13 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     function make_samplers(stream)
         mu = BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
             beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu,
-            calibration_q = calibration_q, sigest = sigest, rng = stream, weight_kw...)
+            calibration_q = calibration_q, sigest = sigest, rng = stream,
+            sample_leaf_scale = sample_leaf_scale_mu, weight_kw...)
         tau = BasisSampler(X, y, z; ntrees = ntrees_tau, k = k_tau, alpha = alpha_tau,
             beta = beta_tau, min_leaf_n = min_leaf_n, max_depth = max_depth_tau, nu = nu,
             calibration_q = calibration_q, sigest = mu.sigest, sample_sigma2 = false,
-            initial_sigma2 = Float64(mu.sigma2), rng = stream, weight_kw...)
+            initial_sigma2 = Float64(mu.sigma2), rng = stream,
+            sample_leaf_scale = sample_leaf_scale_tau, weight_kw...)
         transform = mu.data.transform
         (transform.offset == tau.data.transform.offset &&
          transform.scale == tau.data.transform.scale) ||
@@ -229,6 +257,8 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         tau_trees = Vector{Vector{Tree{Float64}}}(undef, draws)
         tau_coefficients = Vector{Vector{Vector{Float64}}}(undef, draws)
         sigma = Vector{Float64}(undef, draws)
+        mu_leaf = Vector{Float64}(undef, mu_sampled ? draws : 0)
+        tau_leaf = Vector{Float64}(undef, tau_sampled ? draws : 0)
         for d in 1:draws
             for _ in 1:step
                 sweep!()
@@ -237,17 +267,65 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
             tau_trees[d] = [deepcopy(t.tree) for t in tau.trees]
             tau_coefficients[d] = [tau.coefficients[t][1, :] for t in eachindex(tau.trees)]
             sigma[d] = sqrt(Float64(mu.sigma2)) * scale
+            mu_sampled && (mu_leaf[d] = Float64(mu.tau2))
+            tau_sampled && (tau_leaf[d] = tau.leaf_covariance[1, 1])
         end
         return (mu_trees = mu_trees, tau_trees = tau_trees,
-            tau_coefficients = tau_coefficients, sigma = sigma)
+            tau_coefficients = tau_coefficients, sigma = sigma, mu_leaf = mu_leaf,
+            tau_leaf = tau_leaf)
     end
+    mu0, tau0 = first_pair
+    mu_sampled = _samples_leaf_variance(mu0.model)
+    tau_sampled = _samples_leaf_variance(tau0.model)
     parts = _run_chains(run_chain, chains)
     mu1, tau1 = first_pair
+    leaf_prior(model) = _samples_leaf_variance(model) ?
+                        (model.leaf_variance_shape, model.leaf_variance_scale) : nothing
     return BCFFit(mu1.data, tau1.data, propensity !== nothing,
         _pool_chains([p.mu_trees for p in parts]), _pool_chains([p.tau_trees for p in parts]),
         _pool_chains([p.tau_coefficients for p in parts]), z,
         _chain_matrix([p.sigma for p in parts]), Vector{Float64}(mu1.raw_weights),
-        mu1.weight_convention, realized_seed, draws, warmup, step, chains)
+        mu1.weight_convention, realized_seed, draws, warmup, step, chains,
+        leaf_prior(mu1.model), leaf_prior(tau1.model),
+        mu_sampled ? _chain_matrix([p.mu_leaf for p in parts]) : nothing,
+        tau_sampled ? _chain_matrix([p.tau_leaf for p in parts]) : nothing)
+end
+
+"""
+    leaf_scale(fit::BCFFit, forest::Symbol) -> Matrix{Float64}
+
+The `nsave × nchains` draws of the leaf standard deviation of the
+prognostic (`forest = :mu`) or treatment (`forest = :tau`) forest of a
+[`bcf`](@ref) fit made with `sample_leaf_scale_mu` (`sample_leaf_scale_tau`),
+on the transformed scale (multiply by `fit.mu_data.transform.scale` for
+response units, per unit of treatment for `:tau`). A forest with a fixed
+leaf scale raises an `ArgumentError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
+
+julia> fit = bcf(X, z, vec(X) .+ 2 .* z; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+           nsave = 10, nburn = 10, seed = 1, sample_leaf_scale_mu = true);
+
+julia> size(leaf_scale(fit, :mu))
+(10, 1)
+
+julia> leaf_scale(fit, :tau)
+ERROR: ArgumentError: the tau forest of this fit has a fixed leaf scale (it was made without sample_leaf_scale_tau)
+[...]
+```
+"""
+function leaf_scale(fit::BCFFit, forest::Symbol)
+    forest in (:mu, :tau) || throw(ArgumentError(
+        "forest must be :mu (prognostic) or :tau (treatment), got $(repr(forest))"))
+    draws = forest === :mu ? fit.mu_leaf_variance : fit.tau_leaf_variance
+    draws === nothing && throw(ArgumentError("the $forest forest of this fit has a fixed " *
+        "leaf scale (it was made without sample_leaf_scale_$forest)"))
+    return sqrt.(draws)
 end
 
 # The treatment effect (transformed scale per unit of treatment) of draw d at

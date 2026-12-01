@@ -54,10 +54,19 @@
 # `Tree` is rebuilt from its fields and validated, and a `TreePrior` through
 # its keyword constructor (its log-weights, the state of a Dirichlet split
 # prior, restored afterwards).
+#
+# Version 4 (backlog gap 1, a sampled leaf variance) adds three fields to the
+# model configurations (`leaf_variance_prior`, `leaf_variance_shape`,
+# `leaf_variance_scale`), the field `leaf_variance` to `BARTFit` and
+# `BasisFit`, and four fields to `BCFFit` (`mu_leaf_prior`, `tau_leaf_prior`,
+# `mu_leaf_variance`, `tau_leaf_variance`). A record of versions 1 to 3 is
+# read as a fit with fixed leaf variances: the fields are supplied as
+# `:fixed` and `nothing`, which reproduces its recorded model fingerprints
+# (the canonical strings of a fixed leaf variance have no such keys).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 3
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3)
+const _FIT_FORMAT_VERSION = 4
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -303,6 +312,7 @@ function _fit_from_document(document)
         "by package version $(repr(get(document, "package_version", "unknown"))))"))
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
+    version < 4 && _upgrade_v3!(root)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -353,6 +363,42 @@ function _upgrade_v1!(root)
     haskey(tfields, "ngfr") && _throw_corrupt("a version 1 record has an ngfr field")
     tfields["ngfr"] = _node("int", "v" => Int64(0))
     return root
+end
+
+# The fields a version 4 record adds, by struct type, with the value that
+# states a fixed leaf variance.
+const _V4_FIELDS = let fixed = () -> _node("symbol", "v" => "fixed"),
+    none = () -> _node("nothing")
+    config = ("leaf_variance_prior" => fixed, "leaf_variance_shape" => none,
+        "leaf_variance_scale" => none)
+    Dict{String,Tuple}("GaussianModelConfig" => config, "ProbitModelConfig" => config,
+        "LogitModelConfig" => config, "BARTFit" => ("leaf_variance" => none,),
+        "BasisFit" => ("leaf_variance" => none,),
+        "BCFFit" => ("mu_leaf_prior" => none, "tau_leaf_prior" => none,
+            "mu_leaf_variance" => none, "tau_leaf_variance" => none))
+end
+
+# A record of versions 1 to 3 has none of the fields of a sampled leaf
+# variance: supply them, everywhere in the record, as a fixed leaf variance.
+# A record of those versions that already has one is damaged.
+function _upgrade_v3!(node)
+    if node isa AbstractDict
+        if get(node, "t", nothing) == "struct"
+            fields = get(node, "fields", nothing)
+            added = get(_V4_FIELDS, get(node, "type", nothing), ())
+            if fields isa AbstractDict
+                for (name, value) in added
+                    haskey(fields, name) && _throw_corrupt(
+                        "a record before version 4 has a $(name) field")
+                    fields[name] = value()
+                end
+            end
+        end
+        foreach(_upgrade_v3!, values(node))
+    elseif node isa AbstractVector
+        foreach(_upgrade_v3!, node)
+    end
+    return node
 end
 
 # ─── Binary codec ───────────────────────────────────────────────────────────
@@ -534,7 +580,8 @@ end
     load_fit(path_or_io)
 
 Read a fit written by [`save_fit`](@ref), of whatever fit type it holds
-(records of format versions 1 and 2 hold a [`BARTFit`](@ref)). The format (binary or JSON) is
+(records of format versions 1 and 2 hold a [`BARTFit`](@ref); records of
+versions 1 to 3 are read as fits with fixed leaf variances). The format (binary or JSON) is
 recognised from the first bytes; a JSON record needs the JSON package to be
 loaded. A record of an unknown format version is an error that names the
 version, and a record whose contents do not match its recorded fingerprints

@@ -42,6 +42,10 @@ const _MODEL_OPTIONS = (
     weights = ((:none, :precision, :sd_multiplier), (:observation_weights,)),
     sparsity = ((:off, :dirichlet), ()),
     leaf_model = ((:constant,), (:linear_basis,)),
+    # Backlog gap 1 (src/leafscale.jl): a fixed leaf variance, or an
+    # inverse-gamma prior on it sampled at every sweep. The half-Cauchy prior
+    # on the leaf scale of bcf (Hahn, Murray and Carvalho 2020) is planned.
+    leaf_variance_prior = ((:fixed, :inverse_gamma), (:half_cauchy,)),
 )
 
 const _TRANSITION_OPTIONS = (
@@ -235,6 +239,17 @@ weights, is serialized in the format `bart-gaussian-model/3`; every other
 configuration keeps the format and the fingerprint it had before these
 options existed.
 
+Sampled leaf variance (backlog gap 1, [`InverseGammaLeafScale`](@ref)):
+
+- `leaf_variance_prior = :fixed`: the leaf variance is `0.25 / (k^2 *
+  ntrees)`. With `:inverse_gamma` it has the prior
+  `InverseGamma(leaf_variance_shape, leaf_variance_scale)` on the
+  transformed scale (both positive, required) and is sampled; `0.25 / (k^2 *
+  ntrees)` is then its initial value. `:half_cauchy` is planned. A
+  configuration with `:inverse_gamma` is serialized in the format
+  `bart-gaussian-model/4` (the keys of format 3 followed by these three);
+  one with `:fixed` keeps its format and fingerprint.
+
 # Example
 
 ```jldoctest
@@ -288,6 +303,9 @@ struct GaussianModelConfig <: AbstractModelConfig
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
     weights_sha256::Union{Nothing,String}
+    leaf_variance_prior::Symbol
+    leaf_variance_shape::Union{Nothing,Float64}
+    leaf_variance_scale::Union{Nothing,Float64}
 
     # The only constructor: an instance cannot exist without passing
     # validation.
@@ -325,6 +343,9 @@ struct GaussianModelConfig <: AbstractModelConfig
         leaf_model = :constant,
         split_prior = UniformSplitPrior(),
         weights_sha256 = nothing,
+        leaf_variance_prior = :fixed,
+        leaf_variance_shape = nothing,
+        leaf_variance_scale = nothing,
     )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
@@ -393,10 +414,38 @@ struct GaussianModelConfig <: AbstractModelConfig
             _model_option(:leaf_model, leaf_model),
             split_prior_checked,
             weights_digest,
+            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale)...,
         )
     end
 end
 
+
+# The leaf-variance prior with its hyperparameters on the transformed scale:
+# none for `:fixed`, a positive shape and scale for `:inverse_gamma`. Shared
+# by every configuration type.
+function _check_leaf_variance_prior(prior, shape, scale)
+    checked = _model_option(:leaf_variance_prior, prior)
+    if checked === :fixed
+        (shape === nothing && scale === nothing) || throw(ArgumentError(
+            "leaf_variance_shape and leaf_variance_scale must be nothing with " *
+            "leaf_variance_prior = :fixed, got $(repr(shape)) and $(repr(scale))"))
+        return (checked, nothing, nothing)
+    end
+    (shape === nothing || scale === nothing) && throw(ArgumentError(
+        "leaf_variance_prior = :inverse_gamma needs a realized leaf_variance_shape and " *
+        "leaf_variance_scale, got $(repr(shape)) and $(repr(scale))"))
+    return (checked, _check_positive("leaf_variance_shape", shape),
+        _check_positive("leaf_variance_scale", scale))
+end
+
+# The keys of a sampled leaf variance, appended to the canonical string of a
+# configuration that has one.
+_leaf_variance_entries(c) = ("leaf_variance_prior" => c.leaf_variance_prior,
+    "leaf_variance_shape" => c.leaf_variance_shape,
+    "leaf_variance_scale" => c.leaf_variance_scale)
+
+_samples_leaf_variance(c::AbstractModelConfig) = c.leaf_variance_prior !== :fixed
 
 # The split prior, the sparsity flag that follows it, and the weights with
 # their digest, checked together. Shared by the Gaussian and probit
@@ -469,8 +518,14 @@ standard deviation `3 / k`.
 - `leaf_scale = :three_over_k_sqrt_ntrees`: the one supported calibration of
   the leaf scale.
 
+- `leaf_variance_prior = :fixed`, `leaf_variance_shape = nothing`,
+  `leaf_variance_scale = nothing`: a sampled leaf variance on the latent
+  scale, as in `GaussianModelConfig`.
+
 Observation weights are not part of the probit model. The canonical
-serialization has the format `bart-probit-model/1`.
+serialization has the format `bart-probit-model/1`, or
+`bart-probit-model/2` (those keys followed by the three of the leaf-variance
+prior) with a sampled leaf variance.
 
 # Example
 
@@ -516,6 +571,9 @@ struct ProbitModelConfig <: AbstractModelConfig
     sparsity::Symbol
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
+    leaf_variance_prior::Symbol
+    leaf_variance_shape::Union{Nothing,Float64}
+    leaf_variance_scale::Union{Nothing,Float64}
 
     function ProbitModelConfig(; offset, cutpoints_sha256, features_sha256,
         model_id = "julia_probit_local_legal_finite_grid", likelihood = :probit_bernoulli,
@@ -528,7 +586,8 @@ struct ProbitModelConfig <: AbstractModelConfig
         constraint_policy = :local_legal_rule_prior, small_node_n = 0,
         small_node_split_factor = 1.0, missing_predictors = :reject,
         categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
-        split_prior = UniformSplitPrior())
+        split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
+        leaf_variance_shape = nothing, leaf_variance_scale = nothing)
         _model_option(:likelihood, likelihood) === :probit_bernoulli || throw(ArgumentError(
             "a ProbitModelConfig has likelihood = :probit_bernoulli, got $(repr(likelihood))"))
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
@@ -566,7 +625,9 @@ struct ProbitModelConfig <: AbstractModelConfig
             small_n_checked, small_factor_checked,
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors), sparsity_checked,
-            _model_option(:leaf_model, leaf_model), split_checked)
+            _model_option(:leaf_model, leaf_model), split_checked,
+            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale)...)
     end
 end
 
@@ -748,6 +809,12 @@ const _MODEL_FORMAT = "bart-gaussian-model/2"
 # other model keeps format 2 and its digest.
 const _MODEL_FORMAT_V3 = "bart-gaussian-model/3"
 const _PROBIT_FORMAT = "bart-probit-model/1"
+# Backlog gap 1: a model with a sampled leaf variance. Gaussian: the keys of
+# format 3 followed by those of the leaf-variance prior; probit and logit:
+# the keys of format 1 followed by them. Every model with a fixed leaf
+# variance keeps its format and its digest.
+const _MODEL_FORMAT_V4 = "bart-gaussian-model/4"
+const _PROBIT_FORMAT_V2 = "bart-probit-model/2"
 const _TRANSITION_FORMAT = "bart-transition/1"
 # Runs with grow-from-root warm-start sweeps (M10): the keys of format 1 with
 # `ngfr` after `adaptation`. Every other run keeps format 1 and its digest.
@@ -811,9 +878,10 @@ function _canonical_json(entries)
 end
 
 function _canonical_string(c::GaussianModelConfig)
-    v3 = !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
+    v4 = _samples_leaf_variance(c)
+    v3 = v4 || !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
     entries = (
-        "format" => v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
+        "format" => v4 ? _MODEL_FORMAT_V4 : v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -850,8 +918,10 @@ function _canonical_string(c::GaussianModelConfig)
         "leaf_model" => c.leaf_model,
     )
     v3 || return _canonical_json(entries)
-    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+    v4 || return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
         "weights_sha256" => c.weights_sha256))
+    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+        "weights_sha256" => c.weights_sha256, _leaf_variance_entries(c)...))
 end
 
 # The keys that describe a split prior, the same for every prior so that the
@@ -869,8 +939,9 @@ function _split_prior_entries(prior::AbstractSplitPrior)
 end
 
 function _canonical_string(c::ProbitModelConfig)
+    sampled = _samples_leaf_variance(c)
     return _canonical_json((
-        "format" => _PROBIT_FORMAT,
+        "format" => sampled ? _PROBIT_FORMAT_V2 : _PROBIT_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -899,6 +970,7 @@ function _canonical_string(c::ProbitModelConfig)
         "sparsity" => c.sparsity,
         "leaf_model" => c.leaf_model,
         _split_prior_entries(c.split_prior)...,
+        (sampled ? _leaf_variance_entries(c) : ())...,
     ))
 end
 

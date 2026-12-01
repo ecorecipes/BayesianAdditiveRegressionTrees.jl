@@ -243,6 +243,9 @@ reference_transition(; kwargs...) =
     # scale, Geweke joint-distribution tests (uses test_m11_uniform.jl's
     # helpers, so it runs after it).
     _inc("test_weights_verification.jl")
+    # Backlog gap 1: a sampled leaf variance in bart, bart_basis and bcf
+    # (closed-form conditional, exact posterior, Geweke tests).
+    _inc("test_leaf_scale.jl")
     _inc("test_ecological_interfaces.jl")
 
     for f in REFERENCE_FILES

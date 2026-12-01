@@ -79,3 +79,11 @@ draw_leaf_mean
 noise_variance_conditional
 draw_noise_variance
 ```
+
+## Sampled leaf variance
+
+```@docs
+InverseGammaLeafScale
+leaf_variance_conditional
+draw_leaf_variance
+```

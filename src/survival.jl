@@ -1045,7 +1045,8 @@ function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing
         output.depth_sum, output.varcounts, move_totals,
         [sampler.nsweeps for sampler in samplers], nothing, nothing,
         weights === nothing ? nothing : copy(first_sampler.raw_weights),
-        first_sampler.weight_convention)
+        first_sampler.weight_convention,
+        isempty(output.leaf_variance) ? nothing : output.leaf_variance)
     grid = _aft_grid(t, K)
     digest = bytes2hex(sha256(string("bart-aft-model/1;", fit.model_fingerprint, ";",
         join(codes, ','))))

@@ -67,7 +67,8 @@ tree is an exact draw from the tree prior.
 
 Only the default `constraint_policy = :local_legal_rule_prior` is
 supported; the globally conditioned prior is not a product of local draws
-and raises `NotImplementedError`.
+and raises `NotImplementedError`, as does a sampler with a sampled leaf
+scale (`sample_leaf_scale`).
 
 # Example
 
@@ -93,6 +94,11 @@ function grow_from_root!(sampler::BARTSampler, nsweeps::Integer = 1)
     prior = sampler.prior
     prior.grid && throw(NotImplementedError("constraint_policy of grow_from_root!",
         repr(prior.constraint_policy), ":local_legal_rule_prior"))
+    # The warm start is derived for a fixed leaf variance; a sampled one would
+    # need its own derivation (lab/wiki/provenance/sampled-leaf-variance.md).
+    _samples_leaf_variance(sampler.model) && throw(NotImplementedError(
+        "sample_leaf_scale with grow_from_root!",
+        "an InverseGammaLeafScale leaf prior", "a fixed leaf scale (sample_leaf_scale = false)"))
     workspace = _GFRWorkspace(sampler.data)
     for _ in 1:nsweeps
         _gfr_sweep!(sampler, workspace)

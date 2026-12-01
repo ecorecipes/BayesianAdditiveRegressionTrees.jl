@@ -80,6 +80,28 @@ not reproduce a fit to repeated rows (see [`bart`](@ref)). `BMAFit` is approxima
 has no posterior draws. [`variable_inclusion`](@ref) has methods for
 `BARTFit`, `MIAFit` and `BMAFit`.
 
+## Sampled leaf scales
+
+By default the leaf variance of every forest is fixed by `k` and `ntrees`.
+With `sample_leaf_scale = true` (or an [`InverseGammaLeafScale`](@ref)) it
+has an inverse-gamma prior and is drawn at every sweep from its conjugate
+conditional, as in StochTree's mean forest and bartz's `sigma_mu_df`; the
+draws are read with `leaf_scale(fit)`. Which entry points take it:
+
+| Entry point | Keyword | Draws |
+| :---- | :---- | :---- |
+| [`bart`](@ref) (every outcome), [`BARTSampler`](@ref), and the models built on `bart` (multinomial, survival, competing risks, recurrent events, accelerated failure time) | `sample_leaf_scale` | [`leaf_scale(fit)`](@ref leaf_scale(::BARTFit)) |
+| [`bart_basis`](@ref), [`BasisSampler`](@ref) (one basis column) | `sample_leaf_scale` | [`leaf_scale(fit)`](@ref leaf_scale(::BasisFit)) |
+| [`bcf`](@ref) | `sample_leaf_scale_mu`, `sample_leaf_scale_tau` | [`leaf_scale(fit, :mu)`](@ref leaf_scale(::BCFFit, ::Symbol)) |
+
+The other entry points refuse it with an error that names the keyword:
+`ngfr > 0` and [`grow_from_root!`](@ref), [`bart_random_effects`](@ref),
+[`bart_heteroskedastic`](@ref), [`bart_basis`](@ref) with several basis
+columns, and the models with their own samplers (the fixed-depth,
+multivariate, soft, categorical-subset, MIA and particle-Gibbs models,
+BART-BMA and the complementary log-log model). The half-Cauchy and
+half-normal scale priors of the `bcf` paper are not implemented.
+
 ## Pages
 
 - [Configuration, data and kernels](api_config.md): the model and

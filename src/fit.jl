@@ -213,6 +213,10 @@ unless the caller mixes them.
 - `weights`, `weight_convention`: the observation weights as supplied and
   their convention (`:precision` or `:sd_multiplier`), or `nothing` and
   `:none`.
+- `leaf_variance`: with `sample_leaf_scale`, the `nsave × nchains` draws of
+  the leaf variance `τ²` on the transformed scale (the latent scale for a
+  binary outcome); `nothing` for a fixed leaf scale. [`leaf_scale`](@ref
+  leaf_scale(::BARTFit)) returns their square roots.
 
 Retained trees are held in an internal compact form and are used through
 [`predict`](@ref predict(::BARTFit, ::Any)).
@@ -261,6 +265,7 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     concentration::Union{Nothing,Matrix{Float64}}
     weights::Union{Nothing,Vector{T}}
     weight_convention::Symbol
+    leaf_variance::Union{Nothing,Matrix{Float64}}
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
@@ -289,6 +294,8 @@ struct _Output{T<:AbstractFloat,B<:Unsigned}
     nleaves::Matrix{Int}
     depth_sum::Matrix{Int}
     varcounts::Array{Int,3}
+    # The draws of a sampled leaf variance (0 x 0 for a fixed one).
+    leaf_variance::Matrix{Float64}
 end
 
 function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
@@ -310,7 +317,8 @@ function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
         zeros(T, keep_probes ? nsave : 0, keep_probes ? nchains : 0, nprobes),
         [_ForestDraws{T}(ntrees, keep_trees ? nsave : 0) for _ in 1:nchains],
         zeros(Int, nsave, nchains), zeros(Int, nsave, nchains),
-        zeros(Int, nsave, nchains, p))
+        zeros(Int, nsave, nchains, p),
+        _samples_leaf_variance(model) ? zeros(nsave, nchains) : zeros(0, 0))
 end
 
 # The depth of a tree: the largest depth of a node in use.
@@ -362,6 +370,7 @@ function _save_draw!(output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
     end
     output.nleaves[draw, chain] = nleaves
     output.depth_sum[draw, chain] = depth_sum
+    isempty(output.leaf_variance) || (output.leaf_variance[draw, chain] = Float64(sampler.tau2))
 
     forest = output.forests[chain]
     if output.keep_trees
@@ -492,6 +501,15 @@ Model:
 - `split_prior = UniformSplitPrior()`: the weights of the split variables;
   [`FixedSplitPrior`](@ref) or the sparse [`DirichletSplitPrior`](@ref),
   whose draws are kept in the fit.
+- `sample_leaf_scale = false`: with `true` or an
+  [`InverseGammaLeafScale`](@ref), the leaf variance `τ²` is not fixed at
+  the value above but has an inverse-gamma prior (by default with shape 1.5
+  and harmonic mean that value) and is drawn at every sweep from its
+  conditional given the leaf values; its draws are kept in the fit
+  ([`leaf_scale`](@ref leaf_scale(::BARTFit))). This is the default of
+  StochTree's mean forest and bartz's `sigma_mu_df`. It applies to every
+  outcome, changes the model fingerprint, and cannot be combined with
+  `ngfr > 0`.
 - `weights = nothing`, `weight_convention = :precision`: known observation
   weights for a Gaussian model, one positive value per row. With
   `:precision`, observation `i` has noise variance `σ² / weights[i]`; with
@@ -617,6 +635,10 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         throw(NotImplementedError("constraint_policy with ngfr > 0",
             repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))
     end
+    if transition.ngfr > 0 && _samples_leaf_variance(model)
+        throw(NotImplementedError("sample_leaf_scale with ngfr > 0",
+            repr(kwargs[:sample_leaf_scale]), "sample_leaf_scale = false with ngfr > 0"))
+    end
     samplers = [first_sampler]
     for chain in 2:transition.nchains
         push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
@@ -661,7 +683,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         [sampler.nsweeps for sampler in samplers],
         ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
         weights === nothing ? nothing : copy(first_sampler.raw_weights),
-        first_sampler.weight_convention)
+        first_sampler.weight_convention,
+        isempty(output.leaf_variance) ? nothing : output.leaf_variance)
 end
 
 # A Tables.jl table, or a clear error (src/preprocessing.jl).
@@ -723,10 +746,42 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
            a.nsweeps == b.nsweeps &&
            _same_optional(a.split_probabilities, b.split_probabilities) &&
            _same_optional(a.concentration, b.concentration) &&
-           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention
+           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
+           _same_optional(a.leaf_variance, b.leaf_variance)
 end
 
 Base.hash(fit::BARTFit, h::UInt) =
     hash(fit.transition_fingerprint, hash(fit.model_fingerprint, hash(fit.sigma, h)))
 
 move_counts(fit::BARTFit) = fit.move_counts
+
+"""
+    leaf_scale(fit::BARTFit) -> Matrix{Float64}
+
+The `nsave × nchains` draws of the leaf standard deviation `τ` of a fit made
+with `sample_leaf_scale` ([`InverseGammaLeafScale`](@ref)), on the
+transformed scale of the response (the latent scale for a binary outcome),
+the scale of [`leaf_scale(k, ntrees)`](@ref leaf_scale). Multiply by
+`fit.data.transform.scale` for the units of a Gaussian response. A fit with
+a fixed leaf scale has no draws and raises an `ArgumentError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart(X, sin.(3 .* vec(X)); ntrees = 10, nburn = 20, nsave = 30, seed = 3,
+           sample_leaf_scale = true);
+
+julia> size(leaf_scale(fit)), all(>(0), leaf_scale(fit))
+((30, 1), true)
+```
+"""
+function leaf_scale(fit::BARTFit)
+    fit.leaf_variance === nothing && throw(ArgumentError(
+        "this fit has a fixed leaf scale (it was made without sample_leaf_scale); its value " *
+        "is leaf_scale(k, ntrees) for a Gaussian model"))
+    return sqrt.(fit.leaf_variance)
+end

@@ -66,6 +66,13 @@ so at any fixed ``x`` the prior standard deviation of ``f(x)`` is
 ``\sqrt{m}\,\tau = 0.5 / k``. With the default ``k = 2`` about 95 % of the
 prior mass of ``f(x)`` lies within the transformed range of the response.
 
+With `sample_leaf_scale = true` (or an [`InverseGammaLeafScale`](@ref)) the
+leaf variance is not fixed but has the prior
+``\tau^2 \sim \text{InverseGamma}(a, b)``, by default ``a = 1.5`` and
+``b = a \tau_0^2`` with ``\tau_0`` the value above, so that the prior's
+harmonic mean is ``\tau_0^2``. The model is then a different posterior target
+with its own fingerprint.
+
 ### Noise variance
 
 ```math
@@ -151,6 +158,17 @@ from the leaf values just drawn,
 v \mid \cdot \sim \text{InverseGamma}\!\left(\frac{\nu + n}{2},
 \frac{\nu\lambda + \text{RSS}}{2}\right).
 ```
+
+With a sampled leaf variance it is drawn next, from its conditional given
+the ``L`` leaf values of the whole ensemble with sum of squares ``Q``,
+
+```math
+\tau^2 \mid \cdot \sim \text{InverseGamma}\!\left(a + \frac{L}{2},\;
+b + \frac{Q}{2}\right)
+```
+
+([`draw_leaf_variance`](@ref)); nothing else in the model involves
+``\tau^2``, so this is its full conditional.
 
 A different valid kernel would sample the same posterior; the kernel is not
 part of the model. That is why a fit carries two fingerprints: one of the
