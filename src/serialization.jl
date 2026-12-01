@@ -114,7 +114,7 @@
 # Version 9 (unreleased; six branches of wave 4 merged into one version)
 # adds the fields of `_FIELDS_ADDED_V9`, each filled in a record of version 1
 # to 8 with the value of a fit made without the new option, and the fit
-# types of `_FIT_TYPES_ADDED_V9`, which a record of version 1 to 8 cannot
+# types of `_TYPES_ADDED_V9`, which a record of version 1 to 8 cannot
 # hold. No fingerprint changes.
 #
 # - bcf (backlog gaps 1 and 3): a `BCFFit`'s `propensity_in_tau` and
@@ -128,6 +128,11 @@
 #   (`nothing`), the temperature (1.0) and the observation weights
 #   (`nothing`, convention `:none`); the fit types `SoftVaryingFit` and
 #   `SoftPartialLinearFit`.
+# - bartMachine (gaps 13 and 14): an `MIAFit`'s `interaction_constraints`
+#   and its design's `means` (mean imputation) and `forest` (forest-imputed
+#   copies, the new type `_MIAForestImputation`), all `nothing` (a fit
+#   without these options); a record of version 1 to 8 that holds an
+#   `_MIAForestImputation` is damaged.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 9
@@ -254,6 +259,10 @@ const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
         "SoftFit" => ["tree_alpha" => none, "tree_beta" => none, "bandwidth_rate" => none,
             "ntrees" => none, "ntrees_probability" => none, "temperature" => float(1.0),
             "weights" => none, "weight_convention" => symbol("none")],
+        # bartMachine's interaction constraints (gap 13).
+        "MIAFit" => ["interaction_constraints" => none],
+        # Mean imputation and forest-imputed copies of the MIA design (gap 14).
+        "_MIADesign" => ["means" => none, "forest" => none],
     )
 end
 
@@ -331,10 +340,29 @@ const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,C
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
     BMAFit,ParticleGibbsFit}
 
-# The fit types added in version 9, which a record of version 1 to 8 cannot
-# hold: SoftBart's two models (gap 8).
-const _FIT_TYPES_ADDED_V9 = (SoftVaryingFit, SoftPartialLinearFit)
-_holds_type_added_v9(fit) = any(T -> fit isa T, _FIT_TYPES_ADDED_V9)
+# The types added in version 9, by the name a record gives them. A record of
+# version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
+# SoftBart's two models (gap 8) and the forest-imputed copies of an MIA
+# design (gap 14).
+const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation")
+
+# The first struct node of `node` whose type is in `names`, or `nothing`.
+function _find_struct_type(node, names)
+    if node isa AbstractVector
+        for item in node
+            found = _find_struct_type(item, names)
+            found === nothing || return found
+        end
+    elseif node isa AbstractDict
+        type = get(node, "type", nothing)
+        get(node, "t", nothing) == "struct" && type in names && return type
+        for item in values(node)
+            found = _find_struct_type(item, names)
+            found === nothing || return found
+        end
+    end
+    return nothing
+end
 
 function _fit_document(fit::_SavableFit)
     return Dict{String,Any}("format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
@@ -515,6 +543,12 @@ function _fit_from_document(document)
     for (added_in, added_fields) in _FIELDS_ADDED
         version < added_in && _upgrade_added!(root, added_fields, added_in)
     end
+    # The types of `_TYPES_ADDED_V9` were added in version 9.
+    if version < 9
+        added = _find_struct_type(root, _TYPES_ADDED_V9)
+        added === nothing ||
+            _throw_corrupt("a record of version $version holds a $added, added in version 9")
+    end
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -528,10 +562,6 @@ function _fit_from_document(document)
     version < 7 && fit isa ParticleGibbsFit && fit.ensemble isa _PGSubsetEnsemble &&
         _throw_corrupt("a record of version $version holds a particle-Gibbs fit with " *
                        "subset split rules, added in version 7")
-    # The fit types of `_FIT_TYPES_ADDED_V9` were added in version 9.
-    version < 9 && _holds_type_added_v9(fit) &&
-        _throw_corrupt("a record of version $version holds a $(nameof(typeof(fit))), added " *
-                       "in version 9")
     _check_loaded(fit)
     return fit
 end

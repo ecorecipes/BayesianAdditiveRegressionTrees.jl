@@ -173,7 +173,77 @@ function. Hyperparameters are keywords of `bart` (`ntrees`, `k`, `nu`, `calibrat
 Report: `acceptance`, `sigest`, `sigest_method`, `seed`.
 """
 
+# ─── The MIA model (feature-superset gap 14) ────────────────────────────────
+# `bart_mia` on a table of numeric columns with missing values; the
+# prediction is the posterior mean.
+
+MMI.@mlj_model mutable struct MIARegressor <: MMI.Deterministic
+    ntrees::Int = 50::(_ > 0)
+    k::Float64 = 2.0::(_ > 0)
+    nu::Float64 = 3.0::(_ > 0)
+    calibration_q::Float64 = 0.9::(0 < _ < 1)
+    alpha::Float64 = 0.95::(0 < _ < 1)
+    beta::Float64 = 2.0::(_ >= 0)
+    nburn::Int = 250::(_ >= 0)
+    nsave::Int = 1000::(_ > 0)
+    nthin::Int = 1::(_ > 0)
+    nchains::Int = 1::(_ > 0)
+    seed::Union{Nothing,Int} = nothing
+    missing_indicators::Bool = false
+    impute_mean::Bool = false
+    impute_forest::Bool = false
+    interaction_constraints::Union{Nothing,Vector} = nothing
+end
+
+function MMI.fit(model::MIARegressor, verbosity::Integer, X, y)
+    fit = BART.bart_mia(X, Float64.(y); ntrees = model.ntrees, k = model.k, nu = model.nu,
+        calibration_q = model.calibration_q, alpha = model.alpha, beta = model.beta,
+        nburn = model.nburn, nsave = model.nsave, nthin = model.nthin,
+        nchains = model.nchains, seed = model.seed,
+        missing_indicators = model.missing_indicators, impute_mean = model.impute_mean,
+        impute_forest = model.impute_forest,
+        interaction_constraints = model.interaction_constraints)
+    report = (acceptance = BART.acceptance_rates(fit), names = copy(fit.names),
+        seed = fit.seed)
+    verbosity > 0 && @info "MIARegressor: $(fit.ntrees) trees, $(length(fit.names)) " *
+                           "model columns, $(fit.nchains) × $(fit.nsave) draws"
+    return fit, nothing, report
+end
+
+MMI.predict(::MIARegressor, fitresult, Xnew) = BART.predict(fitresult, Xnew)
+MMI.fitted_params(::MIARegressor, fitresult) = (fit = fitresult,)
+
+MMI.metadata_pkg(MIARegressor;
+    name = "BayesianAdditiveRegressionTrees",
+    uuid = "e29c7508-f4c5-4b16-af77-a4fecfb7735a",
+    url = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
+    julia = true,
+    license = "MIT",
+    is_wrapper = false)
+
+MMI.metadata_model(MIARegressor;
+    input_scitype = MMI.Table(Union{MMI.Continuous,MMI.Count,Missing}),
+    target_scitype = AbstractVector{<:MMI.Continuous},
+    supports_weights = false,
+    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)")
+
+MMI.human_name(::Type{<:MIARegressor}) = "BART with missingness incorporated in attributes"
+
+MMI.docstring(::Type{<:MIARegressor}) = """
+    MIARegressor
+
+Bayesian additive regression trees with missingness incorporated in attributes (the
+missing-data model of bartMachine) from BayesianAdditiveRegressionTrees.jl: `bart_mia`.
+A deterministic regressor: `predict` returns the posterior mean. The features are a table
+of numeric columns that may hold `missing`. Hyperparameters are keywords of `bart_mia`
+(`ntrees`, `k`, `nu`, `calibration_q`, `alpha`, `beta`, `nburn`, `nsave`, `nthin`,
+`nchains`, `seed`, `missing_indicators`, `impute_mean`, `impute_forest`,
+`interaction_constraints`). Fitted parameters: `fit`, the `MIAFit`. Report: `acceptance`,
+`names`, `seed`.
+"""
+
 function __init__()
+    BART._MLJ_MODEL_TYPES[:MIARegressor] = MIARegressor
     BART._MLJ_MODEL_TYPES[:BARTRegressor] = BARTRegressor
     BART._MLJ_MODEL_TYPES[:BARTClassifier] = BARTClassifier
     return nothing

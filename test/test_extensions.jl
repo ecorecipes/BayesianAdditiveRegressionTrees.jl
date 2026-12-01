@@ -1,6 +1,7 @@
 # M5: the package extensions. Each is loaded here (they are test
 # dependencies) and checked against the core function it wraps.
 
+import DecisionTree
 using CategoricalArrays: categorical
 using DataFrames: DataFrame
 using MCMCChains: MCMCChains, Chains
@@ -22,7 +23,7 @@ using Statistics: median
     @test Base.get_extension(BART, :BayesianAdditiveRegressionTreesCategoricalArraysExt) !==
           nothing
     for ext in (:JSONExt, :MCMCChainsExt, :MCMCDiagnosticToolsExt, :MLJModelInterfaceExt,
-        :RecipesBaseExt, :StatsModelsExt)
+        :RecipesBaseExt, :StatsModelsExt, :DecisionTreeExt)
         @test Base.get_extension(BART, Symbol(:BayesianAdditiveRegressionTrees, ext)) !==
               nothing
     end
@@ -170,6 +171,36 @@ using Statistics: median
         # MLJ's own interface tests. They construct the model from its type,
         # so they run the default hyperparameters (200 trees, 1000 + 1000
         # sweeps) on a small data set.
+        X_boston, y_boston = MLJTestInterface.make_regression()
+        rows = 1:60
+        X_mlj = map(column -> column[rows], X_boston)
+        y_mlj = y_boston[rows]
+        failures, summary = MLJTestInterface.test([typeof(model)], X_mlj, y_mlj;
+            mod = @__MODULE__, level = 2, throw = false, verbosity = 0)
+        @test isempty(failures)
+    end
+
+    @testset "MLJ model for bart_mia" begin
+        MMI = MLJModelInterface
+        model = MIARegressor(ntrees = 5, nburn = 10, nsave = 10, seed = 6,
+            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]])
+        @test model isa MMI.Deterministic
+        @test BART._mlj_model_type(:MIARegressor) === typeof(model)
+        @test MMI.load_path(typeof(model)) ==
+              "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)"
+        x2 = Vector{Union{Missing,Float64}}(rand(StableRNG(8), n))
+        x2[1:5] .= missing
+        table = (x1 = x, x2 = x2)
+        fitresult, cache, report = MMI.fit(model, 0, table, y)
+        direct = bart_mia(table, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6,
+            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]])
+        @test MMI.predict(model, fitresult, table) == predict(direct, table)
+        @test fitresult.interaction_constraints == [[1], [2, 3]]
+        @test MMI.fitted_params(model, fitresult).fit === fitresult
+        @test report.names == ["x1", "x2", "M_x2"] && report.seed == 6
+        bad = MIARegressor(ntrees = 5)
+        bad.nsave = 0
+        @test !isempty(MMI.clean!(bad))
         X_boston, y_boston = MLJTestInterface.make_regression()
         rows = 1:60
         X_mlj = map(column -> column[rows], X_boston)

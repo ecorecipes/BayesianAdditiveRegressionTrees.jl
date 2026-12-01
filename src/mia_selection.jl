@@ -120,24 +120,27 @@ function _mia_refits(f, design::_MIADesign, ys::Vector, fit_seeds::Vector{UInt64
 end
 
 const _MIA_REFIT_KEYWORDS = (:nburn, :nsave, :nthin, :outcome, :k, :alpha, :beta, :nu,
-    :calibration_q, :sigest, :move_probabilities, :covariate_weights)
+    :calibration_q, :sigest, :move_probabilities, :covariate_weights,
+    :interaction_constraints)
 
 function _mia_refit_keywords(ntrees, kwargs)
     for key in keys(kwargs)
         key in _MIA_REFIT_KEYWORDS || throw(ArgumentError(
             "unsupported keyword $key = $(repr(kwargs[key])); the refits take " *
-            join(_MIA_REFIT_KEYWORDS, ", ") * ", and missing_indicators and feature_names " *
-            "for the design"))
+            join(_MIA_REFIT_KEYWORDS, ", ") * ", and missing_indicators, impute_mean, " *
+            "impute_forest, forest_options and feature_names for the design"))
     end
     return (; nburn = 250, nsave = 1000, nthin = 1, outcome = GaussianOutcome(), k = 2.0,
         alpha = 0.95, beta = 2.0, nu = 3.0, calibration_q = 0.9, sigest = :var,
-        move_probabilities = (2.5, 2.5, 4.0), covariate_weights = nothing, kwargs...,
+        move_probabilities = (2.5, 2.5, 4.0), covariate_weights = nothing,
+        interaction_constraints = nothing, kwargs...,
         ntrees = _check_integer("ntrees", ntrees; min = 1), nchains = 1)
 end
 
 """
     permutation_selection(X, y; nreplicates = 10, npermutations = 100, ntrees = 20,
-                          alpha = 0.05, missing_indicators = false,
+                          alpha = 0.05, missing_indicators = false, impute_mean = false,
+                          impute_forest = false, forest_options = (;),
                           feature_names = nothing, seed = nothing, rng = nothing,
                           kwargs...) -> PermutationSelection
 
@@ -163,7 +166,11 @@ The other keywords set every refit (observed and null alike): `nburn = 250`,
 `nsave = 1000`, `nthin`, `outcome`, `k`, `beta`, `nu`,
 `calibration_q`, `sigest = :var` (the response's standard deviation, as
 bartMachine's regression refits use), `move_probabilities`,
-`covariate_weights`. Each refit has one chain with its own seed derived from
+`covariate_weights` and `interaction_constraints` (kept in every refit,
+whereas bartMachine drops them). The design keywords `missing_indicators`,
+`impute_mean`, `impute_forest`, `forest_options` and `feature_names` are those
+of [`bart_mia`](@ref); the design, forest-imputed copies included, is built
+once from the data and the observed response and used by every refit. Each refit has one chain with its own seed derived from
 `seed`, and the refits run on threads when Julia has more than one; a seed
 reproduces the result whatever the number of threads. `alpha` is the
 level of the thresholds here, so the refits keep the tree prior's default
@@ -187,14 +194,22 @@ julia> sel.alpha
 ```
 """
 function permutation_selection(X, y::AbstractVector; nreplicates = 10, npermutations = 100,
-    ntrees = 20, alpha = 0.05, missing_indicators::Bool = false, feature_names = nothing,
+    ntrees = 20, alpha = 0.05, missing_indicators::Bool = false, impute_mean::Bool = false,
+    impute_forest::Bool = false, forest_options = (;), feature_names = nothing,
     seed = nothing, rng = nothing, kwargs...)
     reps = _check_integer("nreplicates", nreplicates; min = 1)
     perms = _check_integer("npermutations", npermutations; min = 2)
     level = _check_open_unit("alpha", alpha)
     keywords = _mia_refit_keywords(ntrees, kwargs)
     realized = _resolve_seed(seed, rng)
-    design = _mia_design(X, feature_names, missing_indicators)
+    design = _mia_design(X, feature_names, missing_indicators; y = y,
+        outcome = keywords.outcome, impute_mean = impute_mean, impute_forest = impute_forest,
+        forest_settings = forest_options, seed = realized)
+    return _permutation_selection(design, y, reps, perms, level, keywords, realized)
+end
+
+function _permutation_selection(design::_MIADesign, y::AbstractVector, reps::Int, perms::Int,
+    level::Float64, keywords, realized::UInt64)
     n = size(design.X, 1)
     length(y) == n || throw(ArgumentError("y must have one value per row of X ($n), got $(length(y))"))
     # Stream 1 draws the permutations; stream 1 + i seeds fit i.
@@ -240,6 +255,7 @@ end
 
 """
     interaction_detection(X, y; nreplicates = 5, ntrees = 20, missing_indicators = false,
+                          impute_mean = false, impute_forest = false, forest_options = (;),
                           feature_names = nothing, seed = nothing, rng = nothing,
                           kwargs...) -> (; names, counts, mean, sd, ranking)
 
@@ -255,8 +271,9 @@ bartMachine reports for a pair of distinct columns half of the mean
 returned here (its average includes the empty mirror cell); its ranking is
 the same.
 
-The other keywords set every refit as in [`permutation_selection`](@ref),
-except that `sigest` defaults to `:ols` as in [`bart_mia`](@ref).
+The other keywords set every refit, and the design keywords the design, as in
+[`permutation_selection`](@ref), except that `sigest` defaults to `:ols` as in
+[`bart_mia`](@ref).
 
 # Example
 
@@ -273,12 +290,14 @@ julia> size(result.counts), length(result.ranking)
 ```
 """
 function interaction_detection(X, y::AbstractVector; nreplicates = 5, ntrees = 20,
-    missing_indicators::Bool = false, feature_names = nothing, seed = nothing, rng = nothing,
-    kwargs...)
+    missing_indicators::Bool = false, impute_mean::Bool = false, impute_forest::Bool = false,
+    forest_options = (;), feature_names = nothing, seed = nothing, rng = nothing, kwargs...)
     reps = _check_integer("nreplicates", nreplicates; min = 1)
     keywords = _mia_refit_keywords(ntrees, (; sigest = :ols, kwargs...))
     realized = _resolve_seed(seed, rng)
-    design = _mia_design(X, feature_names, missing_indicators)
+    design = _mia_design(X, feature_names, missing_indicators; y = y,
+        outcome = keywords.outcome, impute_mean = impute_mean, impute_forest = impute_forest,
+        forest_settings = forest_options, seed = realized)
     length(y) == size(design.X, 1) || throw(ArgumentError(
         "y must have one value per row of X ($(size(design.X, 1))), got $(length(y))"))
     fit_seeds = UInt64[rand(_chain_rng(realized, i), UInt64) for i in 1:reps]

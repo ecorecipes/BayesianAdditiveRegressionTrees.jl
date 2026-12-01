@@ -94,3 +94,37 @@ predict_mode(mach, Xnew)      # the most probable class
 ```
 """
 BARTClassifier(; kwargs...) = _mlj_model_type(:BARTClassifier)(; kwargs...)
+
+"""
+    MIARegressor(; ntrees = 50, k = 2.0, nu = 3.0, calibration_q = 0.9,
+                 alpha = 0.95, beta = 2.0, nburn = 250, nsave = 1000, nthin = 1,
+                 nchains = 1, seed = nothing, missing_indicators = false,
+                 impute_mean = false, impute_forest = false,
+                 interaction_constraints = nothing)
+
+An MLJ model for the missing-data model [`bart_mia`](@ref) (bartMachine's
+regression model): a deterministic regressor whose prediction is the
+posterior mean. It needs the MLJModelInterface package (`using MLJ` loads
+it), like [`BARTRegressor`](@ref). The hyperparameters are keywords of
+[`bart_mia`](@ref) with the same meaning and defaults; `impute_forest` also
+needs `import DecisionTree`.
+
+`fit` takes a Tables.jl table of numeric (`Continuous`, `Count`) columns,
+which may hold `missing` values (routed by the rules, imputed, or both, as
+the hyperparameters say); the target is a vector of reals. Prediction takes
+a table with the same columns in the same order. The fitted parameters are
+`(; fit)`, the [`MIAFit`](@ref); the report holds the acceptance rates, the
+model-matrix column names and the realized seed. Training is unseeded unless
+`seed` is set.
+
+# Example
+
+```julia
+using MLJ, BayesianAdditiveRegressionTrees
+model = MIARegressor(ntrees = 20, nsave = 200, seed = 1, missing_indicators = true)
+mach = machine(model, X, y)   # X a table with missing values, y a vector
+fit!(mach)
+predict(mach, Xnew)
+```
+"""
+MIARegressor(; kwargs...) = _mlj_model_type(:MIARegressor)(; kwargs...)

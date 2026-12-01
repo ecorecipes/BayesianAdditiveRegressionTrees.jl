@@ -9,11 +9,12 @@ package it integrates with, and costs nothing otherwise.
 | (core) Tables.jl | Any table as predictors: `bart(table, y)`, `predict(fit, table)` ([Predictors](predictors.md)) |
 | StatsModels | `bart(@formula(y ~ x1 + x2), table)` |
 | CategoricalArrays | `CategoricalArray` columns as unordered or ordered categoricals, with their declared levels |
-| MLJModelInterface (or MLJ) | [`BARTRegressor`](@ref) and [`BARTClassifier`](@ref), MLJ models |
+| MLJModelInterface (or MLJ) | [`BARTRegressor`](@ref), [`BARTClassifier`](@ref) and [`MIARegressor`](@ref), MLJ models |
 | MCMCChains | `Chains(fit)` |
 | MCMCDiagnosticTools | R-hat and effective sample sizes in [`convergence_diagnostics`](@ref) and the display of a fit |
 | RecipesBase (loaded by Plots) | Plot recipes for a fit |
 | JSON | `save_fit(path, fit; format = :json)` and reading JSON records |
+| DecisionTree (`import DecisionTree`) | The random forests of `bart_mia(...; impute_forest = true)` ([Missing Data](missing_data.md)) |
 
 The examples on this page are not run when the manual is built, because the
 documentation environment does not load these packages; each extension is
@@ -88,6 +89,22 @@ second class of the target's pool against the first; with more, it is
 the interface tests of MLJTestInterface for binary and multiclass targets
 in the package's test suite. Its load path is
 `BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)`.
+
+### The missing-data model
+
+```julia
+model = MIARegressor(ntrees = 50, nsave = 500, seed = 1, missing_indicators = true)
+mach = machine(model, X, y)          # X a table of numeric columns with missing values
+fit!(mach)
+predict(mach, Xnew)
+```
+
+[`MIARegressor`](@ref) fits [`bart_mia`](@ref) (bartMachine's missingness
+incorporated in attributes) and predicts the posterior mean. Its
+hyperparameters are `bart_mia`'s, including `missing_indicators`,
+`impute_mean`, `impute_forest` and `interaction_constraints`. It passes the
+interface tests of MLJTestInterface in the package's test suite. Its load
+path is `BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)`.
 
 ## MCMCChains
 
@@ -289,6 +306,7 @@ save_fit
 load_fit
 BARTRegressor
 BARTClassifier
+MIARegressor
 BayesianAdditiveRegressionTrees.EcologicalInterfaces.parameter_draws(::BARTFit)
 BayesianAdditiveRegressionTrees.EcologicalInterfaces.draw_weights(::BARTFit)
 ```

@@ -82,6 +82,9 @@
         # M9: bartMachine features and BART-BMA.
         :MIAFit, :bart_mia, :interaction_counts,
         :PermutationSelection, :permutation_selection, :interaction_detection,
+        # Backlog gap 14: bartMachine's workflow functions and its MLJ model.
+        :inclusion_replicates, :permutation_selection_cv, :rmse_by_ntrees,
+        :covariate_importance_test, :linearity_test, :error_assumptions, :MIARegressor,
         :BMAFit, :bart_bma,
         # M9: particle Gibbs and the Turing entry points.
         :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :bart_particle_gibbs, :ParticleGibbsFit,

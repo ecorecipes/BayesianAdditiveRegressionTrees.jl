@@ -1,0 +1,31 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-12-01",
+  "declaration": "Declared before any run of the checks below (backlog gaps 13 and 14, bartMachine specification addendum 1). Seen beforehand: an ad hoc comparison of the package's Shapiro-Wilk statistic with R's shapiro.test on other samples (sizes 3 to 5000), which agreed to a relative 1e-12 or better; no bartMachine run of these checks.",
+  "amendments": [],
+  "policy": "Deterministic checks, not sampling screens: each states the quantity compared and its tolerance, or the property every engine output must have. A failed check is reported, not hidden; a margin is not changed after a result.",
+  "engine": {"bartMachine": "1.4.2", "R": ">= 4.6.0 (stats::shapiro.test)"},
+  "checks": {
+    "shapiro_wilk": {
+      "what": "W and p-value of the package's _shapiro_wilk (Royston 1992, 1995) against R's stats::shapiro.test on the same samples",
+      "samples": {"generator": "StableRNG(seed): x = randexp(rng, n) .+ s .* randn(rng, n), s = 1 for odd k, 0 for even k", "seed": 202612011, "sizes": [3, 4, 5, 6, 7, 11, 12, 20, 50, 200, 1000, 5000]},
+      "tolerance": {"W_rtol": 1e-10, "pvalue_rtol": 1e-9, "pvalue_floor": 1e-300}
+    },
+    "mean_imputation": {
+      "what": "bartMachine's replace_missing_data_with_x_j_bar fill of every missing entry against the package's imputation_means (the observed training mean of the column)",
+      "data": {"generator": "StableRNG(seed): X uniform n x p; each entry of columns 1 and 3 missing with probability 0.2; y = 3 x2 + noise", "seed": 202612012, "n": 150, "p": 4},
+      "engine_settings": {"num_trees": 5, "num_burn_in": 10, "num_iterations_after_burn_in": 10, "seed": 7},
+      "tolerance": {"rtol": 1e-12, "why": "the engine passes its inputs as decimal text rounded to 15 significant digits (approved specification, preprocessing item 7)"}
+    },
+    "interaction_constraints": {
+      "what": "every parent -> child split pair in the engine's trees obeys the path rule of the specification (which the package implements: below a listed column a, only a and its partners K(a); below an unlisted column, the parent's set), and the engine shows the non-transitive and unlisted-ancestor cases",
+      "data": {"generator": "StableRNG(seed): Friedman, X uniform n x p, y = 10 sin(pi x1 x2) + 20 (x3 - 0.5)^2 + 10 x4 + 5 x5 + N(0, 1)", "seed": 202612013, "n": 300, "p": 6},
+      "engine_settings": {"num_trees": 20, "num_burn_in": 200, "num_iterations_after_burn_in": 200, "seed": 11, "draws": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]},
+      "sets": [
+        {"id": "pairs", "constraints": [[1, 2], [3, 4]], "require": {"violations": 0, "min_edges": 1}},
+        {"id": "chain", "constraints": [[1, 2], [2, 3]], "require": {"violations": 0, "min_edges": 1, "min_paths_with_1_and_3": 1}},
+        {"id": "additive", "constraints": [[1], [2], [3], [4], [5], [6]], "require": {"violations": 0, "max_distinct_columns_per_path": 1}}
+      ]
+    }
+  }
+}

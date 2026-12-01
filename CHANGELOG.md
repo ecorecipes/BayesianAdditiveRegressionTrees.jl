@@ -51,6 +51,33 @@ Every behaviour change adds an entry here. Released sections are not edited.
   weighted conditionals is a draft awaiting review
   (`lab/wiki/specs/observation-weights-soft.md`).
 
+- **bartMachine's interaction constraints, mean and random-forest
+  imputation and workflow functions on the MIA model (backlog gaps 13 and
+  14); fit format version 9.** `bart_mia` takes `interaction_constraints`
+  (vectors of model-matrix columns by number or name; bartMachine's path
+  rule as part of the rule prior, so the moves keep exact ratios),
+  `impute_mean` (training means at fit and prediction) and `impute_forest`
+  with `forest_options` (copies `<name>_imp` from an rfImpute-style
+  proximity imputer that uses the response at fit and a missForest-style
+  chained imputer at prediction, on DecisionTree.jl, a new **weak
+  dependency** loaded with `import DecisionTree`; the out-of-bag proximity
+  normalisation is the package's own, so values do not match bartMachine
+  draw for draw). `predict(::MIAFit, X; rng)` sets the prediction-time
+  imputation generator (default: seeded from the fit). New exports:
+  `inclusion_replicates` (`investigate_var_importance`),
+  `permutation_selection_cv` (`var_selection_by_permute_cv`),
+  `rmse_by_ntrees` (`rmse_by_num_trees`), `covariate_importance_test`
+  (`cov_importance_test`, a covariate set permuted jointly as the paper
+  does, null statistics computed like the observed one),
+  `linearity_test`, `error_assumptions` (`check_bart_error_assumptions`,
+  with Royston's Shapiro-Wilk test) and the MLJ model `MIARegressor`.
+  `permutation_selection` and `interaction_detection` also take
+  `interaction_constraints` (kept in every refit) and the imputation
+  keywords. Divergences from bartMachine 1.4.2 are recorded in the parity
+  report. **Fit format 9**: `_FIELDS_ADDED_V9` adds
+  `MIAFit.interaction_constraints` and the MIA design's `means` and
+  `forest` (a new type `_MIAForestImputation`), `nothing` in records of
+  versions 1 to 8; no fingerprint or pinned draw changes.
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour
