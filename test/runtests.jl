@@ -215,6 +215,8 @@ reference_transition(; kwargs...) =
     # hot-deck imputation.
     _inc("test_logit.jl")
     _inc("test_multinomial.jl")
+    # Gap 19 of the superset audit: predictive draws of the categorical fits.
+    _inc("test_categorical_predictive.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
     # M9: categorical subset rules, network and nested priors, the missing
