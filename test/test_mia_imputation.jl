@@ -65,8 +65,11 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         X[1:10, 1] .= missing
         X[5:7, 3] .= missing
         fit = bart_mia(X, y; ntrees = 5, nburn = 10, nsave = 10, seed = 1, impute_mean = true)
-        means = [sum(skipmissing(X[:, j])) / count(!ismissing, X[:, j]) for j in 1:3]
-        @test fit.imputation_means == means
+        # (Compared with a tolerance: the two sums may be reduced in different
+        # orders on different processors; the fills below use the stored means.)
+        @test fit.imputation_means ≈
+              [sum(skipmissing(X[:, j])) / count(!ismissing, X[:, j]) for j in 1:3] rtol = 1e-14
+        means = fit.imputation_means
         @test fit.names == ["x1", "x2", "x3"]
         @test !any(isnan, fit.design.X)
         @test fit.design.X[1, 1] == means[1] && fit.design.X[5, 3] == means[3]
