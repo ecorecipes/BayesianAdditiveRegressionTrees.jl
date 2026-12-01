@@ -179,6 +179,8 @@ reference_transition(; kwargs...) =
     # summaries, serialization, and the package extensions.
     _inc("test_preprocessing.jl")
     _inc("test_summaries.jl")
+    # Gap 26 of the superset audit: the posterior tree deviance (BART.jl port).
+    _inc("test_tree_deviance.jl")
     _inc("test_serialization.jl")
     _inc("test_extensions.jl")
     # M5 sampler-core strand: change and swap moves, the probit outcome,
@@ -213,6 +215,8 @@ reference_transition(; kwargs...) =
     # hot-deck imputation.
     _inc("test_logit.jl")
     _inc("test_multinomial.jl")
+    # Gap 19 of the superset audit: predictive draws of the categorical fits.
+    _inc("test_categorical_predictive.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
     # M9: categorical subset rules, network and nested priors, the missing
@@ -247,6 +251,11 @@ reference_transition(; kwargs...) =
     # helpers, so it runs after it).
     _inc("test_weights_verification.jl")
     _inc("test_ecological_interfaces.jl")
+    # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
+    # "Feature-superset audit (2026-11-30)").
+    _inc("test_inspection.jl")
+    _inc("test_offset.jl")
+    _inc("test_warmup.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

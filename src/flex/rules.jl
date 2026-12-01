@@ -24,6 +24,8 @@
 # - a categorical variable with `|A| < 2` has no rule (the engine resets `A`
 #   to all levels instead, D5).
 
+using LinearAlgebra: Symmetric, eigen
+
 # ─── Trees ─────────────────────────────────────────────────────────────────
 
 # A node pool. Node 1 is the root; 0 means "none". An internal node has a
@@ -180,8 +182,7 @@ struct _FlexRulePrior
     maps::Dict{Tuple{Int,Int},Vector{Int}}
 end
 
-const _FLEX_GRAPH_CUTS = (:uniform_edge, :balanced_edge)
-const _FLEX_GRAPH_CUTS_PLANNED = (:fiedler, :spanning_tree_fiedler)
+const _FLEX_GRAPH_CUTS = (:uniform_edge, :balanced_edge, :fiedler, :spanning_tree_fiedler)
 
 function _FlexRulePrior(layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, beta = 2.0,
     graph_cut::Symbol = :uniform_edge, nest_v::Bool = false, nest_option::Integer = 3,
@@ -190,8 +191,6 @@ function _FlexRulePrior(layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, be
     b = _check_finite("beta", beta)
     b >= 0 || throw(ArgumentError("beta must be nonnegative, got $(repr(beta))"))
     if !(graph_cut in _FLEX_GRAPH_CUTS)
-        graph_cut in _FLEX_GRAPH_CUTS_PLANNED && throw(NotImplementedError("graph_cut",
-            repr(graph_cut), _list_options(_FLEX_GRAPH_CUTS)))
         throw(ArgumentError("graph_cut must be one of $(_list_options(_FLEX_GRAPH_CUTS)), " *
             "got $(repr(graph_cut))"))
     end
@@ -451,6 +450,78 @@ function _flex_tree_side(edges::Vector{Tuple{Int,Int}}, skip::Integer, start::In
     return side
 end
 
+# ─── Fiedler-vector cuts ───────────────────────────────────────────────────
+# lab/wiki/specs/flexbart.md, "Network-structured categorical predictors",
+# graph_cut_type 1 and 4: split a connected G[A] by the sign of the Fiedler
+# vector (an eigenvector of the second smallest eigenvalue of L = D - A),
+# negative entries left and the rest right. The specification leaves the
+# eigen-solver's sign and a repeated second eigenvalue open ("Not
+# established", item 3); the package's convention, which makes the law of the
+# cut independent of the solver: the Fiedler vector is drawn uniformly on the
+# unit sphere of the eigenspace of lambda_2 (eigenvalues within
+# `_FLEX_FIEDLER_EIGTOL * max(1, lambda_max)` of lambda_2 are the same
+# eigenvalue), which is a random sign when lambda_2 is simple; an entry with
+# absolute value at most `_FLEX_FIEDLER_ZEROTOL` (of a unit vector) is zero
+# and goes right. Edge weights are not used (the adjacency is 0/1).
+
+const _FLEX_FIEDLER_EIGTOL = 1e-8
+const _FLEX_FIEDLER_ZEROTOL = 1e-9
+
+# The Laplacian of G restricted to `vertices` (level codes), in their order.
+function _flex_laplacian(G::BitMatrix, vertices::Vector{Int})
+    k = length(vertices)
+    L = zeros(k, k)
+    for a in 1:k, b in 1:k
+        (a != b && G[vertices[a]+1, vertices[b]+1]) || continue
+        L[a, b] = -1.0
+        L[a, a] += 1.0
+    end
+    return L
+end
+
+# The Laplacian of a spanning tree given as edges between level codes.
+function _flex_tree_laplacian(edges::Vector{Tuple{Int,Int}}, vertices::Vector{Int})
+    k = length(vertices)
+    L = zeros(k, k)
+    position = Dict(v => i for (i, v) in enumerate(vertices))
+    for (u, w) in edges
+        a, b = position[u], position[w]
+        L[a, b] -= 1.0
+        L[b, a] -= 1.0
+        L[a, a] += 1.0
+        L[b, b] += 1.0
+    end
+    return L
+end
+
+# The left set of the Fiedler cut of a connected graph on the levels of `A`
+# (in increasing order) with Laplacian `L`.
+function _flex_fiedler_split(rng::AbstractRNG, A::UInt64, L::Matrix{Float64})
+    vertices = _flex_bits(A)
+    k = length(vertices)
+    F = eigen(Symmetric(L))
+    lambda = F.values
+    tol = _FLEX_FIEDLER_EIGTOL * max(1.0, abs(lambda[end]))
+    lambda[2] > tol || throw(NumericalStateError("the Fiedler cut needs a connected " *
+        "graph, but the second eigenvalue of its Laplacian is $(lambda[2])"))
+    v = zeros(k)
+    for i in 2:k
+        abs(lambda[i] - lambda[2]) <= tol || break
+        g = randn(rng)
+        for a in 1:k
+            v[a] += g * F.vectors[a, i]
+        end
+    end
+    len = sqrt(sum(abs2, v))
+    left = UInt64(0)
+    for a in 1:k
+        v[a] / len < -_FLEX_FIEDLER_ZEROTOL && (left |= UInt64(1) << vertices[a])
+    end
+    (left != 0 && left != A) || throw(NumericalStateError("the Fiedler cut of the " *
+        "levels $(vertices) left one side empty"))
+    return left
+end
+
 # A cut of the network predictor's graph restricted to `A`, as the left set.
 function _flex_network_split(rng::AbstractRNG, A::UInt64, G::BitMatrix, graph_cut::Symbol)
     vertices = _flex_bits(A)
@@ -474,7 +545,10 @@ function _flex_network_split(rng::AbstractRNG, A::UInt64, G::BitMatrix, graph_cu
             (s != 0 && s != A) && return s
         end
     end
+    graph_cut === :fiedler && return _flex_fiedler_split(rng, A, _flex_laplacian(G, vertices))
     edges = _flex_spanning_tree(rng, G, A)
+    graph_cut === :spanning_tree_fiedler &&
+        return _flex_fiedler_split(rng, A, _flex_tree_laplacian(edges, vertices))
     sides = [_flex_tree_side(edges, e, edges[e][1]) for e in eachindex(edges)]
     e = if graph_cut === :uniform_edge
         rand(rng, 1:length(edges))

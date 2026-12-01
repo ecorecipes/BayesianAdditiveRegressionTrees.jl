@@ -196,7 +196,16 @@ frozen grid (`cutpoints`, as for [`BARTData`](@ref)): `x <= c` goes left.
   (Wilson's algorithm) and deletes one edge, uniformly
   (`graph_cut = :uniform_edge`) or with probability proportional to the
   size of the smaller side (`:balanced_edge`); either side goes left with
-  probability 1/2. The Fiedler-vector cuts are not implemented.
+  probability 1/2. `graph_cut = :fiedler` instead splits a connected graph
+  by the sign of its Fiedler vector (an eigenvector of the second smallest
+  eigenvalue of the Laplacian `D - A`): negative entries left, the rest
+  right; `:spanning_tree_fiedler` draws a uniform spanning tree and splits
+  it by its own Fiedler vector. The package's convention, where flexBART's
+  is not established: the Fiedler vector is drawn uniformly on the unit
+  sphere of the eigenspace of the second smallest eigenvalue (a random sign
+  when that eigenvalue is simple), so the law of the cut does not depend on
+  the eigen-solver; entries of absolute value at most `1e-9` (of a unit
+  vector) count as zero and go right.
 - `nest_variables`, `nest_option`, `nest_levels`: use detected nesting of
   categorical predictors (each level of one occurs with exactly one level of
   another with fewer levels). `nest_variables` restricts the variable
@@ -578,3 +587,136 @@ end
 sigma(fit::FlexFit) = copy(fit.sigma)
 # M10: the verb every other fit type with a training mean has.
 fitted(fit::FlexFit) = copy(fit.fitted_mean)
+
+# ─── Prior tree draws and the co-clustering kernel ─────────────────────────
+# lab/wiki/specs/flexbart.md, "Outputs" (rflexBART): independent trees from
+# the tree prior and, for the training rows, the number of leaves, the
+# singleton and empty leaves, the leaf sizes, the rule counts and the n x n
+# proportion of draws in which two rows share a leaf. Leaf values play no
+# part in these and are not drawn.
+
+# The leaves of a tree in left-first depth-first order.
+function _flex_leaves_dfs(t::_FlexTree)
+    out = Int32[]
+    stack = Int32[1]
+    while !isempty(stack)
+        node = pop!(stack)
+        if _flex_isleaf(t, node)
+            push!(out, node)
+        else
+            push!(stack, t.right[node], t.left[node])
+        end
+    end
+    return out
+end
+
+function _flex_prior_draws(rng::AbstractRNG, prior::_FlexRulePrior,
+    codes::AbstractMatrix{Int32}, ndraws::Int)
+    n = size(codes, 1)
+    p = _flex_p(prior.layout)
+    nleaves = zeros(Int, ndraws)
+    nsingleton = zeros(Int, ndraws)
+    nempty = zeros(Int, ndraws)
+    leaf_sizes = Vector{Vector{Int}}(undef, ndraws)
+    varcounts = zeros(Int, ndraws, p)
+    together = zeros(Int, n, n)
+    leafof = zeros(Int32, n)
+    for d in 1:ndraws
+        tree = _flex_draw_prior_tree(rng, prior)
+        order = _flex_leaves_dfs(tree)
+        position = Dict(node => k for (k, node) in enumerate(order))
+        members = [Int[] for _ in order]
+        for i in 1:n
+            leafof[i] = _flex_leaf(tree, codes, i, prior.numeric)
+            push!(members[position[leafof[i]]], i)
+        end
+        sizes = length.(members)
+        nleaves[d] = length(order)
+        nsingleton[d] = count(==(1), sizes)
+        nempty[d] = count(==(0), sizes)
+        leaf_sizes[d] = sizes
+        for id in eachindex(tree.used)
+            (tree.used[id] && !_flex_isleaf(tree, id)) || continue
+            varcounts[d, tree.var[id]] += 1
+        end
+        for rows in members, j in rows, i in rows
+            together[i, j] += 1
+        end
+    end
+    return (nleaves = nleaves, nsingleton = nsingleton, nempty = nempty,
+        leaf_sizes = leaf_sizes, varcounts = varcounts, coclustering = together ./ ndraws)
+end
+
+"""
+    flex_prior_draws(X; ndraws = 1000, categorical = nothing, ordered = nothing,
+                     missing_level = false, adjacency = nothing,
+                     graph_cut = :uniform_edge, nest_variables = false,
+                     nest_option = 3, nest_levels = false, alpha = 0.95,
+                     beta = 2.0, cutpoints = nothing, seed = nothing,
+                     rng = nothing) -> NamedTuple
+
+Draw `ndraws` independent trees from the tree prior of [`bart_flex`](@ref)
+on the predictors `X` (the same predictor and prior keywords, with their
+meaning there) and describe how each partitions the rows of `X`, as
+flexBART's `rflexBART` does for prior elicitation. No response is needed and
+no leaf value is drawn. The result has the fields
+
+- `nleaves`, `nsingleton`, `nempty`: for each draw, the number of leaves,
+  of leaves holding exactly one row of `X` and of leaves holding none;
+- `leaf_sizes`: for each draw, the number of rows in each leaf, the leaves
+  in left-first depth-first order (so `sum(leaf_sizes[d]) == nrows`);
+- `varcounts`: `ndraws × p`, the number of rules on each predictor (in the
+  column order of `X`);
+- `coclustering`: `nrows × nrows`, the proportion of draws in which rows
+  `i` and `j` fall in the same leaf (ones on the diagonal);
+- `predictors`, `seed`: the predictor names and the realized seed.
+
+`seed` (or `rng`) determines the draws; without either a seed is drawn and
+returned. The variable choice and the rules are the package's rule prior,
+not flexBART's (the differences are listed under [`bart_flex`](@ref)).
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = (g = repeat(["a", "b", "c"], 4), x = collect(1.0:12));
+
+julia> draws = flex_prior_draws(X; ndraws = 500, seed = 1);
+
+julia> length(draws.nleaves), size(draws.coclustering)
+(500, (12, 12))
+
+julia> all(sum.(draws.leaf_sizes) .== 12), all(draws.coclustering[i, i] == 1 for i in 1:12)
+(true, true)
+```
+"""
+function flex_prior_draws(X; ndraws = 1000, categorical = nothing, ordered = nothing,
+    missing_level::Bool = false, adjacency = nothing, graph_cut::Symbol = :uniform_edge,
+    nest_variables::Bool = false, nest_option::Integer = 3, nest_levels::Bool = false,
+    alpha = 0.95, beta = 2.0, cutpoints = nothing, seed = nothing, rng = nothing)
+    count_draws = _check_integer("ndraws", ndraws; min = 1)
+    names, columns = _flex_columns(X, "X")
+    isempty(columns) && throw(ArgumentError("X must have at least one column"))
+    n = length(columns[1])
+    for (name, column) in zip(names, columns)
+        length(column) == n || throw(ArgumentError("column $name of X has " *
+            "$(length(column)) rows, but column $(names[1]) has $n"))
+    end
+    n >= 1 || throw(ArgumentError("X must have at least one row"))
+    layout = _flex_layout(names, columns, _name_list("categorical", categorical),
+        _ordered_spec(ordered), missing_level, cutpoints, adjacency)
+    codes = _flex_encode(layout, X, "X")
+    if nest_variables || nest_levels
+        append!(layout.nesting, _flex_detect_nesting(layout, codes))
+        isempty(layout.nesting) && throw(ArgumentError("nest_variables or nest_levels " *
+            "was requested, but no categorical predictor is nested in another in the rows " *
+            "of X"))
+    end
+    prior = _FlexRulePrior(layout, collect(1:length(names)); alpha = alpha, beta = beta,
+        graph_cut = graph_cut, nest_v = nest_variables, nest_option = nest_option,
+        nest_c = nest_levels)
+    realized_seed = _resolve_seed(seed, rng)
+    out = _flex_prior_draws(_chain_rng(realized_seed, 1), prior, codes, count_draws)
+    return (; out..., predictors = names, seed = realized_seed)
+end

@@ -31,6 +31,8 @@ using EcologicalInterfaces: EcologicalInterfaces
 using LinearAlgebra: ColumnNorm, qr!
 # The Cholesky factors a BART-BMA fit holds, in the fit format (M11).
 using LinearAlgebra: Cholesky
+# The marginal likelihood of the posterior tree deviance (src/tree_deviance.jl).
+using LinearAlgebra: Symmetric, cholesky!, logdet
 using Random: AbstractRNG, Xoshiro, default_rng, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
@@ -68,6 +70,8 @@ export predict, predict!, posterior_predictive, posterior_predictive!, sigma
 export credible_interval, predictive_interval
 export fitted, residuals, nobs, response
 export acceptance_rates, tree_sizes, tree_depths, varcount
+# Gap 26 of the superset audit: BART.jl's posterior tree deviance.
+export tree_deviance
 # M5 interface strand: predictors, summaries, diagnostics, serialization.
 export PredictorMap, PredictorVariable, encode_predictors, predictor_groups
 export MidpointGrid, QuantileGrid, UniformGrid
@@ -101,7 +105,7 @@ export AFTFit, bart_aft, hotdeck_impute
 export BARTClassifier
 # M9: categorical subset rules, network and nested priors, varying
 # coefficients (src/flex/).
-export bart_flex, FlexFit, varying_coefficients
+export bart_flex, FlexFit, varying_coefficients, flex_prior_draws
 # M9: particle Gibbs with a likelihood supplied by the caller, and the
 # AbstractMCMC/Distributions entry points for Turing (src/pgbart.jl).
 export ParticleGibbsSampler, set_loglikelihood!, bart_particle_gibbs, ParticleGibbsFit, bart_prior, PGBART
@@ -120,6 +124,10 @@ export PermutationSelection, permutation_selection, interaction_detection
 # M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
 # (src/bartbma.jl).
 export BMAFit, bart_bma
+# Tree inspection and a supplied starting ensemble (feature-superset gap 15).
+export retained_trees, tree_nodes, leaf_membership, projection_weights
+# Kept grow-from-root and burn-in draws (feature-superset gap 28).
+export warmup_draws
 # Public but not exported (decision 0016): the exception types callers may
 # catch. The experimental `Compat` submodule is neither.
 public NotImplementedError, NumericalStateError
@@ -146,6 +154,8 @@ include("sampler.jl")
 include("chains.jl")
 include("fit.jl")
 include("predict.jl")
+# Tree inspection and a supplied starting ensemble (src/inspection.jl).
+include("inspection.jl")
 include("outcome_predict.jl")
 # M8: categorical outcomes from binary fits (src/multinomial.jl).
 include("multinomial.jl")
@@ -154,6 +164,7 @@ include("survival.jl")
 # M8: hot-deck imputation of missing predictors (src/hotdeck.jl).
 include("hotdeck.jl")
 include("diagnostics.jl")
+include("tree_deviance.jl")
 include("summaries.jl")
 include("integrations.jl")
 include("ecological_interfaces.jl")

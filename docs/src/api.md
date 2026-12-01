@@ -53,11 +53,11 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `RandomEffectsFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `HeteroskedasticFit` | yes | yes | yes | . | yes (rows × draws) | yes | yes | yes | yes | yes |
 | `BCFFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
-| `CloglogFit` | yes (probabilities) | yes | yes | . | . | yes (per category) | . | yes | . | yes |
-| `MultinomialFit` | yes (probabilities) | yes | . | . | . | yes (per category) | . | yes | . | yes |
+| `CloglogFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
+| `MultinomialFit` | yes (probabilities) | yes | . | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
-| `MultivariateFit` | yes | yes | yes | . | . | yes (per output) | . | yes | . | yes |
+| `MultivariateFit` | yes | yes | yes | . | yes (per output) | yes (per output) | . | yes | . | yes |
 | `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
 | `FlexFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MIAFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |

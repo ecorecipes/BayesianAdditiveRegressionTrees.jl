@@ -180,6 +180,13 @@
                 @test reference_transition(; adaptation = :none).adaptation === :none
                 @test reference_transition(; ngfr = 1,
                     adaptation = :grow_from_root_warm_start).ngfr == 1
+            elseif name === :initialization
+                # Superset gap 15: a supplied starting ensemble, with its digest.
+                @test supported == (:root_only, :supplied_ensemble)
+                @test reference_transition(; initialization = :root_only).initialization ===
+                      :root_only
+                @test reference_transition(; initialization = :supplied_ensemble,
+                    initial_trees_sha256 = "e"^64).initialization === :supplied_ensemble
             else
                 @test length(supported) == 1
                 @test getfield(reference_transition(; name => only(supported)), name) ===
@@ -248,7 +255,9 @@ end
 # name, not by a `MethodError` from an internal function.
 @testset "Forwarded keywords are refused by name" begin
     kw(m) = Set(Base.kwarg_decl(m))
-    @test Set(BART._SAMPLER_KEYWORDS) == kw(only(methods(BART._sampler)))
+    @test union(Set(BART._SAMPLER_KEYWORDS), Set(BART._INTERNAL_SAMPLER_KEYWORDS)) ==
+          kw(only(methods(BART._sampler)))
+    @test isempty(intersect(BART._SAMPLER_KEYWORDS, BART._INTERNAL_SAMPLER_KEYWORDS))
     @test Set(BART._BASIS_SAMPLER_KEYWORDS) ==
           kw(only(methods(BART.BasisSampler, (AbstractMatrix, AbstractVector, Any))))
 
@@ -256,7 +265,8 @@ end
     y = X[:, 1] .+ 0.1 .* sin.(1:12)
     run = (; nburn = 1, nsave = 1, ntrees = 2, seed = 1)
     cases = [
-        ("bart", "offset", () -> bart(X, y; offset = zeros(12), run...)),
+        ("bart", "offset_test", () -> bart(X, y; offset_test = zeros(12), run...)),
+        ("bart", "offset_sha256", () -> bart(X, y; offset_sha256 = "a"^64, run...)),
         ("bart", "interaction_constraints",
          () -> bart(X, y; interaction_constraints = [[1]], run...)),
         ("bart", "sample_leaf_scale", () -> bart(X, y; sample_leaf_scale = true, run...)),

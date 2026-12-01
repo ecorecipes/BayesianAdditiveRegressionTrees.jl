@@ -72,14 +72,20 @@
         # M9: soft trees.
         :SoftFit, :bart_soft,
         # M9: categorical subset rules and varying coefficients (src/flex/).
-        :bart_flex, :FlexFit, :varying_coefficients,
+        :bart_flex, :FlexFit, :varying_coefficients, :flex_prior_draws,
         # M9: bartMachine features and BART-BMA.
         :MIAFit, :bart_mia, :interaction_counts,
         :PermutationSelection, :permutation_selection, :interaction_detection,
         :BMAFit, :bart_bma,
         # M9: particle Gibbs and the Turing entry points.
         :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :bart_particle_gibbs, :ParticleGibbsFit,
-        :bart_prior, :PGBART])
+        :bart_prior, :PGBART,
+        # Feature-superset gap 15: tree inspection.
+        :retained_trees, :tree_nodes, :leaf_membership, :projection_weights,
+        # Gap 26 of the superset audit: the posterior tree deviance.
+        :tree_deviance,
+        # Gap 28: kept grow-from-root and burn-in draws.
+        :warmup_draws])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

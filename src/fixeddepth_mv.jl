@@ -19,11 +19,21 @@
 # init_shape_shifting_parameters) and the default priors of the user
 # interface (bartz/_interface.py: _process_offset_settings,
 # _process_leaf_variance_settings, _process_error_variance_settings,
-# _guarded_response_variance, make_error_cov_prior). The tree proposal and the
-# heap layout are those of src/fixeddepth.jl. Not ported: error scales,
-# missing responses, sparsity, the decision-node minimum, storage units and
-# quantization, sharding. The random streams and their order of use are this
-# package's own. Provenance: lab/wiki/provenance/fixed-depth-multivariate.md.
+# _guarded_response_variance, make_error_cov_prior). Also ported: masked
+# (missing) response entries - a mask of whole rows or of single entries,
+# with zero error precision at a masked entry, in the leaf sums and counts
+# (_step.py: accept_move_and_sample_leaves, sum_resid, compute_prec_trees,
+# _precompute_leaf_terms_mv_het, _compute_likelihood_ratio_mv_het), the
+# updates of the error precision (_step_error_cov_inv_mv,
+# _step_error_cov_inv_diag, sample_wishart_posterior with per-component
+# counts), the latent step (step_z), the defaults from the observed entries
+# (_interface.py: _process_offset_settings, _process_leaf_variance_settings,
+# _guarded_response_variance with `missing`), the diagonal error precision
+# under a per-entry mask (make_error_cov_prior; mcmcstep/_state.py: init,
+# sanitize_y, compute_scale_related_attrs). The tree proposal and the heap
+# layout are those of src/fixeddepth.jl. Not ported: error scales, sparsity,
+# the decision-node minimum, storage units and quantization, sharding. The
+# random streams and their order of use are this package's own. Provenance: lab/wiki/provenance/fixed-depth-multivariate.md.
 #
 # The model, for `K` outcome components and row `i`:
 #
@@ -200,6 +210,33 @@ function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T}, count::Int
     return _mv_logdet_from_chol(L)
 end
 
+#     _mv_leaf_terms!(mf, L, counts::AbstractVector, P, Lambda, scratch) -> logdet
+#
+# The same with a per-entry missingness mask: `counts[j]` rows of the leaf
+# observe component `j`. The posterior precision is `Lambda + P ∘ C` with
+# `C[a, b]` the rows observing both components (bartz
+# `_precompute_leaf_terms_mv_het` with `prec_scale = outer(m_i, m_i)`); `P`
+# is diagonal under a per-entry mask, so `P ∘ C = diag(P[j, j] counts[j])`.
+# The mean factor is again `P A^-1`, which applied to the sums of the observed
+# residuals gives bartz's `A^-1 B` with `B[a] = sum_b P[a, b] R[a, b]`.
+function _mv_leaf_terms!(mf::AbstractMatrix{T}, L::AbstractMatrix{T},
+    counts::AbstractVector{<:Integer}, P::AbstractMatrix{T}, Lambda::AbstractMatrix{T},
+    scratch::_MVScratch{T}) where {T}
+    A = scratch.A
+    for j in axes(A, 2), i in axes(A, 1)
+        A[i, j] = i == j ? Lambda[i, i] + T(counts[i]) * P[i, i] : Lambda[i, j]
+    end
+    _mv_chol_gersh!(L, A, scratch.work)
+    W = scratch.W
+    copyto!(W, P)
+    _mv_forward!(W, L)
+    _mv_backward_t!(W, L)
+    for j in axes(W, 2), i in axes(W, 1)
+        mf[j, i] = W[i, j]
+    end
+    return _mv_logdet_from_chol(L)
+end
+
 # `leaf = mf' s + L^-T z`: the conditional draw of a leaf from the sum of its
 # residuals `s` and a standard normal vector `z` (bartz: `mean_post +
 # centered_leaves`). `z` is overwritten.
@@ -315,8 +352,49 @@ function _mv_outcome_kinds(outcome_types, K::Int)
     return Symbol[kind for kind in kinds]
 end
 
-# The response as a `K x n` Float64 matrix, binary components as 0/1.
-function _mv_response(Y, kinds::Vector{Symbol}, n::Int)
+#     _mv_mask(missing, n, K) -> nothing or (mode, observed)
+#
+# The missingness mask of the response (bartz `Bart(..., missing)`): `nothing`,
+# a vector of `n` Booleans (whole rows masked, mode `:rows`) or an `n x K`
+# Boolean matrix (single entries masked, mode `:entries`); `true` marks a
+# masked entry. Returns `observed`, the `K x n` complement, with the mode, or
+# `nothing` when no entry is masked (then the model is the one without a
+# mask, bit for bit).
+function _mv_mask(missing, n::Int, K::Int)
+    missing === nothing && return nothing
+    if missing isa AbstractVector
+        length(missing) == n || throw(ArgumentError(
+            "missing must have one entry per row of Y ($n) or the size of Y ($n x $K), " *
+            "got length $(length(missing))"))
+        eltype(missing) === Bool || all(v -> v isa Bool, missing) || throw(ArgumentError(
+            "missing must hold true (masked) or false, got element type $(eltype(missing))"))
+        any(missing) || return nothing
+        observed = Matrix{Bool}(undef, K, n)
+        for i in 1:n, j in 1:K
+            observed[j, i] = !missing[i]
+        end
+        return (:rows, observed)
+    elseif missing isa AbstractMatrix
+        size(missing) == (n, K) || throw(ArgumentError(
+            "missing must have one entry per row of Y ($n) or the size of Y ($n x $K), " *
+            "got size $(size(missing))"))
+        eltype(missing) === Bool || all(v -> v isa Bool, missing) || throw(ArgumentError(
+            "missing must hold true (masked) or false, got element type $(eltype(missing))"))
+        any(missing) || return nothing
+        observed = Matrix{Bool}(undef, K, n)
+        for i in 1:n, j in 1:K
+            observed[j, i] = !missing[i, j]
+        end
+        return (:entries, observed)
+    end
+    throw(ArgumentError("missing must be nothing, a Bool vector (one per row) or a Bool " *
+                        "matrix the size of Y, got $(repr(missing))"))
+end
+
+# The response as a `K x n` Float64 matrix, binary components as 0/1. A masked
+# entry (`observed[j, i] == false`) may hold anything and is stored as zero;
+# the sampler replaces it by the offset (bartz `sanitize_y`).
+function _mv_response(Y, kinds::Vector{Symbol}, n::Int, observed = nothing)
     Y isa AbstractMatrix || throw(ArgumentError(
         "Y must be a matrix with one row per observation and one column per outcome " *
         "component, got $(typeof(Y))"))
@@ -325,6 +403,10 @@ function _mv_response(Y, kinds::Vector{Symbol}, n::Int)
     K = size(Y, 2)
     out = Matrix{Float64}(undef, K, n)
     for j in 1:K, i in 1:n
+        if observed !== nothing && !observed[j, i]
+            out[j, i] = 0.0
+            continue
+        end
         value = Y[i, j]
         (value isa Real && !ismissing(value)) || throw(ArgumentError(
             "Y must hold real numbers, got $(repr(value)) at ($i, $j)"))
@@ -379,6 +461,33 @@ function _mv_response_variance(Yt::Matrix{Float64})
     return out
 end
 
+# With a mask: the population variance of the observed entries of each
+# component, set to one with fewer than two of them or where it is not
+# positive. bartz `_guarded_response_variance` with `missing` (unit scales).
+function _mv_response_variance(Yt::Matrix{Float64}, observed::Matrix{Bool})
+    K, n = size(Yt)
+    out = zeros(K)
+    for j in 1:K
+        count = 0
+        total = 0.0
+        for i in 1:n
+            observed[j, i] || continue
+            count += 1
+            total += Yt[j, i]
+        end
+        m = total / count
+        ss = 0.0
+        for i in 1:n
+            observed[j, i] && (ss += abs2(Yt[j, i] - m))
+        end
+        v = ss / count
+        out[j] = (count > 1 && v > 0) ? v : 1.0
+    end
+    return out
+end
+
+_mv_observed_count(observed::Matrix{Bool}, j::Int) = count(view(observed, j, :))
+
 #     _mv_priors(Yt, kinds; ntrees, k, tau_num, sigma_mu_df, offset, sigma_df,
 #                sigma_scale, sigma_init, leaf_precision, error_precision)
 #
@@ -398,13 +507,37 @@ end
 #   `diag(sigma_df s^2)` with `s^2` the population variance of each
 #   continuous component or `sigma_scale^2`, initial value `diag(1 / s0^2)`
 #   with `s0^2` the variance or `sigma_init^2`; binary entries are one.
+#
+# With a mask (`mask = (mode, observed)` from `_mv_mask`) every default is
+# computed from the observed entries only (bartz `_process_offset_settings`,
+# `_process_leaf_variance_settings` and `_guarded_response_variance` with
+# `missing`): a component with no observed entry has offset 0, one with fewer
+# than two has `tau_num` 1 and variance 1. A per-entry mask makes the error
+# precision diagonal even when every component is continuous (bartz
+# `make_error_cov_prior`: `DiagWishart` for a 2-D mask).
 function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, tau_num,
     sigma_mu_df, offset, sigma_df, sigma_scale, sigma_init, leaf_precision,
-    error_precision)
+    error_precision, mask = nothing)
     K, n = size(Yt)
     binary = kinds .=== :binary
+    observed = mask === nothing ? nothing : mask[2]
     # Offset.
-    offset_vector = if offset === nothing
+    offset_vector = if offset === nothing && observed !== nothing
+        map(1:K) do j
+            nvalid = _mv_observed_count(observed, j)
+            total = 0.0
+            for i in 1:n
+                observed[j, i] && (total += binary[j] ? Float64(Yt[j, i] != 0) : Yt[j, i])
+            end
+            nvalid == 0 && return 0.0
+            if binary[j]
+                bound = 1 / (1 + nvalid)
+                _normal_quantile(clamp(total / nvalid, bound, 1 - bound))
+            else
+                total / nvalid
+            end
+        end
+    elseif offset === nothing
         map(1:K) do j
             if binary[j]
                 prop = sum(view(Yt, j, :)) / n
@@ -421,7 +554,16 @@ function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, 
         "offset must be finite, got $offset_vector"))
     # Leaf precision.
     kk = _check_positive("k", k)
-    tau = if tau_num === nothing
+    tau = if tau_num === nothing && observed !== nothing
+        map(1:K) do j
+            binary[j] && return 3.0
+            n < 2 && return 1.0
+            _mv_observed_count(observed, j) >= 2 || return 1.0
+            hi = maximum(Yt[j, i] for i in 1:n if observed[j, i])
+            lo = minimum(Yt[j, i] for i in 1:n if observed[j, i])
+            (hi - lo) / 2
+        end
+    elseif tau_num === nothing
         [binary[j] ? 3.0 :
          (n < 2 ? 1.0 : (maximum(view(Yt, j, :)) - minimum(view(Yt, j, :))) / 2)
          for j in 1:K]
@@ -446,7 +588,8 @@ function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, 
         df + (K - 1), Matrix{Float64}(Diagonal(df .* sigma2_mu))
     end
     # Error precision.
-    mode = all(binary) ? :fixed : any(binary) ? :diagonal : :dense
+    entries = mask !== nothing && mask[1] === :entries
+    mode = all(binary) ? :fixed : (any(binary) || entries) ? :diagonal : :dense
     if mode === :fixed
         (sigma_scale === nothing && sigma_init === nothing && error_precision === nothing) ||
             throw(ArgumentError("every component is binary, so the error precision is " *
@@ -459,7 +602,8 @@ function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, 
     end
     sdf = _check_positive("sigma_df", sigma_df)
     vary = (sigma_scale === nothing || sigma_init === nothing) ?
-           _mv_response_variance(Yt) : nothing
+           (observed === nothing ? _mv_response_variance(Yt) :
+            _mv_response_variance(Yt, observed)) : nothing
     scale2 = sigma_scale === nothing ? vary :
              _mv_component_vector("sigma_scale", sigma_scale, K) .^ 2
     init2 = sigma_init === nothing ? vary :
@@ -477,7 +621,8 @@ function _mv_priors(Yt::Matrix{Float64}, kinds::Vector{Symbol}; ntrees::Int, k, 
         M = _mv_check_matrix("error_precision", error_precision, K)
         if mode === :diagonal
             M == Diagonal(M) || throw(ArgumentError(
-                "with mixed outcome kinds the error precision is diagonal, got $M"))
+                (entries ? "with a per-entry missing mask" : "with mixed outcome kinds") *
+                " the error precision is diagonal, got error_precision = $M"))
             all(M[j, j] == 1 for j in 1:K if binary[j]) || throw(ArgumentError(
                 "the error precision of a binary component is fixed at 1, got $M"))
         end
@@ -543,12 +688,26 @@ has a prior) and `P` (if it has one) from their conjugate conditionals.
 - `error_precision = nothing`: a `K × K` initial error precision instead of
   `sigma_init`; `sample_error_precision = true`: with `false` it stays at its
   initial value.
+- `missing = nothing`: entries of `Y` the chain ignores (bartz's `missing`),
+  as a vector of `n` Booleans (`true` masks the whole row) or an `n × K`
+  Boolean matrix (`true` masks one entry). A masked entry has zero error
+  precision: it enters neither the leaf conditionals, nor the update of `P`
+  (which counts the observed entries of each component), nor the default
+  offset, `tau_num` and error scale (computed from the observed entries; a
+  component with no observed entry has offset 0, one with fewer than two has
+  `tau_num` 1 and variance 1). Its value in `Y` may be anything, `NaN`
+  included. With a matrix mask `P` is diagonal even when every component is
+  continuous (independent gamma priors as in the mixed case), since masking
+  one entry of a correlated error is not the marginal model; a dense
+  `error_precision` is then refused. A mask without a `true` entry is the
+  same as `nothing`, bit for bit. The regression function is still
+  predicted at a masked entry.
 - `float_type = Float64` (or `Float32`), `refresh_every = 100`, `seed`,
   `rng`, `chain`, `cutpoints`: as for [`FixedDepthSampler`](@ref). The row
   loops run on the host.
 
-Not available: error scales, missing responses, the decision-node minimum and
-sparsity of bartz, and GPU backends.
+Not available: error scales, the decision-node minimum and sparsity of bartz,
+and GPU backends.
 
 Advance the chain with [`sample!`](@ref); [`bart_multivariate`](@ref) runs
 chains and keeps draws.
@@ -592,6 +751,10 @@ mutable struct MultivariateSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
     const residual::Matrix{T}        # K x n: target - offset - forest
     const offset::Vector{T}
     const binary::Vector{Int}        # indices of the binary components
+    # The missingness mask: `:none`, `:rows` or `:entries`, and the `K x n`
+    # observed entries (`0 x 0` with `:none`).
+    const mask_mode::Symbol
+    const observed::Matrix{Bool}
     const rng::R
     const seed::UInt64
     const sample_error_precision::Bool
@@ -605,6 +768,7 @@ mutable struct MultivariateSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,
     const slot_nodes::Vector{Int32}
     const sums::Matrix{Float64}      # K x maxslots
     const slot_count::Vector{Int}
+    const slot_valid::Matrix{Int}    # K x maxslots: observed entries (with a mask)
     const slot_old::Matrix{T}        # K x maxslots
     const delta::Matrix{T}           # K x nnodes
     const newidx::Vector{Int32}
@@ -635,21 +799,22 @@ function MultivariateSampler(X::AbstractMatrix, Y; outcome_types = :continuous,
     tau_num = nothing, sigma_mu_df = nothing, leaf_precision = nothing, offset = nothing,
     sigma_df = 3.0, sigma_scale = nothing, sigma_init = nothing, error_precision = nothing,
     sample_error_precision = true, float_type = Float64, refresh_every = 100,
-    seed = nothing, rng = nothing, cutpoints = nothing, chain::Integer = 1)
-    data, Yt, kinds = _mv_data(X, Y, outcome_types, float_type, cutpoints)
+    seed = nothing, rng = nothing, cutpoints = nothing, chain::Integer = 1,
+    missing = nothing)
+    data, Yt, kinds, mask = _mv_data(X, Y, outcome_types, float_type, cutpoints, missing)
     realized_seed = _resolve_seed(seed, rng)
     m = _check_integer("ntrees", ntrees; min = 1)
     priors = _mv_priors(Yt, kinds; ntrees = m, k = k, tau_num = tau_num,
         sigma_mu_df = sigma_mu_df, offset = offset, sigma_df = sigma_df,
         sigma_scale = sigma_scale, sigma_init = sigma_init, leaf_precision = leaf_precision,
-        error_precision = error_precision)
-    return _mv_sampler(data, Yt, kinds, priors; max_depth = max_depth, ntrees = m,
+        error_precision = error_precision, mask = mask)
+    return _mv_sampler(data, Yt, kinds, priors; mask = mask, max_depth = max_depth, ntrees = m,
         alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
         sample_error_precision = sample_error_precision, refresh_every = refresh_every,
         seed = realized_seed, chain = chain)
 end
 
-function _mv_data(X, Y, outcome_types, float_type, cutpoints)
+function _mv_data(X, Y, outcome_types, float_type, cutpoints, missing = nothing)
     X isa AbstractMatrix || throw(ArgumentError(
         "X must be a matrix (rows are observations), got $(typeof(X))"))
     n = size(X, 1)
@@ -658,16 +823,18 @@ function _mv_data(X, Y, outcome_types, float_type, cutpoints)
     K = size(Y, 2)
     K >= 1 || throw(ArgumentError("Y must have at least one column, got size $(size(Y))"))
     kinds = _mv_outcome_kinds(outcome_types, K)
-    Yt = _mv_response(Y, kinds, n)
+    mask = _mv_mask(missing, n, K)
+    Yt = _mv_response(Y, kinds, n, mask === nothing ? nothing : mask[2])
     # The package's binning; the response slot of BARTData is a placeholder.
     data = BARTData(X, zeros(n); float_type = float_type, cutpoints = cutpoints,
         response_transform = ResponseTransform(0.0, 1.0))
-    return data, Yt, kinds
+    return data, Yt, kinds, mask
 end
 
 function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Symbol},
     priors::NamedTuple; max_depth, ntrees::Int, alpha, beta, min_leaf_n,
-    sample_error_precision, refresh_every, seed::UInt64, chain::Integer) where {T,B}
+    sample_error_precision, refresh_every, seed::UInt64, chain::Integer,
+    mask = nothing) where {T,B}
     D = _fd_check_depth(max_depth)
     a = _check_open_unit("alpha", alpha)
     b = _check_nonnegative("beta", beta)
@@ -691,6 +858,14 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
     binary = findall(kinds .=== :binary)
     y = T.(Yt)
     offset = T.(priors.offset)
+    mask_mode, observed = mask === nothing ? (:none, Matrix{Bool}(undef, 0, 0)) : mask
+    if mask_mode !== :none
+        # bartz `sanitize_y`: a masked entry holds the offset (and a masked
+        # binary entry a label that is never used).
+        for i in 1:n, j in 1:K
+            observed[j, i] || (y[j, i] = j in binary ? zero(T) : offset[j])
+        end
+    end
     target = copy(y)
     for j in binary, i in 1:n
         target[j, i] = offset[j]    # bartz: the latent starts at the offset
@@ -703,11 +878,12 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
     s = MultivariateSampler{T,B,Xoshiro,I}(data, kinds, priors, D, nmin,
         Float64(a), Float64(b), ncuts, p_split, zeros(Int32, ninternal, m),
         zeros(Int32, ninternal, m), growable, zeros(T, K, nnodes, m), count,
-        fill(one(I), n, m), y, target, residual, offset, binary, _chain_rng(seed, chain),
+        fill(one(I), n, m), y, target, residual, offset, binary, mask_mode, observed,
+        _chain_rng(seed, chain),
         seed, sample_error_precision && priors.error_mode !== :fixed, refresh,
         T.(priors.error_precision), Lambda, zero(T), fill(zero_move, m), zeros(Int32, nnodes),
         zeros(Int32, maxslots), zeros(Float64, K, maxslots), zeros(Int, maxslots),
-        zeros(T, K, maxslots), zeros(T, K, nnodes), Int32.(1:nnodes), Int32[],
+        zeros(Int, K, maxslots), zeros(T, K, maxslots), zeros(T, K, nnodes), Int32.(1:nnodes), Int32[],
         zeros(Float64, K, maxslots), zeros(T, K, K, 3), zeros(T, K, K, 3), scratch, 0, 0, 0,
         0, 0)
     _mv_update_logdet_prior!(s)
@@ -744,6 +920,9 @@ function _mv_pass!(s::MultivariateSampler{T}, prev::Int, cur::Int,
     c = move.cut
     left = 2u
     count = 0
+    if s.mask_mode !== :none
+        return _mv_pass_masked!(s, prev, cur, move, nslots, count_node)
+    end
     @inbounds for i in axes(residual, 2)
         if prev > 0
             b = Int(index[i, prev])
@@ -760,6 +939,55 @@ function _mv_pass!(s::MultivariateSampler{T}, prev::Int, cur::Int,
         k = slot[b]
         for j in 1:K
             acc[j, k] += residual[j, i]
+        end
+        count += b == count_node
+    end
+    copyto!(view(s.sums, :, 1:nslots), view(acc, :, 1:nslots))
+    return count
+end
+
+# `_mv_pass!` with a missingness mask: the sums and the counts by slot are
+# over the observed entries only (bartz `sum_resid` of `resid * prec_scale`
+# with the precision scale zero at masked entries, and `compute_prec_trees`).
+function _mv_pass_masked!(s::MultivariateSampler{T}, prev::Int, cur::Int,
+    move::_FDMove, nslots::Int, count_node::Int) where {T}
+    bins = s.data.bins
+    residual = s.residual
+    observed = s.observed
+    index = s.index
+    delta = s.delta
+    newidx = s.newidx
+    slot = s.slot
+    acc = s.acc
+    valid = s.slot_valid
+    K = size(residual, 1)
+    fill!(view(acc, :, 1:nslots), 0.0)
+    fill!(view(valid, :, 1:nslots), 0)
+    grow = move.grow
+    u = move.node
+    v = Int(move.var)
+    c = move.cut
+    left = 2u
+    count = 0
+    @inbounds for i in axes(residual, 2)
+        if prev > 0
+            b = Int(index[i, prev])
+            for j in 1:K
+                residual[j, i] += delta[j, b]
+            end
+            index[i, prev] = newidx[b]
+        end
+        b = Int(index[i, cur])
+        if grow && b == u
+            b = left + (bins[i, v] >= c)
+            index[i, cur] = b
+        end
+        k = slot[b]
+        for j in 1:K
+            if observed[j, i]
+                acc[j, k] += residual[j, i]
+                valid[j, k] += 1
+            end
         end
         count += b == count_node
     end
@@ -813,8 +1041,12 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
     sums = s.sums
     slot_count = s.slot_count
     slot_old = s.slot_old
+    masked = s.mask_mode !== :none
+    entries = s.mask_mode === :entries
+    valid = s.slot_valid
     # Counts, old values and partial-residual sums of the leaves of the grown
-    # tree (bartz `resid_tree += prec_tree * prev_leaf_tree`).
+    # tree (bartz `resid_tree += prec_tree * prev_leaf_tree`; with a mask the
+    # precision counts are the observed entries).
     for kslot in 1:nslots
         node = Int(s.slot_nodes[kslot])
         nb, oldnode = _mv_node_count_old(s, t, move, node, count_left)
@@ -822,7 +1054,8 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
         for j in 1:K
             old = leaf[j, oldnode]
             slot_old[j, kslot] = old
-            sums[j, kslot] = Float64(T(sums[j, kslot]) + T(nb) * old)
+            nbj = masked ? valid[j, kslot] : nb
+            sums[j, kslot] = Float64(T(sums[j, kslot]) + T(nbj) * old)
         end
     end
     mf = s.mf
@@ -837,9 +1070,20 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
             sl = T[T(sums[j, kl]) for j in 1:K]
             sr = T[T(sums[j, kr]) for j in 1:K]
             st = sl .+ sr
-            lds = ntuple(Val(3)) do q
-                _mv_leaf_terms!(view(mf, :, :, q), view(chol, :, :, q), (nl, nr, nl + nr)[q],
-                    P, Lambda, scratch)
+            lds = if entries
+                cl = valid[:, kl]
+                cr = valid[:, kr]
+                counts3 = (cl, cr, cl .+ cr)
+                ntuple(Val(3)) do q
+                    _mv_leaf_terms!(view(mf, :, :, q), view(chol, :, :, q), counts3[q], P,
+                        Lambda, scratch)
+                end
+            else
+                vl, vr = masked ? (valid[1, kl], valid[1, kr]) : (nl, nr)
+                ntuple(Val(3)) do q
+                    _mv_leaf_terms!(view(mf, :, :, q), view(chol, :, :, q),
+                        (vl, vr, vl + vr)[q], P, Lambda, scratch)
+                end
             end
             llk = _mv_log_likelihood_ratio((sl, sr, st), lds,
                 (view(mf, :, :, 1), view(mf, :, :, 2), view(mf, :, :, 3)), P, s.logdet_prior)
@@ -870,7 +1114,9 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
                 for j in 1:K
                     svec[j] = T(sums[j, kslot]) + T(sums[j, kr])
                 end
-                _mv_draw_leaf!(view(leaf, :, u), rng, svec, ntot, P, Lambda, mf1, L1, z,
+                nprec = !masked ? ntot : entries ? valid[:, kslot] .+ valid[:, kr] :
+                        valid[1, kslot] + valid[1, kr]
+                _mv_draw_leaf!(view(leaf, :, u), rng, svec, nprec, P, Lambda, mf1, L1, z,
                     scratch)
                 count[u] = ntot
             end
@@ -879,8 +1125,10 @@ function _mv_decide!(s::MultivariateSampler{T}, t::Int, move::_FDMove{T},
             for j in 1:K
                 svec[j] = T(sums[j, kslot])
             end
-            _mv_draw_leaf!(view(leaf, :, node), rng, svec, slot_count[kslot], P, Lambda, mf1,
-                L1, z, scratch)
+            nprec = !masked ? slot_count[kslot] : entries ? valid[:, kslot] :
+                    valid[1, kslot]
+            _mv_draw_leaf!(view(leaf, :, node), rng, svec, nprec, P, Lambda, mf1, L1, z,
+                scratch)
             count[node] = slot_count[kslot]
             s.newidx[node] = node
         end
@@ -927,7 +1175,8 @@ end
 end
 
 function _mv_draw_leaf!(out::AbstractVector{T}, rng::AbstractRNG, svec::AbstractVector{T},
-    count::Integer, P, Lambda, mf, L, z::Vector{T}, scratch) where {T}
+    count::Union{Integer,AbstractVector{<:Integer}}, P, Lambda, mf, L, z::Vector{T},
+    scratch) where {T}
     _mv_leaf_terms!(mf, L, count, P, Lambda, scratch)
     for j in eachindex(z)
         z[j] = randn(rng, T)
@@ -943,7 +1192,11 @@ end
 # `step_z`; the error precision of a binary component is one).
 function _mv_step_latent!(s::MultivariateSampler{T}) where {T}
     isempty(s.binary) && return nothing
+    masked = s.mask_mode !== :none
     for i in axes(s.target, 2), j in s.binary
+        # A masked entry is dropped from the likelihood, so its latent is
+        # never used; it keeps its value (bartz draws one and ignores it).
+        masked && !s.observed[j, i] && continue
         f = Float64(s.target[j, i]) - Float64(s.residual[j, i])
         z = _draw_probit_latent(s.rng, s.y[j, i] != 0, f)
         s.target[j, i] = T(z)
@@ -990,24 +1243,36 @@ function _mv_step_error_precision!(s::MultivariateSampler{T}) where {T}
     K = ncomponents(s)
     n = size(s.residual, 2)
     priors = s.priors
+    masked = s.mask_mode !== :none
     if priors.error_mode === :dense
+        # With a mask the error precision is dense only for whole-row masking:
+        # the observed rows and their number (bartz `_step_error_cov_inv_mv`).
         S = zeros(K, K)
-        @inbounds for i in 1:n, b in 1:K
-            rb = Float64(s.residual[b, i])
-            for a in 1:K
-                S[a, b] += Float64(s.residual[a, i]) * rb
+        nobs = 0
+        @inbounds for i in 1:n
+            masked && !s.observed[1, i] && continue
+            nobs += 1
+            for b in 1:K
+                rb = Float64(s.residual[b, i])
+                for a in 1:K
+                    S[a, b] += Float64(s.residual[a, i]) * rb
+                end
             end
         end
-        W = _mv_rand_wishart(s.rng, priors.error_df + n, priors.error_rate + S)
+        W = _mv_rand_wishart(s.rng, priors.error_df + nobs, priors.error_rate + S)
         s.error_precision .= T.(W)
     else
         for j in 1:K
             j in s.binary && continue
             ss = 0.0
+            nobs = 0
             for i in 1:n
+                masked && !s.observed[j, i] && continue
+                nobs += 1
                 ss += abs2(Float64(s.residual[j, i]))
             end
-            shape = priors.error_marginal_df / 2 + n / 2
+            # bartz `_step_error_cov_inv_diag`: the count of observed entries.
+            shape = priors.error_marginal_df / 2 + nobs / 2
             rate = priors.error_rate[j, j] / 2 + ss / 2
             prec = _rand_gamma(s.rng, shape) / rate
             (isfinite(prec) && prec > 0) || throw(NumericalStateError(
@@ -1122,6 +1387,9 @@ fixed-depth model with vector leaves ([`MultivariateSampler`](@ref)).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`, and the move counts
   `grow_accepted`, `grow_proposed`, `prune_accepted`, `prune_proposed`
   summed over chains.
+- `missing`: the mask of the response (`true` masked) as given to
+  [`bart_multivariate`](@ref), a vector of `n` or an `n × K` matrix, or
+  `nothing` when no entry was masked.
 
 Use `predict(fit, X)`, `fitted(fit)`, [`error_covariance`](@ref) and
 [`leaf_covariance`](@ref).
@@ -1162,6 +1430,16 @@ struct MultivariateFit{T<:AbstractFloat,B<:Unsigned}
     grow_proposed::Int
     prune_accepted::Int
     prune_proposed::Int
+    missing::Union{Nothing,Vector{Bool},Matrix{Bool}}
+end
+
+# The mask as the caller gives it (`true` masked): a vector of `n` for whole
+# rows, an `n x K` matrix for entries, `nothing` without a masked entry.
+function _mv_mask_record(mask)
+    mask === nothing && return nothing
+    mode, observed = mask
+    mode === :rows && return Bool[!observed[1, i] for i in axes(observed, 2)]
+    return Bool[!observed[j, i] for i in axes(observed, 2), j in axes(observed, 1)]
 end
 
 function Base.show(io::IO, fit::MultivariateFit{T}) where {T}
@@ -1173,7 +1451,7 @@ end
 
 const _MV_SAMPLER_KEYWORDS = (:outcome_types, :max_depth, :ntrees, :k, :alpha, :beta,
     :min_leaf_n, :tau_num, :sigma_mu_df, :leaf_precision, :offset, :sigma_df, :sigma_scale,
-    :sigma_init, :error_precision, :sample_error_precision, :refresh_every)
+    :sigma_init, :error_precision, :sample_error_precision, :refresh_every, :missing)
 
 """
     bart_multivariate(X, Y; nburn = 1000, nsave = 1000, nthin = 1, nchains = 1,
@@ -1191,7 +1469,9 @@ it drew is recorded in the fit.
 The defaults of the priors are those of bartz's `Bart` (offset, leaf scale
 from the range, error prior from the variance of each component); the
 decision-node minimum of bartz's interface (10 rows) is not part of this
-model, and the cutpoints are the package's grid.
+model, and the cutpoints are the package's grid. `missing` masks entries of
+`Y` (see [`MultivariateSampler`](@ref)); the fit predicts the regression
+function at the masked entries like at any other.
 
 # Example
 
@@ -1209,6 +1489,15 @@ julia> f = predict(fit, [0.5; 1.5;;]);   # 2 x 2: rows of Xnew, components
 
 julia> f[1, 1] < -0.8 && f[2, 1] > 0.8 && f[1, 2] < 0.2 && f[2, 2] > 0.8
 true
+
+julia> Ymiss = copy(Y); Ymiss[1:10, 1] .= NaN;   # unobserved entries
+
+julia> masked = bart_multivariate(X, Ymiss; outcome_types = [:continuous, :binary],
+           missing = isnan.(Ymiss), max_depth = 2, ntrees = 20, nburn = 200, nsave = 200,
+           seed = 11);
+
+julia> masked.priors.error_mode, fitted(masked)[1, 1] < -0.5
+(:diagonal, true)
 ```
 """
 function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nthin = 1,
@@ -1228,16 +1517,17 @@ function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nth
         alpha = 0.95, beta = 2.0, min_leaf_n = 1, tau_num = nothing, sigma_mu_df = nothing,
         leaf_precision = nothing, offset = nothing, sigma_df = 3.0, sigma_scale = nothing,
         sigma_init = nothing, error_precision = nothing, sample_error_precision = true,
-        refresh_every = 100, kwargs...)
-    data, Yt, kinds = _mv_data(X, Y, options.outcome_types, float_type, cutpoints)
+        refresh_every = 100, missing = nothing, kwargs...)
+    data, Yt, kinds, mask = _mv_data(X, Y, options.outcome_types, float_type, cutpoints,
+        options.missing)
     realized_seed = _resolve_seed(seed, rng)
     m = _check_integer("ntrees", options.ntrees; min = 1)
     priors = _mv_priors(Yt, kinds; ntrees = m, k = options.k, tau_num = options.tau_num,
         sigma_mu_df = options.sigma_mu_df, offset = options.offset,
         sigma_df = options.sigma_df, sigma_scale = options.sigma_scale,
         sigma_init = options.sigma_init, leaf_precision = options.leaf_precision,
-        error_precision = options.error_precision)
-    samplers = [_mv_sampler(data, Yt, kinds, priors; max_depth = options.max_depth,
+        error_precision = options.error_precision, mask = mask)
+    samplers = [_mv_sampler(data, Yt, kinds, priors; mask = mask, max_depth = options.max_depth,
         ntrees = m, alpha = options.alpha, beta = options.beta,
         min_leaf_n = options.min_leaf_n,
         sample_error_precision = options.sample_error_precision,
@@ -1281,7 +1571,8 @@ function bart_multivariate(X::AbstractMatrix, Y; nburn = 1000, nsave = 1000, nth
     return MultivariateFit{T,eltype(data.bins)}(data, kinds, D, priors, var, cut,
         leaf, error_precision, leaf_precision, realized_seed, draws, warmup, step, chains,
         sum(s.grow_accepted for s in samplers), sum(s.grow_proposed for s in samplers),
-        sum(s.prune_accepted for s in samplers), sum(s.prune_proposed for s in samplers))
+        sum(s.prune_accepted for s in samplers), sum(s.prune_proposed for s in samplers),
+        _mv_mask_record(mask))
 end
 
 # The offset plus the forest of every draw at the rows of `bins`,
@@ -1444,6 +1735,64 @@ function _mv_invert_draws(A::Array{T,4}) where {T}
     out = similar(A)
     for c in axes(A, 4), d in axes(A, 3)
         out[:, :, d, c] .= T.(inv(Symmetric(Float64.(A[:, :, d, c]))))
+    end
+    return out
+end
+
+"""
+    posterior_predictive(fit::MultivariateFit, Xnew; rng = Random.default_rng())
+
+Draws of new outcome vectors at the rows of `Xnew`, of size
+`(nsave, nchains, nrows, K)` like `predict(fit, Xnew; draws = true)`. For
+each retained draw of the offset plus the forest `f` and of the error
+precision `P`, one target `t = f(x) + e` with `e ~ N_K(0, P⁻¹)` is drawn per
+row; a continuous component reports `t` and a binary component `1{t > 0}`,
+its latent variable thresholded, so the components of a row are drawn
+jointly from the model. The `K` standard normal variates `z` of a row are
+taken from `rng` row by row, then draw by draw, then chain by chain, and
+`e = U⁻¹ z` with `U'U = P` the Cholesky factor. The call is unseeded unless
+`rng` is given.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_multivariate(X, hcat(vec(X), Float64.(vec(X) .> 1));
+           outcome_types = [:continuous, :binary], max_depth = 2, ntrees = 5, nburn = 5,
+           nsave = 10, seed = 3);
+
+julia> draws = posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1));
+
+julia> size(draws), all(in((0.0, 1.0)), draws[:, :, :, 2])
+((10, 1, 3, 2), true)
+```
+"""
+function posterior_predictive(fit::MultivariateFit, Xnew; rng::AbstractRNG = default_rng())
+    T = eltype(fit.leaf)
+    Xnew isa AbstractMatrix || throw(ArgumentError(
+        "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
+        "$(typeof(Xnew))"))
+    values = _mv_forest_draws(fit, bin_predictors(fit.data, Xnew))
+    K, nrows, _ = size(values)
+    binary = fit.outcome_types .=== :binary
+    out = Array{T,4}(undef, fit.nsave, fit.nchains, nrows, K)
+    z = zeros(K)
+    for c in 1:fit.nchains, d in 1:fit.nsave
+        U = cholesky(Symmetric(Float64.(fit.error_precision[:, :, d, c]))).U
+        slot = (c - 1) * fit.nsave + d
+        for i in 1:nrows
+            for j in 1:K
+                z[j] = randn(rng)
+            end
+            e = U \ z
+            for j in 1:K
+                t = Float64(values[j, i, slot]) + e[j]
+                out[d, c, i, j] = binary[j] ? T(t > 0) : T(t)
+            end
+        end
     end
     return out
 end

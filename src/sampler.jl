@@ -325,6 +325,27 @@ const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, 
     :swap_weight, :initial_sigma2, :check_every, :prior_only, :seed, :rng, :chain,
     :constraint_policy, :forced_terminal_policy, :variable_mass, :small_node_n,
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention)
+# Keywords of `_sampler` that only the package's own entry points pass (the
+# offset digest of `bart(...; offset)`); never forwarded from a caller.
+const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256,)
+
+function _refuse_internal_keywords(kwargs, caller::AbstractString)
+    for key in keys(kwargs)
+        key in _INTERNAL_SAMPLER_KEYWORDS && throw(ArgumentError(
+            "$key is recorded by bart(...; offset) and cannot be passed to $caller, got " *
+            "$key = $(repr(kwargs[key])); use set_offset! on a sampler"))
+    end
+    return nothing
+end
+
+# Per-row offsets of `bart(...; offset)`, in the float type of the fit.
+function _check_offsets(::Type{T}, offset, n::Int, rows::AbstractString = "training row") where {T}
+    values = _materialize_vector(T, "offset", offset)
+    length(values) == n || throw(ArgumentError(
+        "offset must have one element per $rows ($n), got length $(length(values))"))
+    all(isfinite, values) || throw(ArgumentError("offset must be finite"))
+    return values
+end
 
 function _resolve_stream(seed, rng, chain::Int)
     if rng === nothing
@@ -349,7 +370,7 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     constraint_policy = :local_legal_rule_prior, forced_terminal_policy = nothing,
     variable_mass = :uniform_eligible_variables, small_node_n = 0,
     small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
-    weights = nothing, weight_convention = :precision) where {T,B}
+    weights = nothing, weight_convention = :precision, offset_sha256 = nothing) where {T,B}
     # The forced-terminal convention follows the constraint policy unless the
     # caller states it, in which case the configuration checks the pair.
     forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
@@ -368,6 +389,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         labels === nothing || throw(ArgumentError("labels belong to a probit model"))
         weight_fields = weights === nothing ? (;) :
                         (weights = convention, weights_sha256 = _weights_digest(weights))
+        offset_sha256 === nothing ||
+            (weight_fields = (; weight_fields..., offset_sha256 = offset_sha256))
         (gaussian_model_config(data; sigest = sigest_value,
                 ntrees = ntrees === nothing ? 200 : ntrees, k = k, nu = nu,
                 calibration_q = calibration_q, tree_policies..., weight_fields..., label...),
@@ -448,6 +471,7 @@ end
 function BARTSampler(X::AbstractMatrix, y::AbstractVector; sigest = nothing,
     outcome::AbstractOutcome = GaussianOutcome(), float_type = Float64, cutpoints = nothing,
     response_transform = nothing, feature_names = nothing, kwargs...)
+    _refuse_internal_keywords(kwargs, "BARTSampler")
     if outcome isa _BinaryOutcome
         sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
             "noise scale; sigest must not be given, got $(repr(sigest))"))
@@ -469,6 +493,7 @@ end
 
 function BARTSampler(data::BARTData; sigest = nothing,
     outcome::AbstractOutcome = GaussianOutcome(), kwargs...)
+    _refuse_internal_keywords(kwargs, "BARTSampler")
     for key in keys(kwargs)
         key in _DATA_KEYWORDS && throw(ArgumentError(
             "$key belongs to the construction of the BARTData and cannot be passed with " *

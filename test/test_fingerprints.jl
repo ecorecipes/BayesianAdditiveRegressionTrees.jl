@@ -69,8 +69,10 @@
         model_keys = Set(keys(parsed_model))
         # Format 2 serializes every field but the two that format 3 adds
         # (M5), which appear only when a split prior or weights are given.
+        # Format 4 (superset gap 18) adds `offset_sha256`, which appears only
+        # with per-row offsets.
         for f in fieldnames(GaussianModelConfig)
-            f in (:split_prior, :weights_sha256) && continue
+            f in (:split_prior, :weights_sha256, :offset_sha256) && continue
             @test (f === :ntrees ? "m" : String(f)) in model_keys
         end
         v3 = JSON.parse(BART._canonical_string(reference_model(; weights = :precision,
@@ -78,11 +80,24 @@
         @test v3["format"] == "bart-gaussian-model/3"
         @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
         @test issubset(model_keys, Set(keys(v3)))
+        @test !haskey(v3, "offset_sha256")
+        # Pinned when format 4 was introduced (superset gap 18).
+        with_offsets = reference_model(; offset_sha256 = "a"^64)
+        v4 = JSON.parse(BART._canonical_string(with_offsets))
+        @test v4["format"] == "bart-gaussian-model/4"
+        @test v4["offset_sha256"] == "a"^64 && v4["weights_sha256"] === nothing
+        @test issubset(Set(keys(v3)), Set(keys(v4)))
+        @test endswith(BART._canonical_string(with_offsets),
+            ",\"weights_sha256\":null,\"offset_sha256\":\"" * "a"^64 * "\"}")
+        @test model_fingerprint(with_offsets) ==
+              "3f7d6d53dadfba3e4dde663c68c14ef741c38d413c36f864d788f086d57bca83"
         transition_keys = Set(keys(parsed_transition))
         # Format 1 serializes every field but `ngfr`, which format 2 adds
         # (M10) and which appears only when it is positive.
+        # Format 3 (superset gap 15) adds `initial_trees_sha256`, which
+        # appears only for a supplied starting ensemble.
         for f in fieldnames(TransitionConfig)
-            f === :ngfr && continue
+            f in (:ngfr, :initial_trees_sha256) && continue
             @test String(f) in transition_keys
         end
     end
@@ -100,14 +115,35 @@
         @test BART._canonical_string(warm) == warm_string
         @test transition_fingerprint(warm) == warm_digest
         @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
-        @test issubset(Set(String.(fieldnames(TransitionConfig))),
-            Set(keys(JSON.parse(warm_string))))
+        @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
+                Set(["initial_trees_sha256"])), Set(keys(JSON.parse(warm_string))))
         @test transition_fingerprint(reference_transition(; ngfr = 5,
             adaptation = :grow_from_root_warm_start)) == warm_digest
         @test transition_fingerprint(reference_transition(; ngfr = 0, adaptation = :none)) ==
               transition_digest
         @test_throws ArgumentError reference_transition(; ngfr = 5, adaptation = :none)
         @test_throws ArgumentError reference_transition(; adaptation = :grow_from_root_warm_start)
+    end
+
+    @testset "runs from a supplied ensemble: transition format 3 (superset gap 15)" begin
+        # Pinned when the format was introduced; formats 1 and 2 above are
+        # unchanged.
+        start_string = replace(transition_string,
+            "\"format\":\"bart-transition/1\"" => "\"format\":\"bart-transition/3\"",
+            "\"initialization\":\"root_only\"," =>
+                "\"initialization\":\"supplied_ensemble\",\"initial_trees_sha256\":\"" *
+                "b"^64 * "\",",
+            "\"adaptation\":\"none\"," => "\"adaptation\":\"none\",\"ngfr\":0,")
+        start = reference_transition(; initialization = :supplied_ensemble,
+            initial_trees_sha256 = "b"^64)
+        @test BART._canonical_string(start) == start_string
+        @test transition_fingerprint(start) == bytes2hex(sha256(start_string))
+        @test transition_fingerprint(start) ==
+              "aadf6297e9a7bffef0d71c43f03163396b5a94348b2fdc4fc40df4424b4629a7"
+        @test issubset(Set(String.(fieldnames(TransitionConfig))),
+            Set(keys(JSON.parse(start_string))))
+        @test transition_fingerprint(reference_transition(; initialization = :root_only)) ==
+              transition_digest
         @test_throws ArgumentError reference_transition(; ngfr = -1)
     end
 
@@ -166,6 +202,9 @@
             (; split_prior = FixedSplitPrior([1.0, 2.0])),
             (; weights_sha256 = "1"^64, weights = :precision),
             (; weights_sha256 = "2"^64, weights = :precision),
+            # Superset gap 18: the digest of per-row offsets.
+            (; offset_sha256 = "1"^64),
+            (; offset_sha256 = "2"^64),
         )
         digests = [model_fingerprint(reference_model(; kw...)) for kw in changes]
         @test all(!=(model_digest), digests)
@@ -221,6 +260,7 @@
             (; nthin = 2),
             (; nchains = 4),
             (; ngfr = 1),
+            (; initialization = :supplied_ensemble, initial_trees_sha256 = "c"^64),
         )
         digests = [transition_fingerprint(reference_transition(; kw...)) for kw in changes]
         @test all(!=(transition_digest), digests)
@@ -229,7 +269,11 @@
         @test transition_fingerprint(reference_transition(; grow_weight = 1, prune_weight = 1)) !=
               transition_digest
 
-        varied = Set(Symbol(only(keys(kw))) for kw in changes)
+        varied = Set(Symbol(first(keys(kw))) for kw in changes)
+        push!(varied, :initial_trees_sha256)
+        @test transition_fingerprint(reference_transition(;
+            initialization = :supplied_ensemble, initial_trees_sha256 = "d"^64)) !=
+              digests[end]
         # `adaptation` follows from `ngfr`.
         single_valued = setdiff(Set(keys(BART._TRANSITION_OPTIONS)), Set([:adaptation]))
         push!(varied, :adaptation)

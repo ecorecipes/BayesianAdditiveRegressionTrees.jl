@@ -177,3 +177,65 @@ julia> ci = credible_interval(fit, X[1:3, :]); size(ci.lower), all(ci.lower .<= 
 """
 credible_interval(fit::Union{MultivariateFit,MultinomialFit,CloglogFit}, X; level = 0.95,
     kwargs...) = _draws_interval(predict(fit, X; draws = true, kwargs...), level)
+
+# Categorical outcomes: one category per element of `(nsave, nchains, nrows)`
+# from the class probabilities `probabilities[d, c, i, :]`, by one uniform per
+# element in the storage order of the result, inverted through the
+# cumulative probabilities (the last category takes any rounding remainder).
+function _categorical_draws(probabilities::AbstractArray{<:Real,4}, labels::AbstractVector,
+    rng::AbstractRNG)
+    nsave, nchains, nrows, K = size(probabilities)
+    K == length(labels) || throw(DimensionMismatch(
+        "$(length(labels)) labels for $K class probabilities"))
+    out = Array{eltype(labels),3}(undef, nsave, nchains, nrows)
+    for i in 1:nrows, c in 1:nchains, d in 1:nsave
+        u = rand(rng)
+        k = 1
+        cumulative = Float64(probabilities[d, c, i, 1])
+        while u >= cumulative && k < K
+            k += 1
+            cumulative += Float64(probabilities[d, c, i, k])
+        end
+        out[d, c, i] = labels[k]
+    end
+    return out
+end
+
+"""
+    posterior_predictive(fit::Union{CloglogFit, MultinomialFit}, X;
+                         rng = Random.default_rng()) -> Array{<:Any,3}
+
+Draws of new categorical outcomes at the rows of `X`, of size
+`(nsave, nchains, nrows)`: for each retained draw, one category drawn with
+that draw's class probabilities (those of `predict(fit, X; draws = true)`).
+The elements are category labels, `fit.labels` for a [`CloglogFit`](@ref)
+and `fit.categories` for a [`MultinomialFit`](@ref). One uniform variate is
+taken from `rng` per element, in the storage order of the result, so the
+call is reproducible given `rng` and unseeded without it. A predictive
+interval of a categorical outcome is not defined; use
+[`credible_interval`](@ref credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any))
+of the class probabilities.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:2.95), 60, 1);
+
+julia> y = [x < 1 ? 1 : x < 2 ? 2 : 3 for x in vec(X)];
+
+julia> fit = bart_multinomial(X, y; ntrees = 10, nburn = 50, nsave = 40, seed = 1);
+
+julia> outcomes = posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1));
+
+julia> size(outcomes), all(in(fit.categories), outcomes)
+((40, 1, 3), true)
+```
+"""
+posterior_predictive(fit::Union{CloglogFit,MultinomialFit}, X;
+    rng::AbstractRNG = default_rng()) =
+    _categorical_draws(predict(fit, X; draws = true), _category_labels(fit), rng)
+
+_category_labels(fit::CloglogFit) = fit.labels
+_category_labels(fit::MultinomialFit) = fit.categories

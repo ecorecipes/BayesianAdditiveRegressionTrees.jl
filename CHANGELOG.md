@@ -27,6 +27,88 @@ Every behaviour change adds an entry here. Released sections are not edited.
   version 3 record of one is read with `move_counts = nothing`. No sampling
   changes: no fingerprint or pinned draw moves.
 
+- **Masked responses in the multivariate model (superset gap 25).**
+  `bart_multivariate(...; missing)` and `MultivariateSampler(...; missing)`,
+  ported from bartz 0.14.0: a Bool vector masks whole rows, an `n × K` Bool
+  matrix masks single entries (and makes the error precision diagonal, as
+  bartz's `DiagWishart`; a dense `error_precision` is then refused). Masked
+  values may be anything, including `NaN`; the default offset, leaf scale and
+  error variance are computed from the observed entries. `MultivariateFit`
+  gains the field `missing` (`nothing` without a mask and in records of
+  format versions 1 to 3). A mask with no masked entry gives the unmasked fit
+  bit for bit.
+
+- **Posterior predictive draws for cloglog, multinomial and multivariate
+  fits (superset gap 19).** `posterior_predictive(::CloglogFit, X)` and
+  `posterior_predictive(::MultinomialFit, X)` return category labels drawn
+  from each retained draw's class probabilities; `posterior_predictive(
+  ::MultivariateFit, X)` returns `(nsave, nchains, nrows, K)` outcome vectors
+  drawn jointly from `N_K(mean, P^-1)`, binary components thresholded from
+  their latents.
+
+- **`tree_deviance` (superset gap 26).** BART.jl's posterior tree deviance
+  (`ptd`, commit `6aaaf428`, MIT) for Gaussian `BARTFit`s: minus twice the
+  log marginal likelihood with the leaf values integrated out, plus the log
+  tree prior and the log noise prior, per retained draw. Adapted to hard
+  trees, observation weights and the package's priors; BART.jl's probit
+  variant is not ported (its likelihood term ignores the response), and a
+  Dirichlet split prior is refused. Notice in `THIRD_PARTY_NOTICES.md`.
+
+- **Fiedler-vector cuts and prior tree draws in `bart_flex` (superset gaps
+  23 and 29).** `graph_cut = :fiedler` and `:spanning_tree_fiedler` (before:
+  `NotImplementedError`) cut a connected network by the sign of the Fiedler
+  vector of the induced graph or of a uniform spanning tree; the vector is
+  drawn uniformly on the unit sphere of its eigenspace, the package's own
+  convention where flexBART's is not established, so the cut law does not
+  depend on the eigen-solver. `flex_prior_draws(X; ndraws, ...)` draws trees
+  from `bart_flex`'s tree prior and returns leaf, singleton and empty-leaf
+  counts, leaf sizes, rule counts and the co-clustering kernel (flexBART's
+  `rflexBART`).
+
+- **`bart(...; keep_gfr, keep_burnin)` and `warmup_draws` (superset gap 28).**
+  StochTree's options: a draw is also kept after each grow-from-root and
+  each burn-in sweep (the noise standard deviation, the tree statistics, and
+  the trees and training-row draws when retained), apart from the `nsave`
+  retained draws, which, like the chain, are unchanged. `warmup_draws(fit[,
+  Xnew])` reads them. `BARTFit` gains the field `warmup` (`nothing` unless
+  requested, and in records of format versions 1 to 3). Off by default.
+
+- **`bart_aft(...; tau_numerator)` (superset gap 27).** R BART `abart`'s
+  `tau.num`, from the approved survival specification: the leaf standard
+  deviation becomes `tau_numerator / (k sqrt(ntrees))` in log-time units
+  (the log times are scaled by `2 tau_numerator` instead of their range; the
+  noise prior is unchanged). The default is unchanged.
+
+- **`bart(...; offset)` for Gaussian fits (superset gap 18).** Known per-row
+  offsets, `y_i = offset_i + c + s f(x_i) + e_i`, with the semantics of
+  `set_offset!`: the response transform and the default `sigest` are
+  calibrated on `y - offset`, and the chain is the chain of `y - offset`
+  draw for draw. The fitted values include the offsets; `predict`,
+  `predict!`, `posterior_predictive(!)`, `credible_interval` and
+  `predictive_interval` of a `BARTFit` take `offset` (required for a fit made
+  with offsets, refused for a binary fit). `BARTFit` gains the field
+  `offset`, and `GaussianModelConfig` the field `offset_sha256` (canonical
+  format `bart-gaussian-model/4` only when offsets are given; every other
+  configuration keeps its format and digest). Fit format 4 reads older
+  records with both empty. `bart(...; offset)` no longer raises the
+  forwarded-keyword `ArgumentError`. Refused: binary outcomes and
+  `retain = :probes` with offsets.
+
+- **Tree inspection and a supplied starting ensemble (superset gap 15).**
+  New exports `retained_trees` (the ensemble of one retained draw as
+  `Tree`s), `tree_nodes` (a node table of retained or live trees with the
+  number of rows reaching each node), `leaf_membership` (the leaf each row
+  falls in, per tree and draw) and `projection_weights` (a leaf
+  co-membership kernel). `bart(...; initial_trees)` starts every chain from
+  supplied trees. `TransitionConfig` gains the field `initial_trees_sha256`
+  and the value `initialization = :supplied_ensemble`; such a run's canonical
+  transition string has the new format `bart-transition/3`, and every other
+  run keeps its format and digest, so no pinned digest or draw moves.
+  **Fit format version 4:** fields added since version 3 are listed in
+  `_FIELDS_ADDED_V4` (`src/serialization.jl`); a record of versions 1 to 3
+  is read with them empty (`nothing`), which reproduces its fingerprints
+  (`test/fixtures/fit-format-v3/` was written before the change).
+
 - **Unknown keywords refused by name (M10 superset audit).** `bart`,
   `bart_basis` and `bart_heteroskedastic` check the keywords they forward to
   their sampler. An unknown one (for example `bart(...; offset)`,

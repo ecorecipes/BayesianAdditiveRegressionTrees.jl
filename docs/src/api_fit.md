@@ -41,6 +41,7 @@ credible_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
 posterior_predictive(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
 predictive_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
 credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any)
+posterior_predictive(::Union{CloglogFit, MultinomialFit}, ::Any)
 ```
 
 ## Fitted values and residuals

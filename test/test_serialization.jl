@@ -146,6 +146,7 @@
         old = deepcopy(document)
         old["version"] = 1
         delete!(old["fit"]["fields"]["transition"]["fields"], "ngfr")
+        BART._strip_v4_fields!(old["fit"])
         @test BART._fit_from_document(deepcopy(old)) == fit
         io1 = IOBuffer()
         write(io1, BART._BINARY_MAGIC)
@@ -159,7 +160,23 @@
         bad["version"] = 1
         @test occursin("version 1 record has an ngfr field",
             message_of(() -> BART._fit_from_document(bad)))
-        # A version 2 record without it is damaged too.
+        # Versions 1 to 3 have none of the fields added in version 4; a record
+        # of such a version that holds one is damaged, and a version 4 record
+        # without one is damaged too.
+        for version in (1, 2, 3)
+            older = deepcopy(document)
+            older["version"] = version
+            version == 1 && delete!(older["fit"]["fields"]["transition"]["fields"], "ngfr")
+            @test occursin("older than version 4 has the field",
+                message_of(() -> BART._fit_from_document(deepcopy(older))))
+            BART._strip_v4_fields!(older["fit"])
+            @test BART._fit_from_document(older) == fit
+        end
+        missing_field = deepcopy(document)
+        delete!(missing_field["fit"]["fields"]["transition"]["fields"], "initial_trees_sha256")
+        @test occursin("corrupt fit record",
+            message_of(() -> BART._fit_from_document(missing_field)))
+        # A version 2 record without `ngfr` is damaged too.
         missing_field = deepcopy(document)
         delete!(missing_field["fit"]["fields"]["transition"]["fields"], "ngfr")
         @test occursin("corrupt fit record",
@@ -226,5 +243,31 @@
         @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128,
                          sigest = 0.5)
         @test predict(old, [0.5;;]) == [0.9374356494726812]
+    end
+
+    @testset "records written before the superset gaps (format version 3)" begin
+        # test/fixtures/fit-format-v3/ was written by the package at commit
+        # d02c4a8 (before the fields of version 4) with the calls below. Each
+        # record loads with those fields empty, keeps its fingerprints and
+        # equals the same fit made now (no draw moved).
+        X = reshape(collect(0.0:0.05:1.95), 40, 1)
+        y = sin.(3 .* vec(X))
+        dir = joinpath(_TESTDIR, "fixtures", "fit-format-v3")
+        old = load_fit(joinpath(dir, "small.bart"))
+        @test old.transition.initial_trees_sha256 === nothing
+        @test old.transition.initialization === :root_only
+        @test old.model_fingerprint ==
+              "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
+        @test old.transition_fingerprint ==
+              "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637"
+        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261130,
+                         sigest = 0.5)
+        @test predict(old, [0.5;;]) == [0.853003594052753]
+        Y = hcat(sin.(3 .* vec(X)), cos.(3 .* vec(X)))
+        mv = load_fit(joinpath(dir, "multivariate.bart"))
+        @test mv.missing === nothing
+        @test predict(mv, [0.5;;]) == [0.8344247425085328 -0.1096095375015661]
+        @test predict(mv, X) == predict(bart_multivariate(X, Y; ntrees = 4, nburn = 5,
+            nsave = 4, seed = 20261130), X)
     end
 end

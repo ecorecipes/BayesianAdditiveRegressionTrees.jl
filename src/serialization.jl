@@ -55,15 +55,33 @@
 # its keyword constructor (its log-weights, the state of a Dirichlet split
 # prior, restored afterwards).
 #
-# Version 4 (M11, shared verbs) adds the field `move_counts` to a
-# `FixedDepthFit`, its grow and prune counts per chain, read by
-# `acceptance_rates`. A `FixedDepthFit` of an older record is read with
-# `move_counts = nothing` (its counts were not kept); every other layout is
-# that of version 3.
+# Version 4 (unreleased; the M11 shared verbs, the gaps of the
+# feature-superset audit of 2026-11-30 and the sampled leaf scales of backlog
+# gap 1, merged into one version) adds fields to some types;
+# `_FIELDS_ADDED_V4` lists them. Each records an option or a count that did
+# not exist before, and `nothing` is the value of a fit made without it (a
+# `FixedDepthFit`'s `move_counts`: its counts were not kept). A record of
+# version 1 to 3 is read by inserting `nothing` for those fields into every
+# struct node of the listed types, so it keeps its fingerprints and loads as
+# the same fit. Such a record that already holds one of the fields is damaged.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 4
 const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
+
+# Type name => the fields added in version 4.
+const _FIELDS_ADDED_V4 = Dict{String,Vector{String}}(
+    # A supplied starting ensemble (gap 15).
+    "TransitionConfig" => ["initial_trees_sha256"],
+    # Per-row offsets of `bart(...; offset)` (gap 18), and the kept
+    # grow-from-root and burn-in draws (gap 28).
+    "GaussianModelConfig" => ["offset_sha256"],
+    "BARTFit" => ["offset", "warmup"],
+    # Masked response entries of the multivariate model (gap 25).
+    "MultivariateFit" => ["missing"],
+    # Grow and prune counts per chain, read by `acceptance_rates` (M11).
+    "FixedDepthFit" => ["move_counts"],
+)
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -309,7 +327,7 @@ function _fit_from_document(document)
         "by package version $(repr(get(document, "package_version", "unknown"))))"))
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
-    version <= 3 && _upgrade_v3!(root)
+    version < 4 && _upgrade_v3!(root)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -362,17 +380,46 @@ function _upgrade_v1!(root)
     return root
 end
 
-# A `FixedDepthFit` of a record before version 4 has no `move_counts`: its
-# counts were not kept, which `nothing` records.
-function _upgrade_v3!(root)
-    root isa AbstractDict || _throw_corrupt("the fit node is not a dictionary")
-    get(root, "type", nothing) == "FixedDepthFit" || return root
-    fields = get(root, "fields", nothing)
-    fields isa AbstractDict || return root
-    haskey(fields, "move_counts") &&
-        _throw_corrupt("a record before version 4 has a move_counts field")
-    fields["move_counts"] = Dict{String,Any}("t" => "nothing")
-    return root
+# A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
+# `nothing`, the value of a fit made without the options they record, in
+# every struct node of the listed types, however deeply nested.
+function _upgrade_v3!(node)
+    if node isa AbstractVector
+        foreach(_upgrade_v3!, node)
+    elseif node isa AbstractDict
+        if get(node, "t", nothing) == "struct"
+            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            fields = get(node, "fields", nothing)
+            if added !== nothing && fields isa AbstractDict
+                for name in added
+                    haskey(fields, name) && _throw_corrupt(
+                        "a record older than version 4 has the field $(repr(name)) of " *
+                        "$(node["type"])")
+                    fields[name] = _node("nothing")
+                end
+            end
+        end
+        foreach(_upgrade_v3!, values(node))
+    end
+    return node
+end
+
+# The inverse of `_upgrade_v3!`, for the tests: delete the fields of
+# `_FIELDS_ADDED_V4` from every struct node, as a record of version 3 has them.
+function _strip_v4_fields!(node)
+    if node isa AbstractVector
+        foreach(_strip_v4_fields!, node)
+    elseif node isa AbstractDict
+        if get(node, "t", nothing) == "struct"
+            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            fields = get(node, "fields", nothing)
+            if added !== nothing && fields isa AbstractDict
+                foreach(name -> delete!(fields, name), added)
+            end
+        end
+        foreach(_strip_v4_fields!, values(node))
+    end
+    return node
 end
 
 # ─── Binary codec ───────────────────────────────────────────────────────────

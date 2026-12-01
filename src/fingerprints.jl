@@ -54,7 +54,7 @@ const _TRANSITION_OPTIONS = (
     tree_update_order = ((:fixed_sequential,), ()),
     leaf_update = ((:conditional_after_structure_attempt,), ()),
     variance_update = ((:inverse_gamma_after_sweep,), (:fixed_variance,)),
-    initialization = ((:root_only,), ()),
+    initialization = ((:root_only, :supplied_ensemble), ()),
     adaptation = ((:none, :grow_from_root_warm_start), ()),
     save_schedule = ((:burn_then_thin_times_nsave,), ()),
 )
@@ -235,6 +235,14 @@ weights, is serialized in the format `bart-gaussian-model/3`; every other
 configuration keeps the format and the fingerprint it had before these
 options existed.
 
+Per-row offsets (the `offset` of [`bart`](@ref)):
+
+- `offset_sha256 = nothing`: the SHA-256 of the offset vector of a model
+  `y_i = offset_i + c + s f(x_i) + ε_i` (the digest is that of
+  [`BARTSampler`](@ref)'s weights, applied to the offsets). A configuration
+  with offsets is serialized in the format `bart-gaussian-model/4`: the keys
+  of format 3 followed by `offset_sha256`.
+
 # Example
 
 ```jldoctest
@@ -288,6 +296,8 @@ struct GaussianModelConfig <: AbstractModelConfig
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
     weights_sha256::Union{Nothing,String}
+    # Superset gap 18: the digest of per-row offsets, or `nothing`.
+    offset_sha256::Union{Nothing,String}
 
     # The only constructor: an instance cannot exist without passing
     # validation.
@@ -325,6 +335,7 @@ struct GaussianModelConfig <: AbstractModelConfig
         leaf_model = :constant,
         split_prior = UniformSplitPrior(),
         weights_sha256 = nothing,
+        offset_sha256 = nothing,
     )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
@@ -393,6 +404,8 @@ struct GaussianModelConfig <: AbstractModelConfig
             _model_option(:leaf_model, leaf_model),
             split_prior_checked,
             weights_digest,
+            offset_sha256 === nothing ? nothing :
+            _check_sha256_hex("offset_sha256", offset_sha256),
         )
     end
 end
@@ -610,6 +623,12 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `adaptation`: `:none` when `ngfr = 0` and `:grow_from_root_warm_start`
   otherwise. It follows from `ngfr` and need not be given; a value that
   contradicts `ngfr` raises `ArgumentError`.
+- `initialization = :root_only`: every chain starts from root-only trees.
+  `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
+  chain from the trees the caller supplied; `initial_trees_sha256`, the
+  SHA-256 of their canonical form, is then required and is `nothing`
+  otherwise. A configuration with a supplied ensemble is serialized in the
+  format `bart-transition/3`; every other one keeps its format and digest.
 
 Options with one supported value:
 
@@ -623,7 +642,6 @@ Options with one supported value:
 - `tree_update_order = :fixed_sequential`
 - `leaf_update = :conditional_after_structure_attempt`
 - `variance_update = :inverse_gamma_after_sweep`
-- `initialization = :root_only`
 - `save_schedule = :burn_then_thin_times_nsave`
 
 # Example
@@ -670,6 +688,10 @@ struct TransitionConfig
     # to the canonical string (format 2) only when positive, so every
     # configuration without them keeps format 1 and its digest.
     ngfr::Int
+    # Gap 15 of the superset audit: the digest of a supplied starting
+    # ensemble (`initialization = :supplied_ensemble`), or `nothing`. Written
+    # to the canonical string (format 3) only when set.
+    initial_trees_sha256::Union{Nothing,String}
 
     function TransitionConfig(;
         seed,
@@ -694,8 +716,23 @@ struct TransitionConfig
         save_schedule = :burn_then_thin_times_nsave,
         nchains = 1,
         ngfr = 0,
+        initial_trees_sha256 = nothing,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
+        initialization_checked = _transition_option(:initialization, initialization)
+        trees_digest = if initialization_checked === :supplied_ensemble
+            initial_trees_sha256 === nothing && throw(ArgumentError(
+                "initialization = :supplied_ensemble needs initial_trees_sha256, got nothing"))
+            ngfr_checked > 0 && throw(ArgumentError(
+                "a supplied starting ensemble cannot be combined with grow-from-root sweeps, " *
+                "got ngfr = $ngfr_checked"))
+            _check_sha256_hex("initial_trees_sha256", initial_trees_sha256)
+        else
+            initial_trees_sha256 === nothing || throw(ArgumentError(
+                "initial_trees_sha256 must be nothing with initialization = " *
+                "$(repr(initialization_checked)), got $(repr(initial_trees_sha256))"))
+            nothing
+        end
         implied = ngfr_checked > 0 ? :grow_from_root_warm_start : :none
         adaptation_checked = adaptation === nothing ? implied :
                              _transition_option(:adaptation, adaptation)
@@ -722,7 +759,7 @@ struct TransitionConfig
             _transition_option(:tree_update_order, tree_update_order),
             _transition_option(:leaf_update, leaf_update),
             _transition_option(:variance_update, variance_update),
-            _transition_option(:initialization, initialization),
+            initialization_checked,
             _check_positive("initial_sigma2", initial_sigma2),
             adaptation_checked,
             _check_integer("nburn", nburn; min = 0),
@@ -732,6 +769,7 @@ struct TransitionConfig
             _check_integer("nchains", nchains; min = 1),
             _check_seed("seed", seed),
             ngfr_checked,
+            trees_digest,
         )
     end
 end
@@ -747,11 +785,17 @@ const _MODEL_FORMAT = "bart-gaussian-model/2"
 # weights: the keys of format 2 followed by those of the new options. Every
 # other model keeps format 2 and its digest.
 const _MODEL_FORMAT_V3 = "bart-gaussian-model/3"
+# Models with per-row offsets (superset gap 18): the keys of format 3 followed
+# by `offset_sha256`. Every other model keeps its format and digest.
+const _MODEL_FORMAT_V4 = "bart-gaussian-model/4"
 const _PROBIT_FORMAT = "bart-probit-model/1"
 const _TRANSITION_FORMAT = "bart-transition/1"
 # Runs with grow-from-root warm-start sweeps (M10): the keys of format 1 with
 # `ngfr` after `adaptation`. Every other run keeps format 1 and its digest.
 const _TRANSITION_FORMAT_V2 = "bart-transition/2"
+# Runs from a supplied starting ensemble: the keys of format 2 (with `ngfr`,
+# which is then zero) and `initial_trees_sha256` after `initialization`.
+const _TRANSITION_FORMAT_V3 = "bart-transition/3"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -811,9 +855,10 @@ function _canonical_json(entries)
 end
 
 function _canonical_string(c::GaussianModelConfig)
-    v3 = !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
+    v4 = c.offset_sha256 !== nothing
+    v3 = v4 || !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
     entries = (
-        "format" => v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
+        "format" => v4 ? _MODEL_FORMAT_V4 : v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -850,8 +895,10 @@ function _canonical_string(c::GaussianModelConfig)
         "leaf_model" => c.leaf_model,
     )
     v3 || return _canonical_json(entries)
-    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+    v4 || return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
         "weights_sha256" => c.weights_sha256))
+    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+        "weights_sha256" => c.weights_sha256, "offset_sha256" => c.offset_sha256))
 end
 
 # The keys that describe a split prior, the same for every prior so that the
@@ -903,9 +950,12 @@ function _canonical_string(c::ProbitModelConfig)
 end
 
 function _canonical_string(t::TransitionConfig)
-    warm = t.ngfr > 0 ? ("ngfr" => t.ngfr,) : ()
+    supplied = t.initial_trees_sha256 !== nothing
+    warm = (t.ngfr > 0 || supplied) ? ("ngfr" => t.ngfr,) : ()
+    start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) : ()
     return _canonical_json((
-        "format" => t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
+        "format" => supplied ? _TRANSITION_FORMAT_V3 :
+                    t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,
         "grow_weight" => t.grow_weight,
         "prune_weight" => t.prune_weight,
@@ -919,6 +969,7 @@ function _canonical_string(t::TransitionConfig)
         "leaf_update" => t.leaf_update,
         "variance_update" => t.variance_update,
         "initialization" => t.initialization,
+        start...,
         "initial_sigma2" => t.initial_sigma2,
         "adaptation" => t.adaptation,
         warm...,

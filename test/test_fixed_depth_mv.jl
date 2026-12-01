@@ -18,7 +18,14 @@
 #   components, by Geweke's joint-distribution test: alternating a sweep with
 #   a draw of the data from the model leaves the prior invariant, so the
 #   structure probabilities, the moments of the regression function and the
-#   precision means must equal their prior values.
+#   precision means must equal their prior values;
+# - masked (missing) response entries (bartz's `missing`): the leaf terms and
+#   the likelihood ratio against the Gaussian marginal of the observed
+#   entries, the defaults from the observed entries by hand, the chain
+#   against exact posteriors of the observed entries and Geweke tests with
+#   masks of rows and of entries;
+# - posterior predictive draws: their moments against the draws of the
+#   regression function and of the error covariance.
 #
 # Chains: batch means of sampler_test_support.jl, 5 standard errors, with a
 # separate bound on each standard error. Seeds are fixed and were not
@@ -94,11 +101,14 @@ end
 # component of the regression function (forest only) at the probes. The
 # leaves are integrated in closed form: vec of the K x n targets (rows major)
 # is Gaussian with covariance I_n ⊗ Σe + Σ_t (B_t B_t') ⊗ Σμ.
-function mvfd_exact(trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambda, m)
+function mvfd_exact(trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambda, m;
+    observed = trues(size(R)))
     K, n = size(R)
     Se, Smu = inv(P), inv(Lambda)
     nq = length(probes)
-    v = vec(R)
+    # Masked entries are marginalized out: the observed entries of vec(R).
+    obs = findall(vec(observed))
+    v = vec(R)[obs]
     states = vec(collect(Iterators.product(ntuple(_ -> eachindex(trees), m)...)))
     logpost = Float64[]
     means = Vector{Matrix{Float64}}()
@@ -119,6 +129,8 @@ function mvfd_exact(trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambd
             CfY += kron(Cq * B', Smu)
             Cff += kron(Cq * Cq', Smu)
         end
+        C = C[obs, obs]
+        CfY = CfY[:, obs]
         F = cholesky(Symmetric(C))
         push!(logpost, logprior - 0.5 * (logdet(F) + v' * (F \ v)))
         mean_f = CfY * (F \ v)
@@ -386,14 +398,31 @@ end
         Lambda = inv([0.5 -0.2; -0.2 0.4])
         probes = [0.1, 0.6, 0.95]
         worst = 0.0
-        for (name, m, D) in (("one tree, max_depth = 2", 1, 2), ("two trees, max_depth = 1", 2, 1))
+        # Masks (bartz's `missing`): an entry mask needs a diagonal error
+        # precision; a row mask keeps the dense one. The masked values of Y are
+        # NaN, which the chain must never read.
+        entry_mask = falses(6, 2)
+        entry_mask[2, 1] = entry_mask[5, 2] = entry_mask[6, 1] = true
+        row_mask = [false, false, true, false, false, false]
+        Pdiag = Matrix(Diagonal(diag(P)))
+        for (name, m, D, mask, Pm) in (("one tree, max_depth = 2", 1, 2, nothing, P),
+            ("two trees, max_depth = 1", 2, 1, nothing, P),
+            ("one tree, max_depth = 2, entries masked", 1, 2, entry_mask, Pdiag),
+            ("two trees, max_depth = 1, a row masked", 2, 1, row_mask, P))
             @testset "$name" begin
-                s0 = MultivariateSampler(X, Y; ntrees = m, max_depth = D, alpha = 0.6,
-                    beta = 1.0, offset = 0.0, leaf_precision = Lambda, error_precision = P,
-                    sample_error_precision = false, seed = 0)
+                observed = mask === nothing ? trues(2, 6) :
+                           mask isa AbstractVector ? permutedims(hcat(.!mask, .!mask)) :
+                           permutedims(.!mask)
+                Y = permutedims(R)
+                mask === nothing || (Y[permutedims(.!observed)] .= NaN)
+                options = (; ntrees = m, max_depth = D, alpha = 0.6, beta = 1.0,
+                    offset = 0.0, leaf_precision = Lambda, error_precision = Pm,
+                    sample_error_precision = false, missing = mask)
+                s0 = MultivariateSampler(X, Y; seed = 0, options...)
                 cuts = deepcopy(s0.data.cutpoints)
                 trees, masses = mvfd_support(X, cuts, 0.6, 1.0, D)
-                exact = mvfd_exact(trees, masses, cuts, x, probes, R, P, Lambda, m)
+                exact = mvfd_exact(trees, masses, cuts, x, probes, R, Pm, Lambda, m;
+                    observed = observed)
                 stateprob = mvfd_state_probabilities(exact.states, exact.probabilities,
                     length(trees))
                 targets = copy(stateprob)
@@ -409,9 +438,7 @@ end
                 probe_bins = bin_predictors(s0.data, reshape(probes, :, 1))
                 index = mvfd_index(trees, size(s0.cut, 1))
                 for seed in 1:2
-                    s = MultivariateSampler(X, Y; ntrees = m, max_depth = D,
-                        alpha = 0.6, beta = 1.0, offset = 0.0, leaf_precision = Lambda,
-                        error_precision = P, sample_error_precision = false, seed = seed)
+                    s = MultivariateSampler(X, Y; seed = seed, options...)
                     sample!(s, 1_000)
                     batches = mvfd_batches(s, index, length(stateprob), probe_bins;
                         batches = 50, batch_length = 4_000)
@@ -437,6 +464,12 @@ end
                 kinds = [:continuous, :binary], m = 1, D = 2, sigma_mu_df = 9.0),
             (name = "binary + binary, fixed leaf precision",
                 kinds = [:binary, :binary], m = 1, D = 2, sigma_mu_df = nothing),
+            (name = "continuous, a row masked, Wishart error and leaf precisions",
+                kinds = [:continuous, :continuous], m = 2, D = 1, sigma_mu_df = 9.0,
+                missing = [false, false, false, true, false, false]),
+            (name = "continuous + binary, entries masked, Wishart leaves",
+                kinds = [:continuous, :binary], m = 1, D = 2, sigma_mu_df = 9.0,
+                missing = Bool[0 0; 1 0; 0 1; 0 0; 0 1; 1 0]),
         )
         worst = 0.0
         for case in cases
@@ -446,7 +479,9 @@ end
                 continuous = case.kinds .=== :continuous
                 options = (; outcome_types = case.kinds, ntrees = case.m, max_depth = case.D,
                     alpha = 0.6, beta = 1.0, offset = [0.3, -0.2], tau_num = [1.0, 1.5],
-                    k = 1.0, sigma_mu_df = case.sigma_mu_df)
+                    k = 1.0, sigma_mu_df = case.sigma_mu_df,
+                    missing = get(case, :missing, nothing))
+                observed = s -> s.mask_mode === :none ? trues(K, size(s.y, 2)) : s.observed
                 if any(continuous)
                     options = (; options..., sigma_scale = [0.8, 1.2], sigma_df = 4.0)
                 end
@@ -509,7 +544,10 @@ end
                         Pm = Float64.(s.error_precision)
                         e = cholesky(Symmetric(Pm)).U \ randn(data_rng, K, size(forest, 2))
                         target = forest .+ e
+                        obs = observed(s)
                         for j in 1:K, i in axes(target, 2)
+                            # A masked entry is not part of the model's data.
+                            obs[j, i] || continue
                             s.target[j, i] = target[j, i]
                             s.y[j, i] = continuous[j] ? target[j, i] :
                                         (target[j, i] > 0 ? 1.0 : 0.0)
@@ -577,5 +615,231 @@ end
         @test size(leaf_covariance(fit)) == (3, 3, 20, 2)
         @test fit.grow_proposed > 0
         @test occursin("3 components [continuous, binary, continuous]", sprint(show, fit))
+    end
+
+    @testset "masked entries: leaf terms and likelihood ratio against dense algebra" begin
+        # Per-entry mask, diagonal error precision: the integrated likelihood
+        # of the observed entries of the rows of each leaf.
+        rng = StableRNG(25)
+        for K in (1, 2, 3), _ in 1:40
+            P = Matrix(Diagonal(0.5 .+ rand(rng, K)))
+            Lambda = mvfd_rand_spd(rng, K) .* 5
+            nl, nr = rand(rng, 0:10), rand(rng, 0:10)
+            R = randn(rng, K, nl + nr) .+ randn(rng, K)
+            M = rand(rng, K, nl + nr) .< 0.7        # observed entries
+            logmarg(cols) = begin
+                obs = findall(vec(M[:, cols]))
+                isempty(obs) && return 0.0
+                n = length(cols)
+                C = kron(Matrix(Diagonal(ones(n))), inv(P)) + kron(ones(n, n), inv(Lambda))
+                C = C[obs, obs]
+                v = vec(R[:, cols])[obs]
+                F = cholesky(Symmetric(C))
+                -0.5 * (length(v) * log(2pi) + logdet(F) + v' * (F \ v))
+            end
+            left, right = 1:nl, (nl+1):(nl+nr)
+            expected = logmarg(left) + logmarg(right) - logmarg(1:(nl+nr))
+            sums(cols) = vec(sum(R[:, cols] .* M[:, cols]; dims = 2))
+            counts(cols) = vec(sum(M[:, cols]; dims = 2))
+            sl, sr = sums(left), sums(right)
+            cl, cr = counts(left), counts(right)
+            mfs = [zeros(K, K) for _ in 1:3]
+            Ls = [zeros(K, K) for _ in 1:3]
+            scratch = BART._MVScratch{Float64}(K)
+            lds = ntuple(q -> BART._mv_leaf_terms!(mfs[q], Ls[q], (cl, cr, cl .+ cr)[q], P,
+                    Lambda, scratch), 3)
+            Ll = zeros(K, K)
+            BART._mv_chol_gersh!(Ll, Lambda, zeros(3K + 2K * K))
+            value = BART._mv_log_likelihood_ratio((sl, sr, sl + sr), lds, Tuple(mfs), P,
+                BART._mv_logdet_from_chol(Ll))
+            @test value ≈ expected rtol = 1e-11 atol = 1e-11
+            # The leaf conditional: precision Λ + Σ_i diag(m_i) P diag(m_i),
+            # mean A⁻¹ Σ_i diag(m_i) P r_i.
+            A = Lambda + sum(Diagonal(M[:, i]) * P * Diagonal(M[:, i]) for i in left;
+                init = zeros(K, K))
+            @test lds[1] ≈ logdet(cholesky(Symmetric(A))) rtol = 1e-11 atol = 1e-11
+            z = randn(rng, K)
+            leaf = zeros(K)
+            BART._mv_leaf_value!(leaf, mfs[1], Ls[1], sl, copy(z))
+            b = sum(Diagonal(M[:, i]) * P * R[:, i] for i in left; init = zeros(K))
+            @test leaf ≈ A \ b + cholesky(Symmetric(A)).U \ z rtol = 1e-11 atol = 1e-11
+        end
+    end
+
+    @testset "masked entries: defaults, errors, the sampler state and fits" begin
+        rng = StableRNG(31)
+        n = 40
+        X = rand(rng, n, 2)
+        Y = hcat(2 .* randn(rng, n) .+ 1, Float64.(rand(rng, n) .< 0.4), randn(rng, n))
+        kinds = [:continuous, :binary, :continuous]
+        mask = falses(n, 3)
+        mask[1:7, 1] .= true
+        mask[3:4, 2] .= true
+        mask[10:12, 3] .= true
+        Ymiss = copy(Y)
+        Ymiss[mask] .= NaN
+        s = MultivariateSampler(X, Ymiss; outcome_types = kinds, missing = mask, ntrees = 20,
+            max_depth = 3, seed = 1)
+        pr = s.priors
+        # The defaults of the observed entries (bartz's interface with `missing`).
+        obs = [findall(.!mask[:, j]) for j in 1:3]
+        nb = length(obs[2])
+        prop = clamp(sum(Y[obs[2], 2]) / nb, 1 / (nb + 1), nb / (nb + 1))
+        @test pr.offset ≈ [sum(Y[obs[1], 1]) / length(obs[1]), BART._normal_quantile(prop),
+            sum(Y[obs[3], 3]) / length(obs[3])]
+        tau = [(maximum(Y[obs[1], 1]) - minimum(Y[obs[1], 1])) / 2, 3.0,
+            (maximum(Y[obs[3], 3]) - minimum(Y[obs[3], 3])) / 2]
+        @test pr.leaf_precision ≈ Diagonal(1 ./ (tau ./ (2 * sqrt(20))) .^ 2)
+        v = [sum(abs2, Y[obs[j], j] .- sum(Y[obs[j], j]) / length(obs[j])) / length(obs[j])
+             for j in 1:3]
+        @test pr.error_rate ≈ Diagonal([3v[1], 0.0, 3v[3]])
+        @test pr.error_precision ≈ Diagonal([1 / v[1], 1.0, 1 / v[3]])
+        # Masked entries hold the offset; nothing is NaN.
+        @test all(isfinite, s.y) && s.y[1, 1] == s.offset[1]
+        sample!(s, 100)
+        @test BART._mv_check(s) < 1e-10
+        @test all(isfinite, s.residual)
+        # The error update counts and sums the observed entries only: one
+        # update against the gamma draws made by hand from a copy of the stream.
+        rng_copy = copy(s.rng)
+        expected = copy(s.error_precision)
+        for j in (1, 3)
+            o = obs[j]
+            shape = pr.error_marginal_df / 2 + length(o) / 2
+            rate = pr.error_rate[j, j] / 2 + sum(abs2, s.residual[j, o]) / 2
+            expected[j, j] = BART._rand_gamma(rng_copy, shape) / rate
+        end
+        BART._mv_step_error_precision!(s)
+        @test s.error_precision ≈ expected rtol = 1e-14
+        # Under a row mask with a dense precision: the Wishart conditional of
+        # the observed rows.
+        rmask = falses(n)
+        rmask[[2, 5, 11, 30]] .= true
+        sr = MultivariateSampler(X, Y[:, [1, 3]]; missing = rmask, ntrees = 5, seed = 3)
+        sample!(sr, 20)
+        rng_copy = copy(sr.rng)
+        Ro = sr.residual[:, .!rmask]
+        W = BART._mv_rand_wishart(rng_copy, sr.priors.error_df + size(Ro, 2),
+            sr.priors.error_rate + Ro * Ro')
+        BART._mv_step_error_precision!(sr)
+        @test sr.error_precision ≈ W rtol = 1e-12
+        # A per-entry mask makes an all-continuous error precision diagonal; a
+        # row mask keeps it dense.
+        Yc = Y[:, [1, 3]]
+        e = MultivariateSampler(X, Yc; missing = mask[:, [1, 3]], ntrees = 5, seed = 1)
+        @test e.priors.error_mode === :diagonal && e.error_precision[1, 2] == 0
+        r = MultivariateSampler(X, Yc; missing = mask[:, 1], ntrees = 5, seed = 1)
+        @test r.priors.error_mode === :dense && r.mask_mode === :rows
+        @test r.priors.offset ≈ vec(sum(Yc[.!mask[:, 1], :]; dims = 1)) ./ count(.!mask[:, 1])
+        # Errors name what was received.
+        err = try
+            MultivariateSampler(X, Yc; missing = mask[:, [1, 3]],
+                error_precision = [1.0 0.2; 0.2 1.0])
+        catch e
+            e
+        end
+        @test err isa ArgumentError && occursin("per-entry missing mask", err.msg)
+        @test_throws ArgumentError MultivariateSampler(X, Yc; missing = mask)
+        @test_throws ArgumentError MultivariateSampler(X, Yc; missing = falses(n + 1))
+        @test_throws ArgumentError MultivariateSampler(X, Yc; missing = zeros(n))
+        @test_throws ArgumentError MultivariateSampler(X, Ymiss; outcome_types = kinds)
+        # A mask without a masked entry is the model without a mask, bit for bit.
+        small = (; outcome_types = kinds, ntrees = 5, max_depth = 2, nburn = 20, nsave = 10,
+            nchains = 2, seed = 4)
+        plain = bart_multivariate(X, Y; small...)
+        for none in (falses(n), falses(n, 3))
+            same = bart_multivariate(X, Y; missing = none, small...)
+            @test same.leaf == plain.leaf && same.error_precision == plain.error_precision
+            @test same.missing === nothing
+        end
+        # A masked fit records its mask, predicts at masked rows and
+        # round-trips through save_fit and load_fit.
+        fit = bart_multivariate(X, Ymiss; missing = mask, small...)
+        @test fit.missing == mask
+        @test all(isfinite, fitted(fit))
+        @test fit.leaf == bart_multivariate(X, Ymiss; missing = mask, small...).leaf
+        rows = bart_multivariate(X, Y[:, [2, 3]];
+            outcome_types = [:binary, :continuous], missing = mask[:, 1], ntrees = 5,
+            max_depth = 2, nburn = 5, nsave = 5, seed = 2)
+        @test rows.missing == mask[:, 1]
+        for f in (fit, rows), format in (:binary, :json)
+            io = IOBuffer()
+            save_fit(io, f; format = format)
+            loaded = load_fit(IOBuffer(take!(io)))
+            @test loaded.missing == f.missing && loaded.leaf == f.leaf
+            @test isequal(BART._fit_document(loaded)["fit"], BART._fit_document(f)["fit"])
+        end
+    end
+
+    @testset "posterior predictive draws" begin
+        rng = StableRNG(57)
+        n = 60
+        X = rand(rng, n, 2)
+        Y = hcat(sin.(3 .* X[:, 1]) .+ 0.3 .* randn(rng, n), X[:, 2] .+ 0.3 .* randn(rng, n),
+            Float64.(X[:, 1] .+ 0.3 .* randn(rng, n) .> 0.5))
+        rows = X[1:4, :]
+        dense = bart_multivariate(X, Y[:, 1:2]; ntrees = 5, max_depth = 2, nburn = 20,
+            nsave = 3, nchains = 2, seed = 5)
+        mixed = bart_multivariate(X, Y; outcome_types = [:continuous, :continuous, :binary],
+            ntrees = 5, max_depth = 2, nburn = 20, nsave = 3, nchains = 2, seed = 6)
+        # Shape, reproducibility and the formula, element by element.
+        for fit in (dense, mixed)
+            K = length(fit.outcome_types)
+            pp = posterior_predictive(fit, rows; rng = StableRNG(1))
+            @test size(pp) == (3, 2, 4, K)
+            @test pp == posterior_predictive(fit, rows; rng = StableRNG(1))
+            f = predict(fit, rows; draws = true, scale = :latent)
+            stream = StableRNG(1)
+            expected = similar(pp)
+            for c in 1:2, d in 1:3
+                U = cholesky(Symmetric(Float64.(fit.error_precision[:, :, d, c]))).U
+                for i in 1:4
+                    e = U \ randn(stream, K)
+                    for j in 1:K
+                        t = f[d, c, i, j] + e[j]
+                        expected[d, c, i, j] = fit.outcome_types[j] === :binary ? (t > 0) : t
+                    end
+                end
+            end
+            @test pp ≈ expected rtol = 1e-12
+        end
+        @test all(in((0.0, 1.0)), posterior_predictive(mixed, rows; rng = StableRNG(2))[:, :, :, 3])
+        # Moments: at one point repeated, each draw's outcomes have mean f,
+        # covariance P⁻¹ (continuous) and P(y = 1) = Φ(f) (binary), within 5
+        # Monte Carlo standard errors.
+        N = 20_000
+        point = repeat(X[7:7, :], N)
+        for fit in (dense, mixed)
+            K = length(fit.outcome_types)
+            pp = posterior_predictive(fit, point; rng = StableRNG(3))
+            f = predict(fit, X[7:7, :]; draws = true, scale = :latent)
+            for c in 1:2, d in 1:3
+                Sigma = inv(Float64.(fit.error_precision[:, :, d, c]))
+                for j in 1:K
+                    x = pp[d, c, :, j]
+                    if fit.outcome_types[j] === :binary
+                        p = BART._normal_cdf(f[d, c, 1, j])
+                        se = sqrt(p * (1 - p) / N)
+                        @test abs(sum(x) / N - p) <= 5 * se
+                        @test se < 0.01
+                        continue
+                    end
+                    mom = m3_moments(x)
+                    @test abs(mom.mean - f[d, c, 1, j]) <= 5 * mom.mean_se
+                    @test abs(mom.variance - Sigma[j, j]) <= 5 * mom.variance_se
+                    @test mom.mean_se < 0.02 * sqrt(Sigma[j, j])
+                end
+                if fit === dense
+                    e1 = pp[d, c, :, 1] .- f[d, c, 1, 1]
+                    e2 = pp[d, c, :, 2] .- f[d, c, 1, 2]
+                    prod12 = e1 .* e2
+                    m = sum(prod12) / N
+                    se = sqrt(sum(abs2, prod12 .- m) / (N - 1) / N)
+                    @test abs(m - Sigma[1, 2]) <= 5 * se
+                    @test se < 0.02 * sqrt(Sigma[1, 1] * Sigma[2, 2])
+                end
+            end
+        end
+        @test_throws ArgumentError posterior_predictive(dense, vec(rows))
     end
 end
