@@ -280,7 +280,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
     @testset "fit format 4: fixed-depth move counts" begin
         fd = fits.fixed_depth
         document = BART._fit_document(fd)
-        @test document["version"] == 4
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         loaded = BART._fit_from_document(deepcopy(document))
         @test loaded.move_counts == fd.move_counts
         @test isequal(acceptance_rates(loaded), acceptance_rates(fd))

@@ -67,10 +67,14 @@
 # string of a configuration without the options has none of the new keys) and
 # loads as the same fit. Such a record that already holds one of the fields is
 # damaged.
+#
+# Version 5 (unreleased; PyMC-BART's particle-Gibbs extensions, backlog gap
+# 10) adds the fields of `_FIELDS_ADDED_V5` the same way: a record of
+# version 1 to 4 is read with the values of a fit made without the options.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 4
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
+const _FIT_FORMAT_VERSION = 5
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -97,6 +101,18 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
         "MultivariateFit" => ["missing" => none],
         # Grow and prune counts per chain, read by `acceptance_rates` (M11).
         "FixedDepthFit" => ["move_counts" => none],
+    )
+end
+
+# Type name => the fields added in version 5, as for version 4.
+const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
+    one = () -> _node("int", "v" => Int64(1)),
+    no = () -> _node("bool", "v" => false)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # Several outputs with shared or separate trees, a burn-in batch and
+        # an adapted split-variable proposal (backlog gap 10).
+        "ParticleGibbsFit" => ["noutputs" => one, "separate_trees" => no,
+            "tuning_batch" => none, "split_proposal" => none],
     )
 end
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
@@ -345,6 +361,7 @@ function _fit_from_document(document)
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
     version < 4 && _upgrade_v3!(root)
+    version < 5 && _upgrade_added!(root, _FIELDS_ADDED_V5, 5)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -417,6 +434,47 @@ function _upgrade_v3!(node)
             end
         end
         foreach(_upgrade_v3!, values(node))
+    end
+    return node
+end
+
+# A record older than `version` lacks the fields of `added`: supply the value
+# of a fit made without the options they record, in every struct node of the
+# listed types.
+function _upgrade_added!(node, added_fields, version::Int)
+    if node isa AbstractVector
+        foreach(child -> _upgrade_added!(child, added_fields, version), node)
+    elseif node isa AbstractDict
+        if get(node, "t", nothing) == "struct"
+            added = get(added_fields, get(node, "type", ""), nothing)
+            fields = get(node, "fields", nothing)
+            if added !== nothing && fields isa AbstractDict
+                for (name, value) in added
+                    haskey(fields, name) && _throw_corrupt(
+                        "a record older than version $version has the field " *
+                        "$(repr(name)) of $(node["type"])")
+                    fields[name] = value()
+                end
+            end
+        end
+        foreach(child -> _upgrade_added!(child, added_fields, version), values(node))
+    end
+    return node
+end
+
+# The inverse of `_upgrade_added!` for version 5, for the tests.
+function _strip_v5_fields!(node)
+    if node isa AbstractVector
+        foreach(_strip_v5_fields!, node)
+    elseif node isa AbstractDict
+        if get(node, "t", nothing) == "struct"
+            added = get(_FIELDS_ADDED_V5, get(node, "type", ""), nothing)
+            fields = get(node, "fields", nothing)
+            if added !== nothing && fields isa AbstractDict
+                foreach(entry -> delete!(fields, first(entry)), added)
+            end
+        end
+        foreach(_strip_v5_fields!, values(node))
     end
     return node
 end
