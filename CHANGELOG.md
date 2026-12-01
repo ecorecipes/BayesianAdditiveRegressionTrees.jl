@@ -18,6 +18,31 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `ArgumentError` naming what was received; weights with a list are refused
   as with one device. No fit or transition format change: `fit.device`, an
   existing string, names the backends. No pinned digest moved.
+- **Subset split rules in particle Gibbs (backlog gap 10, item 3); fit
+  format version 7.** `bart_particle_gibbs(X, loglik; categorical, ...)`, or
+  `X` given as a table, grows trees whose rules split a categorical
+  predictor by a subset of its levels (PyMC-BART's `SubsetSplitRule`), with
+  the rule prior of `bart_flex` and its keywords (`ordered`,
+  `missing_level`, `adjacency`, `graph_cut`, `nest_variables`, `nest_option`,
+  `nest_levels`, `alpha`, `beta`, `cutpoints`). The result is a
+  `ParticleGibbsFit` whose `predict`, `credible_interval`,
+  `submodel_importance`, `varcount`, `variable_inclusion`,
+  `partial_dependence` (rows passed as `X`), `convergence_diagnostics`,
+  `acceptance_rates`, `save_fit` and `load_fit` handle the new trees. Refused
+  with an error naming what was received: several outputs,
+  `separate_trees`, `adapt_split_variables`, the cutpoint prior's
+  `max_depth`, `min_leaf_n`, `variable_weights`, `feature_names` and
+  starting `trees`, the subset keywords with a matrix and no `categorical`,
+  and subset rules in `ParticleGibbsSampler` and `bart_prior` (Turing's
+  `PGBART`). **Fit format 7**: `_FIELDS_ADDED_V7` adds
+  `ParticleGibbsFit.subset_forests` (`nothing` in records of versions 1 to
+  6), and the fit's `ensemble` may be a `_PGSubsetEnsemble`; a record older
+  than 7 that holds either is refused as damaged. No fingerprint, canonical
+  string or pinned digest changes, and cutpoint fits draw as before. Also
+  fixed: in `bart_particle_gibbs` with `adapt_split_variables = true` and
+  chains on threads, each chain's split-proposal weights were assigned to a
+  variable shared by the chains' tasks (the function's `weights` keyword);
+  it is now local to the chain.
 
 - **One fit format 6 and transition format 6 for backlog gaps 4, 9 and 22
   (merge before release).** The branches of gaps 4 (`bart_composite`), 22

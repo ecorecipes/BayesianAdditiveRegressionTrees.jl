@@ -163,7 +163,13 @@ function _variable_inclusion(column_counts::Array{Int,3}, data::BARTData, by)
             end
         end
     end
-    V = length(names)
+    return _inclusion_summary(names, counts)
+end
+
+# The inclusion summaries of `nsave × nchains × V` split counts of the
+# variables `names`.
+function _inclusion_summary(names::Vector{String}, counts::Array{Int,3})
+    nsave, nchains, V = size(counts)
     proportions = fill(NaN, nsave, nchains, V)
     used = zeros(Int, V)
     proportion_sum = zeros(V)

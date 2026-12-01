@@ -257,6 +257,8 @@ reference_transition(; kwargs...) =
     # Backlog gap 10: PyMC-BART's particle-Gibbs extensions (several outputs,
     # adapted split proposal, burn-in batch, submodel importance).
     _inc("test_pgbart_extensions.jl")
+    # Backlog gap 10, item 3: subset split rules in particle Gibbs.
+    _inc("test_pgbart_subset.jl")
     _inc("test_pgbart_turing.jl")
     # M11: several chains, observation weights, the draw-based verbs and
     # serialization made uniform across the fit types.

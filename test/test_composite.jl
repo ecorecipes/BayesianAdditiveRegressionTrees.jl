@@ -636,7 +636,7 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
             end
             @test fitted(loaded) == fitted(fit)
             document = BART._fit_document(fit)
-            @test document["version"] == 6
+            @test document["version"] == BART._FIT_FORMAT_VERSION
             # A reader of version 5 does not know the type: the record names
             # its version.
             older = deepcopy(document)

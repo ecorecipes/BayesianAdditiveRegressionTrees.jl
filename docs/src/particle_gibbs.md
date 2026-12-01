@@ -205,14 +205,67 @@ they were run, so the two could not be compared.
 submodel_importance
 ```
 
+## [Categorical predictors: subset split rules](@id pg-subset)
+
+PyMC-BART splits a categorical predictor by a subset of its levels
+(`SubsetSplitRule`). [`bart_particle_gibbs`](@ref) does the same when the
+categorical columns are named in `categorical`, or when `X` is a table (a
+column of strings, symbols, `Bool` or a categorical array is categorical):
+
+```jldoctest pg
+julia> Xr = (region = repeat(["north", "south", "east", "west"], 15),
+             x = collect(range(0, 1; length = 60)));
+
+julia> visits = [round(Int, (r in ("north", "east") ? 4 : 1) * (1 + x))
+                 for (r, x) in zip(Xr.region, Xr.x)];
+
+julia> fitr = bart_particle_gibbs(Xr, mu -> sum(visits .* mu .- exp.(mu)); leaf_sd = 0.3,
+           ntrees = 20, nburn = 200, nsave = 200, seed = 1)
+ParticleGibbsFit(200 draws, 20 trees, subset rules, 10 particles, Float64)
+
+julia> rate = exp.(predict(fitr, (region = ["north", "south"], x = [0.5, 0.5])));
+
+julia> rate[1] > 2 * rate[2]
+true
+```
+
+PyMC-BART's paper names subset rules without stating their prior, so the
+package uses its own rule prior, that of [`bart_flex`](@ref) (Deshpande
+2025), with its keywords: `ordered`, `missing_level`, network predictors
+(`adjacency`, `graph_cut`) and nested ones (`nest_variables`,
+`nest_option`, `nest_levels`), and `alpha`, `beta` and `cutpoints`. A node
+at depth `d` splits with probability `alpha (1 + d)^(-beta)` while some
+predictor has a rule there, the variable is uniform over those predictors,
+and a categorical rule sends a uniformly chosen proper subset of the levels
+that reach the node to the left. This prior does not look at the rows, so a
+leaf can be empty; its value then has no effect on the likelihood. The
+particles draw their rules from it and the reference particle replays the
+current tree's rules, so the weights are those of the cutpoint sampler and
+the chain leaves the posterior invariant. The tests compare the chain with
+exact posteriors computed by enumerating every tree of small supports
+(uniform, network and nested categorical predictors, a numeric and a
+categorical predictor, one and two trees), and a chain run with the wrong
+leaf scale fails the same comparison.
+
+`predict`, `credible_interval`, [`submodel_importance`](@ref),
+[`varcount`](@ref), [`variable_inclusion`](@ref),
+[`partial_dependence`](@ref) (with the rows to average over passed as `X`,
+as for a [`FlexFit`](@ref)), [`convergence_diagnostics`](@ref),
+`save_fit` and `load_fit` work as for a fit with cutpoint rules. Not
+implemented with subset rules, and refused with an error: several outputs,
+`adapt_split_variables`, the cutpoint prior's `max_depth`, `min_leaf_n`,
+`variable_weights` and starting trees, and subset rules in
+[`ParticleGibbsSampler`](@ref) and Turing's [`PGBART`](@ref).
+
 ## PyMC-BART options not offered
 
 - Linear and mixed leaves (`response = "linear"`, `"mix"`, experimental in
   PyMC-BART): its documentation says only that a leaf holds "a linear
   regression". It does not say which covariates enter or what prior the
   coefficients have, so the model cannot be stated without guessing.
-- Subset split rules for categorical predictors (`SubsetSplitRule`):
-  available in [`bart_flex`](@ref), not yet in particle Gibbs.
+- Subset split rules together with several outputs or
+  `adapt_split_variables`, or through [`ParticleGibbsSampler`](@ref): see
+  [Categorical predictors: subset split rules](@ref pg-subset).
 - Several outputs, a burn-in batch and split-variable adaptation through
   `PGBART` in Turing: the AbstractMCMC sampler has one output and no
   burn-in of its own.
