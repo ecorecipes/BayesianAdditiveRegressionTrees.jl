@@ -4,6 +4,29 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Shared summarising verbs for every fit type and two-variable partial
+  dependence (superset-audit gaps 2 and 17).** `partial_dependence` (with
+  ICE curves) for the basis, random-effects, heteroskedastic, BCF (of the
+  CATE), cloglog, multinomial, fixed-depth, multivariate, soft, flex, MIA,
+  BART-BMA (point prediction, no bands) and particle Gibbs fits, computed
+  from the draws of `predict`; `partial_dependence(fit, (v1, v2))` on a
+  product grid for every one of these and `BARTFit` (dbarts' `pd2bart`),
+  with a heatmap recipe; an `X` keyword to average over rows other than the
+  training rows. `convergence_diagnostics` and MCMCChains `Chains` for every
+  MCMC fit, on `sigma`, the mean of the regression function over the
+  training rows (`mean_f`) and, for BCF, the ATE. `varcount` and
+  `variable_inclusion` for the fixed-depth, multivariate and particle Gibbs
+  fits (`varcount` also for soft and flex fits); `acceptance_rates` for the
+  fixed-depth, multivariate, particle Gibbs, soft and flex fits. A verb that
+  is not defined for a fit type (for example `credible_interval(::BMAFit)`,
+  any verb on a time-to-event fit other than through its `BARTFit`) raises
+  an `ArgumentError` saying why, not a `MethodError`.
+  `partial_dependence(::BARTFit)` gains `X` and a default `ngrid = nothing`
+  (20 for one variable). **Fit format version 4:** a `FixedDepthFit` gains
+  the field `move_counts` (grow and prune moves per chain after burn-in); a
+  version 3 record of one is read with `move_counts = nothing`. No sampling
+  changes: no fingerprint or pinned draw moves.
+
 - **Unknown keywords refused by name (M10 superset audit).** `bart`,
   `bart_basis` and `bart_heteroskedastic` check the keywords they forward to
   their sampler. An unknown one (for example `bart(...; offset)`,

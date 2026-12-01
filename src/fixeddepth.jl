@@ -938,6 +938,10 @@ fixed-depth model ([`FixedDepthSampler`](@ref)).
   `(d - 1) % nsave + 1` of chain `(d - 1) ÷ nsave + 1`.
 - `sigma`: the noise standard deviation in original units, `nsave × nchains`.
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`, `device`.
+- `move_counts`: grow and prune moves proposed and accepted in each chain
+  over the sweeps after burn-in (vectors with one entry per chain), read by
+  [`acceptance_rates`](@ref); `nothing` for a fit loaded from a record of
+  fit format 3, which did not keep them.
 
 Use `predict(fit, X)`, [`fitted`](@ref fitted(::FixedDepthFit)) and
 [`sigma`](@ref).
@@ -971,6 +975,8 @@ struct FixedDepthFit{T<:AbstractFloat,B<:Unsigned}
     nthin::Int
     nchains::Int
     device::String
+    move_counts::Union{Nothing,NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
+        :prune_accepted),NTuple{4,Vector{Int}}}}
 end
 
 function Base.show(io::IO, fit::FixedDepthFit{T}) where {T}
@@ -1034,9 +1040,14 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
     leaf = zeros(T, _fd_nnodes(D), m, draws * chains)
     sigmas = Matrix{T}(undef, draws, chains)
     scale = data.transform.scale
+    # Move counts over the saved sweeps: each chain's counters after its
+    # burn-in are subtracted at the end (the counters are only read).
+    counts_after_burn = [zeros(Int, 4) for _ in 1:chains]
     run_chain = function (c)
         s = samplers[c]
         sample!(s, warmup)
+        counts_after_burn[c] .= (s.grow_proposed, s.grow_accepted, s.prune_proposed,
+            s.prune_accepted)
         for d in 1:draws
             sample!(s, step)
             slot = (c - 1) * draws + d
@@ -1059,8 +1070,14 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
     else
         foreach(run_chain, 1:chains)
     end
+    move_counts = (
+        grow_proposed = [samplers[c].grow_proposed - counts_after_burn[c][1] for c in 1:chains],
+        grow_accepted = [samplers[c].grow_accepted - counts_after_burn[c][2] for c in 1:chains],
+        prune_proposed = [samplers[c].prune_proposed - counts_after_burn[c][3] for c in 1:chains],
+        prune_accepted = [samplers[c].prune_accepted - counts_after_burn[c][4] for c in 1:chains])
     return FixedDepthFit{T,eltype(data.bins)}(data, first.model, D, var, cut, leaf,
-        sigmas, realized_seed, draws, warmup, step, chains, _fd_engine_name(first.engine))
+        sigmas, realized_seed, draws, warmup, step, chains, _fd_engine_name(first.engine),
+        move_counts)
 end
 
 const _FD_SAMPLER_KEYWORDS = (:max_depth, :ntrees, :k, :nu, :calibration_q, :alpha,

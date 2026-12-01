@@ -54,10 +54,16 @@
 # `Tree` is rebuilt from its fields and validated, and a `TreePrior` through
 # its keyword constructor (its log-weights, the state of a Dirichlet split
 # prior, restored afterwards).
+#
+# Version 4 (M11, shared verbs) adds the field `move_counts` to a
+# `FixedDepthFit`, its grow and prune counts per chain, read by
+# `acceptance_rates`. A `FixedDepthFit` of an older record is read with
+# `move_counts = nothing` (its counts were not kept); every other layout is
+# that of version 3.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 3
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3)
+const _FIT_FORMAT_VERSION = 4
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -121,7 +127,7 @@ function _type_name(P)
     return String(nameof(P))
 end
 
-# The fit types `save_fit` writes (version 3). A `ParticleGibbsFit` holds no
+# The fit types `save_fit` writes (versions 3 and 4). A `ParticleGibbsFit` holds no
 # likelihood (the caller's function is not part of the fit) and is included.
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,
     CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
@@ -303,6 +309,7 @@ function _fit_from_document(document)
         "by package version $(repr(get(document, "package_version", "unknown"))))"))
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
+    version <= 3 && _upgrade_v3!(root)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -352,6 +359,19 @@ function _upgrade_v1!(root)
     tfields isa AbstractDict || return root
     haskey(tfields, "ngfr") && _throw_corrupt("a version 1 record has an ngfr field")
     tfields["ngfr"] = _node("int", "v" => Int64(0))
+    return root
+end
+
+# A `FixedDepthFit` of a record before version 4 has no `move_counts`: its
+# counts were not kept, which `nothing` records.
+function _upgrade_v3!(root)
+    root isa AbstractDict || _throw_corrupt("the fit node is not a dictionary")
+    get(root, "type", nothing) == "FixedDepthFit" || return root
+    fields = get(root, "fields", nothing)
+    fields isa AbstractDict || return root
+    haskey(fields, "move_counts") &&
+        _throw_corrupt("a record before version 4 has a move_counts field")
+    fields["move_counts"] = Dict{String,Any}("t" => "nothing")
     return root
 end
 

@@ -61,7 +61,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
 | `FlexFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MIAFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
-| `BMAFit` | yes | . | . | . | . | . | yes | . | . | yes |
+| `BMAFit` | yes | . | . | . | . | refused | yes | . | . | yes |
 | `ParticleGibbsFit` | yes | yes | yes | . | . | yes | . | yes | . | yes |
 
 `nchains` and `weights` are keywords of the entry point that returns the
@@ -77,8 +77,50 @@ the repository's wiki (`plan/open-items.md`) records why for each. Where
 they are accepted they are precision weights, not frequency weights: the
 noise variance's conditional counts each row once, so integer weights do
 not reproduce a fit to repeated rows (see [`bart`](@ref)). `BMAFit` is approximate and
-has no posterior draws. [`variable_inclusion`](@ref) has methods for
-`BARTFit`, `MIAFit` and `BMAFit`.
+has no posterior draws; its `credible_interval` is refused with an
+`ArgumentError` because the bartBMA specification defines an interval for
+`f(x)` only through post-hoc Gibbs chains, which are not implemented
+([`predictive_interval`](@ref) is its exact interval for a new observation).
+
+## Summarising verbs
+
+Partial dependence, convergence diagnostics, the MCMCChains conversion
+(`Chains`, with MCMCChains loaded), split counts and acceptance rates. Here
+"refused" means the method exists and raises an `ArgumentError` that says
+why the verb is not defined for that fit type and what to use instead; no
+cell is a bare `MethodError`.
+
+| Fit | [`partial_dependence`](@ref) | two variables | [`convergence_diagnostics`](@ref), `Chains` | [`variable_inclusion`](@ref) | [`varcount`](@ref) | [`acceptance_rates`](@ref) |
+| :---- | :-: | :-: | :-: | :-: | :-: | :-: |
+| `BARTFit` | yes | yes | yes (`sigma`, probes) | yes | yes | yes |
+| `BasisFit` | yes | yes | yes | refused | refused | refused |
+| `RandomEffectsFit` | yes | yes | yes | refused | refused | refused |
+| `HeteroskedasticFit` | yes | yes | yes | refused | refused | refused |
+| `BCFFit` | yes (CATE) | yes (CATE) | yes (with `ate`) | refused | refused | refused |
+| `CloglogFit` | yes (per category) | yes | yes | refused | refused | refused |
+| `MultinomialFit` | yes (per category) | yes | yes | refused (per binary model) | refused (per binary model) | refused (per binary model) |
+| `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | refused | refused | refused (use `fit.fit`) | refused | refused | refused |
+| `FixedDepthFit` | yes | yes | yes | yes | yes | yes |
+| `MultivariateFit` | yes (per output) | yes | yes | yes | yes | yes (pooled) |
+| `SoftFit` | yes | yes | yes | refused | yes | yes (pooled) |
+| `FlexFit` | yes (with `X`) | yes (with `X`) | yes (`sigma` only) | refused | yes | yes (pooled) |
+| `MIAFit` | yes | yes | yes | yes | refused | yes (pooled) |
+| `BMAFit` | yes (with `X`; no bands) | yes (with `X`) | refused | yes | refused | refused |
+| `ParticleGibbsFit` | yes | yes | yes | yes | yes | yes (selection rate) |
+
+Partial dependence is computed from the draws of `predict(fit, X; draws =
+true)` at the training rows (or the caller's rows, `X`) with the variables
+set to grid values; `FlexFit` and `BMAFit` do not keep their training
+predictors, so the rows are passed as `X`. The convergence functionals of a
+fit other than a `BARTFit` are `sigma` where the model has one and `mean_f`,
+the mean over the training rows of the regression function in each draw;
+`FlexFit` is checked on `sigma` only. A fit with "refused" under
+`acceptance_rates` does not record its move counts; one with "refused"
+under the split counts does not record them per draw. The "pooled" rates
+are over chains and all sweeps, burn-in included (the counts those fits
+keep); the others are per chain over the saved sweeps. A time-to-event fit
+is summarised through its underlying `BARTFit` (`fit.fit`, or `fit.fit1` and
+`fit.fit2`).
 
 ## Pages
 

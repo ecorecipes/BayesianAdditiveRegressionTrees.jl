@@ -105,6 +105,14 @@ fit retained probes, the regression function at each probe row
 `total_leaves`. The model and transition fingerprints are in `chains.info`.
 `Chains(fit; probes = false)` leaves the probes out.
 
+Every other MCMC fit converts too: its parameters are those that
+[`convergence_diagnostics`](@ref) checks, `sigma` where the model has one,
+`mean_f` (or `mean_f[k]` per output or category), the mean over the
+training rows of the regression function as `predict` reports it, and `ate`
+for a [`BCFFit`](@ref). A [`BMAFit`](@ref) has no posterior draws and the
+time-to-event fits are converted through their underlying `BARTFit`; both
+refuse with an `ArgumentError`.
+
 ## Plots
 
 ```julia
@@ -114,13 +122,17 @@ plot(fit)                                            # sigma trace per chain
 plot(fit; kind = :fitted)                            # posterior mean against observed
 plot(fit; kind = :inclusion)                         # mean split proportion per variable
 plot(fit; kind = :partial_dependence, variable = :x1, ice = true)
+plot(fit; kind = :partial_dependence, variable = (:x1, :x2))   # heatmap of the mean
 ```
 
 The recipes are written with RecipesBase, which Plots loads. A partial
 dependence plot takes the keywords of [`partial_dependence`](@ref) (`ngrid`,
 `level`, `ice`, `rows`), with the grid passed as `pd_grid` because `grid` is
 a Plots attribute; a numeric variable is drawn as a curve with
-a credible ribbon, a categorical one as points with error bars. The
+a credible ribbon, a categorical one as points with error bars. With a
+tuple of two variables (and `pd_grid` a tuple of two grids, or `nothing`)
+the posterior mean of the two-variable partial dependence is drawn as a
+heatmap, with the levels of a categorical variable as tick labels. The
 inclusion plot takes `by = :column` to show model columns.
 
 ## Saving and loading fits
@@ -153,9 +165,10 @@ There are two encodings of one format:
   the same bits (and as their bits in hexadecimal for a NaN that carries a
   payload); 64-bit unsigned integers are stored as decimal strings.
 
-A record is a document with `"format"`, `"version"` (currently 3; versions 1
-and 2 hold a [`BARTFit`](@ref) and are still read; version 3 holds any fit
-type),
+A record is a document with `"format"`, `"version"` (currently 4; versions 1
+and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 and 4 hold any
+fit type, and version 4 adds the move counts of a [`FixedDepthFit`](@ref),
+which a version 3 record of one is read without),
 `"package_version"` (informational) and `"fit"`. The fit is a tree of
 tagged nodes: every package struct is written field by field with its type
 name and parameters, arrays with their element type and dimensions. The

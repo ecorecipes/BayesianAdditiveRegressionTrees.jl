@@ -280,6 +280,18 @@ using Statistics: median
         categorical_pd = expand(Dict{Symbol,Any}(:kind => :partial_dependence,
             :variable => :g), table_fit)
         @test categorical_pd[1].args[2] == partial_dependence(table_fit, :g).mean
+        # Two variables: a heatmap of the mean on the product grid (gap 17).
+        grids = ([0.2, 0.8], [0.1, 0.5, 0.9])
+        heat = apply(:partial_dependence; :variable => (1, 2), :pd_grid => grids)
+        expected2 = partial_dependence(fit2, (1, 2); grid = grids)
+        @test length(heat) == 1
+        @test heat[1].args == (grids[1], grids[2], permutedims(expected2.mean))
+        @test heat[1].plotattributes[:seriestype] == :heatmap
+        factor_heat = expand(Dict{Symbol,Any}(:kind => :partial_dependence,
+            :variable => (:x, :g)), table_fit)
+        @test factor_heat[1].args[3] == permutedims(partial_dependence(table_fit, (:x, :g)).mean)
+        @test occursin("one variable only", message_of(() -> apply(:partial_dependence;
+            :variable => (1, 2), :ice => true)))
         @test occursin("kind must be one of", message_of(() -> apply(:violin)))
     end
 end

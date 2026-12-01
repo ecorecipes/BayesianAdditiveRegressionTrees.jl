@@ -111,6 +111,34 @@ that do not occur in the data, and a flat curve can hide an interaction that
 the ICE curves show. The computation costs one tree traversal per training
 row, grid value, draw and tree; pass `rows` to average over a subset.
 
+## Two variables
+
+With a tuple of two variables, [`partial_dependence`](@ref) evaluates the
+same average on the product of two grids (the two-variable partial
+dependence of dbarts' and BayesTree's `pd2bart`). Its posterior mean is a
+matrix with one row per value of the first variable; the draws give a
+credible band for each cell. The cost is one prediction at every row for
+each pair of grid values, so the default grids have up to 10 values each.
+
+```@example diagnostics
+pd2 = partial_dependence(fit, (1, 2); grid = ([0.1, 0.5, 0.9], [0.1, 0.9]))
+round.(pd2.mean; digits = 2)
+```
+
+An interaction shows as a mean whose differences along one variable change
+with the other: here the effect of `x1` depends on `x2` through
+`sin(pi x1 x2)`.
+
+## Other fit types
+
+[`partial_dependence`](@ref), [`convergence_diagnostics`](@ref) and the
+MCMCChains conversion have methods for every fit type with a prediction
+function or a Markov chain, computed from the draws that `predict` reports;
+the table in the [API overview](api.md) lists them, and the methods'
+docstrings below say what each fit type averages (the CATE of a causal fit,
+the point prediction of BART-BMA). A verb that is not defined for a fit
+type raises an `ArgumentError` that says why.
+
 ## API
 
 ```@docs

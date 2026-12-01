@@ -186,6 +186,7 @@ include(joinpath("flex", "fit.jl"))
 include("pgbart.jl")
 # M11: the draw-based verbs of the fit types that return their draws.
 include("verbs.jl")
+include("shared_verbs.jl")
 # Versioned save and load of every fit type (after the last fit type).
 include("serialization.jl")
 # Compatibility mode: reference profiles checked against other engines bit

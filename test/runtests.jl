@@ -239,6 +239,9 @@ reference_transition(; kwargs...) =
     # M11: several chains, observation weights, the draw-based verbs and
     # serialization made uniform across the fit types.
     _inc("test_m11_uniform.jl")
+    # Backlog gaps 2 and 17: the summarising verbs for every fit type and
+    # two-variable partial dependence.
+    _inc("test_shared_verbs.jl")
     # The independent check of the M11 weights derivation: replication,
     # scale, Geweke joint-distribution tests (uses test_m11_uniform.jl's
     # helpers, so it runs after it).

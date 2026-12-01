@@ -141,13 +141,17 @@ julia> vec(sum(inclusion.counts; dims = 3)) == vec(sum(varcount(fit); dims = 3))
 true
 ```
 """
-function variable_inclusion(fit::BARTFit; by = :variable)
+variable_inclusion(fit::BARTFit; by = :variable) =
+    _variable_inclusion(fit.varcounts, fit.data, by)
+
+# The summaries of `nsave × nchains × p` split counts of the model columns of
+# `data` (shared with the fixed-depth and particle Gibbs fits).
+function _variable_inclusion(column_counts::Array{Int,3}, data::BARTData, by)
     _check_choice("by", by, _INCLUSION_LEVELS)
-    column_counts = fit.varcounts
-    map = fit.data.preprocessing
+    map = data.preprocessing
     nsave, nchains, p = size(column_counts)
     if by === :column
-        names = copy(fit.data.feature_names)
+        names = copy(data.feature_names)
         counts = copy(column_counts)
     else
         names = [variable.name for variable in map.variables]
@@ -225,7 +229,9 @@ end
 
 """
     partial_dependence(fit::BARTFit, variable; grid = nothing, ngrid = 20,
-                       level = 0.95, ice = false, rows = nothing)
+                       level = 0.95, ice = false, rows = nothing, X = nothing)
+    partial_dependence(fit::BARTFit, (variable1, variable2); grid = (nothing, nothing),
+                       ngrid = 10, level = 0.95, rows = nothing, X = nothing)
 
 Partial dependence of the regression function on one input variable, with
 posterior credible bands, on the scale of the draws of
@@ -263,6 +269,15 @@ fit must have retained trees.
 - `rows = nothing`: the training rows to average over (all by default); a
   subset reduces the cost, which is proportional to the number of rows times
   the number of grid values, draws and trees.
+- `X = nothing`: rows to average over in place of the training rows (a
+  matrix, or a table for a fit from a table, encoded by the fit's map);
+  `rows` then selects rows of `X`. The draws are those of `predict` at the
+  rows, in `Float64`.
+
+With a tuple of two variables it is the two-variable partial dependence of
+dbarts' and BayesTree's `pd2bart`, on the product of the two grids (a tuple
+of two grids, `nothing` for a default one of up to `ngrid = 10` values): the
+method for the other fit types describes the result. ICE curves are for one variable only.
 
 The result is a named tuple with `variable` (the name), `grid`, `draws`
 (`nsave × nchains × G` draws of the partial dependence), `mean`, `lower`
@@ -289,10 +304,22 @@ julia> X1 = copy(X); X1[:, 1] .= 0.25;
 
 julia> pd.mean[1] ≈ sum(predict(fit, X1)) / 40
 true
+
+julia> pd2 = partial_dependence(fit, (1, 2); grid = ([0.25, 1.0], [0.5, 1.5]));
+
+julia> pd2.variables, size(pd2.mean)
+(("x1", "x2"), (2, 2))
 ```
 """
-function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = 20,
-    level = 0.95, ice = false, rows = nothing) where {T}
+function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = nothing,
+    level = 0.95, ice = false, rows = nothing, X = nothing) where {T}
+    # Two variables, or rows supplied by the caller: the generic computation
+    # over `predict` (shared_verbs.jl).
+    variable isa Tuple && return _bart_partial_dependence2(fit, variable; grid = grid,
+        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X)
+    X === nothing || return _bart_partial_dependence_rows(fit, variable; grid = grid,
+        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X)
+    ngrid = something(ngrid, 20)
     forests = _forests(fit)
     map = fit.data.preprocessing
     _, input = _input_variable(map, variable)

@@ -49,4 +49,29 @@ function MCMCChains.Chains(fit::BARTFit; probes::Bool = true)
             transition_fingerprint = fit.transition_fingerprint))
 end
 
+"""
+    Chains(fit)
+
+The scalar functionals of any other MCMC fit as an MCMCChains `Chains`,
+with the chains of the fit kept as separate chains: the parameters that
+[`convergence_diagnostics`](@ref) checks, `sigma` where the model has one,
+`mean_f` (or `mean_f[k]` per output or category), the mean over the training
+rows of the regression function as `predict` reports it, and `ate` for a
+`BCFFit`. Iteration numbers are those of the saved sweeps where the fit
+records its thinning. A `BMAFit` (no posterior draws) and the time-to-event
+fits (call it on their underlying `BARTFit`) refuse with an `ArgumentError`.
+"""
+function MCMCChains.Chains(fit::Union{BART._ChainsFit,BART.BMAFit,BART._TimeToEventFit})
+    functionals, iterations = BART._chains_functionals(fit)
+    names = first.(functionals)
+    nsave, nchains = size(last(first(functionals)))
+    values = Array{Float64,3}(undef, nsave, length(names), nchains)
+    for (j, (_, draws)) in enumerate(functionals), chain in 1:nchains, draw in 1:nsave
+        values[draw, j, chain] = draws[draw, chain]
+    end
+    sections = (parameters = Symbol.(names),)
+    return iterations === nothing ? Chains(values, Symbol.(names), sections) :
+           Chains(values, Symbol.(names), sections; iterations = iterations)
+end
+
 end # module
