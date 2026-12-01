@@ -111,6 +111,7 @@ export bart_flex, FlexFit, varying_coefficients, flex_prior_draws
 # M9: particle Gibbs with a likelihood supplied by the caller, and the
 # AbstractMCMC/Distributions entry points for Turing (src/pgbart.jl).
 export ParticleGibbsSampler, set_loglikelihood!, bart_particle_gibbs, ParticleGibbsFit, bart_prior, PGBART
+export submodel_importance
 # M9: the fixed-depth (heap-layout) model, ported from bartz (src/fixeddepth.jl).
 export FixedDepthSampler, FixedDepthFit, bart_fixed_depth
 # M9: multivariate and mixed outcomes on the fixed-depth model (bartz port).
@@ -204,6 +205,7 @@ include("pgbart.jl")
 # M11: the draw-based verbs of the fit types that return their draws.
 include("verbs.jl")
 include("shared_verbs.jl")
+include("submodel_importance.jl")
 # Versioned save and load of every fit type (after the last fit type).
 include("serialization.jl")
 # Resuming the chains of a fit (gap 12; after the fit types it refuses).

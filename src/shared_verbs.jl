@@ -607,9 +607,12 @@ varcount(fit::Union{FixedDepthFit,MultivariateFit}) =
 function varcount(fit::ParticleGibbsFit)
     nsave = length(fit.forests) ÷ fit.nchains
     counts = zeros(Int, nsave, fit.nchains, size(fit.ensemble.data.bins, 2))
+    # Shared trees (several outputs): the outputs' copies of a tree have one
+    # structure, counted once.
+    ntrees = fit.separate_trees ? length(first(fit.forests)) : fit.ensemble.ntrees
     for (k, forest) in enumerate(fit.forests)
         c, d = divrem(k - 1, nsave)
-        for tree in forest, node in internal_nodes(tree)
+        for tree in view(forest, 1:ntrees), node in internal_nodes(tree)
             counts[d+1, c+1, tree.variable[node]] += 1
         end
     end

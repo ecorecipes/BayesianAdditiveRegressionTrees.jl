@@ -51,7 +51,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         save_fit(io, with)
         @test load_fit(seekstart(io)) == with
         document = BART._fit_document(with)
-        @test document["version"] == 5
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         @test BART._fit_from_document(deepcopy(document)) == with
         # A record older than version 4 cannot hold these fields.
         older = deepcopy(document)

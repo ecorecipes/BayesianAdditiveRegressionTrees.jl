@@ -109,7 +109,7 @@
             @test load_fit(text) == fit
             document = JSON.parse(read(text, String))
             @test document["format"] == "BayesianAdditiveRegressionTrees.jl fit"
-            @test document["version"] == 5
+            @test document["version"] == BART._FIT_FORMAT_VERSION
         end
     end
 

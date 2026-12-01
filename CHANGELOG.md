@@ -46,6 +46,29 @@ Every behaviour change adds an entry here. Released sections are not edited.
   every other configuration keeps its format and digest, and no pin moves.
   With `ngfr = 0` (the default) every model draws exactly what it drew
   before.
+- **PyMC-BART's particle-Gibbs extensions (backlog gap 10).**
+  `submodel_importance(fit::ParticleGibbsFit; method = :vi | :backward |
+  :backward_vi, fixed, samples, level, output)` ranks predictors and scores
+  nested submodels by the squared correlation of their predictions with the
+  full model's (PyMC-BART's `compute_variable_importance`). The submodels are
+  not refitted: their predictions come from Friedman's partial-dependence
+  traversal of the posterior trees, which reproduces PyMC-BART 0.13.1's
+  submodel predictions to 1e-11. The draws it compares are seeded by
+  default (`seed = 1`). `ParticleGibbsSampler` and `bart_particle_gibbs`
+  take `noutputs` and `separate_trees`: several outputs with shared trees
+  (one value per output in each leaf) or with each output's own trees; the
+  likelihood then receives an `n × noutputs` matrix. `bart_particle_gibbs`
+  takes `batch = (burn-in, sampling)` and `adapt_split_variables`. The
+  adaptation is a split-variable proposal adapted during burn-in, with its
+  prior-to-proposal ratio in the particle weights, so the target is
+  unchanged. PyMC-BART's uncorrected adaptation is not offered. **Fit format
+  version 5** adds `ParticleGibbsFit.noutputs`, `separate_trees`,
+  `tuning_batch` and `split_proposal` (`_FIELDS_ADDED_V5`). A record of
+  versions 1 to 4 is read with one output and no options. Default runs are
+  unchanged bit for bit. Linear and mixed leaves are not offered, because
+  PyMC-BART's documentation does not state the leaf model. Subset split
+  rules in particle Gibbs are not yet implemented.
+
 - **One fit format 4 and one `bart-gaussian-model/4` for the shared verbs,
   the superset gaps and the sampled leaf scales (merge before release).**
   The three were developed in parallel, and each bumped the fit format from
