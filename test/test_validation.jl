@@ -134,6 +134,8 @@
             likelihood = (:gaussian_identity, :probit_bernoulli, :logit_bernoulli),
             weights = (:none, :precision, :sd_multiplier),
             sparsity = (:off, :dirichlet),
+            # Backlog gap 1: a sampled leaf variance.
+            leaf_variance_prior = (:fixed, :inverse_gamma),
         )
         # The three policy options must agree with one another, so a second
         # value is accepted only together with its companions.
@@ -147,6 +149,8 @@
                 :sd_multiplier => (; weights_sha256 = "a"^64)),
             sparsity = Dict(:dirichlet => (; split_prior = DirichletSplitPrior(;
                 groups = [1], rho = 1.0))),
+            leaf_variance_prior = Dict(:inverse_gamma => (; leaf_variance_shape = 1.5,
+                leaf_variance_scale = 0.01)),
         )
         for (name, (supported, planned)) in pairs(BART._MODEL_OPTIONS)
             if haskey(multi_valued, name)
@@ -269,7 +273,8 @@ end
         ("bart", "offset_sha256", () -> bart(X, y; offset_sha256 = "a"^64, run...)),
         ("bart", "interaction_constraints",
          () -> bart(X, y; interaction_constraints = [[1]], run...)),
-        ("bart", "sample_leaf_scale", () -> bart(X, y; sample_leaf_scale = true, run...)),
+        # StochTree's name for what `bart` calls `sample_leaf_scale`.
+        ("bart", "sample_sigma2_leaf", () -> bart(X, y; sample_sigma2_leaf = true, run...)),
         ("bart_basis", "outcome",
          () -> bart_basis(X, y, ones(12, 1); outcome = ProbitOutcome(), run...)),
         ("bart_heteroskedastic", "basis",

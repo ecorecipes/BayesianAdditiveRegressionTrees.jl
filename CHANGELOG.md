@@ -4,6 +4,49 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **One fit format 4 and one `bart-gaussian-model/4` for the shared verbs,
+  the superset gaps and the sampled leaf scales (merge before release).**
+  The three were developed in parallel, and each bumped the fit format from
+  3 to 4 with its own fields; two of them introduced a
+  `bart-gaussian-model/4` with different keys. Neither was released, so they
+  are merged into one version of each. **Fit format version 4** adds, in one
+  list (`_FIELDS_ADDED_V4`, `src/serialization.jl`):
+  `FixedDepthFit.move_counts`; `TransitionConfig.initial_trees_sha256`;
+  `GaussianModelConfig.offset_sha256`; the leaf-variance prior
+  (`leaf_variance_prior`, `leaf_variance_shape`, `leaf_variance_scale`) of
+  `GaussianModelConfig`, `ProbitModelConfig` and `LogitModelConfig`;
+  `BARTFit.offset`, `BARTFit.warmup` and `BARTFit.leaf_variance`;
+  `BasisFit.leaf_variance`; `BCFFit.mu_leaf_prior`, `tau_leaf_prior`,
+  `mu_leaf_variance` and `tau_leaf_variance`; `MultivariateFit.missing`. A
+  record of versions 1 to 3 is read with each of them empty (`nothing`, and
+  `:fixed` for the leaf-variance prior), which reproduces its fingerprints
+  (`test/fixtures/fit-format-v3/` still loads with its recorded ones); such
+  a record that holds any of them is refused as damaged.
+  **`bart-gaussian-model/4`** is one layout: the keys of format 3 followed
+  by `offset_sha256`, `leaf_variance_prior`, `leaf_variance_shape` and
+  `leaf_variance_scale`, all four always present, used when a model has
+  per-row offsets, a sampled leaf variance or both. A model with neither
+  keeps format 2 or 3 and its digest; no pin of a released configuration
+  moves. Two pins added by the unmerged branches move, because the layout
+  they pinned no longer exists: the offset model of `test_fingerprints.jl`
+  (`3f7d6d53...` to `7b423eb3...`, now with the three leaf-variance keys at
+  `:fixed`) and the sampled-leaf-scale model of `test_leaf_scale.jl`
+  (`8fd2310c...` to `4d477669...`, now with `offset_sha256: null`). A pin
+  for both options together is added (`187e4b47...`). `bart-probit-model/2`,
+  `bart-logit-model/2` (sampled leaf scale only; per-row offsets are refused
+  for binary outcomes) and `bart-transition/3` (supplied starting ensemble
+  only) had no collision and are unchanged. Combinations: `bart(...; offset,
+  sample_leaf_scale)` is the chain of `y - offset` draw for draw;
+  `keep_burnin` with a sampled leaf scale keeps its draws too
+  (`warmup_draws(fit).leaf_variance`); `partial_dependence` of a fit with
+  offsets describes its tree ensemble without them, for one variable, two
+  variables and supplied rows alike (before, the two-variable and supplied-
+  row forms raised the missing-offset error); `convergence_diagnostics` and
+  `Chains` of a `BasisFit` or `BCFFit` include a sampled leaf scale
+  (`leaf_scale`, `mu_leaf_scale`, `tau_leaf_scale`); `tree_deviance` refuses
+  a sampled leaf scale with `NotImplementedError` (its deviance has no term
+  for the leaf-variance prior). Tests: `test/test_feature_interactions.jl`.
+
 - **Shared summarising verbs for every fit type and two-variable partial
   dependence (superset-audit gaps 2 and 17).** `partial_dependence` (with
   ICE curves) for the basis, random-effects, heteroskedastic, BCF (of the
@@ -88,8 +131,9 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `predictive_interval` of a `BARTFit` take `offset` (required for a fit made
   with offsets, refused for a binary fit). `BARTFit` gains the field
   `offset`, and `GaussianModelConfig` the field `offset_sha256` (canonical
-  format `bart-gaussian-model/4` only when offsets are given; every other
-  configuration keeps its format and digest). Fit format 4 reads older
+  format `bart-gaussian-model/4` only when offsets are given, merged with
+  the sampled leaf scale's `/4`, see the reconciliation entry above; every
+  other configuration keeps its format and digest). Fit format 4 reads older
   records with both empty. `bart(...; offset)` no longer raises the
   forwarded-keyword `ArgumentError`. Refused: binary outcomes and
   `retain = :probes` with offsets.
@@ -108,6 +152,34 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `_FIELDS_ADDED_V4` (`src/serialization.jl`); a record of versions 1 to 3
   is read with them empty (`nothing`), which reproduces its fingerprints
   (`test/fixtures/fit-format-v3/` was written before the change).
+
+- **Sampled leaf scales (backlog gap 1).** `bart`, `BARTSampler` (every
+  outcome, and the models built on `bart`), `bart_basis`/`BasisSampler`
+  (one basis column) and `bcf` (`sample_leaf_scale_mu`,
+  `sample_leaf_scale_tau`) take `sample_leaf_scale = true` or an
+  `InverseGammaLeafScale(; shape = 1.5, scale = nothing)`: the leaf variance
+  gets an inverse-gamma prior (by default with harmonic mean the fixed
+  value) and is drawn at every sweep from its conjugate conditional
+  (`leaf_variance_conditional`, `draw_leaf_variance`). Its draws are read
+  with `leaf_scale(fit)` (`leaf_scale(fit, :mu)`/`(fit, :tau)` for `bcf`)
+  and appear in `Chains(fit)` as `leaf_scale`. Off by default: every
+  existing fit, digest and pinned draw is unchanged. `ngfr > 0`,
+  `grow_from_root!`, `bart_random_effects`, `bart_heteroskedastic` and
+  `bart_basis` with several columns refuse it with `NotImplementedError`.
+  **Model fingerprint formats:** a configuration with
+  `leaf_variance_prior = :inverse_gamma` is serialized as
+  `bart-gaussian-model/4` (the keys of format 3 followed by
+  `offset_sha256` and `leaf_variance_prior`, `leaf_variance_shape`,
+  `leaf_variance_scale`, the layout shared with per-row offsets, see the
+  reconciliation entry above),
+  `bart-probit-model/2` or `bart-logit-model/2`; a fixed leaf variance
+  keeps its format and digest. `GaussianModelConfig`, `ProbitModelConfig`
+  and `LogitModelConfig` gain those three fields; `BARTFit` and `BasisFit`
+  gain `leaf_variance`, `BCFFit` gains `mu_leaf_prior`, `tau_leaf_prior`,
+  `mu_leaf_variance` and `tau_leaf_variance`. **Fit format version 4**:
+  `load_fit` reads versions 1 to 4; a record of versions 1 to 3 is read as a
+  fit with fixed leaf variances, which reproduces its recorded
+  fingerprints.
 
 - **Unknown keywords refused by name (M10 superset audit).** `bart`,
   `bart_basis` and `bart_heteroskedastic` check the keywords they forward to

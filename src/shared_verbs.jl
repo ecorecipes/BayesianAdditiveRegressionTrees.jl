@@ -260,9 +260,13 @@ _draws4(a::AbstractArray) = (a = Float64.(a); ndims(a) == 3 ? reshape(a, size(a)
 # Draws in the units `predict(fit, X; draws = true)` reports. `rows` are the
 # training rows of `X` (for the per-row inputs of a basis, random-effects or
 # causal fit).
+# A fit made with per-row offsets (superset gap 18) is summarised on its tree
+# ensemble `c + s f(x)` alone, as the one-variable method on the training rows
+# is: an offset is a known term of a row, not a function of the predictors.
 function _pd_predict(fit::BARTFit{T}, X, rows) where {T}
     dest = Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, size(X, 1))
-    return _draws4(_predict!(dest, fit, X))
+    offset = fit.offset === nothing ? nothing : zeros(T, size(X, 1))
+    return _draws4(_predict!(dest, fit, X; offset = offset))
 end
 _pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
     MultinomialFit,SoftFit,MIAFit,ParticleGibbsFit}, X, rows) =
@@ -840,6 +844,16 @@ function _scalar_functionals(fit)
             push!(out, name => [sum(view(D, s, c, :, k)) / n for s in 1:S, c in 1:C])
         end
     end
+    # A sampled leaf scale (backlog gap 1): its standard deviation on the
+    # transformed scale, as `leaf_scale` reports it.
+    if fit isa BasisFit && fit.leaf_variance !== nothing
+        push!(out, "leaf_scale" => sqrt.(fit.leaf_variance))
+    elseif fit isa BCFFit
+        fit.mu_leaf_variance === nothing ||
+            push!(out, "mu_leaf_scale" => sqrt.(fit.mu_leaf_variance))
+        fit.tau_leaf_variance === nothing ||
+            push!(out, "tau_leaf_scale" => sqrt.(fit.tau_leaf_variance))
+    end
     if fit isa BCFFit
         values = cate(fit)
         n = size(values, 1)
@@ -866,9 +880,11 @@ Convergence diagnostics of the scalar functionals of a fit other than a
 one, the mean over the training rows of the regression function as
 `predict` reports it (`mean_f`, or `mean_f[k]` for each output or category
 of a vector outcome; for a causal fit the mean of `mu + tau z`), and for a
-[`BCFFit`](@ref) also the average treatment effect `ate`. A
-[`FlexFit`](@ref) does not keep its training predictors and is checked on
-`sigma` only.
+[`BCFFit`](@ref) also the average treatment effect `ate`. With a sampled
+leaf scale, its draws are checked too: `leaf_scale` for a
+[`BasisFit`](@ref), `mu_leaf_scale` and `tau_leaf_scale` for a `BCFFit`
+(the forests whose scale is sampled). A [`FlexFit`](@ref) does not keep its
+training predictors and is checked on `sigma` only.
 
 `parameters` names the functionals; `rhat`, `ess_bulk` and `ess_tail` are
 vectors with one entry per functional, computed as for a `BARTFit`

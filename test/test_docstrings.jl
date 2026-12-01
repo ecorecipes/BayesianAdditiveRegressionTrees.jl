@@ -28,6 +28,8 @@
         :leaves, :legal_rules, :legal_rules_reference, :loglikelihood_to_original, :logprior,
         :mean_to_original, :model_fingerprint, :move_counts, :move_probabilities, :nobs,
         :node_split_probability, :noise_scale_estimate, :noise_variance_conditional,
+        # Backlog gap 1: the sampled leaf variance.
+        :InverseGammaLeafScale, :leaf_variance_conditional, :draw_leaf_variance,
         :posterior_predictive, Symbol("posterior_predictive!"), :predict, Symbol("predict!"),
         :predictive_interval, Symbol("propose!"), Symbol("propose_grow!"),
         Symbol("propose_prune!"), Symbol("prune!"), Symbol("refresh_leaf_stats!"), :residuals,

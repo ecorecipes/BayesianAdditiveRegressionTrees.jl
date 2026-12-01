@@ -111,7 +111,10 @@ the response and there is no noise variance.
   `categorical_predictors`, `split_prior` and `sparsity`: as in
   [`ProbitModelConfig`](@ref).
 
-The canonical serialization has the format `bart-logit-model/1`.
+`leaf_variance_prior`, `leaf_variance_shape` and `leaf_variance_scale`
+declare a sampled leaf variance as in [`ProbitModelConfig`](@ref). The
+canonical serialization has the format `bart-logit-model/1`, or
+`bart-logit-model/2` with a sampled leaf variance.
 
 # Example
 
@@ -159,6 +162,9 @@ struct LogitModelConfig <: AbstractModelConfig
     sparsity::Symbol
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
+    leaf_variance_prior::Symbol
+    leaf_variance_shape::Union{Nothing,Float64}
+    leaf_variance_scale::Union{Nothing,Float64}
 
     function LogitModelConfig(; offset, cutpoints_sha256, features_sha256,
         model_id = "julia_logit_local_legal_finite_grid", likelihood = :logit_bernoulli,
@@ -171,7 +177,8 @@ struct LogitModelConfig <: AbstractModelConfig
         constraint_policy = :local_legal_rule_prior, small_node_n = 0,
         small_node_split_factor = 1.0, missing_predictors = :reject,
         categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
-        split_prior = UniformSplitPrior())
+        split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
+        leaf_variance_shape = nothing, leaf_variance_scale = nothing)
         _model_option(:likelihood, likelihood) === :logit_bernoulli || throw(ArgumentError(
             "a LogitModelConfig has likelihood = :logit_bernoulli, got $(repr(likelihood))"))
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
@@ -210,7 +217,9 @@ struct LogitModelConfig <: AbstractModelConfig
             small_n_checked, small_factor_checked,
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors), sparsity_checked,
-            _model_option(:leaf_model, leaf_model), split_checked)
+            _model_option(:leaf_model, leaf_model), split_checked,
+            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale)...)
     end
 end
 
@@ -218,10 +227,14 @@ end
 _leaf_variance(c::LogitModelConfig) = (c.tau_numerator / (c.k * sqrt(c.ntrees)))^2
 
 const _LOGIT_FORMAT = "bart-logit-model/1"
+# Backlog gap 1: the keys of format 1 followed by those of a sampled leaf
+# variance (src/fingerprints.jl).
+const _LOGIT_FORMAT_V2 = "bart-logit-model/2"
 
 function _canonical_string(c::LogitModelConfig)
+    sampled = _samples_leaf_variance(c)
     return _canonical_json((
-        "format" => _LOGIT_FORMAT,
+        "format" => sampled ? _LOGIT_FORMAT_V2 : _LOGIT_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -251,6 +264,7 @@ function _canonical_string(c::LogitModelConfig)
         "sparsity" => c.sparsity,
         "leaf_model" => c.leaf_model,
         _split_prior_entries(c.split_prior)...,
+        (sampled ? _leaf_variance_entries(c) : ())...,
     ))
 end
 

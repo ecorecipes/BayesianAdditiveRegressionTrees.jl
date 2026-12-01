@@ -167,8 +167,11 @@ There are two encodings of one format:
 
 A record is a document with `"format"`, `"version"` (currently 4; versions 1
 and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 and 4 hold any
-fit type, and version 4 adds the move counts of a [`FixedDepthFit`](@ref),
-which a version 3 record of one is read without),
+fit type; version 4 adds the move counts of a [`FixedDepthFit`](@ref), the
+offsets and kept warm-up draws of a [`BARTFit`](@ref), the mask of a
+[`MultivariateFit`](@ref), the digest of a supplied starting ensemble and the
+fields of a sampled leaf scale, and a record of versions 1 to 3 is read with
+each of them empty, as a fit made without the option it records),
 `"package_version"` (informational) and `"fit"`. The fit is a tree of
 tagged nodes: every package struct is written field by field with its type
 name and parameters, arrays with their element type and dimensions. The

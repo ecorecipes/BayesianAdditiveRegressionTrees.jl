@@ -286,7 +286,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         @test isequal(acceptance_rates(loaded), acceptance_rates(fd))
         old = deepcopy(document)
         old["version"] = 3
-        delete!(old["fit"]["fields"], "move_counts")
+        # A version 3 record has none of the fields of version 4 (the merged
+        # version also adds fields to the model configuration it holds).
+        BART._strip_v4_fields!(old["fit"])
+        @test !haskey(old["fit"]["fields"], "move_counts")
         previous = BART._fit_from_document(old)
         @test previous.move_counts === nothing
         @test predict(previous, X) == predict(fd, X)

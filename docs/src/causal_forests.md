@@ -58,6 +58,7 @@ sigma(::BCFFit)
 credible_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 posterior_predictive(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 predictive_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+leaf_scale(::BCFFit, ::Symbol)
 ```
 
 ## The prior and a sweep
@@ -85,9 +86,33 @@ leaf integrated (the dense normal of the whole response) and ``\sigma^2``
 integrated numerically; and the recovery of heterogeneous effects of a binary
 and of a continuous treatment.
 
+## Sampled leaf scales
+
+With `sample_leaf_scale_mu = true` (or an [`InverseGammaLeafScale`](@ref))
+the leaf variance ``\tau_\mu^2`` of the prognostic forest has an
+inverse-gamma prior, by default with shape 1.5 and harmonic mean the fixed
+value above, and the first block ends with a draw of it from
+
+```math
+\tau_\mu^2 \mid \cdot \sim \mathrm{InverseGamma}\!\left(a + \frac{L_\mu}{2},\;
+b + \frac{1}{2}\sum_\ell \mu_\ell^2\right),
+```
+
+with ``L_\mu`` the number of prognostic leaves; `sample_leaf_scale_tau` does
+the same for the treatment forest at the end of the second block. Both are
+exact conditional updates. StochTree's `bcf()` samples the prognostic
+scale and not the treatment scale by default, with an inverse-gamma prior
+of the same form; Hahn, Murray and Carvalho (2020) use a half-Cauchy prior
+on the prognostic scale and a half-normal prior on the treatment scale
+instead, which the package does not implement. The draws are read with
+[`leaf_scale`](@ref leaf_scale(::BCFFit, ::Symbol)). The checks are a Geweke
+joint-distribution test of the whole sweep with both scales sampled (its
+negative control, the hyperparameters halved, fails) and the bit-identity
+of that sweep with `bcf`.
+
 Not offered: a treatment intercept, adaptive coding of a binary treatment,
 several treatment columns, random effects or a variance forest with it,
-several chains and grow-from-root sweeps.
+and grow-from-root sweeps.
 
 ## StochTree's `bcf()`
 

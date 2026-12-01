@@ -56,6 +56,8 @@ export LeafSufficientStats, leaf_sufficient_stats
 export leaf_log_marginal, leaf_log_marginal_reference
 export leaf_conditional, leaf_conditional_reference, draw_leaf_mean
 export noise_variance_conditional, draw_noise_variance
+# Backlog gap 1: an inverse-gamma prior on the leaf variance, sampled.
+export InverseGammaLeafScale, leaf_variance_conditional, draw_leaf_variance
 export Tree, grow!, prune!, leaves, internal_nodes, cherries, tree_key, validate_tree
 export leaf_node, leaf_nodes, leaf_node_reference
 export TreeState, refresh_leaf_stats!, legal_rules, legal_rules_reference, validate_state
@@ -139,6 +141,8 @@ include("preprocessing.jl")
 include("data.jl")
 include("priors.jl")
 include("leafmodels.jl")
+# Backlog gap 1: a sampled leaf variance (src/leafscale.jl).
+include("leafscale.jl")
 include("trees.jl")
 include("rules.jl")
 include("partitions.jl")

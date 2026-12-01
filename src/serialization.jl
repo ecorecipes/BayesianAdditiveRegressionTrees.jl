@@ -57,31 +57,48 @@
 #
 # Version 4 (unreleased; the M11 shared verbs, the gaps of the
 # feature-superset audit of 2026-11-30 and the sampled leaf scales of backlog
-# gap 1, merged into one version) adds fields to some types;
-# `_FIELDS_ADDED_V4` lists them. Each records an option or a count that did
-# not exist before, and `nothing` is the value of a fit made without it (a
-# `FixedDepthFit`'s `move_counts`: its counts were not kept). A record of
-# version 1 to 3 is read by inserting `nothing` for those fields into every
-# struct node of the listed types, so it keeps its fingerprints and loads as
-# the same fit. Such a record that already holds one of the fields is damaged.
+# gap 1, developed apart and merged into this one version) adds fields to some
+# types; `_FIELDS_ADDED_V4` lists them with the value each takes in a fit made
+# without the option it records: `nothing`, except the leaf-variance prior of a
+# model configuration, `:fixed` (a fixed leaf variance), and a
+# `FixedDepthFit`'s `move_counts`, `nothing` because its counts were not kept.
+# A record of version 1 to 3 is read by inserting those values into every
+# struct node of the listed types, so it keeps its fingerprints (the canonical
+# string of a configuration without the options has none of the new keys) and
+# loads as the same fit. Such a record that already holds one of the fields is
+# damaged.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 4
 const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
 
-# Type name => the fields added in version 4.
-const _FIELDS_ADDED_V4 = Dict{String,Vector{String}}(
-    # A supplied starting ensemble (gap 15).
-    "TransitionConfig" => ["initial_trees_sha256"],
-    # Per-row offsets of `bart(...; offset)` (gap 18), and the kept
-    # grow-from-root and burn-in draws (gap 28).
-    "GaussianModelConfig" => ["offset_sha256"],
-    "BARTFit" => ["offset", "warmup"],
-    # Masked response entries of the multivariate model (gap 25).
-    "MultivariateFit" => ["missing"],
-    # Grow and prune counts per chain, read by `acceptance_rates` (M11).
-    "FixedDepthFit" => ["move_counts"],
-)
+# Type name => the fields added in version 4, each with a function giving the
+# node of its value in a record of version 1 to 3.
+const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
+    fixed = () -> _node("symbol", "v" => "fixed"),
+    # A sampled leaf variance (backlog gap 1); `:fixed` without one.
+    leaf = ("leaf_variance_prior" => fixed, "leaf_variance_shape" => none,
+        "leaf_variance_scale" => none)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # A supplied starting ensemble (gap 15).
+        "TransitionConfig" => ["initial_trees_sha256" => none],
+        # Per-row offsets of `bart(...; offset)` (gap 18) and the leaf-variance
+        # prior.
+        "GaussianModelConfig" => ["offset_sha256" => none, leaf...],
+        "ProbitModelConfig" => [leaf...],
+        "LogitModelConfig" => [leaf...],
+        # Offsets, the kept grow-from-root and burn-in draws (gap 28) and the
+        # leaf-variance draws.
+        "BARTFit" => ["offset" => none, "warmup" => none, "leaf_variance" => none],
+        "BasisFit" => ["leaf_variance" => none],
+        "BCFFit" => ["mu_leaf_prior" => none, "tau_leaf_prior" => none,
+            "mu_leaf_variance" => none, "tau_leaf_variance" => none],
+        # Masked response entries of the multivariate model (gap 25).
+        "MultivariateFit" => ["missing" => none],
+        # Grow and prune counts per chain, read by `acceptance_rates` (M11).
+        "FixedDepthFit" => ["move_counts" => none],
+    )
+end
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -381,8 +398,8 @@ function _upgrade_v1!(root)
 end
 
 # A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
-# `nothing`, the value of a fit made without the options they record, in
-# every struct node of the listed types, however deeply nested.
+# the value of a fit made without the options they record, in every struct
+# node of the listed types, however deeply nested.
 function _upgrade_v3!(node)
     if node isa AbstractVector
         foreach(_upgrade_v3!, node)
@@ -391,11 +408,11 @@ function _upgrade_v3!(node)
             added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
-                for name in added
+                for (name, value) in added
                     haskey(fields, name) && _throw_corrupt(
                         "a record older than version 4 has the field $(repr(name)) of " *
                         "$(node["type"])")
-                    fields[name] = _node("nothing")
+                    fields[name] = value()
                 end
             end
         end
@@ -414,7 +431,7 @@ function _strip_v4_fields!(node)
             added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
-                foreach(name -> delete!(fields, name), added)
+                foreach(entry -> delete!(fields, first(entry)), added)
             end
         end
         foreach(_strip_v4_fields!, values(node))
@@ -601,7 +618,8 @@ end
     load_fit(path_or_io)
 
 Read a fit written by [`save_fit`](@ref), of whatever fit type it holds
-(records of format versions 1 and 2 hold a [`BARTFit`](@ref)). The format (binary or JSON) is
+(records of format versions 1 and 2 hold a [`BARTFit`](@ref); records of
+versions 1 to 3 are read as fits with fixed leaf variances). The format (binary or JSON) is
 recognised from the first bytes; a JSON record needs the JSON package to be
 loaded. A record of an unknown format version is an error that names the
 version, and a record whose contents do not match its recorded fingerprints

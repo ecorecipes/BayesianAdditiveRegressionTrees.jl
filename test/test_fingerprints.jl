@@ -69,10 +69,12 @@
         model_keys = Set(keys(parsed_model))
         # Format 2 serializes every field but the two that format 3 adds
         # (M5), which appear only when a split prior or weights are given.
-        # Format 4 (superset gap 18) adds `offset_sha256`, which appears only
-        # with per-row offsets.
+        # Format 4 (superset gap 18 and backlog gap 1) adds `offset_sha256` and
+        # the three keys of a sampled leaf variance, which appear only with
+        # per-row offsets or a sampled leaf variance.
         for f in fieldnames(GaussianModelConfig)
-            f in (:split_prior, :weights_sha256, :offset_sha256) && continue
+            f in (:split_prior, :weights_sha256, :offset_sha256, :leaf_variance_prior,
+                :leaf_variance_shape, :leaf_variance_scale) && continue
             @test (f === :ntrees ? "m" : String(f)) in model_keys
         end
         v3 = JSON.parse(BART._canonical_string(reference_model(; weights = :precision,
@@ -80,17 +82,40 @@
         @test v3["format"] == "bart-gaussian-model/3"
         @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
         @test issubset(model_keys, Set(keys(v3)))
-        @test !haskey(v3, "offset_sha256")
-        # Pinned when format 4 was introduced (superset gap 18).
+        @test !haskey(v3, "offset_sha256") && !haskey(v3, "leaf_variance_prior")
+        # Format 4: one layout for offsets, a sampled leaf variance or both,
+        # every key always present. The two features were developed apart, each
+        # with its own `/4`, and merged into this layout before any release;
+        # the two pins below were re-pinned then (CHANGELOG).
+        leaf_keys = ",\"leaf_variance_prior\":\"fixed\",\"leaf_variance_shape\":null," *
+                    "\"leaf_variance_scale\":null}"
         with_offsets = reference_model(; offset_sha256 = "a"^64)
         v4 = JSON.parse(BART._canonical_string(with_offsets))
         @test v4["format"] == "bart-gaussian-model/4"
         @test v4["offset_sha256"] == "a"^64 && v4["weights_sha256"] === nothing
+        @test v4["leaf_variance_prior"] == "fixed"
         @test issubset(Set(keys(v3)), Set(keys(v4)))
         @test endswith(BART._canonical_string(with_offsets),
-            ",\"weights_sha256\":null,\"offset_sha256\":\"" * "a"^64 * "\"}")
+            ",\"weights_sha256\":null,\"offset_sha256\":\"" * "a"^64 * "\"" * leaf_keys)
         @test model_fingerprint(with_offsets) ==
-              "3f7d6d53dadfba3e4dde663c68c14ef741c38d413c36f864d788f086d57bca83"
+              "7b423eb330109b0f029e7640db67aee76a340ac49a6b84261ff6757469a18d77"
+        sampled = reference_model(; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = 1.5, leaf_variance_scale = 0.01)
+        v4 = JSON.parse(BART._canonical_string(sampled))
+        @test v4["format"] == "bart-gaussian-model/4"
+        @test v4["leaf_variance_scale"] == 0.01 && v4["split_prior"] == "uniform"
+        @test v4["offset_sha256"] === nothing
+        @test issubset(Set(keys(v3)), Set(keys(v4)))
+        both = reference_model(; offset_sha256 = "a"^64, leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = 1.5, leaf_variance_scale = 0.01)
+        both_string = BART._canonical_string(both)
+        @test Set(keys(JSON.parse(both_string))) == Set(keys(v4))
+        @test endswith(both_string, ",\"weights_sha256\":null,\"offset_sha256\":\"" * "a"^64 *
+            "\",\"leaf_variance_prior\":\"inverse_gamma\",\"leaf_variance_shape\":1.5," *
+            "\"leaf_variance_scale\":0.01}")
+        @test length(unique(model_fingerprint.((with_offsets, sampled, both)))) == 3
+        @test model_fingerprint(both) ==
+              "187e4b473c3c82bb52027c007af7c21aa67d3015743e199b29052f5ae96952b8"
         transition_keys = Set(keys(parsed_transition))
         # Format 1 serializes every field but `ngfr`, which format 2 adds
         # (M10) and which appears only when it is positive.
@@ -205,6 +230,14 @@
             # Superset gap 18: the digest of per-row offsets.
             (; offset_sha256 = "1"^64),
             (; offset_sha256 = "2"^64),
+            # Backlog gap 1: the hyperparameters of a sampled leaf variance.
+            (; leaf_variance_shape = 1.5, leaf_variance_prior = :inverse_gamma,
+                leaf_variance_scale = 0.01),
+            (; leaf_variance_scale = 0.02, leaf_variance_prior = :inverse_gamma,
+                leaf_variance_shape = 1.5),
+            # Both together.
+            (; offset_sha256 = "1"^64, leaf_variance_prior = :inverse_gamma,
+                leaf_variance_shape = 1.5, leaf_variance_scale = 0.01),
         )
         digests = [model_fingerprint(reference_model(; kw...)) for kw in changes]
         @test all(!=(model_digest), digests)

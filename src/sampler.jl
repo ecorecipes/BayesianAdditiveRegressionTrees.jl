@@ -25,7 +25,9 @@
 # `RSS = sum(w r^2)` (unit weights without weights). Probit: the latent
 # variance is one and is not sampled. Then, with a Dirichlet split prior, the
 # split probabilities and their concentration are updated given the trees
-# (splitupdates.jl).
+# (splitupdates.jl). With a sampled leaf variance (`sample_leaf_scale`,
+# src/leafscale.jl), it is drawn after the noise variance from its
+# inverse-gamma conditional given every leaf value.
 #
 # Everything is on the transformed response scale (the latent scale for
 # probit). Original units appear only where draws are stored for the caller.
@@ -194,7 +196,8 @@ state between sweeps.
 The model is the one described under [`bart`](@ref), and the keywords that
 define it are the same: `outcome`, `ntrees`, `k`, `nu`, `calibration_q`,
 `alpha`, `beta`, `min_leaf_n`, `max_depth`, `sigest`, `split_prior`,
-`weights` with `weight_convention`, the alternative tree-prior policies
+`weights` with `weight_convention`, `sample_leaf_scale`, the alternative
+tree-prior policies
 `constraint_policy`, `variable_mass`, `small_node_n` and
 `small_node_split_factor` with the label `model_id`, and, for the first
 method, `float_type`, `cutpoints`, `response_transform` and `feature_names`,
@@ -245,7 +248,7 @@ functions above.
 
 - `data`, `model` (the realized [`GaussianModelConfig`](@ref) or
   [`ProbitModelConfig`](@ref)), `prior`, `proposal`, `tau2` (the leaf
-  variance), `sigest` (original units; `NaN` for probit) and `sigest_method`
+  variance; with `sample_leaf_scale` its current draw), `sigest` (original units; `NaN` for probit) and `sigest_method`
   (`:supplied`, a method of [`noise_scale_estimate`](@ref), or
   `:not_applicable`).
 - `trees`: one [`TreeState`](@ref) per tree; leaf values are in
@@ -285,7 +288,8 @@ mutable struct BARTSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,M<:Abstra
     const model::M
     const prior::TreePrior
     const proposal::MoveProposal
-    const tau2::T
+    # The leaf variance; it changes only with a sampled leaf scale.
+    tau2::T
     const sigest::Float64
     const sigest_method::Symbol
     const prior_only::Bool
@@ -324,7 +328,8 @@ const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, 
     :beta, :min_leaf_n, :max_depth, :grow_weight, :prune_weight, :change_weight,
     :swap_weight, :initial_sigma2, :check_every, :prior_only, :seed, :rng, :chain,
     :constraint_policy, :forced_terminal_policy, :variable_mass, :small_node_n,
-    :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention)
+    :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
+    :sample_leaf_scale)
 # Keywords of `_sampler` that only the package's own entry points pass (the
 # offset digest of `bart(...; offset)`); never forwarded from a caller.
 const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256,)
@@ -370,7 +375,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     constraint_policy = :local_legal_rule_prior, forced_terminal_policy = nothing,
     variable_mass = :uniform_eligible_variables, small_node_n = 0,
     small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
-    weights = nothing, weight_convention = :precision, offset_sha256 = nothing) where {T,B}
+    weights = nothing, weight_convention = :precision, offset_sha256 = nothing,
+    sample_leaf_scale = false) where {T,B}
     # The forced-terminal convention follows the constraint policy unless the
     # caller states it, in which case the configuration checks the pair.
     forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
@@ -422,6 +428,13 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         throw(ArgumentError("outcome must be GaussianOutcome(), ProbitOutcome() or " *
                             "LogitOutcome(), got $(repr(outcome))"))
     end
+    leaf_prior = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
+    if leaf_prior !== nothing
+        shape, scale = _realize_leaf_scale(leaf_prior, _leaf_variance(model),
+            model isa _BinaryConfig ? 1.0 : model.response_scale)
+        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = shape, leaf_variance_scale = scale)
+    end
     prior_only isa Bool || throw(ArgumentError(
         "prior_only must be true or false, got $(repr(prior_only))"))
     check = _check_integer("check_every", check_every; min = 0)
@@ -466,6 +479,14 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         _MoveCounters(), split, stream, realized_seed, chain_checked, weight_symbol, sigma2,
         0, 0, maximum(abs, target; init = zero(T)))
     return sampler
+end
+
+# A configuration with some fields replaced, through its validating keyword
+# constructor (every field of a configuration type is one of its keywords).
+function _with_model_fields(model::AbstractModelConfig; overrides...)
+    names = fieldnames(typeof(model))
+    current = NamedTuple{names}(Tuple(getfield(model, n) for n in names))
+    return typeof(model)(; merge(current, NamedTuple(overrides))...)
 end
 
 function BARTSampler(X::AbstractMatrix, y::AbstractVector; sigest = nothing,
@@ -621,6 +642,24 @@ function _draw_sigma2!(sampler::BARTSampler{T}) where {T}
     return sigma2
 end
 
+@noinline _throw_tau2(draw, T) = throw(NumericalStateError(
+    "the leaf variance draw $draw is not a positive finite number in $T"))
+
+# A sampled leaf variance: its inverse-gamma conditional given every leaf
+# value of the ensemble (src/leafscale.jl). The same draw with the
+# likelihood switched off, since `tau2` sees the leaves only.
+function _draw_leaf_variance!(sampler::BARTSampler{T}) where {T}
+    model = sampler.model
+    _samples_leaf_variance(model) || return sampler.tau2
+    count, sumsq = _forest_leaf_sumsq(sampler.trees)
+    draw = draw_leaf_variance(sampler.rng, model.leaf_variance_shape,
+        model.leaf_variance_scale, count, sumsq)
+    tau2 = T(draw)
+    (isfinite(tau2) && tau2 > 0) || _throw_tau2(draw, T)
+    sampler.tau2 = tau2
+    return tau2
+end
+
 # Probit, step 0: draw every latent given the current fit `f = y* - r` and
 # set the working response and the residual from it.
 function _draw_latents!(sampler::BARTSampler{T}) where {T}
@@ -657,6 +696,7 @@ function _sweep!(sampler::BARTSampler{T}) where {T}
         _draw_leaves!(rng, r, state, v, tau2, sampler.prior_only)
     end
     _draw_sigma2!(sampler)
+    _draw_leaf_variance!(sampler)
     workspace = sampler.workspace
     _update_split_state!(rng, sampler.split, sampler.trees, sampler.data.bins, sampler.prior,
         workspace.legal_first, workspace.legal_count, workspace.hist)
@@ -810,7 +850,9 @@ Then the noise variance is drawn from its inverse-gamma conditional given
 the residual sum of squares of the sampled ensemble
 ([`draw_noise_variance`](@ref)), weighted by the precision weights when
 there are any. A probit model first draws its latent variables and has no
-noise variance to draw. With a [`DirichletSplitPrior`](@ref) the split
+noise variance to draw. With `sample_leaf_scale` the leaf variance is drawn
+next from its inverse-gamma conditional given every leaf value
+([`draw_leaf_variance`](@ref)). With a [`DirichletSplitPrior`](@ref) the split
 probabilities and the concentration are updated last.
 
 The sampler keeps no draws; read its fields between calls. Calling

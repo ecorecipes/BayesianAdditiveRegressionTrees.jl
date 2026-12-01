@@ -250,7 +250,7 @@ function Base.show(io::IO, fit::RandomEffectsFit)
     return nothing
 end
 
-const _RFX_REFUSED = (:prior_only, :chain)
+const _RFX_REFUSED = (:prior_only, :chain, :sample_leaf_scale)
 
 """
     bart_random_effects(X, y, groups; basis = nothing, nsave = 1000, nburn = 1000,

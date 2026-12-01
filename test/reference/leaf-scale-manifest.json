@@ -1,0 +1,38 @@
+{
+  "schema": "bart-leaf-scale-screen/1",
+  "declaration": "Workload, functionals, margins, chains, run lengths, seeds and predicted verdicts for the black-box comparison of the package's sampled leaf variance (bart with sample_leaf_scale, backlog gap 1) with StochTree 0.4.5's sample_sigma2_leaf = TRUE, written on 2026-11-30 before any engine or package run on this workload or with these seeds. Seen beforehand: StochTree 0.4.5's help page of bart (sample_sigma2_leaf, sigma2_leaf_shape, sigma2_leaf_scale, sigma2_leaf_init documented as IG(sigma2_leaf_shape, sigma2_leaf_scale)); its permissive source (lab/code/permissive/stochtree-0.4.5: include/stochtree/variance_model.h, LeafNodeHomoskedasticVarianceModel, draws IG(a/2 + L/2, b/2 + S/2), so the prior it implements is IG(sigma2_leaf_shape / 2, sigma2_leaf_scale / 2); R/bart.R returns sigma2_leaf_samples on the standardized scale and sigma2_global_samples times var(y)); the screen of test/reference/weights-models-manifest.json, whose adapter and matching of priors this one follows. The engine is therefore given twice the package's shape and scale (converted to its standardized scale), which makes the two priors equal.",
+  "engine": {"id": "stochtree", "version": "0.4.5", "interface": "R: stochtree::bart(X_train, y_train, X_test), mean forest with sample_sigma2_leaf = TRUE; num_gfr = 0, one thread", "adapter": "test/reference/adapters/stochtree_leaf_scale.R"},
+  "regime": "data_dominated for the mean function and the noise scale: the engine's MCMC kernel has no enumerable stationary distribution and proposes its own cutpoints (lab/wiki/parity/stochtree-gaussian-mcmc.md), so the screen matches the priors (tree prior parameters, minimum leaf size, leaf-variance prior, noise prior, converted to the engine's standardized scale) and compares functionals that n = 400 observations dominate. The leaf scale is a functional of the number and size of the leaves, which depend on the tree kernel and the cutpoint grid as well as the data; its comparison is the one that can show a difference in the leaf-variance update itself (a halving or a missing L / 2 would move it by far more than the margin), and it is the one most exposed to the kernels' differences.",
+  "workloads": [
+    {
+      "id": "bart_leaf_scale",
+      "model": "bart",
+      "data": "n = 400, x1, x2 ~ U(0, 1) (StableRNG(20261201)), y = 2 sin(2 pi x1) + x2 + 0.5 e, e ~ N(0, 1). Probes x1 in {0.1, 0.3, 0.5, 0.7, 0.9} with x2 = 0.5.",
+      "model_settings": {"ntrees": 50, "alpha": 0.95, "beta": 2.0, "min_leaf_n": 1, "max_depth": "none (engine max_depth = -1)", "leaf_scale_prior": "the package's default InverseGammaLeafScale() (shape 1.5, harmonic mean 0.25 / (k^2 ntrees) on its transformed scale, k = 2); the engine gets sigma2_leaf_shape = 3, sigma2_leaf_scale = 2 b s^2 / var(y) and sigma2_leaf_init = 0.25 / (k^2 ntrees) s^2 / var(y), with b the package's realized scale and s its response scale", "noise_prior": "the package's default (nu = 3, q = 0.9, default sigest), converted to the engine's IG(shape, scale) on its standardized scale, as in the weights screen"},
+      "functionals": [
+        {"id": "f_x0.1", "what": "posterior mean of the regression function at the probe x1 = 0.1, original units", "margin": 0.1},
+        {"id": "f_x0.3", "what": "the same at x1 = 0.3", "margin": 0.1},
+        {"id": "f_x0.5", "what": "the same at x1 = 0.5", "margin": 0.1},
+        {"id": "f_x0.7", "what": "the same at x1 = 0.7", "margin": 0.1},
+        {"id": "f_x0.9", "what": "the same at x1 = 0.9", "margin": 0.1},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation, original units", "margin": "5 percent of the package's value"},
+        {"id": "leaf_sd", "what": "posterior mean of the leaf standard deviation in original units (package: sqrt(tau2) times its response scale; engine: sqrt(sigma2_leaf_samples) times sd(y))", "margin": "15 percent of the package's value"}
+      ]
+    }
+  ],
+  "runs": {
+    "package": "nchains = 8 with seed 20261201, nburn = 500, nsave = 1000",
+    "engine": "8 runs with random_seed 1 to 8, num_gfr = 0, num_burnin = 500, num_mcmc = 1000",
+    "arms": {
+      "P": "package, bart(...; sample_leaf_scale = true)",
+      "E": "engine, sample_sigma2_leaf = TRUE with the doubled hyperparameters above"
+    }
+  },
+  "decision": "Per functional: the difference D of the means of the per-chain posterior means (package minus engine) and its standard error SE = sqrt(s_p^2 / 8 + s_e^2 / 8) from the between-chain standard deviations. pass: |D| + 2 SE <= margin and SE <= margin / 4. fail: |D| - 2 SE > margin. Otherwise inconclusive. A comparison passes when every functional passes, fails when any fails.",
+  "comparisons": [
+    {"id": "matched", "package": "P", "engine": "E", "predicted": "pass", "why": "with the engine's hyperparameters doubled the two leaf-variance priors are the same inverse gamma and the conditionals are the same; the mean function and sigma are data-dominated; the leaf scale is predicted within 15 percent, with the risk stated under regime"}
+  ],
+  "amendments": [
+    {"id": 1, "date": "2026-11-30", "change": "nsave 1000 -> 3000 per chain in both arms (package nchains = 8, engine 8 runs; nburn 500, seeds, margins, functionals and decision rule unchanged)", "reason": "the original run was inconclusive (predicted pass): f_x0.5 had SE 0.0269 > margin / 4 = 0.025 with |D| = 0.0014; every other functional passed. A standard error above its bound is a run too short, so the chains are lengthened. The original summary is test/reference/results/summary-leaf-scale-original.json."}
+  ]
+}

@@ -515,6 +515,9 @@ The result is a named tuple:
   original units (empty for a binary model);
 - `nleaves`, `depth_sum`, `varcounts`: the tree statistics, as for the
   retained draws of [`BARTFit`](@ref);
+- `leaf_variance`: with `sample_leaf_scale`, the `nwarm × nchains` draws of
+  the leaf variance on the transformed scale, as the field `leaf_variance`
+  of [`BARTFit`](@ref); `nothing` for a fixed leaf scale;
 - `fitted`: the `nwarm × nchains × nrows` draws of the regression function
   at the rows of `Xnew`, in the units of [`predict`](@ref
   predict(::BARTFit, ::Any)) (which needs the trees, `retain = :trees`), or
@@ -565,7 +568,9 @@ function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {
             _prediction_offsets(fit, offset, nrows))
     end
     return (phase = copy(warm.phase), sigma = copy(warm.sigma), nleaves = copy(warm.nleaves),
-        depth_sum = copy(warm.depth_sum), varcounts = copy(warm.varcounts), fitted = fitted)
+        depth_sum = copy(warm.depth_sum), varcounts = copy(warm.varcounts),
+        leaf_variance = warm.leaf_variance === nothing ? nothing : copy(warm.leaf_variance),
+        fitted = fitted)
 end
 
 function _warmup_fitted(fit::BARTFit{T}, warm::_WarmupDraws{T}, bins::AbstractMatrix,

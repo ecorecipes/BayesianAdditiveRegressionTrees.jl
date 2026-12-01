@@ -250,12 +250,18 @@ reference_transition(; kwargs...) =
     # scale, Geweke joint-distribution tests (uses test_m11_uniform.jl's
     # helpers, so it runs after it).
     _inc("test_weights_verification.jl")
+    # Backlog gap 1: a sampled leaf variance in bart, bart_basis and bcf
+    # (closed-form conditional, exact posterior, Geweke tests).
+    _inc("test_leaf_scale.jl")
     _inc("test_ecological_interfaces.jl")
     # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
     # "Feature-superset audit (2026-11-30)").
     _inc("test_inspection.jl")
     _inc("test_offset.jl")
     _inc("test_warmup.jl")
+    # The features above with each other, the shared verbs and the sampled
+    # leaf scale (merged together before release).
+    _inc("test_feature_interactions.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

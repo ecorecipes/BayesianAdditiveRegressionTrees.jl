@@ -110,8 +110,9 @@ other scalar (an R-hat near one, no trend).
 BART.jl's bandwidth prior of its soft trees has no counterpart here and is
 omitted. Under `constraint_policy = :globally_conditioned_prior` the tree
 prior is unnormalized, so the deviance is shifted by a constant. Binary
-fits and fits with a [`DirichletSplitPrior`](@ref) are not supported (a
-`NotImplementedError`); the fit must have retained trees. The cost per draw
+fits, fits with a [`DirichletSplitPrior`](@ref) and fits with a sampled
+leaf scale (`sample_leaf_scale`, whose prior the deviance has no term for)
+are not supported (a `NotImplementedError`); the fit must have retained trees. The cost per draw
 is that of a Cholesky factor of order `min(n, L)`.
 
 # Example
@@ -134,6 +135,11 @@ function tree_deviance(fit::BARTFit{T}) where {T}
     model.split_prior isa DirichletSplitPrior && throw(NotImplementedError("tree_deviance",
         "the tree deviance under a DirichletSplitPrior", "UniformSplitPrior() or " *
         "FixedSplitPrior"))
+    # BART.jl's deviance has a fixed leaf variance and no term for its prior;
+    # with a sampled one (backlog gap 1) it is not defined.
+    _samples_leaf_variance(model) && throw(NotImplementedError("tree_deviance",
+        "the tree deviance with a sampled leaf variance (sample_leaf_scale)",
+        "a fit with a fixed leaf scale"))
     forests = _forests(fit)
     data = fit.data
     n, p = size(data.bins)

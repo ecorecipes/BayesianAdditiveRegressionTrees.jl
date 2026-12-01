@@ -31,6 +31,7 @@ posterior_predictive!
 credible_interval(::BARTFit, ::Any)
 predictive_interval(::BARTFit, ::Any)
 sigma(::BARTFit)
+leaf_scale(::BARTFit)
 ```
 
 The same verbs for the other fit types are documented on each model's page

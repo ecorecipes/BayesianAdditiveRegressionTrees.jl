@@ -279,6 +279,11 @@ dbarts' and BayesTree's `pd2bart`, on the product of the two grids (a tuple
 of two grids, `nothing` for a default one of up to `ngrid = 10` values): the
 method for the other fit types describes the result. ICE curves are for one variable only.
 
+For a fit made with per-row offsets (`bart(...; offset)`) the curves are
+those of the tree ensemble `c + s f(x)` without the offsets, which are known
+terms of the rows and not functions of the predictors (add the mean offset
+of the rows for the level of `y`).
+
 The result is a named tuple with `variable` (the name), `grid`, `draws`
 (`nsave × nchains × G` draws of the partial dependence), `mean`, `lower`
 and `upper` (length `G`), and with `ice = true` also `rows`, `ice_mean`,
