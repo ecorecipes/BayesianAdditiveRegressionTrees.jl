@@ -284,12 +284,14 @@ t_sparse = @elapsed bart(X, y; nburn = 200, nsave = 200, seed = 5,
 @printf("load average at the time: %.1f (12 cores)\n", Sys.loadavg()[1])
 ```
 
-    400 sweeps, one chain: uniform 1.05 s, sparse 5.09 s
-    load average at the time: 29.9 (12 cores)
+    400 sweeps, one chain: uniform 0.31 s, sparse 0.41 s
+    load average at the time: 11.7 (12 cores)
 
-Here the sparse sweep takes several times as long as the uniform one.
-These are single timings on one machine with 100 predictors, not a
-benchmark.
+Here the sparse chain takes a little longer than the uniform one. These
+are single timings on one machine with 100 predictors, not a benchmark;
+the recorded comparison over 10, 100 and 500 predictors is the
+split-prior benchmark report of 2026-11-30 in the project’s wiki
+(`lab/wiki/benchmarks/split-prior-2026-11-30.md`).
 
 ## Notes
 
