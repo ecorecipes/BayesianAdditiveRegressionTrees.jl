@@ -211,7 +211,9 @@ DEALINGS IN THE SOFTWARE.
   (vector leaves: the multivariate likelihood ratio and leaf conditional, the
   stabilized Cholesky factor, the Wishart and diagonal-gamma precision
   updates, the probit augmentation of binary components, the default priors
-  of the interface). `test/reference/adapters/bartz_fixed_depth.py` and
+  of the interface, and masked (missing) response entries: zero precision at
+  a masked entry, per-component counts, the diagonal error precision under a
+  per-entry mask and the defaults from the observed entries). `test/reference/adapters/bartz_fixed_depth.py` and
   `test/reference/adapters/bartz_multivariate.py` call bartz and contain none
   of its code (the latter replicates, to recover its Bartlett factor, the
   six-line body of bartz's `_sample_wishart_bartlett`).

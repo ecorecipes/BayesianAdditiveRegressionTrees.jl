@@ -74,6 +74,8 @@ const _FIELDS_ADDED_V4 = Dict{String,Vector{String}}(
     # Per-row offsets of `bart(...; offset)` (gap 18).
     "GaussianModelConfig" => ["offset_sha256"],
     "BARTFit" => ["offset"],
+    # Masked response entries of the multivariate model (gap 25).
+    "MultivariateFit" => ["missing"],
 )
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

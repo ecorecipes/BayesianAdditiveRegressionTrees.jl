@@ -265,6 +265,7 @@
         @test predict(old, [0.5;;]) == [0.853003594052753]
         Y = hcat(sin.(3 .* vec(X)), cos.(3 .* vec(X)))
         mv = load_fit(joinpath(dir, "multivariate.bart"))
+        @test mv.missing === nothing
         @test predict(mv, [0.5;;]) == [0.8344247425085328 -0.1096095375015661]
         @test predict(mv, X) == predict(bart_multivariate(X, Y; ntrees = 4, nburn = 5,
             nsave = 4, seed = 20261130), X)

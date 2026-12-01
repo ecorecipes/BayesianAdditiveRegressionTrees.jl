@@ -72,8 +72,32 @@ for a continuous one (`scale = :latent` gives the offset plus the forest for
 every component). [`error_covariance`](@ref) and [`leaf_covariance`](@ref)
 return the draws of ``P^{-1}`` and ``\Lambda^{-1}``.
 
-Not available: error scales, missing responses and sparsity of bartz, GPU
-backends, and vector leaves on the package's pointer-based trees.
+## Missing responses
+
+`missing` masks entries of `Y` that were not observed (bartz's `missing`):
+a vector of `n` Booleans masks whole rows, an `n × K` Boolean matrix single
+entries; `true` means masked, and the value of `Y` there may be anything,
+`NaN` included. A masked entry has zero error precision: it enters neither
+the leaf conditionals nor the update of ``P``, and the default offset, leaf
+scale and error scale are computed from the observed entries. Because
+masking one entry of a correlated error is not the marginal model of the
+others, an entry mask makes ``P`` diagonal even when every component is
+continuous; a row mask keeps it dense. The regression function is predicted
+at the masked entries like anywhere else.
+
+```jldoctest multivariate
+julia> Ymiss = copy(Y); Ymiss[1:10, 1] .= NaN;
+
+julia> masked = bart_multivariate(X, Ymiss; outcome_types = [:continuous, :binary],
+           missing = isnan.(Ymiss), max_depth = 2, ntrees = 20, nburn = 200,
+           nsave = 200, seed = 11);
+
+julia> masked.priors.error_mode, size(masked.missing)
+(:diagonal, (80, 2))
+```
+
+Not available: error scales and sparsity of bartz, GPU backends, and vector
+leaves on the package's pointer-based trees.
 
 ## Evidence
 
