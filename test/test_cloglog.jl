@@ -184,6 +184,21 @@ end
         wrong = exp.(wrong .- maximum(wrong))
         wrong ./= sum(wrong)
         @test maximum(abs.(got .- wrong) ./ max.(se, 1e-12)) > CL_Z
+
+        # Backlog gap 11: chains started by five grow-from-root sweeps and
+        # no other burn-in target the same posterior.
+        got_w, se_w, _ = cl_chain_stats(length(trees), 40) do c
+            fit = bart_cloglog(X, y; ntrees = 1, max_depth = 2, leaf_shape = a, leaf_rate = b,
+                nsave = 10_000, nburn = 0, ngfr = 5, seed = 1700 + c)
+            ([index[tree_key(fit.trees[d][1])] for d in 1:fit.nsave], 0.0)
+        end
+        z_w = abs.(got_w .- exact) ./ max.(se_w, 1e-12)
+        @test maximum(z_w[exact .> 1e-3]) < CL_Z
+        @test all(got_w[exact .<= 1e-3] .< 5e-3)
+        @test maximum(se_w) < 0.01
+        get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
+            println("  cloglog binary after grow-from-root: worst |z| = ",
+                round(maximum(z_w[exact .> 1e-3]); digits = 2))
     end
 
     @testset "exact posterior of one tree and the cutpoint, three categories" begin

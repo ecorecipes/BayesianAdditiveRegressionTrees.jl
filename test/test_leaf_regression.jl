@@ -183,6 +183,22 @@ end
         @test maximum(z[exact .> 1e-3]) < LR_Z
         @test all(mean[exact .<= 1e-3] .< 5e-3)
         @test maximum(se) < 0.01
+        # Backlog gap 11: the exact chain started by ten grow-from-root
+        # sweeps (and nothing else) targets the same posterior.
+        w = BasisSampler(p.X, p.y, p.W; ntrees = 1, seed = 140 + d, p.kw...)
+        grow_from_root!(w, 10)
+        @test w.nsweeps == 10
+        mean_w, se_w = lr_batch_stats(length(trees), LR_BATCHES, 5_000) do
+            sample!(w, 1)
+            index[tree_key(w.trees[1].tree)]
+        end
+        z_w = abs.(mean_w .- exact) ./ max.(se_w, 1e-12)
+        @test maximum(z_w[exact .> 1e-3]) < LR_Z
+        @test all(mean_w[exact .<= 1e-3] .< 5e-3)
+        @test maximum(se_w) < 0.01
+        get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
+            println("  basis, $d columns, exact chain after grow-from-root: worst |z| = ",
+                round(maximum(z_w[exact .> 1e-3]); digits = 2))
     end
 
     @testset "exact joint posterior of two trees" begin

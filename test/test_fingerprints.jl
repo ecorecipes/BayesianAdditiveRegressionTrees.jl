@@ -120,9 +120,11 @@
         # Format 1 serializes every field but `ngfr`, which format 2 adds
         # (M10) and which appears only when it is positive.
         # Format 3 (superset gap 15) adds `initial_trees_sha256`, which
-        # appears only for a supplied starting ensemble.
+        # appears only for a supplied starting ensemble, and
+        # `bart-transition/gfr-subsample-1` (backlog gap 11)
+        # `num_features_subsample`, only with a feature subsample.
         for f in fieldnames(TransitionConfig)
-            f in (:ngfr, :initial_trees_sha256) && continue
+            f in (:ngfr, :initial_trees_sha256, :num_features_subsample) && continue
             @test String(f) in transition_keys
         end
     end
@@ -141,7 +143,8 @@
         @test transition_fingerprint(warm) == warm_digest
         @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
-                Set(["initial_trees_sha256"])), Set(keys(JSON.parse(warm_string))))
+                Set(["initial_trees_sha256", "num_features_subsample"])),
+            Set(keys(JSON.parse(warm_string))))
         @test transition_fingerprint(reference_transition(; ngfr = 5,
             adaptation = :grow_from_root_warm_start)) == warm_digest
         @test transition_fingerprint(reference_transition(; ngfr = 0, adaptation = :none)) ==
@@ -165,8 +168,8 @@
         @test transition_fingerprint(start) == bytes2hex(sha256(start_string))
         @test transition_fingerprint(start) ==
               "aadf6297e9a7bffef0d71c43f03163396b5a94348b2fdc4fc40df4424b4629a7"
-        @test issubset(Set(String.(fieldnames(TransitionConfig))),
-            Set(keys(JSON.parse(start_string))))
+        @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
+                Set(["num_features_subsample"])), Set(keys(JSON.parse(start_string))))
         @test transition_fingerprint(reference_transition(; initialization = :root_only)) ==
               transition_digest
         @test_throws ArgumentError reference_transition(; ngfr = -1)
@@ -294,6 +297,7 @@
             (; nchains = 4),
             (; ngfr = 1),
             (; initialization = :supplied_ensemble, initial_trees_sha256 = "c"^64),
+            (; ngfr = 1, num_features_subsample = 2),
         )
         digests = [transition_fingerprint(reference_transition(; kw...)) for kw in changes]
         @test all(!=(transition_digest), digests)
@@ -306,7 +310,8 @@
         push!(varied, :initial_trees_sha256)
         @test transition_fingerprint(reference_transition(;
             initialization = :supplied_ensemble, initial_trees_sha256 = "d"^64)) !=
-              digests[end]
+              digests[end-1]
+        push!(varied, :num_features_subsample)
         # `adaptation` follows from `ngfr`.
         single_valued = setdiff(Set(keys(BART._TRANSITION_OPTIONS)), Set([:adaptation]))
         push!(varied, :adaptation)

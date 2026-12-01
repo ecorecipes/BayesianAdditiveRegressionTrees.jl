@@ -67,10 +67,16 @@
 # string of a configuration without the options has none of the new keys) and
 # loads as the same fit. Such a record that already holds one of the fields is
 # damaged.
+#
+# Version 5 (unreleased; backlog gap 11 and any other branch developed against
+# version 4) adds the fields of `_FIELDS_ADDED_V5` in the same way: a record of
+# version 1 to 4 is read by inserting the value each takes in a fit made
+# without the option it records (no grow-from-root sweeps: `ngfr = 0` and no
+# feature subsample).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 4
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
+const _FIT_FORMAT_VERSION = 5
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -97,6 +103,23 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
         "MultivariateFit" => ["missing" => none],
         # Grow and prune counts per chain, read by `acceptance_rates` (M11).
         "FixedDepthFit" => ["move_counts" => none],
+    )
+end
+
+# Type name => the fields added in version 5, each with a function giving the
+# node of its value in a record of version 1 to 4.
+const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
+    zero = () -> _node("int", "v" => Int64(0)),
+    # Grow-from-root warm-start sweeps and their feature subsample (gap 11).
+    gfr = ("ngfr" => zero, "num_features_subsample" => none)
+    Dict{String,Vector{Pair{String,Function}}}(
+        "TransitionConfig" => ["num_features_subsample" => none],
+        "BasisFit" => [gfr...],
+        "RandomEffectsFit" => [gfr...],
+        "CloglogFit" => [gfr...],
+        "HeteroskedasticFit" => [gfr..., "variance_num_features_subsample" => none],
+        "BCFFit" => ["ngfr" => zero, "num_features_subsample_mu" => none,
+            "num_features_subsample_tau" => none],
     )
 end
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
@@ -345,6 +368,7 @@ function _fit_from_document(document)
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
     version < 4 && _upgrade_v3!(root)
+    version < 5 && _upgrade_v4!(root)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -400,41 +424,54 @@ end
 # A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
 # the value of a fit made without the options they record, in every struct
 # node of the listed types, however deeply nested.
-function _upgrade_v3!(node)
+_upgrade_v3!(node) = _insert_added_fields!(node, _FIELDS_ADDED_V4, 4)
+
+# A record of version 1 to 4 lacks the fields of `_FIELDS_ADDED_V5`, supplied
+# in the same way.
+_upgrade_v4!(node) = _insert_added_fields!(node, _FIELDS_ADDED_V5, 5)
+
+function _insert_added_fields!(node, table, version::Int)
     if node isa AbstractVector
-        foreach(_upgrade_v3!, node)
+        foreach(item -> _insert_added_fields!(item, table, version), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            added = get(table, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
                 for (name, value) in added
                     haskey(fields, name) && _throw_corrupt(
-                        "a record older than version 4 has the field $(repr(name)) of " *
-                        "$(node["type"])")
+                        "a record older than version $version has the field $(repr(name)) " *
+                        "of $(node["type"])")
                     fields[name] = value()
                 end
             end
         end
-        foreach(_upgrade_v3!, values(node))
+        foreach(item -> _insert_added_fields!(item, table, version), values(node))
     end
     return node
 end
 
-# The inverse of `_upgrade_v3!`, for the tests: delete the fields of
-# `_FIELDS_ADDED_V4` from every struct node, as a record of version 3 has them.
-function _strip_v4_fields!(node)
+# The inverse of `_upgrade_v3!` and `_upgrade_v4!`, for the tests: delete the
+# fields added in versions 4 and 5 from every struct node, as a record of
+# version 3 has them.
+_strip_v4_fields!(node) =
+    _delete_added_fields!(_delete_added_fields!(node, _FIELDS_ADDED_V5), _FIELDS_ADDED_V4)
+
+# Delete the fields of `_FIELDS_ADDED_V5`, as a record of version 4 has them.
+_strip_v5_fields!(node) = _delete_added_fields!(node, _FIELDS_ADDED_V5)
+
+function _delete_added_fields!(node, table)
     if node isa AbstractVector
-        foreach(_strip_v4_fields!, node)
+        foreach(item -> _delete_added_fields!(item, table), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            added = get(table, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
                 foreach(entry -> delete!(fields, first(entry)), added)
             end
         end
-        foreach(_strip_v4_fields!, values(node))
+        foreach(item -> _delete_added_fields!(item, table), values(node))
     end
     return node
 end
@@ -619,7 +656,9 @@ end
 
 Read a fit written by [`save_fit`](@ref), of whatever fit type it holds
 (records of format versions 1 and 2 hold a [`BARTFit`](@ref); records of
-versions 1 to 3 are read as fits with fixed leaf variances). The format (binary or JSON) is
+versions 1 to 3 are read as fits with fixed leaf variances, and records of
+versions 1 to 4 as fits without grow-from-root sweeps in the models other
+than `bart`). The format (binary or JSON) is
 recognised from the first bytes; a JSON record needs the JSON package to be
 loaded. A record of an unknown format version is an error that names the
 version, and a record whose contents do not match its recorded fingerprints

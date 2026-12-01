@@ -58,6 +58,8 @@ log-log model for a binary or ordinal outcome.
   [`class_probabilities`](@ref) is `labels[k]`).
 - `leaf_shape`, `leaf_rate`, `cutpoint_shape`, `cutpoint_rate`: the priors.
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
+- `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
+  chain and their feature subsample (`0` and `nothing` without them).
 
 # Example
 
@@ -86,6 +88,10 @@ struct CloglogFit
     nburn::Int
     nthin::Int
     nchains::Int
+    # Grow-from-root warm-start sweeps per chain and their feature subsample
+    # (fit format 5).
+    ngfr::Int
+    num_features_subsample::Union{Nothing,Int}
 end
 
 function Base.show(io::IO, fit::CloglogFit)
@@ -272,12 +278,47 @@ function _cloglog_sweep!(st::_CloglogState)
     return st
 end
 
+# The per-row terms w and s of tree t's update, with tree t removed from eta.
+function _cloglog_tree_terms!(st::_CloglogState, t::Int)
+    _cloglog_apply!(st, t, -1.0)
+    for i in eachindex(st.w)
+        y = st.codes[i]
+        below = y < st.K - 1
+        st.s[i] = below ? 1.0 : 0.0
+        st.w[i] = exp(st.eta[i]) * ((below ? st.z[i] * exp(st.gamma[y+1]) : 0.0) +
+                                    st.seg[y+1])
+    end
+    return st
+end
+
+# A grow-from-root sweep (backlog gap 11; derivation in
+# lab/wiki/provenance/grow-from-root-models.md): the latents, then every tree
+# regrown from the root given the latents and the other trees, the split
+# weights using the integrated likelihood of `_cloglog_leaf_log_marginal` (a
+# `_GFRGammaKernel` with x = s, y = w and both scales 1) and its leaves drawn
+# from their gamma conditionals, then the cutpoints, as in `_cloglog_sweep!`.
+function _cloglog_gfr_sweep!(st::_CloglogState, workspace::_GFRKernelWorkspace,
+    subsample::Union{Nothing,Int})
+    _cloglog_latents!(st)
+    for t in eachindex(st.trees)
+        _cloglog_tree_terms!(st, t)
+        kernel = _GFRGammaKernel(st.s, st.w, 1.0, 1.0, st.a, st.b)
+        st.trees[t] = _gfr_model_tree(st.rng, st.data, st.prior, kernel, workspace, subsample,
+            st.zero_residual)
+        _cloglog_draw_leaves!(st, t)
+        _cloglog_apply!(st, t, 1.0)
+    end
+    _cloglog_cutpoints!(st)
+    return st
+end
+
 """
     bart_cloglog(X, y; ntrees = 50, nsave = 1000, nburn = 1000, nthin = 1,
                  alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
                  leaf_prior_calibration = 1.5, leaf_shape = nothing, leaf_rate = nothing,
                  cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing,
-                 seed = nothing, rng = nothing) -> CloglogFit
+                 ngfr = 0, num_features_subsample = nothing, seed = nothing,
+                 rng = nothing) -> CloglogFit
 
 Fit BART with a complementary log-log link to a binary or ordinal outcome.
 `y` holds integer labels whose distinct values are consecutive (for example
@@ -308,10 +349,16 @@ conditionals, then the free increments. `nburn` sweeps are discarded and
 `nsave` kept, one every `nthin`, in each of `nchains` chains (run in
 parallel when Julia has several threads; a seed alone reproduces the run).
 Without `seed` or `rng` the run is unseeded and the drawn seed recorded.
-Observation weights, change and swap moves and grow-from-root sweeps are not
-offered: the model has no noise variance for a weight to scale. Passing
-`weights` or `weight_convention` other than `nothing` raises a
-`NotImplementedError` naming the keyword.
+With `ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps
+([`grow_from_root!`](@ref)): the latent variables, then every tree regrown
+from the root with its leaves' gamma prior integrated out of the split
+weights given the latents, then the increments. They are an approximate
+warm start and are never kept; `num_features_subsample` subsamples the
+predictors of each regrown tree.
+Observation weights and change and swap moves are not offered: the model
+has no noise variance for a weight to scale. Passing `weights` or
+`weight_convention` other than `nothing` raises a `NotImplementedError`
+naming the keyword.
 
 Read the fit with [`class_probabilities`](@ref), `predict(fit, X)` (the
 posterior mean class probabilities) and `fitted(fit)`.
@@ -337,7 +384,8 @@ julia> p[1, 1] > 0.5, p[2, 3] > 0.5
 function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave = 1000,
     nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
     leaf_prior_calibration::Real = 1.5, leaf_shape = nothing, leaf_rate = nothing,
-    cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing, seed = nothing,
+    cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing, ngfr = 0,
+    num_features_subsample = nothing, seed = nothing,
     rng = nothing, weights = nothing, weight_convention = nothing)
     _refuse_observation_weights("bart_cloglog", weights, weight_convention; planned = true,
         reason = "the model has no noise variance for a weight to scale")
@@ -359,6 +407,10 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
         max_depth = max_depth)
     chains = _check_integer("nchains", nchains; min = 1)
+    warm = _check_integer("ngfr", ngfr; min = 0)
+    _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
+        size(data.bins, 2))
     streams, realized_seed = _chain_streams(seed, rng, chains)
     n = length(codes)
     function run_chain(c)
@@ -369,6 +421,12 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
             zero_residual, codes, K, a, b, ag, bg, zeros(n), zeros(n), zeros(K - 1), zeros(K),
             zeros(n), zeros(n), streams[c])
         _cloglog_seg!(st)
+        if warm > 0
+            workspace = _GFRKernelWorkspace(data, 2)
+            for _ in 1:warm
+                _cloglog_gfr_sweep!(st, workspace, subsample)
+            end
+        end
         for _ in 1:warmup
             _cloglog_sweep!(st)
         end
@@ -386,7 +444,7 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     parts = _run_chains(run_chain, chains)
     return CloglogFit(data, _pool_chains([p.trees for p in parts]),
         _pool_chains_last([p.gamma for p in parts]), labels, a, b, ag, bg, realized_seed, draws,
-        warmup, step, chains)
+        warmup, step, chains, warm, subsample)
 end
 
 # Class probabilities of draw d for the linear predictor eta, into out[1:K].

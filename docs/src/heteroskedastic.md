@@ -85,8 +85,12 @@ against the moments of their inverse-gamma conditional; and the long-run
 frequencies of the trees of a variance ensemble of one tree against the
 exact posterior over every tree of a small support.
 
-Not offered yet: a variance ensemble with a basis, random effects, a binary outcome, several chains or
-grow-from-root sweeps.
+Grow-from-root warm-start sweeps of both ensembles are offered (`ngfr`,
+`num_features_subsample`, `variance_num_features_subsample`; see
+[Grow-from-Root Warm Starts](gfr.md)).
+
+Not offered yet: a variance ensemble with a basis, random effects or a
+binary outcome.
 
 ## StochTree's variance forest
 

@@ -685,6 +685,11 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `adaptation`: `:none` when `ngfr = 0` and `:grow_from_root_warm_start`
   otherwise. It follows from `ngfr` and need not be given; a value that
   contradicts `ngfr` raises `ArgumentError`.
+- `num_features_subsample = nothing`: the number of predictors each tree of
+  a grow-from-root sweep is grown from (see [`grow_from_root!`](@ref)), a
+  positive integer, only with `ngfr > 0`. A configuration with one is
+  serialized in the format `bart-transition/gfr-subsample-1`; every other
+  one keeps its format and digest.
 - `initialization = :root_only`: every chain starts from root-only trees.
   `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
   chain from the trees the caller supplied; `initial_trees_sha256`, the
@@ -754,6 +759,10 @@ struct TransitionConfig
     # ensemble (`initialization = :supplied_ensemble`), or `nothing`. Written
     # to the canonical string (format 3) only when set.
     initial_trees_sha256::Union{Nothing,String}
+    # Backlog gap 11: the feature subsample of the grow-from-root sweeps, or
+    # `nothing`. Written to the canonical string (format
+    # `bart-transition/gfr-subsample-1`) only when set.
+    num_features_subsample::Union{Nothing,Int}
 
     function TransitionConfig(;
         seed,
@@ -779,8 +788,15 @@ struct TransitionConfig
         nchains = 1,
         ngfr = 0,
         initial_trees_sha256 = nothing,
+        num_features_subsample = nothing,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
+        subsample_checked = num_features_subsample === nothing ? nothing :
+                            _check_integer("num_features_subsample", num_features_subsample;
+            min = 1)
+        subsample_checked === nothing || ngfr_checked > 0 || throw(ArgumentError(
+            "num_features_subsample applies to grow-from-root sweeps only and needs " *
+            "ngfr > 0, got num_features_subsample = $subsample_checked with ngfr = 0"))
         initialization_checked = _transition_option(:initialization, initialization)
         trees_digest = if initialization_checked === :supplied_ensemble
             initial_trees_sha256 === nothing && throw(ArgumentError(
@@ -832,6 +848,7 @@ struct TransitionConfig
             _check_seed("seed", seed),
             ngfr_checked,
             trees_digest,
+            subsample_checked,
         )
     end
 end
@@ -868,6 +885,12 @@ const _TRANSITION_FORMAT_V2 = "bart-transition/2"
 # Runs from a supplied starting ensemble: the keys of format 2 (with `ngfr`,
 # which is then zero) and `initial_trees_sha256` after `initialization`.
 const _TRANSITION_FORMAT_V3 = "bart-transition/3"
+# Runs whose grow-from-root sweeps subsample the predictors (backlog gap 11):
+# the keys of format 2 with `num_features_subsample` after `ngfr`. A
+# subsample needs grow-from-root sweeps, which a supplied ensemble excludes,
+# so the key never meets `initial_trees_sha256`. Named apart from the
+# numbered formats, which other unreleased branches may extend.
+const _TRANSITION_FORMAT_GFR_SUBSAMPLE = "bart-transition/gfr-subsample-1"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1028,10 +1051,13 @@ end
 
 function _canonical_string(t::TransitionConfig)
     supplied = t.initial_trees_sha256 !== nothing
+    subsampled = t.num_features_subsample !== nothing
     warm = (t.ngfr > 0 || supplied) ? ("ngfr" => t.ngfr,) : ()
+    subsample = subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
     start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) : ()
     return _canonical_json((
         "format" => supplied ? _TRANSITION_FORMAT_V3 :
+                    subsampled ? _TRANSITION_FORMAT_GFR_SUBSAMPLE :
                     t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,
         "grow_weight" => t.grow_weight,
@@ -1050,6 +1076,7 @@ function _canonical_string(t::TransitionConfig)
         "initial_sigma2" => t.initial_sigma2,
         "adaptation" => t.adaptation,
         warm...,
+        subsample...,
         "nburn" => t.nburn,
         "nsave" => t.nsave,
         "nthin" => t.nthin,

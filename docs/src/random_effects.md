@@ -102,8 +102,13 @@ two-group problem. The quadrature test fails (|z| of 5.7, and 7.2 for the
 prior) when the variance update of StochTree 0.4.5 is put in its place; see
 below.
 
-Not offered yet: a probit or logit outcome with random effects, observation weights, several chains, single
-precision, and grow-from-root sweeps for this model.
+Grow-from-root warm-start sweeps are offered (`ngfr`,
+`num_features_subsample`; see [Grow-from-Root Warm Starts](gfr.md)): the
+trees are regrown against the response with the current random effects
+removed, then the random effects are drawn as in a sweep.
+
+Not offered yet: a probit or logit outcome with random effects, single
+precision.
 
 ## StochTree's random effects
 

@@ -111,8 +111,10 @@ negative control, the hyperparameters halved, fails) and the bit-identity
 of that sweep with `bcf`.
 
 Not offered: a treatment intercept, adaptive coding of a binary treatment,
-several treatment columns, random effects or a variance forest with it,
-and grow-from-root sweeps.
+several treatment columns, random effects or a variance forest with it.
+Grow-from-root warm-start sweeps of both forests are offered (`ngfr`,
+`num_features_subsample_mu`, `num_features_subsample_tau`; see
+[Grow-from-Root Warm Starts](gfr.md)), but not with a sampled leaf scale.
 
 ## StochTree's `bcf()`
 

@@ -137,7 +137,8 @@ draws are read with `leaf_scale(fit)`. Which entry points take it:
 | [`bcf`](@ref) | `sample_leaf_scale_mu`, `sample_leaf_scale_tau` | [`leaf_scale(fit, :mu)`](@ref leaf_scale(::BCFFit, ::Symbol)) |
 
 The other entry points refuse it with an error that names the keyword:
-`ngfr > 0` and [`grow_from_root!`](@ref), [`bart_random_effects`](@ref),
+grow-from-root sweeps (`ngfr > 0` in every model that offers them, and
+[`grow_from_root!`](@ref)), [`bart_random_effects`](@ref),
 [`bart_heteroskedastic`](@ref), [`bart_basis`](@ref) with several basis
 columns, and the models with their own samplers (the fixed-depth,
 multivariate, soft, categorical-subset, MIA and particle-Gibbs models,

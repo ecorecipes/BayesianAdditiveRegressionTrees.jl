@@ -4,6 +4,27 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Grow-from-root warm starts in the M7 models, and feature subsampling
+  (backlog gap 11).** `ngfr` in `bart_basis` (and `grow_from_root!` on a
+  `BasisSampler`), `bcf`, `bart_random_effects`, `bart_heteroskedastic` and
+  `bart_cloglog`, each with the split weights of its own leaf prior and
+  likelihood; `num_features_subsample` (StochTree's option) in `bart`,
+  `grow_from_root!` and those models (`num_features_subsample_mu` and
+  `_tau` in `bcf`, `variance_num_features_subsample` in
+  `bart_heteroskedastic`). A sampled leaf scale with `ngfr > 0` is refused,
+  as in `bart`. **Fit format version 5** adds, in `_FIELDS_ADDED_V5`
+  (`src/serialization.jl`): `TransitionConfig.num_features_subsample`;
+  `ngfr` and `num_features_subsample` in `BasisFit`, `RandomEffectsFit` and
+  `CloglogFit`, with `variance_num_features_subsample` in
+  `HeteroskedasticFit`; `ngfr`, `num_features_subsample_mu` and
+  `num_features_subsample_tau` in `BCFFit`. A record of versions 1 to 4 is
+  read as a fit without warm-start sweeps (`ngfr = 0`, no subsample); one
+  that holds a version-5 field is refused as damaged. **Transition format
+  `bart-transition/gfr-subsample-1`**: the keys of `bart-transition/2` with
+  `num_features_subsample` after `ngfr`, used only when a subsample is set;
+  every other configuration keeps its format and digest, and no pin moves.
+  With `ngfr = 0` (the default) every model draws exactly what it drew
+  before.
 - **One fit format 4 and one `bart-gaussian-model/4` for the shared verbs,
   the superset gaps and the sampled leaf scales (merge before release).**
   The three were developed in parallel, and each bumped the fit format from

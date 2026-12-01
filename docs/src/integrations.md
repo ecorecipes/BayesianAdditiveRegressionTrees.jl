@@ -165,13 +165,17 @@ There are two encodings of one format:
   the same bits (and as their bits in hexadecimal for a NaN that carries a
   payload); 64-bit unsigned integers are stored as decimal strings.
 
-A record is a document with `"format"`, `"version"` (currently 4; versions 1
-and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 and 4 hold any
+A record is a document with `"format"`, `"version"` (currently 5; versions 1
+and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 to 5 hold any
 fit type; version 4 adds the move counts of a [`FixedDepthFit`](@ref), the
 offsets and kept warm-up draws of a [`BARTFit`](@ref), the mask of a
 [`MultivariateFit`](@ref), the digest of a supplied starting ensemble and the
 fields of a sampled leaf scale, and a record of versions 1 to 3 is read with
-each of them empty, as a fit made without the option it records),
+each of them empty, as a fit made without the option it records; version 5
+adds the grow-from-root sweeps and feature subsamples of the basis,
+random-effects, heteroskedastic, causal-forest and cloglog fits and the
+feature subsample of a run's transition configuration, read as absent from
+a record of versions 1 to 4),
 `"package_version"` (informational) and `"fit"`. The fit is a tree of
 tagged nodes: every package struct is written field by field with its type
 name and parameters, arrays with their element type and dimensions. The

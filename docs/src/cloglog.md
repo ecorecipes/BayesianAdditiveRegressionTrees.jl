@@ -85,8 +85,12 @@ law; the exact posterior over the trees of a one-tree binary model (whose
 leaves integrate in closed form) and over the trees and the free increment of
 a one-tree three-category model; and the recovery of class probabilities.
 
-Not offered: observation weights, change and swap moves, grow-from-root
-sweeps, random effects, several chains.
+Grow-from-root warm-start sweeps are offered (`ngfr`, see
+[Grow-from-Root Warm Starts](gfr.md)): the latent variables, then every tree
+regrown from the root with its leaf's gamma prior integrated out given the
+latents, then the increments.
+
+Not offered: observation weights, change and swap moves, random effects.
 
 ## StochTree's cloglog model
 

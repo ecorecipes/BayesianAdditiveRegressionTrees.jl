@@ -477,11 +477,12 @@ struct _WarmOutput{O<:_Output}
 end
 
 function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
-    nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing,_WarmOutput} = nothing)
+    nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing,_WarmOutput} = nothing;
+    subsample::Union{Nothing,Int} = nothing)
     if warm === nothing
         # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so
         # the chain is exactly the one of a run without it.
-        ngfr > 0 && grow_from_root!(sampler, ngfr)
+        ngfr > 0 && grow_from_root!(sampler, ngfr; num_features_subsample = subsample)
         sample!(sampler, nburn)
     else
         # The same sweeps one at a time, each saved after it is run when its
@@ -493,12 +494,12 @@ function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::In
                 ":local_legal_rule_prior"))
             workspace = _GFRWorkspace(sampler.data)
             for _ in 1:ngfr
-                _gfr_sweep!(sampler, workspace)
+                _gfr_sweep!(sampler, workspace, subsample)
                 row += 1
                 _save_draw!(warm.output, sampler, row, chain)
             end
         elseif ngfr > 0
-            grow_from_root!(sampler, ngfr)
+            grow_from_root!(sampler, ngfr; num_features_subsample = subsample)
         end
         for _ in 1:nburn
             sample!(sampler, 1)
@@ -621,6 +622,12 @@ Run:
   posterior. Recorded in `fit.transition` (`ngfr`, and
   `adaptation = :grow_from_root_warm_start`); only the default
   `constraint_policy` is supported.
+- `num_features_subsample = nothing`: with `ngfr > 0`, the number of
+  predictors each tree of a grow-from-root sweep is grown from, drawn afresh
+  for every tree in proportion to the predictors' weights in the tree prior
+  (StochTree's `num_features_subsample`; see [`grow_from_root!`](@ref)). The
+  exact sweeps use every predictor. Recorded in `fit.transition`; given
+  without `ngfr > 0` it raises `ArgumentError`.
 - `seed = nothing`, `rng = nothing`: `seed` (an integer in
   `0:typemax(UInt64)`) determines every chain. With `rng`, the seed is one
   `UInt64` drawn from it; with neither, one drawn from the default generator.
@@ -693,7 +700,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
     initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
-    kwargs...)
+    num_features_subsample = nothing, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -757,6 +764,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = nchains, ngfr = ngfr,
+        num_features_subsample = _check_features_subsample("num_features_subsample",
+            num_features_subsample, size(data.bins, 2)),
         initialization = start === nothing ? :root_only : :supplied_ensemble,
         initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start))
     if transition.ngfr > 0 && first_sampler.prior.grid
@@ -878,13 +887,14 @@ function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
     transition::TransitionConfig, warm::Union{Nothing,_WarmOutput} = nothing)
     nburn, nsave, nthin = transition.nburn, transition.nsave, transition.nthin
     ngfr = transition.ngfr
+    subsample = transition.num_features_subsample
     nchains = length(samplers)
     if nchains == 1 || Threads.nthreads() == 1
-        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm)
-                for chain in 1:nchains]
+        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
+                    subsample) for chain in 1:nchains]
     end
     tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave,
-                 nthin, warm) for chain in 1:nchains]
+                 nthin, warm; subsample) for chain in 1:nchains]
     results = map(tasks) do task
         try
             fetch(task)
