@@ -26,3 +26,6 @@ test/reference/.env
 # of every chain, tens of megabytes. The summaries are tracked.
 test/reference/results/*
 !test/reference/results/summary-*.json
+
+# Papers downloaded for local reading (publisher copies; not redistributed).
+lab/papers/*
