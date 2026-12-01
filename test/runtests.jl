@@ -277,6 +277,8 @@ reference_transition(; kwargs...) =
     # The four branches merged into fit format 5 (gaps 7, 10, 11, 12) with
     # each other.
     _inc("test_format5_interactions.jl")
+    # Gap 30: reading a model saved by StochTree (stored fixtures, no engine).
+    _inc("test_stochtree_import.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

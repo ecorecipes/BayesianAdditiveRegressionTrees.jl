@@ -216,6 +216,46 @@ state of their chains and are refused, as is a record older than format 5.
 resume
 ```
 
+## Reading a model saved by StochTree
+
+[`load_stochtree`](@ref) reads a model that StochTree's R package (version
+0.4.5) saved with `saveBARTModelToJsonFile` or `saveBCFModelToJsonFile`,
+and `predict` computes from it what StochTree's own `predict` returns: the
+same draws, in StochTree's layout (rows by draws) and order of operations.
+It needs `using JSON`.
+
+```julia
+using BayesianAdditiveRegressionTrees, JSON
+
+model = load_stochtree("bcf_model.json")
+cate = predict(model, X; term = :cate, propensity = pihat)
+yhat = predict(model, X; treatment = z, propensity = pihat, draws = true)
+```
+
+The result is a prediction-only [`StochTreeFit`](@ref), not a
+[`BARTFit`](@ref) or [`BCFFit`](@ref): a StochTree file holds the forests
+with real-valued thresholds and the parameters prediction needs, not the
+training data, cutpoint grids and fingerprints of the package's fits, and
+the reader does not invent them. Its `provenance` says that the draws were
+made by StochTree, records the file's SHA-256 and the sampler settings the
+file states, and has no model fingerprint; `save_fit` refuses it.
+
+Read: BART with a mean forest (constant leaves or a leaf regression on a
+basis) and optionally a variance forest, for a continuous outcome or a
+binary outcome with the probit link; BCF with one treatment column, with or
+without adaptive coding and the treatment intercept, a supplied or internal
+propensity model, and a variance forest. Refused with an error: random
+effects, cloglog and ordinal outcomes, categorical covariates, several
+treatment columns, files written by StochTree's Python package and other
+StochTree versions. The test suite compares the draws and means with
+StochTree 0.4.5's output on stored fixtures at `atol = rtol = 1e-11`.
+
+```@docs
+load_stochtree
+StochTreeFit
+predict(::StochTreeFit, ::Any)
+```
+
 ## AbstractMCMC
 
 The particle-Gibbs sampler implements the AbstractMCMC interface, in a

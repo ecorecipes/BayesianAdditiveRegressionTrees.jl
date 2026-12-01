@@ -133,6 +133,8 @@ export retained_trees, tree_nodes, leaf_membership, projection_weights
 export warmup_draws
 # Resuming the chains of a fit (feature-superset gap 12).
 export resume
+# Backlog gap 30: a model saved by StochTree, for prediction.
+export StochTreeFit, load_stochtree
 # Public but not exported (decision 0016): the exception types callers may
 # catch. The experimental `Compat` submodule is neither.
 public NotImplementedError, NumericalStateError
@@ -210,6 +212,8 @@ include("shared_verbs.jl")
 include("submodel_importance.jl")
 # Versioned save and load of every fit type (after the last fit type).
 include("serialization.jl")
+# Backlog gap 30: reading a model saved by StochTree.
+include("stochtree_import.jl")
 # Resuming the chains of a fit (gap 12; after the fit types it refuses).
 include("resume.jl")
 # Compatibility mode: reference profiles checked against other engines bit
