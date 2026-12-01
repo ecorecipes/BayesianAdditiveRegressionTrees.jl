@@ -152,7 +152,8 @@ end
         BARTSampler(X, y; ntrees = 10, seed = 1, constraint_policy = :globally_conditioned_prior),
         BARTSampler(X, y; ntrees = 10, seed = 1, weights = fill(2.0, 120)),
         BARTSampler(X, y .> 1; ntrees = 10, seed = 1, outcome = ProbitOutcome()),
-        BARTSampler(X, y; ntrees = 10, seed = 1, float_type = Float32))
+        BARTSampler(X, y; ntrees = 10, seed = 1, float_type = Float32),
+        BARTSampler(X, y; ntrees = 10, seed = 1, split_prior = DirichletSplitPrior()))
     one_sweep(s) = @allocated sample!(s, 1)
     for s in samplers
         @test isconcretetype(only(Base.return_types(BART._sweep!, (typeof(s),))))
@@ -161,4 +162,72 @@ end
         # over a few sweeps is the steady state.
         @test minimum(one_sweep(s) for _ in 1:5) == 0
     end
+end
+
+@testset "Dirichlet split update: lazy ratio, exact and bounded in cost" begin
+    # The Metropolis-Hastings ratio of the split-probability update reads,
+    # at each internal node, only which variables have a legal rule; it uses
+    # the lazy enumeration (vignette 05 found the full one, a scan of every
+    # row for every variable, made a sweep at p = 100 about ten times as
+    # slow as under the uniform prior). The reference here is the ratio
+    # written with the full enumeration; the two must agree to the bit.
+    function reference_ratio(state, trees, data, prior)
+        bins = data.bins
+        p = length(state.log_weights)
+        lf, lc = zeros(Int32, p), zeros(Int32, p)
+        hist = BART._histogram_scratch(data)
+        total = 0.0
+        for tree_state in trees
+            tree = tree_state.tree
+            for node in BART._node_ids(tree)
+                (tree.used[node] && !BART._is_leaf(tree, node)) || continue
+                nv, current = BART._enumerate_legal!(lf, lc, hist, bins,
+                    BART._node_rows(tree_state, node), prior, tree.depth[node])
+                nv == p && continue
+                total += current - BART._log_sum_weights(state.proposal_log_weights, lc)
+            end
+        end
+        return total
+    end
+    rng = BART.Xoshiro(23)
+    X = hcat(randn(rng, 150, 3), round.(randn(rng, 150)), rand(rng, 1:3, 150), ones(150))
+    y = X[:, 1] .+ X[:, 4] .+ 0.3 .* randn(rng, 150)
+    for (min_leaf_n, groups) in ((1, nothing), (3, nothing), (1, [1, 1, 2, 3, 3, 4]))
+        s = BARTSampler(X, y; ntrees = 15, seed = 3, min_leaf_n = min_leaf_n,
+            split_prior = DirichletSplitPrior(; groups = groups))
+        ws = s.workspace
+        for _ in 1:10
+            sample!(s, 5)
+            # A proposal point away from the current one, so the ratio is not zero.
+            BART._log_rand_dirichlet!(rng, s.split.proposal_log_s, fill(0.5, length(s.split.log_s)))
+            for v in eachindex(s.split.proposal_log_weights)
+                g = s.split.group[v]
+                s.split.proposal_log_weights[v] = s.split.proposal_log_s[g] - log(s.split.group_size[g])
+            end
+            lazy = BART._log_normalizer_ratio(s.split, s.trees, s.data.bins, s.prior,
+                ws.legal_first, ws.legal_count, ws.hist)
+            @test lazy === reference_ratio(s.split, s.trees, s.data, s.prior)
+        end
+    end
+
+    # Cost: at n = 1,000 and p = 200 the ratio took 27 times as long as a
+    # whole sweep under the uniform prior with the full enumeration and 0.3
+    # times with the lazy one (under --check-bounds=yes, Apple M3 Pro); the
+    # bound of 2 is far from both. Minima over repetitions, against a sweep
+    # timed in the same process, so that load slows both sides.
+    rng = BART.Xoshiro(11)
+    X = rand(rng, 1000, 200)
+    y = 10 .* sin.(pi .* X[:, 1] .* X[:, 2]) .+ 10 .* X[:, 3] .+ randn(rng, 1000)
+    u = BARTSampler(X, y; ntrees = 200, seed = 1)
+    d = BARTSampler(X, y; ntrees = 200, seed = 1, split_prior = DirichletSplitPrior())
+    sample!(u, 100)
+    sample!(d, 100)
+    ws = d.workspace
+    ratio_time() = @elapsed for _ in 1:10
+        BART._log_normalizer_ratio(d.split, d.trees, d.data.bins, d.prior, ws.legal_first,
+            ws.legal_count, ws.hist)
+    end
+    sweep_time() = @elapsed sample!(u, 10)
+    relative = minimum(ratio_time() for _ in 1:5) / minimum(sweep_time() for _ in 1:5)
+    @test relative < 2
 end

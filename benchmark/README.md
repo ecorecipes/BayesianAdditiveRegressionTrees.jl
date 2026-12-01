@@ -28,6 +28,8 @@ its numbers do and do not support.
 | `profile.jl` | Phase breakdown of a sweep and flat `Profile` output per workload and tree-prior policy | yes |
 | `memory.jl` | Retained-draw memory and peak RSS by retention policy and float type, one fresh process per configuration | yes |
 | `jet_audit.jl` | JET optimisation audit of the sweep and prediction (JET is not a dependency; see the script) | yes |
+| `split_prior.jl` | Cost of the Dirichlet split prior against the uniform prior: time and allocations per sweep at p = 10, 100, 500, the update's ratio alone, and vignette 05's chain | yes |
+| `results/split-prior-<date>-<label>.md` | Its outputs | yes |
 | `results/profile-<date>-<label>/`, `results/memory-<date>.md` | Their outputs | yes |
 | `results/micro-<date>.txt` | Text output of the micro-suite | yes |
 | `results/<date>-<plan>/summary.{md,json}` | Summary of a grid run with the hardware and software manifest | yes |
