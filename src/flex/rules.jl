@@ -15,7 +15,9 @@
 # - a node is internal with probability `alpha (1 + depth)^(-beta)` if it has
 #   at least one eligible variable with an available rule, and is forced
 #   terminal otherwise;
-# - the variable is uniform over the eligible variables with a rule;
+# - the variable is uniform over the eligible variables with a rule (with the
+#   sparse prior of src/flex/sparse.jl, proportional to the ensemble's
+#   theta over them);
 # - a numeric variable's cutpoint is uniform over the cutpoints of its grid
 #   strictly inside the interval its own ancestors leave;
 # - a categorical variable with available level set `A`, `|A| >= 2`, sends a
@@ -569,9 +571,13 @@ function _flex_network_split(rng::AbstractRNG, A::UInt64, G::BitMatrix, graph_cu
 end
 
 # Draw a rule at `node` whose context is in `ctx` (at least one eligible
-# variable): (variable, cutpoint index, left set, available set).
-function _flex_draw_rule(rng::AbstractRNG, ctx::_FlexContext, prior::_FlexRulePrior)
-    j = ctx.eligible[rand(rng, 1:length(ctx.eligible))]
+# variable): (variable, cutpoint index, left set, available set). Without a
+# sparse prior the variable is uniform over the eligible ones; with one
+# (src/flex/sparse.jl) it has probability theta_j / W_u, W_u the total of
+# theta over the eligible variables.
+function _flex_draw_rule(rng::AbstractRNG, ctx::_FlexContext, prior::_FlexRulePrior,
+    sparse = nothing)
+    j = _flex_pick_variable(rng, ctx.eligible, sparse)
     if prior.numeric[j]
         return (j, rand(rng, ctx.lo[j]:ctx.hi[j]), UInt64(0), UInt64(0))
     end

@@ -136,6 +136,11 @@
 # - The hot deck inside `bart` (gap 6): a `BARTFit`'s `imputation`, `nothing`
 #   (a fit without missing predictors); no fingerprint of such a record
 #   changes.
+# - flexBART (gap 5): a `FlexFit`'s `outcome` (`:gaussian`),
+#   `variance_ensemble` (empty: homoskedastic), `sparse` (`false`),
+#   `sparse_a` and `sparse_b` (0.5 and 1, the defaults, unused without the
+#   sparse prior), and the empty arrays `split_probabilities`,
+#   `concentration`, `sigma_fitted_mean` and `probe_sigma`.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 9
@@ -250,7 +255,10 @@ end
 const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
     no = () -> _node("bool", "v" => false),
     symbol(v) = () -> _node("symbol", "v" => v),
-    float(v) = () -> _node("float", "type" => "Float64", "v" => v)
+    float(v) = () -> _node("float", "type" => "Float64", "v" => v),
+    empty(dims...) = () -> _node("array", "type" => "Float64", "dims" => Any[dims...],
+        "data" => Float64[]),
+    no_names = () -> _node("list", "dims" => Any[Int64(0)], "items" => Any[])
     Dict{String,Vector{Pair{String,Function}}}(
         # bcf's include_pi and x_moderate (gap 3) and its half-Cauchy and
         # half-normal scales with the draws of the parameter expansion (gap 1).
@@ -268,6 +276,11 @@ const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
         "_MIADesign" => ["means" => none, "forest" => none],
         # The hot-deck imputation of each chain of `bart` (gap 6).
         "BARTFit" => ["imputation" => none],
+        # flexBART's binary outcomes, variance ensemble and sparse prior (gap 5).
+        "FlexFit" => ["outcome" => symbol("gaussian"), "variance_ensemble" => no_names,
+            "sparse" => no, "sparse_a" => float(0.5), "sparse_b" => float(1.0),
+            "split_probabilities" => empty(0, 0, 0, 0), "concentration" => empty(0, 0, 0),
+            "sigma_fitted_mean" => empty(0), "probe_sigma" => empty(0, 0, 0)],
     )
 end
 

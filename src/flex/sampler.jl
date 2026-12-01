@@ -31,6 +31,24 @@
 # the rule's prior density cancelling against its proposal density; prune is
 # the reciprocal. The provenance record is
 # lab/wiki/provenance/flex-subset-rules.md.
+#
+# Binary outcomes and per-row precisions (backlog gap 5,
+# lab/wiki/specs/flexbart-addendum-1.md). Every leaf formula above takes a
+# per-row precision weight w_i (one for the Gaussian model): P = tau^-2 +
+# sigma^-2 sum w_i z_i^2, Theta = tau^-2 mu0 + sigma^-2 sum w_i z_i rho_i,
+# the integrated likelihood unchanged in form. The probit model (Albert and
+# Chib) draws z_i ~ N(f_i, 1) truncated by the label before the tree sweep,
+# with sigma = 1 and w = 1 (exact, as in flexBART). The logit model is
+# sampled exactly by the Polya-Gamma augmentation of Polson, Scott and Windle
+# (2013), the package's logit sampler (src/logit.jl): omega_i ~ PG(1, f_i),
+# working response kappa_i / omega_i, w_i = omega_i, sigma = 1; flexBART's
+# Laplace-approximation scheme is not exact and is not copied. The
+# heteroskedastic model takes w_i = exp(-lambda_i) from its variance ensemble
+# (src/flex/variance.jl) with sigma = 1. The sparse update
+# (src/flex/sparse.jl) runs where flexBART runs it: once per iteration after
+# sigma for one Gaussian ensemble, after each ensemble's trees with several
+# Gaussian ensembles and in the binary models, after every tree in the
+# heteroskedastic model; each placement leaves the posterior invariant.
 
 mutable struct _FlexEnsemble
     const prior::_FlexRulePrior
@@ -39,6 +57,18 @@ mutable struct _FlexEnsemble
     const mu0::Float64
     const trees::Vector{_FlexTree}
     const leafof::Vector{Vector{Int32}}
+    const sparse::Union{Nothing,_FlexSparse}
+end
+
+# The variance ensemble of the heteroskedastic model (src/flex/variance.jl):
+# its trees (an ensemble with unit modifiers), the current log variance
+# lambda_i of each row, scratch for r_i^2 exp(-lambda_{-t,i}), and the
+# proposed and accepted grows, prunes and leaf moves.
+mutable struct _FlexVariance
+    const ens::_FlexEnsemble
+    const lambda::Vector{Float64}
+    const s::Vector{Float64}
+    const counts::Vector{Int}
 end
 
 mutable struct _FlexSampler{R<:AbstractRNG}
@@ -62,12 +92,22 @@ mutable struct _FlexSampler{R<:AbstractRNG}
     const growable::Vector{Int32}
     const cherries::Vector{Int32}
     old::Vector{Float64}
+    # Per-row precision weights; the outcome model (:gaussian, :probit or
+    # :logit) and its labels; the variance ensemble of a heteroskedastic model.
+    const w::Vector{Float64}
+    const model::Symbol
+    const labels::Vector{Bool}
+    variance::Union{Nothing,_FlexVariance}
 end
 
 function _FlexSampler(rng::AbstractRNG, codes::Matrix{Int32}, y::Vector{Float64},
     ensembles::Vector{_FlexEnsemble}, sigma2::Float64, nu::Float64, lambda::Float64;
-    fixed_sigma::Bool = false)
+    fixed_sigma::Bool = false, model::Symbol = :gaussian, labels::Vector{Bool} = Bool[],
+    variance::Union{Nothing,_FlexVariance} = nothing)
     n = length(y)
+    model in (:gaussian, :probit, :logit) || error("internal: flex model $model")
+    model === :gaussian || length(labels) == n || error("internal: labels")
+    model === :gaussian || (y = copy(y))
     residual = copy(y)
     for ens in ensembles, (t, tree) in enumerate(ens.trees)
         leafof = ens.leafof[t]
@@ -79,15 +119,17 @@ function _FlexSampler(rng::AbstractRNG, codes::Matrix{Int32}, y::Vector{Float64}
         end
     end
     p = size(codes, 2)
-    return _FlexSampler(rng, codes, y, residual, ensembles, sigma2, nu, lambda, fixed_sigma,
+    s = _FlexSampler(rng, codes, y, residual, ensembles, sigma2, nu, lambda, fixed_sigma,
         _FlexContext(p), Float64[], Float64[], zeros(Int, 4), Int32[], Int32[], Int32[],
-        Float64[])
+        Float64[], ones(n), model, labels, nothing)
+    variance === nothing || _flex_attach_variance!(s, variance)
+    return s
 end
 
 function _flex_ensemble(prior::_FlexRulePrior, z::Vector{Float64}, ntrees::Integer,
-    tau::Float64, mu0::Float64)
+    tau::Float64, mu0::Float64; sparse::Union{Nothing,_FlexSparse} = nothing)
     return _FlexEnsemble(prior, z, tau, mu0, [_FlexTree() for _ in 1:ntrees],
-        [Int32[] for _ in 1:ntrees])
+        [Int32[] for _ in 1:ntrees], sparse)
 end
 
 @inline function _flex_log_marginal(s1::Float64, s2::Float64, sigma2::Float64, tau::Float64,
@@ -113,17 +155,18 @@ function _flex_rows_stats(s::_FlexSampler, ens::_FlexEnsemble, t::Int, node::Int
     tree = ens.trees[t]
     leafof = ens.leafof[t]
     z = ens.z
+    w = s.w
     l1 = l2 = r1 = r2 = 0.0
     numeric = ens.prior.numeric
     for i in eachindex(leafof)
         leafof[i] == node || continue
         rho = s.residual[i] + z[i] * tree.value[node]
         if _flex_goes_left(tree, node, s.codes, i, numeric)
-            l1 += z[i] * rho
-            l2 += z[i]^2
+            l1 += z[i] * w[i] * rho
+            l2 += z[i]^2 * w[i]
         else
-            r1 += z[i] * rho
-            r2 += z[i]^2
+            r1 += z[i] * w[i] * rho
+            r2 += z[i]^2 * w[i]
         end
     end
     return l1, l2, r1, r2
@@ -147,7 +190,7 @@ function _flex_structure_step!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
     if grow
         u = growable[rand(rng, 1:nG)]
         p_u = _flex_split_probability(s.ctx, tree, u, prior)
-        v, c, sub, A = _flex_draw_rule(rng, s.ctx, prior)
+        v, c, sub, A = _flex_draw_rule(rng, s.ctx, prior, ens.sparse)
         value_u = tree.value[u]
         sibling_leaf = u != 1 && _flex_isleaf(tree,
             tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]])
@@ -228,17 +271,18 @@ function _flex_children_stats(s::_FlexSampler, ens::_FlexEnsemble, t::Int, l::In
     tree = ens.trees[t]
     leafof = ens.leafof[t]
     z = ens.z
+    w = s.w
     l1 = l2 = r1 = r2 = 0.0
     for i in eachindex(leafof)
         leaf = leafof[i]
         (leaf == l || leaf == r) || continue
         rho = s.residual[i] + z[i] * tree.value[leaf]
         if leaf == l
-            l1 += z[i] * rho
-            l2 += z[i]^2
+            l1 += z[i] * w[i] * rho
+            l2 += z[i]^2 * w[i]
         else
-            r1 += z[i] * rho
-            r2 += z[i]^2
+            r1 += z[i] * w[i] * rho
+            r2 += z[i]^2 * w[i]
         end
     end
     return l1, l2, r1, r2
@@ -253,11 +297,12 @@ function _flex_draw_leaves!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
     length(s.s1) < m && (resize!(s.s1, m); resize!(s.s2, m))
     fill!(view(s.s1, 1:m), 0.0)
     fill!(view(s.s2, 1:m), 0.0)
+    w = s.w
     for i in eachindex(leafof)
         leaf = leafof[i]
         rho = s.residual[i] + z[i] * tree.value[leaf]
-        s.s1[leaf] += z[i] * rho
-        s.s2[leaf] += z[i]^2
+        s.s1[leaf] += z[i] * w[i] * rho
+        s.s2[leaf] += z[i]^2 * w[i]
     end
     length(s.old) < m && resize!(s.old, m)
     old = s.old
@@ -274,18 +319,53 @@ function _flex_draw_leaves!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
     return nothing
 end
 
-# One iteration: every tree of every ensemble, then sigma^2.
+# The latents of the binary models, drawn before the tree sweep given the
+# current fit f_i = y_i - residual_i (the working response moves with them).
+function _flex_draw_latents!(s::_FlexSampler)
+    rng = s.rng
+    y = s.y
+    r = s.residual
+    if s.model === :probit
+        for i in eachindex(y)
+            f = y[i] - r[i]
+            z = _draw_probit_latent(rng, s.labels[i], f)
+            y[i] = z
+            r[i] = z - f
+        end
+    elseif s.model === :logit
+        w = s.w
+        for i in eachindex(y)
+            f = y[i] - r[i]
+            omega = _rand_polya_gamma(rng, f)
+            w[i] = omega
+            y[i] = (s.labels[i] ? 0.5 : -0.5) / omega
+            r[i] = y[i] - f
+        end
+    end
+    return nothing
+end
+
+# One iteration: the binary latents, every tree of every ensemble, then
+# sigma^2 (homoskedastic Gaussian), then the variance ensemble; the sparse
+# updates where the header says.
 function _flex_iterate!(s::_FlexSampler)
+    s.model === :gaussian || _flex_draw_latents!(s)
+    each_tree = s.variance !== nothing
+    gaussian_single = s.model === :gaussian && !each_tree && length(s.ensembles) == 1
     for ens in s.ensembles
         for t in eachindex(ens.trees)
             _flex_structure_step!(s, ens, t)
             _flex_draw_leaves!(s, ens, t)
+            each_tree && _flex_sparse_update!(s.rng, s.ctx, ens)
         end
+        (each_tree || gaussian_single) || _flex_sparse_update!(s.rng, s.ctx, ens)
     end
     if !s.fixed_sigma
         rss = sum(abs2, s.residual)
         s.sigma2 = draw_noise_variance(s.rng, s.nu, s.lambda, length(s.y), rss)
     end
+    gaussian_single && _flex_sparse_update!(s.rng, s.ctx, s.ensembles[1])
+    each_tree && _flex_variance_sweep!(s, s.variance)
     return s
 end
 

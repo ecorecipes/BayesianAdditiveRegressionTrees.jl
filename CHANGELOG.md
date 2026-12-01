@@ -113,6 +113,38 @@ Every behaviour change adds an entry here. Released sections are not edited.
   describes (`bart_fixed_depth` and `bart_multivariate` take weights on the
   host). No code change.
 
+- **flexBART's sparse Dirichlet prior, probit and logit outcomes and
+  variance ensemble in `bart_flex` (backlog gap 5); fit format version 9.**
+  New keywords: `sparse` (off by default; flexBART's default is on),
+  `sparse_a`, `sparse_b` (the `Beta(0.5, 1)` prior on `eta / (1 + eta)`, one
+  `theta` and `eta` per ensemble, updated where flexBART updates them, with an
+  exact correction because the package's variable law is normalised over the
+  predictors that have a rule); `outcome = ProbitOutcome()` (Albert-Chib) or
+  `LogitOutcome()` (exact Pólya-Gamma augmentation, not flexBART's
+  approximate Laplace scheme), with flexBART's default leaf priors, and
+  `predict` returning probabilities for one or several ensembles;
+  `variance_ensemble` (names or `:all`), a heteroskedastic model with
+  `log σ²(x)` a sum of trees, sampled exactly by a joint structure-and-leaf
+  step with Laplace proposals, with `conditional_variance(::FlexFit, X)`
+  and heteroskedastic `posterior_predictive`. *Behaviour change*:
+  `leaf_mean`, `nu` and `calibration_q` now default to `nothing` (0, 3 and
+  0.9 for the homoskedastic Gaussian model, as before); `nu`,
+  `calibration_q` and `sigest` are refused for binary and heteroskedastic
+  models, `sparse = true` with `nest_variables = true` is refused, a binary
+  response with one label is refused unless `leaf_mean` is given, and
+  `sigma(fit)` of a binary or heteroskedastic fit is an error (its `sigma`
+  field holds `NaN`). A homoskedastic Gaussian fit without the sparse prior
+  draws the same values as before. **Fit format 9**: `_FIELDS_ADDED_V9` adds
+  to `FlexFit` `outcome` (`:gaussian` in records of versions 1 to 8),
+  `variance_ensemble` (empty), `sparse` (`false`), `sparse_a`, `sparse_b`
+  (0.5, 1), and the empty arrays `split_probabilities`, `concentration`,
+  `sigma_fitted_mean` and `probe_sigma`. No pinned digest moved. flexBART's
+  departures (the lost term restriction of its several-ensemble
+  heteroskedastic sparse update, its inert sparse prior under `nest_v`, the
+  crash of its heteroskedastic fits under `nest_v`, the permanent exclusion
+  of an underflowed coordinate, the slope ensembles' variance defaults) are
+  recorded as divergences, not copied.
+
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour

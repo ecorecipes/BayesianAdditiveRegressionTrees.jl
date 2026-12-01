@@ -221,7 +221,9 @@ include("show.jl")
 # missing level and varying coefficients (flexBART sub-milestones).
 include(joinpath("flex", "predictors.jl"))
 include(joinpath("flex", "rules.jl"))
+include(joinpath("flex", "sparse.jl"))
 include(joinpath("flex", "sampler.jl"))
+include(joinpath("flex", "variance.jl"))
 include(joinpath("flex", "fit.jl"))
 # M9: particle Gibbs for a sum of trees with any likelihood (src/pgbart.jl).
 include("pgbart.jl")

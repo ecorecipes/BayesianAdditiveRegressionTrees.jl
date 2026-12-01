@@ -1,0 +1,214 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-12-01T19:11:29Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the statistical-equivalence screen of backlog gap 5: bart_flex's sparse Dirichlet prior, probit and logit outcomes and variance ensemble against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/flexbart.md and its approved addendum lab/wiki/specs/flexbart-addendum-1.md (with their black-box observations); the package's own analytic tests (test/test_flex_models.jl). The data digests were computed by the generators in test/reference/m9_flexbart.jl without the engine. The policy, the chain-seed mapping and the margins of the functional groups f, sigma2 and tree_size are those of m9-flexbart-manifest.json; variable_count margins are new.",
+  "amendments": [
+    {
+      "when": "2026-12-01T19:18:00Z, after the full plan of the four original workloads (results/summary-m9-flexbart-addendum1-full.json) and before any run of the plan added here",
+      "what": "amendment 1: the full plan of the workload sparse_gaussian is lengthened to chains 8, burn 2000, nsave 40000 (thin 1 on both sides), key plan_override of that workload; margins and predictions unchanged. No other workload, margin or prediction changed.",
+      "why": "in the full plan both sides missed the R-hat gate (1.01) on sixteen of the seventeen functionals of sparse_gaussian (package 1.007 to 1.226, engine 1.006 to 1.186; bulk ESS 103 to 1386), so the verdicts were diagnostics_failed and the f and sigma2 predictions were neither confirmed nor refuted; CLAUDE.md: lengthen a chain rather than widen a bound"
+    }
+  ],
+  "policy": {
+    "source": "equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "engine: one flexBART call per chain with n.chains = 1, set.seed((seed_label mod 2000000) * 1000 + chain) before each; the package: bart_flex with nchains = chains and seed = seed_label",
+  "engine": {
+    "id": "flexbart",
+    "version": "2.0.6",
+    "adapter": "test/reference/adapters/flexbart_m9.R",
+    "settings": "sparse_gaussian: sparse = TRUE (a_u = 0.5, b_u = 1, the defaults), M_vec, tau_vec and sigest (standardised) supplied as in m9-flexbart-manifest.json; probit: family = binomial(link = 'probit'), sparse = TRUE (the engine default), default leaf priors (mu0 = qnorm(ybar)/M, tau = 1/sqrt(M)); logit: family = binomial(link = 'logit'), sparse = FALSE, default leaf priors (mu0 = qlogis(ybar)/M, tau = 1/sqrt(M)); hetero: Y ~ bart(x1 + g) + sigma(x2), M_vec = (50, 50), sparse = FALSE, default leaf priors (mean range(y~)/(4 sqrt M), mu0 0; variance (log 2/2)/sqrt M, mu0 log(1/2)/(2M)); thin = 1; test_data = the probes",
+    "regime": "sparse_gaussian and probit: exact samplers for the engine's implied prior (addendum, 'The sparse prior as implemented': the single-ensemble Gaussian and probit updates are exact Gibbs draws, and no coordinate underflowed in the addendum's runs); logit and hetero: the engine's Laplace-approximation updates are not exact (specification, 'Non-conjugate updates', departures 1 to 4), so no prediction is made and a difference is attributed to the engine's sampler or to the priors' differences, not settled by the screen"
+  },
+  "package": {
+    "model": "bart_flex with the same ntrees, alpha 0.95, beta 2 and, for sparse_gaussian, leaf_sd, sigest, nu = 3 and calibration_q = 0.9 as in m9-flexbart-manifest.json; binary and heteroskedastic workloads with the package's defaults, which equal the engine's (addendum, Defaults); missing_level = true (no missing values occur)",
+    "prior_differences": "those of m9-flexbart-manifest.json (D1 to D3 cutpoint grid, D5 exhausted level sets, no rule when nothing is eligible); the sparse prior's variable law is theta_j / W_u over the predictors with a rule at the node (the engine: theta over all predictors, every one always having a rule), with the exact Metropolis-Hastings correction; the logit model is sampled exactly by Polya-Gamma augmentation; the variance trees by an exact joint structure-and-leaf step with fresh Laplace proposals"
+  },
+  "workloads": [
+    {
+      "id": "sparse_gaussian",
+      "generator_name": "sparse_gaussian",
+      "generator_seed": 2026120101,
+      "generator": "m9_flexbart.jl _sparse_gaussian: x1..x6 uniform on (0, 1), g with levels g01..g04 (balanced, shuffled), 300 rows; y = 2 sin(2 pi x1) + 2 (x2 - 0.5) + shift(g) + 0.5 e, shift = (0, 0, 1, 1); probes: x1 in (0.15, 0.35, 0.6, 0.85) at g01 and at g03, the other predictors 0.5",
+      "data_sha256": "9ebf14c07aa5cdbee5f8e70a785d3451be9b1fcd0f12823a19c3b95c7aef7d0b",
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "sparse": true,
+        "variable_counts": true,
+        "sigest_standardized": 0.6081755351842261,
+        "engine_formula": "Y ~ bart(.)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..8",
+        "sigma2",
+        "tree_size",
+        "variable_count(x1..x6, g): rules on each predictor per draw"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none",
+          "variable_count": "none"
+        },
+        "full": {
+          "f": "pass",
+          "sigma2": "pass",
+          "tree_size": "none",
+          "variable_count": "none"
+        }
+      },
+      "plan_override": {
+        "full": {
+          "nsave": 40000
+        }
+      }
+    },
+    {
+      "id": "probit",
+      "generator_name": "probit",
+      "generator_seed": 2026120102,
+      "generator": "m9_flexbart.jl _probit: x1, x2 uniform, g with levels g01..g04, 400 rows; P(y = 1) = Phi(-0.3 + 1.2 sin(2 pi x1) + shift(g)), shift = (-0.5, -0.5, 0.5, 0.5); probes: x1 in (0.15, 0.35, 0.6, 0.85) at g01 and at g03, x2 = 0.5",
+      "data_sha256": "cac7de081b0b1c6c2114158090dfd2829a20891d82fa07b7595c03f173e9b225",
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "family": "probit",
+        "sparse": true,
+        "engine_formula": "Y ~ bart(.)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..8: P(y = 1)",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "tree_size": "none"
+        }
+      }
+    },
+    {
+      "id": "logit",
+      "generator_name": "logit",
+      "generator_seed": 2026120103,
+      "generator": "m9_flexbart.jl _logit: as _probit with P(y = 1) = L(1.6 (-0.3 + 1.2 sin(2 pi x1) + shift(g))), L the logistic function",
+      "data_sha256": "79f175d111be8c60dd581521cf14d5ec611574428092a7ec8066f38dff53a0d7",
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "family": "logit",
+        "sparse": false,
+        "engine_formula": "Y ~ bart(.)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..8: P(y = 1)",
+        "tree_size"
+      ],
+      "expected": {
+        "short": {
+          "f": "none",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "none",
+          "tree_size": "none"
+        }
+      }
+    },
+    {
+      "id": "hetero",
+      "generator_name": "hetero",
+      "generator_seed": 2026120104,
+      "generator": "m9_flexbart.jl _hetero: x1, x2 uniform, g with levels g01..g03, 400 rows; y = 2 sin(2 pi x1) + shift(g) + (0.3 + 1.2 x2) e, shift = (0, 1, -1); probes: x1 in (0.15, 0.6) by x2 in (0.1, 0.5, 0.9) at g01",
+      "data_sha256": "d471f15c25c758e55c89c23c432f0be5217f034f29d6e079266d767127efaf20",
+      "model": {
+        "ntrees": [
+          50
+        ],
+        "variance_ntrees": 50,
+        "ensemble": [
+          "x1",
+          "g"
+        ],
+        "variance_ensemble": [
+          "x2"
+        ],
+        "sparse": false,
+        "engine_formula": "Y ~ bart(x1 + g) + sigma(x2)"
+      },
+      "functionals": [
+        "f(probe:q), q = 1..6: the mean function",
+        "f(sigma, probe:q), q = 1..6: sigma(x) in response units",
+        "tree_size (mean and variance trees)"
+      ],
+      "expected": {
+        "short": {
+          "f": "none",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "none",
+          "tree_size": "none"
+        }
+      }
+    }
+  ],
+  "short": {
+    "purpose": "inside Pkg.test (test/reference/test_m9_flexbart_addendum_oracles.jl): the adapter runs and reports the requested settings, and no functional with a predicted pass fails",
+    "chains": 4,
+    "burn": 500,
+    "nsave": 1000,
+    "seed_labels": [
+      "2026120111"
+    ],
+    "margins": {
+      "mean_function_probe": 0.1,
+      "sigma2": 0.02,
+      "tree_size": 0.2,
+      "variable_counts": 2.0
+    }
+  },
+  "full": {
+    "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl --manifest addendum1; results in test/reference/results/summary-m9-flexbart-addendum1-full.json and lab/wiki/parity/flexbart.md",
+    "chains": 8,
+    "burn": 2000,
+    "nsave": 4000,
+    "seed_labels": [
+      "2026120112"
+    ],
+    "margins": {
+      "mean_function_probe": 0.05,
+      "sigma2": 0.01,
+      "tree_size": 0.05,
+      "variable_counts": 1.0
+    }
+  },
+  "expectation_rule": "expected values are predictions written before any run: pass or fail per functional group (f, sigma2, tree_size, variable_count), or none where no prediction is made; a prediction that turns out wrong is reported, not corrected",
+  "not_run": [
+    {
+      "features": "several ensembles with the sparse prior, and the several-ensemble heteroskedastic sampler",
+      "reason": "the engine's several-ensemble heteroskedastic sampler loses the term restriction of its sparse prior (addendum F1), a recorded divergence the package does not copy; the several-ensemble Gaussian sparse update is not screened here"
+    },
+    {
+      "features": "the sparse prior under nest_v and heteroskedastic fits under nesting",
+      "reason": "the package refuses sparse with nest_variables (addendum F2); the engine crashes on heteroskedastic fits under nest_v (F4), so there is no reference behaviour"
+    }
+  ]
+}

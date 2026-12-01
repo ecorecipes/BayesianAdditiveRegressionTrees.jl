@@ -72,6 +72,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m8_oracles.jl"))
 # M9: the categorical-subset model against flexBART 2.0.6
 # (test/reference/m9-flexbart-manifest.json).
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_oracles.jl"))
+# Backlog gap 5: the sparse prior, binary outcomes and the variance ensemble
+# against flexBART 2.0.6 (test/reference/m9-flexbart-addendum1-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_m9_flexbart_addendum_oracles.jl"))
 # M9: the fixed-depth model against bartz 0.14.0, P0 kernels and the short
 # plan of test/reference/bartz-equivalence-manifest.json (needs
 # test/reference/setup_bartz.sh).
@@ -240,6 +243,9 @@ reference_transition(; kwargs...) =
     # M9: categorical subset rules, network and nested priors, the missing
     # level and varying coefficients (src/flex/).
     _inc("test_flex.jl")
+    # Backlog gap 5: flexBART's sparse prior, binary outcomes and variance
+    # ensemble (uses the helpers of test_flex.jl).
+    _inc("test_flex_models.jl")
     # M9 "Fixed-depth and GPU": the fixed-depth heap model (bartz port), and
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")

@@ -12,7 +12,8 @@ const _ScalarDrawsFit = Union{FixedDepthFit,FlexFit,MIAFit,SoftFit}
 
 _binary_draws(fit::MIAFit) = fit.outcome !== :gaussian
 _binary_draws(fit::SoftFit) = fit.outcome !== :gaussian
-_binary_draws(::Union{FixedDepthFit,FlexFit}) = false
+_binary_draws(fit::FlexFit) = fit.outcome !== :gaussian
+_binary_draws(::FixedDepthFit) = false
 
 """
     sigma(fit::SoftFit) -> Matrix{Float64}
@@ -75,8 +76,9 @@ credible_interval(fit::_ScalarDrawsFit, X; level = 0.95, kwargs...) =
 
 Draws of new outcomes at the rows of `X`, of size `(nsave, nchains, nrows)`:
 for a Gaussian fit each draw of the regression function plus a normal error
-with that draw's noise standard deviation ([`sigma`](@ref)); for a probit fit
-a 0/1 outcome drawn with that draw's probability. The variates come from
+with that draw's noise standard deviation ([`sigma`](@ref); for a
+heteroskedastic `FlexFit` that draw's `σ(x)` at the row); for a probit (or
+logit) fit a 0/1 outcome drawn with that draw's probability. The variates come from
 `rng` in the storage order of the result. `kwargs` are those of the fit's
 `predict`.
 
@@ -98,7 +100,21 @@ function posterior_predictive(fit::_ScalarDrawsFit, X; rng::AbstractRNG = defaul
     kwargs...)
     draws = predict(fit, X; draws = true, kwargs...)
     _binary_draws(fit) && return _bernoulli_draws!(draws, rng)
-    return _add_gaussian_noise!(draws, sigma(fit), rng)
+    return _add_gaussian_noise!(draws, _predictive_sd(fit, X), rng)
+end
+
+# The noise standard deviation of each draw (`nsave × nchains`), or of each
+# draw and row (`nsave × nchains × nrows`) for a heteroskedastic flex fit.
+_predictive_sd(fit, X) = sigma(fit)
+function _predictive_sd(fit::FlexFit, X)
+    _flex_heteroskedastic(fit) || return sigma(fit)
+    nsave, nchains = size(fit.sigma)
+    v = conditional_variance(fit, X)
+    out = Array{Float64}(undef, nsave, nchains, size(v, 1))
+    for c in 1:nchains, d in 1:nsave, i in axes(v, 1)
+        out[d, c, i] = sqrt(v[i, (c-1)*nsave+d])
+    end
+    return out
 end
 
 """

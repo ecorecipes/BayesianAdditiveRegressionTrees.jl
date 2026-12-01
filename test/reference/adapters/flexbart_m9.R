@@ -12,6 +12,14 @@
 # adjacency.tsv (a header of levels, then the 0/1 matrix). The script writes
 # draws.tsv (chain, draw, one column per functional) and realized.tsv (what
 # the engine reports).
+#
+# Backlog gap 5 (test/reference/m9-flexbart-addendum1-manifest.json) adds the
+# settings family (gaussian, probit or logit), sparse (TRUE or FALSE),
+# variance_ntrees (the trees of a sigma() term, 0 without one) and
+# variable_counts (TRUE: one column of rule counts per predictor of the first
+# ensemble). A binary or heteroskedastic run takes the engine's default leaf
+# priors (no tau_vec, no sigest), as the addendum to the specification
+# records them.
 
 args <- commandArgs(trailingOnly = TRUE)
 dir <- args[1]
@@ -45,6 +53,11 @@ for (col in factors) {
 formula <- stats::as.formula(setting("formula"))
 M <- as.integer(strsplit(setting("ntrees"), ",")[[1]])
 R <- length(M)
+family <- if (is.na(setting("family"))) "gaussian" else setting("family")
+sparse <- identical(setting("sparse"), "TRUE")
+hetero <- !is.na(setting("variance_ntrees")) && as.integer(num("variance_ntrees")) > 0
+counts_wanted <- identical(setting("variable_counts"), "TRUE")
+if (family != "gaussian") train$Y <- as.integer(round(train$Y))
 y <- train$Y
 ytil <- (y - mean(y)) / stats::sd(y)
 tau <- if (R == 1) diff(range(ytil)) / (4 * sqrt(M)) else 0.5 / sqrt(M)
@@ -52,6 +65,14 @@ chains <- as.integer(num("chains")); burn <- as.integer(num("burn"))
 nsave <- as.integer(num("nsave")); seed_base <- num("seed_base")
 
 extra <- list()
+if (family == "gaussian" && !hetero) {
+  extra$tau_vec <- tau
+  extra$sigest <- num("sigest")
+} else {
+  tau <- NA_real_
+}
+if (family == "probit") extra$family <- stats::binomial(link = "probit")
+if (family == "logit") extra$family <- stats::binomial(link = "logit")
 if (!is.na(setting("adjacency"))) {
   lines <- readLines(file.path(dir, "adjacency.tsv"))
   lev <- strsplit(lines[1], "\t")[[1]]
@@ -73,9 +94,8 @@ for (chain in seq_len(chains)) {
   set.seed(seed_base + chain)
   fit <- withCallingHandlers(
     do.call(flexBART, c(list(formula = formula, train_data = train, test_data = probes,
-                             M_vec = M, tau_vec = tau, sigest = num("sigest"),
-                             sparse = FALSE, n.chains = 1, nd = nsave, burn = burn,
-                             thin = 1, verbose = FALSE), extra)),
+                             M_vec = M, sparse = sparse, n.chains = 1, nd = nsave,
+                             burn = burn, thin = 1, verbose = FALSE), extra)),
     warning = function(w) {
       warnings_seen <<- c(warnings_seen, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -84,23 +104,37 @@ for (chain in seq_len(chains)) {
       messages_seen <<- c(messages_seen, trimws(conditionMessage(m)))
       invokeRestart("muffleMessage")
     })
-  yhat <- fit$yhat.test
+  yhat <- if (family == "gaussian") fit$yhat.test else fit$prob.test
   stopifnot(nrow(yhat) == nsave, ncol(yhat) == nrow(probes))
   out <- data.frame(chain = chain, draw = seq_len(nsave))
   for (q in seq_len(ncol(yhat))) out[[sprintf("f(probe:%d)", q)]] <- yhat[, q]
-  if (R > 1) {
+  if (hetero) {
+    s <- fit$sigma.test
+    stopifnot(nrow(s) == nsave, ncol(s) == nrow(probes))
+    for (q in seq_len(ncol(s))) out[[sprintf("f(sigma, probe:%d)", q)]] <- s[, q]
+  }
+  if (R > 1 && family == "gaussian" && !hetero) {
     beta <- fit$beta.test
     nlev <- nrow(probes) / 2
     for (r in seq_len(R)) for (q in seq_len(nlev)) {
       out[[sprintf("f(beta%d, probe:%d)", r - 1, q)]] <- beta[, q, r]
     }
   }
-  stopifnot(length(fit$sigma) == nsave)
-  out[["sigma2"]] <- fit$sigma^2
+  if (family == "gaussian" && !hetero) {
+    stopifnot(length(fit$sigma) == nsave)
+    out[["sigma2"]] <- fit$sigma^2
+  }
   vc <- fit$varcounts
   rules <- if (length(dim(vc)) == 3) apply(vc, 1, sum) else
            if (is.matrix(vc)) rowSums(vc) else as.numeric(vc)
   out[["tree_size"]] <- 1 + rules / sum(M)
+  if (counts_wanted) {
+    first <- if (length(dim(vc)) == 3) vc[, , 1] else vc
+    preds <- colnames(first)
+    if (is.null(preds)) preds <- setdiff(names(train), "Y")
+    stopifnot(length(preds) == ncol(first))
+    for (j in seq_along(preds)) out[[sprintf("variable_count(%s)", preds[j])]] <- first[, j]
+  }
   rows[[chain]] <- out
 }
 draws <- do.call(rbind, rows)
@@ -111,8 +145,12 @@ realized <- c(
   ndraws = as.character(nsave),
   ntrees = paste(fit$M, collapse = ","),
   tau = paste(format(tau, digits = 17), collapse = ","),
-  y_mean = format(fit$scaling_info$y_mean, digits = 17),
-  y_sd = format(fit$scaling_info$y_sd, digits = 17),
+  y_mean = format(if (is.null(fit$scaling_info$y_mean)) NA else fit$scaling_info$y_mean,
+                  digits = 17),
+  y_sd = format(if (is.null(fit$scaling_info$y_sd)) NA else fit$scaling_info$y_sd,
+                digits = 17),
+  family = family,
+  sparse = as.character(sparse),
   warnings = paste(unique(warnings_seen), collapse = " | "),
   messages = paste(unique(messages_seen), collapse = " | "))
 writeLines(paste(names(realized), gsub("[\t\n]", " ", realized), sep = "\t"),
