@@ -511,6 +511,13 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
                 "$name needs a variance forest (ntrees_variance > 0); got $name = " *
                 "$(repr(value))"))
         end
+        for (name, value, default) in (("variance_calibration", variance_calibration, 1.5),
+            ("variance_alpha", variance_alpha, 0.95), ("variance_beta", variance_beta, 2.0),
+            ("variance_min_leaf_n", variance_min_leaf_n, 5))
+            value == default || throw(ArgumentError(
+                "$name needs a variance forest (ntrees_variance > 0); got $name = " *
+                "$(repr(value))"))
+        end
     end
     a = b = NaN
     vprior = nothing

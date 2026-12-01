@@ -594,6 +594,8 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
         @test_throws ArgumentError bart_composite(Xr, yr; rfx_basis = wr, nsave = 1)
         @test_throws ArgumentError bart_composite(Xr, yr; rfx_shape = 2.0, nsave = 1)
         @test_throws ArgumentError bart_composite(Xr, yr; variance_shape = 2.0, nsave = 1)
+        @test_throws ArgumentError bart_composite(Xr, yr; variance_alpha = 0.5, nsave = 1)
+        @test_throws ArgumentError bart_composite(Xr, yr; variance_min_leaf_n = 2, nsave = 1)
         @test_throws ArgumentError bart_composite(Xr, yr; num_features_subsample = 1,
             nsave = 1)
         @test_throws ArgumentError bart_composite(Xr, yr; groups = fill(1, 100), nsave = 1)
