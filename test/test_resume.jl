@@ -143,7 +143,7 @@
         @test more.transition_fingerprint == transition_fingerprint(t)
         @test more.transition_fingerprint != fit.transition_fingerprint
         canonical = JSON.parse(BART._canonical_string(t))
-        @test canonical["format"] == "bart-transition/resume-1"
+        @test canonical["format"] == "bart-transition/4"
         @test canonical["parent_transition_sha256"] == fit.transition_fingerprint
         @test canonical["ngfr"] == 0
         @test !haskey(canonical, "initial_trees_sha256")
@@ -232,7 +232,7 @@
         document = BART._fit_document(fit)
         old = deepcopy(document)
         old["version"] = 4
-        BART._strip_v5_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 4)
         previous = BART._fit_from_document(old)
         @test previous.final_state === nothing
         @test previous == BART._without_final_state(fit)

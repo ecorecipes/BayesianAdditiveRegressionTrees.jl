@@ -308,7 +308,7 @@ end
         # A version 3 record has none of the fields of version 4 (the merged
         # version also adds offsets, warm-up draws and a starting-ensemble
         # digest).
-        BART._strip_v4_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 3)
         @test !haskey(old["fit"]["fields"], "leaf_variance")
         @test !haskey(old["fit"]["fields"]["model"]["fields"], "leaf_variance_prior")
         @test BART._fit_from_document(deepcopy(old)) == BART._without_final_state(fixed)

@@ -566,7 +566,7 @@ using LinearAlgebra: Diagonal
             catch err
                 err
             end))
-        BART._strip_v5_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 4)
         @test !haskey(old["fit"]["fields"], "ngfr")
         @test same(BART._fit_from_document(old), cold)
     end
@@ -579,7 +579,7 @@ using LinearAlgebra: Diagonal
         @test warm.transition.num_features_subsample == 2
         @test warm.transition_fingerprint == transition_fingerprint(warm.transition)
         canonical = JSON.parse(BART._canonical_string(warm.transition))
-        @test canonical["format"] == "bart-transition/gfr-subsample-1"
+        @test canonical["format"] == "bart-transition/5"
         @test canonical["num_features_subsample"] == 2
         @test warm == run(; ngfr = 3, num_features_subsample = 2, nchains = 2)
         @test warm.transition_fingerprint != run(; ngfr = 3, nchains = 2).transition_fingerprint
@@ -610,11 +610,12 @@ using LinearAlgebra: Diagonal
         @test_throws ArgumentError run(; ngfr = 1, num_features_subsample = 0)
         @test_throws ArgumentError TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
             num_features_subsample = 2)
-        # A record of version 4 loads with no subsample.
+        # A record of version 4 loads with no subsample (and, gap 12, no
+        # final chain states).
         document = BART._fit_document(plain)
         old = deepcopy(document)
         old["version"] = 4
-        BART._strip_v5_fields!(old["fit"])
-        @test BART._fit_from_document(old) == plain
+        BART._strip_added_fields!(old["fit"], 4)
+        @test BART._fit_from_document(old) == BART._without_final_state(plain)
     end
 end

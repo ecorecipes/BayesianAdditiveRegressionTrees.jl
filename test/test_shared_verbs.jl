@@ -288,7 +288,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         old["version"] = 3
         # A version 3 record has none of the fields of version 4 (the merged
         # version also adds fields to the model configuration it holds).
-        BART._strip_v4_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 3)
         @test !haskey(old["fit"]["fields"], "move_counts")
         previous = BART._fit_from_document(old)
         @test previous.move_counts === nothing

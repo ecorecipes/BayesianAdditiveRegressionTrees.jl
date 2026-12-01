@@ -4,6 +4,38 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **One fit format 5 and numbered transition formats 4 and 5 for backlog
+  gaps 7, 10, 11 and 12 (merge before release).** The four branches were
+  developed in parallel from fit format 4 and each bumped it to 5 with its
+  own `_FIELDS_ADDED_V5`. Version 5 was never released, so there is one
+  version 5 whose field list is the union of the four (`src/serialization.jl`):
+  `TransitionConfig.parent_transition_sha256`, `initial_state_sha256` and
+  `num_features_subsample`; `BARTFit.final_state`; `ngfr` and
+  `num_features_subsample` in `BasisFit`, `RandomEffectsFit` and
+  `CloglogFit`, with `variance_num_features_subsample` in
+  `HeteroskedasticFit`; `ngfr`, `num_features_subsample_mu` and
+  `num_features_subsample_tau` in `BCFFit`; `noutputs`, `separate_trees`,
+  `tuning_batch` and `split_proposal` in `ParticleGibbsFit`;
+  `split_probabilities`, `concentration`, `weights`, `weight_convention` and
+  `leaf_variance` in `FixedDepthFit`; `weights` and `weight_convention` in
+  `MultivariateFit`. Records of versions 1 to 4 load with every one of them
+  empty; a record older than version 5 that holds one is refused as damaged.
+  The branches' upgrade and strip helpers are one implementation:
+  `_FIELDS_ADDED` lists each version's fields, `_upgrade_added!` supplies
+  them, and the tests' `_strip_added_fields!(node, version)` deletes those
+  added after `version` (replacing `_strip_v4_fields!` and
+  `_strip_v5_fields!`). The two suffix-named transition formats join the
+  numbered series: `bart-transition/resume-1` (a resumed run) is now
+  **`bart-transition/4`** and `bart-transition/gfr-subsample-1` (a
+  grow-from-root feature subsample) **`bart-transition/5`**. The two never
+  combine, nor either with format 3: a resumed run and a supplied ensemble
+  refuse grow-from-root sweeps, which a subsample requires. The resumed
+  pin introduced on the gap-12 branch moves from `788b9685...` to
+  `f3f70a48...` with the rename; format 5 is pinned at `d5f6e7e5...`. No
+  pin on `main` moved. `resume` now names `num_features_subsample` among
+  the refused keywords; a parent made with grow-from-root sweeps and a
+  subsample resumes with `ngfr = 0` and no subsample.
+
 - **`resume(fit::BARTFit; nsave, nburn = 0, nthin, seed, rng, retain, probes,
   keep_burnin, check_every)` (superset gap 12, StochTree's
   `previous_model_json`).** Continues the chains of a fit, in memory or
@@ -18,7 +50,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `initial_state_sha256`; a record of versions 1 to 4 is read with all
   three `nothing` and its fingerprints unchanged, and cannot be resumed.
   A resumed run has `initialization = :resumed` and the new canonical
-  transition format **`bart-transition/resume-1`** (the keys of
+  transition format **`bart-transition/4`** (developed as `bart-transition/resume-1`, renamed at the format-5 merge) (the keys of
   `bart-transition/2` and the two digests after `initialization`); every
   other transition keeps its format and digest, and no pin moves. Other fit
   types raise `NotImplementedError`. Tests comparing a fresh `BARTFit` with
@@ -41,7 +73,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `num_features_subsample_tau` in `BCFFit`. A record of versions 1 to 4 is
   read as a fit without warm-start sweeps (`ngfr = 0`, no subsample); one
   that holds a version-5 field is refused as damaged. **Transition format
-  `bart-transition/gfr-subsample-1`**: the keys of `bart-transition/2` with
+  `bart-transition/5`** (developed as `bart-transition/gfr-subsample-1`, renamed at the format-5 merge): the keys of `bart-transition/2` with
   `num_features_subsample` after `ngfr`, used only when a subsample is set;
   every other configuration keeps its format and digest, and no pin moves.
   With `ngfr = 0` (the default) every model draws exactly what it drew

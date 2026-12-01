@@ -146,7 +146,7 @@
         old = deepcopy(document)
         old["version"] = 1
         delete!(old["fit"]["fields"]["transition"]["fields"], "ngfr")
-        BART._strip_v4_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 3)
         # A record older than version 5 has no final chain states (gap 12).
         unresumable = BART._without_final_state(fit)
         @test BART._fit_from_document(deepcopy(old)) == unresumable
@@ -171,7 +171,7 @@
             version == 1 && delete!(older["fit"]["fields"]["transition"]["fields"], "ngfr")
             @test occursin("older than version 4 has the field",
                 message_of(() -> BART._fit_from_document(deepcopy(older))))
-            BART._strip_v4_fields!(older["fit"])
+            BART._strip_added_fields!(older["fit"], 3)
             @test BART._fit_from_document(older) == unresumable
         end
         # Version 4 has none of the fields added in version 5 (gap 12).
@@ -179,7 +179,7 @@
         older["version"] = 4
         @test occursin("older than version 5 has the field",
             message_of(() -> BART._fit_from_document(deepcopy(older))))
-        BART._strip_v5_fields!(older["fit"])
+        BART._strip_added_fields!(older["fit"], 4)
         @test !haskey(older["fit"]["fields"], "final_state")
         @test haskey(older["fit"]["fields"], "leaf_variance")
         @test BART._fit_from_document(older) == unresumable

@@ -496,7 +496,7 @@ pgx_report(name, z) = get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
         old["version"] = 4
         @test occursin("older than version 5 has the field",
             pgx_message(() -> BART._fit_from_document(deepcopy(old))))
-        BART._strip_v5_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 4)
         loaded = BART._fit_from_document(old)
         @test loaded.noutputs == 1 && !loaded.separate_trees
         @test loaded.tuning_batch === nothing && loaded.split_proposal === nothing

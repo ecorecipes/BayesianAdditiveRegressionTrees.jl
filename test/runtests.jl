@@ -272,6 +272,9 @@ reference_transition(; kwargs...) =
     # The features above with each other, the shared verbs and the sampled
     # leaf scale (merged together before release).
     _inc("test_feature_interactions.jl")
+    # The four branches merged into fit format 5 (gaps 7, 10, 11, 12) with
+    # each other.
+    _inc("test_format5_interactions.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

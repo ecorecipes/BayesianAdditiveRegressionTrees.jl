@@ -194,7 +194,8 @@
             parent_transition_sha256 = "c"^64, initial_state_sha256 = "d"^64)
         @test BART._canonical_string(resumed) == resumed_string
         @test transition_fingerprint(resumed) == bytes2hex(sha256(resumed_string))
-        @test transition_fingerprint(resumed) == "PIN4"
+        @test transition_fingerprint(resumed) ==
+              "f3f70a48a030e34994847c720765c3b0265e2fb104ca4b6d438264959098497e"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "num_features_subsample"])),
             Set(keys(JSON.parse(resumed_string))))
@@ -216,7 +217,8 @@
         subsampled = reference_transition(; ngfr = 5, num_features_subsample = 2)
         @test BART._canonical_string(subsampled) == subsample_string
         @test transition_fingerprint(subsampled) == bytes2hex(sha256(subsample_string))
-        @test transition_fingerprint(subsampled) == "PIN5"
+        @test transition_fingerprint(subsampled) ==
+              "d5f6e7e542f94498c80f0ee9a3d4b76afec2ce4c3ad6ee64cea030ddd0213080"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "parent_transition_sha256",
                     "initial_state_sha256"])), Set(keys(JSON.parse(subsample_string))))

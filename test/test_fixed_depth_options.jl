@@ -343,7 +343,7 @@ const FDO_P2 = M4Tiny.P2
         @test document["version"] == 5
         old = deepcopy(document)
         old["version"] = 4
-        BART._strip_v5_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 4)
         @test !haskey(old["fit"]["fields"], "leaf_variance")
         previous = BART._fit_from_document(old)
         @test previous.weight_convention === :none && previous.split_probabilities === nothing
@@ -652,7 +652,7 @@ end
         @test loaded.weights == fw.weights && loaded.leaf == fw.leaf
         old = BART._fit_document(fw)
         old["version"] = 4
-        BART._strip_v5_fields!(old["fit"])
+        BART._strip_added_fields!(old["fit"], 4)
         @test BART._fit_from_document(old).weights === nothing
     end
 

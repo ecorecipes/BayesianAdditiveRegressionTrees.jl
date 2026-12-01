@@ -512,7 +512,7 @@ end
         document = BART._fit_document(fits[2])
         document["version"] = 2
         # As a version 2 record would be written: without the fields added later.
-        BART._strip_v4_fields!(document["fit"])
+        BART._strip_added_fields!(document["fit"], 3)
         @test occursin("does not hold a BARTFit",
             sprint(showerror, try BART._fit_from_document(document) catch e; e end))
     end
