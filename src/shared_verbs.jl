@@ -26,7 +26,8 @@
 # Every fit type, for the explicit refusals below.
 const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
-    FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
+    FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
+    BMAFit,ParticleGibbsFit}
 
 const _TimeToEventFit = Union{SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit}
 
@@ -962,6 +963,20 @@ convergence_diagnostics(fit::_TimeToEventFit; kwargs...) = _throw_verb_refused(
     "convergence_diagnostics", fit,
     "call it on the underlying BARTFit (field `fit`, or `fit1` and `fit2`), which holds " *
     "the chains")
+
+# SoftBart's two models (backlog gap 8): their regression function needs the
+# modifier z or the linear covariates Z besides X, which the shared summaries
+# do not take; the draws are in the fit.
+const _SoftModelFit = Union{SoftVaryingFit,SoftPartialLinearFit}
+const _SOFT_MODEL_REASON = "its regression function also depends on z or Z; use " *
+    "predict(fit, X, z) with chosen rows, varying_coefficients (SoftVaryingFit), or the " *
+    "draws in `fit.sigma` and `fit.coefficients`"
+convergence_diagnostics(fit::_SoftModelFit; kwargs...) =
+    _throw_verb_refused("convergence_diagnostics", fit, _SOFT_MODEL_REASON)
+partial_dependence(fit::_SoftModelFit, variable; kwargs...) =
+    _throw_verb_refused("partial_dependence", fit, _SOFT_MODEL_REASON)
+_chains_functionals(fit::_SoftModelFit) = _throw_verb_refused("Chains", fit,
+    _SOFT_MODEL_REASON)
 
 # For the MCMCChains extension: the functionals and their iteration numbers,
 # or an explicit refusal.

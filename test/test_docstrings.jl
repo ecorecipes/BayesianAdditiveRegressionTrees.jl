@@ -74,6 +74,9 @@
         :error_covariance, :leaf_covariance,
         # M9: soft trees.
         :SoftFit, :bart_soft,
+        # Backlog gap 8: the embeddable soft forest and SoftBart's two models.
+        :SoftSampler, :SoftVaryingFit, :bart_soft_varying, :SoftPartialLinearFit,
+        :bart_soft_partial_linear,
         # M9: categorical subset rules and varying coefficients (src/flex/).
         :bart_flex, :FlexFit, :varying_coefficients, :flex_prior_draws,
         # M9: bartMachine features and BART-BMA.

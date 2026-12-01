@@ -122,6 +122,10 @@ export MultivariateSampler, MultivariateFit, bart_multivariate
 export error_covariance, leaf_covariance
 # M9: soft trees with learned bandwidths (src/softbart.jl).
 export SoftFit, bart_soft
+# Backlog gap 8: the embeddable soft forest, varying-coefficient and
+# partial-linear soft-tree models (src/softbart_models.jl).
+export SoftSampler, SoftVaryingFit, bart_soft_varying, SoftPartialLinearFit
+export bart_soft_partial_linear
 # M9: bartMachine features - missingness incorporated in attributes,
 # permutation variable selection, interaction detection (src/mia.jl,
 # src/mia_selection.jl).
@@ -196,6 +200,7 @@ include("fixeddepth.jl")
 include("fixeddepth_mv.jl")
 # M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).
 include("softbart.jl")
+include("softbart_models.jl")
 # M9: the MIA model of bartMachine and its selection and interaction tools.
 include("mia.jl")
 include("mia_device.jl")

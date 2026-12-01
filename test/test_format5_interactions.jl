@@ -50,7 +50,8 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         end
         # Version 6 (backlog gaps 4, 22 and 9) adds the type CompositeFit and
         # its own list after these, and version 7 (gap 10, subset split rules
-        # in particle Gibbs) and version 8 (gap 20, bartBMA) one more each.
+        # in particle Gibbs), version 8 (gap 20, bartBMA) and version 9 (the
+        # six branches of wave 4) one more each.
         @test BART._FIT_FORMAT_VERSION == 9
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9)
     end

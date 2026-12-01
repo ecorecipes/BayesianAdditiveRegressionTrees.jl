@@ -117,6 +117,75 @@ functional:
 - the concentration is drawn on a 999-point grid rather than continuously.
 
 The statistical-equivalence screen in `lab/wiki/parity/softbart.md` measures
-the effect of each on the posterior. Not offered: SoftBart's varying
-coefficient and partial linear models, observation weights, tempering, and
-the updates of ``\alpha``, ``\beta`` and the bandwidth rate.
+the effect of each on the posterior.
+
+## SoftBart's further options
+
+Each is off by default (keywords of [`bart_soft`](@ref) and of the two
+models below):
+
+- `update_alpha`, `update_beta`: learn the tree-shape parameters, with
+  ``\alpha \sim U(0.5, 1)`` and ``\beta \sim N^+(0, 2^2)``, by independence
+  steps from the prior accepted on the branching-process likelihood of the
+  trees (exact given the trees);
+- `update_bandwidth_rate`: learn the rate ``\lambda`` of the bandwidth prior,
+  ``\lambda \sim \text{Exponential}(0.1)``, by its Gamma conditional;
+- `temperature = κ`: sample the prior times the likelihood to the power
+  ``\kappa``;
+- `weights`: known precision weights, as for [`bart`](@ref);
+- `update_ntrees`: a reversible-jump move on the number of trees ``T``. Its
+  target has the count prior ``P(T) \propto q (1 - q)^{T - 1}`` with the mass
+  at ``T = 1`` halved, the half-Cauchy scale of ``\sigma_\mu`` proportional
+  to ``T^{-1/2}``, and trees from the tree prior. A birth adds a tree drawn
+  from the prior, a death removes one chosen uniformly, and every leaf and
+  both leaf scales are multiplied by ``\sqrt{T / T'}``; the scale-family
+  priors cancel the Jacobian of that rescaling exactly, so the ratio is the
+  likelihood ratio times ``1 - q`` (birth) or ``1 / (1 - q)`` (death). The
+  likelihood is the chain's own, weighted and tempered, and the running fit
+  is refreshed after an accepted move.
+
+```jldoctest soft
+julia> moving = bart_soft(X, y; update_ntrees = true, ntrees_probability = 0.1,
+           nburn = 100, nsave = 50, seed = 4);
+
+julia> minimum(moving.ntrees) >= 1
+true
+```
+
+The varying-coefficient model ``y = \alpha(x) + z \beta(x) + \varepsilon``
+and the partial-linear model ``y = r(x) + Z^\top b + \varepsilon`` (flat
+prior on ``b``) are SoftBart's two formula interfaces. In the first, the
+slope ensemble is updated on ``(y - \alpha(x)) / z`` with precisions ``z^2``,
+which is its exact conditional, and a row with ``z = 0`` drops out of that
+step; in the second, ``b`` is drawn from its Gaussian conditional before each
+forest update. [`SoftSampler`](@ref) is the soft forest as a sampler that a
+larger Gibbs scheme drives, like [`BARTSampler`](@ref).
+
+```@docs
+bart_soft_varying
+SoftVaryingFit
+varying_coefficients(::SoftVaryingFit, ::Any)
+predict(::SoftVaryingFit, ::Any, ::Any)
+fitted(::SoftVaryingFit)
+bart_soft_partial_linear
+SoftPartialLinearFit
+predict(::SoftPartialLinearFit, ::Any, ::Any)
+fitted(::SoftPartialLinearFit)
+sigma(::Union{SoftVaryingFit, SoftPartialLinearFit})
+SoftSampler
+sample!(::SoftSampler, ::Any)
+set_response!(::SoftSampler, ::AbstractVector)
+set_weights!(::SoftSampler, ::Any)
+fitted(::SoftSampler)
+predict(::SoftSampler, ::Any)
+sigma(::SoftSampler)
+```
+
+These options depart from SoftBart 1.0.3 where its own steps do not sample
+its stated model (specification addendum 1): its tree-count move ignores the
+weights and the temperature, leaves its running fit stale after an accepted
+move in `softbart()`, and fails with an index error when the count grows
+while saving; its partial-linear coefficient draw is not tempered; and a
+zero ``z`` makes every draw of its varying-coefficient model non-finite.
+The package does not offer the forest object's rollback, which in SoftBart
+reads freed memory.

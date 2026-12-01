@@ -224,20 +224,60 @@ function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma:
     end
     C = _soft_cholesky!(Q)
     b = (Phi' * r) ./ s2
-    v = similar(b)
-    for i in 1:L                       # forward substitution C v = b
-        x = b[i]
-        for k in 1:i-1
-            x -= C[i, k] * v[k]
-        end
-        v[i] = x / C[i, i]
-    end
+    v = _soft_forward(C, b)
     rr = sum(abs2, r)
     logdet = 0.0
     for l in 1:L
         logdet += 2 * log(C[l, l])
     end
     logm = -n / 2 * log(2pi * s2) - L / 2 * log(2pi * sigma_mu^2) -
+           (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
+    return (logm = logm, C = C, v = v)
+end
+
+# Forward substitution C v = b with C lower triangular.
+function _soft_forward(C::Matrix{Float64}, b::Vector{Float64})
+    L = length(b)
+    v = similar(b)
+    for i in 1:L
+        x = b[i]
+        for k in 1:i-1
+            x -= C[i, k] * v[k]
+        end
+        v[i] = x / C[i, i]
+    end
+    return v
+end
+
+# The same with per-row precisions `p` (observation i has variance
+# sigma^2 / p_i): Q = Phi' P Phi / sigma^2 + I / sigma_mu^2, b = Phi' P r /
+# sigma^2 (lab/wiki/specs/observation-weights-soft.md). `p` holds the product
+# of the temperature and the observation precisions; a row with p_i = 0 does
+# not enter the likelihood. `logp` is the sum of log p_i over the `m` rows
+# with p_i > 0, so that `logm` is the log density of those rows. An empty `p`
+# is the unweighted, untempered kernel above.
+function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
+    sigma_mu::Float64, p::Vector{Float64}, logp::Float64, m::Int)
+    isempty(p) && return _soft_marginal(Phi, r, sigma, sigma_mu)
+    n, L = size(Phi)
+    s2 = sigma^2
+    Pw = Phi .* p
+    Q = (Pw' * Phi) ./ s2
+    for l in 1:L
+        Q[l, l] += 1 / sigma_mu^2
+    end
+    C = _soft_cholesky!(Q)
+    b = (Pw' * r) ./ s2
+    v = _soft_forward(C, b)
+    rr = 0.0
+    for i in 1:n
+        rr += p[i] * r[i]^2
+    end
+    logdet = 0.0
+    for l in 1:L
+        logdet += 2 * log(C[l, l])
+    end
+    logm = -m / 2 * log(2pi * s2) + logp / 2 - L / 2 * log(2pi * sigma_mu^2) -
            (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
     return (logm = logm, C = C, v = v)
 end
@@ -260,14 +300,14 @@ end
 # ─── Sampler ────────────────────────────────────────────────────────────────
 
 struct _SoftSettings
-    ntrees::Int
-    alpha::Float64          # tree-shape base
-    beta::Float64           # tree-shape power
+    ntrees::Int             # initial number of trees
+    alpha::Float64          # tree-shape base (initial value when learned)
+    beta::Float64           # tree-shape power (initial value when learned)
     redraw_probability::Float64
     birth_death_probability::Float64
     bandwidth_step::Float64 # half-width of the log-scale bandwidth step
     width::Float64          # initial bandwidth
-    bandwidth_rate::Float64
+    bandwidth_rate::Float64 # rate of the bandwidth prior (initial value when learned)
     update_bandwidth::Bool
     update_sigma::Bool
     update_sigma_mu::Bool
@@ -276,8 +316,32 @@ struct _SoftSettings
     concentration_scale::Float64
     concentration_shape::NTuple{2,Float64}
     sigma_hat::Float64
-    sigma_mu_0::Float64
+    sigma_mu_0::Float64     # half-Cauchy scale of sigma_mu at `ntrees` trees
+    # Addendum 1 (backlog gap 8): learned tree-prior parameters, the
+    # bandwidth-rate update, the tree-count move and tempering.
+    update_alpha::Bool
+    update_beta::Bool
+    update_bandwidth_rate::Bool
+    update_ntrees::Bool
+    ntrees_probability::Float64   # q of the tree-count prior
+    temperature::Float64
 end
+
+# The settings of a sampler without the options of addendum 1.
+_SoftSettings(ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
+    scale, shape, sigma_hat, sigma_mu_0) = _SoftSettings(ntrees, alpha, beta, redraw, bd, step,
+    width, rate, ub, us, usm, sparse, start, scale, shape, sigma_hat, sigma_mu_0, false, false,
+    false, false, 0.5, 1.0)
+
+# The rate of the Exponential hyperprior of the bandwidth rate (specification
+# addendum 1, "Bandwidth-rate update").
+const _SOFT_RATE_HYPERRATE = 0.1
+# The number of independence steps for each tree-prior parameter per
+# iteration, and their priors: alpha ~ Uniform(0.5, 1), beta ~ N+(0, 2^2)
+# (addendum 1, "Learned tree-prior parameters").
+const _SOFT_DEPTH_STEPS = 10
+const _SOFT_ALPHA_RANGE = (0.5, 1.0)
+const _SOFT_BETA_SD = 2.0
 
 mutable struct _SoftSampler
     const X::Matrix{Float64}
@@ -289,31 +353,73 @@ mutable struct _SoftSampler
     const settings::_SoftSettings
     const rng::Xoshiro
     const trees::Vector{_SoftTree}
-    const fits::Matrix{Float64}           # n x T, g_t at the training rows
+    const fits::Vector{Vector{Float64}}   # g_t at the training rows, one per tree
     const total::Vector{Float64}
     const residual::Vector{Float64}
+    # Per-row precisions: the temperature times the observation precisions
+    # (empty: every one is 1, the unweighted untempered kernel); the sum of
+    # their logs and the number of positive ones.
+    const precision::Vector{Float64}
+    logprecision::Float64
+    nlikelihood::Int
     logs::Vector{Float64}                 # log split proportions over groups
     concentration::Float64
     sigma::Float64
     sigma_mu::Float64
+    sigma_mu_0::Float64                   # changes with the number of trees
+    alpha::Float64
+    beta::Float64
+    bandwidth_rate::Float64
     iteration::Int
     const accepted::Dict{Symbol,Int}
     const proposed::Dict{Symbol,Int}
 end
 
-function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration = 1.0)
+function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration = 1.0,
+    precision::Vector{Float64} = Float64[])
     n = size(X, 1)
     T = settings.ntrees
     G = maximum(groups)
     members = [findall(==(g), groups) for g in 1:G]
-    moves = (:redraw, :birth, :death, :change, :bandwidth, :sigma, :sigma_mu)
-    return _SoftSampler(X, y, labels, offset, groups, members, settings, rng,
-        [_soft_stump(settings.width) for _ in 1:T], zeros(n, T), zeros(n), zeros(n),
-        fill(-log(G), G), Float64(concentration), settings.sigma_hat, settings.sigma_mu_0, 0,
-        Dict(m => 0 for m in moves), Dict(m => 0 for m in moves))
+    moves = Symbol[:redraw, :birth, :death, :change, :bandwidth, :sigma, :sigma_mu]
+    settings.update_alpha && push!(moves, :alpha)
+    settings.update_beta && push!(moves, :beta)
+    settings.update_ntrees && push!(moves, :ntrees)
+    isempty(precision) || length(precision) == n || throw(ArgumentError(
+        "precision must have one element per row ($n), got $(length(precision))"))
+    s = _SoftSampler(X, y, labels, offset, groups, members, settings, rng,
+        [_soft_stump(settings.width) for _ in 1:T], [zeros(n) for _ in 1:T], zeros(n),
+        zeros(n), copy(precision), 0.0, n, fill(-log(G), G), Float64(concentration),
+        settings.sigma_hat, settings.sigma_mu_0, settings.sigma_mu_0, settings.alpha,
+        settings.beta, settings.bandwidth_rate, 0, Dict(m => 0 for m in moves),
+        Dict(m => 0 for m in moves))
+    _soft_set_precision!(s, precision)
+    return s
 end
 
-_soft_q(st::_SoftSettings, d::Int) = st.alpha * (1 + d)^(-st.beta)
+# Replace the per-row precisions (empty: all one).
+function _soft_set_precision!(s::_SoftSampler, precision::Vector{Float64})
+    p = s.precision
+    resize!(p, length(precision))
+    copyto!(p, precision)
+    s.logprecision = 0.0
+    s.nlikelihood = isempty(p) ? length(s.y) : 0
+    for x in p
+        (x >= 0 && isfinite(x)) || throw(ArgumentError(
+            "row precisions must be finite and non-negative, got $x"))
+        if x > 0
+            s.logprecision += log(x)
+            s.nlikelihood += 1
+        end
+    end
+    return s
+end
+
+_soft_kernel(s::_SoftSampler, Phi::Matrix{Float64}, r::AbstractVector{Float64}) =
+    _soft_marginal(Phi, r, s.sigma, s.sigma_mu, s.precision, s.logprecision, s.nlikelihood)
+
+# The branch probability at depth d under the current tree-prior parameters.
+_soft_q(s::_SoftSampler, d::Int) = s.alpha * (1 + d)^(-s.beta)
 
 # A column from the split prior: a group with probability s_g, then a column
 # uniformly within it.
@@ -339,7 +445,7 @@ function _soft_draw_tree(s::_SoftSampler, tau::Float64)
     queue = [1]
     while !isempty(queue)
         i = popfirst!(queue)
-        if rand(s.rng) < _soft_q(s.settings, t.depth[i])
+        if rand(s.rng) < _soft_q(s, t.depth[i])
             j = _soft_draw_variable(s)
             lo, hi = _soft_range(t, i, j)
             _soft_split!(t, i, j, lo + (hi - lo) * rand(s.rng))
@@ -370,9 +476,9 @@ function _soft_birth(s::_SoftSampler, t::_SoftTree, current, r)
     d = t.depth[i]
     pd = _soft_move_probabilities(st, L + 1)[2]
     Phi = _soft_phi(proposal, s.X)
-    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
-    log_ratio = m.logm - current.m.logm + log(_soft_q(st, d)) +
-                2 * log1p(-_soft_q(st, d + 1)) - log1p(-_soft_q(st, d)) +
+    m = _soft_kernel(s, Phi, r)
+    log_ratio = m.logm - current.m.logm + log(_soft_q(s, d)) +
+                2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d)) +
                 log(pd / length(_soft_nogs(proposal))) - log(pb / L)
     return log_ratio, (tree = proposal, Phi = Phi, m = m)
 end
@@ -387,9 +493,9 @@ function _soft_death(s::_SoftSampler, t::_SoftTree, current, r)
     proposal = _soft_collapse!(copy(t), i)
     pb = _soft_move_probabilities(st, L - 1)[1]
     Phi = _soft_phi(proposal, s.X)
-    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
-    log_ratio = m.logm - current.m.logm - (log(_soft_q(st, d)) +
-                 2 * log1p(-_soft_q(st, d + 1)) - log1p(-_soft_q(st, d))) +
+    m = _soft_kernel(s, Phi, r)
+    log_ratio = m.logm - current.m.logm - (log(_soft_q(s, d)) +
+                 2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d))) +
                 log(pb / (L - 1)) - log(pd / length(nogs))
     return log_ratio, (tree = proposal, Phi = Phi, m = m)
 end
@@ -420,7 +526,7 @@ function _soft_change(s::_SoftSampler, t::_SoftTree, current, r)
         log_prior += log(hi0 - lo0) - log(hi1 - lo1)
     end
     Phi = _soft_phi(proposal, s.X)
-    m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu)
+    m = _soft_kernel(s, Phi, r)
     return m.logm - current.m.logm + log_prior, (tree = proposal, Phi = Phi, m = m)
 end
 
@@ -437,21 +543,22 @@ function _soft_update_tree!(s::_SoftSampler, k::Int)
     st = s.settings
     rng = s.rng
     r = s.residual
+    fk = s.fits[k]
     @inbounds for i in eachindex(r)
-        r[i] = s.y[i] - s.total[i] + s.fits[i, k]
+        r[i] = s.y[i] - s.total[i] + fk[i]
     end
     tree = s.trees[k]
     Phi = _soft_phi(tree, s.X)
-    current = (tree = tree, Phi = Phi, m = _soft_marginal(Phi, r, s.sigma, s.sigma_mu))
+    current = (tree = tree, Phi = Phi, m = _soft_kernel(s, Phi, r))
     # 1. Prior redraw: an independence proposal from the prior (bandwidth
     # included when it is learned), accepted on the likelihood ratio. Drawing
     # the bandwidth from its prior, rather than resetting it to `width` as
     # SoftBart 1.0.3 does, is what makes the step exact.
     if rand(rng) < st.redraw_probability
-        tau = st.update_bandwidth ? randexp(rng) / st.bandwidth_rate : tree.tau
+        tau = st.update_bandwidth ? randexp(rng) / s.bandwidth_rate : tree.tau
         proposal = _soft_draw_tree(s, tau)
         P = _soft_phi(proposal, s.X)
-        m = _soft_marginal(P, r, s.sigma, s.sigma_mu)
+        m = _soft_kernel(s, P, r)
         if _soft_accept!(s, :redraw, m.logm - current.m.logm)
             current = (tree = proposal, Phi = P, m = m)
         end
@@ -474,8 +581,8 @@ function _soft_update_tree!(s::_SoftSampler, k::Int)
         proposal = copy(t0)
         proposal.tau = tau1
         P = _soft_phi(proposal, s.X)
-        m = _soft_marginal(P, r, s.sigma, s.sigma_mu)
-        log_ratio = m.logm - current.m.logm - st.bandwidth_rate * (tau1 - t0.tau) +
+        m = _soft_kernel(s, P, r)
+        log_ratio = m.logm - current.m.logm - s.bandwidth_rate * (tau1 - t0.tau) +
                     log(tau1) - log(t0.tau)
         if _soft_accept!(s, :bandwidth, log_ratio)
             current = (tree = proposal, Phi = P, m = m)
@@ -487,18 +594,20 @@ function _soft_update_tree!(s::_SoftSampler, k::Int)
     tree.mu[_soft_leaves(tree)] = mu
     values = current.Phi * mu
     @inbounds for i in eachindex(values)
-        s.total[i] += values[i] - s.fits[i, k]
-        s.fits[i, k] = values[i]
+        s.total[i] += values[i] - fk[i]
+        fk[i] = values[i]
     end
     s.trees[k] = tree
     return nothing
 end
 
 # Independence Metropolis-Hastings for a scale with a half-Cauchy prior of
-# scale `A`, given `n` Gaussian terms with sum of squares `ss`: the precision
-# is proposed from Gamma(n/2 + 1, rate ss/2), proportional to the likelihood
-# in the precision, and accepted on the prior times the Jacobian sigma^3.
-function _soft_scale_step(rng::AbstractRNG, current::Float64, n::Int, ss::Float64, A::Float64)
+# scale `A`, given a Gaussian likelihood sigma^-n exp(-ss / (2 sigma^2)) (n
+# need not be an integer: with tempering it is the temperature times the
+# number of rows): the precision is proposed from Gamma(n/2 + 1, rate ss/2),
+# proportional to the likelihood in the precision, and accepted on the prior
+# times the Jacobian sigma^3.
+function _soft_scale_step(rng::AbstractRNG, current::Float64, n::Real, ss::Float64, A::Float64)
     precision = _rand_gamma(rng, n / 2 + 1.0) / (ss / 2)
     proposal = 1 / sqrt(precision)
     logpost(x) = -log1p((x / A)^2) + 3 * log(x)
@@ -524,15 +633,86 @@ function _soft_rho_logdensity(s::_SoftSampler, rho::Float64)
            (a1 - 1) * log(rho) + (a2 - 1) * log1p(-rho)
 end
 
+# The branch and leaf counts of the ensemble by depth (index d + 1).
+function _soft_depth_counts(s::_SoftSampler)
+    branches = Int[]
+    leaves = Int[]
+    for t in s.trees, i in _soft_preorder(t)
+        d = t.depth[i] + 1
+        while length(branches) < d
+            push!(branches, 0)
+            push!(leaves, 0)
+        end
+        _soft_isleaf(t, i) ? (leaves[d] += 1) : (branches[d] += 1)
+    end
+    return branches, leaves
+end
+
+# The log probability of the ensemble's shapes under the branching process
+# with parameters (alpha, beta): a node at depth d is a branch with
+# probability alpha (1 + d)^-beta. The variable and cutpoint factors of the
+# tree prior do not depend on (alpha, beta) and are left out.
+function _soft_shape_loglik(branches::Vector{Int}, leaves::Vector{Int}, alpha::Float64,
+    beta::Float64)
+    ll = 0.0
+    for k in eachindex(branches)
+        q = alpha * k^(-beta)
+        branches[k] > 0 && (ll += branches[k] * log(q))
+        leaves[k] > 0 && (ll += leaves[k] * log1p(-q))
+    end
+    return ll
+end
+
+# beta, then alpha: ten independence Metropolis-Hastings steps each, proposed
+# from the prior (beta ~ N+(0, 2^2), alpha ~ Uniform(0.5, 1)) and accepted on
+# the ratio of the branching-process likelihood, which is the exact
+# conditional of each given the trees (addendum 1).
+function _soft_update_shape!(s::_SoftSampler)
+    st = s.settings
+    rng = s.rng
+    branches, leaves = _soft_depth_counts(s)
+    current = _soft_shape_loglik(branches, leaves, s.alpha, s.beta)
+    if st.update_beta
+        for _ in 1:_SOFT_DEPTH_STEPS
+            proposal = _SOFT_BETA_SD * abs(randn(rng))
+            ll = _soft_shape_loglik(branches, leaves, s.alpha, proposal)
+            if _soft_accept!(s, :beta, ll - current)
+                s.beta, current = proposal, ll
+            end
+        end
+    end
+    if st.update_alpha
+        lo, hi = _SOFT_ALPHA_RANGE
+        for _ in 1:_SOFT_DEPTH_STEPS
+            proposal = lo + (hi - lo) * rand(rng)
+            ll = _soft_shape_loglik(branches, leaves, proposal, s.beta)
+            if _soft_accept!(s, :alpha, ll - current)
+                s.alpha, current = proposal, ll
+            end
+        end
+    end
+    return nothing
+end
+
 function _soft_global_update!(s::_SoftSampler)
     st = s.settings
     rng = s.rng
     if st.update_sigma
         ss = 0.0
-        for i in eachindex(s.y)
-            ss += (s.y[i] - s.total[i])^2
+        p = s.precision
+        if isempty(p)
+            for i in eachindex(s.y)
+                ss += (s.y[i] - s.total[i])^2
+            end
+        else
+            for i in eachindex(s.y)
+                ss += p[i] * (s.y[i] - s.total[i])^2
+            end
         end
-        s.sigma, ok = _soft_scale_step(rng, s.sigma, length(s.y), ss, st.sigma_hat)
+        # The tempered likelihood is sigma^-(kappa n) exp(-ss / (2 sigma^2))
+        # with ss = sum kappa omega_i r_i^2.
+        nterms = st.temperature == 1 ? length(s.y) : st.temperature * length(s.y)
+        s.sigma, ok = _soft_scale_step(rng, s.sigma, nterms, ss, st.sigma_hat)
         s.proposed[:sigma] += 1
         ok && (s.accepted[:sigma] += 1)
     end
@@ -543,9 +723,19 @@ function _soft_global_update!(s::_SoftSampler)
             ss += t.mu[l]^2
             count += 1
         end
-        s.sigma_mu, ok = _soft_scale_step(rng, s.sigma_mu, count, ss, st.sigma_mu_0)
+        s.sigma_mu, ok = _soft_scale_step(rng, s.sigma_mu, count, ss, s.sigma_mu_0)
         s.proposed[:sigma_mu] += 1
         ok && (s.accepted[:sigma_mu] += 1)
+    end
+    (st.update_alpha || st.update_beta) && _soft_update_shape!(s)
+    if st.update_bandwidth_rate
+        # lambda | tau ~ Gamma(T + 1, rate 0.1 + sum tau_t) under the
+        # Exponential(0.1) hyperprior.
+        total = _SOFT_RATE_HYPERRATE
+        for t in s.trees
+            total += t.tau
+        end
+        s.bandwidth_rate = _rand_gamma(rng, length(s.trees) + 1.0) / total
     end
     if st.sparse && s.iteration >= st.sparse_start
         G = length(s.logs)
@@ -578,6 +768,96 @@ function _soft_global_update!(s::_SoftSampler)
     return nothing
 end
 
+# The chain's log likelihood of the fit `f` at the current sigma, up to a
+# constant: -(1/(2 sigma^2)) sum kappa omega_i (y_i - f_i)^2. With
+# `unweighted = true`, sum (y_i - f_i)^2 whatever the precisions (SoftBart
+# 1.0.3's acceptance; the negative control of the tests only).
+function _soft_fit_loglik(s::_SoftSampler, f::Vector{Float64}, unweighted::Bool)
+    p = s.precision
+    ss = 0.0
+    if isempty(p) || unweighted
+        for i in eachindex(f)
+            ss += (s.y[i] - f[i])^2
+        end
+    else
+        for i in eachindex(f)
+            ss += p[i] * (s.y[i] - f[i])^2
+        end
+    end
+    return -ss / (2 * s.sigma^2)
+end
+
+# The tree-count move (addendum 1, "Tree-count prior"; decision 0020 item 5):
+# a reversible-jump step whose target has the count prior P~(T) proportional
+# to q (1 - q)^(T - 1) with the mass at T = 1 halved, the half-Cauchy scale
+# sigma_mu_0(T) = sigma_mu_0 sqrt(T0 / T), and trees iid from the tree prior.
+# A birth (probability 1/2, or 1 at T = 1) draws a tree from the tree prior
+# with leaves N(0, sigma_mu^2) and appends it; a death removes a tree chosen
+# uniformly. Every leaf, sigma_mu and sigma_mu_0 are then multiplied by
+# sqrt(T / T'). The scale-family prior factors cancel the Jacobian of that
+# rescaling exactly, so no Jacobian is added; the ratio is the chain's own
+# weighted and tempered likelihood ratio times (1 - q) for a birth and
+# 1 / (1 - q) for a death. An accepted move refreshes the running fit.
+# `jacobian` and `unweighted` give two wrong variants for the negative
+# controls of the tests (a rescaling Jacobian added; SoftBart 1.0.3's
+# unweighted untempered likelihood); they are never set by an entry point.
+function _soft_ntrees_move!(s::_SoftSampler; jacobian::Bool = false, unweighted::Bool = false)
+    st = s.settings
+    rng = s.rng
+    T = length(s.trees)
+    q = st.ntrees_probability
+    birth = T == 1 || rand(rng) < 0.5
+    old = _soft_fit_loglik(s, s.total, unweighted)
+    if birth
+        tau = st.update_bandwidth ? randexp(rng) / s.bandwidth_rate : st.width
+        tree = _soft_draw_tree(s, tau)
+        for l in _soft_leaves(tree)
+            tree.mu[l] = s.sigma_mu * randn(rng)
+        end
+        g = _soft_tree_values(tree, s.X)
+        c = sqrt(T / (T + 1))
+        f = c .* (s.total .+ g)
+        log_ratio = _soft_fit_loglik(s, f, unweighted) - old + log1p(-q)
+        if jacobian
+            m = sum(_soft_nleaves, s.trees) + _soft_nleaves(tree)
+            log_ratio += (m + 1) * log(c)
+        end
+    else
+        k = rand(rng, 1:T)
+        c = sqrt(T / (T - 1))
+        f = c .* (s.total .- s.fits[k])
+        log_ratio = _soft_fit_loglik(s, f, unweighted) - old - log1p(-q)
+        if jacobian
+            m = sum(_soft_nleaves, s.trees) - _soft_nleaves(s.trees[k])
+            log_ratio += (m + 1) * log(c)
+        end
+    end
+    _soft_accept!(s, :ntrees, log_ratio) || return false
+    if birth
+        push!(s.trees, tree)
+        push!(s.fits, g)
+    else
+        deleteat!(s.trees, k)
+        deleteat!(s.fits, k)
+    end
+    for (t, fit) in zip(s.trees, s.fits)
+        t.mu .*= c
+        fit .*= c
+    end
+    s.sigma_mu *= c
+    s.sigma_mu_0 *= c
+    _soft_refresh_total!(s)
+    return true
+end
+
+function _soft_refresh_total!(s::_SoftSampler)
+    fill!(s.total, 0.0)
+    for fit in s.fits
+        s.total .+= fit
+    end
+    return s
+end
+
 function _soft_iterate!(s::_SoftSampler)
     s.iteration += 1
     if s.labels !== nothing
@@ -589,9 +869,119 @@ function _soft_iterate!(s::_SoftSampler)
         _soft_update_tree!(s, k)
     end
     _soft_global_update!(s)
+    s.settings.update_ntrees && _soft_ntrees_move!(s)
     return nothing
 end
 
+# ─── Recording draws ────────────────────────────────────────────────────────
+
+# The draws of one soft-tree ensemble, as a fit keeps them (a `SoftFit` copies
+# them into its own fields; the varying-coefficient and partial-linear fits
+# hold one per ensemble).
+#
+# - `forests`: one vector of soft trees per draw; `sigma_mu` the leaf scale;
+#   `bandwidths` `(nsave, nchains, T)`, `T` the largest number of trees of
+#   any draw, `NaN` where a draw has fewer trees; `split_proportions`,
+#   `concentration`, `varcounts` (branches per column) and `nleaves` (leaves
+#   of the ensemble) as for a `SoftFit`;
+# - `tree_alpha`, `tree_beta`, `bandwidth_rate`, `ntrees`: the draws of the
+#   tree-prior parameters, the bandwidth rate and the number of trees, or
+#   `nothing` where they are fixed;
+# - `acceptance`: proposals and acceptances per move, summed over chains.
+struct _SoftEnsembleDraws
+    forests::Matrix{Vector{_SoftTree}}
+    sigma_mu::Matrix{Float64}
+    bandwidths::Array{Float64,3}
+    split_proportions::Array{Float64,3}
+    concentration::Matrix{Float64}
+    varcounts::Array{Int,3}
+    nleaves::Matrix{Int}
+    tree_alpha::Union{Nothing,Matrix{Float64}}
+    tree_beta::Union{Nothing,Matrix{Float64}}
+    bandwidth_rate::Union{Nothing,Matrix{Float64}}
+    ntrees::Union{Nothing,Matrix{Int}}
+    acceptance::Dict{Symbol,NTuple{2,Int}}
+end
+
+struct _SoftTrace
+    forests::Matrix{Vector{_SoftTree}}
+    sigma_mu::Matrix{Float64}
+    props::Array{Float64,3}
+    conc::Matrix{Float64}
+    counts::Array{Int,3}
+    nleaves::Matrix{Int}
+    alpha::Matrix{Float64}
+    beta::Matrix{Float64}
+    rate::Matrix{Float64}
+    ntrees::Matrix{Int}
+end
+
+_SoftTrace(draws::Int, C::Int, G::Int, P::Int) = _SoftTrace(
+    Matrix{Vector{_SoftTree}}(undef, draws, C), Matrix{Float64}(undef, draws, C),
+    Array{Float64,3}(undef, draws, C, G), Matrix{Float64}(undef, draws, C),
+    zeros(Int, draws, C, P), Matrix{Int}(undef, draws, C), Matrix{Float64}(undef, draws, C),
+    Matrix{Float64}(undef, draws, C), Matrix{Float64}(undef, draws, C),
+    Matrix{Int}(undef, draws, C))
+
+function _soft_record!(tr::_SoftTrace, s::_SoftSampler, d::Int, c::Int)
+    tr.forests[d, c] = [copy(t) for t in s.trees]
+    tr.sigma_mu[d, c] = s.sigma_mu
+    tr.props[d, c, :] = exp.(s.logs)
+    tr.conc[d, c] = s.concentration
+    total = 0
+    for tree in s.trees
+        for b in _soft_branches(tree)
+            tr.counts[d, c, tree.var[b]] += 1
+        end
+        total += _soft_nleaves(tree)
+    end
+    tr.nleaves[d, c] = total
+    tr.alpha[d, c] = s.alpha
+    tr.beta[d, c] = s.beta
+    tr.rate[d, c] = s.bandwidth_rate
+    tr.ntrees[d, c] = length(s.trees)
+    return nothing
+end
+
+function _soft_finish(tr::_SoftTrace, samplers::Vector{_SoftSampler}, st::_SoftSettings)
+    draws, C = size(tr.forests)
+    Tmax = maximum(length, tr.forests)
+    tau = fill(NaN, draws, C, Tmax)
+    for c in 1:C, d in 1:draws, (t, tree) in enumerate(tr.forests[d, c])
+        tau[d, c, t] = tree.tau
+    end
+    acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
+        sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
+    return _SoftEnsembleDraws(tr.forests, tr.sigma_mu, tau, tr.props, tr.conc, tr.counts,
+        tr.nleaves, st.update_alpha ? tr.alpha : nothing, st.update_beta ? tr.beta : nothing,
+        st.update_bandwidth_rate ? tr.rate : nothing, st.update_ntrees ? tr.ntrees : nothing,
+        acceptance)
+end
+
+# Run `run_chain(c)` for chains 1..C, on threads when there are several.
+function _soft_run_chains(run_chain, C::Int)
+    if C == 1 || Threads.nthreads() == 1
+        foreach(run_chain, 1:C)
+    else
+        foreach(wait, [Threads.@spawn run_chain(c) for c in 1:C])
+    end
+    return nothing
+end
+
+# The draws of f (normalised scale) of the forests at the transformed rows Z:
+# (nsave, nchains, nrows).
+function _soft_forest_draws(forests::Matrix{Vector{_SoftTree}}, Z::Matrix{Float64})
+    nsave, nchains = size(forests)
+    out = zeros(nsave, nchains, size(Z, 1))
+    for c in 1:nchains, d in 1:nsave
+        acc = zeros(size(Z, 1))
+        for t in forests[d, c]
+            acc .+= _soft_tree_values(t, Z)
+        end
+        out[d, c, :] = acc
+    end
+    return out
+end
 # ─── Predictor and response normalisation ──────────────────────────────────
 
 # The map of one predictor column fitted on the training rows: the empirical
@@ -644,6 +1034,131 @@ function _soft_transform(maps::Vector{_SoftColumnMap}, X::AbstractMatrix)
     return A
 end
 
+
+# ─── Options shared by the soft-tree entry points ──────────────────────────
+
+const _SOFT_PREDICTORS = (:ecdf, :identity)
+
+# The training predictors on [0, 1], their maps, the column groups and the
+# concentration scale A (by default the number of columns).
+function _soft_predictors(X, groups, predictors::Symbol, concentration_scale)
+    _check_option("predictors", predictors, _SOFT_PREDICTORS)
+    Xraw = _soft_matrix("X", X)
+    n, P = size(Xraw)
+    n >= 2 || throw(ArgumentError("X must have at least two rows, got $n"))
+    P >= 1 || throw(ArgumentError("X must have at least one column"))
+    group = groups === nothing ? collect(1:P) : _check_groups(groups)
+    length(group) == P || throw(ArgumentError(
+        "groups must have one entry per column ($P), got $(length(group))"))
+    A = concentration_scale === nothing ? Float64(P) :
+        _check_positive("concentration_scale", concentration_scale)
+    maps = [_soft_column_map(view(Xraw, :, j), predictors) for j in 1:P]
+    return (Xraw = Xraw, Xs = _soft_transform(maps, Xraw), maps = maps, group = group, A = A)
+end
+
+# A Gaussian response as finite floats, and its standardisation.
+function _soft_gaussian_response(y, n::Int, standardize::Bool)
+    y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
+    length(y) == n || throw(ArgumentError(
+        "y must have one element per row of X ($n), got length $(length(y))"))
+    yraw = Float64[]
+    for (i, v) in enumerate(y)
+        (v isa Real && !ismissing(v) && isfinite(v)) || throw(ArgumentError(
+            "y must hold finite real numbers, got $(repr(v)) at $i"))
+        push!(yraw, Float64(v))
+    end
+    center, scale = 0.0, 1.0
+    if standardize
+        center = sum(yraw) / n
+        scale = sqrt(sum(abs2, yraw .- center) / (n - 1))
+        scale > 0 || throw(ArgumentError(
+            "y is constant (every value equals $(yraw[1])); it cannot be standardized"))
+    end
+    return (yraw .- center) ./ scale, center, scale
+end
+
+# The options of specification addendum 1, checked: the tree-count
+# probability q (a placeholder 0.5 when the count is fixed) and the
+# temperature.
+function _soft_extension_options(T::Int; alpha, update_alpha, update_beta, update_bandwidth,
+    update_bandwidth_rate, update_ntrees, ntrees_probability, temperature)
+    for (name, value) in (("update_alpha", update_alpha), ("update_beta", update_beta),
+                          ("update_bandwidth_rate", update_bandwidth_rate),
+                          ("update_ntrees", update_ntrees))
+        value isa Bool || throw(ArgumentError("$name must be true or false, got $(repr(value))"))
+    end
+    if update_alpha
+        lo, hi = _SOFT_ALPHA_RANGE
+        (lo < alpha < hi) || throw(ArgumentError(
+            "with update_alpha = true, alpha (its initial value) must lie in ($lo, $hi), the " *
+            "support of its Uniform($lo, $hi) prior; got $alpha"))
+    end
+    (update_bandwidth_rate && !update_bandwidth) && throw(ArgumentError(
+        "update_bandwidth_rate = true needs update_bandwidth = true: with fixed bandwidths " *
+        "the rate of the bandwidth prior is not a parameter of the model"))
+    q = 0.5
+    if ntrees_probability === nothing
+        (update_ntrees && T < 3) && throw(ArgumentError(
+            "the default ntrees_probability = 2 / ntrees needs ntrees >= 3, got ntrees = $T; " *
+            "give ntrees_probability in (0, 1)"))
+        T >= 3 && (q = 2 / T)
+    else
+        update_ntrees || throw(ArgumentError(
+            "ntrees_probability = $(repr(ntrees_probability)) applies only with " *
+            "update_ntrees = true"))
+        (ntrees_probability isa Real && 0 < ntrees_probability < 1) || throw(ArgumentError(
+            "ntrees_probability must lie in (0, 1), got $(repr(ntrees_probability))"))
+        q = Float64(ntrees_probability)
+    end
+    kappa = _check_positive("temperature", temperature)
+    isfinite(kappa) || throw(ArgumentError("temperature must be finite, got $temperature"))
+    return Float64(q), Float64(kappa)
+end
+
+# Known observation weights: (as supplied or nothing, the convention or
+# :none, the precisions omega or an empty vector).
+function _soft_weights(weights, weight_convention, n::Int)
+    convention = _check_weight_convention(weight_convention)
+    weights === nothing && return (nothing, :none, Float64[])
+    raw = _check_precision_weights(Float64, weights, n)
+    return (raw, convention, _precision_weights!(Float64[], raw, convention))
+end
+
+# The per-row precisions of the sampler: temperature times the observation
+# precisions, or an empty vector (the unweighted kernel, bit for bit) when
+# the temperature is 1 and every precision is 1.
+function _soft_row_precision(omega::Vector{Float64}, kappa::Float64, n::Int)
+    kappa == 1 && (isempty(omega) || all(==(1.0), omega)) && return Float64[]
+    return isempty(omega) ? fill(kappa, n) : kappa .* omega
+end
+
+function _soft_settings(T::Int, sparse_start::Int, sigma_hat::Float64, sigma_mu_0::Float64,
+    update_sigma::Bool, q::Float64, kappa::Float64; alpha, beta, width, bandwidth_rate,
+    update_bandwidth, update_sigma_mu, sparse, A, concentration_shape, update_alpha,
+    update_beta, update_bandwidth_rate, update_ntrees)
+    a1, a2 = concentration_shape
+    return _SoftSettings(T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0), Float64(width),
+        Float64(bandwidth_rate), update_bandwidth, update_sigma, update_sigma_mu, sparse,
+        sparse_start, A, (a1, a2), sigma_hat, sigma_mu_0, update_alpha, update_beta,
+        update_bandwidth_rate, update_ntrees, q, kappa)
+end
+
+# The checks of the base options that every soft-tree entry point shares.
+function _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
+    concentration_shape)
+    (0 < alpha < 1) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
+    _check_nonnegative("beta", beta)
+    _check_positive("width", width)
+    _check_positive("bandwidth_rate", bandwidth_rate)
+    _check_positive("concentration", concentration)
+    (concentration_shape isa Tuple && length(concentration_shape) == 2) || throw(ArgumentError(
+        "concentration_shape must be a tuple of two positive numbers, got " *
+        repr(concentration_shape)))
+    a1 = _check_positive("concentration_shape[1]", concentration_shape[1])
+    a2 = _check_positive("concentration_shape[2]", concentration_shape[2])
+    return (Float64(a1), Float64(a2))
+end
+
 # ─── Fit ────────────────────────────────────────────────────────────────────
 
 """
@@ -656,11 +1171,20 @@ with learned bandwidths, of size `(nsave, nchains)` in every per-draw field.
 - `forests`: one vector of soft trees per draw (internal representation).
 - `sigma`: the noise standard deviation in original units (`NaN` for probit).
 - `sigma_mu`: the leaf standard deviation on the normalised scale.
-- `bandwidths`: `(nsave, nchains, ntrees)` bandwidths `tau`.
+- `bandwidths`: `(nsave, nchains, T)` bandwidths `tau`; `T` is `ntrees`, or
+  with `update_ntrees` the largest number of trees of any draw, with `NaN`
+  where a draw has fewer.
 - `split_proportions`: `(nsave, nchains, ngroups)` split proportions `s`.
 - `concentration`: the Dirichlet concentration per draw.
 - `varcounts`: `(nsave, nchains, npredictors)` branch counts per column.
 - `nleaves`: total number of leaves of the ensemble per draw.
+- `tree_alpha`, `tree_beta`, `bandwidth_rate`, `ntrees`: the draws of the
+  tree-prior parameters `alpha` and `beta`, of the bandwidth prior's rate
+  and of the number of trees, or `nothing` where the option that learns
+  them is off; `ntrees_probability` is `q` of the tree-count prior
+  (`nothing` without `update_ntrees`).
+- `temperature`, `weights` (as supplied, or `nothing`) and
+  `weight_convention` (`:none` without weights).
 - `groups`, `response_offset`, `response_scale`, `probit_offset`, `seed`,
   `nburn`, `nsave`, `nthin`, `nchains`, and `acceptance` (proposals and
   acceptances per move type, summed over chains).
@@ -701,6 +1225,15 @@ struct SoftFit
     nthin::Int
     nchains::Int
     acceptance::Dict{Symbol,NTuple{2,Int}}
+    # Fit format 9 (backlog gap 8, specification addendum 1).
+    tree_alpha::Union{Nothing,Matrix{Float64}}
+    tree_beta::Union{Nothing,Matrix{Float64}}
+    bandwidth_rate::Union{Nothing,Matrix{Float64}}
+    ntrees::Union{Nothing,Matrix{Int}}
+    ntrees_probability::Union{Nothing,Float64}
+    temperature::Float64
+    weights::Union{Nothing,Vector{Float64}}
+    weight_convention::Symbol
 end
 
 function Base.show(io::IO, fit::SoftFit)
@@ -708,8 +1241,6 @@ function Base.show(io::IO, fit::SoftFit)
         " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees)")
     return nothing
 end
-
-const _SOFT_PREDICTORS = (:ecdf, :identity)
 
 """
     bart_soft(X, y; outcome = GaussianOutcome(), ntrees = 20, k = nothing,
@@ -719,6 +1250,10 @@ const _SOFT_PREDICTORS = (:ecdf, :identity)
               concentration = 1.0, concentration_scale = nothing,
               concentration_shape = (0.5, 1.0), sigma_hat = nothing,
               sigma_mu = nothing, update_sigma = nothing, update_sigma_mu = true,
+              update_alpha = false, update_beta = false,
+              update_bandwidth_rate = false, update_ntrees = false,
+              ntrees_probability = nothing, temperature = 1.0,
+              weights = nothing, weight_convention = :precision,
               predictors = :ecdf, standardize = true, seed = nothing,
               rng = nothing) -> SoftFit
 
@@ -758,9 +1293,37 @@ Gaussian conditional; then `sigma` and `sigma_mu` by independence steps, and
 conditional and the concentration by slice sampling. Where SoftBart 1.0.3
 departs from these, the package does not copy it (see the manual page).
 
+Options of SoftBart's addendum (each off by default; Gaussian and probit
+unless stated):
+
+- `update_beta`, `update_alpha`: learn the tree-shape power and base, with
+  priors `beta ~ N+(0, 2^2)` and `alpha ~ Uniform(0.5, 1)` (then `alpha`
+  is the initial value and must lie in `(0.5, 1)`), by ten independence
+  steps each per iteration, exact given the trees. This prior gives mass to
+  `beta` near zero, where a tree drawn from the tree prior (by the prior
+  redraw or a birth of the count move) can be very deep; the data usually
+  keep `beta` away from there, but a chain with little data may slow down.
+- `update_bandwidth_rate`: learn the rate `lambda` of the bandwidth prior,
+  `lambda ~ Exponential(rate 0.1)`, by its Gamma conditional; needs
+  `update_bandwidth`.
+- `update_ntrees`: let the number of trees move, by a reversible-jump step
+  whose target has the count prior `P(T) ∝ q (1 - q)^(T - 1)` with the mass
+  at `T = 1` halved, `q = ntrees_probability` (by default `2 / ntrees`), the
+  half-Cauchy scale of `sigma_mu` proportional to `T^(-1/2)` (its value at
+  `ntrees` trees as above), and trees drawn from the tree prior. A birth
+  adds a tree from the prior, a death removes one chosen uniformly, and the
+  leaves and both leaf scales are rescaled by `sqrt(T / T')`; the step uses
+  the chain's own weighted and tempered likelihood.
+- `temperature = κ` (Gaussian only): sample the prior times the likelihood to
+  the power `κ`, which enters every tree step, the leaves and `sigma`.
+- `weights` (Gaussian only): known observation weights, with
+  `weight_convention = :precision` (observation `i` has noise variance
+  `sigma^2 / weights[i]`) or `:sd_multiplier` (standard deviation
+  `sigma weights[i]`). They are precision weights, not frequency weights;
+  the default `sigma_hat` ignores them. Unit weights reproduce the
+  unweighted chain bit for bit.
+
 Chains run on threads when there are several; `seed` alone determines them.
-Observation weights are not supported: `weights` or `weight_convention`
-other than `nothing` raises a `NotImplementedError` naming the keyword.
 
 # Example
 
@@ -776,6 +1339,12 @@ SoftFit(gaussian, 200 draws x 1 chain, 20 soft trees)
 
 julia> maximum(abs, predict(fit, X) .- sin.(2pi .* vec(X))) < 0.2
 true
+
+julia> moving = bart_soft(X, y; update_ntrees = true, update_alpha = true,
+           nburn = 50, nsave = 20, seed = 3);
+
+julia> size(moving.ntrees), all(0.5 .< moving.tree_alpha .< 1)
+((20, 1), true)
 ```
 """
 function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 20, k = nothing,
@@ -784,66 +1353,45 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     update_bandwidth::Bool = true, sparse::Bool = true, groups = nothing,
     concentration::Real = 1.0, concentration_scale = nothing,
     concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
-    update_sigma = nothing, update_sigma_mu::Bool = true, predictors::Symbol = :ecdf,
+    update_sigma = nothing, update_sigma_mu::Bool = true, update_alpha = false,
+    update_beta = false, update_bandwidth_rate = false, update_ntrees = false,
+    ntrees_probability = nothing, temperature::Real = 1.0, predictors::Symbol = :ecdf,
     standardize::Bool = true, seed = nothing, rng = nothing, weights = nothing,
-    weight_convention = nothing)
-    _refuse_observation_weights("bart_soft", weights, weight_convention; planned = true,
-        reason = "the weighted soft-tree kernel is not implemented")
+    weight_convention = :precision)
     (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(ArgumentError(
         "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"))
     kind = outcome isa GaussianOutcome ? :gaussian : :probit
-    _check_option("predictors", predictors, _SOFT_PREDICTORS)
     T = _check_integer("ntrees", ntrees; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     draws = _check_integer("nsave", nsave; min = 1)
     step = _check_integer("nthin", nthin; min = 1)
     C = _check_integer("nchains", nchains; min = 1)
-    (0 < alpha < 1) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
-    _check_nonnegative("beta", beta)
-    _check_positive("width", width)
-    _check_positive("bandwidth_rate", bandwidth_rate)
-    _check_positive("concentration", concentration)
-    (concentration_shape isa Tuple && length(concentration_shape) == 2) || throw(ArgumentError(
-        "concentration_shape must be a tuple of two positive numbers, got " *
-        repr(concentration_shape)))
-    a1 = _check_positive("concentration_shape[1]", concentration_shape[1])
-    a2 = _check_positive("concentration_shape[2]", concentration_shape[2])
-    Xraw = _soft_matrix("X", X)
+    shape = _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
+        concentration_shape)
+    q, kappa = _soft_extension_options(T; alpha, update_alpha, update_beta, update_bandwidth,
+        update_bandwidth_rate, update_ntrees, ntrees_probability, temperature)
+    pre = _soft_predictors(X, groups, predictors, concentration_scale)
+    Xraw, Xs, maps, group = pre.Xraw, pre.Xs, pre.maps, pre.group
     n, P = size(Xraw)
-    n >= 2 || throw(ArgumentError("X must have at least two rows, got $n"))
-    P >= 1 || throw(ArgumentError("X must have at least one column"))
-    y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
-    length(y) == n || throw(ArgumentError(
-        "y must have one element per row of X ($n), got length $(length(y))"))
-    group = groups === nothing ? collect(1:P) : _check_groups(groups)
-    length(group) == P || throw(ArgumentError(
-        "groups must have one entry per column ($P), got $(length(group))"))
-    A = concentration_scale === nothing ? Float64(P) :
-        _check_positive("concentration_scale", concentration_scale)
-    maps = [_soft_column_map(view(Xraw, :, j), predictors) for j in 1:P]
-    Xs = _soft_transform(maps, Xraw)
     labels = nothing
     if kind === :gaussian
-        yraw = Float64[]
-        for (i, v) in enumerate(y)
-            (v isa Real && !ismissing(v) && isfinite(v)) || throw(ArgumentError(
-                "y must hold finite real numbers, got $(repr(v)) at $i"))
-            push!(yraw, Float64(v))
-        end
-        center, scale = 0.0, 1.0
-        if standardize
-            center = sum(yraw) / n
-            scale = sqrt(sum(abs2, yraw .- center) / (n - 1))
-            scale > 0 || throw(ArgumentError(
-                "y is constant (every value equals $(yraw[1])); it cannot be standardized"))
-        end
-        ys = (yraw .- center) ./ scale
+        ys, center, scale = _soft_gaussian_response(y, n, standardize)
+        raw_weights, convention, omega = _soft_weights(weights, weight_convention, n)
         kk = k === nothing ? 2.0 : _check_positive("k", k)
         sh = sigma_hat === nothing ? noise_scale_estimate(Xraw, ys).sigest :
              _check_positive("sigma_hat", sigma_hat)
         offset = 0.0
         upd_sigma = update_sigma === nothing ? true : update_sigma::Bool
     else
+        _check_weight_convention(weight_convention)
+        weights === nothing || throw(NotImplementedError("weights",
+            "$(summary(weights)) with ProbitOutcome()", "weights = nothing with a probit outcome"))
+        kappa == 1 || throw(NotImplementedError("temperature",
+            "$(repr(temperature)) with ProbitOutcome()", "temperature = 1 with a probit outcome"))
+        y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
+        length(y) == n || throw(ArgumentError(
+            "y must have one element per row of X ($n), got length $(length(y))"))
+        raw_weights, convention, omega = nothing, :none, Float64[]
         labels = _check_binary_labels(y)
         nones = count(labels)
         (0 < nones < n) || throw(ArgumentError(
@@ -860,23 +1408,19 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
         upd_sigma = false
     end
     smu0 = sigma_mu === nothing ? 3 / (kk * sqrt(T)) : _check_positive("sigma_mu", sigma_mu)
-    settings = _SoftSettings(T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0),
-        Float64(width), Float64(bandwidth_rate), update_bandwidth, upd_sigma,
-        update_sigma_mu, sparse, warmup ÷ 2 + 1, A, (a1, a2), sh, smu0)
+    settings = _soft_settings(T, warmup ÷ 2 + 1, Float64(sh), Float64(smu0), upd_sigma, q,
+        kappa; alpha, beta, width, bandwidth_rate, update_bandwidth, update_sigma_mu, sparse,
+        A = pre.A, concentration_shape = shape, update_alpha, update_beta,
+        update_bandwidth_rate, update_ntrees)
+    precision = _soft_row_precision(omega, kappa, n)
     realized_seed = _resolve_seed(seed, rng)
     G = maximum(group)
-    forests = Matrix{Vector{_SoftTree}}(undef, draws, C)
+    trace = _SoftTrace(draws, C, G, P)
     sig = Matrix{Float64}(undef, draws, C)
-    sigmu = Matrix{Float64}(undef, draws, C)
-    tau = Array{Float64,3}(undef, draws, C, T)
-    props = Array{Float64,3}(undef, draws, C, G)
-    conc = Matrix{Float64}(undef, draws, C)
-    counts = zeros(Int, draws, C, P)
-    nleaves = Matrix{Int}(undef, draws, C)
     samplers = Vector{_SoftSampler}(undef, C)
     function run_chain(c)
         s = _SoftSampler(Xs, copy(ys), labels, offset, group, settings,
-            _chain_rng(realized_seed, c); concentration = concentration)
+            _chain_rng(realized_seed, c); concentration = concentration, precision = precision)
         for _ in 1:warmup
             _soft_iterate!(s)
         end
@@ -884,49 +1428,25 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
             for _ in 1:step
                 _soft_iterate!(s)
             end
-            forests[d, c] = [copy(t) for t in s.trees]
+            _soft_record!(trace, s, d, c)
             sig[d, c] = kind === :gaussian ? s.sigma * scale : NaN
-            sigmu[d, c] = s.sigma_mu
-            props[d, c, :] = exp.(s.logs)
-            conc[d, c] = s.concentration
-            total = 0
-            for (t, tree) in enumerate(s.trees)
-                tau[d, c, t] = tree.tau
-                for b in _soft_branches(tree)
-                    counts[d, c, tree.var[b]] += 1
-                end
-                total += _soft_nleaves(tree)
-            end
-            nleaves[d, c] = total
         end
         samplers[c] = s
         return nothing
     end
-    if C == 1 || Threads.nthreads() == 1
-        foreach(run_chain, 1:C)
-    else
-        foreach(wait, [Threads.@spawn run_chain(c) for c in 1:C])
-    end
-    acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
-        sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
+    _soft_run_chains(run_chain, C)
+    e = _soft_finish(trace, samplers, settings)
     yout = kind === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
-    return SoftFit(kind, maps, forests, sig, sigmu, tau, props, conc, counts, nleaves,
-        group, center, scale, offset, Xs, yout, realized_seed, warmup, draws, step, C,
-        acceptance)
+    return SoftFit(kind, maps, e.forests, sig, e.sigma_mu, e.bandwidths, e.split_proportions,
+        e.concentration, e.varcounts, e.nleaves, group, center, scale, offset, Xs, yout,
+        realized_seed, warmup, draws, step, C, e.acceptance, e.tree_alpha, e.tree_beta,
+        e.bandwidth_rate, e.ntrees, update_ntrees ? q : nothing, kappa, raw_weights,
+        convention)
 end
 
 # The draws of f (normalised scale) at the transformed rows Z: (nsave, nchains, nrows).
-function _soft_latent_draws(fit::SoftFit, Z::Matrix{Float64})
-    out = zeros(fit.nsave, fit.nchains, size(Z, 1))
-    for c in 1:fit.nchains, d in 1:fit.nsave
-        acc = zeros(size(Z, 1))
-        for t in fit.forests[d, c]
-            acc .+= _soft_tree_values(t, Z)
-        end
-        out[d, c, :] = acc
-    end
-    return out
-end
+_soft_latent_draws(fit::SoftFit, Z::Matrix{Float64}) = _soft_forest_draws(fit.forests, Z)
+
 
 function _soft_output(fit::SoftFit, latent::Array{Float64,3})
     fit.outcome === :probit && return _normal_cdf.(latent .+ fit.probit_offset)

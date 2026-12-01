@@ -27,6 +27,30 @@ Every behaviour change adds an entry here. Released sections are not edited.
   a fit made without the new options. Defaults are unchanged bit for bit and
   no fingerprint or pinned digest moves.
 
+- **SoftBart's further options, its two formula models and an embeddable
+  soft forest (backlog gap 8); fit format version 9.** `bart_soft` gains
+  `weights`/`weight_convention` (Gaussian; unit weights reproduce the
+  unweighted chain bit for bit), `temperature`, `update_alpha`,
+  `update_beta` (tree-shape parameters with priors `U(0.5, 1)` and
+  `N+(0, 2^2)`), `update_bandwidth_rate` (`Exponential(0.1)` hyperprior) and
+  `update_ntrees`/`ntrees_probability` (an exact reversible-jump move on the
+  number of trees for the count prior with halved mass at one tree, with the
+  chain's weighted and tempered likelihood and the running fit refreshed;
+  no rescaling Jacobian). New: `bart_soft_varying` (`SoftVaryingFit`,
+  `varying_coefficients`, `predict(fit, X, z)`), `bart_soft_partial_linear`
+  (`SoftPartialLinearFit`, `fit.coefficients`, `predict(fit, X, Z)`; the
+  coefficient draw is tempered) and `SoftSampler` (`sample!`,
+  `set_response!`, `set_weights!`, `fitted`, `predict`, `sigma`). A
+  `SoftFit` has new fields (`tree_alpha`, `tree_beta`, `bandwidth_rate`,
+  `ntrees`, `ntrees_probability`, `temperature`, `weights`,
+  `weight_convention`; `_FIELDS_ADDED_V9`), filled with the values of a fit
+  without the options when a record of version 1 to 8 is read; the two new
+  fit types need version 9. A probit soft fit refuses weights and
+  `temperature != 1`. No fingerprint or pinned draw changes; a default
+  `bart_soft` chain is bit-identical to before. The derivation of the
+  weighted conditionals is a draft awaiting review
+  (`lab/wiki/specs/observation-weights-soft.md`).
+
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour
