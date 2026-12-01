@@ -257,6 +257,10 @@ mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
     # `rule_counts`.
     rule_counts::Union{Nothing,Vector{Float64}}
     adapting::Bool
+    # Always true; false drops the prior-to-proposal ratio of the split
+    # variable (PyMC-BART's uncorrected adaptation), for the tests' negative
+    # control only.
+    rule_correction::Bool
     loglik_value::Float64
     const rng::R
     const seed::Union{Nothing,UInt64}
@@ -363,7 +367,7 @@ function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothi
         zeros(cap0), zeros(T, K - 1, cap0))
     rule_counts = adapt_split_variables ? zeros(p) : nothing
     s = ParticleGibbsSampler(ens, loglik, N, b, leaf_refresh, leaf_proposal, k, separate, K,
-        states, extras, fits, mu, 0, rule_counts, adapt_split_variables, NaN, stream,
+        states, extras, fits, mu, 0, rule_counts, adapt_split_variables, true, NaN, stream,
         realized, 1, 0, 0, 0, 0, [newparticle() for _ in 1:N],
         [newparticle() for _ in 1:N], root, zeros(T, n * k), zeros(T, n * k),
         zeros(T, n * K), zeros(N), zeros(Int, N), zeros(Int32, 1), zeros(Int32, p),
@@ -534,8 +538,10 @@ function _pg_output_forest(s::ParticleGibbsSampler{T}) where {T}
         tree = copy(state.tree)
         if o > 1
             extra = s.extras[J]
+            # Internal nodes hold zero, as in every tree of the package.
             for u in eachindex(tree.value)
-                tree.value[u] = u <= size(extra, 2) ? extra[o-1, u] : zero(T)
+                leaf = tree.used[u] && _is_leaf(tree, u) && u <= size(extra, 2)
+                tree.value[u] = leaf ? extra[o-1, u] : zero(T)
             end
         end
         push!(forest, tree)
@@ -766,7 +772,8 @@ function _pg_propose!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     else
         variable = _pg_draw_adapted_variable(rng, s)
         cutpoint = _draw_cutpoint(rng, s.legal_first, s.legal_count, variable)
-        dq = _pg_rule_log_ratio(s, prior, variable, nvariables, weight_sum)
+        dq = s.rule_correction ?
+             _pg_rule_log_ratio(s, prior, variable, nvariables, weight_sum) : 0.0
     end
     l, r = _pg_split!(s, particle, node, variable, cutpoint)
     # No reference values are kept (ids 0), so the tree passed is not read.
@@ -828,7 +835,7 @@ function _pg_replay!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     _is_leaf(reference, u) && return nothing
     rl, rr = reference.left[u], reference.right[u]
     dq = 0.0
-    if s.rule_counts !== nothing
+    if s.rule_counts !== nothing && s.rule_correction
         state = particle.state
         prior = s.ensemble.prior
         nvariables, weight_sum = _enumerate_legal!(s.legal_first, s.legal_count, s.hist,

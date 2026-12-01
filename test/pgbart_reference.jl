@@ -59,6 +59,52 @@ function gaussian_fixed_v(s::TreeReference.Support, y::Vector{Float64}, m::Int,
         probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f))
 end
 
+# 3. `gaussian_fixed_v_outputs`: several outputs whose trees share their
+#    structures (backlog gap 10). Given the m structures, the outputs are
+#    independent, each the model of 1 with its own column of `Y` and its own
+#    leaf values; the structure weight is the prior times the product of the
+#    outputs' marginal likelihoods. Probe moments output after output.
+function gaussian_fixed_v_outputs(s::TreeReference.Support, Y::Matrix{Float64}, m::Int,
+    tau2::Float64, v::Float64, probes::Matrix{Float64})
+    enumerated = TreeReference.enumerate_trees(s)
+    trees = first.(enumerated)
+    tree_prior = last.(enumerated)
+    n, k = size(Y)
+    nprobes = size(probes, 1)
+    train_leaf = [[leaf_path(s, tree, s.X[i, :]) for i in 1:n] for tree in trees]
+    probe_leaf = [[leaf_path(s, tree, probes[q, :]) for q in 1:nprobes] for tree in trees]
+    states = vec(collect(Iterators.product(ntuple(_ -> 1:length(trees), m)...)))
+    logw = zeros(length(states))
+    mean_f = zeros(length(states), nprobes * k)
+    second_f = zeros(length(states), nprobes * k)
+    for (index, state) in enumerate(states)
+        K = zeros(n, n)
+        for j in state, a in 1:n, b in 1:n
+            K[a, b] += train_leaf[j][a] == train_leaf[j][b]
+        end
+        d, U = eigen(Symmetric(K))
+        total = v .+ tau2 .* d
+        logw[index] = sum(log(tree_prior[j]) for j in state)
+        for o in 1:k
+            w = U' * Y[:, o]
+            logw[index] += -sum(log.(2pi .* total)) / 2 - sum(w .^ 2 ./ total) / 2
+            for q in 1:nprobes
+                kq = [sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state)
+                      for a in 1:n]
+                a = U' * kq
+                mean = tau2 * sum(a .* w ./ total)
+                variance = m * tau2 - tau2^2 * sum(a .^ 2 ./ total)
+                mean_f[index, (o-1)*nprobes+q] = mean
+                second_f[index, (o-1)*nprobes+q] = variance + mean^2
+            end
+        end
+    end
+    p = exp.(logw .- maximum(logw))
+    p ./= sum(p)
+    return (trees = trees, states = states, probabilities = p,
+        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f))
+end
+
 simpson_weights(count) = [i == 1 || i == count ? 1.0 : (iseven(i) ? 4.0 : 2.0) for i in 1:count]
 
 function poisson_one_tree(s::TreeReference.Support, y::Vector{Int}, tau2::Float64,
