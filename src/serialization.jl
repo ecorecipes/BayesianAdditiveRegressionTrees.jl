@@ -110,10 +110,15 @@
 # correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
 # `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
 # No fingerprint changes.
+#
+# Version 9 (unreleased) adds the fit type `ShardedFit` (`bart_sharded`,
+# backlog gap 31) and the list `_FIELDS_ADDED_V9` (empty for gap 31). A reader
+# of version 8 does not know `ShardedFit`, and a record of version 1 to 8 that
+# holds one is damaged. No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 8
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
+const _FIT_FORMAT_VERSION = 9
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -219,9 +224,14 @@ const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 9, each with a function giving the
+# node of its value in a record of version 1 to 8. Gap 31 adds a fit type
+# (`ShardedFit`), not fields.
+const _FIELDS_ADDED_V9 = Dict{String,Vector{Pair{String,Function}}}()
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -290,7 +300,7 @@ end
 # likelihood (the caller's function is not part of the fit) and is included.
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
-    FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
+    FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit,ShardedFit}
 
 function _fit_document(fit::_SavableFit)
     return Dict{String,Any}("format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
@@ -480,6 +490,9 @@ function _fit_from_document(document)
     # The composite model's fit type was added in version 6 (gap 4).
     version < 6 && fit isa CompositeFit &&
         _throw_corrupt("a record of version $version holds a CompositeFit, added in version 6")
+    # The sharded probit model's fit type was added in version 9 (gap 31).
+    version < 9 && fit isa ShardedFit &&
+        _throw_corrupt("a record of version $version holds a ShardedFit, added in version 9")
     # Subset split rules in particle Gibbs were added in version 7 (gap 10).
     version < 7 && fit isa ParticleGibbsFit && fit.ensemble isa _PGSubsetEnsemble &&
         _throw_corrupt("a record of version $version holds a particle-Gibbs fit with " *
@@ -731,8 +744,8 @@ Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
 `RandomEffectsFit`, `HeteroskedasticFit`, `CompositeFit`, `BCFFit`, `CloglogFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
 `AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `FlexFit`,
-`MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's
-function, is not part of the fit and is not saved).
+`MIAFit`, `BMAFit`, `ShardedFit` and `ParticleGibbsFit` (whose likelihood,
+the caller's function, is not part of the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers
 are stored little-endian, so a file written on one platform reads on any

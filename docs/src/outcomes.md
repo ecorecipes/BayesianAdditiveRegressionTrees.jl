@@ -115,6 +115,34 @@ BART's weights `w` multiply the noise standard deviation:
 `y_i = f(x_i) + w_i σ ε_i`. This is `bart(X, y; weights = w,
 weight_convention = :sd_multiplier)`, described with [`bart`](@ref).
 
+## Sharded probit BART
+
+```julia
+fit = bart_sharded(X, y; nshards = 4)
+p = predict(fit, Xnew)
+```
+
+R BART's `rs.pbart` for large `n`: the rows are split into shards by
+[`stratified_shards`](@ref) (each shard gets its share of each label), each
+shard gets its own probit fit on its rows only, all on one cutpoint grid
+built from every row, and the draws of all shards are pooled with equal
+weight. The pooled draws describe the equal-weight mixture of the shard
+posteriors, an approximation of a different object than the posterior given
+all rows: each shard conditions on about `n / C` rows, so the mixture is
+wider. `fitted(fit)` gives each row's fit from its own shard.
+
+## Parametric survival regression and stepwise selection
+
+[`survival_regression`](@ref) fits the accelerated failure time models of
+R's `survival::survreg` (Weibull, exponential, Rayleigh, log-normal,
+log-logistic, and their untransformed versions) by maximum likelihood with
+right censoring. [`stepwise_survival`](@ref) selects covariates for it by
+the classical forward-backward procedure with two-sided Wald tests, the
+purpose of R BART's `srstepwise`. Unlike `srstepwise`, the choice does not
+depend on the order of the columns and the procedure always stops; its
+default levels 0.15 are one-sided, so they correspond to
+`enter = stay = 0.30` here. Neither function involves BART.
+
 ## Reference
 
 ```@docs
@@ -141,4 +169,14 @@ bart_aft
 AFTFit
 survival_function(::AFTFit, ::Any)
 hotdeck_impute
+bart_sharded
+ShardedFit
+stratified_shards
+predict(::ShardedFit, ::Any)
+predict_latent(::ShardedFit, ::Any)
+fitted(::ShardedFit)
+survival_regression
+SurvivalRegressionFit
+stepwise_survival
+StepwiseSelection
 ```

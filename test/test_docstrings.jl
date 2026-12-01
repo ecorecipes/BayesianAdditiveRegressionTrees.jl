@@ -90,7 +90,10 @@
         # Gap 26 of the superset audit: the posterior tree deviance.
         :tree_deviance,
         # Gap 28: kept grow-from-root and burn-in draws.
-        :warmup_draws, :resume, :StochTreeFit, :load_stochtree, :predict_gp])
+        :warmup_draws, :resume, :StochTreeFit, :load_stochtree, :predict_gp,
+        # Gap 31: R BART's rs.pbart, stratrs and srstepwise.
+        :ShardedFit, :bart_sharded, :stratified_shards, :SurvivalRegressionFit,
+        :survival_regression, :StepwiseSelection, :stepwise_survival])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

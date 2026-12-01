@@ -106,6 +106,9 @@ export survival_expansion, SurvivalFit, bart_survival, survival_function, hazard
 export CompetingRisksFit, bart_competing_risks, cumulative_incidence
 export recurrent_expansion, RecurrentFit, bart_recurrent, cumulative_intensity
 export AFTFit, bart_aft, hotdeck_impute
+# Backlog gap 31 (R BART's rs.pbart, stratrs and srstepwise).
+export ShardedFit, bart_sharded, stratified_shards
+export SurvivalRegressionFit, survival_regression, StepwiseSelection, stepwise_survival
 # M8 follow-up: the MLJ classifier (ext/, constructed in src/integrations.jl).
 export BARTClassifier
 # M9: categorical subset rules, network and nested priors, varying
@@ -176,6 +179,10 @@ include("multinomial.jl")
 include("survival.jl")
 # M8: hot-deck imputation of missing predictors (src/hotdeck.jl).
 include("hotdeck.jl")
+# Backlog gap 31: R BART's sharded probit model and stratified shards
+# (src/sharded.jl), and stepwise survival regression (src/survreg.jl).
+include("sharded.jl")
+include("survreg.jl")
 include("diagnostics.jl")
 include("tree_deviance.jl")
 include("summaries.jl")
