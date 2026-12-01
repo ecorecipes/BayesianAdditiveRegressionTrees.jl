@@ -83,12 +83,17 @@
 # fingerprints are unchanged, and a record older than version 5 that already
 # holds one of the fields is damaged.
 #
-# Version 6 (unreleased; backlog gap 4) adds the fit type `CompositeFit`
-# (`bart_composite`), which a reader of version 5 does not know; a record of
-# version 6 holding it is refused by such a reader with a message naming the
-# version, not as a damaged record. `_FIELDS_ADDED_V6` lists the fields that
-# version 6 adds to existing types (none for gap 4; other version-6 work adds
-# its own), read from older records as for versions 4 and 5.
+# Version 6 (unreleased; one version for the four branches merged together,
+# backlog gaps 4, 22 and 9) adds the fit type `CompositeFit` (`bart_composite`,
+# gap 4) and the fields of `_FIELDS_ADDED_V6`. A reader of version 5 does not
+# know `CompositeFit`, and a record of version 1 to 5 that holds one is
+# damaged. A record of version 1 to 5 is read with each new field at the value
+# of a fit made without the option it records: the no-split multiplier of the
+# grow-from-root sweeps (1.0) of a transition and of a BCF fit, a BCF fit's
+# adaptive treatment coding (`false`, no `b0`/`b1` draws) and its variances by
+# arm (`false`, no `sigma1` draws) (gap 22), and a transition's `row_block`
+# (`nothing`, a run without within-chain threading; gap 9). Every fingerprint
+# of such a record is unchanged.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 6
@@ -159,9 +164,21 @@ const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
 end
 
 # Type name => the fields added in version 6, each with a function giving the
-# node of its value in a record of version 1 to 5. Gap 4 adds a new type
-# (`CompositeFit`) and no field of an existing one.
-const _FIELDS_ADDED_V6 = Dict{String,Vector{Pair{String,Function}}}()
+# node of its value in a record of version 1 to 5.
+const _FIELDS_ADDED_V6 = let none = () -> _node("nothing"),
+    unit = () -> _node("float", "type" => "Float64", "v" => 1.0),
+    no = () -> _node("bool", "v" => false)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # XBART's no-split multiplier of the grow-from-root sweeps (gap 22).
+        "TransitionConfig" => ["nosplit_penalty" => unit],
+        # The same multiplier for the two forests of a BCF fit, the treatment
+        # coding with the draws of b0 and b1, and the variances by arm with
+        # the treated arm's noise scale (gap 22).
+        "BCFFit" => ["nosplit_penalty_mu" => unit, "nosplit_penalty_tau" => unit,
+            "adaptive_coding" => no, "b0" => none, "b1" => none,
+            "arm_variances" => no, "sigma1" => none],
+    )
+end
 
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6)

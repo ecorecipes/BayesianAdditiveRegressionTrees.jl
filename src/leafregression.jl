@@ -441,12 +441,14 @@ end
 # conditional; then the noise variance as in a sweep of `sample!`. The
 # documented entry point is `grow_from_root!` (see its docstring).
 function grow_from_root!(s::BasisSampler, nsweeps::Integer = 1;
-    num_features_subsample = nothing)
+    num_features_subsample = nothing, nosplit_penalty = 1.0)
     nsweeps >= 0 || throw(ArgumentError("nsweeps must be nonnegative, got $nsweeps"))
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
         size(s.data.bins, 2))
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_gfr_basis(s)
-    workspace = _GFRKernelWorkspace(s.data, _gfr_nstats(_basis_gfr_kernel(s)))
+    workspace = _GFRKernelWorkspace(s.data, _gfr_nstats(_basis_gfr_kernel(s));
+        nosplit_penalty = penalty)
     for _ in 1:nsweeps
         _basis_gfr_sweep!(s, workspace, subsample)
     end

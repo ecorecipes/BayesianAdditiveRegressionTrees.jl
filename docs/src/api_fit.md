@@ -45,6 +45,21 @@ credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any)
 posterior_predictive(::Union{CloglogFit, MultinomialFit}, ::Any)
 ```
 
+## Extrapolation by local Gaussian processes
+
+A tree predicts the same value everywhere in a leaf, also far outside the
+training data that defined it. [`predict_gp`](@ref) replaces, for new rows
+that fall outside the range of the training rows of a leaf, the leaf value by
+a draw from a Gaussian process fitted to that leaf's partial residuals (the
+XBART-GP rule of Wang, He and Hahn, 2024). It is a predictive rule built on
+the posterior draws, not a posterior predictive distribution of the model:
+the training data enter again at prediction. Rows inside every leaf's range
+are predicted exactly as by `predict`.
+
+```@docs
+predict_gp
+```
+
 ## Fitted values and residuals
 
 ```@docs

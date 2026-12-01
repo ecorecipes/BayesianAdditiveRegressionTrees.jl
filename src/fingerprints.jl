@@ -712,6 +712,13 @@ for a later milestone raises `NotImplementedError` and any other value raises
   positive integer, only with `ngfr > 0`. A configuration with one is
   serialized in the format `bart-transition/5`; every other
   one keeps its format and digest.
+- `nosplit_penalty = 1.0`: XBART's positive multiplier of the weight of "no
+  split" in the grow-from-root sweeps (see [`grow_from_root!`](@ref)), only
+  other than one with `ngfr > 0`. A configuration with a value other than
+  one is serialized in the format `bart-transition/gfr-nosplit-1` (the keys
+  of format 2, then `num_features_subsample`, null when absent, and
+  `nosplit_penalty` after `ngfr`); every other one keeps its format and
+  digest.
 - `initialization = :root_only`: every chain starts from root-only trees.
   `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
   chain from the trees the caller supplied; `initial_trees_sha256`, the
@@ -799,6 +806,10 @@ struct TransitionConfig
     # `nothing`. Written to the canonical string (format `bart-transition/5`)
     # only when set.
     num_features_subsample::Union{Nothing,Int}
+    # Backlog gap 22: XBART's multiplier of the "no split" weight of the
+    # grow-from-root sweeps; 1.0 without one. Written to the canonical string
+    # (format `bart-transition/gfr-nosplit-1`) only when it is not 1.0.
+    nosplit_penalty::Float64
 
     function TransitionConfig(;
         seed,
@@ -827,8 +838,11 @@ struct TransitionConfig
         parent_transition_sha256 = nothing,
         initial_state_sha256 = nothing,
         num_features_subsample = nothing,
+        nosplit_penalty = 1.0,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
+        penalty_checked = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
+        _check_penalty_needs_gfr("nosplit_penalty", penalty_checked, ngfr_checked)
         subsample_checked = num_features_subsample === nothing ? nothing :
                             _check_integer("num_features_subsample", num_features_subsample;
             min = 1)
@@ -907,6 +921,7 @@ struct TransitionConfig
             parent_digest,
             state_digest,
             subsample_checked,
+            penalty_checked,
         )
     end
 end
@@ -956,6 +971,15 @@ const _TRANSITION_FORMAT_V4 = "bart-transition/4"
 # Each configuration therefore has exactly one format, and one without any of
 # the three options keeps format 1 or 2 and its digest.
 const _TRANSITION_FORMAT_V5 = "bart-transition/5"
+# Runs whose grow-from-root sweeps weigh "no split" by XBART's multiplier
+# (backlog gap 22): the keys of format 2, then `num_features_subsample` (null
+# without a subsample) and `nosplit_penalty`, after `ngfr`. A multiplier needs
+# `ngfr > 0`, so this format never combines with formats 3 and 4, and it
+# replaces format 5 when both options are set. Every configuration with the
+# multiplier at one keeps its format and digest. The suffix is not a number
+# because other unreleased branches may add numbered formats; the merge that
+# releases them assigns the numbers.
+const _TRANSITION_FORMAT_NOSPLIT = "bart-transition/gfr-nosplit-1"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1118,14 +1142,18 @@ function _canonical_string(t::TransitionConfig)
     supplied = t.initial_trees_sha256 !== nothing
     resumed = t.parent_transition_sha256 !== nothing
     subsampled = t.num_features_subsample !== nothing
+    penalized = t.nosplit_penalty != 1.0
     warm = (t.ngfr > 0 || supplied || resumed) ? ("ngfr" => t.ngfr,) : ()
-    subsample = subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
+    subsample = penalized ? ("num_features_subsample" => t.num_features_subsample,
+        "nosplit_penalty" => t.nosplit_penalty) :
+                subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
     start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) :
             resumed ? ("parent_transition_sha256" => t.parent_transition_sha256,
         "initial_state_sha256" => t.initial_state_sha256) : ()
     return _canonical_json((
         "format" => supplied ? _TRANSITION_FORMAT_V3 :
                     resumed ? _TRANSITION_FORMAT_V4 :
+                    penalized ? _TRANSITION_FORMAT_NOSPLIT :
                     subsampled ? _TRANSITION_FORMAT_V5 :
                     t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,

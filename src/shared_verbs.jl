@@ -864,6 +864,13 @@ function _scalar_functionals(fit)
             push!(out, "mu_leaf_scale" => sqrt.(fit.mu_leaf_variance))
         fit.tau_leaf_variance === nothing ||
             push!(out, "tau_leaf_scale" => sqrt.(fit.tau_leaf_variance))
+        # Adaptive coding (backlog gap 22): the codings of the two arms.
+        if fit.adaptive_coding
+            push!(out, "b0" => copy(fit.b0))
+            push!(out, "b1" => copy(fit.b1))
+        end
+        # Variances by arm (gap 22): the treated arm's noise scale.
+        fit.arm_variances && push!(out, "sigma1" => copy(fit.sigma1))
     end
     if fit isa BCFFit
         values = cate(fit)
