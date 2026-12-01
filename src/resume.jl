@@ -19,7 +19,8 @@ const _RESUME_INHERITED = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta, :min
     :feature_names, :preprocessing, :outcome, :offset, :nchains, :grow_weight,
     :prune_weight, :change_weight, :swap_weight, :initial_sigma2)
 # Keywords of `bart` that would replace the state being resumed.
-const _RESUME_REFUSED = (:ngfr, :keep_gfr, :num_features_subsample, :initial_trees)
+const _RESUME_REFUSED = (:ngfr, :keep_gfr, :num_features_subsample, :nosplit_penalty,
+    :initial_trees)
 const _RESUME_KEYWORDS = (:nsave, :nburn, :nthin, :seed, :rng, :retain, :probes,
     :keep_burnin, :check_every)
 
@@ -63,8 +64,8 @@ its model fingerprint, is the parent's.
 
 Everything else is the parent's and cannot be passed: the data, the outcome,
 the priors, weights and offsets, `ntrees`, `nchains` and the move weights.
-`ngfr`, `keep_gfr`, `num_features_subsample` and `initial_trees` are
-refused, since they would replace the state being resumed. A parent made
+`ngfr`, `keep_gfr`, `num_features_subsample`, `nosplit_penalty` and
+`initial_trees` are refused, since they would replace the state being resumed. A parent made
 with grow-from-root sweeps (with or without a feature subsample) resumes like
 any other: its sweeps are over, and the resumed run continues its exact
 kernel, with `ngfr = 0` and no subsample in its transition.

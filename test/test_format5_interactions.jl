@@ -48,8 +48,8 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             v4 = Set(first.(get(BART._FIELDS_ADDED_V4, type, Pair{String,Function}[])))
             @test isempty(intersect(v4, Set(first.(list))))
         end
-        @test BART._FIT_FORMAT_VERSION == 5
-        @test first.(BART._FIELDS_ADDED) == (4, 5)
+        @test BART._FIT_FORMAT_VERSION >= 5
+        @test first.(BART._FIELDS_ADDED)[1:2] == (4, 5)
     end
 
     # A fit of each type with the new options set where it has them; each is
@@ -84,7 +84,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         name in keys(fits)
         fit = fits[name]
         document = BART._fit_document(fit)
-        @test document["version"] == 5
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         loaded = BART._fit_from_document(deepcopy(document))
         @test isequal(BART._fit_document(loaded)["fit"], document["fit"])
         for version in (2, 3, 4)

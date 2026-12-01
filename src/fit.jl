@@ -525,11 +525,12 @@ end
 
 function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
     nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing,_WarmOutput} = nothing;
-    subsample::Union{Nothing,Int} = nothing)
+    subsample::Union{Nothing,Int} = nothing, nosplit_penalty::Float64 = 1.0)
     if warm === nothing
         # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so
         # the chain is exactly the one of a run without it.
-        ngfr > 0 && grow_from_root!(sampler, ngfr; num_features_subsample = subsample)
+        ngfr > 0 && grow_from_root!(sampler, ngfr; num_features_subsample = subsample,
+            nosplit_penalty = nosplit_penalty)
         sample!(sampler, nburn)
     else
         # The same sweeps one at a time, each saved after it is run when its
@@ -539,14 +540,15 @@ function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::In
             sampler.prior.grid && throw(NotImplementedError("constraint_policy of " *
                 "grow_from_root!", repr(sampler.prior.constraint_policy),
                 ":local_legal_rule_prior"))
-            workspace = _GFRWorkspace(sampler.data)
+            workspace = _GFRWorkspace(sampler.data; nosplit_penalty = nosplit_penalty)
             for _ in 1:ngfr
                 _gfr_sweep!(sampler, workspace, subsample)
                 row += 1
                 _save_draw!(warm.output, sampler, row, chain)
             end
         elseif ngfr > 0
-            grow_from_root!(sampler, ngfr; num_features_subsample = subsample)
+            grow_from_root!(sampler, ngfr; num_features_subsample = subsample,
+                nosplit_penalty = nosplit_penalty)
         end
         for _ in 1:nburn
             sample!(sampler, 1)
@@ -675,6 +677,12 @@ Run:
   (StochTree's `num_features_subsample`; see [`grow_from_root!`](@ref)). The
   exact sweeps use every predictor. Recorded in `fit.transition`; given
   without `ngfr > 0` it raises `ArgumentError`.
+- `nosplit_penalty = 1.0`: with `ngfr > 0`, XBART's multiplier of the weight
+  of "no split" in the grow-from-root sweeps (see [`grow_from_root!`](@ref)):
+  above one the warm start grows smaller trees, below one larger ones. It
+  changes the warm start only, never the posterior. A value other than one
+  is recorded in `fit.transition` (format `bart-transition/gfr-nosplit-1`);
+  given without `ngfr > 0` it raises `ArgumentError`.
 - `seed = nothing`, `rng = nothing`: `seed` (an integer in
   `0:typemax(UInt64)`) determines every chain. With `rng`, the seed is one
   `UInt64` drawn from it; with neither, one drawn from the default generator.
@@ -747,7 +755,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
     initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
-    num_features_subsample = nothing, kwargs...)
+    num_features_subsample = nothing, nosplit_penalty = 1.0, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -813,6 +821,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         nchains = nchains, ngfr = ngfr,
         num_features_subsample = _check_features_subsample("num_features_subsample",
             num_features_subsample, size(data.bins, 2)),
+        nosplit_penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty),
         initialization = start === nothing ? :root_only : :supplied_ensemble,
         initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start))
     if transition.ngfr > 0 && first_sampler.prior.grid
@@ -948,13 +957,14 @@ function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
     nburn, nsave, nthin = transition.nburn, transition.nsave, transition.nthin
     ngfr = transition.ngfr
     subsample = transition.num_features_subsample
+    nosplit_penalty = transition.nosplit_penalty
     nchains = length(samplers)
     if nchains == 1 || Threads.nthreads() == 1
         return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
-                    subsample) for chain in 1:nchains]
+                    subsample, nosplit_penalty) for chain in 1:nchains]
     end
     tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave,
-                 nthin, warm; subsample) for chain in 1:nchains]
+                 nthin, warm; subsample, nosplit_penalty) for chain in 1:nchains]
     results = map(tasks) do task
         try
             fetch(task)

@@ -74,8 +74,19 @@ restricted to them (StochTree's `num_features_subsample`). The exact sweeps
 that follow use every predictor. `nothing`, or an `m` at least that number,
 uses every predictor and draws no random number for the subset.
 
+`nosplit_penalty = 1.0`: a positive multiplier `kappa` of the weight of "no
+split" at every node, the "additional multiplier [...] to encourage/discourage
+tree growth" of He, Yalov and Hahn (2019, section 3.1). The weight of "no
+split" becomes `kappa * (1 - p_u) * L(R_u)`; the split weights are unchanged.
+`kappa > 1` grows smaller trees and `kappa < 1` larger ones; with the
+likelihood switched off a node then splits with probability
+`p_u / (p_u + kappa * (1 - p_u))`. The default `1` is XBART's own weight (the
+BART tree prior) and leaves the sweeps bit for bit as before. The multiplier
+changes only the approximate warm start: the exact sweeps that follow target
+the same posterior whatever its value.
+
 The same sweeps exist for a [`BasisSampler`](@ref)
-(`grow_from_root!(sampler::BasisSampler, nsweeps; num_features_subsample)`,
+(`grow_from_root!(sampler::BasisSampler, nsweeps; num_features_subsample, nosplit_penalty)`,
 with the coefficients of a leaf integrated out of the split weights), and
 inside [`bcf`](@ref), [`bart_basis`](@ref), [`bart_random_effects`](@ref),
 [`bart_heteroskedastic`](@ref) and [`bart_cloglog`](@ref) through their
@@ -111,15 +122,22 @@ julia> warm = grow_from_root!(BARTSampler(X3, y; ntrees = 10, seed = 3), 5;
 
 julia> warm.nsweeps, validate_sampler(warm)
 (5, true)
+
+julia> small = grow_from_root!(BARTSampler(X, y; ntrees = 10, seed = 3), 5;
+           nosplit_penalty = 10.0);
+
+julia> small.nsweeps, validate_sampler(small)
+(5, true)
 ```
 """
 function grow_from_root!(sampler::BARTSampler, nsweeps::Integer = 1;
-    num_features_subsample = nothing)
+    num_features_subsample = nothing, nosplit_penalty = 1.0)
     nsweeps >= 0 || throw(ArgumentError("nsweeps must be nonnegative, got $nsweeps"))
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
         size(sampler.data.bins, 2))
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_gfr_sampler(sampler)
-    workspace = _GFRWorkspace(sampler.data)
+    workspace = _GFRWorkspace(sampler.data; nosplit_penalty = penalty)
     for _ in 1:nsweeps
         _gfr_sweep!(sampler, workspace, subsample)
     end
@@ -243,14 +261,44 @@ struct _GFRWorkspace
     scratch::Vector{Int32}
     # The weights of the predictors not yet drawn into a subsample.
     subsample_weights::Vector{Float64}
+    # Backlog gap 22: the logarithm of XBART's no-split multiplier kappa
+    # (`nosplit_penalty`), added to the log weight of "no split" at every
+    # node; 0.0 (kappa = 1, the default) adds nothing.
+    log_nosplit::Float64
 end
 
-function _GFRWorkspace(data::BARTData)
+function _GFRWorkspace(data::BARTData; nosplit_penalty::Real = 1.0)
     n, p = size(data.bins)
     ncodes = maximum(length, data.cutpoints; init = 0) + 1
     return _GFRWorkspace(zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data),
         zeros(ncodes), zeros(ncodes), Int32[], Int32[], Float64[], Int32[],
-        Vector{Int32}(undef, n), Float64[])
+        Vector{Int32}(undef, n), Float64[], log(Float64(nosplit_penalty)))
+end
+
+# The log weight of "no split" at a node whose split probability is `split`:
+# log(1 - split), plus log(kappa) when XBART's no-split multiplier is not one
+# (lab/wiki/provenance/xbart-gfr-options.md). With kappa = 1 nothing is added,
+# so the default weights are those of the earlier releases bit for bit.
+@inline _gfr_nosplit_logweight(split::Float64, log_nosplit::Float64) =
+    log_nosplit == 0.0 ? log1p(-split) : log1p(-split) + log_nosplit
+
+# `nothing`, or a positive finite multiplier of the "no split" weight of a
+# grow-from-root draw (XBART's no-split penalty); `nothing` and 1.0 are the
+# unmodified recursion.
+function _check_nosplit_penalty(name::AbstractString, value)
+    value === nothing && return 1.0
+    (value isa Real && !(value isa Bool) && isfinite(value) && value > 0) ||
+        throw(ArgumentError("$name must be a positive finite number, got $(repr(value))"))
+    return Float64(value)
+end
+
+# A multiplier other than one acts on grow-from-root sweeps only: refuse one
+# given without them rather than ignore it.
+function _check_penalty_needs_gfr(name::AbstractString, value::Float64, ngfr::Integer)
+    value == 1.0 || ngfr > 0 || throw(ArgumentError(
+        "$name applies to grow-from-root sweeps only and needs ngfr > 0, got " *
+        "$name = $value with ngfr = $ngfr"))
+    return nothing
 end
 
 # The terms of the log integrated likelihood of a leaf that do not cancel
@@ -366,7 +414,7 @@ function _gfr_candidates!(ws::_GFRWorkspace, state::TreeState{T}, data::BARTData
     logweights = empty!(ws.candidate_logweight)
     push!(variables, 0)
     push!(cutpoints, 0)
-    push!(logweights, log1p(-split))
+    push!(logweights, _gfr_nosplit_logweight(split, ws.log_nosplit))
     log_split = log(split)
     weighted = !isempty(weights)
     W = 0.0
@@ -490,8 +538,8 @@ struct _GFRKernelWorkspace
     right::Vector{Float64}
 end
 
-function _GFRKernelWorkspace(data::BARTData, nstats::Integer)
-    base = _GFRWorkspace(data)
+function _GFRKernelWorkspace(data::BARTData, nstats::Integer; nosplit_penalty::Real = 1.0)
+    base = _GFRWorkspace(data; nosplit_penalty = nosplit_penalty)
     ncodes = length(base.code_weight)
     return _GFRKernelWorkspace(base, zeros(nstats, ncodes), zeros(nstats), zeros(nstats),
         zeros(nstats))
@@ -626,7 +674,7 @@ function _gfr_kernel_candidates!(kws::_GFRKernelWorkspace, state::TreeState,
     logweights = empty!(ws.candidate_logweight)
     push!(variables, 0)
     push!(cutpoints, 0)
-    push!(logweights, log1p(-split))
+    push!(logweights, _gfr_nosplit_logweight(split, ws.log_nosplit))
     log_split = log(split)
     total = fill!(kws.total, 0.0)
     for i in rows
