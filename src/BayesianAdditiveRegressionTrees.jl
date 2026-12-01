@@ -211,6 +211,8 @@ include(joinpath("flex", "sampler.jl"))
 include(joinpath("flex", "fit.jl"))
 # M9: particle Gibbs for a sum of trees with any likelihood (src/pgbart.jl).
 include("pgbart.jl")
+# Backlog gap 10: subset split rules in particle Gibbs (src/pgbart_subset.jl).
+include("pgbart_subset.jl")
 # M11: the draw-based verbs of the fit types that return their draws.
 include("verbs.jl")
 include("shared_verbs.jl")

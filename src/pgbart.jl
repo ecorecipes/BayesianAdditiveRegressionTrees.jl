@@ -55,6 +55,21 @@
 const _PG_LEAF_REFRESH = (:elliptical_slice, :none)
 const _PG_LEAF_PROPOSAL = (:local_gaussian, :prior)
 
+# The keywords of the subset-rule model (src/pgbart_subset.jl), which only
+# `bart_particle_gibbs` offers.
+const _PG_SUBSET_KEYWORDS = (:categorical, :ordered, :missing_level, :adjacency, :graph_cut,
+    :nest_variables, :nest_option, :nest_levels)
+
+function _pg_refuse_subset_keywords(caller::AbstractString, kwargs)
+    for key in keys(kwargs)
+        key in _PG_SUBSET_KEYWORDS || continue
+        throw(NotImplementedError("$key in $caller", repr(kwargs[key]),
+            "subset split rules for categorical predictors through bart_particle_gibbs " *
+            "only; $caller grows trees with numeric cutpoint rules"))
+    end
+    return nothing
+end
+
 # The prior of the ensemble: training design, tree prior, number of trees and
 # leaf scale. Shared by the sampler and by the Distributions extension.
 struct _PGEnsemble{T<:AbstractFloat,B<:Unsigned}
@@ -68,7 +83,9 @@ function _pg_ensemble(X; ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.
     max_depth = nothing, min_leaf_n = 1, variable_weights = nothing, cutpoints = nothing,
     feature_names = nothing)
     X isa AbstractMatrix || throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations), got $(typeof(X))"))
+        "X must be an AbstractMatrix (rows are observations), got $(typeof(X)); a table " *
+        "with categorical predictors is taken by bart_particle_gibbs, whose subset split " *
+        "rules are selected by the keyword categorical"))
     leaf_sd === nothing && throw(ArgumentError(
         "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
         "sum of trees, must be supplied; there is no response from which to set it"))
@@ -79,6 +96,17 @@ function _pg_ensemble(X; ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.
     prior = TreePrior(; alpha = alpha, beta = beta, max_depth = max_depth,
         min_leaf_n = min_leaf_n, variable_weights = variable_weights)
     return _PGEnsemble(data, prior, m, Float64(sd))
+end
+
+# The prior of an ensemble with subset split rules (src/pgbart_subset.jl):
+# the package's rule prior of the categorical-subset model (src/flex/rules.jl)
+# on the predictors of `prior.layout`, the coded training rows, the number of
+# trees and the leaf scale.
+struct _PGSubsetEnsemble
+    prior::_FlexRulePrior
+    codes::Matrix{Int32}
+    ntrees::Int
+    leaf_sd::Float64
 end
 
 # ─── Particles ──────────────────────────────────────────────────────────────
@@ -316,6 +344,7 @@ function _particle_gibbs_sampler(X, loglik; ntrees = 50, leaf_sd = nothing, alph
     beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
     cutpoints = nothing, feature_names = nothing, weights = nothing,
     weight_convention = nothing, kwargs...)
+    _pg_refuse_subset_keywords("ParticleGibbsSampler", kwargs)
     _refuse_observation_weights("ParticleGibbsSampler", weights, weight_convention;
         planned = false, reason = _PG_WEIGHTS_REASON)
     ens = _pg_ensemble(X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
@@ -414,7 +443,9 @@ function _pg_tree_values!(g::AbstractVector, state::TreeState)
     return g
 end
 
-function _pg_loglik!(s::ParticleGibbsSampler, mu::AbstractVector)
+# `s` is a `ParticleGibbsSampler` or the subset-rule sampler of
+# src/pgbart_subset.jl (`_PGSubsetSampler`), which has the fields read here.
+function _pg_loglik!(s, mu::AbstractVector)
     s.nevaluations += 1
     # Several outputs: the likelihood sees the n x noutputs matrix.
     value = s.noutputs == 1 ? s.loglik(mu) :
@@ -428,7 +459,7 @@ end
 
 # loglik(base + g), through the work vector; g covers the outputs of the
 # tree being replaced, from `s.offset` on.
-function _pg_loglik_at!(s::ParticleGibbsSampler, g::AbstractVector)
+function _pg_loglik_at!(s, g::AbstractVector)
     work = s.work
     base = s.base
     if length(g) == length(work)
@@ -607,8 +638,8 @@ end
 # l0 is known). Falls back to the prior where the fitted curvature is not
 # positive. Any proposal is exact here: its density enters the weights.
 # `off` selects the output: rows of output o are at (o - 1) * n + i in `g`.
-function _pg_value_proposal(s::ParticleGibbsSampler{T}, g::AbstractVector{T}, rows,
-    v0::T, l0::Float64, off::Int = 0) where {T}
+function _pg_value_proposal(s, g::AbstractVector{T}, rows, v0::T, l0::Float64,
+    off::Int = 0) where {T}
     tau = s.ensemble.leaf_sd
     s.leaf_proposal === :prior && return (0.0, tau)
     h = tau
@@ -1077,6 +1108,11 @@ trees of the outputs have the same structures and differ in their values.
 and `split_proposal` the adapted split-variable proposal weights of each
 chain (`p × nchains`) when `adapt_split_variables` was set.
 
+A fit with subset split rules (`bart_particle_gibbs(...; categorical)`) keeps
+its saved trees in `subset_forests` (`forests` is then empty) and its
+predictors and rule prior in `ensemble`; it is a `ParticleGibbsFit{Float64,
+UInt8}`, the second parameter (the bin type of a cutpoint fit) being unused.
+
 # Example
 
 ```jldoctest
@@ -1092,7 +1128,7 @@ julia> size(fit.draws), length(fit.forests)
 ```
 """
 struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
-    ensemble::_PGEnsemble{T,B}
+    ensemble::Union{_PGEnsemble{T,B},_PGSubsetEnsemble}
     draws::Matrix{T}
     forests::Vector{Vector{Tree{T}}}
     nparticles::Int
@@ -1108,13 +1144,28 @@ struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
     separate_trees::Bool
     tuning_batch::Union{Nothing,Int}
     split_proposal::Union{Nothing,Matrix{Float64}}
+    # Fit format 7 (backlog gap 10, subset split rules): the saved trees of a
+    # fit with subset split rules, whose `ensemble` is then a
+    # `_PGSubsetEnsemble`; `nothing` for a fit with cutpoint rules.
+    subset_forests::Union{Nothing,Vector{Vector{_FlexTree}}}
 end
+
+# The ensemble of a fit: cutpoint rules on binned predictors, or subset rules
+# (src/pgbart_subset.jl). Declared as a union so that one fit type holds both.
+_pg_is_subset(fit::ParticleGibbsFit) = fit.subset_forests !== nothing
+
+# The type parameters of a fit from its ensemble.
+_pg_type_parameters(::_PGEnsemble{T,B}) where {T,B} = (T, B)
+
+# The saved forests of either kind, draw by draw.
+_pg_forests(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? fit.subset_forests : fit.forests
 
 function Base.show(io::IO, fit::ParticleGibbsFit{T}) where {T}
     print(io, "ParticleGibbsFit(", _draws_label(size(fit.draws, 2) ÷ fit.nchains, fit.nchains),
         ", ", fit.ensemble.ntrees, " trees, ")
     fit.noutputs > 1 && print(io, fit.noutputs, " outputs (",
         fit.separate_trees ? "separate" : "shared", " trees), ")
+    _pg_is_subset(fit) && print(io, "subset rules, ")
     print(io, fit.nparticles, " particles, ", T, ")")
     return nothing
 end
@@ -1122,7 +1173,8 @@ end
 """
     bart_particle_gibbs(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
             nchains = 1, batch = nothing, adapt_split_variables = false,
-            seed = nothing, rng = nothing, kwargs...) -> ParticleGibbsFit
+            categorical = nothing, seed = nothing, rng = nothing,
+            kwargs...) -> ParticleGibbsFit
 
 Run a [`ParticleGibbsSampler`](@ref) (every other keyword is passed to it)
 for `nburn` steps and then save `nsave` draws, one every `nthin` steps, of
@@ -1144,6 +1196,32 @@ Two options act on the burn-in only, the tuning phase of PyMC-BART:
   not changed. PyMC-BART instead draws split variables from its adapted
   proportions without a correction, which changes the prior; that is not
   offered. Needs `nburn > 0`.
+
+# Subset split rules for categorical predictors
+
+Naming the unordered categorical columns in `categorical` (a name or a
+vector of names, possibly empty), or passing `X` as a Tables.jl table,
+selects trees whose rules split a categorical predictor by a **subset of its
+levels** (PyMC-BART's `SubsetSplitRule`). The tree prior is then that of
+[`bart_flex`](@ref), with its keywords and their meaning there: `categorical`,
+`ordered`, `missing_level`, `adjacency`, `graph_cut`, `nest_variables`,
+`nest_option`, `nest_levels`, `alpha`, `beta` and `cutpoints`. A node at
+depth `d` splits with probability `alpha (1 + d)^(-beta)` when it has a rule;
+the variable is uniform over the predictors with a rule there; a numeric
+cutpoint is uniform over the grid points inside the interval its ancestors
+leave; a categorical rule sends a uniformly chosen proper subset of the
+levels that reach the node left (or a cut of the level graph of a network
+predictor). The rules do not depend on the rows, so a leaf may hold no
+training row. Particles draw structures and rules from this prior, and the
+reference particle replays the current tree's rules. `max_depth`,
+`min_leaf_n`, `variable_weights`, `feature_names` and starting `trees` are
+options of the cutpoint prior and are refused, as are several outputs and
+`adapt_split_variables` (not implemented with subset rules). `predict`
+takes rows in the form of `X` (a table with the same columns, or a matrix),
+and an unseen categorical level is an error. Subset rules are not offered by
+[`ParticleGibbsSampler`](@ref) or Turing's [`PGBART`](@ref).
+
+# Chains
 
 With `nchains > 1` the chains run in parallel when Julia has several
 threads, chain `c` drawing from a stream that depends on the seed and `c`
@@ -1170,6 +1248,17 @@ ParticleGibbsFit(100 draws, 10 trees, 10 particles, Float64)
 
 julia> f = predict(fit, [0.1; 0.9;;]); f[1] < 0 < f[2]
 true
+
+julia> Xc = (group = repeat(["a", "b", "c", "d"], 10),);        # subset split rules
+
+julia> yc = [g in ("a", "c") ? 1 : 0 for g in Xc.group];
+
+julia> fitc = bart_particle_gibbs(Xc, mu -> sum(@. yc * mu - log1p(exp(mu))); leaf_sd = 0.5,
+           ntrees = 10, nburn = 100, nsave = 100, seed = 4)
+ParticleGibbsFit(100 draws, 10 trees, subset rules, 10 particles, Float64)
+
+julia> f = predict(fitc, (group = ["a", "b", "c", "d"],)); f[1] > f[2] && f[3] > f[4]
+true
 ```
 """
 function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
@@ -1177,12 +1266,26 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
     batch = nothing, adapt_split_variables = false, kwargs...)
     _refuse_observation_weights("bart_particle_gibbs", weights, weight_convention;
         planned = false, reason = _PG_WEIGHTS_REASON)
+    # Subset split rules (src/pgbart_subset.jl): selected by `categorical` or
+    # by a table `X`.
+    subset = !(X isa AbstractMatrix) || get(kwargs, :categorical, nothing) !== nothing
+    if !subset
+        for key in keys(kwargs)
+            key in _PG_SUBSET_KEYWORDS && throw(ArgumentError(
+                "$key = $(repr(kwargs[key])) is an option of the subset split rules, " *
+                "which are selected by naming the categorical columns in categorical (or " *
+                "by passing X as a table); X is a matrix and categorical was not given"))
+        end
+    end
     burn = _check_integer("nburn", nburn; min = 0)
     save = _check_integer("nsave", nsave; min = 1)
     thin = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
     adapt_split_variables isa Bool || throw(ArgumentError(
         "adapt_split_variables must be true or false, got $(repr(adapt_split_variables))"))
+    (subset && adapt_split_variables) && throw(NotImplementedError(
+        "adapt_split_variables with subset split rules", "true",
+        "false (the adapted split-variable proposal is implemented for cutpoint rules)"))
     (adapt_split_variables && burn == 0) && throw(ArgumentError(
         "adapt_split_variables = true adapts during the burn-in, and nburn = 0"))
     batch_burn, batch_save = if batch isa Tuple
@@ -1193,29 +1296,38 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
     else
         (batch, batch)
     end
-    streams, realized = _chain_streams(seed, rng, chains)
-    make(c) = _particle_gibbs_sampler(X, loglik; rng = streams[c], batch = batch_burn,
-        adapt_split_variables = adapt_split_variables, kwargs...)
+    make = if subset
+        ensemble, options = _pgs_ensemble(X; kwargs...)
+        streams, realized = _chain_streams(seed, rng, chains)
+        c -> _pgs_sampler(ensemble, loglik; rng = streams[c], batch = batch_burn, options...)
+    else
+        streams, realized = _chain_streams(seed, rng, chains)
+        c -> _particle_gibbs_sampler(X, loglik; rng = streams[c], batch = batch_burn,
+            adapt_split_variables = adapt_split_variables, kwargs...)
+    end
     first_sampler = make(1)
     M = length(first_sampler.trees)
     b_save = batch_save === nothing ? M : _check_integer("batch", batch_save; min = 1)
     b_save <= M || throw(ArgumentError(
         "batch must be at most the number of trees, $M, got $(repr(batch))"))
     function run_chain(c)
-        s = c == 1 ? first_sampler : make(c)
-        sample!(s, burn)
+        local s = c == 1 ? first_sampler : make(c)
+        _pg_advance!(s, burn)
         s.batch = b_save
-        s.adapting = false
-        N = length(s.mu)
-        draws = Matrix{eltype(s.mu)}(undef, N, save)
-        forests = Vector{Vector{Tree{eltype(s.mu)}}}(undef, save)
-        updates0, kept0 = s.nupdates, s.nkept
+        s isa ParticleGibbsSampler && (s.adapting = false)
+        local N = length(s.mu)
+        local draws = Matrix{eltype(s.mu)}(undef, N, save)
+        local forests = Vector{_pg_forest_type(s)}(undef, save)
+        local updates0, kept0 = s.nupdates, s.nkept
         for d in 1:save
-            sample!(s, thin)
+            _pg_advance!(s, thin)
             draws[:, d] = s.mu
-            forests[d] = _pg_output_forest(s)
+            forests[d] = _pg_saved_forest(s)
         end
-        weights = s.rule_counts === nothing ? nothing : 1 .+ s.rule_counts
+        # `local`: `weights` is also a keyword of this function, and without
+        # it the chains' tasks would share one variable.
+        local weights = (s isa ParticleGibbsSampler && s.rule_counts !== nothing) ?
+                        1 .+ s.rule_counts : nothing
         return (draws = draws, forests = forests, updates = s.nupdates - updates0,
             kept = s.nkept - kept0, weights = weights)
     end
@@ -1224,12 +1336,26 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
     kept = sum(p.kept for p in parts) / max(sum(p.updates for p in parts), 1)
     b_burn = batch_burn === nothing ? M : batch_burn
     tuning = b_burn == b_save ? nothing : Int(b_burn)
+    # Names not used inside `run_chain`, whose locals the chains' tasks
+    # would otherwise share.
+    pooled_draws = _pool_chains_last([p.draws for p in parts])
+    pooled_forests = _pool_chains([p.forests for p in parts])
+    if subset
+        return ParticleGibbsFit{Float64,UInt8}(s1.ensemble, pooled_draws,
+            Vector{Tree{Float64}}[], s1.nparticles, b_save, s1.leaf_refresh, burn, thin,
+            realized, kept, chains, 1, false, tuning, nothing, pooled_forests)
+    end
     proposal = adapt_split_variables ? reduce(hcat, [p.weights for p in parts]) : nothing
-    return ParticleGibbsFit(s1.ensemble, _pool_chains_last([p.draws for p in parts]),
-        _pool_chains([p.forests for p in parts]), s1.nparticles, b_save, s1.leaf_refresh,
-        burn, thin, realized, kept, chains, s1.noutputs, s1.separate_trees, tuning,
-        proposal)
+    T, B = _pg_type_parameters(s1.ensemble)
+    return ParticleGibbsFit{T,B}(s1.ensemble, pooled_draws, pooled_forests, s1.nparticles, b_save,
+        s1.leaf_refresh, burn, thin, realized, kept, chains, s1.noutputs, s1.separate_trees,
+        tuning, proposal, nothing)
 end
+
+# Run steps of either sampler, and the forest it saves at a draw.
+_pg_advance!(s::ParticleGibbsSampler, nsteps) = sample!(s, nsteps)
+_pg_forest_type(::ParticleGibbsSampler{T}) where {T} = Vector{Tree{T}}
+_pg_saved_forest(s::ParticleGibbsSampler) = _pg_output_forest(s)
 
 """
     fitted(fit::ParticleGibbsFit)
@@ -1257,11 +1383,12 @@ training rows, rows by draws.
 function predict(fit::ParticleGibbsFit{T}, X; draws::Bool = false) where {T}
     out = _pg_mean_draws(fit, X)
     draws && return out
-    mean = sum(out; dims = (1, 2)) ./ length(fit.forests)
+    mean = sum(out; dims = (1, 2)) ./ length(_pg_forests(fit))
     return fit.noutputs == 1 ? vec(mean) : dropdims(mean; dims = (1, 2))
 end
 
 function _pg_mean_draws(fit::ParticleGibbsFit{T}, X) where {T}
+    _pg_is_subset(fit) && return _pgs_mean_draws(fit, X)
     bins = bin_predictors(fit.ensemble.data, X)
     nsave = length(fit.forests) ÷ fit.nchains
     k = fit.noutputs
@@ -1373,7 +1500,10 @@ prior = bart_prior(X; leaf_sd = 0.3, ntrees = 20)
 chain = sample(poisson_bart(X, y, prior), externalsampler(PGBART(prior)), 1000)
 ```
 """
-bart_prior(X; kwargs...) = _ppl_type(:BARTPriorDistribution)(_pg_ensemble(X; kwargs...))
+function bart_prior(X; kwargs...)
+    _pg_refuse_subset_keywords("bart_prior", kwargs)
+    return _ppl_type(:BARTPriorDistribution)(_pg_ensemble(X; kwargs...))
+end
 
 """
     PGBART(prior; nparticles = 10, batch = nothing,

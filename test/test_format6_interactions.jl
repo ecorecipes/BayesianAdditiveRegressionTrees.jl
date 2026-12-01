@@ -45,8 +45,9 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         @test added["TransitionConfig"] == Set(["nosplit_penalty", "row_block"])
         @test added["BCFFit"] == Set(["nosplit_penalty_mu", "nosplit_penalty_tau",
             "adaptive_coding", "b0", "b1", "arm_variances", "sigma1"])
-        @test BART._FIT_FORMAT_VERSION == 6
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6)
+        # Version 7 (gap 10, subset split rules in particle Gibbs) follows.
+        @test BART._FIT_FORMAT_VERSION == 7
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7)
         for (type, list) in BART._FIELDS_ADDED_V6
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)
@@ -77,7 +78,7 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         name in keys(fits)
         fit = fits[name]
         document = BART._fit_document(fit)
-        @test document["version"] == 6
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         loaded = BART._fit_from_document(deepcopy(document))
         @test isequal(BART._fit_document(loaded)["fit"], document["fit"])
         path = tempname() * ".bartfit"

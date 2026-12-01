@@ -49,9 +49,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             @test isempty(intersect(v4, Set(first.(list))))
         end
         # Version 6 (backlog gaps 4, 22 and 9) adds the type CompositeFit and
-        # its own list after these.
-        @test BART._FIT_FORMAT_VERSION == 6
-        @test first.(BART._FIELDS_ADDED) == (4, 5, 6)
+        # its own list after these, and version 7 (gap 10, subset split rules
+        # in particle Gibbs) another.
+        @test BART._FIT_FORMAT_VERSION == 7
+        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7)
     end
 
     # A fit of each type with the new options set where it has them; each is

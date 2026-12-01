@@ -329,7 +329,7 @@ end
         # one, and one that already holds the field is damaged.
         @test BART._fit_from_document(BART._fit_document(penalized)) == penalized
         document = BART._fit_document(warm)
-        @test document["version"] == 6
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         old = deepcopy(document)
         old["version"] = 5
         @test occursin("older than version 6 has the field", sprint(showerror, try
@@ -340,7 +340,7 @@ end
         BART._strip_added_fields!(old["fit"], 5)
         @test BART._fit_from_document(old) == warm
         # The fields of version 6 exist and are new in it.
-        @test BART._FIELDS_ADDED[end] == (6 => BART._FIELDS_ADDED_V6)
+        @test BART._FIELDS_ADDED[3] == (6 => BART._FIELDS_ADDED_V6)
         for (type, list) in BART._FIELDS_ADDED_V6
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)

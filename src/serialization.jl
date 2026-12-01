@@ -94,10 +94,17 @@
 # arm (`false`, no `sigma1` draws) (gap 22), and a transition's `row_block`
 # (`nothing`, a run without within-chain threading; gap 9). Every fingerprint
 # of such a record is unchanged.
+#
+# Version 7 (unreleased; backlog gap 10, subset split rules in particle Gibbs)
+# adds the fields of `_FIELDS_ADDED_V7`: a `ParticleGibbsFit`'s
+# `subset_forests`, `nothing` in a record of version 1 to 6 (a fit with
+# cutpoint rules). Its `ensemble` may now be a `_PGSubsetEnsemble`, which a
+# reader of version 6 does not know; a record of version 1 to 6 that holds one
+# is damaged. No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 6
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6)
+const _FIT_FORMAT_VERSION = 7
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -181,8 +188,19 @@ const _FIELDS_ADDED_V6 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 7, each with a function giving the
+# node of its value in a record of version 1 to 6.
+const _FIELDS_ADDED_V7 = let none = () -> _node("nothing")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # The saved trees of a particle-Gibbs fit with subset split rules
+        # (gap 10); `nothing` for cutpoint rules.
+        "ParticleGibbsFit" => ["subset_forests" => none],
+    )
+end
+
 # The version that added each list of fields, oldest first.
-const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6)
+const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
+    7 => _FIELDS_ADDED_V7)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -441,6 +459,10 @@ function _fit_from_document(document)
     # The composite model's fit type was added in version 6 (gap 4).
     version < 6 && fit isa CompositeFit &&
         _throw_corrupt("a record of version $version holds a CompositeFit, added in version 6")
+    # Subset split rules in particle Gibbs were added in version 7 (gap 10).
+    version < 7 && fit isa ParticleGibbsFit && fit.ensemble isa _PGSubsetEnsemble &&
+        _throw_corrupt("a record of version $version holds a particle-Gibbs fit with " *
+                       "subset split rules, added in version 7")
     _check_loaded(fit)
     return fit
 end
@@ -459,6 +481,24 @@ function _check_loaded(fit::BARTFit)
     fit.final_state === nothing || length(fit.final_state) == fit.transition.nchains ||
         _throw_corrupt("the fit records $(length(fit.final_state)) final chain states " *
                        "for $(fit.transition.nchains) chains")
+    return nothing
+end
+
+# A particle-Gibbs fit has subset-rule trees exactly when its ensemble has
+# subset rules, and one forest per saved draw.
+function _check_loaded(fit::ParticleGibbsFit)
+    subset = fit.ensemble isa _PGSubsetEnsemble
+    subset == (fit.subset_forests !== nothing) || _throw_corrupt(
+        "a particle-Gibbs fit's ensemble and its saved trees disagree on the rules")
+    if subset
+        isempty(fit.forests) || _throw_corrupt(
+            "a particle-Gibbs fit with subset split rules holds cutpoint trees")
+        length(fit.subset_forests) == size(fit.draws, 2) || _throw_corrupt(
+            "a particle-Gibbs fit has $(length(fit.subset_forests)) saved forests for " *
+            "$(size(fit.draws, 2)) draws")
+        all(f -> length(f) == fit.ensemble.ntrees, fit.subset_forests) || _throw_corrupt(
+            "a saved forest of a particle-Gibbs fit does not have ntrees trees")
+    end
     return nothing
 end
 

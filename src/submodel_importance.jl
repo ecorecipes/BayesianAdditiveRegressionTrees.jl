@@ -109,8 +109,16 @@ function submodel_importance(fit::ParticleGibbsFit{T}; X = nothing, method = :vi
     fixed = 0, samples = 50, level = 0.94, output = 1, seed = nothing,
     rng = nothing) where {T}
     _check_choice("method", method, _SUBMODEL_METHODS)
-    data = fit.ensemble.data
-    p = size(data.bins, 2)
+    # The predictors of the fit: binned (cutpoint rules) or coded (subset
+    # rules, src/pgbart_subset.jl), with the routing of a row at a node.
+    subset = _pg_is_subset(fit)
+    names, training, rule = if subset
+        prior = fit.ensemble.prior
+        (prior.layout.names, fit.ensemble.codes, prior.numeric)
+    else
+        (fit.ensemble.data.feature_names, fit.ensemble.data.bins, nothing)
+    end
+    p = size(training, 2)
     nfixed = _check_integer("fixed", fixed; min = 0)
     if method === :backward_vi
         1 <= nfixed < p || throw(ArgumentError(
@@ -129,20 +137,23 @@ function submodel_importance(fit::ParticleGibbsFit{T}; X = nothing, method = :vi
     # Randomness that is an implementation detail of a reported quantity is
     # seeded by default.
     stream = _resolve_stream(seed === nothing && rng === nothing ? 1 : seed, rng, 1)[1]
-    bins = X === nothing ? data.bins : bin_predictors(data, X)
+    bins = X === nothing ? training :
+           subset ? _flex_encode(fit.ensemble.prior.layout, X, "X") :
+           bin_predictors(fit.ensemble.data, X)
     nrows = size(bins, 1)
     nrows >= 2 || throw(ArgumentError(
         "the R² of a submodel needs at least two rows, got $nrows"))
     m = fit.ensemble.ntrees
-    trees_of(d) = view(fit.forests[d], (o-1)*m+1:o*m)
-    ndraws = length(fit.forests)
+    forests = _pg_forests(fit)
+    trees_of(d) = view(forests[d], (o-1)*m+1:o*m)
+    ndraws = length(forests)
     # Training-row counts of every node of every tree of a draw, on demand.
     counts = Dict{Int,Vector{Vector{Int}}}()
     node_counts(d) = get!(counts, d) do
-        [_submodel_node_counts(tree, data.bins) for tree in trees_of(d)]
+        [_submodel_node_counts(tree, training, rule) for tree in trees_of(d)]
     end
     predict_draw!(out, d, keep) = _submodel_predict!(out, trees_of(d), node_counts(d),
-        bins, keep)
+        bins, keep, rule)
     # The reference: full-model predictions at independent draws.
     reference = zeros(Float64, S, nrows)
     everything = trues(p)
@@ -165,8 +176,8 @@ function submodel_importance(fit::ParticleGibbsFit{T}; X = nothing, method = :vi
     end
     # Split counts of each predictor in the saved trees of the output.
     splits = zeros(Int, p)
-    for d in 1:ndraws, tree in trees_of(d), node in internal_nodes(tree)
-        splits[tree.variable[node]] += 1
+    for d in 1:ndraws, tree in trees_of(d), node in _submodel_internal(tree)
+        splits[_submodel_variable(tree, node)] += 1
     end
     by_splits = sortperm(splits; rev = true, alg = MergeSort)
     ranking = if method === :vi
@@ -208,20 +219,35 @@ function submodel_importance(fit::ParticleGibbsFit{T}; X = nothing, method = :vi
         lower[k] = _sorted_quantile(sorted, tail)
         upper[k] = _sorted_quantile(sorted, 1 - tail)
     end
-    return (names = copy(data.feature_names), ranking = ranking, r2 = r2,
+    return (names = copy(names), ranking = ranking, r2 = r2,
         r2_mean = vec(sum(r2; dims = 1)) ./ S, r2_lower = lower, r2_upper = upper,
         predictions = predictions, reference = reference, method = method)
 end
 
+# The two tree types: a `Tree` with cutpoint rules on bins (`rule` is
+# `nothing`), and a `_FlexTree` with cutpoint or subset rules on codes
+# (`rule` is the vector of which predictors are numeric).
+_submodel_isleaf(tree::Tree, node::Integer) = _is_leaf(tree, node)
+_submodel_isleaf(tree::_FlexTree, node::Integer) = _flex_isleaf(tree, node)
+_submodel_variable(tree::Tree, node::Integer) = tree.variable[node]
+_submodel_variable(tree::_FlexTree, node::Integer) = Int(tree.var[node])
+_submodel_internal(tree::Tree) = internal_nodes(tree)
+_submodel_internal(tree::_FlexTree) =
+    (node for node in eachindex(tree.used) if tree.used[node] && !_flex_isleaf(tree, node))
+_submodel_left(tree::Tree, node::Integer, rows::AbstractMatrix, i::Integer, ::Nothing) =
+    _routes_left(rows[i, tree.variable[node]], tree.cutpoint[node])
+_submodel_left(tree::_FlexTree, node::Integer, rows::AbstractMatrix, i::Integer,
+    numeric::Vector{Bool}) = _flex_goes_left(tree, node, rows, i, numeric)
+
 # The number of training rows reaching every node of a tree.
-function _submodel_node_counts(tree::Tree, bins::AbstractMatrix)
+function _submodel_node_counts(tree, bins::AbstractMatrix, rule = nothing)
     counts = zeros(Int, length(tree.parent))
     for i in axes(bins, 1)
-        node = ROOT_NODE
+        node = 1
         counts[node] += 1
-        while !_is_leaf(tree, node)
-            node = _routes_left(bins[i, tree.variable[node]], tree.cutpoint[node]) ?
-                   tree.left[node] : tree.right[node]
+        while !_submodel_isleaf(tree, node)
+            node = _submodel_left(tree, node, bins, i, rule) ? tree.left[node] :
+                   tree.right[node]
             counts[node] += 1
         end
     end
@@ -231,28 +257,29 @@ end
 # The submodel's prediction at every row: the sum over trees of the
 # traversal that marginalizes the predictors outside `keep`.
 function _submodel_predict!(out::Vector{Float64}, trees, counts, bins::AbstractMatrix,
-    keep::AbstractVector{Bool})
+    keep::AbstractVector{Bool}, rule = nothing)
     fill!(out, 0.0)
     for (tree, c) in zip(trees, counts), i in axes(bins, 1)
-        out[i] += _submodel_value(tree, c, bins, i, keep, ROOT_NODE)
+        out[i] += _submodel_value(tree, c, bins, i, keep, 1, rule)
     end
     return out
 end
 
-function _submodel_value(tree::Tree, counts::Vector{Int}, bins::AbstractMatrix, i::Int,
-    keep::AbstractVector{Bool}, node::Integer)
-    while !_is_leaf(tree, node)
-        v = tree.variable[node]
+function _submodel_value(tree, counts::Vector{Int}, bins::AbstractMatrix, i::Int,
+    keep::AbstractVector{Bool}, node::Integer, rule = nothing)
+    while !_submodel_isleaf(tree, node)
+        v = _submodel_variable(tree, node)
         l, r = tree.left[node], tree.right[node]
         if keep[v]
-            node = _routes_left(bins[i, v], tree.cutpoint[node]) ? l : r
+            node = _submodel_left(tree, node, bins, i, rule) ? l : r
         else
             nl, nr = counts[l], counts[r]
-            # A child no training row reaches cannot occur under legal rules;
-            # weigh the children equally if it does.
+            # No training row reaches either child: this cannot occur under
+            # legal cutpoint rules, but can under subset rules, whose prior
+            # does not look at the rows; the children are weighed equally.
             wl = nl + nr == 0 ? 0.5 : nl / (nl + nr)
-            return wl * _submodel_value(tree, counts, bins, i, keep, l) +
-                   (1 - wl) * _submodel_value(tree, counts, bins, i, keep, r)
+            return wl * _submodel_value(tree, counts, bins, i, keep, l, rule) +
+                   (1 - wl) * _submodel_value(tree, counts, bins, i, keep, r, rule)
         end
     end
     return Float64(tree.value[node])

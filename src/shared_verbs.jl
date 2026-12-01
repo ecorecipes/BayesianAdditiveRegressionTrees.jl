@@ -80,7 +80,9 @@ end
 # The fit's own training rows, or `nothing` when it does not keep them.
 _pd_training(fit::Union{BARTFit,FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
     RandomEffectsFit,BasisFit,CompositeFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
-_pd_training(fit::ParticleGibbsFit) =
+# A particle-Gibbs fit with subset split rules keeps its training rows coded
+# only (as a `FlexFit`, whose predictors it shares): the caller passes `X`.
+_pd_training(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? nothing :
     (_binned_rows(fit.ensemble.data), fit.ensemble.data.preprocessing)
 _pd_training(fit::BCFFit) = (_binned_rows(fit.tau_data), fit.tau_data.preprocessing)
 _pd_training(fit::MultinomialFit) =
@@ -101,6 +103,7 @@ _pd_names(fit::SoftFit) = ["x$j" for j in eachindex(fit.maps)]
 _pd_names(fit::MIAFit) = copy(fit.design.input_names)
 _pd_names(fit::FlexFit) = copy(fit.names)
 _pd_names(fit::BMAFit) = copy(fit.names)
+_pd_names(fit::ParticleGibbsFit) = copy(fit.ensemble.prior.layout.names)
 
 # Raw values that a soft-tree fit's column maps send to its stored
 # (normalised) training rows: the map of an `:ecdf` column sends a training
@@ -612,6 +615,7 @@ varcount(fit::Union{FixedDepthFit,MultivariateFit}) =
     _fd_varcounts(fit.var, fit.cut, fit.nsave, fit.nchains, size(fit.data.bins, 2))
 
 function varcount(fit::ParticleGibbsFit)
+    _pg_is_subset(fit) && return _pgs_varcount(fit)
     nsave = length(fit.forests) ÷ fit.nchains
     counts = zeros(Int, nsave, fit.nchains, size(fit.ensemble.data.bins, 2))
     # Shared trees (several outputs): the outputs' copies of a tree have one
@@ -677,6 +681,11 @@ julia> inclusion.names, inclusion.inclusion_probability[2]
 """
 function variable_inclusion(fit::Union{FixedDepthFit,MultivariateFit,ParticleGibbsFit};
     by = :variable)
+    if fit isa ParticleGibbsFit && _pg_is_subset(fit)
+        # Subset split rules: one model column per input variable.
+        _check_choice("by", by, _INCLUSION_LEVELS)
+        return _inclusion_summary(copy(fit.ensemble.prior.layout.names), varcount(fit))
+    end
     data = fit isa ParticleGibbsFit ? fit.ensemble.data : fit.data
     return _variable_inclusion(varcount(fit), data, by)
 end
@@ -817,7 +826,7 @@ _sigma_draws(fit) = nothing
 _run_shape(fit::MultinomialFit) =
     (first(fit.fits).transition.nsave, first(fit.fits).transition.nchains)
 _run_shape(fit::FlexFit) = size(fit.sigma)
-_run_shape(fit::ParticleGibbsFit) = (length(fit.forests) ÷ fit.nchains, fit.nchains)
+_run_shape(fit::ParticleGibbsFit) = (length(_pg_forests(fit)) ÷ fit.nchains, fit.nchains)
 _run_shape(fit) = (fit.nsave, fit.nchains)
 
 # Iteration numbers of the saved sweeps, when the fit records its thinning.
@@ -843,7 +852,12 @@ function _scalar_functionals(fit)
     s = _sigma_draws(fit)
     s === nothing || push!(out, "sigma" => s)
     training = _pd_training(fit)
-    if training !== nothing
+    if fit isa ParticleGibbsFit && _pg_is_subset(fit)
+        # Subset split rules: the draws at the training rows are kept.
+        S, C = _run_shape(fit)
+        n = size(fit.draws, 1)
+        push!(out, "mean_f" => [sum(view(fit.draws, :, (c-1)*S+s)) / n for s in 1:S, c in 1:C])
+    elseif training !== nothing
         X, _ = training
         rows = collect(1:size(X, 1))
         D = fit isa BCFFit ?
