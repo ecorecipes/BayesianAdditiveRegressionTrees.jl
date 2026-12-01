@@ -123,10 +123,12 @@
         # appears only for a supplied starting ensemble. Format 4 (gap 12)
         # adds `parent_transition_sha256` and `initial_state_sha256`, which
         # appear only for a resumed run, and format 5 (backlog gap 11)
-        # `num_features_subsample`, only with a feature subsample.
+        # `num_features_subsample`, only with a feature subsample; format
+        # `gfr-nosplit-1` (backlog gap 22) `nosplit_penalty`, only when it
+        # is not one.
         for f in fieldnames(TransitionConfig)
             f in (:ngfr, :initial_trees_sha256, :parent_transition_sha256,
-                :initial_state_sha256, :num_features_subsample) && continue
+                :initial_state_sha256, :num_features_subsample, :nosplit_penalty) && continue
             @test String(f) in transition_keys
         end
     end
@@ -146,7 +148,7 @@
         @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "parent_transition_sha256",
-                    "initial_state_sha256", "num_features_subsample"])),
+                    "initial_state_sha256", "num_features_subsample", "nosplit_penalty"])),
             Set(keys(JSON.parse(warm_string))))
         @test transition_fingerprint(reference_transition(; ngfr = 5,
             adaptation = :grow_from_root_warm_start)) == warm_digest
@@ -173,7 +175,8 @@
               "aadf6297e9a7bffef0d71c43f03163396b5a94348b2fdc4fc40df4424b4629a7"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["parent_transition_sha256", "initial_state_sha256",
-                    "num_features_subsample"])), Set(keys(JSON.parse(start_string))))
+                    "num_features_subsample", "nosplit_penalty"])),
+            Set(keys(JSON.parse(start_string))))
         @test transition_fingerprint(reference_transition(; initialization = :root_only)) ==
               transition_digest
         @test_throws ArgumentError reference_transition(; ngfr = -1)
@@ -197,7 +200,7 @@
         @test transition_fingerprint(resumed) ==
               "f3f70a48a030e34994847c720765c3b0265e2fb104ca4b6d438264959098497e"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
-                Set(["initial_trees_sha256", "num_features_subsample"])),
+                Set(["initial_trees_sha256", "num_features_subsample", "nosplit_penalty"])),
             Set(keys(JSON.parse(resumed_string))))
         # A resumed run refuses grow-from-root sweeps, so never meets format 5.
         @test_throws ArgumentError reference_transition(; initialization = :resumed,
@@ -221,12 +224,33 @@
               "d5f6e7e542f94498c80f0ee9a3d4b76afec2ce4c3ad6ee64cea030ddd0213080"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "parent_transition_sha256",
-                    "initial_state_sha256"])), Set(keys(JSON.parse(subsample_string))))
+                    "initial_state_sha256", "nosplit_penalty"])),
+            Set(keys(JSON.parse(subsample_string))))
         # A subsample needs grow-from-root sweeps, which a supplied ensemble
         # refuses: formats 3 and 5 never combine either.
         @test_throws ArgumentError reference_transition(; num_features_subsample = 2)
         @test_throws ArgumentError reference_transition(; ngfr = 1, num_features_subsample = 2,
             initialization = :supplied_ensemble, initial_trees_sha256 = "b"^64)
+    end
+
+    @testset "no-split multiplier: transition format gfr-nosplit-1 (gap 22)" begin
+        # Pinned when the format was introduced: the keys of format 2, then
+        # `num_features_subsample` (null without one) and `nosplit_penalty`
+        # after `ngfr`. A multiplier of one keeps format 2 and its digest.
+        nosplit_string = replace(transition_string,
+            "\"format\":\"bart-transition/1\"" => "\"format\":\"bart-transition/gfr-nosplit-1\"",
+            "\"adaptation\":\"none\"," =>
+                "\"adaptation\":\"grow_from_root_warm_start\",\"ngfr\":5," *
+                "\"num_features_subsample\":null,\"nosplit_penalty\":2.0,")
+        penalized = reference_transition(; ngfr = 5, nosplit_penalty = 2.0)
+        @test BART._canonical_string(penalized) == nosplit_string
+        @test transition_fingerprint(penalized) ==
+              "7cff4511e5a9efc6aaee69d92ecde723bf5b27b8edd3724f41728626a6235d87"
+        @test transition_fingerprint(reference_transition(; ngfr = 5, nosplit_penalty = 1.0)) ==
+              transition_fingerprint(reference_transition(; ngfr = 5))
+        @test JSON.parse(BART._canonical_string(reference_transition(; ngfr = 5,
+            num_features_subsample = 2, nosplit_penalty = 0.5)))["num_features_subsample"] == 2
+        @test_throws ArgumentError reference_transition(; nosplit_penalty = 2.0)
     end
 
     @testset "repeatable and independent of how a value is written" begin
@@ -354,6 +378,7 @@
             (; initialization = :resumed, parent_transition_sha256 = "c"^64,
                 initial_state_sha256 = "c"^64),
             (; ngfr = 1, num_features_subsample = 2),
+            (; ngfr = 1, nosplit_penalty = 2.0),
         )
         digests = [transition_fingerprint(reference_transition(; kw...)) for kw in changes]
         @test all(!=(transition_digest), digests)
@@ -371,7 +396,7 @@
             parent_transition_sha256 = "d"^64, initial_state_sha256 = "c"^64)) != digests[end-1]
         @test transition_fingerprint(reference_transition(; initialization = :resumed,
             parent_transition_sha256 = "c"^64, initial_state_sha256 = "d"^64)) != digests[end-1]
-        push!(varied, :num_features_subsample)
+        push!(varied, :num_features_subsample, :nosplit_penalty)
         # `adaptation` follows from `ngfr`.
         single_valued = setdiff(Set(keys(BART._TRANSITION_OPTIONS)), Set([:adaptation]))
         push!(varied, :adaptation)

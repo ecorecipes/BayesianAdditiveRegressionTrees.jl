@@ -3,8 +3,8 @@
 # Written for this package from Wang, He and Hahn (2024), "Local Gaussian
 # process extrapolation for BART models with applications to causal
 # inference", J. Comput. Graph. Statist. 33(2), 724-735 (arXiv:2204.10963),
-# sections 2.2 (equation 4, the partial residual), 3.1, 3.2 (equations 6 to 8)
-# and 3.3 (Algorithms 1 and 2). XBART's source was not consulted. Provenance
+# sections 2.2 (equation 4, the partial residual), 3.1, 3.2 (equations 10 to
+# 12) and 3.3 (Algorithms 1 and 2); equation numbers of the arXiv version. XBART's source was not consulted. Provenance
 # and every reading of the paper: lab/wiki/provenance/xbart-gfr-options.md.
 #
 # The method is a predictive rule, not a posterior: for each retained draw
@@ -236,7 +236,7 @@ function _gp_subsample(rng::AbstractRNG, rows::Vector{Int}, k::Int)
     return sort!(pool[1:k])
 end
 
-# The kernel of equation 7 between two rows over the active variables; a
+# The kernel of equation 11 between two rows over the active variables; a
 # variable whose range in the leaf is zero separates every pair of distinct
 # values completely (the limit of the kernel as the range shrinks).
 function _gp_kernel(a::AbstractVector, b::AbstractVector, active::Vector{Int},
@@ -253,7 +253,7 @@ function _gp_kernel(a::AbstractVector, b::AbstractVector, active::Vector{Int},
     return tau * exp(-theta * total)
 end
 
-# Equation 8: the mean and covariance of the exterior rows' residuals given
+# Equation 12: the mean and covariance of the exterior rows' residuals given
 # the training residuals `r` of the leaf, prior mean `mu`.
 function _gp_conditional(Xtr::AbstractMatrix, r::Vector{Float64}, Xte::AbstractMatrix,
     mu::Float64, active::Vector{Int}, delta::Vector{Float64}, tau::Float64, theta::Float64,

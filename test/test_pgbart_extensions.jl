@@ -491,7 +491,7 @@ pgx_report(name, z) = get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
         plain = bart_particle_gibbs(X, mu -> -sum(abs2, X[:, 1] .- mu) / 0.02;
             leaf_sd = 0.3, ntrees = 2, nburn = 2, nsave = 2, seed = 6)
         document = BART._fit_document(plain)
-        @test document["version"] == 5
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         old = deepcopy(document)
         old["version"] = 4
         @test occursin("older than version 5 has the field",

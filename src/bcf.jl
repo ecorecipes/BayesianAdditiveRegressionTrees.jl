@@ -29,7 +29,7 @@
 # lab/wiki/provenance/native-bcf.md.
 #
 # Adaptive coding (backlog gap 22; Hahn, Murray and Carvalho 2020, section
-# 5.3, and Krantsevich, He and Hahn 2023, section 3.1, equation 4): with
+# 5.3, and Krantsevich, He and Hahn 2023, section 3.1, the XBCF model): with
 # `adaptive_coding = true` the treatment is binary and the model is
 #
 #     y_i = mu(x_i, pi_i) + b_{z_i} tau~(x_i) + e_i,   b_0, b_1 ~ N(0, 1/2),
@@ -41,7 +41,7 @@
 # update. Derivation: lab/wiki/provenance/xbart-gfr-options.md.
 #
 # Variances by arm (backlog gap 22; Krantsevich, He and Hahn 2023, section
-# 3.1, equation 4 and the last update of section 3.2): with
+# 3.1, the XBCF model, and the last update of section 3.2.1): with
 # `arm_variances = true` the noise of row i has variance sigma_{z_i}^2 / w_i,
 # one variance per arm, each with the noise prior of the common variance.
 # The two forest blocks are unchanged given the variances (they run with

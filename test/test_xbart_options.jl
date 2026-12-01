@@ -2,9 +2,9 @@
 # and models (derivations in lab/wiki/provenance/xbart-gfr-options.md):
 #
 # 1. the no-split multiplier `nosplit_penalty` (He, Yalov and Hahn 2019,
-#    section 3.1 and its footnote; He and Hahn 2023, equations 2.2 to 2.4);
+#    section 3.1 and its footnote; He and Hahn 2023, section 2.1.1);
 # 2. adaptive treatment coding in `bcf` (`b0`, `b1`; Krantsevich, He and
-#    Hahn 2023, section 3.1, equation 4, after Hahn, Murray and Carvalho 2020,
+#    Hahn 2023, section 3.1, after Hahn, Murray and Carvalho 2020,
 #    section 5.3).
 # 3. one noise variance per arm in `bcf` (`arm_variances`; the same section);
 # 4. local Gaussian-process extrapolation (`predict_gp`; Wang, He and Hahn
@@ -33,11 +33,11 @@
 # - variances by arm: the exact joint posterior with both variances
 #   integrated on a two-dimensional Simpson grid, cold and after a warm
 #   start, with E[v0] and E[v1]; negative control: the one-variance posterior;
-# - Gaussian-process extrapolation: equation 8 against the precision-matrix
+# - Gaussian-process extrapolation: equation 12 against the precision-matrix
 #   route of the joint normal, the limits of the kernel, the subsample's
 #   uniformity, interior rows equal to `predict` with no variate drawn, and
 #   the mean and variance of 4,000 extrapolated draws of a one-tree fit
-#   against equation 8 computed here;
+#   against equation 12 computed here;
 # - composition: defaults bit for bit, fingerprints, fit format 6, refusals.
 #
 # Seeds are fixed and were not selected.
@@ -727,7 +727,7 @@ end
     end
 
     @testset "Gaussian-process extrapolation: the leaf conditional" begin
-        # Equation 8 against the precision-matrix route: with Q the inverse
+        # Equation 12 against the precision-matrix route: with Q the inverse
         # of the joint covariance of (r_te, r_tr), the conditional covariance
         # is inv(Q_te,te) and the mean mu - inv(Q_te,te) Q_te,tr (r_tr - mu).
         rng = StableRNG(11)
@@ -790,7 +790,7 @@ end
         @test size(small) == size(a) && all(isfinite, small)
 
         # The distribution of the extrapolated draws of a one-tree fit (one
-        # draw) against equation 8 computed here: 4,000 replications.
+        # draw) against equation 12 computed here: 4,000 replications.
         one = bart(X, y; ntrees = 1, nburn = 300, nsave = 1, seed = 8)
         tree = retained_trees(one)[1]
         scale = Float64(one.data.transform.scale)

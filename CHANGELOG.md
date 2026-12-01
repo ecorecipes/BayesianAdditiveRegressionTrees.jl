@@ -4,6 +4,28 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **XBART's options (backlog gap 22).** `grow_from_root!`, `bart` and `bcf`
+  take a no-split multiplier (`nosplit_penalty`; `nosplit_penalty_mu`,
+  `nosplit_penalty_tau` in `bcf`) that multiplies the weight of "no split"
+  in the grow-from-root sweeps (He, Yalov and Hahn 2019, section 3.1); it
+  changes the warm start only. `bcf(...; adaptive_coding = true)` learns
+  the coding `b0, b1 ~ N(0, 1/2)` of a binary treatment by an exact Gibbs
+  step and `bcf(...; arm_variances = true)` one noise variance per arm
+  (Krantsevich, He and Hahn 2023, section 3.1). New export `predict_gp`:
+  the local Gaussian-process extrapolation of Wang, He and Hahn (2024) for
+  Gaussian `BARTFit`s. **Fit format 6**: `_FIELDS_ADDED_V6` adds
+  `TransitionConfig.nosplit_penalty` (1.0 in older records) and
+  `BCFFit.nosplit_penalty_mu`, `nosplit_penalty_tau` (1.0),
+  `adaptive_coding`, `arm_variances` (false), `b0`, `b1`, `sigma1`
+  (nothing); records of versions 1 to 5 load, and one older than 6 that
+  holds one of them is refused as damaged. **New transition format
+  `bart-transition/gfr-nosplit-1`** for a run whose multiplier is not one
+  (the keys of format 2, then `num_features_subsample`, null when absent,
+  and `nosplit_penalty`, after `ngfr`); to be numbered at the merge that
+  releases it. Every configuration with the multiplier at one keeps its
+  format and digest; no pinned digest moved, and every default is bit for
+  bit unchanged.
+
 - **One fit format 5 and numbered transition formats 4 and 5 for backlog
   gaps 7, 10, 11 and 12 (merge before release).** The four branches were
   developed in parallel from fit format 4 and each bumped it to 5 with its
