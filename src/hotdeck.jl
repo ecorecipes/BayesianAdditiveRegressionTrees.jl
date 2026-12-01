@@ -139,3 +139,180 @@ function _hotdeck!(rng::AbstractRNG, values::Matrix{Float64}, mask::BitMatrix, n
     end
     return values
 end
+
+# ─── The hot deck inside `bart` (backlog gap 6) ─────────────────────────────
+#
+# Written from lab/wiki/specs/bart-r-hotdeck-and-weights-addendum-1.md
+# (approved 2026-12-01 after its review), which places R BART's imputation
+# in the order of a `gbart` fit: the cutpoint grid of each column from its
+# observed values; the default noise scale from the rows with every
+# predictor observed (R's least squares drops the incomplete rows); then the
+# hot deck, training rows first and test rows after, once per chain from the
+# chain's own stream; then the sampler, which never revisits the imputed
+# entries. Where the package departs from R BART on purpose is listed on
+# lab/wiki/parity/bart-r-hotdeck-in-fit.md.
+
+const _MISSING_VALUE_OPTIONS = (:error, :hotdeck)
+
+function _check_missing_values_option(option)
+    option in _MISSING_VALUE_OPTIONS || throw(ArgumentError(
+        "missing_values must be one of $(_list_options(_MISSING_VALUE_OPTIONS)) for a " *
+        "matrix, got $(repr(option))"))
+    return option === :hotdeck
+end
+
+# The predictors with their missing entries marked, the probes likewise, and
+# the cutpoint grids built from each column's observed values by the rule
+# `cutpoints`, in the float type of the fit.
+function _hotdeck_prepare(X, probes, float_type, cutpoints)
+    X isa AbstractMatrix || throw(ArgumentError(
+        "X must be an AbstractMatrix (rows are observations), got $(typeof(X))"))
+    T = _check_float_type(float_type)
+    values, mask = _hotdeck_matrix("X", X)
+    n, p = size(values)
+    n >= 1 || throw(ArgumentError("X must have at least one row, got size $(size(values))"))
+    probe_values, probe_mask = if probes === nothing
+        (nothing, nothing)
+    else
+        probes isa AbstractMatrix || throw(ArgumentError(
+            "probes must be an AbstractMatrix with the columns of X, got $(typeof(probes))"))
+        size(probes, 2) == p || throw(ArgumentError(
+            "probes must have the $p columns of X, got size $(size(probes))"))
+        _hotdeck_matrix("probes", probes)
+    end
+    any_missing = any(mask) || (probe_mask !== nothing && any(probe_mask))
+    any_missing || return (; values, probe_values, any_missing)
+    for j in 1:p
+        all(view(mask, :, j)) && throw(ArgumentError(
+            "column $j of X has no observed value, so the hot deck has no donor for it " *
+            "(R BART drops such a column; remove it)"))
+    end
+    # A probe matrix equal to X, missing entries included, shares the
+    # training imputation; the comparison is of the values as given.
+    probes_same = probe_values !== nothing && size(probe_values) == size(values) &&
+                  probe_mask == mask &&
+                  all(probe_values[i] == values[i] for i in eachindex(values) if !mask[i])
+    if probe_values !== nothing && !probes_same
+        for j in 1:p
+            column = view(probe_mask, :, j)
+            any(column) && all(column) && throw(ArgumentError(
+                "column $j of probes has no observed value, so the hot deck has no donor " *
+                "for it among the probe rows"))
+        end
+    end
+    grids, lower, source = _observed_cutpoints(T, values, mask, cutpoints)
+    return (; values, mask, probe_values, probe_mask, probes_same, grids, lower, source,
+        any_missing, T)
+end
+
+function _observed_cutpoints(::Type{T}, values::Matrix{Float64}, mask::BitMatrix,
+    cutpoints) where {T}
+    p = size(values, 2)
+    if !(cutpoints === nothing || cutpoints isa Union{MidpointGrid,QuantileGrid,UniformGrid})
+        return _supplied_cutpoints(T, cutpoints, p), [Int[] for _ in 1:p], :supplied_grid
+    end
+    grids = Vector{Vector{T}}(undef, p)
+    lower = Vector{Vector{Int}}(undef, p)
+    for j in 1:p
+        observed = T[_to_finite(T, "X", values[i, j], (i, j))
+                     for i in axes(values, 1) if !mask[i, j]]
+        grids[j], lower[j] = cutpoints isa QuantileGrid ?
+                             _quantile_cutpoints(observed, cutpoints.max_cutpoints) :
+                             cutpoints isa UniformGrid ?
+                             _uniform_cutpoints(observed, cutpoints.max_cutpoints) :
+                             _midpoint_cutpoints(observed)
+    end
+    source = cutpoints isa QuantileGrid ? :training_quantiles :
+             cutpoints isa UniformGrid ? :training_uniform : :training_midpoints
+    return grids, lower, source
+end
+
+# The default noise scale on the complete rows, or the one supplied.
+function _hotdeck_sigest(prepared, working, sigest)
+    sigest === nothing || return (_check_positive("sigest", sigest), :supplied)
+    complete = [i for i in axes(prepared.mask, 1) if !any(view(prepared.mask, i, :))]
+    isempty(complete) && throw(ArgumentError(
+        "no row of X has every predictor observed, so the default sigest (a least-squares " *
+        "fit on the complete rows) cannot be computed; supply sigest"))
+    return _resolve_sigest(prepared.values[complete, :], collect(working)[complete], nothing)
+end
+
+# The random stream of chain `chain`'s hot deck: a stream of its own, so that
+# the sampler's stream is the one a complete-data fit would use.
+_hotdeck_rng(seed::UInt64, chain::Int) = _chain_rng(_splitmix64(seed ⊻ 0x686f746465636b31), chain)
+
+# Chain `chain`'s completed predictors and probes.
+function _hotdeck_complete(prepared, seed::UInt64, chain::Int)
+    rng = _hotdeck_rng(seed, chain)
+    X = copy(prepared.values)
+    _hotdeck!(rng, X, prepared.mask, "X")
+    probes = prepared.probe_values === nothing ? nothing : begin
+        if prepared.probes_same
+            copy(X)
+        else
+            P = copy(prepared.probe_values)
+            any(prepared.probe_mask) && _hotdeck!(rng, P, prepared.probe_mask, "probes")
+            P
+        end
+    end
+    return (; X, probes)
+end
+
+# The data of one chain: its completed predictors on the grids built from
+# the observed values.
+function _hotdeck_data(prepared, X::Matrix{Float64}, working; float_type, cutpoints,
+    response_transform, feature_names, preprocessing)
+    data = BARTData(X, working; float_type = float_type, cutpoints = prepared.grids,
+        response_transform = response_transform, feature_names = feature_names,
+        preprocessing = preprocessing)
+    T, B = typeof(data.transform.offset), eltype(data.bins)
+    return BARTData{T,B}(Val(:restore), data.y, data.bins, data.cutpoints, prepared.lower,
+        data.transform, data.feature_names, prepared.source, data.cutpoints_sha256,
+        data.features_sha256, data.preprocessing)
+end
+
+function _hotdeck_record(prepared, chain_data, completed, ::Type{T}) where {T}
+    entries(mask) = [(i, j) for i in axes(mask, 1) for j in axes(mask, 2) if mask[i, j]]
+    train = entries(prepared.mask)
+    values = T[c.X[i, j] for (i, j) in train, c in completed]
+    probe_entries = prepared.probe_mask === nothing ? Tuple{Int,Int}[] :
+                    entries(prepared.probe_mask)
+    probe_values = T[c.probes[i, j] for (i, j) in probe_entries, c in completed]
+    return _HotDeckRecord{T}(first.(train), last.(train), values, first.(probe_entries),
+        last.(probe_entries), probe_values, prepared.probes_same)
+end
+
+# The training data of chain `chain` of a fit: `fit.data` (the first chain's)
+# with the imputed entries of that chain.
+function _chain_data(fit::BARTFit{T,B}, chain::Int) where {T,B}
+    record = fit.imputation
+    (record === nothing || chain == 1) && return fit.data
+    data = fit.data
+    bins = copy(data.bins)
+    for e in eachindex(record.rows)
+        i, j = record.rows[e], record.columns[e]
+        bins[i, j] = _bin_index(data.cutpoints[j], record.values[e, chain]) % B
+    end
+    return BARTData{T,B}(Val(:restore), data.y, bins, data.cutpoints,
+        data.lower_endpoint_cutpoints, data.transform, data.feature_names,
+        data.cutpoint_source, data.cutpoints_sha256, data.features_sha256,
+        data.preprocessing)
+end
+
+# The completed probes of each chain of a fit with the hot deck.
+function _chain_probes(fit::BARTFit{T}) where {T}
+    record = fit.imputation
+    (record === nothing || fit.probes === nothing) && return nothing
+    return map(1:fit.transition.nchains) do chain
+        P = copy(fit.probes)
+        for e in eachindex(record.probe_rows)
+            P[record.probe_rows[e], record.probe_columns[e]] = record.probe_values[e, chain]
+        end
+        P
+    end
+end
+
+# The training bins of every chain, for the functions that route the
+# training rows through a chain's trees.
+_training_bins(fit::BARTFit) = fit.imputation === nothing ? fit.data.bins :
+                               [_chain_data(fit, c).bins for c in 1:fit.transition.nchains]

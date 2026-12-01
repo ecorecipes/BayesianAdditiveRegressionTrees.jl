@@ -19,6 +19,7 @@ validate_sampler
 set_response!
 set_offset!
 set_weights!
+set_predictor!
 split_state
 fitted(::BARTSampler{T}) where {T}
 predict(::BARTSampler{T}, ::AbstractMatrix) where {T}

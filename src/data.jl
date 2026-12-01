@@ -246,7 +246,8 @@ function _check_real_eltype(name::AbstractString, E::Type)
             "$name must not allow missing values, got element type $E" *
             (name == "X" ? " (a matrix cannot carry the missing-value options; pass the " *
                            "predictors as a Tables.jl table with missing_values = :impute " *
-                           "or :indicator, see PredictorMap)" : "")))
+                           "or :indicator, see PredictorMap, or use bart(X, y; " *
+                           "missing_values = :hotdeck))" : "")))
     end
     (E <: Real && E !== Bool) || throw(ArgumentError(
         "$name must have a real, non-Bool element type, got element type $E"))

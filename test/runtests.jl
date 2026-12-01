@@ -195,6 +195,9 @@ reference_transition(; kwargs...) =
     _inc("test_weights.jl")
     _inc("test_split_priors.jl")
     _inc("test_embedding.jl")
+    # Backlog gap 16: replacing a predictor, the response or the offsets in a
+    # live sampler (dbarts' setPredictor and its relatives).
+    _inc("test_live_updates.jl")
     # M6: the draws of short runs for fixed seeds, pinned before the
     # performance work, so that an optimisation cannot change them unnoticed.
     _inc("test_pinned_draws.jl")
@@ -232,6 +235,8 @@ reference_transition(; kwargs...) =
     _inc("test_categorical_predictive.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
+    # Backlog gap 6: the hot deck inside bart, once per chain.
+    _inc("test_hotdeck_fit.jl")
     # M9: categorical subset rules, network and nested priors, the missing
     # level and varying coefficients (src/flex/).
     _inc("test_flex.jl")

@@ -48,7 +48,7 @@
         :AbstractOutcome, :GaussianOutcome, :ProbitOutcome, :AbstractModelConfig,
         :ProbitModelConfig, :probit_model_config, :AbstractSplitPrior, :UniformSplitPrior,
         :FixedSplitPrior, :DirichletSplitPrior, Symbol("set_response!"),
-        Symbol("set_offset!"), Symbol("set_weights!"), :split_state, :predict_latent,
+        Symbol("set_offset!"), Symbol("set_weights!"), Symbol("set_predictor!"), :split_state, :predict_latent,
         :class_probabilities, :split_probabilities, :posterior_inclusion_probabilities,
         # M7
         Symbol("grow_from_root!"),

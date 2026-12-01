@@ -649,6 +649,10 @@ const _PREPROCESSING_KEYWORDS = (:missing_values, :impute, :unseen_levels, :cate
 # map fitted on it and the matrix method does the rest.
 function _bart_nonmatrix(X, y; kwargs...)
     if !(X isa AbstractMatrix) && Tables.istable(X) && y isa AbstractVector
+        get(kwargs, :missing_values, nothing) === :hotdeck && throw(NotImplementedError(
+            "missing_values = :hotdeck", "a Tables.jl table (its missing values are " *
+            "handled by its PredictorMap: :error, :impute or :indicator)",
+            "a matrix with missing or NaN entries"))
         for key in (:feature_names, :preprocessing)
             haskey(kwargs, key) && throw(ArgumentError(
                 "$key cannot be passed with a table, whose map is fitted from its columns; " *

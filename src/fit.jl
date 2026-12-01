@@ -210,6 +210,26 @@ struct _ChainState{T<:AbstractFloat}
     concentration::Float64
 end
 
+# Backlog gap 6: what `bart(...; missing_values = :hotdeck)` imputed. The
+# missing training entries are `(rows[e], columns[e])`, in the hot deck's
+# order (by row, then by column), and `values[e, c]` is the value chain `c`
+# gave entry `e`, in the units of `X`. The same for the probes, whose
+# entries take the training values when `probes_shared` (a probe matrix
+# equal to `X`, missing entries included).
+struct _HotDeckRecord{T<:AbstractFloat}
+    rows::Vector{Int}
+    columns::Vector{Int}
+    values::Matrix{T}
+    probe_rows::Vector{Int}
+    probe_columns::Vector{Int}
+    probe_values::Matrix{T}
+    probes_shared::Bool
+end
+
+Base.:(==)(a::_HotDeckRecord, b::_HotDeckRecord) =
+    all(isequal(getfield(a, name), getfield(b, name)) for name in fieldnames(_HotDeckRecord))
+Base.hash(r::_HotDeckRecord, h::UInt) = hash(r.values, hash(r.rows, h))
+
 function _ChainState(sampler)
     T = typeof(sampler.sigma2)
     forest = _ForestDraws{T}(length(sampler.trees), 1)
@@ -292,6 +312,11 @@ unless the caller mixes them.
   the leaf variance `τ²` on the transformed scale (the latent scale for a
   binary outcome); `nothing` for a fixed leaf scale. [`leaf_scale`](@ref
   leaf_scale(::BARTFit)) returns their square roots.
+- `imputation`: with `bart(...; missing_values = :hotdeck)` and a missing
+  predictor value, the values the hot deck gave each missing entry of `X`
+  (and of `probes`) in each chain; `nothing` otherwise. `data` then holds
+  the first chain's completed predictors, and `probes` the probe matrix as
+  given, with `NaN` at its missing entries.
 - `final_state`: the state of each chain after its last sweep (its trees,
   noise variance, leaf variance and split-prior state), kept whatever
   `retain` says, from which [`resume`](@ref) continues the chains; `nothing`
@@ -350,6 +375,9 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     # Superset gap 28: kept grow-from-root and burn-in draws, or `nothing`.
     warmup::Union{Nothing,_WarmupDraws{T}}
     leaf_variance::Union{Nothing,Matrix{Float64}}
+    # Gap 6: the hot-deck imputation of each chain (fit format 9), or
+    # `nothing` for a fit without missing predictors.
+    imputation::Union{Nothing,_HotDeckRecord{T}}
     # Gap 12: the final state of each chain, read by `resume`, or `nothing`
     # in a record older than fit format 5.
     final_state::Union{Nothing,Vector{_ChainState{T}}}
@@ -373,7 +401,9 @@ struct _Output{T<:AbstractFloat,B<:Unsigned}
     fit_sum::Matrix{Float64}
     fit_sumsq::Matrix{Float64}
     fitted_draws::Array{T,3}
-    probe_bins::Matrix{B}
+    # The bins of the probes for each chain (the same matrix for every chain
+    # unless the hot deck imputed missing probe entries per chain).
+    probe_bins::Vector{Matrix{B}}
     probe_sum::Matrix{Float64}
     probe_sumsq::Matrix{Float64}
     probe_draws::Array{T,3}
@@ -387,9 +417,15 @@ end
 
 function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
     nchains::Int, retain::Tuple, probe_bins::Matrix{B}, ngroups::Int) where {T,B}
+    return _Output(data, model, nsave, nchains, retain, fill(probe_bins, nchains), ngroups)
+end
+
+function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
+    nchains::Int, retain::Tuple, probe_bins::Vector{Matrix{B}}, ngroups::Int) where {T,B}
     n, p = size(data.bins)
     ntrees = model.ntrees
-    nprobes = size(probe_bins, 1)
+    length(probe_bins) == nchains || error("internal: one probe bin matrix per chain")
+    nprobes = size(probe_bins[1], 1)
     keep_trees = :trees in retain
     keep_fitted = :fitted in retain
     keep_probes = :probes in retain
@@ -466,7 +502,7 @@ function _save_draw!(output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
         end
     end
     if output.keep_probes
-        bins = output.probe_bins
+        bins = output.probe_bins[chain]
         for i in axes(bins, 1)
             g = zero(T)
             for state in sampler.trees
@@ -655,6 +691,24 @@ Model:
   available for a binary outcome (use the outcome's common offset) or with
   `retain = :probes`.
 
+- `missing_values = :error`: missing predictor values (`missing` or `NaN`
+  in `X`) are an error. With `:hotdeck` they are imputed once per chain, as
+  R BART's `gbart` does: each column's cutpoint grid is built from its
+  observed values, the default `sigest` is estimated from the rows with
+  every predictor observed, and then each chain fills every missing entry
+  by the column-wise hot deck of [`hotdeck_impute`](@ref) (a donor drawn
+  uniformly from all rows until one with the value present, entries in row
+  then column order), from a random stream of its own determined by the
+  seed. The completed matrix is fixed for the chain: nothing is redrawn
+  during the sweeps, and the imputed values are not conditioned on the
+  response. A missing entry of `probes` takes the training imputation when
+  `probes` equals `X` (missing entries in the same places), and otherwise is
+  filled the same way from donors among the probe rows. The model record
+  states `missing_predictors = :hotdeck_per_chain`; the imputed values are
+  in `fit.imputation`. A column with no observed value, and a fit with no
+  complete row and no `sigest` for a Gaussian model, are errors.
+  [`predict`](@ref predict(::BARTFit, ::Any)) does not impute.
+
 Run:
 
 - `nburn = 1000`, `nsave = 1000`, `nthin = 1`: each chain performs `nburn`
@@ -771,7 +825,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
     initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
     num_features_subsample = nothing, nosplit_penalty = 1.0, row_block = nothing,
-    kwargs...)
+    missing_values = :error, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -787,6 +841,15 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     probit = outcome isa _BinaryOutcome
     labels = nothing
     offsets = nothing
+    # Gap 6: missing predictors imputed once per chain by the hot deck. With
+    # no missing entry at all the fit is the plain one, bit for bit.
+    hotdeck = _check_missing_values_option(missing_values)
+    prepared = hotdeck ? _hotdeck_prepare(X, probes, float_type, cutpoints) : nothing
+    if prepared !== nothing && !prepared.any_missing
+        X = prepared.values
+        probes === nothing || (probes = prepared.probe_values)
+        prepared = nothing
+    end
     if offset !== nothing
         probit && throw(NotImplementedError("offset", "per-row offsets with a " *
             "$(_link_name(outcome)) outcome in bart", "offset = nothing with a binary " *
@@ -804,22 +867,39 @@ function bart(X::AbstractMatrix, y::AbstractVector;
             "model has no response transform, got $(repr(response_transform))"))
         labels = _check_binary_labels(y)
         F = _check_float_type(float_type)
-        data = BARTData(X, F[b ? one(F) : zero(F) for b in labels]; float_type = float_type,
-            cutpoints = cutpoints, response_transform = ResponseTransform{F}(0, 1),
-            feature_names = feature_names, preprocessing = preprocessing)
+        working = F[b ? one(F) : zero(F) for b in labels]
+        data_keywords = (; float_type = float_type, cutpoints = cutpoints,
+            response_transform = ResponseTransform{F}(0, 1), feature_names = feature_names,
+            preprocessing = preprocessing)
         sigest_value, sigest_method = (NaN, :not_applicable)
     else
         # With offsets, the response transform and the default noise scale are
         # calibrated on `y - offset`, what the trees fit.
         working = offsets === nothing ? y :
                   _materialize_vector(eltype(offsets), "y", y) .- offsets
-        data = BARTData(X, working; float_type = float_type, cutpoints = cutpoints,
+        data_keywords = (; float_type = float_type, cutpoints = cutpoints,
             response_transform = response_transform, feature_names = feature_names,
             preprocessing = preprocessing)
-        sigest_value, sigest_method = _resolve_sigest(X, working, sigest)
+        # With the hot deck, the default noise scale is estimated from the
+        # complete rows (R BART's order of a fit; gap 6).
+        sigest_value, sigest_method = prepared === nothing ?
+                                      _resolve_sigest(X, working, sigest) :
+                                      _hotdeck_sigest(prepared, working, sigest)
+    end
+    realized_seed = _resolve_seed(seed, rng)
+    chain_data = nothing
+    chain_probes = nothing
+    if prepared === nothing
+        data = BARTData(X, working; data_keywords...)
+    else
+        completed = [_hotdeck_complete(prepared, realized_seed, chain)
+                     for chain in 1:_check_integer("nchains", nchains; min = 1)]
+        chain_data = [_hotdeck_data(prepared, c.X, working; data_keywords...)
+                      for c in completed]
+        data = chain_data[1]
+        probes === nothing || (chain_probes = [c.probes for c in completed])
     end
     T = typeof(data.transform.offset)
-    realized_seed = _resolve_seed(seed, rng)
     chain_keywords = (; outcome = outcome, labels = labels, grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, initial_sigma2 = initial_sigma2, weights = weights,
@@ -849,10 +929,23 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         throw(NotImplementedError("sample_leaf_scale with ngfr > 0",
             repr(kwargs[:sample_leaf_scale]), "sample_leaf_scale = false with ngfr > 0"))
     end
-    samplers = [first_sampler]
-    for chain in 2:transition.nchains
-        push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
-            chain = chain, chain_keywords..., kwargs...))
+    imputation = nothing
+    if chain_data === nothing
+        samplers = [first_sampler]
+        for chain in 2:transition.nchains
+            push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
+                chain = chain, chain_keywords..., kwargs...))
+        end
+    else
+        # Every chain samples its own completed data under one model record,
+        # which states the imputation.
+        model = _with_model_fields(model; missing_predictors = :hotdeck_per_chain)
+        realized = Base.structdiff(NamedTuple(kwargs), NamedTuple{(:sample_leaf_scale,)})
+        samplers = [_sampler(chain_data[chain], sigest_value, sigest_method;
+            seed = realized_seed, chain = chain, chain_keywords..., realized...,
+            realized_model = model) for chain in 1:transition.nchains]
+        imputation = _hotdeck_record(prepared, chain_data, completed, T)
+        probes === nothing || (probes = T.(prepared.probe_values))
     end
     offsets === nothing ||
         foreach(sampler -> _attach_offsets!(sampler, y, offsets), samplers)
@@ -860,7 +953,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
 
     y_original = probit ? copy(data.y) : _materialize_vector(T, "y", y)
     return _run_and_assemble(data, model, transition, samplers, retained, probes, keep_gfr,
-        keep_burnin, offsets, y_original, sigest_value, sigest_method, weights !== nothing)
+        keep_burnin, offsets, y_original, sigest_value, sigest_method, weights !== nothing;
+        imputation = imputation, chain_probes = chain_probes)
 end
 
 # Run the chains of `samplers` (one per chain, at their starting states) under
@@ -868,10 +962,12 @@ end
 function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
     transition::TransitionConfig, samplers::Vector{<:BARTSampler}, retained, probes,
     keep_gfr::Bool, keep_burnin::Bool, offsets, y_original, sigest_value, sigest_method,
-    has_weights::Bool)
+    has_weights::Bool; imputation = nothing, chain_probes = nothing)
     T = typeof(data.transform.offset)
     first_sampler = samplers[1]
-    probe_matrix = probes === nothing ? nothing : begin
+    # With the hot deck (gap 6) the probes are recorded as given, with `NaN`
+    # at missing entries, and each chain bins its own completed copy.
+    probe_matrix = probes === nothing ? nothing : chain_probes !== nothing ? probes : begin
         probes isa AbstractMatrix || throw(ArgumentError(
             "probes must be an AbstractMatrix with the columns of X, got $(typeof(probes))"))
         size(probes, 2) == size(data.bins, 2) || throw(ArgumentError(
@@ -880,7 +976,9 @@ function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
         _materialize_matrix(T, "probes", probes)
     end
     probe_bins = probe_matrix === nothing ?
-                 similar(data.bins, 0, size(data.bins, 2)) : bin_predictors(data, probe_matrix)
+                 similar(data.bins, 0, size(data.bins, 2)) :
+                 chain_probes !== nothing ? [bin_predictors(data, M) for M in chain_probes] :
+                 bin_predictors(data, probe_matrix)
     ngroups = first_sampler.split.dirichlet ? length(first_sampler.split.log_s) : 0
     output = _Output(data, model, transition.nsave, transition.nchains, retained,
         probe_bins, ngroups)
@@ -918,7 +1016,7 @@ function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
         ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
         has_weights ? copy(first_sampler.raw_weights) : nothing,
         first_sampler.weight_convention, offsets, warmup,
-        isempty(output.leaf_variance) ? nothing : output.leaf_variance,
+        isempty(output.leaf_variance) ? nothing : output.leaf_variance, imputation,
         [_ChainState(sampler) for sampler in samplers])
 end
 
@@ -1031,6 +1129,7 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
            _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
            _same_optional(a.offset, b.offset) && _same_optional(a.warmup, b.warmup) &&
            _same_optional(a.leaf_variance, b.leaf_variance) &&
+           _same_optional(a.imputation, b.imputation) &&
            _same_optional(a.final_state, b.final_state)
 end
 

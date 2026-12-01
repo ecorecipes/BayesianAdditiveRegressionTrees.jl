@@ -133,6 +133,9 @@
 #   copies, the new type `_MIAForestImputation`), all `nothing` (a fit
 #   without these options); a record of version 1 to 8 that holds an
 #   `_MIAForestImputation` is damaged.
+# - The hot deck inside `bart` (gap 6): a `BARTFit`'s `imputation`, `nothing`
+#   (a fit without missing predictors); no fingerprint of such a record
+#   changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 9
@@ -263,6 +266,8 @@ const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
         "MIAFit" => ["interaction_constraints" => none],
         # Mean imputation and forest-imputed copies of the MIA design (gap 14).
         "_MIADesign" => ["means" => none, "forest" => none],
+        # The hot-deck imputation of each chain of `bart` (gap 6).
+        "BARTFit" => ["imputation" => none],
     )
 end
 
@@ -342,9 +347,10 @@ const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,C
 
 # The types added in version 9, by the name a record gives them. A record of
 # version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
-# SoftBart's two models (gap 8) and the forest-imputed copies of an MIA
-# design (gap 14).
-const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation")
+# SoftBart's two models (gap 8), the forest-imputed copies of an MIA design
+# (gap 14) and the hot-deck record of a `BARTFit` (gap 6).
+const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
+    "_HotDeckRecord")
 
 # The first struct node of `node` whose type is in `names`, or `nothing`.
 function _find_struct_type(node, names)

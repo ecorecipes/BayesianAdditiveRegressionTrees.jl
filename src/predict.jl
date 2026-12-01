@@ -19,6 +19,10 @@ function _check_new_matrix(fit::BARTFit, X)
     p = length(fit.data.cutpoints)
     size(X, 2) == p || throw(ArgumentError(
         "Xnew must have the $p columns of the training data, got size $(size(X))"))
+    (fit.imputation !== nothing && any(_is_absent, X)) && throw(ArgumentError(
+        "Xnew has a missing value; this fit imputed its training predictors by the hot " *
+        "deck, but prediction does not impute (complete Xnew first, for example with " *
+        "hotdeck_impute, or pass the rows as probes to bart)"))
     return size(X, 1)
 end
 

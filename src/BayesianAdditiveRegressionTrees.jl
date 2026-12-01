@@ -85,7 +85,7 @@ export MoveProposal, propose_change!, propose_swap!
 export AbstractOutcome, GaussianOutcome, ProbitOutcome, AbstractModelConfig
 export ProbitModelConfig, probit_model_config
 export AbstractSplitPrior, UniformSplitPrior, FixedSplitPrior, DirichletSplitPrior
-export set_response!, set_offset!, set_weights!, split_state
+export set_response!, set_offset!, set_weights!, split_state, set_predictor!
 export predict_latent, class_probabilities, split_probabilities, posterior_inclusion_probabilities
 # M7: grow-from-root sweeps (src/gfr.jl).
 export grow_from_root!
@@ -178,6 +178,8 @@ include("fit.jl")
 include("predict.jl")
 # Tree inspection and a supplied starting ensemble (src/inspection.jl).
 include("inspection.jl")
+# Backlog gap 16: replacing data in a live sampler (src/live_updates.jl).
+include("live_updates.jl")
 include("outcome_predict.jl")
 # M8: categorical outcomes from binary fits (src/multinomial.jl).
 include("multinomial.jl")

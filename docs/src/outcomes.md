@@ -109,6 +109,16 @@ by default, or `tau_numerator / (k sqrt(ntrees))` with
 same column, independently of the response and of the other columns, and
 the completed matrix is fixed for the fit (single imputation).
 
+Inside a fit, `bart(X, y; missing_values = :hotdeck)` does the same in the
+order of `gbart`: the cutpoint grid of each column is built from its observed
+values, the default `sigest` from the rows with every predictor observed,
+and then every chain draws its own imputation from a stream of its own,
+which stays fixed while the chain samples. A probe matrix equal to `X`
+shares each chain's training imputation; any other probe matrix is imputed
+from its own rows. The imputed values are kept in `fit.imputation`, and
+`predict` does not impute: complete new rows first, or pass them as probes.
+The details are under [`bart`](@ref).
+
 ## Known standard-deviation multipliers
 
 BART's weights `w` multiply the noise standard deviation:

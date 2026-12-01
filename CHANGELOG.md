@@ -78,6 +78,41 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `MIAFit.interaction_constraints` and the MIA design's `means` and
   `forest` (a new type `_MIAForestImputation`), `nothing` in records of
   versions 1 to 8; no fingerprint or pinned draw changes.
+
+- **Replacing a predictor, the response or the offsets in a live sampler
+  (backlog gap 16).** New: `set_predictor!(sampler_or_samplers, x; column,
+  mode = :reject, update_cutpoints = false)`, dbarts 0.9-34's `setPredictor`
+  and `updatePredictorPerObservationJointly`: `:reject` installs only if every
+  tree stays in the support of the tree prior, `:force` collapses subtrees
+  with a child below `min_leaf_n` rows into their occupancy-weighted mean,
+  `:partial` installs row by row in a random order drawn from the first
+  sampler's own stream; several samplers are matched by feature name and
+  decided together; `update_cutpoints` rebuilds `UniformGrid` grids with
+  their count fixed (other grids refused). Updates are atomic. `set_response!`
+  and `set_offset!` take `update_scale = false` (with `true`, dbarts'
+  `setResponse`/`setOffset(updateScale = TRUE)`: the response transform is
+  refitted, `sigma` and `lambda` held in original units); `set_offset!`
+  also takes a number. `BARTSampler`'s `data` and `model` fields are no
+  longer `const`. No fingerprint or pinned draw changes.
+- **The hot deck inside `bart` (backlog gap 6); fit format version 9.**
+  New: `bart(X, y; missing_values = :hotdeck)` for a matrix with `missing`
+  or `NaN` entries, in R BART's order: grids from each column's observed
+  values, the default `sigest` from the complete rows, then a hot-deck
+  imputation per chain from a stream of its own, fixed while the chain
+  samples; probes equal to `X` share it, other probes are imputed from their
+  own rows. The model records `missing_predictors = :hotdeck_per_chain` (a
+  new value; existing fingerprints are unchanged), and `fit.imputation`
+  holds the imputed values; `resume`, `warmup_draws`, `tree_nodes`,
+  `leaf_membership`, `projection_weights` and `partial_dependence` use each
+  chain's own completed rows. `predict` refuses missing values (R BART routes
+  them right; recorded as a divergence). Without any missing value the fit
+  is the plain one, bit for bit. **Fit format 9**: `_FIELDS_ADDED_V9` adds
+  `BARTFit.imputation` (`nothing` in records of version 1 to 8).
+- **Observation-weights specification:** the closing section of
+  `observation-weights-models.md` now reads as its signed-off amendment 1
+  describes (`bart_fixed_depth` and `bart_multivariate` take weights on the
+  host). No code change.
+
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour
