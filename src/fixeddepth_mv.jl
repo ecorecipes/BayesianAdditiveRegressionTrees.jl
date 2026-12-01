@@ -1738,3 +1738,61 @@ function _mv_invert_draws(A::Array{T,4}) where {T}
     end
     return out
 end
+
+"""
+    posterior_predictive(fit::MultivariateFit, Xnew; rng = Random.default_rng())
+
+Draws of new outcome vectors at the rows of `Xnew`, of size
+`(nsave, nchains, nrows, K)` like `predict(fit, Xnew; draws = true)`. For
+each retained draw of the offset plus the forest `f` and of the error
+precision `P`, one target `t = f(x) + e` with `e ~ N_K(0, P⁻¹)` is drawn per
+row; a continuous component reports `t` and a binary component `1{t > 0}`,
+its latent variable thresholded, so the components of a row are drawn
+jointly from the model. The `K` standard normal variates `z` of a row are
+taken from `rng` row by row, then draw by draw, then chain by chain, and
+`e = U⁻¹ z` with `U'U = P` the Cholesky factor. The call is unseeded unless
+`rng` is given.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees, Random
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart_multivariate(X, hcat(vec(X), Float64.(vec(X) .> 1));
+           outcome_types = [:continuous, :binary], max_depth = 2, ntrees = 5, nburn = 5,
+           nsave = 10, seed = 3);
+
+julia> draws = posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1));
+
+julia> size(draws), all(in((0.0, 1.0)), draws[:, :, :, 2])
+((10, 1, 3, 2), true)
+```
+"""
+function posterior_predictive(fit::MultivariateFit, Xnew; rng::AbstractRNG = default_rng())
+    T = eltype(fit.leaf)
+    Xnew isa AbstractMatrix || throw(ArgumentError(
+        "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
+        "$(typeof(Xnew))"))
+    values = _mv_forest_draws(fit, bin_predictors(fit.data, Xnew))
+    K, nrows, _ = size(values)
+    binary = fit.outcome_types .=== :binary
+    out = Array{T,4}(undef, fit.nsave, fit.nchains, nrows, K)
+    z = zeros(K)
+    for c in 1:fit.nchains, d in 1:fit.nsave
+        U = cholesky(Symmetric(Float64.(fit.error_precision[:, :, d, c]))).U
+        slot = (c - 1) * fit.nsave + d
+        for i in 1:nrows
+            for j in 1:K
+                z[j] = randn(rng)
+            end
+            e = U \ z
+            for j in 1:K
+                t = Float64(values[j, i, slot]) + e[j]
+                out[d, c, i, j] = binary[j] ? T(t > 0) : T(t)
+            end
+        end
+    end
+    return out
+end

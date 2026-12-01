@@ -770,4 +770,76 @@ end
             @test isequal(BART._fit_document(loaded)["fit"], BART._fit_document(f)["fit"])
         end
     end
+
+    @testset "posterior predictive draws" begin
+        rng = StableRNG(57)
+        n = 60
+        X = rand(rng, n, 2)
+        Y = hcat(sin.(3 .* X[:, 1]) .+ 0.3 .* randn(rng, n), X[:, 2] .+ 0.3 .* randn(rng, n),
+            Float64.(X[:, 1] .+ 0.3 .* randn(rng, n) .> 0.5))
+        rows = X[1:4, :]
+        dense = bart_multivariate(X, Y[:, 1:2]; ntrees = 5, max_depth = 2, nburn = 20,
+            nsave = 3, nchains = 2, seed = 5)
+        mixed = bart_multivariate(X, Y; outcome_types = [:continuous, :continuous, :binary],
+            ntrees = 5, max_depth = 2, nburn = 20, nsave = 3, nchains = 2, seed = 6)
+        # Shape, reproducibility and the formula, element by element.
+        for fit in (dense, mixed)
+            K = length(fit.outcome_types)
+            pp = posterior_predictive(fit, rows; rng = StableRNG(1))
+            @test size(pp) == (3, 2, 4, K)
+            @test pp == posterior_predictive(fit, rows; rng = StableRNG(1))
+            f = predict(fit, rows; draws = true, scale = :latent)
+            stream = StableRNG(1)
+            expected = similar(pp)
+            for c in 1:2, d in 1:3
+                U = cholesky(Symmetric(Float64.(fit.error_precision[:, :, d, c]))).U
+                for i in 1:4
+                    e = U \ randn(stream, K)
+                    for j in 1:K
+                        t = f[d, c, i, j] + e[j]
+                        expected[d, c, i, j] = fit.outcome_types[j] === :binary ? (t > 0) : t
+                    end
+                end
+            end
+            @test pp ≈ expected rtol = 1e-12
+        end
+        @test all(in((0.0, 1.0)), posterior_predictive(mixed, rows; rng = StableRNG(2))[:, :, :, 3])
+        # Moments: at one point repeated, each draw's outcomes have mean f,
+        # covariance P⁻¹ (continuous) and P(y = 1) = Φ(f) (binary), within 5
+        # Monte Carlo standard errors.
+        N = 20_000
+        point = repeat(X[7:7, :], N)
+        for fit in (dense, mixed)
+            K = length(fit.outcome_types)
+            pp = posterior_predictive(fit, point; rng = StableRNG(3))
+            f = predict(fit, X[7:7, :]; draws = true, scale = :latent)
+            for c in 1:2, d in 1:3
+                Sigma = inv(Float64.(fit.error_precision[:, :, d, c]))
+                for j in 1:K
+                    x = pp[d, c, :, j]
+                    if fit.outcome_types[j] === :binary
+                        p = BART._normal_cdf(f[d, c, 1, j])
+                        se = sqrt(p * (1 - p) / N)
+                        @test abs(sum(x) / N - p) <= 5 * se
+                        @test se < 0.01
+                        continue
+                    end
+                    mom = m3_moments(x)
+                    @test abs(mom.mean - f[d, c, 1, j]) <= 5 * mom.mean_se
+                    @test abs(mom.variance - Sigma[j, j]) <= 5 * mom.variance_se
+                    @test mom.mean_se < 0.02 * sqrt(Sigma[j, j])
+                end
+                if fit === dense
+                    e1 = pp[d, c, :, 1] .- f[d, c, 1, 1]
+                    e2 = pp[d, c, :, 2] .- f[d, c, 1, 2]
+                    prod12 = e1 .* e2
+                    m = sum(prod12) / N
+                    se = sqrt(sum(abs2, prod12 .- m) / (N - 1) / N)
+                    @test abs(m - Sigma[1, 2]) <= 5 * se
+                    @test se < 0.02 * sqrt(Sigma[1, 1] * Sigma[2, 2])
+                end
+            end
+        end
+        @test_throws ArgumentError posterior_predictive(dense, vec(rows))
+    end
 end

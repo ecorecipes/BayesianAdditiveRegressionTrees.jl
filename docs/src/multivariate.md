@@ -71,6 +71,17 @@ julia> size(error_covariance(fit))      # K x K x nsave x nchains
 for a continuous one (`scale = :latent` gives the offset plus the forest for
 every component). [`error_covariance`](@ref) and [`leaf_covariance`](@ref)
 return the draws of ``P^{-1}`` and ``\Lambda^{-1}``.
+[`posterior_predictive`](@ref posterior_predictive(::MultivariateFit, ::Any))
+draws new outcome vectors: for each retained draw, the offset plus the forest
+plus an error from ``N_K(0, P^{-1})``, a binary component reporting whether
+its latent variable is positive.
+
+```jldoctest multivariate
+julia> using Random
+
+julia> size(posterior_predictive(fit, [0.5; 1.5;;]; rng = Xoshiro(1)))
+(200, 1, 2, 2)
+```
 
 ## Missing responses
 
@@ -117,6 +128,7 @@ bart_multivariate
 MultivariateFit
 predict(::MultivariateFit, ::Any)
 fitted(::MultivariateFit)
+posterior_predictive(::MultivariateFit, ::Any)
 error_covariance
 leaf_covariance
 ```
