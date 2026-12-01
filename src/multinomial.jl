@@ -144,6 +144,7 @@ julia> size(probability), all(sum(probability; dims = 2) .≈ 1)
 function bart_multinomial(X::AbstractMatrix, y::AbstractVector; construction = :sequential,
     link = :probit, offsets = nothing, tau_numerator = nothing, cutpoints = nothing,
     seed = nothing, rng = nothing, retain = :trees, float_type = Float64, kwargs...)
+    _refuse_dart_omega(kwargs, "bart_multinomial")
     for key in keys(kwargs)
         key in (:outcome, :weights, :weight_convention, :sigest, :response_transform) &&
             throw(ArgumentError("$key is not an option of bart_multinomial, got $key = " *

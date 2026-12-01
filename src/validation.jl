@@ -65,6 +65,8 @@ end
 # checks them first, so that an unknown keyword is refused by name rather than
 # by a `MethodError` from an internal function.
 function _check_forwarded_keywords(kwargs, allowed, caller::AbstractString)
+    # A caller that takes the sparse prior states why R BART's `omega` is refused.
+    :split_prior in allowed && _refuse_dart_omega(kwargs, caller)
     for key in keys(kwargs)
         key in allowed || throw(ArgumentError(
             "unsupported keyword $key = $(repr(kwargs[key])) for $caller; the keywords " *

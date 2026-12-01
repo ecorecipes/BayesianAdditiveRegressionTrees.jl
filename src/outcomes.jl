@@ -202,6 +202,7 @@ julia> config.offset, config.offset_source
 """
 function probit_model_config(data::BARTData, labels; offset = nothing, ntrees = 50,
     k = 2.0, split_prior = UniformSplitPrior(), kwargs...)
+    _refuse_dart_omega(kwargs, "probit_model_config")
     bits = _check_binary_labels(labels)
     length(bits) == size(data.bins, 1) || throw(ArgumentError(
         "labels must have one element per row of the data ($(size(data.bins, 1))), got " *

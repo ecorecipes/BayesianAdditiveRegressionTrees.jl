@@ -217,6 +217,7 @@ function gaussian_model_config(data::BARTData;
     sigest = nothing, sigest_transformed = nothing,
     ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9,
     split_prior = UniformSplitPrior(), kwargs...)
+    _refuse_dart_omega(kwargs, "gaussian_model_config")
     for key in keys(kwargs)
         key in _REALIZED_CONFIG_KEYWORDS && throw(ArgumentError(
             "$key is realized from the data and the calibration and cannot be passed to " *

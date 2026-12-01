@@ -343,6 +343,7 @@ const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256, :realized_model)
 const _THREADING_SAMPLER_KEYWORDS = (:row_block,)
 
 function _refuse_internal_keywords(kwargs, caller::AbstractString)
+    _refuse_dart_omega(kwargs, caller)
     for key in keys(kwargs)
         key === :offset_sha256 && throw(ArgumentError(
             "$key is recorded by bart(...; offset) and cannot be passed to $caller, got " *

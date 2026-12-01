@@ -123,6 +123,10 @@ not updated (`a`, `b` and `rho` are then not used).
 - `groups`: `nothing`, or a vector with one group index per predictor,
   using every index of `1:G` (for example `predictor_groups(data)`).
 
+R BART's DART also accepts `omega`, which has no effect there; the package
+does not take it, and passing `omega` here or to a model that takes this
+prior raises an `ArgumentError` that says so.
+
 Supported with the default tree prior, and with
 `constraint_policy = :globally_conditioned_prior` only when `min_leaf_n = 0`
 (the fixed-depth model, [`FixedDepthSampler`](@ref), where it is updated by
@@ -155,13 +159,29 @@ struct DirichletSplitPrior <: AbstractSplitPrior
     groups::Union{Nothing,Vector{Int}}
 
     function DirichletSplitPrior(; a = 0.5, b = 1.0, rho = nothing, concentration = nothing,
-        groups = nothing)
+        groups = nothing, kwargs...)
+        _refuse_dart_omega(kwargs, "DirichletSplitPrior")
+        for key in keys(kwargs)
+            throw(ArgumentError("unsupported keyword $key = $(repr(kwargs[key])) for " *
+                "DirichletSplitPrior; its keywords are a, b, rho, concentration and groups"))
+        end
         group_checked = groups === nothing ? nothing : _check_groups(groups)
         return new(_check_positive("a", a), _check_positive("b", b),
             rho === nothing ? nothing : _check_positive("rho", rho),
             concentration === nothing ? nothing : _check_positive("concentration", concentration),
             group_checked)
     end
+end
+
+# R BART's DART (`sparse = TRUE`) takes `omega`, which has no effect there
+# (lab/wiki/decisions/0019-backlog-blockers.md, item 5): the package does not
+# take it, and says why wherever the sparse prior can be configured.
+function _refuse_dart_omega(kwargs, caller::AbstractString)
+    haskey(kwargs, :omega) || return nothing
+    throw(ArgumentError("omega = $(repr(kwargs[:omega])) is not an option of $caller: " *
+        "R BART 2.9.x accepts omega for its DART sparse prior but it has no effect " *
+        "there, so the package does not take it (decision 0019); the sparse prior is " *
+        "DirichletSplitPrior(; a, b, rho, concentration, groups), passed as split_prior"))
 end
 
 Base.:(==)(a::DirichletSplitPrior, b::DirichletSplitPrior) =

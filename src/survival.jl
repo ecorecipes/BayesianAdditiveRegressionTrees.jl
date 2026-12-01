@@ -330,6 +330,7 @@ julia> size(S), all(diff(vec(S)) .<= 0)
 """
 function bart_survival(times, status, X = nothing; outcome::_BinaryOutcome = ProbitOutcome(),
     K = nothing, events = nothing, time_dependent = nothing, retain = :trees, kwargs...)
+    _refuse_dart_omega(kwargs, "bart_survival")
     expansion = survival_expansion(times, status, X; K = K, events = events,
         time_dependent = time_dependent)
     _check_keeps_trees(retain, kwargs)
@@ -530,6 +531,7 @@ true
 function bart_competing_risks(times, status, X = nothing; X2 = X,
     construction = :cause_specific, outcome::_BinaryOutcome = ProbitOutcome(), K = nothing,
     seed = nothing, rng = nothing, retain = :trees, kwargs...)
+    _refuse_dart_omega(kwargs, "bart_competing_risks")
     construction in _CRISK_CONSTRUCTIONS || throw(ArgumentError(
         "construction must be one of $(_list_options(_CRISK_CONSTRUCTIONS)), got " *
         "$(repr(construction))"))
@@ -823,6 +825,7 @@ julia> size(r.cumulative), all(diff(r.cumulative; dims = 2) .>= 0)
 function bart_recurrent(times, delta, X = nothing; tstop = nothing,
     sojourn = :since_event_end, outcome::_BinaryOutcome = ProbitOutcome(), retain = :trees,
     kwargs...)
+    _refuse_dart_omega(kwargs, "bart_recurrent")
     expansion = recurrent_expansion(times, delta, X; tstop = tstop, sojourn = sojourn)
     _check_keeps_trees(retain, kwargs)
     fit = bart(expansion.X, expansion.y; outcome = outcome, retain = retain, kwargs...)
@@ -991,6 +994,7 @@ julia> wide.fit.data.transform.scale    # 2 tau_numerator: leaf sd 1.5 / (k sqrt
 function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing,
     nburn = 100, nsave = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing,
     sigest = nothing, k = 2.0, tau_numerator = nothing, retain = :trees, kwargs...)
+    _refuse_dart_omega(kwargs, "bart_aft")
     for key in keys(kwargs)
         key in (:outcome, :response_transform, :weight_convention, :probes, :prior_only,
             :labels, :chain) && throw(ArgumentError(

@@ -4,6 +4,18 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **DART's `omega` is refused (decision 0019, item 5).** R BART 2.9.x accepts
+  `omega` for its sparse prior but it has no effect there, so the package
+  does not take it. Passing `omega` to `DirichletSplitPrior`, `BARTSampler`,
+  `bart` (any outcome), `bart_multinomial`, `bart_survival`,
+  `bart_competing_risks`, `bart_recurrent`, `bart_aft`,
+  `gaussian_model_config`, `probit_model_config` or `logit_model_config`
+  (and the models that share their sampler or keyword check, such as
+  `bart_heteroskedastic` and `bart_random_effects`) raises an `ArgumentError`
+  naming the value and stating the reason; before, it was a generic
+  unsupported-keyword error or a `MethodError`. Any other unknown keyword of
+  `DirichletSplitPrior` is now an `ArgumentError` naming it (was a
+  `MethodError`). No format change.
 - **Fixed-depth sampler with its rows split across several devices (backlog
   gap 21, second half; bartz's `num_data_devices`).** `device` of
   `FixedDepthSampler` and `bart_fixed_depth` (and of `predict`/`fitted` of a

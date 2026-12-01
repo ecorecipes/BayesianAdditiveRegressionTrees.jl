@@ -103,6 +103,64 @@ end
             split_prior = DirichletSplitPrior())
     end
 
+    @testset "R BART's DART omega is refused, with the reason (decision 0019)" begin
+        # `omega` has no effect in R BART 2.9.x, so no entry point that
+        # configures the sparse prior takes it; each says so, naming the value.
+        X = hcat(collect(0.0:0.1:1.9), collect(20:-1:1) ./ 3)
+        y = sin.(3 .* X[:, 1])
+        bits = Int.(y .> 0)
+        times = collect(1.0:20.0)
+        status = repeat([1, 0], 10)
+        data = BARTData(X, y)
+        message(f) = sprint(showerror, try
+            f()
+            nothing
+        catch err
+            err
+        end)
+        cases = (
+            "DirichletSplitPrior" => () -> DirichletSplitPrior(; a = 0.5, omega = 0.7),
+            "BARTSampler" => () -> BARTSampler(X, y; split_prior = DirichletSplitPrior(),
+                omega = 0.7),
+            "BARTSampler" => () -> BARTSampler(data; omega = 0.7),
+            "bart" => () -> bart(X, y; split_prior = DirichletSplitPrior(), omega = 0.7,
+                nburn = 1, nsave = 1),
+            "bart" => () -> bart(X, bits; outcome = ProbitOutcome(), omega = 0.7, nburn = 1,
+                nsave = 1),
+            "bart" => () -> bart(X, bits; outcome = LogitOutcome(), omega = 0.7, nburn = 1,
+                nsave = 1),
+            "bart_multinomial" => () -> bart_multinomial(X, repeat([1, 2, 3, 2], 5);
+                omega = 0.7, nburn = 1, nsave = 1),
+            "bart_survival" => () -> bart_survival(times, status, X; omega = 0.7,
+                nburn = 1, nsave = 1),
+            "bart_competing_risks" => () -> bart_competing_risks(times,
+                repeat([1, 2, 0, 1], 5), X; omega = 0.7, nburn = 1, nsave = 1),
+            "bart_recurrent" => () -> bart_recurrent(reshape(times, :, 1),
+                reshape(status, :, 1), X; omega = 0.7, nburn = 1, nsave = 1),
+            "bart_aft" => () -> bart_aft(times, status, X; omega = 0.7, nburn = 1,
+                nsave = 1),
+            "gaussian_model_config" => () -> gaussian_model_config(data; omega = 0.7),
+            "probit_model_config" => () -> probit_model_config(BARTData(X, Float64.(bits)),
+                bits; omega = 0.7),
+            "logit_model_config" => () -> logit_model_config(BARTData(X, Float64.(bits)),
+                bits; omega = 0.7),
+            # Models built on the same sampler or keyword check say the same.
+            "bart_heteroskedastic" => () -> bart_heteroskedastic(X, y; omega = 0.7,
+                nburn = 1, nsave = 1),
+            "BARTSampler" => () -> bart_random_effects(X, y, repeat([1, 2], 10);
+                omega = 0.7, nburn = 1, nsave = 1),
+        )
+        for (caller, f) in cases
+            @test_throws ArgumentError f()
+            text = message(f)
+            @test occursin("omega = 0.7 is not an option of $caller", text)
+            @test occursin("no effect", text) && occursin("decision 0019", text)
+        end
+        # Any other unknown keyword of the prior is refused by name.
+        @test_throws "unsupported keyword theta = 1 for DirichletSplitPrior" DirichletSplitPrior(;
+            theta = 1)
+    end
+
     @testset "group probabilities: exact conditional with unavailable variables" begin
         # x3 varies only in rows 7 and 8; x2 is constant on rows 7 and 8.
         X = hcat(collect(0.0:7.0), [0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0],

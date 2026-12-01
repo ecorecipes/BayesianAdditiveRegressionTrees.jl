@@ -656,6 +656,79 @@ end
         @test BART._fit_from_document(old).weights === nothing
     end
 
+    @testset "weighted error-precision conditionals in closed form" begin
+        # Given the trees, the conditional of P with row precisions omega_i
+        # (lab/wiki/specs/observation-weights-models-amendment-1.md): dense
+        # Wishart(df + n_obs, (rate + sum omega_i r_i r_i')^-1) over the rows
+        # observed (no mask, whole rows masked); with an entry mask, P is
+        # diagonal and P_jj ~ Gamma(df_marg / 2 + n_j / 2, rate_jj / 2 +
+        # sum_{i obs} omega_i r_ij^2 / 2), n_j the observed entries of j (rows
+        # are counted, not weighted). The draw is replayed from a copy of the
+        # chain's generator with the parameters computed here from the
+        # residuals, so the comparison is exact.
+        Y = permutedims(R)
+        for (name, mask, convention) in (("dense, no mask", nothing, :precision),
+            ("dense, whole rows masked", Bool[0, 1, 0, 0, 1, 0], :sd_multiplier),
+            ("diagonal, entries masked", Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], :precision))
+            @testset "$name" begin
+                s = MultivariateSampler(X, Y; seed = 7, ntrees = 2, max_depth = 2,
+                    sigma_scale = [0.8, 1.2], sigma_df = 4.0, missing = mask, weights = w,
+                    weight_convention = convention)
+                sample!(s, 5)
+                @test BART._mv_check(s) < 1e-12
+                omega = convention === :precision ? w : 1 ./ w .^ 2
+                @test Float64.(s.precision) == omega
+                observed = mask === nothing ? trues(2, 6) :
+                           mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
+                           permutedims(.!mask)
+                r = Float64.(s.residual)
+                pr = s.priors
+                rng = copy(s.rng)
+                if mask isa AbstractMatrix
+                    @test pr.error_mode !== :dense
+                    expected = zeros(2)
+                    for j in 1:2
+                        obs = findall(observed[j, :])
+                        shape = pr.error_marginal_df / 2 + length(obs) / 2
+                        rate = pr.error_rate[j, j] / 2 + sum(omega[obs] .* r[j, obs] .^ 2) / 2
+                        expected[j] = BART._rand_gamma(rng, shape) / rate
+                    end
+                    BART._mv_step_error_precision!(s)
+                    @test isapprox(diag(Float64.(s.error_precision)), expected;
+                        atol = 1e-11, rtol = 1e-11)
+                    @test Float64(s.error_precision[1, 2]) == 0.0
+                else
+                    @test pr.error_mode === :dense
+                    rows = findall(observed[1, :])
+                    S = sum(omega[i] .* (r[:, i] * r[:, i]') for i in rows)
+                    expected = BART._mv_rand_wishart(rng, pr.error_df + length(rows),
+                        pr.error_rate + S)
+                    BART._mv_step_error_precision!(s)
+                    @test isapprox(Float64.(s.error_precision), expected; atol = 1e-11,
+                        rtol = 1e-11)
+                end
+                # Negative control: the unweighted scatter gives another draw.
+                rng = copy(s.rng)
+                if mask isa AbstractMatrix
+                    obs = findall(observed[1, :])
+                    shape = pr.error_marginal_df / 2 + length(obs) / 2
+                    s2 = copy(s.residual)
+                    plain = BART._rand_gamma(copy(rng), shape) /
+                            (pr.error_rate[1, 1] / 2 + sum(Float64.(s2[1, obs]) .^ 2) / 2)
+                    BART._mv_step_error_precision!(s)
+                    @test !isapprox(Float64(s.error_precision[1, 1]), plain; rtol = 1e-6)
+                else
+                    rows = findall(observed[1, :])
+                    S = sum(r[:, i] * r[:, i]' for i in rows)
+                    plain = BART._mv_rand_wishart(rng, pr.error_df + length(rows),
+                        pr.error_rate + S)
+                    BART._mv_step_error_precision!(s)
+                    @test !isapprox(Float64.(s.error_precision), plain; rtol = 1e-6)
+                end
+            end
+        end
+    end
+
     @testset "the chain against exact posteriors (precisions fixed)" begin
         # vec of the targets has covariance diag(1 / omega) ⊗ P⁻¹ + B B' ⊗ Λ⁻¹;
         # mvfd_exact with the rows scaled: row i of R / sqrt(omega_i) under
@@ -663,9 +736,13 @@ end
         worst = 0.0
         for (name, D, mask, Pm) in (("one tree, max_depth = 2, weights", 2, nothing, P),
             ("one tree, max_depth = 2, weights and entries masked", 2,
-                Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], Matrix(Diagonal(diag(P)))))
+                Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], Matrix(Diagonal(diag(P)))),
+            ("one tree, max_depth = 2, weights and whole rows masked", 2,
+                Bool[0, 0, 1, 0, 0, 1], P))
             @testset "$name" begin
-                observed = mask === nothing ? trues(2, 6) : permutedims(.!mask)
+                observed = mask === nothing ? trues(2, 6) :
+                           mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
+                           permutedims(.!mask)
                 Y = permutedims(R)
                 mask === nothing || (Y[permutedims(.!observed)] .= NaN)
                 options = (; ntrees = 1, max_depth = D, alpha = 0.6, beta = 1.0,

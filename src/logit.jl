@@ -303,6 +303,7 @@ julia> config.offset ≈ log(3), config.offset_source
 """
 function logit_model_config(data::BARTData, labels; offset = nothing, tau_numerator = 6.0,
     ntrees = 50, k = 2.0, split_prior = UniformSplitPrior(), kwargs...)
+    _refuse_dart_omega(kwargs, "logit_model_config")
     bits = _check_binary_labels(labels)
     length(bits) == size(data.bins, 1) || throw(ArgumentError(
         "labels must have one element per row of the data ($(size(data.bins, 1))), got " *
