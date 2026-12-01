@@ -198,7 +198,8 @@ using Statistics: median
         @test fitresult.interaction_constraints == [[1], [2, 3]]
         @test MMI.fitted_params(model, fitresult).fit === fitresult
         @test report.names == ["x1", "x2", "M_x2"] && report.seed == 6
-        bad = MIARegressor(nsave = 0)
+        bad = MIARegressor(ntrees = 5)
+        bad.nsave = 0
         @test !isempty(MMI.clean!(bad))
         X_boston, y_boston = MLJTestInterface.make_regression()
         rows = 1:60
