@@ -240,6 +240,8 @@ reference_transition(; kwargs...) =
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")
     _inc("test_mia_selection.jl")
+    # Backlog gap 21: MIA prediction on a KernelAbstractions device.
+    _inc("test_mia_device.jl")
     # M9 "BART-BMA" (approximate): the deterministic components.
     _inc("test_bartbma.jl")
     # M9: particle Gibbs with any likelihood, and inside a Turing model.

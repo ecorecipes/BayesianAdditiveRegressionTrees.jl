@@ -191,6 +191,7 @@ include("fixeddepth_mv.jl")
 include("softbart.jl")
 # M9: the MIA model of bartMachine and its selection and interaction tools.
 include("mia.jl")
+include("mia_device.jl")
 include("mia_selection.jl")
 # M9: BART-BMA (approximate).
 include("bartbma.jl")

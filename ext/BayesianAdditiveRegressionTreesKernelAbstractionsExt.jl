@@ -1,4 +1,5 @@
-# KernelAbstractions backends of the fixed-depth model (milestone M9): the
+# KernelAbstractions backends of the fixed-depth model (milestone M9) and of
+# MIA prediction (backlog gap 21, at the end of this file): the
 # row loops of the sampler and the sums over trees of prediction, as kernels
 # that run on any KernelAbstractions backend. Developed and tested on Apple
 # Metal (`Metal.MetalBackend()`, Float32 only) and on the CPU backend
@@ -273,6 +274,44 @@ function BART._fd_forest_draws(device::KA.Backend, fit::BART.FixedDepthFit{T},
     kernel! = _fd_predict_kernel!(device)
     kernel!(out, upload(Matrix(bins)), upload(fit.var), upload(fit.cut), upload(fit.leaf),
         BART._fd_ninternal(fit.max_depth), size(fit.leaf, 2); ndrange = (nrows, ndraws))
+    KA.synchronize(device)
+    return Array(out)
+end
+
+# ─── Prediction of an MIA fit (backlog gap 21) ──────────────────────────────
+# The rules are compared as integer ranks computed on the host
+# (src/mia_device.jl), so the path of a row is the host's on every device;
+# the sum over trees is made from zero in tree order in `T`, as on the host.
+# Provenance: lab/wiki/provenance/mia-device-prediction.md.
+
+@kernel function _mia_predict_kernel!(out, @Const(rank), @Const(var), @Const(cutrank),
+    @Const(missleft), @Const(left), @Const(right), @Const(value), @Const(start), ntrees::Int)
+    i, d = @index(Global, NTuple)
+    f = zero(eltype(out))
+    for t in 1:ntrees
+        k = Int(start[t, d])
+        node = k
+        while left[node] != 0
+            r = rank[i, Int(var[node])]
+            goleft = r == 0 ? missleft[node] != 0 : r <= cutrank[node]
+            node = k + Int(goleft ? left[node] : right[node])
+        end
+        f = f + value[node]
+    end
+    out[i, d] = f
+end
+
+function BART._mia_device_values(device::KA.Backend, enc::BART._MIAEncoded{T}) where {T}
+    _fd_check_backend(device, T)
+    upload(x) = (a = KA.allocate(device, eltype(x), size(x)); copyto!(a, x); a)
+    nrows = size(enc.rank, 1)
+    ntrees, ndraws = size(enc.start)
+    out = KA.zeros(device, T, nrows, ndraws)
+    (nrows == 0 || ndraws == 0) && return Array(out)
+    kernel! = _mia_predict_kernel!(device)
+    kernel!(out, upload(enc.rank), upload(enc.var), upload(enc.cutrank), upload(enc.missleft),
+        upload(enc.left), upload(enc.right), upload(enc.value), upload(enc.start), ntrees;
+        ndrange = (nrows, ndraws))
     KA.synchronize(device)
     return Array(out)
 end
