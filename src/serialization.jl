@@ -71,9 +71,10 @@ const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
 const _FIELDS_ADDED_V4 = Dict{String,Vector{String}}(
     # A supplied starting ensemble (gap 15).
     "TransitionConfig" => ["initial_trees_sha256"],
-    # Per-row offsets of `bart(...; offset)` (gap 18).
+    # Per-row offsets of `bart(...; offset)` (gap 18), and the kept
+    # grow-from-root and burn-in draws (gap 28).
     "GaussianModelConfig" => ["offset_sha256"],
-    "BARTFit" => ["offset"],
+    "BARTFit" => ["offset", "warmup"],
     # Masked response entries of the multivariate model (gap 25).
     "MultivariateFit" => ["missing"],
 )

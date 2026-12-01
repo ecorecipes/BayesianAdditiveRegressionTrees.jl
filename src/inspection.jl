@@ -499,3 +499,86 @@ function projection_weights(fit::BARTFit, X = nothing)
     end
     return H
 end
+
+# ─── Kept warm-up draws ────────────────────────────────────────────────────
+
+"""
+    warmup_draws(fit::BARTFit[, Xnew]; offset = nothing)
+
+Return the draws kept by `bart(...; keep_gfr = true)` and
+`bart(...; keep_burnin = true)`: one after each grow-from-root sweep and
+one after each burn-in sweep of every chain, in the order they were run.
+The result is a named tuple:
+
+- `phase`: `:gfr` or `:burnin` for each kept draw;
+- `sigma`: `nwarm × nchains` draws of the noise standard deviation in
+  original units (empty for a binary model);
+- `nleaves`, `depth_sum`, `varcounts`: the tree statistics, as for the
+  retained draws of [`BARTFit`](@ref);
+- `fitted`: the `nwarm × nchains × nrows` draws of the regression function
+  at the rows of `Xnew`, in the units of [`predict`](@ref
+  predict(::BARTFit, ::Any)) (which needs the trees, `retain = :trees`), or
+  without `Xnew` at the training rows (from the kept training-row draws with
+  `:fitted`, or from the trees), or `nothing` if neither was retained.
+  `offset` is that of `predict`: required with `Xnew` for a fit made with
+  offsets; the training-row draws include the fit's offsets.
+
+The kept draws come from the warm-up of the chain and are not posterior
+draws; they are meant for trace plots of the warm-up. A fit that kept none
+raises an `ArgumentError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.0:0.05:1.95), 40, 1);
+
+julia> fit = bart(X, sin.(3 .* vec(X)); ntrees = 5, ngfr = 3, nburn = 10, nsave = 10,
+           seed = 1, keep_gfr = true, keep_burnin = true);
+
+julia> warm = warmup_draws(fit);
+
+julia> count(==(:gfr), warm.phase), count(==(:burnin), warm.phase), size(warm.fitted)
+(3, 10, (13, 1, 40))
+```
+"""
+function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {T}
+    warm = fit.warmup
+    warm === nothing && throw(ArgumentError("this fit kept no warm-up draws; fit with " *
+        "keep_gfr = true or keep_burnin = true"))
+    nwarm = length(warm.phase)
+    nchains = fit.transition.nchains
+    fitted = if Xnew === nothing
+        if warm.fitted_draws !== nothing
+            copy(warm.fitted_draws)
+        elseif warm.forests !== nothing
+            _warmup_fitted(fit, warm, fit.data.bins, fit.offset)
+        else
+            nothing
+        end
+    else
+        warm.forests === nothing && _throw_no_trees(fit)
+        M = _model_matrix(fit.data, Xnew)
+        nrows = _check_new_matrix(fit, M)
+        _warmup_fitted(fit, warm, bin_predictors(fit.data, M),
+            _prediction_offsets(fit, offset, nrows))
+    end
+    return (phase = copy(warm.phase), sigma = copy(warm.sigma), nleaves = copy(warm.nleaves),
+        depth_sum = copy(warm.depth_sum), varcounts = copy(warm.varcounts), fitted = fitted)
+end
+
+function _warmup_fitted(fit::BARTFit{T}, warm::_WarmupDraws{T}, bins::AbstractMatrix,
+    offsets) where {T}
+    nwarm = length(warm.phase)
+    nrows = size(bins, 1)
+    out = Array{T,3}(undef, nwarm, length(warm.forests), nrows)
+    acc = Vector{T}(undef, nrows)
+    for (chain, forest) in enumerate(warm.forests), draw in 1:nwarm
+        _retained_fits!(acc, forest, draw, bins)
+        for i in 1:nrows
+            out[draw, chain, i] = _draw_value(fit, acc[i])
+        end
+    end
+    return _add_prediction_offsets!(out, offsets)
+end

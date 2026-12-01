@@ -53,6 +53,24 @@ julia> fit.transition.ngfr, fit.transition.adaptation, fit.nsweeps
 grow_from_root!
 ```
 
+The grow-from-root sweeps are not among the retained draws. For trace plots
+of the warm-up, `bart(...; keep_gfr = true, keep_burnin = true)` also keeps
+a draw after each grow-from-root and each burn-in sweep (StochTree's
+`keep_gfr` and `keep_burnin`), apart from the retained draws, which do not
+change; [`warmup_draws`](@ref) reads them.
+
+```jldoctest gfr
+julia> warm = bart(X, y; ntrees = 10, ngfr = 5, nburn = 100, nsave = 100, seed = 3,
+           keep_gfr = true, keep_burnin = true);
+
+julia> warm.sigma == fit.sigma, length(warmup_draws(warm).phase)
+(true, 105)
+```
+
+```@docs
+warmup_draws
+```
+
 ## What a sweep does
 
 For each tree in turn, the fit of the other trees is removed from the

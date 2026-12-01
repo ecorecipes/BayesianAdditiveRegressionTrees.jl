@@ -252,6 +252,7 @@ reference_transition(; kwargs...) =
     # "Feature-superset audit (2026-11-30)").
     _inc("test_inspection.jl")
     _inc("test_offset.jl")
+    _inc("test_warmup.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

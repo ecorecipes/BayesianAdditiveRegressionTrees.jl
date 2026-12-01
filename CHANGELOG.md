@@ -4,6 +4,14 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart(...; keep_gfr, keep_burnin)` and `warmup_draws` (superset gap 28).**
+  StochTree's options: a draw is also kept after each grow-from-root and
+  each burn-in sweep (the noise standard deviation, the tree statistics, and
+  the trees and training-row draws when retained), apart from the `nsave`
+  retained draws, which, like the chain, are unchanged. `warmup_draws(fit[,
+  Xnew])` reads them. `BARTFit` gains the field `warmup` (`nothing` unless
+  requested, and in records of format versions 1 to 3). Off by default.
+
 - **`bart_aft(...; tau_numerator)` (superset gap 27).** R BART `abart`'s
   `tau.num`, from the approved survival specification: the leaf standard
   deviation becomes `tau_numerator / (k sqrt(ntrees))` in log-time units

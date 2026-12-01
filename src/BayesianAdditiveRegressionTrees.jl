@@ -126,6 +126,8 @@ export PermutationSelection, permutation_selection, interaction_detection
 export BMAFit, bart_bma
 # Tree inspection and a supplied starting ensemble (feature-superset gap 15).
 export retained_trees, tree_nodes, leaf_membership, projection_weights
+# Kept grow-from-root and burn-in draws (feature-superset gap 28).
+export warmup_draws
 # Public but not exported (decision 0016): the exception types callers may
 # catch. The experimental `Compat` submodule is neither.
 public NotImplementedError, NumericalStateError

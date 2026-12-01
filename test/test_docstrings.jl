@@ -83,7 +83,9 @@
         # Feature-superset gap 15: tree inspection.
         :retained_trees, :tree_nodes, :leaf_membership, :projection_weights,
         # Gap 26 of the superset audit: the posterior tree deviance.
-        :tree_deviance])
+        :tree_deviance,
+        # Gap 28: kept grow-from-root and burn-in draws.
+        :warmup_draws])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

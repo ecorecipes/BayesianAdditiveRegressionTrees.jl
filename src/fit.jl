@@ -162,6 +162,31 @@ function _check_retain(retain, probes)
     return Tuple(item for item in _RETAIN_OPTIONS if item in items)
 end
 
+# ─── Warm-up draws ──────────────────────────────────────────────────────────
+
+# The draws of the sweeps before the retained ones (superset gap 28, as
+# StochTree's `keep_gfr` and `keep_burnin`): one per grow-from-root sweep and
+# one per burn-in sweep, in the order they were run, with the same content as
+# a retained draw (no probes). `phase[d]` is `:gfr` or `:burnin`.
+struct _WarmupDraws{T<:AbstractFloat}
+    phase::Vector{Symbol}
+    sigma::Matrix{T}
+    fitted_draws::Union{Nothing,Array{T,3}}
+    forests::Union{Nothing,Vector{_ForestDraws{T}}}
+    nleaves::Matrix{Int}
+    depth_sum::Matrix{Int}
+    varcounts::Array{Int,3}
+end
+
+function Base.:(==)(a::_WarmupDraws, b::_WarmupDraws)
+    return a.phase == b.phase && isequal(a.sigma, b.sigma) &&
+           _same_optional(a.fitted_draws, b.fitted_draws) &&
+           (a.forests === nothing) == (b.forests === nothing) &&
+           (a.forests === nothing || (length(a.forests) == length(b.forests) &&
+             all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests)))) &&
+           a.nleaves == b.nleaves && a.depth_sum == b.depth_sum && a.varcounts == b.varcounts
+end
+
 # ─── The fit ────────────────────────────────────────────────────────────────
 
 """
@@ -213,6 +238,9 @@ unless the caller mixes them.
 - `weights`, `weight_convention`: the observation weights as supplied and
   their convention (`:precision` or `:sd_multiplier`), or `nothing` and
   `:none`.
+- `warmup`: the draws of the grow-from-root and burn-in sweeps kept by
+  `bart(...; keep_gfr, keep_burnin)`, read with [`warmup_draws`](@ref), or
+  `nothing`.
 - `offset`: the per-row offsets of `bart(...; offset)`, or `nothing`. With
   offsets, `fitted_mean`, `fitted_draws` and `fitted` include them (they
   describe the mean of `y_i`), and the draws of `sigma` are those of the
@@ -267,6 +295,8 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     weight_convention::Symbol
     # Superset gap 18: per-row offsets in original units, or `nothing`.
     offset::Union{Nothing,Vector{T}}
+    # Superset gap 28: kept grow-from-root and burn-in draws, or `nothing`.
+    warmup::Union{Nothing,_WarmupDraws{T}}
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
@@ -426,12 +456,45 @@ function _pooled_moments(transform::ResponseTransform{T}, sums::Matrix{Float64},
     return mean, sd
 end
 
+# Where kept warm-up draws go: their output and which sweeps are kept.
+struct _WarmOutput{O<:_Output}
+    output::O
+    keep_gfr::Bool
+    keep_burnin::Bool
+end
+
 function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
-    nburn::Int, nsave::Int, nthin::Int)
-    # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so the
-    # chain is exactly the one of a run without it.
-    ngfr > 0 && grow_from_root!(sampler, ngfr)
-    sample!(sampler, nburn)
+    nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing,_WarmOutput} = nothing)
+    if warm === nothing
+        # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so
+        # the chain is exactly the one of a run without it.
+        ngfr > 0 && grow_from_root!(sampler, ngfr)
+        sample!(sampler, nburn)
+    else
+        # The same sweeps one at a time, each saved after it is run when its
+        # phase is kept (saving reads the state and draws no random number).
+        row = 0
+        if warm.keep_gfr && ngfr > 0
+            sampler.prior.grid && throw(NotImplementedError("constraint_policy of " *
+                "grow_from_root!", repr(sampler.prior.constraint_policy),
+                ":local_legal_rule_prior"))
+            workspace = _GFRWorkspace(sampler.data)
+            for _ in 1:ngfr
+                _gfr_sweep!(sampler, workspace)
+                row += 1
+                _save_draw!(warm.output, sampler, row, chain)
+            end
+        elseif ngfr > 0
+            grow_from_root!(sampler, ngfr)
+        end
+        for _ in 1:nburn
+            sample!(sampler, 1)
+            if warm.keep_burnin
+                row += 1
+                _save_draw!(warm.output, sampler, row, chain)
+            end
+        end
+    end
     before = move_counts(sampler)
     for draw in 1:nsave
         sample!(sampler, nthin)
@@ -558,6 +621,15 @@ Run:
 
 Retention:
 
+- `keep_gfr = false`, `keep_burnin = false`: also keep a draw after each
+  grow-from-root sweep and each burn-in sweep (StochTree's `keep_gfr` and
+  `keep_burnin`), for trace plots of the warm-up. They are kept apart from
+  the `nsave` retained draws, which are unchanged, as are the chain and every
+  summary of the fit; read them with [`warmup_draws`](@ref). A kept draw holds
+  what a retained draw holds under `retain` (the noise standard deviation,
+  the tree statistics, and the trees and the training-row draws when
+  `:trees` and `:fitted` are retained; never probes).
+
 - `retain = :trees`: what is kept of each saved draw, one of the following or
   a tuple of them. `:trees` keeps every tree in a compact form (predictor
   index, cutpoint index and leaf values), which allows prediction at new
@@ -598,7 +670,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
-    initial_trees = nothing, offset = nothing, kwargs...)
+    initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
+    kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -607,6 +680,10 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     _check_forwarded_keywords(kwargs,
         filter(!in((:chain, :prior_only, :labels)), _SAMPLER_KEYWORDS), "bart")
     retained = _check_retain(retain, probes)
+    keep_burnin isa Bool || throw(ArgumentError(
+        "keep_burnin must be true or false, got $(repr(keep_burnin))"))
+    keep_gfr isa Bool || throw(ArgumentError(
+        "keep_gfr must be true or false, got $(repr(keep_gfr))"))
     probit = outcome isa _BinaryOutcome
     labels = nothing
     offsets = nothing
@@ -687,8 +764,16 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     output = _Output(data, model, transition.nsave, transition.nchains, retained,
         probe_bins, ngroups)
 
-    counts = _run_chains!(output, samplers, transition)
+    warm = nothing
+    if keep_burnin || keep_gfr
+        nwarm = (keep_gfr ? transition.ngfr : 0) + (keep_burnin ? transition.nburn : 0)
+        warm_retain = Tuple(item for item in retained if item in (:trees, :fitted))
+        warm = _WarmOutput(_Output(data, model, nwarm, transition.nchains, warm_retain,
+                similar(data.bins, 0, size(data.bins, 2)), ngroups), keep_gfr, keep_burnin)
+    end
+    counts = _run_chains!(output, samplers, transition, warm)
     output.keep_trees && foreach(_trim!, output.forests)
+    warmup = warm === nothing ? nothing : _warmup_draws(warm, transition, offsets)
 
     ndraws = transition.nsave * transition.nchains
     fitted_mean, fitted_sd = _pooled_moments(data.transform, output.fit_sum,
@@ -712,7 +797,17 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         [sampler.nsweeps for sampler in samplers],
         ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
         weights === nothing ? nothing : copy(first_sampler.raw_weights),
-        first_sampler.weight_convention, offsets)
+        first_sampler.weight_convention, offsets, warmup)
+end
+
+function _warmup_draws(warm::_WarmOutput, transition::TransitionConfig, offsets)
+    o = warm.output
+    o.keep_trees && foreach(_trim!, o.forests)
+    offsets === nothing || _add_offsets!(o, zeros(eltype(o.sigma), 0), offsets; mean = false)
+    phase = vcat(fill(:gfr, warm.keep_gfr ? transition.ngfr : 0),
+        fill(:burnin, warm.keep_burnin ? transition.nburn : 0))
+    return _WarmupDraws(phase, o.sigma, o.keep_fitted ? o.fitted_draws : nothing,
+        o.keep_trees ? o.forests : nothing, o.nleaves, o.depth_sum, o.varcounts)
 end
 
 # The sampler of `bart(...; offset)`: its data were built from `y - offset`,
@@ -733,8 +828,8 @@ end
 # offset is added to the pooled mean and to every retained draw at the
 # training rows (the standard deviation is unchanged).
 function _add_offsets!(output::_Output{T}, fitted_mean::Vector{T},
-    offsets::Vector{T}) where {T}
-    fitted_mean .+= offsets
+    offsets::Vector{T}; mean::Bool = true) where {T}
+    mean && (fitted_mean .+= offsets)
     if output.keep_fitted
         for i in eachindex(offsets), chain in axes(output.fitted_draws, 2),
             draw in axes(output.fitted_draws, 1)
@@ -752,16 +847,16 @@ bart(X, y; kwargs...) = _bart_nonmatrix(X, y; kwargs...)
 # slices of the output, so the result is the same however the tasks are
 # scheduled.
 function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
-    transition::TransitionConfig)
+    transition::TransitionConfig, warm::Union{Nothing,_WarmOutput} = nothing)
     nburn, nsave, nthin = transition.nburn, transition.nsave, transition.nthin
     ngfr = transition.ngfr
     nchains = length(samplers)
     if nchains == 1 || Threads.nthreads() == 1
-        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin)
+        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm)
                 for chain in 1:nchains]
     end
     tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave,
-                 nthin) for chain in 1:nchains]
+                 nthin, warm) for chain in 1:nchains]
     results = map(tasks) do task
         try
             fetch(task)
@@ -804,7 +899,7 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
            _same_optional(a.split_probabilities, b.split_probabilities) &&
            _same_optional(a.concentration, b.concentration) &&
            _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
-           _same_optional(a.offset, b.offset)
+           _same_optional(a.offset, b.offset) && _same_optional(a.warmup, b.warmup)
 end
 
 Base.hash(fit::BARTFit, h::UInt) =
