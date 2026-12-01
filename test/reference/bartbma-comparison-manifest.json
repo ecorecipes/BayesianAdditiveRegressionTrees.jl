@@ -2,7 +2,10 @@
  "manifest_version": 1,
  "declared": "2026-11-29T03:45:00Z",
  "declaration": "Workloads, criteria and predicted verdicts of the M9 predictive comparison of the package's BART-BMA (bart_bma, approximate) against bartBMA 1.0. Written and committed before any run of bartBMA on any data (the engine was installed and loaded; its formals were listed; nothing was fitted). Seen beforehand: the approved specification lab/wiki/specs/bartbma.md, the package's unit tests (test/test_bartbma.jl) and one run of bart_bma on a Friedman sample of the same generator with another seed (test RMSE 2.31). BART-BMA is a deterministic search, so there are no chains or seeds and the comparison is predictive, not a posterior-equivalence screen.",
- "amendments": [],
+ "amendments": [
+  {"date": "2026-12-01",
+   "change": "The calibration of lambda in bart_bma was corrected to bartBMA 1.0's (specification addendum 1, approved by decision 0019): the results of 2026-11-29 were obtained with the package's lambda about 1/14 of the engine's at the same settings, so the two sides did not score models with the same constants. The three workloads are re-run unchanged (data, criteria and predicted verdicts as declared); the earlier results stay in the parity report. Added the section score_parity, declared before any run of its workloads: the engine's own retained models rescored by the package."}
+ ],
  "engine": {
   "id": "bartbma",
   "version": "1.0",
@@ -46,5 +49,18 @@
    "data_sha256": {"X": "433620bc0b28785fe7b2a2cd2950af82f3ae6251c5a9a90d277e00600aee4826", "y": "f29d633a99cca57191dff2280cefb14edba7af8153ee0a7ce0a02b72a5170f11", "Xtest": "667ef8468c0d71ec9b45153f8ef3a44733abfd05bbc01ec262b3d457012ed949"},
    "expected": {"rmse_ratio": "pass", "agreement": "none", "coverage": "pass"}
   }
- ]
+ ],
+ "score_parity": {
+  "declared": "2026-12-01T16:00:00Z",
+  "declaration": "Exact checks of bart_bma's scoring against bartBMA 1.0 on the engine's own models (backlog gap 20), declared before any run of these workloads. The engine is fitted through test/reference/adapters/bartbma_trees.R with its defaults except num_rounds = 3 (one-round fits fail in the engine, addendum edge case 1), gridpoint, spike_tree and s_t_hyperprior as stated; its retained trees are read from sumoftrees and rebuilt by routing the training rows. Checked: the calibrated lambda; the score of every retained model, recomputed by the package (with bartBMA's spike-and-tree formula, rebuilt in the test from the specification, where spike_tree = 1; the package's own spike-and-tree prior differs from it, and the difference is reported, not judged); on those models with the engine's weights, the exact prediction intervals (pred_ints_exact, root_alg_precision 1e-9) and the exact treatment effects (ITEs_CATT_bartBMA_exact_par, root_alg_precision 1e-9). Tolerances: lambda relative 1e-10 (two quantile algorithms); scores relative 1e-9 (different factorisations of M); estimates 1e-9 and interval bounds 1e-8 on the transformed scale (bisection to 1e-9 on both sides). Generators are in test/reference/bartbma_comparison.jl (score_data).",
+  "criteria": {"lambda_rtol": 1e-10, "bic_rtol": 1e-09, "estimate_atol_transformed": 1e-09, "interval_atol_transformed": 1e-08},
+  "workloads": [
+   {"id": "sp_step_n60", "generator_id": "step03", "generator_seed": 2026120101, "n": 60, "p": 3, "ntest": 20, "ntrees": 3, "rules": "pelt", "outcome": "gaussian", "spike_tree": 0, "s_t_hyperprior": 1, "data_sha256": {"X": "37db55402f7081e1a8e76730bca69569cf19707e5fcb6042d87392e2cb0a07d8", "Xtest": "cdff81bd8f9d1d6a979faa15a49ac59f22552373cc2f1fe36292e512c19078e3", "y": "c532c40d95f01febdfcf2c1ec587b13fbb4ebd314f9cc6448997e13330bd42cc"}},
+   {"id": "sp_friedman_grid_n100", "generator_id": "friedman", "generator_seed": 2026120102, "n": 100, "p": 5, "ntest": 20, "ntrees": 3, "rules": "grid", "outcome": "gaussian", "spike_tree": 0, "s_t_hyperprior": 1, "data_sha256": {"X": "2d0256b9753568765d3896387e29b67a6539eaceae8540906e68d59ea546d53f", "Xtest": "5fcdea8f6f8d0fc30f8ab22ae46692572f4d328736794433081ca4a2344a8f58", "y": "391659475d5637713b505f664cebbdfba37db3d3a5ec58363d4d0c6f09d39b1b"}},
+   {"id": "sp_probit_n80", "generator_id": "probit", "generator_seed": 2026120103, "n": 80, "p": 3, "ntest": 0, "ntrees": 3, "rules": "pelt", "outcome": "probit", "spike_tree": 0, "s_t_hyperprior": 1, "data_sha256": {"X": "7e391de1d87d7747c6808da640ce7975a248a8b34334fc0217837d922fc2c288", "y": "76b0accec61e50381d0308a806eebf8561f10f8d92e4ce542181dcc13cb77128"}},
+   {"id": "sp_spike_beta_n60", "generator_id": "step03", "generator_seed": 2026120104, "n": 60, "p": 3, "ntest": 20, "ntrees": 3, "rules": "pelt", "outcome": "gaussian", "spike_tree": 1, "s_t_hyperprior": 1, "data_sha256": {"X": "658289a72ffbd24c39a4410656922c10a3ff50981d80c4e44d68360aa9b4f319", "Xtest": "d7591e948d936c0618cd5939e2edd509267f43b52285d29ca5fe8ba29e696a6d", "y": "7fa503402e92b1beb4ca9d0d49d6db67bd1f0761bb71889e687002a4ab8cb025"}},
+   {"id": "sp_spike_fixed_n60", "generator_id": "step03", "generator_seed": 2026120105, "n": 60, "p": 3, "ntest": 20, "ntrees": 3, "rules": "pelt", "outcome": "gaussian", "spike_tree": 1, "s_t_hyperprior": 0, "data_sha256": {"X": "b8d71d096e445b3b83327d32031a72625389989873f3a140d152752eae155f43", "Xtest": "882767e6df3d1318f495742ed0646067fad76327bdbe2cc629773244d855cb95", "y": "850a54ec8add47c591e1bde0bfb7262777f0189aa589c25ba07a326b60e18bdb"}},
+   {"id": "sp_ite_n100", "generator_id": "ite", "generator_seed": 2026120106, "n": 100, "p": 3, "ntest": 0, "ntrees": 3, "rules": "pelt", "outcome": "gaussian", "spike_tree": 0, "s_t_hyperprior": 1, "data_sha256": {"X": "21b3d4df3549d653f5a0b0ed98cd60aad3e9305304151eda5bb2a3a631e91f81", "y": "eb9118cb888bf447e0b2139fc9dc22c206827da74bb52977cf188be769d83f1b", "z": "fab7e82cbe3b4b06c803d6a78e81015c75e8f5b37f915834fcb0fbc35ab86248"}}
+  ]
+ }
 }
