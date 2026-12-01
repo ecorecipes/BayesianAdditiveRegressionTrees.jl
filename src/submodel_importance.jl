@@ -278,5 +278,7 @@ function _submodel_r2(a::AbstractVector, b::AbstractVector)
         sbb += db * db
     end
     saa > 0 || return 0.0
-    return sab^2 / (saa * sbb)
+    # Rounding can put the square of a correlation of 1 just above 1 (two
+    # identical draws); it is at most 1.
+    return min(sab^2 / (saa * sbb), 1.0)
 end
