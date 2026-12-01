@@ -6,7 +6,8 @@
 #     julia +1.13 --project=test/reference/runner -e 'using Pkg; Pkg.instantiate()'
 #     julia +1.13 -t 8 --project=test/reference/runner test/reference/run_leaf_scale_screen.jl
 #
-# Writes test/reference/results/summary-leaf-scale.json. The work directory
+# Writes test/reference/results/summary-leaf-scale-amendment1.json (the
+# original run, nsave = 1000, is summary-leaf-scale-original.json). The work directory
 # with the data and the engine's output goes to
 # test/reference/results/records/leaf-scale/ (git-ignored). Every margin,
 # length, seed and rule is the manifest's; nothing here chooses one.
@@ -19,7 +20,9 @@ using Statistics
 const HERE = @__DIR__
 const MANIFEST = JSON.parsefile(joinpath(HERE, "leaf-scale-manifest.json"))
 const SEEDS = 1:8
-const NBURN, NSAVE, NCHAINS = 500, 1000, 8
+# Amendment 1 of the manifest: nsave 1000 -> 3000 (the original run was
+# inconclusive on one functional's standard error).
+const NBURN, NSAVE, NCHAINS = 500, 3000, 8
 const NTREES = 50
 const PROBES = [0.1, 0.3, 0.5, 0.7, 0.9]
 
@@ -154,7 +157,7 @@ function main()
         "threads" => Threads.nthreads(), "engine_settings" => Dict(settings),
         "package_model_fingerprint" => fit.model_fingerprint, "arms" => Dict("P" => P, "E" => E),
         "comparisons" => comparisons)
-    path = joinpath(HERE, "results", "summary-leaf-scale.json")
+    path = joinpath(HERE, "results", "summary-leaf-scale-amendment1.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
     println(stderr, "wrote ", path)
 end

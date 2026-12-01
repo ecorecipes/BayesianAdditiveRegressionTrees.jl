@@ -32,5 +32,7 @@
   "comparisons": [
     {"id": "matched", "package": "P", "engine": "E", "predicted": "pass", "why": "with the engine's hyperparameters doubled the two leaf-variance priors are the same inverse gamma and the conditionals are the same; the mean function and sigma are data-dominated; the leaf scale is predicted within 15 percent, with the risk stated under regime"}
   ],
-  "amendments": []
+  "amendments": [
+    {"id": 1, "date": "2026-11-30", "change": "nsave 1000 -> 3000 per chain in both arms (package nchains = 8, engine 8 runs; nburn 500, seeds, margins, functionals and decision rule unchanged)", "reason": "the original run was inconclusive (predicted pass): f_x0.5 had SE 0.0269 > margin / 4 = 0.025 with |D| = 0.0014; every other functional passed. A standard error above its bound is a run too short, so the chains are lengthened. The original summary is test/reference/results/summary-leaf-scale-original.json."}
+  ]
 }
