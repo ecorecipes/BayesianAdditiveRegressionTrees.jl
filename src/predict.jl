@@ -30,6 +30,33 @@ function _forests(fit::BARTFit)
     return forests
 end
 
+# The offsets added to a prediction at the rows of `Xnew` (superset gap 18):
+# required, one per row, for a fit made with offsets; optional for any other
+# Gaussian fit; refused for a binary fit, whose values are probabilities.
+function _prediction_offsets(fit::BARTFit{T}, offset, nrows::Int) where {T}
+    if offset === nothing
+        fit.offset === nothing && return nothing
+        throw(ArgumentError("this fit was made with per-row offsets, so a prediction at " *
+            "new rows needs offset = one value per row of Xnew (zeros give the tree " *
+            "ensemble c + s f(x) alone)"))
+    end
+    fit.model isa _BinaryConfig && throw(ArgumentError("offset at prediction applies to a " *
+        "Gaussian fit; a $(_link_name(fit.model)) fit predicts probabilities, got an offset"))
+    return _check_offsets(T, offset, nrows, "row of Xnew")
+end
+
+function _add_prediction_offsets!(dest::AbstractArray, offsets)
+    offsets === nothing && return dest
+    if ndims(dest) == 1
+        dest .+= offsets
+    else
+        for row in axes(dest, 3), chain in axes(dest, 2), draw in axes(dest, 1)
+            dest[draw, chain, row] += offsets[row]
+        end
+    end
+    return dest
+end
+
 # Draws of the regression function, original units, for the rows of one
 # chunk: `dest[draw, chain, first_row + i - 1]` for row `i` of `bins`.
 function _predict_draws_chunk!(dest::AbstractArray{<:Any,3}, fit::BARTFit{T},
@@ -75,9 +102,10 @@ function _predict_mean_chunk!(dest::AbstractVector, fit::BARTFit{T},
 end
 
 """
-    predict!(dest, fit::BARTFit, Xnew; chunk_size = 1024) -> dest
+    predict!(dest, fit::BARTFit, Xnew; chunk_size = 1024, offset = nothing) -> dest
 
-In-place form of [`predict`](@ref predict(::BARTFit, ::Any)). The shape of
+In-place form of [`predict`](@ref predict(::BARTFit, ::Any)), with the same
+`offset` keyword. The shape of
 `dest` chooses the quantity: a vector with one element per row of `Xnew`
 receives the posterior mean of the regression function, and an array of size
 `(nsave, nchains, nrows)` receives its draws. Rows are processed `chunk_size`
@@ -106,10 +134,19 @@ julia> predict!(draws, fit, Xnew) == predict(fit, Xnew; draws = true)
 true
 ```
 """
-predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024) =
-    _predict!(dest, fit, _model_matrix(fit.data, Xnew); chunk_size = chunk_size)
+predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024, offset = nothing) =
+    _predict!(dest, fit, _model_matrix(fit.data, Xnew); chunk_size = chunk_size,
+        offset = offset)
 
-function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
+function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024,
+    offset = nothing)
+    offsets = _prediction_offsets(fit, offset, _check_new_matrix(fit, Xnew))
+    _predict_ensemble!(dest, fit, Xnew; chunk_size = chunk_size)
+    return _add_prediction_offsets!(dest, offsets)
+end
+
+# The prediction of the ensemble alone, without offsets.
+function _predict_ensemble!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
     nrows = _check_new_matrix(fit, Xnew)
     chunk = _check_chunk_size(chunk_size)
     forests = _forests(fit)
@@ -144,7 +181,7 @@ function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024)
 end
 
 """
-    predict(fit::BARTFit, Xnew; draws = false, chunk_size = 1024)
+    predict(fit::BARTFit, Xnew; draws = false, chunk_size = 1024, offset = nothing)
     predict(fit::BARTFit)
 
 Predict the regression function `f` at the rows of `Xnew`, in the original
@@ -165,6 +202,12 @@ The fit must have retained trees (`retain = :trees`); otherwise an
 
 Without `Xnew` the result is the posterior mean at the training rows, which
 every fit keeps ([`fitted`](@ref fitted(::BARTFit))).
+
+`offset`: per-row offsets in the units of the response, one per row of
+`Xnew`, added to the mean and to every draw. A fit made with
+`bart(...; offset)` requires it (zeros give the tree ensemble `c + s f(x)`
+alone), so that a prediction never silently drops the offset; any other
+Gaussian fit accepts it. It is refused for a binary fit.
 
 # Example
 
@@ -195,23 +238,25 @@ ERROR: ArgumentError: prediction at new points needs retained trees, but this fi
 [...]
 ```
 """
-function predict(fit::BARTFit{T}, Xnew; draws::Bool = false, chunk_size = 1024) where {T}
+function predict(fit::BARTFit{T}, Xnew; draws::Bool = false, chunk_size = 1024,
+    offset = nothing) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
     dest = draws ? Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows) :
            Vector{T}(undef, nrows)
-    return _predict!(dest, fit, Xnew; chunk_size = chunk_size)
+    return _predict!(dest, fit, Xnew; chunk_size = chunk_size, offset = offset)
 end
 
 predict(fit::BARTFit) = copy(fit.fitted_mean)
 
 """
     posterior_predictive!(dest, fit::BARTFit, Xnew; rng = Random.default_rng(),
-                          chunk_size = 1024) -> dest
+                          chunk_size = 1024, offset = nothing) -> dest
 
 In-place form of [`posterior_predictive`](@ref): `dest` must have size
-`(nsave, nchains, nrows)`.
+`(nsave, nchains, nrows)`. `offset` is that of
+[`predict`](@ref predict(::BARTFit, ::Any)).
 
 # Example
 
@@ -230,16 +275,17 @@ true
 ```
 """
 posterior_predictive!(dest::AbstractArray, fit::BARTFit, Xnew;
-    rng::AbstractRNG = default_rng(), chunk_size = 1024) =
+    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing) =
     _posterior_predictive!(dest, fit, _model_matrix(fit.data, Xnew); rng = rng,
-        chunk_size = chunk_size)
+        chunk_size = chunk_size, offset = offset)
 
 function _posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
-    rng::AbstractRNG = default_rng(), chunk_size = 1024) where {T}
+    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing) where {T}
     ndims(dest) == 3 || throw(ArgumentError(
         "dest must be a three-dimensional array of size (nsave, nchains, nrows), got an " *
         "array with $(ndims(dest)) dimensions"))
-    _predict!(dest, fit, Xnew; chunk_size = chunk_size)
+    offsets = _prediction_offsets(fit, offset, _check_new_matrix(fit, Xnew))
+    _predict_ensemble!(dest, fit, Xnew; chunk_size = chunk_size)
     # Probit: Bernoulli outcomes from the predicted probabilities.
     fit.model isa _BinaryConfig && return _bernoulli_draws!(dest, rng)
     sigma = fit.sigma
@@ -248,12 +294,13 @@ function _posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
     for row in axes(dest, 3), chain in axes(dest, 2), draw in axes(dest, 1)
         dest[draw, chain, row] += sigma[draw, chain] * randn(rng, T)
     end
-    return dest
+    # The offsets are added last, to the outcome of the ensemble.
+    return _add_prediction_offsets!(dest, offsets)
 end
 
 """
     posterior_predictive(fit::BARTFit, Xnew; rng = Random.default_rng(),
-                         chunk_size = 1024)
+                         chunk_size = 1024, offset = nothing)
 
 Draw new outcomes at the rows of `Xnew` from the posterior predictive
 distribution, in the original units of the response. The result has size
@@ -265,6 +312,8 @@ draws of the mean function ([`predict`](@ref predict(::BARTFit, ::Any)) with
 
 The call is unseeded unless `rng` is given. The normal variates are consumed
 in the storage order of the result. The fit must have retained trees.
+`offset` is that of [`predict`](@ref predict(::BARTFit, ::Any)): required for
+a fit made with offsets, and added to every outcome.
 
 # Example
 
@@ -285,12 +334,13 @@ true
 ```
 """
 function posterior_predictive(fit::BARTFit{T}, Xnew; rng::AbstractRNG = default_rng(),
-    chunk_size = 1024) where {T}
+    chunk_size = 1024, offset = nothing) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
     dest = Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows)
-    return _posterior_predictive!(dest, fit, Xnew; rng = rng, chunk_size = chunk_size)
+    return _posterior_predictive!(dest, fit, Xnew; rng = rng, chunk_size = chunk_size,
+        offset = offset)
 end
 
 """
@@ -341,9 +391,11 @@ function _sorted_quantile(sorted::AbstractVector{T}, p::Float64) where {T}
     return sorted[lower+1] + weight * (sorted[lower+2] - sorted[lower+1])
 end
 
-function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng) where {T}
+function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng,
+    offset = nothing) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
+    offsets = _prediction_offsets(fit, offset, nrows)
     probability = _check_level(level)
     chunk = _check_chunk_size(chunk_size)
     forests = _forests(fit)
@@ -366,6 +418,7 @@ function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng) where {T
                 if noise_rng !== nothing
                     value += fit.sigma[draw, chain] * randn(noise_rng, T)
                 end
+                offsets === nothing || (value += offsets[row])
                 column[index] = value
             end
             sort!(column)
@@ -377,8 +430,8 @@ function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng) where {T
 end
 
 """
-    credible_interval(fit::BARTFit, Xnew; level = 0.95, chunk_size = 1024)
-        -> (; lower, upper)
+    credible_interval(fit::BARTFit, Xnew; level = 0.95, chunk_size = 1024,
+                      offset = nothing) -> (; lower, upper)
 
 Return the equal-tailed posterior credible interval of the *regression
 function* `f` at each row of `Xnew`: the `(1 - level) / 2` and
@@ -388,7 +441,8 @@ mean function and does not include observation noise; for an interval meant
 to contain a new outcome see [`predictive_interval`](@ref).
 
 Quantiles interpolate linearly between order statistics. The fit must have
-retained trees.
+retained trees. `offset` is that of
+[`predict`](@ref predict(::BARTFit, ::Any)), added to every draw.
 
 # Example
 
@@ -405,12 +459,12 @@ julia> length(interval.lower), all(interval.lower .<= interval.upper)
 (3, true)
 ```
 """
-credible_interval(fit::BARTFit, Xnew; level = 0.95, chunk_size = 1024) =
-    _interval(fit, Xnew, level, chunk_size, nothing)
+credible_interval(fit::BARTFit, Xnew; level = 0.95, chunk_size = 1024, offset = nothing) =
+    _interval(fit, Xnew, level, chunk_size, nothing, offset)
 
 """
     predictive_interval(fit::BARTFit, Xnew; level = 0.95, rng = Random.default_rng(),
-                        chunk_size = 1024) -> (; lower, upper)
+                        chunk_size = 1024, offset = nothing) -> (; lower, upper)
 
 Return the equal-tailed posterior *predictive* interval for a new outcome at
 each row of `Xnew`: the `(1 - level) / 2` and `(1 + level) / 2` quantiles of
@@ -421,7 +475,8 @@ mean function only (up to the Monte Carlo error of the endpoints).
 
 The noise variates come from `rng`, so the endpoints carry Monte Carlo error
 and the call is unseeded unless `rng` is given. They are consumed row by row,
-chain by chain within a row. The fit must have retained trees.
+chain by chain within a row. The fit must have retained trees. `offset` is
+that of [`predict`](@ref predict(::BARTFit, ::Any)).
 
 # Example
 
@@ -441,9 +496,9 @@ true
 ```
 """
 function predictive_interval(fit::BARTFit, Xnew; level = 0.95,
-    rng::AbstractRNG = default_rng(), chunk_size = 1024)
+    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing)
     fit.model isa _BinaryConfig && throw(ArgumentError(
         "a predictive interval of a 0/1 outcome is not informative; use " *
         "class_probabilities or credible_interval of the probability"))
-    return _interval(fit, Xnew, level, chunk_size, rng)
+    return _interval(fit, Xnew, level, chunk_size, rng, offset)
 end

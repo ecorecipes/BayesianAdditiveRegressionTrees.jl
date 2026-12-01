@@ -247,6 +247,7 @@ reference_transition(; kwargs...) =
     # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
     # "Feature-superset audit (2026-11-30)").
     _inc("test_inspection.jl")
+    _inc("test_offset.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

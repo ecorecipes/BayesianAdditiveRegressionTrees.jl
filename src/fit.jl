@@ -213,6 +213,10 @@ unless the caller mixes them.
 - `weights`, `weight_convention`: the observation weights as supplied and
   their convention (`:precision` or `:sd_multiplier`), or `nothing` and
   `:none`.
+- `offset`: the per-row offsets of `bart(...; offset)`, or `nothing`. With
+  offsets, `fitted_mean`, `fitted_draws` and `fitted` include them (they
+  describe the mean of `y_i`), and the draws of `sigma` are those of the
+  model with offsets.
 
 Retained trees are held in an internal compact form and are used through
 [`predict`](@ref predict(::BARTFit, ::Any)).
@@ -261,6 +265,8 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     concentration::Union{Nothing,Matrix{Float64}}
     weights::Union{Nothing,Vector{T}}
     weight_convention::Symbol
+    # Superset gap 18: per-row offsets in original units, or `nothing`.
+    offset::Union{Nothing,Vector{T}}
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
@@ -502,6 +508,17 @@ Model:
   the number of rows, whatever the weights, so integer weights do not
   reproduce a fit to rows repeated that many times (only the conditionals
   given `σ²` agree with it).
+- `offset = nothing`: known per-row offsets for a Gaussian model, one finite
+  value per row in the units of `y`: the model becomes
+  `y_i = offset_i + c + s f(x_i) + ε_i`, as [`set_offset!`](@ref) sets it on
+  a sampler. The response transform and the default `sigest` are calibrated
+  on `y - offset`, what the trees fit, and a digest of the offsets enters the
+  model fingerprint. The fitted values (`fitted`, `fit.fitted_mean`,
+  `fit.fitted_draws`) include the offsets; a prediction at new rows must be
+  given their offsets (`predict(fit, Xnew; offset)`, zeros for the ensemble
+  alone), and [`partial_dependence`](@ref) is of the ensemble `c + s f`. Not
+  available for a binary outcome (use the outcome's common offset) or with
+  `retain = :probes`.
 
 Run:
 
@@ -581,7 +598,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
-    initial_trees = nothing, kwargs...)
+    initial_trees = nothing, offset = nothing, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -592,6 +609,17 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     retained = _check_retain(retain, probes)
     probit = outcome isa _BinaryOutcome
     labels = nothing
+    offsets = nothing
+    if offset !== nothing
+        probit && throw(NotImplementedError("offset", "per-row offsets with a " *
+            "$(_link_name(outcome)) outcome in bart", "offset = nothing with a binary " *
+            "outcome (its outcome type takes a common offset; set_offset! sets per-row " *
+            "offsets on a BARTSampler)"))
+        :probes in retained && throw(ArgumentError(
+            "offset cannot be combined with retain = :probes, whose rows have no offset; " *
+            "use predict(fit, probes; offset) instead"))
+        offsets = _check_offsets(_check_float_type(float_type), offset, length(y))
+    end
     if probit
         sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
             "noise scale; sigest must not be given, got $(repr(sigest))"))
@@ -604,17 +632,22 @@ function bart(X::AbstractMatrix, y::AbstractVector;
             feature_names = feature_names, preprocessing = preprocessing)
         sigest_value, sigest_method = (NaN, :not_applicable)
     else
-        data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints,
+        # With offsets, the response transform and the default noise scale are
+        # calibrated on `y - offset`, what the trees fit.
+        working = offsets === nothing ? y :
+                  _materialize_vector(eltype(offsets), "y", y) .- offsets
+        data = BARTData(X, working; float_type = float_type, cutpoints = cutpoints,
             response_transform = response_transform, feature_names = feature_names,
             preprocessing = preprocessing)
-        sigest_value, sigest_method = _resolve_sigest(X, y, sigest)
+        sigest_value, sigest_method = _resolve_sigest(X, working, sigest)
     end
     T = typeof(data.transform.offset)
     realized_seed = _resolve_seed(seed, rng)
     chain_keywords = (; outcome = outcome, labels = labels, grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, initial_sigma2 = initial_sigma2, weights = weights,
-        weight_convention = weight_convention)
+        weight_convention = weight_convention,
+        (offsets === nothing ? (;) : (; offset_sha256 = _weights_digest(offsets)))...)
     first_sampler = _sampler(data, sigest_value, sigest_method; seed = realized_seed,
         chain = 1, chain_keywords..., kwargs...)
     model = first_sampler.model
@@ -636,6 +669,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
             chain = chain, chain_keywords..., kwargs...))
     end
+    offsets === nothing ||
+        foreach(sampler -> _attach_offsets!(sampler, y, offsets), samplers)
     start === nothing || foreach(sampler -> _set_initial_trees!(sampler, start), samplers)
 
     probe_matrix = probes === nothing ? nothing : begin
@@ -658,6 +693,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     ndraws = transition.nsave * transition.nchains
     fitted_mean, fitted_sd = _pooled_moments(data.transform, output.fit_sum,
         output.fit_sumsq, ndraws)
+    offsets === nothing || _add_offsets!(output, fitted_mean, offsets)
     probe_mean, probe_sd = probe_matrix === nothing ? (nothing, nothing) :
                            _pooled_moments(data.transform, output.probe_sum,
         output.probe_sumsq, ndraws)
@@ -676,7 +712,36 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         [sampler.nsweeps for sampler in samplers],
         ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
         weights === nothing ? nothing : copy(first_sampler.raw_weights),
-        first_sampler.weight_convention)
+        first_sampler.weight_convention, offsets)
+end
+
+# The sampler of `bart(...; offset)`: its data were built from `y - offset`,
+# so its working response is already `(y - offset - c) / s`; record the
+# response and the offsets as `set_offset!` would, which leaves the working
+# response bit for bit as it is.
+function _attach_offsets!(sampler::BARTSampler{T}, y, offsets::Vector{T}) where {T}
+    copyto!(sampler.response, _materialize_vector(T, "y", y))
+    resize!(sampler.offsets, length(offsets))
+    copyto!(sampler.offsets, offsets)
+    target = copy(sampler.target)
+    _refresh_target!(sampler)
+    sampler.target == target || error("internal: the offset changed the working response")
+    return sampler
+end
+
+# The fitted values of a fit with offsets describe the mean of `y_i`: the
+# offset is added to the pooled mean and to every retained draw at the
+# training rows (the standard deviation is unchanged).
+function _add_offsets!(output::_Output{T}, fitted_mean::Vector{T},
+    offsets::Vector{T}) where {T}
+    fitted_mean .+= offsets
+    if output.keep_fitted
+        for i in eachindex(offsets), chain in axes(output.fitted_draws, 2),
+            draw in axes(output.fitted_draws, 1)
+            output.fitted_draws[draw, chain, i] += offsets[i]
+        end
+    end
+    return nothing
 end
 
 # A Tables.jl table, or a clear error (src/preprocessing.jl).
@@ -738,7 +803,8 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
            a.nsweeps == b.nsweeps &&
            _same_optional(a.split_probabilities, b.split_probabilities) &&
            _same_optional(a.concentration, b.concentration) &&
-           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention
+           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
+           _same_optional(a.offset, b.offset)
 end
 
 Base.hash(fit::BARTFit, h::UInt) =

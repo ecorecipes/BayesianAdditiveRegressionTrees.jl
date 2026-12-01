@@ -255,7 +255,9 @@ end
 # name, not by a `MethodError` from an internal function.
 @testset "Forwarded keywords are refused by name" begin
     kw(m) = Set(Base.kwarg_decl(m))
-    @test Set(BART._SAMPLER_KEYWORDS) == kw(only(methods(BART._sampler)))
+    @test union(Set(BART._SAMPLER_KEYWORDS), Set(BART._INTERNAL_SAMPLER_KEYWORDS)) ==
+          kw(only(methods(BART._sampler)))
+    @test isempty(intersect(BART._SAMPLER_KEYWORDS, BART._INTERNAL_SAMPLER_KEYWORDS))
     @test Set(BART._BASIS_SAMPLER_KEYWORDS) ==
           kw(only(methods(BART.BasisSampler, (AbstractMatrix, AbstractVector, Any))))
 
@@ -263,7 +265,8 @@ end
     y = X[:, 1] .+ 0.1 .* sin.(1:12)
     run = (; nburn = 1, nsave = 1, ntrees = 2, seed = 1)
     cases = [
-        ("bart", "offset", () -> bart(X, y; offset = zeros(12), run...)),
+        ("bart", "offset_test", () -> bart(X, y; offset_test = zeros(12), run...)),
+        ("bart", "offset_sha256", () -> bart(X, y; offset_sha256 = "a"^64, run...)),
         ("bart", "interaction_constraints",
          () -> bart(X, y; interaction_constraints = [[1]], run...)),
         ("bart", "sample_leaf_scale", () -> bart(X, y; sample_leaf_scale = true, run...)),

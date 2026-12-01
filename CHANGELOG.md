@@ -4,6 +4,21 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart(...; offset)` for Gaussian fits (superset gap 18).** Known per-row
+  offsets, `y_i = offset_i + c + s f(x_i) + e_i`, with the semantics of
+  `set_offset!`: the response transform and the default `sigest` are
+  calibrated on `y - offset`, and the chain is the chain of `y - offset`
+  draw for draw. The fitted values include the offsets; `predict`,
+  `predict!`, `posterior_predictive(!)`, `credible_interval` and
+  `predictive_interval` of a `BARTFit` take `offset` (required for a fit made
+  with offsets, refused for a binary fit). `BARTFit` gains the field
+  `offset`, and `GaussianModelConfig` the field `offset_sha256` (canonical
+  format `bart-gaussian-model/4` only when offsets are given; every other
+  configuration keeps its format and digest). Fit format 4 reads older
+  records with both empty. `bart(...; offset)` no longer raises the
+  forwarded-keyword `ArgumentError`. Refused: binary outcomes and
+  `retain = :probes` with offsets.
+
 - **Tree inspection and a supplied starting ensemble (superset gap 15).**
   New exports `retained_trees` (the ensemble of one retained draw as
   `Tree`s), `tree_nodes` (a node table of retained or live trees with the

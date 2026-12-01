@@ -54,6 +54,22 @@ New rows are placed on the cutpoints fixed at training and routed by the
 training rule, `x <= c` to the left. A value outside the training range is
 routed like any other: the prediction there is that of the outermost leaves.
 
+## Known offsets
+
+A known per-row offset, such as an exposure or a prior prediction, enters
+the model as `y_i = offset_i + c + s f(x_i) + ε_i` through `bart(X, y;
+offset)`; the trees fit `y - offset`. The fitted values include the
+offsets, and a prediction at new rows must be given theirs (zeros give the
+tree ensemble alone).
+
+```@example start
+offset = 2 .* X[:, 2]
+with_offset = bart(X, y .+ offset; offset = offset, ntrees = 50, nburn = 200,
+    nsave = 200, seed = 2)
+round.(predict(with_offset, Xnew; offset = 2 .* Xnew[:, 2])[1:3] .-
+       predict(with_offset, Xnew; offset = zeros(10))[1:3]; digits = 2)
+```
+
 ## Two kinds of interval
 
 A credible interval describes uncertainty about the regression function. A

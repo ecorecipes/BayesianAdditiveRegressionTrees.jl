@@ -69,8 +69,10 @@
         model_keys = Set(keys(parsed_model))
         # Format 2 serializes every field but the two that format 3 adds
         # (M5), which appear only when a split prior or weights are given.
+        # Format 4 (superset gap 18) adds `offset_sha256`, which appears only
+        # with per-row offsets.
         for f in fieldnames(GaussianModelConfig)
-            f in (:split_prior, :weights_sha256) && continue
+            f in (:split_prior, :weights_sha256, :offset_sha256) && continue
             @test (f === :ntrees ? "m" : String(f)) in model_keys
         end
         v3 = JSON.parse(BART._canonical_string(reference_model(; weights = :precision,
@@ -78,6 +80,17 @@
         @test v3["format"] == "bart-gaussian-model/3"
         @test v3["weights_sha256"] == "a"^64 && v3["split_prior"] == "uniform"
         @test issubset(model_keys, Set(keys(v3)))
+        @test !haskey(v3, "offset_sha256")
+        # Pinned when format 4 was introduced (superset gap 18).
+        with_offsets = reference_model(; offset_sha256 = "a"^64)
+        v4 = JSON.parse(BART._canonical_string(with_offsets))
+        @test v4["format"] == "bart-gaussian-model/4"
+        @test v4["offset_sha256"] == "a"^64 && v4["weights_sha256"] === nothing
+        @test issubset(Set(keys(v3)), Set(keys(v4)))
+        @test endswith(BART._canonical_string(with_offsets),
+            ",\"weights_sha256\":null,\"offset_sha256\":\"" * "a"^64 * "\"}")
+        @test model_fingerprint(with_offsets) ==
+              "3f7d6d53dadfba3e4dde663c68c14ef741c38d413c36f864d788f086d57bca83"
         transition_keys = Set(keys(parsed_transition))
         # Format 1 serializes every field but `ngfr`, which format 2 adds
         # (M10) and which appears only when it is positive.
@@ -189,6 +202,9 @@
             (; split_prior = FixedSplitPrior([1.0, 2.0])),
             (; weights_sha256 = "1"^64, weights = :precision),
             (; weights_sha256 = "2"^64, weights = :precision),
+            # Superset gap 18: the digest of per-row offsets.
+            (; offset_sha256 = "1"^64),
+            (; offset_sha256 = "2"^64),
         )
         digests = [model_fingerprint(reference_model(; kw...)) for kw in changes]
         @test all(!=(model_digest), digests)

@@ -71,6 +71,9 @@ const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
 const _FIELDS_ADDED_V4 = Dict{String,Vector{String}}(
     # A supplied starting ensemble (gap 15).
     "TransitionConfig" => ["initial_trees_sha256"],
+    # Per-row offsets of `bart(...; offset)` (gap 18).
+    "GaussianModelConfig" => ["offset_sha256"],
+    "BARTFit" => ["offset"],
 )
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

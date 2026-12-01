@@ -235,6 +235,14 @@ weights, is serialized in the format `bart-gaussian-model/3`; every other
 configuration keeps the format and the fingerprint it had before these
 options existed.
 
+Per-row offsets (the `offset` of [`bart`](@ref)):
+
+- `offset_sha256 = nothing`: the SHA-256 of the offset vector of a model
+  `y_i = offset_i + c + s f(x_i) + ε_i` (the digest is that of
+  [`BARTSampler`](@ref)'s weights, applied to the offsets). A configuration
+  with offsets is serialized in the format `bart-gaussian-model/4`: the keys
+  of format 3 followed by `offset_sha256`.
+
 # Example
 
 ```jldoctest
@@ -288,6 +296,8 @@ struct GaussianModelConfig <: AbstractModelConfig
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
     weights_sha256::Union{Nothing,String}
+    # Superset gap 18: the digest of per-row offsets, or `nothing`.
+    offset_sha256::Union{Nothing,String}
 
     # The only constructor: an instance cannot exist without passing
     # validation.
@@ -325,6 +335,7 @@ struct GaussianModelConfig <: AbstractModelConfig
         leaf_model = :constant,
         split_prior = UniformSplitPrior(),
         weights_sha256 = nothing,
+        offset_sha256 = nothing,
     )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
@@ -393,6 +404,8 @@ struct GaussianModelConfig <: AbstractModelConfig
             _model_option(:leaf_model, leaf_model),
             split_prior_checked,
             weights_digest,
+            offset_sha256 === nothing ? nothing :
+            _check_sha256_hex("offset_sha256", offset_sha256),
         )
     end
 end
@@ -772,6 +785,9 @@ const _MODEL_FORMAT = "bart-gaussian-model/2"
 # weights: the keys of format 2 followed by those of the new options. Every
 # other model keeps format 2 and its digest.
 const _MODEL_FORMAT_V3 = "bart-gaussian-model/3"
+# Models with per-row offsets (superset gap 18): the keys of format 3 followed
+# by `offset_sha256`. Every other model keeps its format and digest.
+const _MODEL_FORMAT_V4 = "bart-gaussian-model/4"
 const _PROBIT_FORMAT = "bart-probit-model/1"
 const _TRANSITION_FORMAT = "bart-transition/1"
 # Runs with grow-from-root warm-start sweeps (M10): the keys of format 1 with
@@ -839,9 +855,10 @@ function _canonical_json(entries)
 end
 
 function _canonical_string(c::GaussianModelConfig)
-    v3 = !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
+    v4 = c.offset_sha256 !== nothing
+    v3 = v4 || !(c.split_prior isa UniformSplitPrior) || c.weights !== :none
     entries = (
-        "format" => v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
+        "format" => v4 ? _MODEL_FORMAT_V4 : v3 ? _MODEL_FORMAT_V3 : _MODEL_FORMAT,
         "model_id" => c.model_id,
         "likelihood" => c.likelihood,
         "routing" => c.routing,
@@ -878,8 +895,10 @@ function _canonical_string(c::GaussianModelConfig)
         "leaf_model" => c.leaf_model,
     )
     v3 || return _canonical_json(entries)
-    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+    v4 || return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
         "weights_sha256" => c.weights_sha256))
+    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
+        "weights_sha256" => c.weights_sha256, "offset_sha256" => c.offset_sha256))
 end
 
 # The keys that describe a split prior, the same for every prior so that the
