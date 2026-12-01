@@ -92,6 +92,24 @@ const FLEX_SETTINGS = [
         ncut = [2, 0], K = [0, 3], alpha = 0.9, beta = 1.0),
 ]
 
+# Fiedler-vector cuts (gap 23): the package's convention draws the Fiedler
+# vector uniformly on the unit sphere of the eigenspace of lambda_2.
+const FIEDLER_SETTINGS = [
+    "network path, fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (1, 2), (2, 3)])], cut = :fiedler),
+    "network star, fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (0, 2), (0, 3)])], cut = :fiedler),
+    "network cycle, fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (1, 2), (2, 3), (3, 0)])], cut = :fiedler),
+    "network diamond, fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)])], cut = :fiedler),
+    "network diamond, spanning-tree fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (1, 2), (2, 3), (3, 0), (0, 2)])],
+        cut = :spanning_tree_fiedler),
+    "network cycle, spanning-tree fiedler" => FR.Setting(kinds = [:categorical], K = [4],
+        adj = Any[graph(4, [(0, 1), (1, 2), (2, 3), (3, 0)])], cut = :spanning_tree_fiedler),
+]
+
 nested_setting(option, nest_c; nest_v = true) = FR.Setting(
     kinds = [:categorical, :categorical], K = [4, 2], nest = [(1, 2, [0, 0, 1, 1])],
     nest_v = nest_v, option = option, nest_c = nest_c, alpha = 0.8, beta = 1.0)
@@ -132,8 +150,8 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
             adjacency = Dict("g" => [0 1 0; 0 0 1; 0 1 0]), nburn = 1, nsave = 1, seed = 1)
         @test_throws ArgumentError bart_flex(Xg, [1.0, 2, 3, 4];
             adjacency = Dict("h" => G), nburn = 1, nsave = 1, seed = 1)
-        @test_throws BART.NotImplementedError bart_flex(Xg, [1.0, 2, 3, 4];
-            adjacency = Dict("g" => G), graph_cut = :fiedler, nburn = 1, nsave = 1, seed = 1)
+        @test_throws ArgumentError bart_flex(Xg, [1.0, 2, 3, 4];
+            adjacency = Dict("g" => G), graph_cut = :spectral, nburn = 1, nsave = 1, seed = 1)
         @test_throws ArgumentError bart_flex(Xg, [1.0, 2, 3, 4]; nest_variables = true,
             nburn = 1, nsave = 1, seed = 1)
         # Levels given with the matrix are reordered to the column's levels.
@@ -157,7 +175,7 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
     end
 
     @testset "rule prior and tree prior by enumeration: $name" for (name, S) in vcat(
-        FLEX_SETTINGS,
+        FLEX_SETTINGS, FIEDLER_SETTINGS,
         ["nested, option $o, nest_c $c" => nested_setting(o, c) for o in 0:3 for c in (false, true)],
         ["nested levels only" => nested_setting(3, true; nest_v = false)])
         support = FR.all_trees(S)
@@ -192,6 +210,92 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
                                sqrt(pooled_p * (1 - pooled_p) / N))
         end
         @test worst <= 4.5
+    end
+
+    @testset "Fiedler-vector cuts: exact laws and the package's draws" begin
+        S(edges, cut = :fiedler) = FR.Setting(kinds = [:categorical], K = [4],
+            adj = Any[graph(4, edges)], cut = cut)
+        law(Sx, A) = FR.split_law(Sx, 1, Set(A))
+        # Laws derived by hand: the reference must reproduce them.
+        path = [(0, 1), (1, 2), (2, 3)]
+        cycle = [(0, 1), (1, 2), (2, 3), (3, 0)]
+        diamond = vcat(cycle, [(0, 2)])
+        star = [(0, 1), (0, 2), (0, 3)]
+        exact = [
+            (S(path), [0, 1], Dict(Set([0]) => 0.5, Set([1]) => 0.5)),
+            # P3: the middle entry of the Fiedler vector is zero and goes right.
+            (S(path), [0, 1, 2], Dict(Set([0]) => 0.5, Set([2]) => 0.5)),
+            # P4: the Fiedler vector is cos(pi (k + 1/2) / 4), signs ++--.
+            (S(path), [0, 1, 2, 3], Dict(Set([0, 1]) => 0.5, Set([2, 3]) => 0.5)),
+            # Star: lambda_2 = 1 is double, its eigenspace is the vectors with
+            # centre 0 and leaf entries summing to 0; by symmetry each single
+            # leaf and each pair of leaves is the negative set with 1/6.
+            (S(star), [0, 1, 2, 3], Dict(Set([1]) => 1 / 6, Set([2]) => 1 / 6,
+                Set([3]) => 1 / 6, Set([1, 2]) => 1 / 6, Set([1, 3]) => 1 / 6,
+                Set([2, 3]) => 1 / 6)),
+            # C4: lambda_2 = 2 is double, v = (cos t, sin t, -cos t, -sin t).
+            (S(cycle), [0, 1, 2, 3], Dict(Set([0, 1]) => 0.25, Set([1, 2]) => 0.25,
+                Set([2, 3]) => 0.25, Set([0, 3]) => 0.25)),
+            # Diamond: lambda_2 = 2 simple, v = (0, 1, 0, -1).
+            (S(diamond), [0, 1, 2, 3], Dict(Set([1]) => 0.5, Set([3]) => 0.5)),
+            # C4 by spanning trees: each of the four paths around the cycle.
+            (S(cycle, :spanning_tree_fiedler), [0, 1, 2, 3], Dict(Set([0, 1]) => 0.25,
+                Set([1, 2]) => 0.25, Set([2, 3]) => 0.25, Set([0, 3]) => 0.25)),
+        ]
+        for (Sx, A, expected) in exact
+            computed = law(Sx, A)
+            @test Set(keys(computed)) == Set(keys(expected))
+            @test all(isapprox(computed[k], expected[k]; atol = 1e-12) for k in keys(expected))
+        end
+        # The package's draws of the cut against the reference law.
+        N = 200_000
+        for (Sx, A) in [(S(path), [0, 1, 2]), (S(path), [0, 1, 2, 3]), (S(star), [0, 1, 2, 3]),
+            (S(cycle), [0, 1, 2, 3]), (S(diamond), [0, 1, 2, 3]),
+            (S(diamond, :spanning_tree_fiedler), [0, 1, 2, 3]),
+            (S(vcat(diamond, [(1, 3)]), :spanning_tree_fiedler), [0, 1, 2, 3])]
+            ref = law(Sx, A)
+            Abits = FR.bits(Set(A))
+            G = BitMatrix(Sx.adj[1])
+            rng = Xoshiro(20261130)
+            counts = Dict{UInt64,Int}()
+            for _ in 1:N
+                s = BART._flex_network_split(rng, Abits, G, Sx.cut)
+                counts[s] = get(counts, s, 0) + 1
+            end
+            @test issubset(keys(counts), Set(FR.bits(k) for k in keys(ref)))
+            z = [abs(get(counts, FR.bits(k), 0) / N - p) / sqrt(p * (1 - p) / N)
+                 for (k, p) in ref if p < 1]
+            @test maximum(z; init = 0.0) <= 4.5
+        end
+        # K4: lambda_2 = 4 is triple (every vector orthogonal to the
+        # constant), which the reference does not cover. Under the
+        # convention every proper non-empty left set occurs, and a set and
+        # its complement are equally likely (v and -v): given their total
+        # m, a count is Binomial(m, 1/2).
+        rng = Xoshiro(7)
+        K4 = BitMatrix(graph(4, [(a, b) for a in 0:3 for b in a+1:3]))
+        counts = Dict{UInt64,Int}()
+        for _ in 1:N
+            s = BART._flex_network_split(rng, UInt64(15), K4, :fiedler)
+            counts[s] = get(counts, s, 0) + 1
+        end
+        @test length(counts) == 14
+        for (s, c) in counts
+            m = c + counts[UInt64(15) & ~s]
+            @test abs(c - m / 2) <= 4.5 * sqrt(m / 4)
+        end
+        # A fit with Fiedler cuts runs and is reproducible.
+        Xg = (g = repeat(["a", "b", "c", "d"], 5),)
+        yg = [g in ("a", "b") ? 1.0 : -1.0 for g in Xg.g] .+ 0.1 .* sin.(1:20)
+        G4 = [0 1 0 0; 1 0 1 0; 0 1 0 1; 0 0 1 0]
+        for cut in (:fiedler, :spanning_tree_fiedler)
+            f1 = bart_flex(Xg, yg; adjacency = Dict("g" => G4), graph_cut = cut,
+                ntrees = 5, nburn = 20, nsave = 20, seed = 3)
+            f2 = bart_flex(Xg, yg; adjacency = Dict("g" => G4), graph_cut = cut,
+                ntrees = 5, nburn = 20, nsave = 20, seed = 3)
+            @test f1.sigma == f2.sigma
+            @test all(isfinite, predict(f1, Xg))
+        end
     end
 
     @testset "option 3 never splits a two-predictor component without a run" begin

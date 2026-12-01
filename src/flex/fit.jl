@@ -196,7 +196,16 @@ frozen grid (`cutpoints`, as for [`BARTData`](@ref)): `x <= c` goes left.
   (Wilson's algorithm) and deletes one edge, uniformly
   (`graph_cut = :uniform_edge`) or with probability proportional to the
   size of the smaller side (`:balanced_edge`); either side goes left with
-  probability 1/2. The Fiedler-vector cuts are not implemented.
+  probability 1/2. `graph_cut = :fiedler` instead splits a connected graph
+  by the sign of its Fiedler vector (an eigenvector of the second smallest
+  eigenvalue of the Laplacian `D - A`): negative entries left, the rest
+  right; `:spanning_tree_fiedler` draws a uniform spanning tree and splits
+  it by its own Fiedler vector. The package's convention, where flexBART's
+  is not established: the Fiedler vector is drawn uniformly on the unit
+  sphere of the eigenspace of the second smallest eigenvalue (a random sign
+  when that eigenvalue is simple), so the law of the cut does not depend on
+  the eigen-solver; entries of absolute value at most `1e-9` (of a unit
+  vector) count as zero and go right.
 - `nest_variables`, `nest_option`, `nest_levels`: use detected nesting of
   categorical predictors (each level of one occurs with exactly one level of
   another with fewer levels). `nest_variables` restricts the variable

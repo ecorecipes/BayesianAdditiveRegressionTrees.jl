@@ -208,6 +208,47 @@ function tree_side(edges, skip, start)
     return side
 end
 
+# The law of the Fiedler cut of a connected graph with Laplacian `L` on the
+# levels `vs` under the package's convention (src/flex/rules.jl): a direction
+# uniform on the unit sphere of the eigenspace of the second smallest
+# eigenvalue, entries below -1e-9 left. The law is computed exactly: a simple
+# eigenvalue gives the two signs with probability 1/2 each; a two-dimensional
+# eigenspace is parametrized by an angle, the sign pattern is constant
+# between the angles where an entry vanishes, and each arc has probability
+# its length over 2 pi. Larger eigenspaces are not needed by the tests.
+function fiedler_law(L, vs)
+    F = eigen(Symmetric(Matrix(L)))
+    tol = 1e-8 * max(1.0, abs(F.values[end]))
+    idx = [i for i in 2:length(vs) if abs(F.values[i] - F.values[2]) <= tol]
+    law = Dict{Set{Int},Float64}()
+    left(v) = Set(vs[a] for a in eachindex(vs) if v[a] / norm(v) < -1e-9)
+    add!(s, p) = (law[s] = get(law, s, 0.0) + p)
+    if length(idx) == 1
+        v = F.vectors[:, idx[1]]
+        add!(left(v), 0.5)
+        add!(left(-v), 0.5)
+        return law
+    end
+    length(idx) == 2 || error("fiedler_law: eigenspace of dimension $(length(idx))")
+    B = F.vectors[:, idx]
+    breaks = Float64[0.0, 2pi]
+    for a in eachindex(vs)
+        x, y = B[a, 1], B[a, 2]
+        hypot(x, y) < 1e-12 && continue
+        # x cos t + y sin t = 0 at t = atan(-x, y) and that plus pi.
+        t = mod(atan(-x, y), 2pi)
+        push!(breaks, t, mod(t + pi, 2pi))
+    end
+    sort!(breaks)
+    for k in 1:length(breaks)-1
+        w = breaks[k+1] - breaks[k]
+        w > 1e-12 || continue
+        t = (breaks[k] + breaks[k+1]) / 2
+        add!(left(B * [cos(t), sin(t)]), w / 2pi)
+    end
+    return law
+end
+
 # The law of the left set of a categorical rule on `A`: Dict(left set => probability).
 function split_law(S, j, A::Set{Int})
     law = Dict{Set{Int},Float64}()
@@ -231,8 +272,33 @@ function split_law(S, j, A::Set{Int})
         end
         return law
     end
+    if S.cut === :fiedler
+        vs = sort(collect(A))
+        L = [a == b ? Float64(count(w -> w != a && G[a+1, w+1], vs)) :
+             (G[a+1, b+1] ? -1.0 : 0.0) for a in vs, b in vs]
+        for (s, p) in fiedler_law(L, vs)
+            add!(s, p)
+        end
+        return law
+    end
     trees = spanning_trees(G, A)
     k = length(A)
+    if S.cut === :spanning_tree_fiedler
+        vs = sort(collect(A))
+        for edges in trees
+            L = zeros(k, k)
+            for (a, b) in edges
+                i, j = findfirst(==(a), vs), findfirst(==(b), vs)
+                L[i, j] = L[j, i] = -1.0
+                L[i, i] += 1.0
+                L[j, j] += 1.0
+            end
+            for (s, p) in fiedler_law(L, vs)
+                add!(s, p / length(trees))
+            end
+        end
+        return law
+    end
     for edges in trees
         sides = [tree_side(edges, e, edges[e][1]) for e in eachindex(edges)]
         w = S.cut === :uniform_edge ? ones(length(edges)) :

@@ -87,9 +87,18 @@ in the order of `fit.levels`), a split cuts the graph induced on ``A``: a
 uniform spanning tree is drawn by Wilson's algorithm and one of its edges
 deleted, uniformly (`graph_cut = :uniform_edge`) or with probability
 proportional to the size of the smaller side (`:balanced_edge`); either
-side goes left with probability 1/2. A disconnected induced graph sends
-each component left or right with probability 1/2, both sides non-empty.
-Each group of levels a rule forms is then connected in the graph.
+side goes left with probability 1/2. `graph_cut = :fiedler` splits a
+connected induced graph by the sign of its Fiedler vector, an eigenvector
+of the second smallest eigenvalue of the Laplacian ``D - A`` (negative
+entries left, the rest right), and `:spanning_tree_fiedler` does the same
+on a uniform spanning tree. The sign of an eigenvector, and the vector
+itself when that eigenvalue is repeated (a cycle, a star), are not
+determined; the package draws the Fiedler vector uniformly on the unit
+sphere of its eigenspace, so the law of the cut does not depend on the
+eigen-solver, and counts entries of absolute value at most `1e-9` as zero.
+A disconnected induced graph sends each component left or right with
+probability 1/2, both sides non-empty. With the edge cuts, each group of
+levels a rule forms is then connected in the graph.
 
 **Nested predictors.** When each level of one categorical predictor occurs
 with exactly one level of another with fewer levels (counties in states),
@@ -133,8 +142,9 @@ the package chooses otherwise: numeric predictors use the package's
 cutpoint grids rather than continuous cutpoints on a padded rescaling; a
 categorical predictor with fewer than two available levels has no rule
 (flexBART resets its levels and allows a split that leaves a child empty);
-each network applies to its own predictor; the sparse Dirichlet prior,
-probit, logit and heteroskedastic flexBART models, and the Fiedler-vector
-graph cuts are not implemented. A statistical-equivalence screen against
+each network applies to its own predictor; the Fiedler vector's sign and
+repeated eigenvalues follow the package's convention above; the sparse
+Dirichlet prior and the probit, logit and heteroskedastic flexBART models
+are not implemented. A statistical-equivalence screen against
 flexBART 2.0.6, declared before it was run, is recorded in the repository
 (`lab/wiki/parity/flexbart.md`).
