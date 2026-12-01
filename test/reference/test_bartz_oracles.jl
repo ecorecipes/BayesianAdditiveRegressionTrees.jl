@@ -53,6 +53,22 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
             @test kernels["grow_prob_choose"]["max_ulp"] <= 2
             @test kernels["grow_partial_ratio"]["max_ulp"] <= 1
             @test kernels["log_likelihood_ratio"]["max_ulp"] <= 2
+            # Backlog gap 7: real precision totals (error scales) and the
+            # blocked mass of the sparse prior's augmentation. bartz computes
+            # the blocked mass in float32 with its top-k bookkeeping, the
+            # package in Float64 directly: compared by relative difference.
+            for name in ("weighted_likelihood_variance_terms", "weighted_leaf_value",
+                "blocked_set")
+                @test kernels[name]["count"] > 0
+                @test kernels[name]["mismatches"] == 0
+            end
+            @test kernels["weighted_log_likelihood_ratio"]["count"] > 0
+            @test kernels["weighted_log_likelihood_ratio"]["max_ulp"] <= 2
+            @test kernels["blocked_mass"]["count"] > 0
+            @test kernels["blocked_mass"]["max_relative_difference"] <= 1e-5
+            println(stderr, "  bartz P0 blocked mass: ", kernels["blocked_mass"]["count"],
+                " compared, max relative difference ",
+                kernels["blocked_mass"]["max_relative_difference"])
             for (name, k) in sort(collect(kernels); by = first)
                 println(stderr, "  bartz P0 ", rpad(name, 30), k["count"], " compared, ",
                     k["mismatches"], " differ, max ", k["max_ulp"], " ULP")

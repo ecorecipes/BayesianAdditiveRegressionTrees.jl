@@ -184,6 +184,7 @@ include("bcf.jl")
 include("cloglog.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
+include("fixeddepth_split.jl")
 include("fixeddepth.jl")
 include("fixeddepth_mv.jl")
 # M9: soft decision-tree ensembles with learned bandwidths (SoftBart model).

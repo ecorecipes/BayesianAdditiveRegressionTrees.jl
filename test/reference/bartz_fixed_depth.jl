@@ -87,6 +87,46 @@ function bartz_tree(s::FixedDepthSampler{Float32}, t::Int)
         "max_split" => Int.(s.ncuts), "p_propose_grow" => ppg, "p_nonterminal" => pnt)
 end
 
+# A heap tree in bartz's layout from the package's arrays, for kernels that
+# read only the rules (the proposal fields are placeholders).
+function bartz_heap(var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, D::Int)
+    half = 1 << D
+    bvar = zeros(Int, half)
+    bsplit = zeros(Int, half)
+    for node in 1:(half-1)
+        if cut[node] != 0
+            bvar[node+1] = var[node] - 1
+            bsplit[node+1] = cut[node]
+        end
+    end
+    return Dict("var" => bvar, "split" => bsplit, "affluence" => falses(half),
+        "max_split" => Int.(ncuts), "p_propose_grow" => fill(f32bits(0.5f0), half),
+        "p_nonterminal" => fill(f32bits(0.5f0), 2half))
+end
+
+# A random tree of depth at most `D` whose rules are eligible: each node with
+# an eligible rule splits with probability 0.85 on a uniformly chosen one.
+function random_heap_tree(rng, ncuts::Vector{Int32}, D::Int)
+    ninternal = (1 << D) - 1
+    var = zeros(Int32, ninternal)
+    cut = zeros(Int32, ninternal)
+    function grow(node)
+        node > ninternal && return
+        rand(rng) < 0.85 || return
+        eligible = [v for v in eachindex(ncuts)
+                    if (lr = BART._fd_split_range(var, cut, ncuts, node, v); lr[1] < lr[2])]
+        isempty(eligible) && return
+        v = rand(rng, eligible)
+        l, r = BART._fd_split_range(var, cut, ncuts, node, v)
+        var[node] = v
+        cut[node] = rand(rng, l:(r-Int32(1)))
+        grow(2node)
+        grow(2node + 1)
+    end
+    grow(1)
+    return var, cut
+end
+
 function leaf_nodes(s::FixedDepthSampler, t::Int)
     ninternal = size(s.cut, 1)
     nodes = Int[]
@@ -151,7 +191,44 @@ function p0_request(; seed = 1)
         push!(forests, Dict("X" => [X[v, :] for v in axes(X, 1)], "var" => trees_var,
             "split" => trees_split, "leaf" => leaf, "rows" => rows))
     end
-    return Dict("trees" => trees, "likelihood" => likelihood, "forests" => forests), samplers
+    # Backlog gap 7: likelihood terms with real precision totals, and the
+    # blocked mass of the sparse prior's augmentation on every tree.
+    weighted = Any[]
+    for _ in 1:200
+        wl, wr = Float32(rand(rng) * 40), Float32(rand(rng) * 40)
+        rand(rng) < 0.1 && (wl = 0.0f0)
+        sl, sr = Float32(randn(rng) * 3), Float32(randn(rng) * 3)
+        push!(weighted, Dict("precisions" => [f32bits(wl), f32bits(wr)],
+            "sums" => [f32bits(sl), f32bits(sr)],
+            "error_cov_inv" => f32bits(Float32(0.5 + 40rand(rng))),
+            "leaf_prior_cov_inv" => f32bits(Float32(50 + 2000rand(rng))),
+            "z" => [f32bits(Float32(randn(rng))) for _ in 1:3]))
+    end
+    blocked = Any[]
+    # Random deep trees on coarse grids (one to three cutpoints a predictor),
+    # so that predictors run out of cutpoints along a branch; the trees of
+    # the samplers above are included too.
+    cases = Any[]
+    for s in samplers, t in 1:size(s.cut, 2)
+        push!(cases, (s.var[:, t], s.cut[:, t], s.ncuts, s.max_depth))
+    end
+    for k in 1:60
+        D = rand(rng, 3:7)
+        ncuts = Int32.(rand(rng, 1:3, rand(rng, 2:6)))
+        var, cut = random_heap_tree(rng, ncuts, D)
+        push!(cases, (var, cut, ncuts, D))
+    end
+    for (k, (var, cut, ncuts, D)) in enumerate(cases)
+        p = length(ncuts)
+        # Split probabilities from sparse to flat, as float32 logarithms.
+        spread = (0.5, 3.0, 12.0)[mod1(k, 3)]
+        log_s = [Float32(spread * randn(rng)) for _ in 1:p]
+        push!(blocked, Dict("tree" => bartz_heap(var, cut, ncuts, D),
+            "log_s" => f32bits.(log_s), "seed" => 1000 + k, "heap_var" => Int.(var),
+            "heap_cut" => Int.(cut), "ncuts" => Int.(ncuts)))
+    end
+    return Dict("trees" => trees, "likelihood" => likelihood, "forests" => forests,
+        "weighted_likelihood" => weighted, "blocked" => blocked), samplers
 end
 
 # Add the complete-ratio queries, which take bartz's partial ratios as input.
@@ -224,7 +301,11 @@ function p0_compare(request, samplers, result)
         "prune_choice", "prune_prob_choose", "prune_partial_ratio", "complete_ratio",
         "log_trans_prior", "log_likelihood_ratio", "leaf_value", "forest_value",
         "leaf_index", "likelihood_variance_terms", "likelihood_log_term",
-        "likelihood_given_log_term", "grow_partial_ratio_given_prob"))
+        "likelihood_given_log_term", "grow_partial_ratio_given_prob",
+        "weighted_likelihood_variance_terms", "weighted_log_likelihood_ratio",
+        "weighted_leaf_value", "blocked_set"))
+    blocked_rel = 0.0
+    blocked_count = 0
     index = 0
     for s in samplers, t in 1:size(s.cut, 2)
         index += 1
@@ -307,6 +388,59 @@ function p0_compare(request, samplers, result)
             record!(tallies["leaf_value"], leaf, bitsf32(res["leaves"][j]))
         end
     end
+    for (case, res) in zip(request["weighted_likelihood"], result["weighted_likelihood"])
+        wl, wr = bitsf32.(case["precisions"])
+        sl, sr = bitsf32.(case["sums"])
+        eci = bitsf32(case["error_cov_inv"])
+        lpci = bitsf32(case["leaf_prior_cov_inv"])
+        precisions = (wl, wr, wl + wr)
+        value = BART._fd_log_likelihood_ratio((sl, sr, sl + sr), precisions, eci, lpci)
+        record!(tallies["weighted_log_likelihood_ratio"], value, bitsf32(res["log_ratio"]))
+        for j in 1:3
+            lrt = eci * BART._fd_leaf_terms(precisions[j], eci, lpci)[2]
+            record!(tallies["weighted_likelihood_variance_terms"], lrt, bitsf32(res["lrt"][j]))
+        end
+        z = bitsf32.(case["z"])
+        sums = (sl + sr, sl, sr)
+        totals = (wl + wr, wl, wr)
+        for j in 1:3
+            leaf = BART._fd_leaf_value(sums[j], totals[j], eci, lpci, z[j])
+            record!(tallies["weighted_leaf_value"], leaf, bitsf32(res["leaves"][j]))
+        end
+    end
+    # The blocked mass: per predictor, the log of the sum over the internal
+    # nodes where it has no cutpoint left of lambda_u / e_u, with bartz's
+    # lambda_u, computed by the package in Float64 (`_fd_log_eligible!`) and
+    # compared by relative difference; which predictors are blocked at all
+    # must agree exactly.
+    for (case, res) in zip(request["blocked"], result["blocked"])
+        var = Int32.(case["heap_var"])
+        cut = Int32.(case["heap_cut"])
+        ncuts = Int32.(case["ncuts"])
+        p = length(ncuts)
+        raw = Float64.(bitsf32.(case["log_s"]))
+        top = maximum(raw)
+        lw = raw .- (top + log(sum(exp.(raw .- top))))
+        eligible = zeros(Bool, p)
+        mine = fill(-Inf, p)
+        for u in eachindex(cut)
+            cut[u] == 0 && continue
+            log_e, all_eligible = BART._fd_log_eligible!(eligible, lw, var, cut, ncuts, u)
+            all_eligible && continue
+            weight = log(Float64(bitsf32(res["lambda"][u+1]))) - log_e
+            for v in 1:p
+                eligible[v] || (mine[v] = BART._fd_logaddexp(mine[v], weight))
+            end
+        end
+        theirs = Float64.(bitsf32.(res["log_blocked"]))
+        for v in 1:p
+            record!(tallies["blocked_set"], Int(isfinite(mine[v])), Int(isfinite(theirs[v])))
+            if isfinite(mine[v]) && isfinite(theirs[v])
+                blocked_count += 1
+                blocked_rel = max(blocked_rel, abs(expm1(theirs[v] - mine[v])))
+            end
+        end
+    end
     for (s, case, res) in zip(samplers, request["forests"], result["forests"])
         D = s.max_depth
         ninternal = size(s.cut, 1)
@@ -325,7 +459,10 @@ function p0_compare(request, samplers, result)
             end
         end
     end
-    return Dict(name => summary(tally) for (name, tally) in tallies)
+    report = Dict{String,Any}(name => summary(tally) for (name, tally) in tallies)
+    report["blocked_mass"] = Dict("count" => blocked_count, "mismatches" => 0,
+        "max_ulp" => 0, "max_relative_difference" => blocked_rel)
+    return report
 end
 
 "Run the whole P0 comparison against the live engine."

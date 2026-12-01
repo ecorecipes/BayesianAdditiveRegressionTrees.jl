@@ -46,6 +46,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   every other configuration keeps its format and digest, and no pin moves.
   With `ngfr = 0` (the default) every model draws exactly what it drew
   before.
+
 - **PyMC-BART's particle-Gibbs extensions (backlog gap 10).**
   `submodel_importance(fit::ParticleGibbsFit; method = :vi | :backward |
   :backward_vi, fixed, samples, level, output)` ranks predictors and scores
@@ -68,6 +69,25 @@ Every behaviour change adds an entry here. Released sections are not edited.
   unchanged bit for bit. Linear and mixed leaves are not offered, because
   PyMC-BART's documentation does not state the leaf model. Subset split
   rules in particle Gibbs are not yet implemented.
+
+- **bartz's options on the fixed-depth and multivariate models (backlog gap
+  7).** `FixedDepthSampler` and `bart_fixed_depth` take `split_prior`
+  (`FixedSplitPrior`; `DirichletSplitPrior` with `min_leaf_n = 0`, updated
+  by bartz's exact data augmentation), `min_leaf_n = 0` (empty leaves, under
+  the globally conditioned prior only), `weights` with `weight_convention`
+  (host loops only; refused with a `device`) and `sample_leaf_scale`.
+  `MultivariateSampler` and `bart_multivariate` take `weights` (one per row,
+  continuous components). Defaults are unchanged bit for bit; unit weights
+  give the unweighted chain. A `GaussianModelConfig` now accepts
+  `min_leaf_n = 0`, and a `DirichletSplitPrior`, with
+  `constraint_policy = :globally_conditioned_prior` when `min_leaf_n = 0`;
+  the pointer-based samplers still refuse both (through `TreePrior`). **Fit
+  format version 5** adds `_FIELDS_ADDED_V5` (`src/serialization.jl`):
+  `FixedDepthFit.split_probabilities`, `concentration`, `weights`,
+  `weight_convention` and `leaf_variance`, and `MultivariateFit.weights` and
+  `weight_convention`; a record of version 4 or older is read with them
+  empty (`nothing`, and `:none` for the convention). No canonical model or
+  transition format changed; no pinned digest moved.
 
 - **One fit format 4 and one `bart-gaussian-model/4` for the shared verbs,
   the superset gaps and the sampled leaf scales (merge before release).**

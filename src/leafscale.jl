@@ -48,9 +48,12 @@ conjugate: after the trees, `τ²` is drawn from
   `1 / E[1/τ²]` is `τ₀²`: the calibration of bartz's `sigma_mu_df`.
 
 The realized hyperparameters (on the transformed scale) enter the model
-configuration and its fingerprint; the chain starts at `τ₀²`. Grow-from-root
-sweeps (`ngfr`), the fixed-depth models, random effects and the
-heteroskedastic model do not take a sampled leaf scale and refuse it.
+configuration and its fingerprint; the chain starts at `τ₀²`. The
+fixed-depth model takes it too ([`FixedDepthSampler`](@ref),
+`sample_leaf_scale`), where `InverseGammaLeafScale(; shape = d / 2)` is
+bartz's `sigma_mu_df = d`. Grow-from-root sweeps (`ngfr`), random effects and
+the heteroskedastic model do not take a sampled leaf scale and refuse it (the
+multivariate model has its own Wishart leaf prior, `sigma_mu_df`).
 
 # Example
 

@@ -14,7 +14,7 @@ in tests.
 | StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md`, `lab/wiki/provenance/stochtree-leaf-regression-port.md`, `lab/wiki/provenance/stochtree-random-effects-port.md`, `lab/wiki/provenance/stochtree-variance-forest-port.md`, `lab/wiki/provenance/stochtree-bcf-port.md`, `lab/wiki/provenance/stochtree-cloglog-port.md` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
-| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `lab/wiki/provenance/fixed-depth-heap-sampler.md`, `lab/wiki/provenance/fixed-depth-multivariate.md` |
+| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `lab/wiki/provenance/fixed-depth-heap-sampler.md`, `lab/wiki/provenance/fixed-depth-multivariate.md`, `lab/wiki/provenance/fixed-depth-split-priors.md` |
 | BART.jl (Butcher) | commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c` (2020-06-16, `Project.toml` version 0.1.0) | MIT | `src/tree_deviance.jl` | `lab/wiki/provenance/tree-deviance.md` |
 
 ## StochTree
@@ -213,12 +213,16 @@ DEALINGS IN THE SOFTWARE.
   updates, the probit augmentation of binary components, the default priors
   of the interface, and masked (missing) response entries: zero precision at
   a masked entry, per-component counts, the diagonal error precision under a
-  per-entry mask and the defaults from the observed entries). `test/reference/adapters/bartz_fixed_depth.py` and
+  per-entry mask and the defaults from the observed entries), and
+  `src/fixeddepth_split.jl` (the weighted choice of the split variable and
+  the exact data augmentation of the Dirichlet split probabilities, backlog
+  gap 7). `test/reference/adapters/bartz_fixed_depth.py` and
   `test/reference/adapters/bartz_multivariate.py` call bartz and contain none
   of its code (the latter replicates, to recover its Bartlett factor, the
   six-line body of bartz's `_sample_wishart_bartlett`).
 - Provenance records: `lab/wiki/provenance/fixed-depth-heap-sampler.md`,
-  `lab/wiki/provenance/fixed-depth-multivariate.md`
+  `lab/wiki/provenance/fixed-depth-multivariate.md`,
+  `lab/wiki/provenance/fixed-depth-split-priors.md`
 
 ```text
 MIT License

@@ -48,6 +48,32 @@ const FDK_KA = KernelAbstractions
         @test fitted(host) ≈ fitted(kernel)
     end
 
+    @testset "CPU backend: split priors and a sampled leaf scale (gap 7)" begin
+        # These options run on the host between the kernels (the proposal,
+        # the split-probability and leaf-variance updates), so the backend
+        # changes only the order of the row sums.
+        for options in ((; min_leaf_n = 0, split_prior = DirichletSplitPrior()),
+            (; split_prior = FixedSplitPrior([1.0, 2.0, 0.0, 1.0, 3.0]),
+                sample_leaf_scale = true),
+            (; min_leaf_n = 0, split_prior = DirichletSplitPrior(; groups = [1, 1, 2, 2, 3]),
+                sample_leaf_scale = InverseGammaLeafScale(; shape = 2.0)))
+            keywords = (max_depth = 4, ntrees = 12, refresh_every = 7, seed = 9, options...)
+            a = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 25)
+            b = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 25)
+            @test BART._fd_check(a) < 1e-12
+            @test a.cut == b.cut && a.leaf == b.leaf && a.sigma2 === b.sigma2
+            @test a.leaf_precision === b.leaf_precision
+            a.split.kind === :dirichlet && @test a.split.state.log_s == b.split.state.log_s
+            host = sample!(FixedDepthSampler(X, y; keywords...), 25)
+            @test host.cut == a.cut && host.var == a.var
+            @test maximum(abs, host.leaf .- a.leaf) < 1e-10
+        end
+        @test_throws BART.NotImplementedError FixedDepthSampler(X, y; device = cpu,
+            weights = fill(2.0, n), seed = 1)
+        @test_throws BART.NotImplementedError bart_fixed_depth(X, y; device = cpu,
+            weights = fill(2.0, n), nburn = 1, nsave = 1, seed = 1)
+    end
+
     @testset "prediction on the CPU backend equals the host's" begin
         Xnew = rand(StableRNG(3), 150, 5)
         for T in (Float32, Float64)

@@ -228,8 +228,9 @@ end
             nsave = 1, nburn = 1, sample_leaf_scale = true)
         @test_throws BART.NotImplementedError bart_basis(X, y, hcat(ones(40), vec(X));
             nsave = 1, nburn = 1, sample_leaf_scale = true)
-        @test_throws ArgumentError bart_fixed_depth(X, y; nsave = 1, nburn = 1,
-            sample_leaf_scale = true)
+        # Backlog gap 7: the fixed-depth model takes it (test_fixed_depth_options.jl).
+        @test bart_fixed_depth(X, y; nsave = 1, nburn = 1,
+            sample_leaf_scale = true).leaf_variance isa Matrix{Float64}
         fixed_fit = bart(X, y; ntrees = 3, nburn = 2, nsave = 2, seed = 1)
         @test_throws ArgumentError leaf_scale(fixed_fit)
         # The realized prior: harmonic mean the fixed leaf variance, or a
