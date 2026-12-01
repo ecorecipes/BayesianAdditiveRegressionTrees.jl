@@ -145,6 +145,32 @@ Every behaviour change adds an entry here. Released sections are not edited.
   of an underflowed coordinate, the slope ensembles' variance defaults) are
   recorded as divergences, not copied.
 
+- **R BART's `rs.pbart`, `stratrs` and `srstepwise` (backlog gap 31); fit
+  format version 9.** New: `bart_sharded(X, y; nshards, shards, outcome,
+  cutpoints, ...)` returning a `ShardedFit`, divide-and-combine probit BART
+  (`rs.pbart`): stratified shards, one probit `bart` fit per shard on one
+  full-data cutpoint grid with a common offset, and equal-weight pooling of
+  the shard draws (`predict`, `predict_latent`, `fitted` from each row's own
+  shard; the chain summaries refuse a `ShardedFit` and point to `fit.fits`).
+  The pooled draws are documented as the mixture of the shard posteriors, not
+  the full-data posterior. `stratified_shards(y, nshards; bands)` (`stratrs`)
+  deals each stratum (distinct values, or quantile bands) round the shards
+  from a random start. `survival_regression(X, times, status; distribution)`
+  returning a `SurvivalRegressionFit`: maximum likelihood for `survreg`'s
+  accelerated failure time models (Weibull, exponential, Rayleigh, log-normal,
+  log-logistic and the untransformed laws) with right censoring.
+  `stepwise_survival(X, times, status; enter, stay, distribution)` returning
+  a `StepwiseSelection`: classical forward-backward selection with two-sided
+  Wald tests that always terminates. Recorded divergences from the engine,
+  not copied: `stratrs` sending a stratum of one row to shard 2 and its
+  `P > 0` collapsing to two strata, `rs.pbart`'s offset 0 default (offered as
+  `ProbitOutcome(offset = 0)`) and constant-column cutpoint; `srstepwise`'s
+  rank-based (column-order dependent) choices, one-sided tests, misaligned
+  removal p-values, its errors with one selected variable or one candidate,
+  and its endless cycles. **Fit format 9**: adds the fit type `ShardedFit`
+  (a record of versions 1 to 8 holding one is damaged); `_FIELDS_ADDED_V9`
+  is empty for this change. No fingerprint or pinned digest moved.
+
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour

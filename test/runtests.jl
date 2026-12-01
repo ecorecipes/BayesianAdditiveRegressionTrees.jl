@@ -97,6 +97,9 @@ push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_addendum_oracles.
 # of test/reference/bartbma-comparison-manifest.json.
 push!(REFERENCE_FILES, joinpath("reference", "test_bartbma_oracles.jl"))
 push!(REFERENCE_FILES, joinpath("reference", "test_m9_pymc_bart_oracles.jl"))
+# Gap 31: bart_sharded against BART 2.9.10's rs.pbart, short plan of
+# test/reference/rs-pbart-manifest.json.
+push!(REFERENCE_FILES, joinpath("reference", "test_rs_pbart_oracles.jl"))
 const COMPLETED_REFERENCE = Set{String}()
 
 # `Base.include(Main, abspath)` rather than bare `include`: this is called
@@ -240,6 +243,10 @@ reference_transition(; kwargs...) =
     _inc("test_hotdeck.jl")
     # Backlog gap 6: the hot deck inside bart, once per chain.
     _inc("test_hotdeck_fit.jl")
+    # Backlog gap 31: R BART's rs.pbart and stratrs (sharded probit BART) and
+    # srstepwise (parametric survival regression and stepwise selection).
+    _inc("test_sharded.jl")
+    _inc("test_survreg.jl")
     # M9: categorical subset rules, network and nested priors, the missing
     # level and varying coefficients (src/flex/).
     _inc("test_flex.jl")

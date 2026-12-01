@@ -141,6 +141,7 @@
 #   `sparse_a` and `sparse_b` (0.5 and 1, the defaults, unused without the
 #   sparse prior), and the empty arrays `split_probabilities`,
 #   `concentration`, `sigma_fitted_mean` and `probe_sigma`.
+# - Sharded probit BART (gap 31): the fit type `ShardedFit`; no fields.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 9
@@ -356,14 +357,15 @@ end
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit}
+    BMAFit,ParticleGibbsFit,ShardedFit}
 
 # The types added in version 9, by the name a record gives them. A record of
 # version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
 # SoftBart's two models (gap 8), the forest-imputed copies of an MIA design
-# (gap 14) and the hot-deck record of a `BARTFit` (gap 6).
+# (gap 14), the hot-deck record of a `BARTFit` (gap 6) and the sharded probit
+# fit (gap 31).
 const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
-    "_HotDeckRecord")
+    "_HotDeckRecord", "ShardedFit")
 
 # The first struct node of `node` whose type is in `names`, or `nothing`.
 function _find_struct_type(node, names)
@@ -558,15 +560,16 @@ function _fit_from_document(document)
         "reads versions $(join(_FIT_FORMAT_VERSIONS_READ, " and ")) (the record was written " *
         "by package version $(repr(get(document, "package_version", "unknown"))))"))
     root = _field(document, "fit")
-    version == 1 && _upgrade_v1!(root)
-    for (added_in, added_fields) in _FIELDS_ADDED
-        version < added_in && _upgrade_added!(root, added_fields, added_in)
-    end
-    # The types of `_TYPES_ADDED_V9` were added in version 9.
+    # The types of `_TYPES_ADDED_V9` were added in version 9; this is checked
+    # before the fields added since are filled, so that the error names the type.
     if version < 9
         added = _find_struct_type(root, _TYPES_ADDED_V9)
         added === nothing ||
             _throw_corrupt("a record of version $version holds a $added, added in version 9")
+    end
+    version == 1 && _upgrade_v1!(root)
+    for (added_in, added_fields) in _FIELDS_ADDED
+        version < added_in && _upgrade_added!(root, added_fields, added_in)
     end
     fit = _decode_node(root)
     if version < 3
@@ -828,8 +831,9 @@ Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
 `RandomEffectsFit`, `HeteroskedasticFit`, `CompositeFit`, `BCFFit`, `CloglogFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
 `AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `SoftVaryingFit`,
-`SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's
-function, is not part of the fit and is not saved).
+`SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit`, `ShardedFit` and
+`ParticleGibbsFit` (whose likelihood, the caller's function, is not part of
+the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers
 are stored little-endian, so a file written on one platform reads on any

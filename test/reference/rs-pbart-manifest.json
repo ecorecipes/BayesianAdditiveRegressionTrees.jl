@@ -1,0 +1,103 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-12-01T19:10:00Z",
+  "declaration": "Workload, functionals, margins, chains, run lengths, seeds and predicted verdicts for the gap-31 statistical-equivalence screen of bart_sharded against BART 2.9.10's rs.pbart. Written before any run of rs.pbart or bart_sharded on this workload or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/bart-r-rs-pbart-srstepwise.md and its review (black-box observations of rs.pbart's outputs on other data); the M8 manifest and its pbart results (lab/wiki/parity/bart-r-m8.md: probe probabilities pass, tree size fails in the full plan); the generated data (318 ones in 600 rows) and its digest below.",
+  "amendments": [],
+  "policy": {
+    "source": "m8-equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "design": "The engine runs first. Its shard assignment is reproduced by the adapter (stratrs(y, C) after set.seed(seed, kind = \"L'Ecuyer-CMRG\")) and checked against the engine's own outputs (prob.train against yhat.shard; each block of the pooled training draws against yhat.shard); a failed check is a harness error, not a result. The package is given that assignment (bart_sharded(...; shards)), so each shard's posterior is the same target on both sides. Functionals are per shard: the shard's chains are chains of one posterior. The pooled mean at a probe is the average of the shard functionals and is not screened separately (its chains do not share a target, so R-hat does not apply).",
+  "chain_seed_mapping": "engine: rs.pbart(seed = seed_label mod 2000000, mc.cores = chains), which seeds its own parallel streams; package: bart_sharded(seed = seed_label), shard h from a seed derived from (seed_label, h)",
+  "engine": {
+    "id": "bart-r",
+    "version": "2.9.10",
+    "function": "rs.pbart",
+    "adapter": "test/reference/adapters/bart_r_rs_pbart.R",
+    "kernel": "engine default (grow and prune only; wbart addendum 1's factor carried over by the pbart page)",
+    "regime": "exact_predictive, as in the M8 screen: each shard fit is pbart, whose stated target is not its stationary law, so the screen measures the size of the departure on each functional"
+  },
+  "package": {
+    "function": "bart_sharded with shards supplied, outcome = ProbitOutcome(offset = 0), cutpoints = the full-data midpoint grid",
+    "tree_prior": "constraint_policy = :globally_conditioned_prior, min_leaf_n = 5, variable_mass = :uniform_all_variables (the target the approved wbart page states)",
+    "grid": "the midpoint grid of all 600 rows; each predictor takes 20 values, fewer than numcut = 100, so rs.pbart's grid is the same midpoints (the harness compares the engine's reported cutpoints at relative 1e-14); no training value or probe equals a cutpoint"
+  },
+  "workloads": [
+    {
+      "id": "rs_pbart_n600_C3",
+      "engine_function": "rs.pbart",
+      "generator_seed": 2026120141,
+      "n": 600,
+      "shards": 3,
+      "generator": "rs_pbart_equivalence.jl generate(seed, 600): X 600 x 2 with entries drawn uniformly from (k - 1/2)/20, k = 1..20; P(y = 1) = Phi(1.5 sin(pi x1) + (x2 - 0.5) - 0.8); probes (0.125, 0.475), (0.325, 0.225), (0.475, 0.525), (0.725, 0.775), (0.925, 0.475)",
+      "data_sha256": "3472387fce7c3211b2810f4bc3f7d5d20dfa8ff36c81f5c456771b0cd3f808a2",
+      "model": {
+        "ntrees": 50,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "offset": "0, rs.pbart's binaryOffset, supplied to both"
+      },
+      "functionals": [
+        "f(P(y=1), shard h, probe q), h = 1..3, q = 1..5",
+        "tree_size_shard_h, h = 1..3"
+      ],
+      "expected": {
+        "short": {
+          "f": "pass",
+          "tree_size": "none"
+        },
+        "full": {
+          "f": "pass",
+          "tree_size": "fail"
+        }
+      }
+    }
+  ],
+  "short": {
+    "purpose": "inside Pkg.test (test/reference/test_rs_pbart_oracles.jl): the adapter's checks hold, the engine reports the settings requested, and no functional with a predicted pass fails",
+    "chains": 4,
+    "burn": 300,
+    "thin": 2,
+    "nsave": 500,
+    "seed_labels": [
+      "2026120151"
+    ],
+    "margins": {
+      "mean_function_probe": 0.05,
+      "tree_size": 0.1
+    }
+  },
+  "full": {
+    "purpose": "run outside Pkg.test by test/reference/run_rs_pbart_equivalence.jl; results in test/reference/results/summary-rs-pbart-full.json and lab/wiki/parity/bart-r-rs-pbart.md",
+    "chains": 8,
+    "burn": 2000,
+    "thin": 5,
+    "nsave": 2000,
+    "seed_labels": [
+      "2026120152"
+    ],
+    "margins": {
+      "mean_function_probe": 0.02,
+      "tree_size": 0.02
+    }
+  },
+  "expectation_rule": "expected values are predictions written before any run: pass or fail per functional group (f, tree_size), or none where no prediction is made; a prediction that turns out wrong is reported, not corrected",
+  "not_run": [
+    {
+      "features": "the pooled mixture against the full-data posterior",
+      "reason": "not a property of either engine: the specification's 'Not established' item 2; the package documents the pooled draws as an approximation of a different object"
+    },
+    {
+      "features": "stratrs's own assignment law (shard 2 first, P > 0 collapsing to two strata)",
+      "reason": "the package's stratified_shards differs by design (recorded divergences); the screen supplies the engine's assignment to the package"
+    }
+  ]
+}

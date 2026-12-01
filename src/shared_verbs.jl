@@ -990,3 +990,24 @@ _chains_functionals(fit::BMAFit) = _throw_verb_refused("Chains", fit,
     "BART-BMA has no posterior draws")
 _chains_functionals(fit::_TimeToEventFit) = _throw_verb_refused("Chains", fit,
     "call Chains on the underlying BARTFit (field `fit`, or `fit1` and `fit2`)")
+
+# ─── The sharded probit model (gap 31) ──────────────────────────────────────
+# A `ShardedFit` pools the draws of independent fits to different rows; its
+# chains do not share a target, so the chain summaries are those of each shard
+# (`fit.fits[h]`, a `BARTFit`), and the verbs that would treat the pooled draws
+# as one posterior refuse it by name.
+
+const _SHARD_VERB_REASON = "its draws pool independent fits to different shards of " *
+                           "the rows, whose chains do not share a target; call it on " *
+                           "each shard's BARTFit in `fit.fits`"
+
+partial_dependence(fit::ShardedFit, variable; kwargs...) =
+    _throw_verb_refused("partial_dependence", fit, _SHARD_VERB_REASON)
+convergence_diagnostics(fit::ShardedFit; kwargs...) =
+    _throw_verb_refused("convergence_diagnostics", fit, _SHARD_VERB_REASON)
+varcount(fit::ShardedFit) = _throw_verb_refused("varcount", fit, _SHARD_VERB_REASON)
+variable_inclusion(fit::ShardedFit; kwargs...) =
+    _throw_verb_refused("variable_inclusion", fit, _SHARD_VERB_REASON)
+acceptance_rates(fit::ShardedFit) =
+    _throw_verb_refused("acceptance_rates", fit, _SHARD_VERB_REASON)
+_chains_functionals(fit::ShardedFit) = _throw_verb_refused("Chains", fit, _SHARD_VERB_REASON)

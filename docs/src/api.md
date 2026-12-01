@@ -28,6 +28,7 @@ is `seed` or `rng`, the number of trees is `ntrees`, and an outcome is an
 | [`bart_competing_risks`](@ref) | [`CompetingRisksFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_recurrent`](@ref) | [`RecurrentFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_aft`](@ref) | [`AFTFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_sharded`](@ref) | [`ShardedFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_fixed_depth`](@ref) | [`FixedDepthFit`](@ref) | [`FixedDepthSampler`](@ref) | [Fixed-Depth Trees](fixed_depth.md) |
 | [`bart_multivariate`](@ref) | [`MultivariateFit`](@ref) | [`MultivariateSampler`](@ref) | [Multivariate Outcomes](multivariate.md) |
 | [`bart_soft`](@ref) | [`SoftFit`](@ref) | [`SoftSampler`](@ref) | [Soft Trees](softbart.md) |
@@ -60,6 +61,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `CloglogFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `MultinomialFit` | yes (probabilities) | yes | . | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
+| `ShardedFit` | yes (probabilities) | yes (chains of all shards) | yes (own shard) | . | . | . | . | yes (per shard) | . | yes |
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MultivariateFit` | yes | yes | yes | . | yes (per output) | yes (per output) | . | yes | . | yes |
 | `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | yes (Gaussian) | yes |
@@ -115,6 +117,7 @@ cell is a bare `MethodError`.
 | `MIAFit` | yes | yes | yes | yes | refused | yes (pooled) |
 | `BMAFit` | yes (with `X`; no bands) | yes (with `X`) | refused | yes | refused | refused |
 | `ParticleGibbsFit` | yes | yes | yes | yes | yes | yes (selection rate) |
+| `ShardedFit` | refused | refused | refused (use `fit.fits`) | refused | refused | refused |
 
 Partial dependence is computed from the draws of `predict(fit, X; draws =
 true)` at the training rows (or the caller's rows, `X`) with the variables
