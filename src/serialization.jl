@@ -110,10 +110,18 @@
 # correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
 # `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
 # No fingerprint changes.
+#
+# Version 9 (unreleased; backlog gaps 1 and 3 for bcf, among the branches
+# merged into this version) adds the fields of `_FIELDS_ADDED_V9`: a
+# `BCFFit`'s `propensity_in_tau` and `separate_moderate` (`false` in a record
+# of version 1 to 8: the propensity was in the prognostic forest only and one
+# covariate matrix served both forests), `half_cauchy_update` (`:none`, no
+# half-Cauchy scale), `mu_multiplier` and `mu_precision` (`nothing`) and
+# `half_normal_tau` (`false`). No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 8
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
+const _FIT_FORMAT_VERSION = 9
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -219,9 +227,23 @@ const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 9, each with a function giving the
+# node of its value in a record of version 1 to 8.
+const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
+    no = () -> _node("bool", "v" => false),
+    symbol(v) = () -> _node("symbol", "v" => v)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # bcf's include_pi and x_moderate (gap 3) and its half-Cauchy and
+        # half-normal scales with the draws of the parameter expansion (gap 1).
+        "BCFFit" => ["propensity_in_tau" => no, "separate_moderate" => no,
+            "half_cauchy_update" => symbol("none"), "mu_multiplier" => none,
+            "mu_precision" => none, "half_normal_tau" => no],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

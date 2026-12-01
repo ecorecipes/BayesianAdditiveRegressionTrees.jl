@@ -4,6 +4,29 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf`: where the propensity enters, separate covariates of the
+  treatment forest, and the half-Cauchy and half-normal scales of Hahn,
+  Murray and Carvalho (2020) (backlog gaps 3 and 1, from the approved bcf
+  2.0.2 note); fit format version 9.** New keywords of `bcf`: `include_pi`
+  (`:control`, the default with a propensity, `:moderate`, `:both`, `:none`),
+  `x_moderate` (the treatment forest's covariate matrix),
+  `sample_leaf_scale_mu = :half_cauchy` (the prognostic function `m f(x)`
+  with `m ~ N(0, 1)` and leaf precision multiplier `delta ~ chi-squared(1)`,
+  both drawn from their exact conditionals), `half_cauchy_update = :bcf`
+  (bcf 2.0.2's update of `delta`, which does **not** sample the half-Cauchy
+  model; offered only to reproduce bcf, decision 0020) and
+  `sample_leaf_scale_tau = :half_normal` (the learned coding `b0, b1` with
+  the leaf scale divided by the median of `|N(0, 1)|`; `adaptive_coding`
+  then defaults to `true`). A logical treatment is accepted as 0/1.
+  `cate(fit, X; propensity)` takes the propensity when the treatment forest
+  uses it, and `predict`, `credible_interval`, `posterior_predictive` and
+  `predictive_interval` take `x_moderate`. `BCFFit` gains
+  `propensity_in_tau`, `separate_moderate`, `half_cauchy_update`,
+  `mu_multiplier`, `mu_precision` and `half_normal_tau`
+  (`_FIELDS_ADDED_V9`); a record of version 1 to 8 loads with the values of
+  a fit made without the new options. Defaults are unchanged bit for bit and
+  no fingerprint or pinned digest moves.
+
 - **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
   intervals for f(x), treatment effects, the spike-and-tree prior and three
   search options (backlog gap 20); fit format version 8.** *Behaviour

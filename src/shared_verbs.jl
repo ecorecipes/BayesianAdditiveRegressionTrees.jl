@@ -289,7 +289,9 @@ _pd_predict(fit::RandomEffectsFit, X, rows) =
 # The CATE, `tau(x)`, of a causal fit: its draws are `nrows × ndraws`, chain
 # by chain.
 function _pd_predict(fit::BCFFit, X, rows)
-    values = cate(fit, X)
+    # `X` has the treatment forest's columns (the propensity included when
+    # that forest uses it, gap 3).
+    values = _bcf_tau_draws(fit, bin_predictors(fit.tau_data, X))
     out = Array{Float64,4}(undef, fit.nsave, fit.nchains, size(values, 1), 1)
     for i in axes(values, 1), c in 1:fit.nchains, d in 1:fit.nsave
         out[d, c, i, 1] = values[i, (c-1)*fit.nsave+d]

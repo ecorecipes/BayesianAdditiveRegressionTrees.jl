@@ -273,6 +273,9 @@ reference_transition(; kwargs...) =
     # Backlog gap 1: a sampled leaf variance in bart, bart_basis and bcf
     # (closed-form conditional, exact posterior, Geweke tests).
     _inc("test_leaf_scale.jl")
+    # Backlog gaps 1 and 3 for bcf: include_pi, x_moderate and the learned
+    # half-Cauchy and half-normal scales (exact posterior, Geweke, no-data run).
+    _inc("test_bcf_scales.jl")
     _inc("test_ecological_interfaces.jl")
     # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
     # "Feature-superset audit (2026-11-30)").
