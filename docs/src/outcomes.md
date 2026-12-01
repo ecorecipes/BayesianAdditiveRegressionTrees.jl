@@ -98,6 +98,9 @@ S = survival_function(fit, Xnew)
 log times as latent variables. The package draws `σ²` from its conditional
 given the completed log times; BART 2.9.10's `abart` uses the censoring
 values for censored rows instead, which is not a conditional of the model.
+The leaf standard deviation is `range / (2 k sqrt(ntrees))` of the log times
+by default, or `tau_numerator / (k sqrt(ntrees))` with
+`bart_aft(...; tau_numerator)`, `abart`'s `tau.num`.
 
 ## Hot-deck imputation
 

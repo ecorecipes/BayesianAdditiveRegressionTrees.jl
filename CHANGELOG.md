@@ -4,6 +4,12 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart_aft(...; tau_numerator)` (superset gap 27).** R BART `abart`'s
+  `tau.num`, from the approved survival specification: the leaf standard
+  deviation becomes `tau_numerator / (k sqrt(ntrees))` in log-time units
+  (the log times are scaled by `2 tau_numerator` instead of their range; the
+  noise prior is unchanged). The default is unchanged.
+
 - **`bart(...; offset)` for Gaussian fits (superset gap 18).** Known per-row
   offsets, `y_i = offset_i + c + s f(x_i) + e_i`, with the semantics of
   `set_offset!`: the response transform and the default `sigest` are

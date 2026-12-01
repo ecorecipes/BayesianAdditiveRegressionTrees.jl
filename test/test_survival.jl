@@ -273,6 +273,45 @@ end
         @test_throws "status must hold 0 or 1" bart_aft(times, status .+ 1, reshape(x, 40, 1))
     end
 
+    @testset "accelerated failure time: tau_numerator (abart's tau.num, gap 27)" begin
+        x = collect(0.05:0.05:2.0)
+        times = exp.(0.5 .* x .+ 0.1 .* sin.(7 .* x))
+        status = [isodd(i) ? 1 : 0 for i in 1:40]
+        X = reshape(x, 40, 1)
+        run = (ntrees = 10, nburn = 30, nsave = 20, nchains = 2, seed = 27)
+        default = bart_aft(times, status, X; run...)
+        y = log.(times)
+        range = maximum(y) - minimum(y)
+        # Half the range is the default leaf scale exactly (scaling by two is
+        # exact), so the fit is the default one draw for draw.
+        same = bart_aft(times, status, X; tau_numerator = range / 2, run...)
+        @test same.fit.data.transform == default.fit.data.transform
+        @test same.fit.sigma == default.fit.sigma
+        @test same.fit.fitted_mean == default.fit.fitted_mean
+        @test same.model_fingerprint == default.model_fingerprint
+        for tau in (0.3, 1.5)
+            fit = bart_aft(times, status, X; tau_numerator = tau, k = 2.0, run...)
+            model = fit.fit.model
+            @test fit.fit.data.transform.scale == 2tau
+            @test model.response_scale == 2tau
+            # The leaf standard deviation in log-time units is tau / (k sqrt(m)).
+            @test model.response_scale * sqrt(0.25 / (model.k^2 * model.ntrees)) ≈
+                  tau / (2.0 * sqrt(10)) rtol = 1e-14
+            # The noise prior in log-time units is unchanged: the same sigest,
+            # and lambda * scale^2 equal to the default's.
+            @test fit.fit.sigest == default.fit.sigest
+            @test model.lambda * model.response_scale^2 ≈
+                  default.fit.model.lambda * default.fit.model.response_scale^2 rtol = 1e-12
+            @test fit.model_fingerprint != default.model_fingerprint
+            @test fit.offset == default.offset && fit.grid == default.grid
+            @test all(isfinite, survival_function(fit, [0.5;;]))
+        end
+        @test_throws "tau_numerator must be positive" bart_aft(times, status, X;
+            tau_numerator = 0.0, run...)
+        @test_throws "tau_numerator must be positive" bart_aft(times, status, X;
+            tau_numerator = -1, run...)
+    end
+
     @testset "competing risks with component fits of different bin types" begin
         # 300 distinct covariate values give the first model more than 255
         # cutpoints (UInt16 bins); the 30 subjects with an event give the

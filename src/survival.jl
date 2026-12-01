@@ -931,7 +931,7 @@ end
 """
     bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing,
              nburn = 100, nsave = 1000, nthin = 1, nchains = 1, seed = nothing,
-             rng = nothing, kwargs...) -> AFTFit
+             rng = nothing, tau_numerator = nothing, kwargs...) -> AFTFit
 
 Fit the accelerated failure time model of R BART's `abart` with right
 censoring:
@@ -948,7 +948,11 @@ one by default), not frequency weights: the conditional of `σ²` counts each
 subject once whatever its weight. The prior is the Gaussian model's of [`bart`](@ref) on the
 log times centred at `o` and scaled by their range (the leaf standard
 deviation is `range / (2 k sqrt(ntrees))`), with `sigest` estimated by least
-squares treating censored times as observed unless supplied.
+squares treating censored times as observed unless supplied. With
+`tau_numerator` (R BART's `tau.num`) the leaf standard deviation is
+`tau_numerator / (k sqrt(ntrees))` in log-time units instead: the log times
+are then scaled by `2 tau_numerator`, which leaves the noise prior (calibrated
+from `sigest` in log-time units) unchanged.
 
 Each sweep updates the trees given the completed log times, then `σ²` from
 its full conditional given them, then each censored log time from its
@@ -976,11 +980,17 @@ julia> fit = bart_aft(times, status, reshape(x, 40, 1); ntrees = 10, nburn = 50,
 
 julia> size(survival_function(fit, [0.5; 1.5;;]))
 (2, 40)
+
+julia> wide = bart_aft(times, status, reshape(x, 40, 1); ntrees = 10, nburn = 50,
+           nsave = 50, seed = 1, tau_numerator = 1.5);
+
+julia> wide.fit.data.transform.scale    # 2 tau_numerator: leaf sd 1.5 / (k sqrt(10))
+3.0
 ```
 """
 function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing,
     nburn = 100, nsave = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing,
-    sigest = nothing, k = 2.0, retain = :trees, kwargs...)
+    sigest = nothing, k = 2.0, tau_numerator = nothing, retain = :trees, kwargs...)
     for key in keys(kwargs)
         key in (:outcome, :response_transform, :weight_convention, :probes, :prior_only,
             :labels, :chain) && throw(ArgumentError(
@@ -996,7 +1006,14 @@ function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing
     range > 0 || throw(ArgumentError("the log times must not all be equal"))
     retained = _check_retain(retain, nothing)
     sigest_value, sigest_method = _resolve_sigest(covariates, y, sigest)
-    transform = ResponseTransform{Float64}(o, range)
+    # The leaf standard deviation is `scale / (2 k sqrt(ntrees))` in log-time
+    # units: the range by default, and `2 tau_numerator` for R BART's
+    # `tau.num`, which gives `tau_numerator / (k sqrt(ntrees))`
+    # (lab/wiki/specs/bart-r-survival.md, "Accelerated failure time",
+    # "Priors"; superset gap 27).
+    scale = tau_numerator === nothing ? range :
+            2 * _check_positive("tau_numerator", tau_numerator)
+    transform = ResponseTransform{Float64}(o, scale)
     realized_seed = _resolve_seed(seed, rng)
     sampler_keywords = (; response_transform = transform, k = k, sigest = sigest_value,
         weights = weights, weight_convention = :sd_multiplier, kwargs...)
