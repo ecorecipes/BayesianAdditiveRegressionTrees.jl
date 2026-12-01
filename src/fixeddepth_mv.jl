@@ -31,7 +31,10 @@
 # _guarded_response_variance with `missing`), the diagonal error precision
 # under a per-entry mask (make_error_cov_prior; mcmcstep/_state.py: init,
 # sanitize_y, compute_scale_related_attrs). The tree proposal and the heap
-# layout are those of src/fixeddepth.jl. Not ported: error scales, sparsity,
+# layout are those of src/fixeddepth.jl. Error scales of one per row are the
+# package's observation weights (backlog gap 7, own derivation from
+# lab/wiki/specs/observation-weights-models.md). Not ported: per-component
+# error scales, sparsity,
 # the decision-node minimum, storage units and quantization, sharding. The
 # random streams and their order of use are this package's own. Provenance: lab/wiki/provenance/fixed-depth-multivariate.md.
 #
@@ -706,8 +709,19 @@ has a prior) and `P` (if it has one) from their conjugate conditionals.
   `rng`, `chain`, `cutpoints`: as for [`FixedDepthSampler`](@ref). The row
   loops run on the host.
 
-Not available: error scales, the decision-node minimum and sparsity of bartz,
-and GPU backends.
+- `weights = nothing`, `weight_convention = :precision`: known observation
+  weights, one per row, every component continuous (backlog gap 7; the
+  conventions of [`bart`](@ref)): row `i` has error precision `ω_i P`, with
+  `ω_i = w_i` for `:precision` and `1 / w_i²` for `:sd_multiplier`, which is
+  bartz's `error_scale` of shape `(n,)`. The leaf conditionals use the
+  precision totals `Σ ω_i` and the weighted residual sums, the update of `P`
+  the weighted scatter `Σ ω_i r_i r_i'` with the number of rows as its count
+  (precision weights, not frequency weights); the default priors ignore the
+  weights (bartz weights its default error scale). Unit weights give the
+  unweighted chain bit for bit. With a binary component they are refused.
+
+Not available: bartz's per-component error scales (`(k, n)`), the
+decision-node minimum, sparsity, and GPU backends.
 
 Advance the chain with [`sample!`](@ref); [`bart_multivariate`](@ref) runs
 chains and keeps draws.
@@ -1430,6 +1444,8 @@ fixed-depth model with vector leaves ([`MultivariateSampler`](@ref)).
 - `missing`: the mask of the response (`true` masked) as given to
   [`bart_multivariate`](@ref), a vector of `n` or an `n × K` matrix, or
   `nothing` when no entry was masked.
+- `weights`, `weight_convention`: the observation weights as supplied and
+  their convention, or `nothing` and `:none`.
 
 Use `predict(fit, X)`, `fitted(fit)`, [`error_covariance`](@ref) and
 [`leaf_covariance`](@ref).

@@ -165,7 +165,9 @@ Hyperparameters:
 - `calibration_q = 0.9`: prior probability that the noise standard deviation
   is below `sigest_transformed`; strictly between 0 and 1.
 - `min_leaf_n = 1`: minimum training observations in a leaf. Zero (empty
-  leaves) is not implemented.
+  leaves allowed) exists only with `constraint_policy =
+  :globally_conditioned_prior`, where it is the grid prior without a support
+  indicator (the fixed-depth model); the pointer-based samplers refuse it.
 - `max_depth = nothing`: `nothing` for no limit, or an integer `D >= 0` at
   which nodes are forced terminal. The root has depth 0.
 

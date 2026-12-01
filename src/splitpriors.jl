@@ -123,10 +123,13 @@ not updated (`a`, `b` and `rho` are then not used).
 - `groups`: `nothing`, or a vector with one group index per predictor,
   using every index of `1:G` (for example `predictor_groups(data)`).
 
-Supported with the default tree prior only: under
-`constraint_policy = :globally_conditioned_prior` the prior of a tree is
-normalized by a constant that depends on the weights and that the package
-cannot compute, so no exact update exists, and the combination raises
+Supported with the default tree prior, and with
+`constraint_policy = :globally_conditioned_prior` only when `min_leaf_n = 0`
+(the fixed-depth model, [`FixedDepthSampler`](@ref), where it is updated by
+bartz's exact data augmentation). Otherwise the globally conditioned prior of
+a tree is normalized by the probability that every leaf holds `min_leaf_n`
+rows, a constant that depends on the weights and that the package cannot
+compute, so no exact update exists, and the combination raises
 `NotImplementedError`.
 
 # Example

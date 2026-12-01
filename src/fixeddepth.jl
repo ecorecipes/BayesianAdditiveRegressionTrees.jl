@@ -14,7 +14,8 @@
 # _compute_likelihood_ratio_uv, accept_move_and_sample_leaves) and the
 # deferred update of the cached leaf indices (apply_grow_to_indices,
 # apply_moves_to_leaf_indices). Not ported: JAX-specific storage units,
-# quantization, sharding, sparsity, multivariate leaves. The random-number
+# quantization, sharding, multivariate leaves (src/fixeddepth_mv.jl). The split
+# priors (sparsity) are in src/fixeddepth_split.jl (backlog gap 7). The random-number
 # streams and their order of use are this package's own, so the port is
 # compared with bartz at the kernel level (P0) and statistically (P2), not
 # draw for draw. Provenance: lab/wiki/provenance/fixed-depth-heap-sampler.md.
@@ -234,6 +235,30 @@ so its `maxdepth = 6` is `max_depth = 5` here.
   and give a different chain for the same seed.
 - `refresh_every = 100`: every this many sweeps the residuals are recomputed
   from the trees, which removes the rounding drift of their running update.
+- `split_prior = UniformSplitPrior()` (backlog gap 7): the weights of the
+  split variables, as for [`bart`](@ref). [`FixedSplitPrior`](@ref) chooses
+  the variable of a grow in proportion to its weight among those with a
+  cutpoint left (a weight of zero removes it). [`DirichletSplitPrior`](@ref)
+  needs `min_leaf_n = 0`, the model whose tree prior is normalized for every
+  weight vector; its probabilities are updated after every sweep by bartz's
+  exact data augmentation (`SparseConfig(augment = True)`), its
+  concentration by slice sampling. bartz with a minimum number of rows per
+  leaf or decision node samples a different target (the normalizing constant
+  of the truncated tree prior is ignored there), so that combination is
+  refused.
+- `min_leaf_n`: also `0`, which allows empty leaves (bartz's
+  `min_points_per_leaf = None`); a leaf without rows is drawn from its prior.
+- `weights = nothing`, `weight_convention = :precision`: known observation
+  weights with the conventions of [`bart`](@ref): row `i` has noise variance
+  `σ² / ω_i`, `ω_i = w_i` for `:precision` and `1 / w_i²` for
+  `:sd_multiplier` (bartz's `error_scale`). Precision weights, not frequency
+  weights: the noise variance's conditional counts rows. The default `sigest`
+  ignores the weights. Host loops only (refused with a `device`); unit weights
+  give the unweighted chain bit for bit.
+- `sample_leaf_scale = false`: `true` or an [`InverseGammaLeafScale`](@ref)
+  samples the leaf variance after every sweep (bartz's `sigma_mu_df = d` is
+  `InverseGammaLeafScale(; shape = d / 2)`, whose default scale gives the
+  fixed leaf variance as the prior's harmonic mean).
 - `seed = nothing`, `rng = nothing`, `chain = 1`, `cutpoints = nothing`: as
   for [`BARTSampler`](@ref) and [`BARTData`](@ref); chain `c` of a seed uses
   the random stream of `(seed, c)`.
@@ -1093,6 +1118,15 @@ fixed-depth model ([`FixedDepthSampler`](@ref)).
   over the sweeps after burn-in (vectors with one entry per chain), read by
   [`acceptance_rates`](@ref); `nothing` for a fit loaded from a record of
   fit format 3, which did not keep them.
+- `split_probabilities`, `concentration`: under a
+  [`DirichletSplitPrior`](@ref), the `nsave × nchains × G` draws of the group
+  probabilities and the `nsave × nchains` draws of the concentration;
+  `nothing` otherwise.
+- `weights`, `weight_convention`: the observation weights as supplied and
+  their convention, or `nothing` and `:none`. With weights, `sigma` is the
+  noise standard deviation of a row of unit precision.
+- `leaf_variance`: with `sample_leaf_scale`, the `nsave × nchains` draws of
+  the leaf variance on the transformed scale; `nothing` otherwise.
 
 Use `predict(fit, X)`, [`fitted`](@ref fitted(::FixedDepthFit)) and
 [`sigma`](@ref).

@@ -54,6 +54,29 @@ end
             @test BART._fd_check(a) < 1e-4
         end
     end
+    @testset "gap 7 options: Metal against the CPU backend, bit for bit" begin
+        # The split priors and the sampled leaf scale run on the host between
+        # the kernels; observation weights are refused on a device.
+        X, y = friedman_data(17, 2_000, 6)
+        for options in ((; min_leaf_n = 0, split_prior = DirichletSplitPrior()),
+            (; split_prior = FixedSplitPrior([1.0, 2.0, 0.0, 1.0, 3.0, 0.5]),
+                sample_leaf_scale = true),
+            (; min_leaf_n = 0, split_prior = DirichletSplitPrior(; groups = [1, 1, 2, 2, 3, 3]),
+                sample_leaf_scale = InverseGammaLeafScale(; shape = 2.0)))
+            keywords = (max_depth = 5, ntrees = 20, float_type = Float32, refresh_every = 10,
+                seed = 13, options...)
+            a = sample!(FixedDepthSampler(X, y; device = gpu, keywords...), 25)
+            b = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 25)
+            @test same_chain(a, b)
+            @test a.leaf_precision === b.leaf_precision
+            a.split.kind === :dirichlet && @test a.split.state.log_s == b.split.state.log_s &&
+                                                 a.split.state.concentration ===
+                                                 b.split.state.concentration
+        end
+        @test_throws BART.NotImplementedError FixedDepthSampler(X, y; device = gpu,
+            float_type = Float32, weights = fill(2.0, length(y)), seed = 1)
+    end
+
     @testset "fits and prediction" begin
         X, y = friedman_data(3, 800, 5)
         keywords = (max_depth = 4, ntrees = 20, nburn = 10, nsave = 15, nchains = 2,

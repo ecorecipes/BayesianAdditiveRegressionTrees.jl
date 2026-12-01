@@ -329,10 +329,14 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             ("soft", () -> bart_soft(X, y; nsave = 1, weights = u), NIE, "bart_soft"),
             ("flex", () -> bart_flex(X, y; nsave = 1, weights = u), NIE, "bart_flex"),
             ("MIA", () -> bart_mia(X, y; nsave = 1, weights = u), NIE, "bart_mia"),
-            ("fixed depth", () -> bart_fixed_depth(X, y; max_depth = 2, nsave = 1, weights = u),
-                ArgumentError, "bart_fixed_depth"),
-            ("multivariate", () -> bart_multivariate(X, hcat(y, y); max_depth = 2, nsave = 1,
-                weights = u), ArgumentError, "bart_multivariate"),
+            # Backlog gap 7: the fixed-depth and multivariate models take
+            # weights (test/test_fixed_depth_options.jl) on the host with
+            # continuous components; a device and a binary component refuse them.
+            ("fixed depth on a device", () -> bart_fixed_depth(X, y; max_depth = 2, nsave = 1,
+                weights = u, device = :unsupported), NIE, "device"),
+            ("multivariate with a binary component", () -> bart_multivariate(X,
+                hcat(y, labels); outcome_types = [:continuous, :binary], max_depth = 2,
+                nsave = 1, weights = u), NIE, "binary"),
         ]
         for (model, f, kind, name) in refused
             err = try

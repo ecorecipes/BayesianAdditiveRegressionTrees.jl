@@ -82,6 +82,45 @@ checked against an independent enumeration of every move on small supports,
 and the chain against exact posteriors with the noise variance integrated
 (`test/test_fixed_depth.jl`).
 
+## bartz's options: split priors, weights and a sampled leaf scale
+
+The options bartz offers on this model are keywords of
+[`FixedDepthSampler`](@ref) and [`bart_fixed_depth`](@ref):
+
+- `split_prior = FixedSplitPrior(weights)`: the variable of a grow is chosen
+  in proportion to its weight among those with a cutpoint left (bartz's
+  `varprob`).
+- `split_prior = DirichletSplitPrior()` with `min_leaf_n = 0`: Linero's
+  sparse prior (bartz's `SparseConfig`). The split probabilities are updated
+  after every sweep by bartz's exact data augmentation for the variables a
+  node has no cutpoint left for, and the concentration by slice sampling.
+  With `min_leaf_n >= 1` the tree prior is normalized by the probability
+  that every leaf keeps enough rows, which depends on the split
+  probabilities and cannot be computed, so that combination is refused;
+  `min_leaf_n = 0` allows empty leaves, as bartz's `min_points_per_leaf =
+  None` does.
+- `weights` with `weight_convention` (`:precision` or `:sd_multiplier`, the
+  latter bartz's `error_scale`): known per-row error scales, on the host.
+  [`bart_multivariate`](@ref) takes them too, one per row, for continuous
+  components.
+- `sample_leaf_scale = true` or an [`InverseGammaLeafScale`](@ref): the leaf
+  variance is sampled (bartz's `sigma_mu_df = d` is `shape = d / 2`).
+
+```jldoctest fixeddepth
+julia> Xs = hcat(X, reverse(X; dims = 1));
+
+julia> sparse = bart_fixed_depth(Xs, y; max_depth = 2, ntrees = 10, nburn = 50,
+           nsave = 50, min_leaf_n = 0, split_prior = DirichletSplitPrior(),
+           sample_leaf_scale = true, seed = 3);
+
+julia> size(sparse.split_probabilities), size(sparse.leaf_variance)
+((50, 1, 2), (50, 1))
+```
+
+The new conditionals are checked against exact posteriors of small problems,
+by Geweke tests with negative controls, and against bartz's kernels
+(`test/test_fixed_depth_options.jl`, `test/reference/test_bartz_oracles.jl`).
+
 ## GPU and other KernelAbstractions backends
 
 With KernelAbstractions loaded, `device` may be any KernelAbstractions
