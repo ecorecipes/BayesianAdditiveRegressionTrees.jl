@@ -33,8 +33,9 @@ const _MODEL_OPTIONS = (
     constraint_policy = ((:local_legal_rule_prior, :globally_conditioned_prior),
         (:proposal_only_constraints,)),
     # The preprocessing map of preprocessing.jl (M5 interface strand).
-    missing_predictors = ((:reject, :impute_train_fitted, :indicator_and_impute_train_fitted),
-        (:explicit_missing_level, :missing_in_attributes)),
+    # Backlog gap 6: R BART's hot deck, once per chain, inside `bart`.
+    missing_predictors = ((:reject, :impute_train_fitted, :indicator_and_impute_train_fitted,
+            :hotdeck_per_chain), (:explicit_missing_level, :missing_in_attributes)),
     categorical_predictors = ((:reject, :one_hot_train_fitted), (:subset_rules,)),
     # M5: known observation weights, as precision weights (variance
     # sigma2 / w) or standard-deviation multipliers (standard deviation
@@ -217,7 +218,8 @@ Options with one supported value:
 - `labelled_rule_multiplicity = :retain_labelled_rules`
 - `missing_predictors = :reject`: also `:impute_train_fitted` and
   `:indicator_and_impute_train_fitted`, realized from the
-  [`PredictorMap`](@ref) of the data.
+  [`PredictorMap`](@ref) of the data, and `:hotdeck_per_chain`, recorded by
+  `bart(...; missing_values = :hotdeck)` when a predictor value is missing.
 - `categorical_predictors = :reject`: also `:one_hot_train_fitted` (dummy
   coding of unordered and integer codes of ordered categoricals), realized
   from the [`PredictorMap`](@ref) of the data.

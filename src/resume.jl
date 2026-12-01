@@ -17,7 +17,7 @@ const _RESUME_INHERITED = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta, :min
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
     :sample_leaf_scale, :sigest, :float_type, :cutpoints, :response_transform,
     :feature_names, :preprocessing, :outcome, :offset, :nchains, :grow_weight,
-    :prune_weight, :change_weight, :swap_weight, :initial_sigma2, :row_block)
+    :prune_weight, :change_weight, :swap_weight, :initial_sigma2, :row_block, :missing_values)
 # Keywords of `bart` that would replace the state being resumed.
 const _RESUME_REFUSED = (:ngfr, :keep_gfr, :num_features_subsample, :nosplit_penalty,
     :initial_trees)
@@ -140,9 +140,13 @@ function resume(fit::BARTFit; nsave = fit.transition.nsave, nburn = 0,
         parent_transition_sha256 = fit.transition_fingerprint,
         initial_state_sha256 = _chain_states_digest(states), row_block = parent.row_block)
     offsets = fit.offset === nothing ? nothing : copy(fit.offset)
+    # A fit with the hot deck (gap 6): each chain keeps its own imputation,
+    # of the training rows and of the fit's own probes.
+    chain_probes = probes === missing && probe_value !== nothing ? _chain_probes(fit) : nothing
     return _run_and_assemble(fit.data, fit.model, transition, samplers, retained,
         probe_value, false, keep_burnin, offsets, copy(fit.y), fit.sigest,
-        fit.sigest_method, fit.weights !== nothing)
+        fit.sigest_method, fit.weights !== nothing; imputation = fit.imputation,
+        chain_probes = chain_probes)
 end
 
 resume(fit::_SavableFit; kwargs...) = throw(NotImplementedError("resume",
@@ -167,7 +171,7 @@ function _resume_samplers(fit::BARTFit{T}, seed::UInt64, check_every) where {T}
                                   "$(typeof(model))"))
     labels = model isa _BinaryConfig ? Bool[v == one(T) for v in fit.data.y] : nothing
     samplers = map(1:parent.nchains) do chain
-        _sampler(fit.data, fit.sigest, fit.sigest_method; outcome = outcome,
+        _sampler(_chain_data(fit, chain), fit.sigest, fit.sigest_method; outcome = outcome,
             labels = labels, grow_weight = parent.grow_weight,
             prune_weight = parent.prune_weight, change_weight = parent.change_weight,
             swap_weight = parent.swap_weight, weights = fit.weights,

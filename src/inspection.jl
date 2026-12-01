@@ -314,10 +314,11 @@ function tree_nodes(fit::BARTFit; X = nothing, draw = nothing, chain = nothing)
     for c in chains, d in draws
         forest = forests[c]
         first = (d - 1) * forest.ntrees
+        rows = _chain_rows_bins(fit, X, bins, c)
         for j in 1:forest.ntrees
             tree = _tree_from_forest(forest, first + j)
             before = length(table.tree)
-            _push_nodes!(table, tree, j, data, binary, _node_counts(tree, bins))
+            _push_nodes!(table, tree, j, data, binary, _node_counts(tree, rows))
             for _ in before+1:length(table.tree)
                 push!(chain_column, c)
                 push!(draw_column, d)
@@ -326,6 +327,12 @@ function tree_nodes(fit::BARTFit; X = nothing, draw = nothing, chain = nothing)
     end
     return (; chain = chain_column, draw = draw_column, table...)
 end
+
+# The rows a chain's trees are evaluated at: those of `X` (binned as
+# `bins`), or the chain's own training rows, which differ between chains
+# only when the hot deck imputed them (gap 6).
+_chain_rows_bins(fit::BARTFit, X, bins, chain::Int) =
+    (X === nothing && fit.imputation !== nothing) ? _chain_data(fit, chain).bins : bins
 
 function tree_nodes(sampler::BARTSampler; X = nothing)
     data = sampler.data
@@ -398,15 +405,17 @@ function leaf_membership(fit::BARTFit, X = nothing; draw = nothing, chain = 1)
         d, c = _check_draw_chain(fit, draw, chain)
         out = Matrix{Int32}(undef, nrows, ntrees)
         first = (d - 1) * ntrees
+        rows = _chain_rows_bins(fit, X, bins, c)
         for j in 1:ntrees, i in 1:nrows
-            out[i, j] = _retained_leaf(forests[c], first + j, bins, i)
+            out[i, j] = _retained_leaf(forests[c], first + j, rows, i)
         end
         return out
     end
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
     out = Array{Int32,4}(undef, nsave, nchains, nrows, ntrees)
+    chain_rows = [_chain_rows_bins(fit, X, bins, c) for c in 1:nchains]
     for j in 1:ntrees, i in 1:nrows, c in 1:nchains, d in 1:nsave
-        out[d, c, i, j] = _retained_leaf(forests[c], (d - 1) * ntrees + j, bins, i)
+        out[d, c, i, j] = _retained_leaf(forests[c], (d - 1) * ntrees + j, chain_rows[c], i)
     end
     return out
 end
@@ -483,7 +492,11 @@ function projection_weights(fit::BARTFit, X = nothing)
     H = zeros(nrows, n)
     scale = 1.0 / (nsave * nchains * ntrees)
     members = Vector{Vector{Int}}()
-    for forest in forests, d in 1:nsave, j in 1:ntrees
+    # With the hot deck (gap 6), each chain's training rows are its own.
+    chain_train = [_chain_rows_bins(fit, nothing, data.bins, c) for c in 1:nchains]
+    for (c, forest) in enumerate(forests), d in 1:nsave, j in 1:ntrees
+        train = chain_train[c]
+        X === nothing && (bins = train)
         index = (d - 1) * ntrees + j
         nleaf = forest.offset[index+1] - forest.offset[index]
         length(members) < nleaf && append!(members, [Int[] for _ in 1:nleaf-length(members)])
@@ -561,7 +574,7 @@ function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {
         if warm.fitted_draws !== nothing
             copy(warm.fitted_draws)
         elseif warm.forests !== nothing
-            _warmup_fitted(fit, warm, fit.data.bins, fit.offset)
+            _warmup_fitted(fit, warm, _training_bins(fit), fit.offset)
         else
             nothing
         end
@@ -578,14 +591,15 @@ function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {
         fitted = fitted)
 end
 
-function _warmup_fitted(fit::BARTFit{T}, warm::_WarmupDraws{T}, bins::AbstractMatrix,
-    offsets) where {T}
+# `bins` is one matrix for every chain, or one per chain (the training rows of
+# a fit with the hot deck, gap 6).
+function _warmup_fitted(fit::BARTFit{T}, warm::_WarmupDraws{T}, bins, offsets) where {T}
     nwarm = length(warm.phase)
-    nrows = size(bins, 1)
+    nrows = size(bins isa AbstractMatrix ? bins : bins[1], 1)
     out = Array{T,3}(undef, nwarm, length(warm.forests), nrows)
     acc = Vector{T}(undef, nrows)
     for (chain, forest) in enumerate(warm.forests), draw in 1:nwarm
-        _retained_fits!(acc, forest, draw, bins)
+        _retained_fits!(acc, forest, draw, bins isa AbstractMatrix ? bins : bins[chain])
         for i in 1:nrows
             out[draw, chain, i] = _draw_value(fit, acc[i])
         end

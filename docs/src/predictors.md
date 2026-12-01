@@ -147,7 +147,9 @@ fit_missing.data.feature_names
 ```
 
 A matrix cannot carry these options; wrap it with `Tables.table` to give its
-columns names and pass it as a table.
+columns names and pass it as a table. A matrix with `missing` or `NaN`
+entries can instead be fitted with `bart(X, y; missing_values = :hotdeck)`,
+R BART's hot deck, once per chain (see [`bart`](@ref)).
 
 ## Cutpoint grids
 

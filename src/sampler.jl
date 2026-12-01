@@ -239,8 +239,8 @@ of the response, because a `BARTData` does not keep the predictor matrix that
 # Embedding
 
 Between calls of [`sample!`](@ref) the data the chain conditions on can be
-replaced: [`set_response!`](@ref), [`set_offset!`](@ref) and
-[`set_weights!`](@ref). [`fitted`](@ref fitted(::BARTSampler)) returns the
+replaced: [`set_response!`](@ref), [`set_offset!`](@ref),
+[`set_weights!`](@ref) and [`set_predictor!`](@ref). [`fitted`](@ref fitted(::BARTSampler)) returns the
 current fit of the ensemble at the training rows and `predict(sampler, X)`
 at new rows; the trees are `sampler.trees[j].tree`. The `model` record
 describes the response, offsets and weights the sampler was created with.
@@ -288,8 +288,11 @@ julia> sampler.sigest_method
 ```
 """
 mutable struct BARTSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,M<:AbstractModelConfig}
-    const data::BARTData{T,B}
-    const model::M
+    # Not `const`: `set_predictor!` installs data with replaced columns, and
+    # `set_response!(...; update_scale = true)` a new response transform with
+    # the model record carried to it (src/live_updates.jl, backlog gap 16).
+    data::BARTData{T,B}
+    model::M
     const prior::TreePrior
     const proposal::MoveProposal
     # The leaf variance; it changes only with a sampled leaf scale.
@@ -991,7 +994,7 @@ function _refresh_target!(sampler::BARTSampler{T}) where {T}
 end
 
 """
-    set_response!(sampler::BARTSampler, y) -> sampler
+    set_response!(sampler::BARTSampler, y; update_scale = false) -> sampler
 
 Replace the training response of `sampler` between sweeps, keeping the trees,
 leaf values and noise variance. For a Gaussian model `y` is in the original
@@ -1004,6 +1007,17 @@ other blocks.
 
 The calibration of the priors (the response transform, `lambda`) and the
 `model` record are not changed.
+
+With `update_scale = true` (Gaussian only, dbarts' `setResponse`) the
+response transform is refitted to `y` minus the offsets by the rule of
+[`BARTData`](@ref) (the range mapped to `[-0.5, 0.5]`); the noise variance
+and the scale of its prior (`lambda`) are held fixed in original units, so
+their transformed values change by the squared ratio of the old and new
+scales; the leaf values and the leaf prior stay on the transformed scale, so
+the fit in original units is mapped affinely, `c' + (s'/s)(f - c)`. The
+`model` record then describes the new transform. This makes the prior depend
+on the response and is meant for burn-in. A sampler built with a supplied
+`response_transform` refuses it.
 
 # Example
 
@@ -1025,10 +1039,15 @@ julia> sample!(sampler, 5); validate_sampler(sampler)
 true
 ```
 """
-function set_response!(sampler::BARTSampler{T}, y::AbstractVector) where {T}
+function set_response!(sampler::BARTSampler{T}, y::AbstractVector;
+    update_scale = false) where {T}
     n = length(sampler.target)
     length(y) == n || throw(ArgumentError(
         "y must have one element per training row ($n), got length $(length(y))"))
+    update_scale isa Bool || throw(ArgumentError(
+        "update_scale must be true or false, got $(repr(update_scale))"))
+    update_scale && return _rescale_response!(sampler, _materialize_vector(T, "y", y),
+        copy(sampler.offsets))
     if _is_probit(sampler)
         bits = _check_binary_labels(y)
         copyto!(sampler.labels, bits)
@@ -1042,14 +1061,19 @@ function set_response!(sampler::BARTSampler{T}, y::AbstractVector) where {T}
 end
 
 """
-    set_offset!(sampler::BARTSampler, offset) -> sampler
+    set_offset!(sampler::BARTSampler, offset; update_scale = false) -> sampler
 
 Set known per-row offsets, in the original units of the response, between
 sweeps: the model becomes `y_i = offset_i + c + s f(x_i) + ε_i` for a
 Gaussian model and `P(y_i = 1) = Φ(o + offset_i + f(x_i))` for a probit
 model, where the trees fit what the offsets leave. `offset` is a vector with
-one finite value per training row, or `nothing` to remove the offsets. The
-trees and leaf values are kept.
+one finite value per training row, a number (used for every row), or
+`nothing` to remove the offsets. The trees and leaf values are kept, and so
+is the response transform: the fit of the trees at a zero offset does not
+change. With `update_scale = true` (Gaussian only; dbarts'
+`setOffset(updateScale = TRUE)`) the response transform is refitted to the
+response minus the new offsets, as [`set_response!`](@ref) describes; it is
+meant for burn-in.
 
 # Example
 
@@ -1066,16 +1090,27 @@ julia> sample!(sampler, 10); validate_sampler(sampler)
 true
 ```
 """
-function set_offset!(sampler::BARTSampler{T}, offset) where {T}
+function set_offset!(sampler::BARTSampler{T}, offset; update_scale = false) where {T}
     n = length(sampler.target)
-    if offset === nothing
-        empty!(sampler.offsets)
+    update_scale isa Bool || throw(ArgumentError(
+        "update_scale must be true or false, got $(repr(update_scale))"))
+    values = if offset === nothing
+        T[]
     else
-        values = _materialize_vector(T, "offset", offset)
+        v = offset isa Real && !(offset isa Bool) ? fill(offset, n) : offset
+        v isa AbstractVector || throw(ArgumentError(
+            "offset must be a vector, a number or nothing, got $(typeof(offset))"))
+        values = _materialize_vector(T, "offset", v)
         length(values) == n || throw(ArgumentError(
             "offset must have one element per training row ($n), got length " *
             "$(length(values))"))
         all(isfinite, values) || throw(ArgumentError("offset must be finite"))
+        values
+    end
+    update_scale && return _rescale_response!(sampler, copy(sampler.response), values)
+    if isempty(values)
+        empty!(sampler.offsets)
+    else
         resize!(sampler.offsets, n)
         copyto!(sampler.offsets, values)
     end

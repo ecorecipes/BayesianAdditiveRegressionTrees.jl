@@ -122,9 +122,10 @@
                 :supplied_affine),
             cutpoints = (:training_midpoints, :training_quantiles, :training_uniform,
                 :supplied_grid),
-            # M5: the preprocessing map of a table records these two.
+            # M5: the preprocessing map of a table records these two; gap 6
+            # adds the hot deck of `bart(...; missing_values = :hotdeck)`.
             missing_predictors = (:reject, :impute_train_fitted,
-                :indicator_and_impute_train_fitted),
+                :indicator_and_impute_train_fitted, :hotdeck_per_chain),
             categorical_predictors = (:reject, :one_hot_train_fitted),
             variable_mass = (:uniform_eligible_variables, :uniform_all_variables),
             forced_terminal_policy = (:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth),

@@ -581,8 +581,8 @@ import SpecialFunctions
     @testset "fit format 8" begin
         fit = bart_bma(X, y; ntrees = 2, rules = :grid, gridsize = 6)
         document = BART._fit_document(fit)
-        @test document["version"] == 8
-        @test BART._FIELDS_ADDED[end] == (8 => BART._FIELDS_ADDED_V8)
+        @test document["version"] == BART._FIT_FORMAT_VERSION >= 8
+        @test BART._FIELDS_ADDED[5] == (8 => BART._FIELDS_ADDED_V8)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V8) ==
               Dict("BMAFit" => ["calibration", "outcome", "tree_prior", "spike", "ystar"])
         loaded = BART._fit_from_document(deepcopy(document))

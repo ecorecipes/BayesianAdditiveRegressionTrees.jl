@@ -356,7 +356,10 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
 
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
     nrows = length(row_indices)
-    bins = data.bins[row_indices, :]
+    # Each chain's own training rows: they differ between chains only when
+    # the hot deck imputed them (gap 6).
+    chain_bins = fit.imputation === nothing ? [data.bins[row_indices, :]] :
+                 [_chain_data(fit, c).bins[row_indices, :] for c in 1:nchains]
     draws = Array{T,3}(undef, nsave, nchains, G)
     tail = (1 - probability) / 2
     ice_mean = ice ? Matrix{T}(undef, nrows, G) : nothing
@@ -366,14 +369,14 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
     values_by_row = ice ? Matrix{T}(undef, nsave * nchains, nrows) : Matrix{T}(undef, 0, 0)
     acc = Vector{T}(undef, nrows)
     for g in 1:G
-        for (c, j) in enumerate(columns), i in 1:nrows
+        for bins in chain_bins, (c, j) in enumerate(columns), i in 1:nrows
             bins[i, j] = grid_bins[g, c]
         end
         index = 0
         for (chain, forest) in enumerate(forests), draw in 1:nsave
             index += 1
             total = 0.0
-            _retained_fits!(acc, forest, draw, bins)
+            _retained_fits!(acc, forest, draw, chain_bins[min(chain, length(chain_bins))])
             for i in 1:nrows
                 # The value `predict` reports for this draw (outcome_predict.jl).
                 value = _draw_value(fit, acc[i])
