@@ -117,6 +117,17 @@ any other level; a missing value in new data then routes through it.
 Without it a missing categorical value is an error, as is a missing
 numeric value.
 
+**Prior draws.** [`flex_prior_draws`](@ref) draws trees from this prior
+on given predictors, without a response, and reports how they partition the
+rows: the numbers of leaves, of leaves with one row and with none, the leaf
+sizes, the rule counts and the proportion of draws in which two rows share
+a leaf (the co-clustering kernel), as flexBART's `rflexBART` does for prior
+elicitation.
+
+```@docs
+flex_prior_draws
+```
+
 ## The sampler
 
 Each iteration updates every tree of every ensemble in turn: one grow or

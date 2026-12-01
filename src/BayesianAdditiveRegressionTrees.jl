@@ -105,7 +105,7 @@ export AFTFit, bart_aft, hotdeck_impute
 export BARTClassifier
 # M9: categorical subset rules, network and nested priors, varying
 # coefficients (src/flex/).
-export bart_flex, FlexFit, varying_coefficients
+export bart_flex, FlexFit, varying_coefficients, flex_prior_draws
 # M9: particle Gibbs with a likelihood supplied by the caller, and the
 # AbstractMCMC/Distributions entry points for Turing (src/pgbart.jl).
 export ParticleGibbsSampler, set_loglikelihood!, bart_particle_gibbs, ParticleGibbsFit, bart_prior, PGBART

@@ -72,7 +72,7 @@
         # M9: soft trees.
         :SoftFit, :bart_soft,
         # M9: categorical subset rules and varying coefficients (src/flex/).
-        :bart_flex, :FlexFit, :varying_coefficients,
+        :bart_flex, :FlexFit, :varying_coefficients, :flex_prior_draws,
         # M9: bartMachine features and BART-BMA.
         :MIAFit, :bart_mia, :interaction_counts,
         :PermutationSelection, :permutation_selection, :interaction_detection,

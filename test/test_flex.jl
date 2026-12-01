@@ -298,6 +298,63 @@ nested_setting(option, nest_c; nest_v = true) = FR.Setting(
         end
     end
 
+    @testset "prior tree draws and the co-clustering kernel" begin
+        X = (g = repeat(["a", "b", "c"], 4), x = collect(1.0:12))
+        d = flex_prior_draws(X; ndraws = 300, seed = 4)
+        @test d == flex_prior_draws(X; ndraws = 300, seed = 4)
+        @test d.seed == 4 && d.predictors == ["g", "x"]
+        K = d.coclustering
+        @test K == K' && all(K[i, i] == 1 for i in 1:12) && all(0 .<= K .<= 1)
+        @test all(sum.(d.leaf_sizes) .== 12)
+        @test d.nleaves == length.(d.leaf_sizes)
+        @test d.nsingleton == [count(==(1), s) for s in d.leaf_sizes]
+        @test d.nempty == [count(==(0), s) for s in d.leaf_sizes]
+        @test vec(sum(d.varcounts; dims = 2)) == d.nleaves .- 1
+        # A prior that never splits: one leaf holding every row.
+        d0 = flex_prior_draws(X; ndraws = 20, alpha = 1e-300, seed = 1)
+        @test all(==(1), d0.nleaves) && all(==([12]), d0.leaf_sizes)
+        @test all(==(1.0), d0.coclustering) && all(==(0), d0.nempty)
+        @test_throws ArgumentError flex_prior_draws(X; ndraws = 0, seed = 1)
+        @test_throws ArgumentError flex_prior_draws(X; graph_cut = :spectral, seed = 1)
+        @test_throws ArgumentError flex_prior_draws(X; nest_variables = true, seed = 1)
+        # Against the enumerated prior: the expected number of leaves, of
+        # empty and singleton leaves and the co-clustering kernel.
+        for (S, codes) in [
+            (FR.Setting(kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
+                    alpha = 0.9, beta = 1.0),
+                Int32[0 0; 1 0; 2 0; 0 1; 1 1; 2 2; 2 2]),
+            (FIEDLER_SETTINGS[3][2], collect(Int32[0 1 1 2 3 3]'))]
+            support = FR.all_trees(S)
+            n = size(codes, 1)
+            rows = [collect(codes[i, :]) for i in 1:n]
+            E_leaves = sum(p * length(FR.leaves(t)) for (t, p) in support)
+            function sizes(t)
+                paths = [FR.leaf_path(t, r) for r in rows]
+                [count(==(l), paths) for l in FR.leaves(t)]
+            end
+            E_empty = sum(p * count(==(0), sizes(t)) for (t, p) in support)
+            E_single = sum(p * count(==(1), sizes(t)) for (t, p) in support)
+            E_K = sum(p * [FR.leaf_path(t, rows[i]) == FR.leaf_path(t, rows[j])
+                           for i in 1:n, j in 1:n] for (t, p) in support)
+            N = 200_000
+            out = BART._flex_prior_draws(Xoshiro(20261130), flex_prior_of(S), codes, N)
+            for (x, m) in [(out.nleaves, E_leaves), (out.nempty, E_empty),
+                (out.nsingleton, E_single)]
+                v = sum(abs2, x .- m) / N
+                v > 0 && @test abs(sum(x) / N - m) <= 4.5 * sqrt(v / N)
+            end
+            for i in 1:n, j in 1:n
+                p = E_K[i, j]
+                # Probabilities of 0 or 1 up to the rounding of the sum.
+                if p < 1e-9 || p > 1 - 1e-9
+                    @test out.coclustering[i, j] == round(p)
+                    continue
+                end
+                @test abs(out.coclustering[i, j] - p) <= 4.5 * sqrt(p * (1 - p) / N)
+            end
+        end
+    end
+
     @testset "option 3 never splits a two-predictor component without a run" begin
         S = nested_setting(3, false)
         @test FR.split_prob(S, Any[]) == 0
