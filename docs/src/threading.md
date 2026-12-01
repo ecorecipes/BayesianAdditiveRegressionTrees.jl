@@ -50,6 +50,23 @@ The leaf values and the tree moves are drawn by the chain's own task in the
 same order as without the option. The grow-from-root sweeps of `ngfr` are
 not threaded.
 
+## Measured speedups
+
+On one Apple M3 Pro (6 performance and 6 efficiency cores) shared with other
+work (load average 4 to 9), Friedman 1 with 200 trees, the time per sweep
+was:
+
+| rows | `row_block` | 1 thread | 6 threads |
+| ---: | ---: | ---: | ---: |
+| 10,000 | 1,024 | 9.6 ms | 5.7 ms |
+| 100,000 | 1,024 | 86.7 ms | 28.6 ms |
+| 100,000 | 4,096 | 85.2 ms | 31.2 ms |
+| 1,000,000 | 4,096 | 838.6 ms | 229.6 ms |
+
+Without the option a sweep took 9.5, 84.4 and 833.4 ms. Blocks of 16,384
+rows were slower at 100,000 rows. Other machines, other loads and long
+chains with large trees will differ.
+
 ## Choosing the block and the threads
 
 Each chain of `bart` uses `fld(nthreads, nchains)` threads for its rows, so
