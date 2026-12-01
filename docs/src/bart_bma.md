@@ -49,17 +49,56 @@ true
 
 Predictions average each model's posterior mean with the model weights. The
 prediction interval is exact for the mixture of the models' Student `t`
-predictive distributions.
+predictive distributions; [`credible_interval`](@ref credible_interval(::BMAFit, ::Any))
+is the same mixture for the regression function `f(x)`. Both also take
+`method = :gibbs`, the post-hoc Gibbs sampler of bartBMA run on each model
+with its trees fixed (with the exact full conditional of the noise variance,
+which bartBMA's sampler does not use).
 
-How the package's search and predictions compare with bartBMA 1.0 on
-declared workloads, and where the two searches differ, is recorded in the
-repository's report (`lab/wiki/parity/bartbma.md`).
+## The noise prior
+
+`λ` is calibrated as bartBMA 1.0 calibrates it (`calibration = :noncentral`):
+`σ̂² q / ν` with `q` the lower-tail `calibration_q` quantile of a non-central
+chi-squared distribution with `ν` degrees of freedom and non-centrality 1,
+`σ̂` the standard deviation of `y*`. The prior then puts small probability
+(0.04 at the defaults) on `σ < σ̂`. `calibration = :central` gives the
+calibration of Chipman, George and McCulloch instead, under which that
+probability is `calibration_q`.
+
+## Probit, treatment effects and the spike-and-tree prior
+
+`outcome = ProbitOutcome()` runs the same search on fixed latents `±3.1`
+and predicts `Φ` of the averaged latent mean. For a design whose first column
+is a 0/1 treatment, [`cate`](@ref cate(::BMAFit, ::Any)) gives the exact
+individual treatment effects with their intervals and
+[`ate`](@ref ate(::BMAFit, ::Any)) the sample average effect over chosen rows
+(all, the treated or the untreated). `tree_prior = :spike_and_tree` replaces
+the tree prior by a proper version of bartBMA's spike-and-tree prior.
+
+```jldoctest bma
+julia> z = repeat([0.0, 1.0], 30);
+
+julia> tfit = bart_bma([z x], x .+ 2 .* z .+ 0.05 .* sin.(1:60); ntrees = 2);
+
+julia> effect = ate(tfit, reshape(x, :, 1));
+
+julia> effect.lower < effect.estimate < effect.upper
+true
+```
+
+How the package's search, scores and predictions compare with bartBMA 1.0
+on declared workloads, and where the package departs from the engine on
+purpose, is recorded in the repository's report
+(`lab/wiki/parity/bartbma.md`).
 
 ```@docs
 bart_bma
 BMAFit
 predict(::BMAFit, ::Any)
+predict_latent(::BMAFit, ::Any)
 predictive_interval(::BMAFit, ::Any)
 credible_interval(::BMAFit, ::Any)
+cate(::BMAFit, ::Any)
+ate(::BMAFit, ::Any)
 variable_inclusion(::BMAFit)
 ```

@@ -3,19 +3,19 @@
  "manifest": "test/reference/bartbma-comparison-manifest.json",
  "results": [
   {
-   "agreement": 0.3129074935081495,
+   "agreement": 0.3098272413187732,
    "best_bic_engine": 260.3618769351907,
-   "best_bic_julia": 205.76314572116024,
+   "best_bic_julia": 240.29072249432193,
    "coverage_engine": 0.956,
-   "coverage_julia": 0.932,
-   "engine_seconds": 0.34598302841186523,
+   "coverage_julia": 0.964,
+   "engine_seconds": 0.3082270622253418,
    "engine_version": "1.0",
-   "julia_seconds": 1.9024159908294678,
+   "julia_seconds": 2.5979230403900146,
    "nmodels_engine": 1,
-   "nmodels_julia": 63,
+   "nmodels_julia": 100,
    "rmse_engine": 2.1020209649022052,
-   "rmse_julia": 2.2035320072592963,
-   "rmse_ratio": 1.0482921169921888,
+   "rmse_julia": 2.1935064523371564,
+   "rmse_ratio": 1.0435226332003817,
    "rounds_julia": 5,
    "verdicts": {
     "agreement": "fail",
@@ -25,19 +25,19 @@
    "workload": "friedman_n200_p5"
   },
   {
-   "agreement": 0.02472481352473314,
+   "agreement": 0.03180118390064682,
    "best_bic_engine": 155.39520966098226,
-   "best_bic_julia": 123.94360797008183,
+   "best_bic_julia": 155.39520966098286,
    "coverage_engine": 0.974,
-   "coverage_julia": 0.954,
-   "engine_seconds": 0.3213839530944824,
+   "coverage_julia": 0.978,
+   "engine_seconds": 0.30090880393981934,
    "engine_version": "1.0",
-   "julia_seconds": 0.0495150089263916,
+   "julia_seconds": 0.05391407012939453,
    "nmodels_engine": 3,
-   "nmodels_julia": 6,
+   "nmodels_julia": 7,
    "rmse_engine": 0.24118520975808502,
-   "rmse_julia": 0.23420033548541314,
-   "rmse_ratio": 0.9710393755915717,
+   "rmse_julia": 0.23247052107835137,
+   "rmse_ratio": 0.9638672342782764,
    "rounds_julia": 5,
    "verdicts": {
     "agreement": "pass",
@@ -47,19 +47,19 @@
    "workload": "step_n150_p3"
   },
   {
-   "agreement": 0.31039851761565296,
+   "agreement": 0.31140100351213135,
    "best_bic_engine": 370.14908613730773,
-   "best_bic_julia": 274.41693517378917,
+   "best_bic_julia": 324.71204983468806,
    "coverage_engine": 0.952,
-   "coverage_julia": 0.94,
-   "engine_seconds": 0.4105808734893799,
+   "coverage_julia": 0.954,
+   "engine_seconds": 0.3757970333099365,
    "engine_version": "1.0",
-   "julia_seconds": 0.8194530010223389,
+   "julia_seconds": 2.0932459831237793,
    "nmodels_engine": 1,
-   "nmodels_julia": 78,
+   "nmodels_julia": 100,
    "rmse_engine": 2.1581112952738444,
-   "rmse_julia": 1.9936735217173016,
-   "rmse_ratio": 0.9238047760017506,
+   "rmse_julia": 2.0092222431653033,
+   "rmse_ratio": 0.9310095580174198,
    "rounds_julia": 5,
    "verdicts": {
     "agreement": "fail",
@@ -69,5 +69,141 @@
    "workload": "friedman_n300_p10_grid"
   }
  ],
- "written": "2026-11-29T03:19:36.883"
+ "score_parity": [
+  {
+   "best_bic_engine": 40.259410376654884,
+   "best_bic_package": 40.259410376655,
+   "bic_rel": 2.8238574946328402e-15,
+   "engine_version": "1.0",
+   "interval_diff_transformed": 1.0090975315941244e-8,
+   "lambda_engine": 0.26478599641655093,
+   "lambda_package": 0.26478599641655237,
+   "lambda_rel": 5.4507789367462485e-15,
+   "nmodels_engine": 1,
+   "nmodels_package": 1,
+   "sigma_rel": 1.787552857371858e-16,
+   "verdicts": {
+    "bic": "pass",
+    "interval": "fail",
+    "lambda": "pass"
+   },
+   "workload": "sp_step_n60"
+  },
+  {
+   "best_bic_engine": 105.65609859803871,
+   "best_bic_package": 86.77514216996525,
+   "bic_rel": 5.380041437746519e-16,
+   "engine_version": "1.0",
+   "interval_diff_transformed": 1.1900892309543339e-8,
+   "lambda_engine": 0.12278862655490526,
+   "lambda_package": 0.1227886265549058,
+   "lambda_rel": 4.4078489978283916e-15,
+   "nmodels_engine": 1,
+   "nmodels_package": 100,
+   "sigma_rel": 2.6249880360310478e-16,
+   "verdicts": {
+    "bic": "pass",
+    "interval": "fail",
+    "lambda": "pass"
+   },
+   "workload": "sp_friedman_grid_n100"
+  },
+  {
+   "best_bic_engine": 217.40328551795324,
+   "best_bic_package": 205.34256401563806,
+   "bic_rel": 0.0025773710898504324,
+   "engine_version": "1.0",
+   "lambda_engine": 0.6794726815859589,
+   "lambda_package": 0.6794726815859629,
+   "lambda_rel": 5.8822127761216475e-15,
+   "nmodels_engine": 3,
+   "nmodels_package": 100,
+   "sigma_rel": 4.46354985832386e-16,
+   "verdicts": {
+    "bic": "fail",
+    "lambda": "pass"
+   },
+   "workload": "sp_probit_n80"
+  },
+  {
+   "engine_error": [
+    "the bartBMA tree adapter failed:",
+    "Error: No trees can be grown for the number of iterations desired, as no splits were found.Please try fewer iterations.",
+    "In addition: Warning message:\nIn BART_BMA_sumLikelihood(less_greedy, spike_tree, s_t_hyperprior,  :\n  subscript out of bounds (index 0 >= vector size 0)\nExecution halted\n"
+   ],
+   "workload": "sp_spike_beta_n60"
+  },
+  {
+   "best_bic_engine": 120.87369350697395,
+   "best_bic_package": 114.47739018911349,
+   "bic_package_prior_minus_engine": [
+    -1.030187201450417,
+    0.5916729835609118
+   ],
+   "bic_rel": 1.763517061019827e-15,
+   "engine_version": "1.0",
+   "interval_diff_transformed": 5.695319705841349e-10,
+   "lambda_engine": 0.30162982623088425,
+   "lambda_package": 0.301629826230886,
+   "lambda_rel": 5.8891949168200895e-15,
+   "nmodels_engine": 2,
+   "nmodels_package": 7,
+   "sigma_rel": 5.024472943627719e-16,
+   "verdicts": {
+    "bic": "pass",
+    "interval": "pass",
+    "lambda": "pass"
+   },
+   "workload": "sp_spike_fixed_n60"
+  },
+  {
+   "average_estimate_diff_transformed": 5.291816269774643e-16,
+   "average_interval_diff_transformed": 2.6378983661840154e-9,
+   "best_bic_engine": 95.42204093647399,
+   "best_bic_package": 88.86275027831515,
+   "bic_rel": 1.1914106699656696e-15,
+   "engine_version": "1.0",
+   "ite_estimate_diff_transformed": 1.1339606292374235e-16,
+   "ite_interval_diff_transformed": 4.762296268945414e-9,
+   "lambda_engine": 0.14591899162030844,
+   "lambda_package": 0.14591899162030905,
+   "lambda_rel": 4.184668882120016e-15,
+   "nmodels_engine": 1,
+   "nmodels_package": 4,
+   "sigma_rel": 3.611950154302701e-16,
+   "verdicts": {
+    "bic": "pass",
+    "lambda": "pass",
+    "treatment_effects": "pass"
+   },
+   "workload": "sp_ite_n100"
+  },
+  {
+   "best_bic_engine": 133.39342443000393,
+   "best_bic_package": 119.05732468451745,
+   "bic_package_prior_minus_engine": [
+    -11.545177698084586,
+    -8.772589223266266,
+    -8.772589223266266,
+    -6.000000748447874,
+    -6.000000748448031
+   ],
+   "bic_rel": 6.392003852930063e-16,
+   "engine_version": "1.0",
+   "interval_diff_transformed": 6.530845219395231e-10,
+   "lambda_engine": 0.2534837524774402,
+   "lambda_package": 0.2534837524774413,
+   "lambda_rel": 4.37985872378138e-15,
+   "nmodels_engine": 5,
+   "nmodels_package": 15,
+   "sigma_rel": 1.8269696606116055e-16,
+   "verdicts": {
+    "bic": "pass",
+    "interval": "pass",
+    "lambda": "pass"
+   },
+   "workload": "sp_spike_beta_grid_n60"
+  }
+ ],
+ "written": "2026-12-01T16:09:07.777"
 }

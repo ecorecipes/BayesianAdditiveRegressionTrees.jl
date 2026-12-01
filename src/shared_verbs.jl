@@ -778,41 +778,6 @@ _acceptance_reason(::MultinomialFit) = "call it on each binary model in `fit.fit
 _acceptance_reason(fit) =
     "a $(nameof(typeof(fit))) does not record the acceptance counts of its tree moves"
 
-# ─── credible_interval for BART-BMA ─────────────────────────────────────────
-
-"""
-    credible_interval(fit::BMAFit, X; kwargs...)
-
-Refused with an `ArgumentError`. BART-BMA averages over a window of models
-found by a greedy search, not over posterior draws, so there are no draws of
-the regression function to take quantiles of. The bartBMA specification
-defines two kinds of interval: the exact mixture-of-`t` interval, which is
-an interval for a new observation ([`predictive_interval`](@ref)), and an
-interval for `f(x)` formed from post-hoc Gibbs chains run on each model of
-the window (`pred_expectation_intervals_bbma_GS`), which this package does
-not implement (the post-hoc Gibbs samplers are an open item). An exact
-interval for `f(x)` under the mixture is not part of the specification, and
-none is substituted.
-
-# Example
-
-```jldoctest
-julia> using BayesianAdditiveRegressionTrees
-
-julia> x = collect(range(0, 1; length = 40)); X = reshape(x, :, 1);
-
-julia> fit = bart_bma(X, 2 .* x; ntrees = 2);
-
-julia> try credible_interval(fit, X) catch err; err isa ArgumentError end
-true
-```
-"""
-credible_interval(fit::BMAFit, X; kwargs...) = _throw_verb_refused("credible_interval", fit,
-    "BART-BMA averages over a window of models, not posterior draws; the bartBMA " *
-    "specification defines an interval for f(x) only through post-hoc Gibbs chains " *
-    "(pred_expectation_intervals_bbma_GS), which are not implemented. predictive_interval " *
-    "gives the exact mixture-of-t interval for a new observation")
-
 # ─── Scalar functionals for convergence diagnostics and Chains ──────────────
 
 # The noise standard deviation draws of a fit (`nsave × nchains`), or nothing.
