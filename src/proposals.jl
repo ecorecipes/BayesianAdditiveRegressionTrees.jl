@@ -496,6 +496,9 @@ mutable struct ProposalWorkspace{T<:AbstractFloat}
     proposed_splittable::Vector{Bool}
     proposed_stats::Vector{LeafSufficientStats{T}}
     ngrow_to::Int
+    # Within-chain threading (`row_block`, src/rowthreads.jl); off unless a
+    # sampler sets it.
+    rowpar::_RowParallel{T}
 
     function ProposalWorkspace(data::BARTData{T}; weights = nothing) where {T}
         n, p = size(data.bins)
@@ -508,7 +511,7 @@ mutable struct ProposalWorkspace{T<:AbstractFloat}
             _histogram_scratch(data), _grid_sizes(data), w, _PENDING_NONE, nothing, NO_NODE,
             NO_NODE, NO_NODE, 0, false, false, empty, empty, empty, zeros(Int32, cap),
             zeros(Int32, cap), zeros(Int32, cap), zeros(Int32, cap), fill(false, cap),
-            fill(empty, cap), 0)
+            fill(empty, cap), 0, _RowParallel{T}())
     end
 end
 
@@ -606,12 +609,12 @@ function _grow_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
 
     count = Int(state.count[node])
     scratch = workspace.scratch
-    nleft = _split_into!(scratch, state.indices, Int(state.first[node]), count, bins,
-        variable, cutpoint)
+    nleft = _split_rows!(workspace.rowpar, scratch, state.indices, Int(state.first[node]),
+        count, bins, variable, cutpoint)
     left_rows = view(scratch, 1:nleft)
     right_rows = view(scratch, nleft+1:count)
-    left_stats = _stats_of(r, workspace.weights, left_rows)
-    right_stats = _stats_of(r, workspace.weights, right_rows)
+    left_stats, right_stats = _rows_stats2(workspace.rowpar, r, workspace.weights, scratch,
+        1, nleft, count)
     depth = Int(tree.depth[node])
     left_splittable, right_splittable = if prior.grid
         _grid_children_splittable(workspace.legal_first, workspace.legal_count, prior,
@@ -672,10 +675,10 @@ function _prune_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     tree = state.tree
     l, rgt = tree.left[node], tree.right[node]
     scratch = workspace.scratch
-    count = _merge_into!(scratch, state.indices, Int(state.first[l]), Int(state.count[l]),
-        Int(state.first[rgt]), Int(state.count[rgt]))
+    count = _merge_rows!(workspace.rowpar, scratch, state.indices, Int(state.first[l]),
+        Int(state.count[l]), Int(state.first[rgt]), Int(state.count[rgt]))
     rows = view(scratch, 1:count)
-    node_stats = _stats_of(r, workspace.weights, rows)
+    node_stats = _rows_stats(workspace.rowpar, r, workspace.weights, scratch, 1, count)
 
     # The rule measure of `node` as a leaf of T', which the reverse grow
     # draws from and the prior of T contains.
@@ -684,8 +687,8 @@ function _prune_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
         workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
     variable = tree.variable[node]
     cutpoint = tree.cutpoint[node]
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
@@ -787,8 +790,8 @@ function _current_subtree(state::TreeState{T}, workspace::ProposalWorkspace{T},
         workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
     variable = tree.variable[node]
     cutpoint = tree.cutpoint[node]
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
@@ -811,8 +814,8 @@ function _route_proposed!(workspace::ProposalWorkspace, bins::AbstractMatrix, tr
     workspace.proposed_first[node] = base + a
     workspace.proposed_count[node] = count
     _is_leaf(tree, node) && return nothing
-    nleft = _split_into!(workspace.scratch2, workspace.scratch, a, count, bins,
-        workspace.proposed_variable[node], workspace.proposed_cutpoint[node])
+    nleft = _split_rows!(workspace.rowpar, workspace.scratch2, workspace.scratch, a, count,
+        bins, workspace.proposed_variable[node], workspace.proposed_cutpoint[node])
     copyto!(workspace.scratch, a, workspace.scratch2, 1, count)
     _route_proposed!(workspace, bins, tree, tree.left[node], a, nleft, base)
     _route_proposed!(workspace, bins, tree, tree.right[node], a + nleft, count - nleft, base)
@@ -842,7 +845,8 @@ function _proposed_subtree!(workspace::ProposalWorkspace{T}, tree::Tree, bins::A
     splittable = nvariables > 0
     workspace.proposed_splittable[node] = splittable
     if _is_leaf(tree, node)
-        stats = _stats_of(r, workspace.weights, rows)
+        stats = _rows_stats(workspace.rowpar, r, workspace.weights, workspace.scratch, a,
+            a + count - 1)
         workspace.proposed_stats[node] = stats
         logprior = splittable ? log1p(-_node_split(prior, depth, count)) : 0.0
         # Under the globally conditioned prior every leaf of a tree that is
@@ -855,8 +859,8 @@ function _proposed_subtree!(workspace::ProposalWorkspace{T}, tree::Tree, bins::A
     workspace.proposed_stats[node] = _empty_leaf_stats(T)
     variable = workspace.proposed_variable[node]
     cutpoint = workspace.proposed_cutpoint[node]
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     legal = nlegal > 0 && first <= cutpoint < first + nlegal
@@ -934,10 +938,10 @@ function _change_trace!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     # The rule measure of `node` is the same in T and T', so both proposal
     # masses come from the one enumeration.
     rows = _node_rows(state, node)
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable_to)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable_to)
     log_rule_forward = _log_rule_proposal(proposal, prior, variable_to,
         Int(workspace.legal_count[variable_to]), weight_sum)
     log_rule_reverse = _log_rule_proposal(proposal, prior, variable,
@@ -1089,8 +1093,8 @@ function propose_grow!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     rows = _node_rows(state, node)
     _, weight_sum = _enumerate_node_lazy!(workspace.legal_first, workspace.legal_count,
         workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
@@ -1218,8 +1222,8 @@ function propose_change!(state::TreeState{T}, workspace::ProposalWorkspace{T},
     rows = _node_rows(state, node)
     _, weight_sum = _enumerate_node_lazy!(workspace.legal_first, workspace.legal_count,
         workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     nlegal = Int(workspace.legal_count[variable])
     first = Int(workspace.legal_first[variable])
     (nlegal > 0 && first <= cutpoint < first + nlegal) ||
@@ -1334,8 +1338,8 @@ end
     nvariables, weight_sum = _enumerate_node_lazy!(workspace.legal_first,
         workspace.legal_count, workspace.hist, bins, workspace.ncuts, tree, node, rows, prior)
     variable = _draw_variable(rng, prior, workspace.legal_count, nvariables, weight_sum)
-    _resolve_legal!(workspace.legal_first, workspace.legal_count, workspace.hist, bins, rows,
-        prior, variable)
+    _resolve_legal_rows!(workspace.rowpar, workspace.legal_first, workspace.legal_count,
+        workspace.hist, bins, rows, prior, variable)
     cutpoint = _draw_cutpoint(rng, workspace.legal_first, workspace.legal_count, variable)
     return (variable, cutpoint, weight_sum)
 end

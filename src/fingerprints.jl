@@ -715,10 +715,17 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `nosplit_penalty = 1.0`: XBART's positive multiplier of the weight of "no
   split" in the grow-from-root sweeps (see [`grow_from_root!`](@ref)), only
   other than one with `ngfr > 0`. A configuration with a value other than
-  one is serialized in the format `bart-transition/gfr-nosplit-1` (the keys
-  of format 2, then `num_features_subsample`, null when absent, and
-  `nosplit_penalty` after `ngfr`); every other one keeps its format and
-  digest.
+  one is serialized in the format `bart-transition/6` (the keys of format 2,
+  then `num_features_subsample`, null when absent, and `nosplit_penalty`
+  after `ngfr`); every other one keeps its format and digest, so a
+  subsample without a multiplier stays in format 5.
+- `row_block = nothing`: the row block of within-chain threading (see
+  [`bart`](@ref)), a positive integer, which changes the last bits of the
+  leaf statistics of nodes of more rows. A configuration with one is
+  serialized with the key `row_block` after `seed` and the suffix
+  `+row-block-1` on the format it would have without it (for example
+  `bart-transition/1+row-block-1` or `bart-transition/6+row-block-1`);
+  every other one keeps its format and digest.
 - `initialization = :root_only`: every chain starts from root-only trees.
   `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
   chain from the trees the caller supplied; `initial_trees_sha256`, the
@@ -808,8 +815,12 @@ struct TransitionConfig
     num_features_subsample::Union{Nothing,Int}
     # Backlog gap 22: XBART's multiplier of the "no split" weight of the
     # grow-from-root sweeps; 1.0 without one. Written to the canonical string
-    # (format `bart-transition/gfr-nosplit-1`) only when it is not 1.0.
+    # (format `bart-transition/6`) only when it is not 1.0.
     nosplit_penalty::Float64
+    # Backlog gap 9: the row block of within-chain threading, or `nothing`.
+    # Written to the canonical string (format suffix `+row-block-1`) only
+    # when set.
+    row_block::Union{Nothing,Int}
 
     function TransitionConfig(;
         seed,
@@ -839,6 +850,7 @@ struct TransitionConfig
         initial_state_sha256 = nothing,
         num_features_subsample = nothing,
         nosplit_penalty = 1.0,
+        row_block = nothing,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
         penalty_checked = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
@@ -922,6 +934,7 @@ struct TransitionConfig
             state_digest,
             subsample_checked,
             penalty_checked,
+            row_block === nothing ? nothing : _check_integer("row_block", row_block; min = 1),
         )
     end
 end
@@ -965,21 +978,29 @@ const _TRANSITION_FORMAT_V4 = "bart-transition/4"
 # Runs whose grow-from-root sweeps subsample the predictors (backlog gap 11):
 # the keys of format 2 with `num_features_subsample` after `ngfr`.
 #
-# Formats 3, 4 and 5 never combine: a subsample needs `ngfr > 0`, and both a
-# supplied ensemble and a resumed run refuse grow-from-root sweeps; a run is
-# resumed or starts from a supplied ensemble, not both (one `initialization`).
-# Each configuration therefore has exactly one format, and one without any of
-# the three options keeps format 1 or 2 and its digest.
+# Formats 3, 4 and 5 never combine, nor do 3, 4 and 6: a subsample and a
+# no-split multiplier other than one need `ngfr > 0`, and both a supplied
+# ensemble and a resumed run refuse grow-from-root sweeps; a run is resumed or
+# starts from a supplied ensemble, not both (one `initialization`). Format 6
+# below takes precedence over 5. Each configuration therefore has exactly one
+# format, and one without any of these options keeps format 1 or 2 and its
+# digest.
 const _TRANSITION_FORMAT_V5 = "bart-transition/5"
 # Runs whose grow-from-root sweeps weigh "no split" by XBART's multiplier
 # (backlog gap 22): the keys of format 2, then `num_features_subsample` (null
 # without a subsample) and `nosplit_penalty`, after `ngfr`. A multiplier needs
-# `ngfr > 0`, so this format never combines with formats 3 and 4, and it
-# replaces format 5 when both options are set. Every configuration with the
-# multiplier at one keeps its format and digest. The suffix is not a number
-# because other unreleased branches may add numbered formats; the merge that
-# releases them assigns the numbers.
-const _TRANSITION_FORMAT_NOSPLIT = "bart-transition/gfr-nosplit-1"
+# `ngfr > 0`, so this format never combines with formats 3 and 4; it replaces
+# format 5 when both a subsample and a multiplier are set, and a subsample
+# without a multiplier stays in format 5. Every configuration with the
+# multiplier at one keeps its format and digest.
+const _TRANSITION_FORMAT_V6 = "bart-transition/6"
+# Runs with within-chain threading (`row_block`, backlog gap 9): the format
+# of the run without it with this suffix, and the key `row_block` last. A
+# suffix rather than a version because it combines with every numbered
+# format (1 to 6), including a resumed run (4), which inherits its parent's
+# block. Each configuration therefore still has one canonical string, and one
+# without a block keeps its format and digest.
+const _TRANSITION_ROW_BLOCK_SUFFIX = "+row-block-1"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1139,6 +1160,17 @@ function _canonical_string(c::ProbitModelConfig)
 end
 
 function _canonical_string(t::TransitionConfig)
+    base = _canonical_entries(t)
+    t.row_block === nothing && return _canonical_json(base)
+    # Within-chain threading (backlog gap 9): the entries of the
+    # configuration without it, its format marked, and the block last. The
+    # suffix composes with every format above, so each configuration still
+    # has one canonical string.
+    format = "format" => last(first(base)) * _TRANSITION_ROW_BLOCK_SUFFIX
+    return _canonical_json((format, Base.tail(base)..., "row_block" => t.row_block))
+end
+
+function _canonical_entries(t::TransitionConfig)
     supplied = t.initial_trees_sha256 !== nothing
     resumed = t.parent_transition_sha256 !== nothing
     subsampled = t.num_features_subsample !== nothing
@@ -1150,10 +1182,10 @@ function _canonical_string(t::TransitionConfig)
     start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) :
             resumed ? ("parent_transition_sha256" => t.parent_transition_sha256,
         "initial_state_sha256" => t.initial_state_sha256) : ()
-    return _canonical_json((
+    return ((
         "format" => supplied ? _TRANSITION_FORMAT_V3 :
                     resumed ? _TRANSITION_FORMAT_V4 :
-                    penalized ? _TRANSITION_FORMAT_NOSPLIT :
+                    penalized ? _TRANSITION_FORMAT_V6 :
                     subsampled ? _TRANSITION_FORMAT_V5 :
                     t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,

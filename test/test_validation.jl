@@ -263,9 +263,10 @@ end
 # name, not by a `MethodError` from an internal function.
 @testset "Forwarded keywords are refused by name" begin
     kw(m) = Set(Base.kwarg_decl(m))
-    @test union(Set(BART._SAMPLER_KEYWORDS), Set(BART._INTERNAL_SAMPLER_KEYWORDS)) ==
-          kw(only(methods(BART._sampler)))
+    @test union(Set(BART._SAMPLER_KEYWORDS), Set(BART._INTERNAL_SAMPLER_KEYWORDS),
+        Set(BART._THREADING_SAMPLER_KEYWORDS)) == kw(only(methods(BART._sampler)))
     @test isempty(intersect(BART._SAMPLER_KEYWORDS, BART._INTERNAL_SAMPLER_KEYWORDS))
+    @test isempty(intersect(BART._SAMPLER_KEYWORDS, BART._THREADING_SAMPLER_KEYWORDS))
     @test Set(BART._BASIS_SAMPLER_KEYWORDS) ==
           kw(only(methods(BART.BasisSampler, (AbstractMatrix, AbstractVector, Any))))
 

@@ -48,7 +48,8 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             v4 = Set(first.(get(BART._FIELDS_ADDED_V4, type, Pair{String,Function}[])))
             @test isempty(intersect(v4, Set(first.(list))))
         end
-        # Version 6 (backlog gap 4) adds the type CompositeFit after these.
+        # Version 6 (backlog gaps 4, 22 and 9) adds the type CompositeFit and
+        # its own list after these.
         @test BART._FIT_FORMAT_VERSION == 6
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6)
     end

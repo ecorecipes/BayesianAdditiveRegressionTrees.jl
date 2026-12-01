@@ -305,7 +305,7 @@ end
         @test penalized.transition.nosplit_penalty == 4.0
         @test penalized.transition_fingerprint != warm.transition_fingerprint
         parsed = JSON.parse(BART._canonical_string(penalized.transition))
-        @test parsed["format"] == "bart-transition/gfr-nosplit-1"
+        @test parsed["format"] == "bart-transition/6"
         @test parsed["nosplit_penalty"] == 4.0 && parsed["num_features_subsample"] === nothing
         @test collect(keys(parsed))[findfirst(==("ngfr"), collect(keys(parsed)))+2] ==
               "nosplit_penalty"

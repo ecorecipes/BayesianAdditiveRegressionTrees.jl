@@ -195,6 +195,8 @@ reference_transition(; kwargs...) =
     # performance work, so that an optimisation cannot change them unnoticed.
     _inc("test_pinned_draws.jl")
     _inc("test_performance_kernels.jl")
+    # Backlog gap 9: within-chain threading (`row_block`).
+    _inc("test_row_threads.jl")
     # M7: grow-from-root sweeps of the native sampler, and the StochTree
     # 0.4.5 profile's grow-from-root sampler against its fixtures.
     _inc("test_gfr.jl")

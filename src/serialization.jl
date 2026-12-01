@@ -169,8 +169,9 @@ const _FIELDS_ADDED_V6 = let none = () -> _node("nothing"),
     unit = () -> _node("float", "type" => "Float64", "v" => 1.0),
     no = () -> _node("bool", "v" => false)
     Dict{String,Vector{Pair{String,Function}}}(
-        # XBART's no-split multiplier of the grow-from-root sweeps (gap 22).
-        "TransitionConfig" => ["nosplit_penalty" => unit],
+        # XBART's no-split multiplier of the grow-from-root sweeps (gap 22)
+        # and the row block of within-chain threading (gap 9).
+        "TransitionConfig" => ["nosplit_penalty" => unit, "row_block" => none],
         # The same multiplier for the two forests of a BCF fit, the treatment
         # coding with the draws of b0 and b1, and the variances by arm with
         # the treated arm's noise scale (gap 22).

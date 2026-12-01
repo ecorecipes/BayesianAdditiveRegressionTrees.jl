@@ -4,6 +4,26 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **One fit format 6 and transition format 6 for backlog gaps 4, 9 and 22
+  (merge before release).** The branches of gaps 4 (`bart_composite`), 22
+  (XBART's options) and 9 (`row_block`) each bumped the fit format to 6; they
+  were merged into one version 6 whose `_FIELDS_ADDED_V6` is the union of
+  their lists (`TransitionConfig`: `nosplit_penalty`, `row_block`;
+  `BCFFit`: `nosplit_penalty_mu`, `nosplit_penalty_tau`, `adaptive_coding`,
+  `b0`, `b1`, `arm_variances`, `sigma1`) together with gap 4's new type: a
+  record of versions 1 to 5 loads with every new field empty, and one that
+  holds a new field or a `CompositeFit` is refused as damaged. Gap 22's
+  provisional transition format `bart-transition/gfr-nosplit-1` is numbered
+  **`bart-transition/6`** (same keys); a subsample without a multiplier stays
+  in format 5. Gap 9's `+row-block-1` stays a suffix that combines with every
+  numbered format 1 to 6 (for example `bart-transition/6+row-block-1`).
+  Pins: the gap 22 pin `7cff4511...` (format `gfr-nosplit-1`) is replaced by
+  `ebe07a54...` (format 6, the same configuration), because the format
+  string is part of the canonical string; a new pin `cbafa616...` records
+  `ngfr`, a subsample, a multiplier and a row block at once
+  (`bart-transition/6+row-block-1`). Gap 9's pin `6e4c5f23...` and every pin
+  on `main` are unchanged.
+
 - **`bart_composite` and `CompositeFit` (backlog gap 4, StochTree's composed
   `bart()`); fit format version 6.** One model composing a mean forest
   (constant leaves, or leaf regression on `basis`), additive random effects
@@ -38,12 +58,33 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `adaptive_coding`, `arm_variances` (false), `b0`, `b1`, `sigma1`
   (nothing); records of versions 1 to 5 load, and one older than 6 that
   holds one of them is refused as damaged. **New transition format
-  `bart-transition/gfr-nosplit-1`** for a run whose multiplier is not one
-  (the keys of format 2, then `num_features_subsample`, null when absent,
-  and `nosplit_penalty`, after `ngfr`); to be numbered at the merge that
-  releases it. Every configuration with the multiplier at one keeps its
+  `bart-transition/6`** for a run whose multiplier is not one (the keys of
+  format 2, then `num_features_subsample`, null when absent, and
+  `nosplit_penalty`, after `ngfr`; named `gfr-nosplit-1` on the branch and
+  numbered at the merge, entry above). Every configuration with the multiplier at one keeps its
   format and digest; no pinned digest moved, and every default is bit for
   bit unchanged.
+
+- **Within-chain threading: `bart(...; row_block)` and
+  `BARTSampler(...; row_block)` (backlog gap 9).** With a positive integer
+  `B` the row work of each tree's update (the add-back and leaf statistics,
+  the partition of a grow, the merge of a prune, the legal range of the
+  drawn variable, the subtraction of the new fit) is shared among a pool of
+  worker tasks in blocks of `B` rows of a node. The partition, the merge,
+  the range and the subtraction give the serial results bit for bit; the
+  leaf statistics of a node of more than `B` rows are summed block by block
+  and the block sums added in block order, so the draws depend on `B` and
+  not on the number of threads (checked at 1, 2 and 4 threads). The default
+  `row_block = nothing` runs the serial sweep as before: no pinned digest
+  moved. **Transition format:** a configuration with the option is written
+  with the key `row_block` after `seed` and the suffix `+row-block-1` on the
+  format it would otherwise have (`bart-transition/1+row-block-1` and so
+  on), pinned at `6e4c5f23...` for the reference transition with
+  `row_block = 4096`; every other configuration keeps its format and
+  digest. **Fit format 6:** `_FIELDS_ADDED_V6` adds
+  `TransitionConfig.row_block`, `nothing` in a record of versions 1 to 5.
+  `resume` inherits the parent's block; the models built on the sampler
+  refuse the keyword. Design: `lab/wiki/plan/within-chain-threading.md`.
 
 - **One fit format 5 and numbered transition formats 4 and 5 for backlog
   gaps 7, 10, 11 and 12 (merge before release).** The four branches were

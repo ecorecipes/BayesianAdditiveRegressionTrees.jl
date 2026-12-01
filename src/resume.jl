@@ -17,7 +17,7 @@ const _RESUME_INHERITED = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta, :min
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
     :sample_leaf_scale, :sigest, :float_type, :cutpoints, :response_transform,
     :feature_names, :preprocessing, :outcome, :offset, :nchains, :grow_weight,
-    :prune_weight, :change_weight, :swap_weight, :initial_sigma2)
+    :prune_weight, :change_weight, :swap_weight, :initial_sigma2, :row_block)
 # Keywords of `bart` that would replace the state being resumed.
 const _RESUME_REFUSED = (:ngfr, :keep_gfr, :num_features_subsample, :nosplit_penalty,
     :initial_trees)
@@ -138,7 +138,7 @@ function resume(fit::BARTFit; nsave = fit.transition.nsave, nburn = 0,
         swap_weight = parent.swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = parent.nchains, ngfr = 0, initialization = :resumed,
         parent_transition_sha256 = fit.transition_fingerprint,
-        initial_state_sha256 = _chain_states_digest(states))
+        initial_state_sha256 = _chain_states_digest(states), row_block = parent.row_block)
     offsets = fit.offset === nothing ? nothing : copy(fit.offset)
     return _run_and_assemble(fit.data, fit.model, transition, samplers, retained,
         probe_value, false, keep_burnin, offsets, copy(fit.y), fit.sigest,
@@ -172,7 +172,8 @@ function _resume_samplers(fit::BARTFit{T}, seed::UInt64, check_every) where {T}
             prune_weight = parent.prune_weight, change_weight = parent.change_weight,
             swap_weight = parent.swap_weight, weights = fit.weights,
             weight_convention = fit.weights === nothing ? :precision : fit.weight_convention,
-            check_every = check_every, seed = seed, chain = chain, realized_model = model)
+            check_every = check_every, seed = seed, chain = chain, realized_model = model,
+            row_block = parent.row_block)
     end
     fit.offset === nothing ||
         foreach(sampler -> _attach_offsets!(sampler, fit.y, fit.offset), samplers)
