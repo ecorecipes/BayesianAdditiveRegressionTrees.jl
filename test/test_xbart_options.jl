@@ -6,6 +6,9 @@
 # 2. adaptive treatment coding in `bcf` (`b0`, `b1`; Krantsevich, He and
 #    Hahn 2023, section 3.1, equation 4, after Hahn, Murray and Carvalho 2020,
 #    section 5.3).
+# 3. one noise variance per arm in `bcf` (`arm_variances`; the same section);
+# 4. local Gaussian-process extrapolation (`predict_gp`; Wang, He and Hahn
+#    2024, sections 3.1 to 3.3).
 #
 # The authority is the mathematics, computed here without the package's
 # sampler:
@@ -27,12 +30,20 @@
 #   errors, with the posterior means of v, b0^2 and b1^2; and a negative
 #   control: the posterior with the coding fixed at (-1/2, 1/2) is far from
 #   the frequencies;
+# - variances by arm: the exact joint posterior with both variances
+#   integrated on a two-dimensional Simpson grid, cold and after a warm
+#   start, with E[v0] and E[v1]; negative control: the one-variance posterior;
+# - Gaussian-process extrapolation: equation 8 against the precision-matrix
+#   route of the joint normal, the limits of the kernel, the subsample's
+#   uniformity, interior rows equal to `predict` with no variate drawn, and
+#   the mean and variance of 4,000 extrapolated draws of a one-tree fit
+#   against equation 8 computed here;
 # - composition: defaults bit for bit, fingerprints, fit format 6, refusals.
 #
 # Seeds are fixed and were not selected.
 
-using LinearAlgebra: Symmetric, SymTridiagonal, eigen, I, cholesky, logdet, dot
-using Statistics: mean, std
+using LinearAlgebra: Symmetric, SymTridiagonal, eigen, I, cholesky, logdet, dot, diag
+using Statistics: mean, std, var
 
 const XO_Z = 5.0
 
@@ -713,5 +724,133 @@ end
         @test_throws ArgumentError predict(fit, Xn, [0.0, 0.5]; propensity = [0.5, 0.5])
         @test_throws ArgumentError run(; nosplit_penalty_mu = 2.0)
         @test_throws ArgumentError run(; ngfr = 1, nosplit_penalty_tau = 0.0)
+    end
+
+    @testset "Gaussian-process extrapolation: the leaf conditional" begin
+        # Equation 8 against the precision-matrix route: with Q the inverse
+        # of the joint covariance of (r_te, r_tr), the conditional covariance
+        # is inv(Q_te,te) and the mean mu - inv(Q_te,te) Q_te,tr (r_tr - mu).
+        rng = StableRNG(11)
+        Xtr = randn(rng, 6, 3)
+        Xte = 2 .+ randn(rng, 3, 3)
+        r = randn(rng, 6)
+        mu, tau, theta, noise = 0.3, 0.7, 0.1, 0.05
+        active = [1, 3]
+        delta = [maximum(Xtr[:, v]) - minimum(Xtr[:, v]) for v in active]
+        kern(a, b) = tau * exp(-theta * sum((a[v] - b[v])^2 / (2 * delta[k]^2)
+                                            for (k, v) in enumerate(active)))
+        Xall = vcat(Xte, Xtr)
+        J = [kern(Xall[i, :], Xall[j, :]) for i in 1:9, j in 1:9]
+        J[4:9, 4:9] .+= noise .* Matrix(I, 6, 6)
+        Q = inv(J)
+        cov_want = inv(Q[1:3, 1:3])
+        mean_want = mu .- cov_want * (Q[1:3, 4:9] * (r .- mu))
+        mean, cov = BART._gp_conditional(Xtr, r, Xte, mu, active, delta, tau, theta, noise)
+        @test isapprox(mean, mean_want; rtol = 1e-10)
+        @test isapprox(cov, cov_want; rtol = 1e-9)
+        # No active variable: a constant kernel, the shrunk leaf mean.
+        mean0, cov0 = BART._gp_conditional(Xtr, r, Xte, mu, Int[], Float64[], tau, theta, noise)
+        w = tau / (noise + 6 * tau)
+        @test all(isapprox.(mean0, mu + w * sum(r .- mu); rtol = 1e-12))
+        @test all(isapprox.(cov0, tau - 6 * tau * w; rtol = 1e-10))
+        # A variable of zero range separates distinct values completely.
+        @test BART._gp_kernel([1.0, 2.0], [1.0, 2.5], [2], [0.0], tau, theta) == 0.0
+        @test BART._gp_kernel([1.0, 2.0], [3.0, 2.0], [2], [0.0], tau, theta) == tau
+        # The subsample is uniform without replacement and sorted.
+        picks = zeros(Int, 10)
+        for _ in 1:20_000
+            chosen = BART._gp_subsample(rng, collect(1:10), 3)
+            @test issorted(chosen) && allunique(chosen)
+            picks[chosen] .+= 1
+        end
+        se = sqrt(20_000 * 0.3 * 0.7)
+        @test maximum(abs.(picks .- 6000) ./ se) < XO_Z
+    end
+
+    @testset "Gaussian-process extrapolation: predict_gp" begin
+        X = reshape(collect(0.0:0.05:1.95), 40, 1)
+        y = sin.(2 .* vec(X)) .+ 0.1 .* cos.(37 .* (1:40))
+        fit = bart(X, y; ntrees = 5, nburn = 100, nsave = 15, nchains = 2, seed = 3)
+        # Rows inside every leaf's range are predicted as by predict, and
+        # draw no random number.
+        rng = StableRNG(4)
+        before = copy(rng)
+        inside = predict_gp(fit, X, X[[1, 7, 40], :]; draws = true, rng = rng)
+        @test isapprox(inside, predict(fit, X[[1, 7, 40], :]; draws = true); rtol = 1e-11)
+        @test rand(rng) == rand(before)
+        # Exterior rows: reproducible with the same generator.
+        Xn = [-0.5; 2.5; 3.0;;]
+        a = predict_gp(fit, X, Xn; draws = true, rng = StableRNG(5))
+        @test a == predict_gp(fit, X, Xn; draws = true, rng = StableRNG(5))
+        @test a != predict_gp(fit, X, Xn; draws = true, rng = StableRNG(6))
+        @test size(a) == (15, 2, 3)
+        @test predict_gp(fit, X, Xn; rng = StableRNG(5)) ≈ vec(sum(a; dims = (1, 2))) ./ 30
+        # A leaf cap below the leaf sizes subsamples its rows.
+        small = predict_gp(fit, X, Xn; draws = true, max_leaf_train = 3, rng = StableRNG(5))
+        @test size(small) == size(a) && all(isfinite, small)
+
+        # The distribution of the extrapolated draws of a one-tree fit (one
+        # draw) against equation 8 computed here: 4,000 replications.
+        one = bart(X, y; ntrees = 1, nburn = 300, nsave = 1, seed = 8)
+        tree = retained_trees(one)[1]
+        scale = Float64(one.data.transform.scale)
+        ystar = Float64.(one.data.y)
+        tau = sum(abs2, ystar .- sum(ystar) / 40) / 39
+        noise = (one.sigma[1, 1] / scale)^2
+        leaf_tr = [leaf_node(tree, one.data.bins, i) for i in 1:40]
+        bins_n = bin_predictors(one.data, Xn)
+        leaf_te = [leaf_node(tree, bins_n, i) for i in 1:3]
+        want_mean = zeros(3)
+        want_var = zeros(3)
+        for leaf in unique(leaf_te)
+            te = findall(==(leaf), leaf_te)
+            tr = findall(==(leaf), leaf_tr)
+            lo, hi = extrema(X[tr, 1])
+            # The path splits on the only predictor exactly when the tree has
+            # a split; every test row here is outside the range.
+            @test all(Xn[i, 1] < lo || Xn[i, 1] > hi for i in te)
+            active = tree.nleaves > 1 ? [1] : Int[]
+            mu = Float64(tree.value[leaf])
+            Xall = vcat(Xn[te, :], X[tr, :])
+            nn = length(te) + length(tr)
+            kern(a, b) = tau * exp(-0.1 * sum((a[1] - b[1])^2 / (2 * (hi - lo)^2)
+                                              for _ in active; init = 0.0))
+            Jm = [kern(Xall[i, :], Xall[j, :]) for i in 1:nn, j in 1:nn]
+            k = length(te)
+            Jm[k+1:end, k+1:end] .+= noise .* Matrix(I, length(tr), length(tr))
+            Qm = inv(Jm)
+            C = inv(Qm[1:k, 1:k])
+            want_mean[te] .= scale .* (mu .- C * (Qm[1:k, k+1:end] * (ystar[tr] .- mu))) .+
+                             one.data.transform.offset
+            want_var[te] .= scale^2 .* diag(C)
+        end
+        R = 4000
+        sims = zeros(R, 3)
+        g = StableRNG(9)
+        for k in 1:R
+            sims[k, :] .= vec(predict_gp(one, X, Xn; draws = true, rng = g))
+        end
+        for i in 1:3
+            m = mean(sims[:, i])
+            v = var(sims[:, i])
+            @test abs(m - want_mean[i]) / sqrt(want_var[i] / R) < XO_Z
+            @test abs(v - want_var[i]) / (want_var[i] * sqrt(2 / (R - 1))) < XO_Z
+        end
+
+        # Refusals.
+        @test_throws ArgumentError predict_gp(fit, X[1:39, :], Xn)
+        @test_throws ArgumentError predict_gp(fit, reverse(X; dims = 1), Xn)
+        @test_throws ArgumentError predict_gp(fit, X, [NaN;;])
+        @test_throws ArgumentError predict_gp(fit, X, hcat(Xn, Xn))
+        @test_throws ArgumentError predict_gp(fit, X, Xn; theta = 0.0)
+        @test_throws ArgumentError predict_gp(fit, X, Xn; max_leaf_train = 0)
+        @test_throws ArgumentError predict_gp(bart(X, y; ntrees = 2, nburn = 2, nsave = 2,
+            seed = 1, retain = :fitted), X, Xn)
+        @test_throws BART.NotImplementedError predict_gp(bart(X, y .> 0; ntrees = 2, nburn = 2,
+            nsave = 2, seed = 1, outcome = ProbitOutcome()), X, Xn)
+        @test_throws BART.NotImplementedError predict_gp(bart(X, y; ntrees = 2, nburn = 2,
+            nsave = 2, seed = 1, weights = fill(2.0, 40)), X, Xn)
+        @test_throws BART.NotImplementedError predict_gp(bart(X, y; ntrees = 2, nburn = 2,
+            nsave = 2, seed = 1, offset = zeros(40)), X, Xn)
     end
 end

@@ -157,6 +157,29 @@ julia> sub.transition.num_features_subsample
 2
 ```
 
+## The no-split multiplier
+
+XBART's papers weigh "no split" against the splits so that, without the
+likelihood, a node splits with the probability of the BART tree prior, and
+note that "an additional multiplier could be used here to encourage or
+discourage tree growth" (He, Yalov and Hahn, 2019). `nosplit_penalty = κ`
+is that multiplier: the weight of "no split" becomes
+``\kappa (1 - p_u) L(R_u)``. Above one the sweeps grow smaller trees, below
+one larger ones; without the likelihood a node splits with probability
+``p_u / (p_u + \kappa (1 - p_u))``. It changes the warm start only: the exact
+sweeps that follow target the same posterior whatever its value. It is a
+keyword of [`grow_from_root!`](@ref) and of [`bart`](@ref) (recorded in the
+run's [`TransitionConfig`](@ref) when it is not one), and `bcf` has one per
+forest (`nosplit_penalty_mu`, `nosplit_penalty_tau`).
+
+```jldoctest gfr
+julia> small = bart(X, y; ntrees = 10, ngfr = 5, nosplit_penalty = 4.0, nburn = 50,
+           nsave = 50, seed = 3);
+
+julia> small.transition.nosplit_penalty
+4.0
+```
+
 ## StochTree's grow-from-root
 
 StochTree's grow-from-root sampler differs from this one in two ways: every

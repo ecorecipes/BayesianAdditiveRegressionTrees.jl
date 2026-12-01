@@ -69,7 +69,7 @@ export noise_scale_estimate
 export BARTSampler, sample!, validate_sampler, move_counts
 export bart, BARTFit
 export predict, predict!, posterior_predictive, posterior_predictive!, sigma
-export credible_interval, predictive_interval
+export credible_interval, predictive_interval, predict_gp
 export fitted, residuals, nobs, response
 export acceptance_rates, tree_sizes, tree_depths, varcount
 # Gap 26 of the superset audit: BART.jl's posterior tree deviance.
@@ -206,6 +206,8 @@ include("pgbart.jl")
 # M11: the draw-based verbs of the fit types that return their draws.
 include("verbs.jl")
 include("shared_verbs.jl")
+# Backlog gap 22: local Gaussian-process extrapolation (Wang, He and Hahn).
+include("gp_extrapolation.jl")
 include("submodel_importance.jl")
 # Versioned save and load of every fit type (after the last fit type).
 include("serialization.jl")

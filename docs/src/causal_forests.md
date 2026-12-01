@@ -61,6 +61,37 @@ predictive_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 leaf_scale(::BCFFit, ::Symbol)
 ```
 
+## Adaptive coding and variances by arm
+
+Two options of the XBCF model (Krantsevich, He and Hahn, 2023) apply to a
+binary treatment.
+
+`adaptive_coding = true` writes the treatment term as ``b_{z_i}\,
+\tilde\tau(x_i)`` with ``b_0, b_1 \sim N(0, 1/2)`` independently (the
+adaptive coding of Hahn, Murray and Carvalho, 2020, section 5.3). The effect
+is ``(b_1 - b_0)\,\tilde\tau(x)``, and its prior no longer depends on which
+arm is called treated. ``b_0`` and ``b_1`` are drawn at every sweep from
+their normal conditionals given both forests and ``\sigma^2``, an exact
+Gibbs step; their draws are `fit.b0` and `fit.b1`, and [`cate`](@ref),
+`predict` and the other verbs include them.
+
+`arm_variances = true` gives each arm its own noise variance,
+``\varepsilon_i \sim N(0, \sigma_{z_i}^2)``, both with the noise prior of
+the common one and drawn from their inverse-gamma conditionals. `fit.sigma`
+then holds the control arm's draws and `fit.sigma1` the treated arm's.
+
+```jldoctest bcf
+julia> coded = bcf(X, z, y; propensity = fill(0.5, 100), ntrees_mu = 20, ntrees_tau = 10,
+           nsave = 200, nburn = 200, seed = 1, adaptive_coding = true,
+           arm_variances = true);
+
+julia> size(coded.b0), size(coded.sigma1)
+((200, 1), (200, 1))
+```
+
+Both are tested against the exact joint posterior of a one-tree problem with
+``b_0, b_1`` (or both variances) integrated by quadrature.
+
 ## The prior and a sweep
 
 Both forests use the package's tree prior and leaf prior on the transformed
