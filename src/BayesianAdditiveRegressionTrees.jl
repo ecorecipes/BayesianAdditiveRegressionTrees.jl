@@ -120,6 +120,8 @@ export PermutationSelection, permutation_selection, interaction_detection
 # M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
 # (src/bartbma.jl).
 export BMAFit, bart_bma
+# Tree inspection and a supplied starting ensemble (feature-superset gap 15).
+export retained_trees, tree_nodes, leaf_membership, projection_weights
 # Public but not exported (decision 0016): the exception types callers may
 # catch. The experimental `Compat` submodule is neither.
 public NotImplementedError, NumericalStateError
@@ -146,6 +148,8 @@ include("sampler.jl")
 include("chains.jl")
 include("fit.jl")
 include("predict.jl")
+# Tree inspection and a supplied starting ensemble (src/inspection.jl).
+include("inspection.jl")
 include("outcome_predict.jl")
 # M8: categorical outcomes from binary fits (src/multinomial.jl).
 include("multinomial.jl")

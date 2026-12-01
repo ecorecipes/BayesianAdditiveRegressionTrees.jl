@@ -4,6 +4,21 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Tree inspection and a supplied starting ensemble (superset gap 15).**
+  New exports `retained_trees` (the ensemble of one retained draw as
+  `Tree`s), `tree_nodes` (a node table of retained or live trees with the
+  number of rows reaching each node), `leaf_membership` (the leaf each row
+  falls in, per tree and draw) and `projection_weights` (a leaf
+  co-membership kernel). `bart(...; initial_trees)` starts every chain from
+  supplied trees. `TransitionConfig` gains the field `initial_trees_sha256`
+  and the value `initialization = :supplied_ensemble`; such a run's canonical
+  transition string has the new format `bart-transition/3`, and every other
+  run keeps its format and digest, so no pinned digest or draw moves.
+  **Fit format version 4:** fields added since version 3 are listed in
+  `_FIELDS_ADDED_V4` (`src/serialization.jl`); a record of versions 1 to 3
+  is read with them empty (`nothing`), which reproduces its fingerprints
+  (`test/fixtures/fit-format-v3/` was written before the change).
+
 - **Unknown keywords refused by name (M10 superset audit).** `bart`,
   `bart_basis` and `bart_heteroskedastic` check the keywords they forward to
   their sampler. An unknown one (for example `bart(...; offset)`,

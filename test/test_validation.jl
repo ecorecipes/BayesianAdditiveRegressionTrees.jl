@@ -180,6 +180,13 @@
                 @test reference_transition(; adaptation = :none).adaptation === :none
                 @test reference_transition(; ngfr = 1,
                     adaptation = :grow_from_root_warm_start).ngfr == 1
+            elseif name === :initialization
+                # Superset gap 15: a supplied starting ensemble, with its digest.
+                @test supported == (:root_only, :supplied_ensemble)
+                @test reference_transition(; initialization = :root_only).initialization ===
+                      :root_only
+                @test reference_transition(; initialization = :supplied_ensemble,
+                    initial_trees_sha256 = "e"^64).initialization === :supplied_ensemble
             else
                 @test length(supported) == 1
                 @test getfield(reference_transition(; name => only(supported)), name) ===

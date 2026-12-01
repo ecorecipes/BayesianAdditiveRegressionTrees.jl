@@ -79,7 +79,9 @@
         :BMAFit, :bart_bma,
         # M9: particle Gibbs and the Turing entry points.
         :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :bart_particle_gibbs, :ParticleGibbsFit,
-        :bart_prior, :PGBART])
+        :bart_prior, :PGBART,
+        # Feature-superset gap 15: tree inspection.
+        :retained_trees, :tree_nodes, :leaf_membership, :projection_weights])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

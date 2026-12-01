@@ -528,6 +528,16 @@ Run:
   ([`MoveProposal`](@ref)); they change the transition, not the posterior.
 - `initial_sigma2 = nothing`, `check_every = 100`: as in
   [`BARTSampler`](@ref).
+- `initial_trees = nothing`: a vector of `ntrees` [`Tree`](@ref)s (of the
+  fit's float type) from which every chain starts, instead of root-only
+  trees; for example [`retained_trees`](@ref) of an earlier fit on the same
+  predictors. Their rules are predictor and cutpoint indices on the grids of
+  this fit's data and their leaf values are on its transformed scale (only
+  the first sweep's partial residuals use them: every leaf value is redrawn
+  in that sweep). A tree the prior gives no mass, such as one with a leaf
+  holding fewer than `min_leaf_n` training rows, is refused. The run records
+  `initialization = :supplied_ensemble` and the digest of the trees in
+  `fit.transition`; it cannot be combined with `ngfr > 0`.
 
 Retention:
 
@@ -571,7 +581,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
-    kwargs...)
+    initial_trees = nothing, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -608,11 +618,15 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     first_sampler = _sampler(data, sigest_value, sigest_method; seed = realized_seed,
         chain = 1, chain_keywords..., kwargs...)
     model = first_sampler.model
+    start = initial_trees === nothing ? nothing :
+            _check_initial_trees(initial_trees, T, model.ntrees)
     transition = TransitionConfig(; seed = realized_seed,
         initial_sigma2 = Float64(first_sampler.sigma2), grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
-        nchains = nchains, ngfr = ngfr)
+        nchains = nchains, ngfr = ngfr,
+        initialization = start === nothing ? :root_only : :supplied_ensemble,
+        initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start))
     if transition.ngfr > 0 && first_sampler.prior.grid
         throw(NotImplementedError("constraint_policy with ngfr > 0",
             repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))
@@ -622,6 +636,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
             chain = chain, chain_keywords..., kwargs...))
     end
+    start === nothing || foreach(sampler -> _set_initial_trees!(sampler, start), samplers)
 
     probe_matrix = probes === nothing ? nothing : begin
         probes isa AbstractMatrix || throw(ArgumentError(

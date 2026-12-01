@@ -21,6 +21,25 @@ leaf_nodes
 leaf_node_reference
 ```
 
+## Inspecting fitted and live trees
+
+The retained trees of a [`BARTFit`](@ref) are held in a compact form;
+`retained_trees` rebuilds the ensemble of one draw as `Tree`s, which can
+start a new fit through the `initial_trees` keyword of [`bart`](@ref).
+`tree_nodes` lists the nodes of retained trees, or of the live trees of a
+[`BARTSampler`](@ref), as a table with the number of rows that reach each
+node; `leaf_membership` gives the leaf each row falls in, for every tree;
+and `projection_weights` the matrix of leaf co-membership weights between
+new rows and the training rows. Nodes are numbered breadth first from the
+root in all of them.
+
+```@docs
+retained_trees
+tree_nodes
+leaf_membership
+projection_weights
+```
+
 ## Observation partitions and legal rules
 
 A `TreeState` ties a tree to the training rows: which rows each node owns,

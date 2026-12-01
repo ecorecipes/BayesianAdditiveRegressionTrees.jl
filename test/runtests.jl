@@ -244,6 +244,9 @@ reference_transition(; kwargs...) =
     # helpers, so it runs after it).
     _inc("test_weights_verification.jl")
     _inc("test_ecological_interfaces.jl")
+    # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
+    # "Feature-superset audit (2026-11-30)").
+    _inc("test_inspection.jl")
 
     for f in REFERENCE_FILES
         _inc(f)
