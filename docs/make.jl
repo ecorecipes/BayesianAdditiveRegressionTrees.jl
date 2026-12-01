@@ -89,6 +89,7 @@ makedocs(;
             "Fitting and Prediction" => "api_fit.md",
             "The Sampler" => "api_sampler.md",
             "Trees and Moves" => "api_trees.md",
+            "Inspecting Trees" => "api_inspection.md",
         ],
     ],
 )
