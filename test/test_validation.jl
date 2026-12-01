@@ -186,7 +186,11 @@
                     adaptation = :grow_from_root_warm_start).ngfr == 1
             elseif name === :initialization
                 # Superset gap 15: a supplied starting ensemble, with its digest.
-                @test supported == (:root_only, :supplied_ensemble)
+                # Gap 12: a run resumed from a fit, with its two digests.
+                @test supported == (:root_only, :supplied_ensemble, :resumed)
+                @test reference_transition(; initialization = :resumed,
+                    parent_transition_sha256 = "e"^64,
+                    initial_state_sha256 = "f"^64).initialization === :resumed
                 @test reference_transition(; initialization = :root_only).initialization ===
                       :root_only
                 @test reference_transition(; initialization = :supplied_ensemble,

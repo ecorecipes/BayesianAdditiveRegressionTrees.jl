@@ -58,6 +58,11 @@ end
 function _ensemble_digest(trees::AbstractVector{<:Tree})
     io = IOBuffer()
     print(io, "bart-initial-trees/1")
+    _write_ensemble_text(io, trees)
+    return bytes2hex(sha256(take!(io)))
+end
+
+function _write_ensemble_text(io::IO, trees::AbstractVector{<:Tree})
     for tree in trees
         print(io, ';')
         order, _ = _bfs_order(tree)
@@ -70,7 +75,7 @@ function _ensemble_digest(trees::AbstractVector{<:Tree})
             end
         end
     end
-    return bytes2hex(sha256(take!(io)))
+    return nothing
 end
 
 # ─── Retained and live trees ───────────────────────────────────────────────

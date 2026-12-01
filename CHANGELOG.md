@@ -4,6 +4,27 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`resume(fit::BARTFit; nsave, nburn = 0, nthin, seed, rng, retain, probes,
+  keep_burnin, check_every)` (superset gap 12, StochTree's
+  `previous_model_json`).** Continues the chains of a fit, in memory or
+  loaded: a new run with its own seed (a seed equal to the parent's is
+  refused) whose chain `c` starts at the final state of the parent's chain
+  `c` and runs the parent's model and kernel. Design:
+  `lab/wiki/plan/resume-from-fit.md`. Every `BARTFit` now records that state
+  in a new field `final_state` (trees and leaf values, `sigma2`, `tau2`, the
+  Dirichlet split state), whatever `retain` says. **Fit format version 5**
+  (`_FIELDS_ADDED_V5`, `src/serialization.jl`) adds `BARTFit.final_state`
+  and `TransitionConfig.parent_transition_sha256` and
+  `initial_state_sha256`; a record of versions 1 to 4 is read with all
+  three `nothing` and its fingerprints unchanged, and cannot be resumed.
+  A resumed run has `initialization = :resumed` and the new canonical
+  transition format **`bart-transition/resume-1`** (the keys of
+  `bart-transition/2` and the two digests after `initialization`); every
+  other transition keeps its format and digest, and no pin moves. Other fit
+  types raise `NotImplementedError`. Tests comparing a fresh `BARTFit` with
+  a record older than version 5 now compare it without its final state
+  (`_without_final_state`), since such records do not hold one.
+
 - **One fit format 4 and one `bart-gaussian-model/4` for the shared verbs,
   the superset gaps and the sampled leaf scales (merge before release).**
   The three were developed in parallel, and each bumped the fit format from

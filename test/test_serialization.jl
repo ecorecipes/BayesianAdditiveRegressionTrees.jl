@@ -109,7 +109,7 @@
             @test load_fit(text) == fit
             document = JSON.parse(read(text, String))
             @test document["format"] == "BayesianAdditiveRegressionTrees.jl fit"
-            @test document["version"] == 4
+            @test document["version"] == 5
         end
     end
 
@@ -128,18 +128,18 @@
         document = BART._fit_document(fit)
         @test BART._fit_from_document(document) == fit
         future = deepcopy(document)
-        future["version"] = 5
-        @test occursin("unsupported fit format version 5",
+        future["version"] = 6
+        @test occursin("unsupported fit format version 6",
             message_of(() -> BART._fit_from_document(future)))
         # The version check also runs through both codecs.
         io = IOBuffer()
         write(io, BART._BINARY_MAGIC)
         BART._write_binary(io, future)
-        @test occursin("unsupported fit format version 5",
+        @test occursin("unsupported fit format version 6",
             message_of(() -> load_fit(seekstart(io))))
         text = IOBuffer()
         BART._write_json_document(text, future)
-        @test occursin("unsupported fit format version 5",
+        @test occursin("unsupported fit format version 6",
             message_of(() -> load_fit(seekstart(text))))
         # Version 1 (before M10) had no `ngfr` in the transition; such a record
         # is read as a run without warm-start sweeps, through both codecs.
@@ -147,14 +147,16 @@
         old["version"] = 1
         delete!(old["fit"]["fields"]["transition"]["fields"], "ngfr")
         BART._strip_v4_fields!(old["fit"])
-        @test BART._fit_from_document(deepcopy(old)) == fit
+        # A record older than version 5 has no final chain states (gap 12).
+        unresumable = BART._without_final_state(fit)
+        @test BART._fit_from_document(deepcopy(old)) == unresumable
         io1 = IOBuffer()
         write(io1, BART._BINARY_MAGIC)
         BART._write_binary(io1, old)
-        @test load_fit(seekstart(io1)) == fit
+        @test load_fit(seekstart(io1)) == unresumable
         text1 = IOBuffer()
         BART._write_json_document(text1, old)
-        @test load_fit(seekstart(text1)) == fit
+        @test load_fit(seekstart(text1)) == unresumable
         # A version 1 record that already has the field is damaged.
         bad = deepcopy(document)
         bad["version"] = 1
@@ -170,8 +172,17 @@
             @test occursin("older than version 4 has the field",
                 message_of(() -> BART._fit_from_document(deepcopy(older))))
             BART._strip_v4_fields!(older["fit"])
-            @test BART._fit_from_document(older) == fit
+            @test BART._fit_from_document(older) == unresumable
         end
+        # Version 4 has none of the fields added in version 5 (gap 12).
+        older = deepcopy(document)
+        older["version"] = 4
+        @test occursin("older than version 5 has the field",
+            message_of(() -> BART._fit_from_document(deepcopy(older))))
+        BART._strip_v5_fields!(older["fit"])
+        @test !haskey(older["fit"]["fields"], "final_state")
+        @test haskey(older["fit"]["fields"], "leaf_variance")
+        @test BART._fit_from_document(older) == unresumable
         missing_field = deepcopy(document)
         delete!(missing_field["fit"]["fields"]["transition"]["fields"], "initial_trees_sha256")
         @test occursin("corrupt fit record",
@@ -240,8 +251,9 @@
               "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a"
         @test old.model_fingerprint ==
               "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
-        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261128,
-                         sigest = 0.5)
+        @test old.final_state === nothing
+        @test old == BART._without_final_state(bart(X, y; ntrees = 5, nburn = 10, nsave = 5,
+            seed = 20261128, sigest = 0.5))
         @test predict(old, [0.5;;]) == [0.9374356494726812]
     end
 
@@ -260,8 +272,8 @@
               "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
         @test old.transition_fingerprint ==
               "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637"
-        @test old == bart(X, y; ntrees = 5, nburn = 10, nsave = 5, seed = 20261130,
-                         sigest = 0.5)
+        @test old == BART._without_final_state(bart(X, y; ntrees = 5, nburn = 10, nsave = 5,
+            seed = 20261130, sigest = 0.5))
         @test predict(old, [0.5;;]) == [0.853003594052753]
         Y = hcat(sin.(3 .* vec(X)), cos.(3 .* vec(X)))
         # The multivariate record gives `offset`, `sigma_scale` and `sigma_init`

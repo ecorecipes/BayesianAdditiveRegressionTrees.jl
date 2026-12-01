@@ -165,9 +165,11 @@ There are two encodings of one format:
   the same bits (and as their bits in hexadecimal for a NaN that carries a
   payload); 64-bit unsigned integers are stored as decimal strings.
 
-A record is a document with `"format"`, `"version"` (currently 4; versions 1
-and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 and 4 hold any
-fit type; version 4 adds the move counts of a [`FixedDepthFit`](@ref), the
+A record is a document with `"format"`, `"version"` (currently 5; versions 1
+and 2 hold a [`BARTFit`](@ref) and are still read; versions 3 to 5 hold any
+fit type; version 5 adds the final chain states of a [`BARTFit`](@ref) and
+the parent of a resumed run, read with them empty from older records;
+version 4 adds the move counts of a [`FixedDepthFit`](@ref), the
 offsets and kept warm-up draws of a [`BARTFit`](@ref), the mask of a
 [`MultivariateFit`](@ref), the digest of a supplied starting ensemble and the
 fields of a sampled leaf scale, and a record of versions 1 to 3 is read with
@@ -183,6 +185,30 @@ version; a change to any type a fit contains bumps the version.
 
 A record contains the binned training predictors and the training response,
 so it discloses the training data up to the cutpoint grids.
+
+## Resuming a fit
+
+[`resume`](@ref) continues the chains of a [`BARTFit`](@ref), in memory or
+loaded from a record, as StochTree's `previous_model_json` does. Every fit
+records the state in which each chain stopped (its trees and leaf values,
+the noise variance, a sampled leaf variance and the state of a Dirichlet
+split prior), whatever it retains. A resumed run starts each chain there and
+runs the same kernel on the same model and data; it is a new run with its
+own seed, not a replay of one longer run, and its transition records the
+parent's transition fingerprint and a digest of the starting states.
+
+```@example serialization
+more = resume(loaded; nsave = 50, seed = 2)
+more.model_fingerprint == fit.model_fingerprint,
+more.transition.parent_transition_sha256 == fit.transition_fingerprint
+```
+
+Only `BARTFit`s can be resumed; the other fit types do not record the final
+state of their chains and are refused, as is a record older than format 5.
+
+```@docs
+resume
+```
 
 ## AbstractMCMC
 

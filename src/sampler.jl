@@ -331,14 +331,17 @@ const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, 
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
     :sample_leaf_scale)
 # Keywords of `_sampler` that only the package's own entry points pass (the
-# offset digest of `bart(...; offset)`); never forwarded from a caller.
-const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256,)
+# offset digest of `bart(...; offset)`, the parent's model of `resume`); never
+# forwarded from a caller.
+const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256, :realized_model)
 
 function _refuse_internal_keywords(kwargs, caller::AbstractString)
     for key in keys(kwargs)
-        key in _INTERNAL_SAMPLER_KEYWORDS && throw(ArgumentError(
+        key === :offset_sha256 && throw(ArgumentError(
             "$key is recorded by bart(...; offset) and cannot be passed to $caller, got " *
             "$key = $(repr(kwargs[key])); use set_offset! on a sampler"))
+        key in _INTERNAL_SAMPLER_KEYWORDS && throw(ArgumentError(
+            "$key is internal to resume and cannot be passed to $caller"))
     end
     return nothing
 end
@@ -376,7 +379,7 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     variable_mass = :uniform_eligible_variables, small_node_n = 0,
     small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
     weights = nothing, weight_convention = :precision, offset_sha256 = nothing,
-    sample_leaf_scale = false) where {T,B}
+    sample_leaf_scale = false, realized_model = nothing) where {T,B}
     # The forced-terminal convention follows the constraint policy unless the
     # caller states it, in which case the configuration checks the pair.
     forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
@@ -397,7 +400,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
                         (weights = convention, weights_sha256 = _weights_digest(weights))
         offset_sha256 === nothing ||
             (weight_fields = (; weight_fields..., offset_sha256 = offset_sha256))
-        (gaussian_model_config(data; sigest = sigest_value,
+        (realized_model !== nothing ? realized_model :
+         gaussian_model_config(data; sigest = sigest_value,
                 ntrees = ntrees === nothing ? 200 : ntrees, k = k, nu = nu,
                 calibration_q = calibration_q, tree_policies..., weight_fields..., label...),
             Bool[])
@@ -408,7 +412,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
             "a probit model has latent variance one; initial_sigma2 must not be given, got " *
             "$(repr(initial_sigma2))"))
         bits = _check_binary_labels(labels)
-        (probit_model_config(data, bits; offset = outcome.offset,
+        (realized_model !== nothing ? realized_model :
+         probit_model_config(data, bits; offset = outcome.offset,
                 ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
                 tree_policies..., label...), bits)
     elseif outcome isa LogitOutcome
@@ -420,7 +425,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
             "a logit model has no noise variance; initial_sigma2 must not be given, got " *
             "$(repr(initial_sigma2))"))
         bits = _check_binary_labels(labels)
-        (logit_model_config(data, bits; offset = outcome.offset,
+        (realized_model !== nothing ? realized_model :
+         logit_model_config(data, bits; offset = outcome.offset,
                 tau_numerator = outcome.tau_numerator,
                 ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
                 tree_policies..., label...), bits)
@@ -429,6 +435,16 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
                             "LogitOutcome(), got $(repr(outcome))"))
     end
     leaf_prior = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
+    # `resume` (src/resume.jl) passes the parent's realized model, whose
+    # leaf-variance prior is already realized; it must be of the outcome's type.
+    if realized_model !== nothing
+        leaf_prior === nothing ||
+            error("internal: sample_leaf_scale passed with a realized model")
+        model === realized_model || error("internal: a realized model was replaced")
+        model isa (outcome isa GaussianOutcome ? GaussianModelConfig :
+                   outcome isa ProbitOutcome ? ProbitModelConfig : LogitModelConfig) ||
+            error("internal: the realized model does not match the outcome")
+    end
     if leaf_prior !== nothing
         shape, scale = _realize_leaf_scale(leaf_prior, _leaf_variance(model),
             model isa _BinaryConfig ? 1.0 : model.response_scale)

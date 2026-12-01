@@ -259,6 +259,8 @@ reference_transition(; kwargs...) =
     _inc("test_inspection.jl")
     _inc("test_offset.jl")
     _inc("test_warmup.jl")
+    # Gap 12: resuming the chains of a fit.
+    _inc("test_resume.jl")
     # The features above with each other, the shared verbs and the sampled
     # leaf scale (merged together before release).
     _inc("test_feature_interactions.jl")
