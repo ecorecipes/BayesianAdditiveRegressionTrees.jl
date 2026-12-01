@@ -4,6 +4,27 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Within-chain threading: `bart(...; row_block)` and
+  `BARTSampler(...; row_block)` (backlog gap 9).** With a positive integer
+  `B` the row work of each tree's update (the add-back and leaf statistics,
+  the partition of a grow, the merge of a prune, the legal range of the
+  drawn variable, the subtraction of the new fit) is shared among a pool of
+  worker tasks in blocks of `B` rows of a node. The partition, the merge,
+  the range and the subtraction give the serial results bit for bit; the
+  leaf statistics of a node of more than `B` rows are summed block by block
+  and the block sums added in block order, so the draws depend on `B` and
+  not on the number of threads (checked at 1, 2 and 4 threads). The default
+  `row_block = nothing` runs the serial sweep as before: no pinned digest
+  moved. **Transition format:** a configuration with the option is written
+  with the key `row_block` after `seed` and the suffix `+row-block-1` on the
+  format it would otherwise have (`bart-transition/1+row-block-1` and so
+  on), pinned at `6e4c5f23...` for the reference transition with
+  `row_block = 4096`; every other configuration keeps its format and
+  digest. **Fit format 6:** `_FIELDS_ADDED_V6` adds
+  `TransitionConfig.row_block`, `nothing` in a record of versions 1 to 5.
+  `resume` inherits the parent's block; the models built on the sampler
+  refuse the keyword. Design: `lab/wiki/plan/within-chain-threading.md`.
+
 - **One fit format 5 and numbered transition formats 4 and 5 for backlog
   gaps 7, 10, 11 and 12 (merge before release).** The four branches were
   developed in parallel from fit format 4 and each bumped it to 5 with its
