@@ -121,8 +121,11 @@
         # (M10) and which appears only when it is positive.
         # Format 3 (superset gap 15) adds `initial_trees_sha256`, which
         # appears only for a supplied starting ensemble.
+        # The resumed format (gap 12) adds `parent_transition_sha256` and
+        # `initial_state_sha256`, which appear only for a resumed run.
         for f in fieldnames(TransitionConfig)
-            f in (:ngfr, :initial_trees_sha256) && continue
+            f in (:ngfr, :initial_trees_sha256, :parent_transition_sha256,
+                :initial_state_sha256) && continue
             @test String(f) in transition_keys
         end
     end
@@ -141,7 +144,8 @@
         @test transition_fingerprint(warm) == warm_digest
         @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
-                Set(["initial_trees_sha256"])), Set(keys(JSON.parse(warm_string))))
+                Set(["initial_trees_sha256", "parent_transition_sha256",
+                    "initial_state_sha256"])), Set(keys(JSON.parse(warm_string))))
         @test transition_fingerprint(reference_transition(; ngfr = 5,
             adaptation = :grow_from_root_warm_start)) == warm_digest
         @test transition_fingerprint(reference_transition(; ngfr = 0, adaptation = :none)) ==
@@ -165,11 +169,31 @@
         @test transition_fingerprint(start) == bytes2hex(sha256(start_string))
         @test transition_fingerprint(start) ==
               "aadf6297e9a7bffef0d71c43f03163396b5a94348b2fdc4fc40df4424b4629a7"
-        @test issubset(Set(String.(fieldnames(TransitionConfig))),
+        @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
+                Set(["parent_transition_sha256", "initial_state_sha256"])),
             Set(keys(JSON.parse(start_string))))
         @test transition_fingerprint(reference_transition(; initialization = :root_only)) ==
               transition_digest
         @test_throws ArgumentError reference_transition(; ngfr = -1)
+    end
+
+    @testset "runs resumed from a fit: transition format resume-1 (gap 12)" begin
+        # Pinned when the format was introduced; formats 1 to 3 above are
+        # unchanged.
+        resumed_string = replace(transition_string,
+            "\"format\":\"bart-transition/1\"" => "\"format\":\"bart-transition/resume-1\"",
+            "\"initialization\":\"root_only\"," =>
+                "\"initialization\":\"resumed\",\"parent_transition_sha256\":\"" *
+                "c"^64 * "\",\"initial_state_sha256\":\"" * "d"^64 * "\",",
+            "\"adaptation\":\"none\"," => "\"adaptation\":\"none\",\"ngfr\":0,")
+        resumed = reference_transition(; initialization = :resumed,
+            parent_transition_sha256 = "c"^64, initial_state_sha256 = "d"^64)
+        @test BART._canonical_string(resumed) == resumed_string
+        @test transition_fingerprint(resumed) == bytes2hex(sha256(resumed_string))
+        @test transition_fingerprint(resumed) ==
+              "788b96852589bcc7e36e477e97589ae992c469564b83b955e0f3eb1a6bee63aa"
+        @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
+                Set(["initial_trees_sha256"])), Set(keys(JSON.parse(resumed_string))))
     end
 
     @testset "repeatable and independent of how a value is written" begin
@@ -294,6 +318,8 @@
             (; nchains = 4),
             (; ngfr = 1),
             (; initialization = :supplied_ensemble, initial_trees_sha256 = "c"^64),
+            (; initialization = :resumed, parent_transition_sha256 = "c"^64,
+                initial_state_sha256 = "c"^64),
         )
         digests = [transition_fingerprint(reference_transition(; kw...)) for kw in changes]
         @test all(!=(transition_digest), digests)
@@ -303,10 +329,14 @@
               transition_digest
 
         varied = Set(Symbol(first(keys(kw))) for kw in changes)
-        push!(varied, :initial_trees_sha256)
+        push!(varied, :initial_trees_sha256, :parent_transition_sha256, :initial_state_sha256)
         @test transition_fingerprint(reference_transition(;
             initialization = :supplied_ensemble, initial_trees_sha256 = "d"^64)) !=
-              digests[end]
+              digests[end-1]
+        @test transition_fingerprint(reference_transition(; initialization = :resumed,
+            parent_transition_sha256 = "d"^64, initial_state_sha256 = "c"^64)) != digests[end]
+        @test transition_fingerprint(reference_transition(; initialization = :resumed,
+            parent_transition_sha256 = "c"^64, initial_state_sha256 = "d"^64)) != digests[end]
         # `adaptation` follows from `ngfr`.
         single_valued = setdiff(Set(keys(BART._TRANSITION_OPTIONS)), Set([:adaptation]))
         push!(varied, :adaptation)

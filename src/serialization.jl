@@ -67,10 +67,17 @@
 # string of a configuration without the options has none of the new keys) and
 # loads as the same fit. Such a record that already holds one of the fields is
 # damaged.
+#
+# Version 5 (unreleased; gap 12, `resume`) adds the fields of
+# `_FIELDS_ADDED_V5`: a `BARTFit`'s `final_state` and a transition's
+# `parent_transition_sha256` and `initial_state_sha256`. A record of version 1
+# to 4 is read with all three `nothing` (a run that was not resumed, whose
+# final state was not kept): its fingerprints are unchanged, and `resume`
+# refuses it.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 4
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4)
+const _FIT_FORMAT_VERSION = 5
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -97,6 +104,17 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
         "MultivariateFit" => ["missing" => none],
         # Grow and prune counts per chain, read by `acceptance_rates` (M11).
         "FixedDepthFit" => ["move_counts" => none],
+    )
+end
+
+# Type name => the fields added in version 5, as `_FIELDS_ADDED_V4`.
+const _FIELDS_ADDED_V5 = let none = () -> _node("nothing")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # A run resumed from a fit (gap 12).
+        "TransitionConfig" => ["parent_transition_sha256" => none,
+            "initial_state_sha256" => none],
+        # The final state of each chain, read by `resume` (gap 12).
+        "BARTFit" => ["final_state" => none],
     )
 end
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
@@ -345,6 +363,7 @@ function _fit_from_document(document)
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
     version < 4 && _upgrade_v3!(root)
+    version < 5 && _upgrade_v4!(root)
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -366,6 +385,9 @@ function _check_loaded(fit::BARTFit)
     fit.model.cutpoints_sha256 == fit.data.cutpoints_sha256 &&
         fit.model.features_sha256 == fit.data.features_sha256 ||
         _throw_corrupt("the model configuration does not match the stored data")
+    fit.final_state === nothing || length(fit.final_state) == fit.transition.nchains ||
+        _throw_corrupt("the fit records $(length(fit.final_state)) final chain states " *
+                       "for $(fit.transition.nchains) chains")
     return nothing
 end
 
@@ -400,41 +422,52 @@ end
 # A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
 # the value of a fit made without the options they record, in every struct
 # node of the listed types, however deeply nested.
-function _upgrade_v3!(node)
+_upgrade_v3!(node) = _add_fields!(node, _FIELDS_ADDED_V4, 4)
+# A record of version 1 to 4 lacks those of `_FIELDS_ADDED_V5`.
+_upgrade_v4!(node) = _add_fields!(node, _FIELDS_ADDED_V5, 5)
+
+function _add_fields!(node, added_fields, version::Int)
     if node isa AbstractVector
-        foreach(_upgrade_v3!, node)
+        foreach(item -> _add_fields!(item, added_fields, version), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
+            added = get(added_fields, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
             if added !== nothing && fields isa AbstractDict
                 for (name, value) in added
                     haskey(fields, name) && _throw_corrupt(
-                        "a record older than version 4 has the field $(repr(name)) of " *
-                        "$(node["type"])")
+                        "a record older than version $version has the field " *
+                        "$(repr(name)) of $(node["type"])")
                     fields[name] = value()
                 end
             end
         end
-        foreach(_upgrade_v3!, values(node))
+        foreach(item -> _add_fields!(item, added_fields, version), values(node))
     end
     return node
 end
 
-# The inverse of `_upgrade_v3!`, for the tests: delete the fields of
-# `_FIELDS_ADDED_V4` from every struct node, as a record of version 3 has them.
-function _strip_v4_fields!(node)
+# The inverses, for the tests: `_strip_v5_fields!` deletes the fields of
+# `_FIELDS_ADDED_V5` from every struct node, as a record of version 4 has
+# them, and `_strip_v4_fields!` those of versions 4 and 5, as a record of
+# version 3 has them.
+_strip_v5_fields!(node) = _strip_fields!(node, (_FIELDS_ADDED_V5,))
+_strip_v4_fields!(node) = _strip_fields!(node, (_FIELDS_ADDED_V4, _FIELDS_ADDED_V5))
+
+function _strip_fields!(node, lists)
     if node isa AbstractVector
-        foreach(_strip_v4_fields!, node)
+        foreach(item -> _strip_fields!(item, lists), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
-            added = get(_FIELDS_ADDED_V4, get(node, "type", ""), nothing)
             fields = get(node, "fields", nothing)
-            if added !== nothing && fields isa AbstractDict
-                foreach(entry -> delete!(fields, first(entry)), added)
+            for list in lists
+                added = get(list, get(node, "type", ""), nothing)
+                if added !== nothing && fields isa AbstractDict
+                    foreach(entry -> delete!(fields, first(entry)), added)
+                end
             end
         end
-        foreach(_strip_v4_fields!, values(node))
+        foreach(item -> _strip_fields!(item, lists), values(node))
     end
     return node
 end

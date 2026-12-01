@@ -191,6 +191,45 @@ function Base.:(==)(a::_WarmupDraws, b::_WarmupDraws)
            _same_optional(a.leaf_variance, b.leaf_variance)
 end
 
+# ─── Final chain state ──────────────────────────────────────────────────────
+
+# The state of one chain after its last sweep (gap 12,
+# lab/wiki/plan/resume-from-fit.md): the whole Markov chain state, from which
+# `resume` continues it. The ensemble is in the compact form of the retained
+# trees (one draw), `sigma2` and `tau2` on the transformed scale in the fit's
+# float type (`sigma2` is one for a binary outcome; `tau2` is the fixed leaf
+# variance without a sampled leaf scale), and, under a Dirichlet split prior,
+# the group log-probabilities and the concentration (empty and zero
+# otherwise). Probit and logit latents are not state: every sweep redraws
+# them given the trees.
+struct _ChainState{T<:AbstractFloat}
+    trees::_ForestDraws{T}
+    sigma2::T
+    tau2::T
+    log_s::Vector{Float64}
+    concentration::Float64
+end
+
+function _ChainState(sampler)
+    T = typeof(sampler.sigma2)
+    forest = _ForestDraws{T}(length(sampler.trees), 1)
+    for state in sampler.trees
+        _push_tree!(forest, state.tree)
+    end
+    _trim!(forest)
+    split = sampler.split
+    return _ChainState{T}(forest, sampler.sigma2, sampler.tau2,
+        split.dirichlet ? copy(split.log_s) : Float64[],
+        split.dirichlet ? split.concentration : 0.0)
+end
+
+Base.:(==)(a::_ChainState, b::_ChainState) =
+    _same_forest(a.trees, b.trees) && isequal(a.sigma2, b.sigma2) &&
+    isequal(a.tau2, b.tau2) && isequal(a.log_s, b.log_s) &&
+    isequal(a.concentration, b.concentration)
+Base.isequal(a::_ChainState, b::_ChainState) = a == b
+Base.hash(a::_ChainState, h::UInt) = hash(a.sigma2, hash(a.tau2, hash(a.log_s, h)))
+
 # ─── The fit ────────────────────────────────────────────────────────────────
 
 """
@@ -253,6 +292,11 @@ unless the caller mixes them.
   the leaf variance `τ²` on the transformed scale (the latent scale for a
   binary outcome); `nothing` for a fixed leaf scale. [`leaf_scale`](@ref
   leaf_scale(::BARTFit)) returns their square roots.
+- `final_state`: the state of each chain after its last sweep (its trees,
+  noise variance, leaf variance and split-prior state), kept whatever
+  `retain` says, from which [`resume`](@ref) continues the chains; `nothing`
+  in a fit loaded from a record older than fit format 5 and in the inner fit
+  of [`bart_aft`](@ref), whose chains also impute the censored responses.
 
 Retained trees are held in an internal compact form and are used through
 [`predict`](@ref predict(::BARTFit, ::Any)).
@@ -306,6 +350,9 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     # Superset gap 28: kept grow-from-root and burn-in draws, or `nothing`.
     warmup::Union{Nothing,_WarmupDraws{T}}
     leaf_variance::Union{Nothing,Matrix{Float64}}
+    # Gap 12: the final state of each chain, read by `resume`, or `nothing`
+    # in a record older than fit format 5.
+    final_state::Union{Nothing,Vector{_ChainState{T}}}
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
@@ -776,6 +823,19 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         foreach(sampler -> _attach_offsets!(sampler, y, offsets), samplers)
     start === nothing || foreach(sampler -> _set_initial_trees!(sampler, start), samplers)
 
+    y_original = probit ? copy(data.y) : _materialize_vector(T, "y", y)
+    return _run_and_assemble(data, model, transition, samplers, retained, probes, keep_gfr,
+        keep_burnin, offsets, y_original, sigest_value, sigest_method, weights !== nothing)
+end
+
+# Run the chains of `samplers` (one per chain, at their starting states) under
+# `transition` and assemble the fit; shared by `bart` and `resume`.
+function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
+    transition::TransitionConfig, samplers::Vector{<:BARTSampler}, retained, probes,
+    keep_gfr::Bool, keep_burnin::Bool, offsets, y_original, sigest_value, sigest_method,
+    has_weights::Bool)
+    T = typeof(data.transform.offset)
+    first_sampler = samplers[1]
     probe_matrix = probes === nothing ? nothing : begin
         probes isa AbstractMatrix || throw(ArgumentError(
             "probes must be an AbstractMatrix with the columns of X, got $(typeof(probes))"))
@@ -811,7 +871,6 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     move_totals = NamedTuple{_MOVE_COUNT_NAMES}(ntuple(
         index -> [counts[chain][index] for chain in eachindex(counts)],
         length(_MOVE_COUNT_NAMES)))
-    y_original = probit ? copy(data.y) : _materialize_vector(T, "y", y)
     return BARTFit{T,eltype(data.bins),typeof(model)}(model, transition,
         model_fingerprint(model),
         transition_fingerprint(transition), data, y_original, sigest_value, sigest_method,
@@ -822,9 +881,10 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         output.depth_sum, output.varcounts, move_totals,
         [sampler.nsweeps for sampler in samplers],
         ngroups > 0 ? output.split : nothing, ngroups > 0 ? output.concentration : nothing,
-        weights === nothing ? nothing : copy(first_sampler.raw_weights),
+        has_weights ? copy(first_sampler.raw_weights) : nothing,
         first_sampler.weight_convention, offsets, warmup,
-        isempty(output.leaf_variance) ? nothing : output.leaf_variance)
+        isempty(output.leaf_variance) ? nothing : output.leaf_variance,
+        [_ChainState(sampler) for sampler in samplers])
 end
 
 function _warmup_draws(warm::_WarmOutput, transition::TransitionConfig, offsets)
@@ -928,7 +988,16 @@ function Base.:(==)(a::BARTFit, b::BARTFit)
            _same_optional(a.concentration, b.concentration) &&
            _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
            _same_optional(a.offset, b.offset) && _same_optional(a.warmup, b.warmup) &&
-           _same_optional(a.leaf_variance, b.leaf_variance)
+           _same_optional(a.leaf_variance, b.leaf_variance) &&
+           _same_optional(a.final_state, b.final_state)
+end
+
+# The fit as a record older than fit format 5 holds it, without the final
+# chain states; for comparisons with such records in the tests.
+function _without_final_state(fit::BARTFit{T,B,M}) where {T,B,M}
+    values = Any[getfield(fit, name) for name in fieldnames(BARTFit)]
+    values[end] = nothing
+    return BARTFit{T,B,M}(values...)
 end
 
 Base.hash(fit::BARTFit, h::UInt) =

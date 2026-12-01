@@ -310,7 +310,7 @@ end
         BART._strip_v4_fields!(old["fit"])
         @test !haskey(old["fit"]["fields"], "leaf_variance")
         @test !haskey(old["fit"]["fields"]["model"]["fields"], "leaf_variance_prior")
-        @test BART._fit_from_document(deepcopy(old)) == fixed
+        @test BART._fit_from_document(deepcopy(old)) == BART._without_final_state(fixed)
         bad = deepcopy(document)
         bad["version"] = 3
         @test_throws ArgumentError BART._fit_from_document(bad)

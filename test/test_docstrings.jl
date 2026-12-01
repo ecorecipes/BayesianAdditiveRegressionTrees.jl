@@ -87,7 +87,7 @@
         # Gap 26 of the superset audit: the posterior tree deviance.
         :tree_deviance,
         # Gap 28: kept grow-from-root and burn-in draws.
-        :warmup_draws])
+        :warmup_draws, :resume])
 
     # The docstrings this package attached to a name, read from the package's
     # own documentation table. `@doc` is not used: for a name owned by another

@@ -1063,7 +1063,10 @@ function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing
         [sampler.nsweeps for sampler in samplers], nothing, nothing,
         weights === nothing ? nothing : copy(first_sampler.raw_weights),
         first_sampler.weight_convention, nothing, nothing,
-        isempty(output.leaf_variance) ? nothing : output.leaf_variance)
+        isempty(output.leaf_variance) ? nothing : output.leaf_variance,
+        # No final state (gap 12): the chain's state also holds the imputed
+        # censored responses, so this inner fit cannot be resumed alone.
+        nothing)
     grid = _aft_grid(t, K)
     digest = bytes2hex(sha256(string("bart-aft-model/1;", fit.model_fingerprint, ";",
         join(codes, ','))))

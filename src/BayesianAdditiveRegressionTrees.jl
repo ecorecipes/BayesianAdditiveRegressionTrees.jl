@@ -130,6 +130,8 @@ export BMAFit, bart_bma
 export retained_trees, tree_nodes, leaf_membership, projection_weights
 # Kept grow-from-root and burn-in draws (feature-superset gap 28).
 export warmup_draws
+# Resuming the chains of a fit (feature-superset gap 12).
+export resume
 # Public but not exported (decision 0016): the exception types callers may
 # catch. The experimental `Compat` submodule is neither.
 public NotImplementedError, NumericalStateError
@@ -204,6 +206,8 @@ include("verbs.jl")
 include("shared_verbs.jl")
 # Versioned save and load of every fit type (after the last fit type).
 include("serialization.jl")
+# Resuming the chains of a fit (gap 12; after the fit types it refuses).
+include("resume.jl")
 # Compatibility mode: reference profiles checked against other engines bit
 # for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
 include("compat/Compat.jl")

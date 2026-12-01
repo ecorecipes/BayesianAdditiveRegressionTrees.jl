@@ -58,7 +58,7 @@ const _TRANSITION_OPTIONS = (
     tree_update_order = ((:fixed_sequential,), ()),
     leaf_update = ((:conditional_after_structure_attempt,), ()),
     variance_update = ((:inverse_gamma_after_sweep,), (:fixed_variance,)),
-    initialization = ((:root_only, :supplied_ensemble), ()),
+    initialization = ((:root_only, :supplied_ensemble, :resumed), ()),
     adaptation = ((:none, :grow_from_root_warm_start), ()),
     save_schedule = ((:burn_then_thin_times_nsave,), ()),
 )
@@ -691,6 +691,14 @@ for a later milestone raises `NotImplementedError` and any other value raises
   SHA-256 of their canonical form, is then required and is `nothing`
   otherwise. A configuration with a supplied ensemble is serialized in the
   format `bart-transition/3`; every other one keeps its format and digest.
+  `:resumed` (a run made by [`resume`](@ref)) starts every chain from the
+  final state of the corresponding chain of a parent fit; it requires
+  `parent_transition_sha256` (the parent's [`transition_fingerprint`](@ref))
+  and `initial_state_sha256` (the SHA-256 of the canonical text of the
+  starting states, `bart-chain-state/1`) and `ngfr = 0`, and is serialized
+  in the format `bart-transition/resume-1`. Both digests are `nothing` with
+  any other initialization. `initial_sigma2` is then the starting noise
+  variance of the first chain.
 
 Options with one supported value:
 
@@ -754,6 +762,12 @@ struct TransitionConfig
     # ensemble (`initialization = :supplied_ensemble`), or `nothing`. Written
     # to the canonical string (format 3) only when set.
     initial_trees_sha256::Union{Nothing,String}
+    # Gap 12 (lab/wiki/plan/resume-from-fit.md): with `initialization =
+    # :resumed`, the parent's transition fingerprint and the digest of the
+    # starting states; `nothing` otherwise. Written to the canonical string
+    # (format `bart-transition/resume-1`) only when set.
+    parent_transition_sha256::Union{Nothing,String}
+    initial_state_sha256::Union{Nothing,String}
 
     function TransitionConfig(;
         seed,
@@ -779,9 +793,29 @@ struct TransitionConfig
         nchains = 1,
         ngfr = 0,
         initial_trees_sha256 = nothing,
+        parent_transition_sha256 = nothing,
+        initial_state_sha256 = nothing,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
         initialization_checked = _transition_option(:initialization, initialization)
+        parent_digest, state_digest = if initialization_checked === :resumed
+            (parent_transition_sha256 === nothing || initial_state_sha256 === nothing) &&
+                throw(ArgumentError("initialization = :resumed needs " *
+                    "parent_transition_sha256 and initial_state_sha256, got " *
+                    "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"))
+            ngfr_checked > 0 && throw(ArgumentError(
+                "a resumed run cannot be combined with grow-from-root sweeps, got ngfr = " *
+                "$ngfr_checked"))
+            (_check_sha256_hex("parent_transition_sha256", parent_transition_sha256),
+                _check_sha256_hex("initial_state_sha256", initial_state_sha256))
+        else
+            (parent_transition_sha256 === nothing && initial_state_sha256 === nothing) ||
+                throw(ArgumentError("parent_transition_sha256 and initial_state_sha256 " *
+                    "must be nothing with initialization = " *
+                    "$(repr(initialization_checked)), got " *
+                    "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"))
+            (nothing, nothing)
+        end
         trees_digest = if initialization_checked === :supplied_ensemble
             initial_trees_sha256 === nothing && throw(ArgumentError(
                 "initialization = :supplied_ensemble needs initial_trees_sha256, got nothing"))
@@ -832,6 +866,8 @@ struct TransitionConfig
             _check_seed("seed", seed),
             ngfr_checked,
             trees_digest,
+            parent_digest,
+            state_digest,
         )
     end
 end
@@ -868,6 +904,11 @@ const _TRANSITION_FORMAT_V2 = "bart-transition/2"
 # Runs from a supplied starting ensemble: the keys of format 2 (with `ngfr`,
 # which is then zero) and `initial_trees_sha256` after `initialization`.
 const _TRANSITION_FORMAT_V3 = "bart-transition/3"
+# Runs resumed from a fit (gap 12, `resume`): the keys of format 2 (with
+# `ngfr`, which is then zero) and `parent_transition_sha256` and
+# `initial_state_sha256` after `initialization`. A distinct suffix rather
+# than a number, so that it cannot collide with a `/4` developed in parallel.
+const _TRANSITION_FORMAT_RESUME = "bart-transition/resume-1"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1028,10 +1069,13 @@ end
 
 function _canonical_string(t::TransitionConfig)
     supplied = t.initial_trees_sha256 !== nothing
-    warm = (t.ngfr > 0 || supplied) ? ("ngfr" => t.ngfr,) : ()
-    start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) : ()
+    resumed = t.parent_transition_sha256 !== nothing
+    warm = (t.ngfr > 0 || supplied || resumed) ? ("ngfr" => t.ngfr,) : ()
+    start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) :
+            resumed ? ("parent_transition_sha256" => t.parent_transition_sha256,
+        "initial_state_sha256" => t.initial_state_sha256) : ()
     return _canonical_json((
-        "format" => supplied ? _TRANSITION_FORMAT_V3 :
+        "format" => resumed ? _TRANSITION_FORMAT_RESUME : supplied ? _TRANSITION_FORMAT_V3 :
                     t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,
         "grow_weight" => t.grow_weight,
