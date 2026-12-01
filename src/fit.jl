@@ -577,6 +577,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
             "$(repr(kwargs[key]))"))
     end
+    _check_forwarded_keywords(kwargs,
+        filter(!in((:chain, :prior_only, :labels)), _SAMPLER_KEYWORDS), "bart")
     retained = _check_retain(retain, probes)
     probit = outcome isa _BinaryOutcome
     labels = nothing

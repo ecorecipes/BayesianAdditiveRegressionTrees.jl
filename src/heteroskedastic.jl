@@ -291,6 +291,8 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
         haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
             "no $(key) with a variance ensemble (Gaussian outcome, Float64, one sampler per chain)"))
     end
+    _check_forwarded_keywords(kwargs, (:sigest, _DATA_KEYWORDS..., _SAMPLER_KEYWORDS...),
+        "bart_heteroskedastic")
     (isfinite(variance_calibration) && variance_calibration > 0) || throw(ArgumentError(
         "variance_calibration must be positive and finite, got $variance_calibration"))
     a = variance_shape === nothing ? m / variance_calibration^2 + 0.5 :
