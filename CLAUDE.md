@@ -25,8 +25,8 @@ the repository; there is no separate repository for it. Every path under
 `lab/` in this file refers to that local folder. An agent working in a git
 worktree reaches it through a symlink from the worktree's `lab` to the main
 checkout's `lab/` (`ln -s <main checkout>/lab lab`). The `.gitignore` entry
-`lab/` matches only a directory, so git lists the link as untracked: never
-stage it (no `git add -A` or `git add .` in a worktree with the link).
+`/lab` ignores both the folder and the link; never force-add anything under
+`lab/`.
 
 Nothing the repository ships or runs may depend on `lab/`: the suite, the
 docs build, the benchmark kit and the vignettes run without it. Inputs the

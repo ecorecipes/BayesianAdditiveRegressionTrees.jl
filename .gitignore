@@ -12,7 +12,7 @@ vignettes/**/*.pdf
 
 # The maintainer's local working folder (wiki, specifications, the software
 # review, papers and reference-engine checkouts). Not part of the repository.
-lab/
+/lab
 
 # Agent worktrees (harness scratch)
 .claude/
