@@ -38,7 +38,7 @@ Every model is fitted by one function, `bart` for the classic model,
 | `bart_mia` | missingness incorporated in attributes, permutation variable selection, interaction detection (bartMachine) | exact MCMC |
 | `bart_soft` | soft trees with learned bandwidths (SoftBart) | exact MCMC |
 | `bart_fixed_depth`, `bart_multivariate` | fixed-depth trees with CPU and GPU (KernelAbstractions, Metal) backends; vector and mixed outcomes (bartz) | exact MCMC |
-| `bart_particle_gibbs`, `PGBART` | particle Gibbs with a likelihood supplied by the caller, usable inside Turing (PyMC-BART) | exact for the stated prior |
+| `bart_particle_gibbs`, `PGBART`, `submodel_importance` | particle Gibbs with a likelihood supplied by the caller, usable inside Turing; several outputs with shared or separate trees; variable importance by submodels (PyMC-BART) | exact for the stated prior |
 | `bart_bma` | BART-BMA, greedy model averaging of sums of trees (bartBMA) | approximate, labelled so |
 
 Shared verbs: `predict` (posterior mean, or draws with `draws = true`),

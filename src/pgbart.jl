@@ -166,6 +166,7 @@ end
                          leaf_proposal = :local_gaussian, alpha = 0.95, beta = 2.0, max_depth = nothing,
                          min_leaf_n = 1, variable_weights = nothing,
                          cutpoints = nothing, feature_names = nothing,
+                         noutputs = 1, separate_trees = false,
                          seed = nothing, rng = nothing)
 
 A particle-Gibbs sampler for a sum of `ntrees` regression trees whose
@@ -192,6 +193,15 @@ node) or from the prior (`:prior`); either way the proposal's density
 enters the particle weights, and every step leaves the posterior invariant.
 `loglik` is called with a vector it must not modify or keep, about
 `3 * nparticles` times per node grown.
+
+Several outputs (PyMC-BART's `shape`): with `noutputs = k > 1` the sum of
+trees is an `n × k` matrix, `loglik` receives that matrix, and
+[`fitted`](@ref) and `predict` return matrices. By default the trees are
+shared (`separate_trees = false`): every tree has one structure and an
+independent `N(0, leaf_sd^2)` value per output in each leaf. With
+`separate_trees = true` each output has its own `ntrees` trees (tree `J`
+belongs to output `(J - 1) ÷ ntrees + 1`); `batch` then counts trees of all
+outputs, at most `k * ntrees`.
 
 `seed` or `rng` as for [`BARTSampler`](@ref): with neither, a seed is drawn
 from the default generator and recorded in the field `seed`. The trees

@@ -111,6 +111,112 @@ The cost is in the likelihood: about three evaluations per particle per node
 grown, each on the whole vector `μ`. `loglik` receives a vector it must
 neither modify nor keep.
 
+## Several outputs
+
+With `noutputs = k` (PyMC-BART's `shape`) the sum of trees is an `n × k`
+matrix and `loglik` receives that matrix, for example a mean and a log
+standard deviation:
+
+```jldoctest pg
+julia> z = [(x < 0.5 ? 0.0 : 2.0) + (x < 0.5 ? 0.1 : 0.5) * sin(9i) for (i, x) in
+           enumerate(X[:, 1])];
+
+julia> normal(M) = sum(@. -M[:, 2] - (z - M[:, 1])^2 / (2 * exp(2 * M[:, 2])));
+
+julia> fit2 = bart_particle_gibbs(X, normal; leaf_sd = 0.3, ntrees = 10, noutputs = 2,
+           nburn = 100, nsave = 50, seed = 3)
+ParticleGibbsFit(50 draws, 10 trees, 2 outputs (shared trees), 10 particles, Float64)
+
+julia> size(predict(fit2, [0.25; 0.75;;]))
+(2, 2)
+```
+
+By default the outputs share their trees: each tree has one structure and,
+in each leaf, an independent `N(0, leaf_sd^2)` value per output; the
+particles propose a value for every output of a new node, and the elliptical
+slice step refreshes all of them together. `separate_trees = true` gives
+each output its own `ntrees` trees, updated in turn with the other outputs
+held fixed. Either way the stationary law is the posterior. The tests check
+both against exact posteriors with two outputs on an enumerable support, and
+the shared trees by a Geweke joint-distribution test whose negative control
+(a chain run with the wrong leaf scale) fails.
+
+## Burn-in options
+
+PyMC-BART tunes two things before it samples, and [`bart_particle_gibbs`](@ref)
+offers both for the burn-in:
+
+- `batch = (b_burnin, b_sampling)` replaces a different number of trees per
+  step during the burn-in and afterwards. Any batch leaves the posterior
+  invariant.
+- `adapt_split_variables = true` draws the split variable of a new node from
+  a proposal that favours the variables used by the trees chosen so far
+  (weights `1 + count`), with the cutpoint drawn as under the prior. The
+  ratio of the prior's variable probability to the proposal's enters the
+  particle weights, so each proposal gives a kernel that leaves the
+  posterior invariant. The counts stop changing when the burn-in ends: the
+  saved draws come from one fixed kernel, and the prior over trees is the
+  one you declared. PyMC-BART's adaptation is different. It draws split
+  variables from its adapted proportions without a correction, which
+  replaces the prior's split-variable law by one learned from the data. The
+  package does not offer that, and the tests show what it would do: with
+  the correction removed, the chain fails its exact-posterior test.
+
+PyMC-BART also adapts the spread of its leaf-value proposal during tuning.
+The package's default leaf proposal is already fitted at each node, and the
+weights correct for it, so there is nothing to adapt.
+
+## Variable importance by submodels
+
+[`submodel_importance`](@ref) ranks the predictors and scores nested
+submodels, as PyMC-BART's `compute_variable_importance`. A submodel is not
+refitted: its predictions are those of the posterior trees with the left-out
+predictors averaged over, branch by branch, in proportion to the training
+rows (Friedman's partial-dependence traversal). Its score is the squared
+correlation `R²` between its predictions and the full model's, each from a
+randomly chosen posterior draw. The full model scored the same way shows how
+far the posterior's own variation allows the score to go. The test suite
+rebuilds PyMC-BART 0.13.1's posterior trees from a stored run and reproduces
+its submodel predictions to `1e-11`.
+
+```jldoctest pg
+julia> Xv = hcat(collect(range(0, 1; length = 40)), repeat([0.0, 1.0], 20));   # x2 irrelevant
+
+julia> yv = sin.(4 .* Xv[:, 1]);
+
+julia> fitv = bart_particle_gibbs(Xv, mu -> -sum(abs2, yv .- mu) / 0.02; leaf_sd = 0.3,
+           ntrees = 10, nburn = 100, nsave = 100, seed = 1);
+
+julia> vi = submodel_importance(fitv);
+
+julia> vi.ranking[1], vi.r2_mean[1] > 0.9
+(1, true)
+```
+
+`method = :backward` orders the predictors by backward elimination: it
+drops, again and again, the predictor whose removal leaves the largest mean
+`R²`. `:backward_vi` never drops the `fixed` predictors with the most
+splits. PyMC-BART's documentation says the backward search "removes the one
+with the lowest R²". The package takes the usual meaning of backward
+elimination, and PyMC-BART 0.13.1's backward methods raised an error when
+they were run, so the two could not be compared.
+
+```@docs
+submodel_importance
+```
+
+## PyMC-BART options not offered
+
+- Linear and mixed leaves (`response = "linear"`, `"mix"`, experimental in
+  PyMC-BART): its documentation says only that a leaf holds "a linear
+  regression". It does not say which covariates enter or what prior the
+  coefficients have, so the model cannot be stated without guessing.
+- Subset split rules for categorical predictors (`SubsetSplitRule`):
+  available in [`bart_flex`](@ref), not yet in particle Gibbs.
+- Several outputs, a burn-in batch and split-variable adaptation through
+  `PGBART` in Turing: the AbstractMCMC sampler has one output and no
+  burn-in of its own.
+
 ## Inside a Turing model
 
 With Turing loaded (it loads AbstractMCMC, Distributions and

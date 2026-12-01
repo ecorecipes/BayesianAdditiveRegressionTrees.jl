@@ -82,6 +82,8 @@
         # M9: particle Gibbs and the Turing entry points.
         :ParticleGibbsSampler, Symbol("set_loglikelihood!"), :bart_particle_gibbs, :ParticleGibbsFit,
         :bart_prior, :PGBART,
+        # Backlog gap 10: variable importance by submodels.
+        :submodel_importance,
         # Feature-superset gap 15: tree inspection.
         :retained_trees, :tree_nodes, :leaf_membership, :projection_weights,
         # Gap 26 of the superset audit: the posterior tree deviance.
