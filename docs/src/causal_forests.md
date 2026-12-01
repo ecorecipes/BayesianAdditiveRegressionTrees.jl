@@ -87,7 +87,7 @@ and of a continuous treatment.
 
 Not offered: a treatment intercept, adaptive coding of a binary treatment,
 several treatment columns, random effects or a variance forest with it,
-observation weights, several chains and grow-from-root sweeps.
+several chains and grow-from-root sweeps.
 
 ## StochTree's `bcf()`
 

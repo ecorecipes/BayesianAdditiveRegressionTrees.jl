@@ -129,7 +129,10 @@ which states that none is used. The package fits no propensity model.
 
 Known observation weights (`weights`, `weight_convention`, as for
 [`bart`](@ref)) scale the noise variance of each observation; both forests'
-conditionals and that of `sigma²` are weighted.
+conditionals and that of `sigma²` are weighted. They are precision weights,
+not frequency weights: the conditional of `sigma²` has shape `(nu + n)/2`
+with `n` the number of rows, so integer weights do not reproduce a fit to
+rows repeated that many times.
 
 A sweep updates the prognostic trees and `sigma²` given the treatment term,
 then the treatment trees given the prognostic fit and `sigma²`. `nchains`

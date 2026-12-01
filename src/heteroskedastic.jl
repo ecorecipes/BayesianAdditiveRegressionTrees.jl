@@ -241,7 +241,11 @@ with its leaves integrated, then its leaves from their inverse-gamma
 conditionals. Known observation weights (`weights`, `weight_convention`, as
 for [`bart`](@ref)) divide the variance of observation `i`:
 `e_i ~ N(0, s^2 sigma2 exp(g(x_i)) / w_i)` for precision weights; both
-ensembles' conditionals are weighted accordingly. A binary outcome,
+ensembles' conditionals are weighted accordingly. They are precision
+weights, not frequency weights: the conditional of `sigma2` has shape
+`(nu + n)/2` and a variance leaf's has shape `shape + n_leaf/2`, with `n`
+and `n_leaf` numbers of rows, so integer weights do not reproduce a fit to
+rows repeated that many times. A binary outcome,
 `prior_only` and single precision are not supported. `nchains` chains are
 run, in parallel when Julia has several threads, each with `nburn` sweeps
 discarded and `nsave` kept, one every `nthin`; a seed alone reproduces the

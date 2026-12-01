@@ -836,7 +836,10 @@ than one; a seed reproduces the fit whatever the number of threads.
 
 Predictors are a numeric matrix or a table of numeric columns; a missing
 value is `missing` (NaN and infinite values are errors). Categorical
-predictors must be coded as indicator columns first.
+predictors must be coded as indicator columns first. Observation weights
+are not supported: `weights` or `weight_convention` other than `nothing`
+raises a `NotImplementedError` naming the keyword (`covariate_weights`
+weight the split variables, not the observations).
 
 # Example
 
@@ -857,7 +860,10 @@ function bart_mia(X, y::AbstractVector; ntrees = 50, nburn = 250, nsave = 1000, 
     nchains = 1, seed = nothing, rng = nothing, outcome::AbstractOutcome = GaussianOutcome(),
     missing_indicators::Bool = false, k = 2.0, alpha = 0.95, beta = 2.0, nu = 3.0,
     calibration_q = 0.9, sigest = :ols, move_probabilities = (2.5, 2.5, 4.0),
-    covariate_weights = nothing, feature_names = nothing)
+    covariate_weights = nothing, feature_names = nothing, weights = nothing,
+    weight_convention = nothing)
+    _refuse_observation_weights("bart_mia", weights, weight_convention; planned = true,
+        reason = "the weighted kernel of the missing-direction rules is not implemented")
     design = _mia_design(X, feature_names, missing_indicators)
     return _mia_fit(design, y; ntrees = ntrees, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = nchains, seed = _resolve_seed(seed, rng), outcome = outcome, k = k,

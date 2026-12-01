@@ -978,7 +978,8 @@ for none. `weight_convention` is `:precision` (observation `i` has noise
 variance `σ² / weights[i]`) or `:sd_multiplier` (standard deviation
 `σ weights[i]`); by default the sampler's current convention, or
 `:precision` if it has none. The leaf statistics are recomputed from the new
-weights at the next sweep.
+weights at the next sweep. They are precision weights, not frequency
+weights, as described under [`bart`](@ref).
 
 # Example
 

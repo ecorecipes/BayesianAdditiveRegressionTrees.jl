@@ -311,28 +311,82 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         y = sin.(3 .* vec(X))
         labels = Float64.(vec(X) .> 0.5)
         u = ones(50)
+        NIE = BayesianAdditiveRegressionTrees.NotImplementedError
+        # (model, call, error type, a phrase of the message naming the model)
         refused = [
-            () -> bart(X, labels; outcome = ProbitOutcome(), nsave = 1, nburn = 0, weights = u),
-            () -> bart(X, labels; outcome = LogitOutcome(), nsave = 1, nburn = 0, weights = u),
-            () -> bart_cloglog(X, Int.(labels); nsave = 1, weights = u),
-            () -> bart_multinomial(X, repeat(1:2, 25); nsave = 1, weights = u),
-            () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1, weights = u),
-            () -> bart_soft(X, y; nsave = 1, weights = u),
-            () -> bart_flex(X, y; nsave = 1, weights = u),
-            () -> bart_mia(X, y; nsave = 1, weights = u),
-            () -> bart_fixed_depth(X, y; max_depth = 2, nsave = 1, weights = u),
-            () -> bart_multivariate(X, hcat(y, y); max_depth = 2, nsave = 1, weights = u),
+            ("probit", () -> bart(X, labels; outcome = ProbitOutcome(), nsave = 1, nburn = 0,
+                weights = u), NIE, "probit"),
+            ("logit", () -> bart(X, labels; outcome = LogitOutcome(), nsave = 1, nburn = 0,
+                weights = u), NIE, "logit"),
+            ("cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1, weights = u), NIE,
+                "bart_cloglog"),
+            ("multinomial", () -> bart_multinomial(X, repeat(1:2, 25); nsave = 1, weights = u),
+                ArgumentError, "bart_multinomial"),
+            ("particle Gibbs", () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1,
+                weights = u), ArgumentError, "bart_particle_gibbs"),
+            ("particle Gibbs sampler", () -> ParticleGibbsSampler(X, mu -> 0.0; leaf_sd = 0.5,
+                weights = u), ArgumentError, "ParticleGibbsSampler"),
+            ("soft", () -> bart_soft(X, y; nsave = 1, weights = u), NIE, "bart_soft"),
+            ("flex", () -> bart_flex(X, y; nsave = 1, weights = u), NIE, "bart_flex"),
+            ("MIA", () -> bart_mia(X, y; nsave = 1, weights = u), NIE, "bart_mia"),
+            ("fixed depth", () -> bart_fixed_depth(X, y; max_depth = 2, nsave = 1, weights = u),
+                ArgumentError, "bart_fixed_depth"),
+            ("multivariate", () -> bart_multivariate(X, hcat(y, y); max_depth = 2, nsave = 1,
+                weights = u), ArgumentError, "bart_multivariate"),
         ]
-        for f in refused
-            message = try
+        for (model, f, kind, name) in refused
+            err = try
                 f()
-                "accepted"
+                nothing
             catch e
-                sprint(showerror, e)
+                e
             end
-            # An error that names the keyword it did not accept.
+            # The package's own error, not a MethodError for an unknown keyword, and a
+            # message that names the keyword and the model.
+            @test err isa kind
+            message = err === nothing ? "accepted" : sprint(showerror, err)
             @test occursin("weights", message)
+            @test occursin(name, message)
+            err isa kind || @info "weights refusal of $model" message
         end
+        # The five that used to fail with a MethodError also refuse weight_convention.
+        for (name, f, kind) in [
+            ("bart_cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1,
+                weight_convention = :precision), NIE),
+            ("bart_soft", () -> bart_soft(X, y; nsave = 1, weight_convention = :precision), NIE),
+            ("bart_flex", () -> bart_flex(X, y; nsave = 1, weight_convention = :precision), NIE),
+            ("bart_mia", () -> bart_mia(X, y; nsave = 1, weight_convention = :precision), NIE),
+            ("bart_particle_gibbs", () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5,
+                nsave = 1, weight_convention = :sd_multiplier), ArgumentError),
+        ]
+            err = try
+                f()
+                nothing
+            catch e
+                e
+            end
+            @test err isa kind
+            message = err === nothing ? "accepted" : sprint(showerror, err)
+            @test occursin("weight_convention", message) && occursin(name, message)
+        end
+        # The exact wording of the shared refusal.
+        @test sprint(showerror, try
+            bart_soft(X, y; nsave = 1, weights = u)
+        catch e
+            e
+        end) == "NotImplementedError: weights = 50-element Vector{Float64} with bart_soft " *
+                "is not implemented; supported: weights = nothing (the weighted soft-tree " *
+                "kernel is not implemented)"
+        @test sprint(showerror, try
+            bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1, weights = u)
+        catch e
+            e
+        end) == "ArgumentError: weights is not an option of bart_particle_gibbs, got " *
+                "weights = 50-element Vector{Float64} (the likelihood is the caller's; write " *
+                "any weighting of the observations into loglik)"
+        # weights = nothing is no weights, and is accepted.
+        @test bart_mia(X, y; ntrees = 2, nburn = 0, nsave = 1, seed = 1, weights = nothing) isa
+              MIAFit
     end
 
     # ── Geweke joint-distribution tests ─────────────────────────────────────

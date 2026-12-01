@@ -309,7 +309,9 @@ conditionals, then the free increments. `nburn` sweeps are discarded and
 parallel when Julia has several threads; a seed alone reproduces the run).
 Without `seed` or `rng` the run is unseeded and the drawn seed recorded.
 Observation weights, change and swap moves and grow-from-root sweeps are not
-offered: the model has no noise variance for a weight to scale.
+offered: the model has no noise variance for a weight to scale. Passing
+`weights` or `weight_convention` other than `nothing` raises a
+`NotImplementedError` naming the keyword.
 
 Read the fit with [`class_probabilities`](@ref), `predict(fit, X)` (the
 posterior mean class probabilities) and `fitted(fit)`.
@@ -336,7 +338,9 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
     leaf_prior_calibration::Real = 1.5, leaf_shape = nothing, leaf_rate = nothing,
     cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing, seed = nothing,
-    rng = nothing)
+    rng = nothing, weights = nothing, weight_convention = nothing)
+    _refuse_observation_weights("bart_cloglog", weights, weight_convention; planned = true,
+        reason = "the model has no noise variance for a weight to scale")
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)

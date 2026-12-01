@@ -41,6 +41,26 @@ end
 
 _list_options(options) = join((repr(o) for o in options), ", ")
 
+# Refuse known observation weights in a model that does not take them
+# (lab/wiki/specs/observation-weights-models.md, "Models that do not take
+# weights"). `nothing` means no weights. Where a weighted version of the model
+# is an open item (`planned = true`) the error is a `NotImplementedError`, as
+# for the probit and logit outcomes; where the keyword can never apply, an
+# `ArgumentError` saying it is not an option of the model, as for
+# `bart_multinomial`. Either way the message names the keyword, the value
+# received and the model.
+function _refuse_observation_weights(model::AbstractString, weights, weight_convention;
+                                     planned::Bool, reason::AbstractString)
+    for (key, value) in ((:weights, weights), (:weight_convention, weight_convention))
+        value === nothing && continue
+        received = value isa AbstractArray ? summary(value) : repr(value)
+        planned && throw(NotImplementedError(String(key), "$received with $model",
+            "$key = nothing ($reason)"))
+        throw(ArgumentError("$key is not an option of $model, got $key = $received ($reason)"))
+    end
+    return nothing
+end
+
 # `supported` are the values the package implements; `planned` are values that
 # belong to a later milestone. Anything else is a caller error.
 function _check_option(name::AbstractString, value, supported, planned = ())

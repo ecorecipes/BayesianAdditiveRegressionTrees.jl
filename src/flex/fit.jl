@@ -240,6 +240,8 @@ inverse-gamma conditional. The kernel leaves the posterior invariant. `seed`
 determines every chain (chain `c` uses a generator derived from the seed
 and `c`); without `seed` or `rng` a seed is drawn and recorded in
 `fit.seed`. Chains run on threads when Julia has more than one.
+Observation weights are not supported: `weights` or `weight_convention`
+other than `nothing` raises a `NotImplementedError` naming the keyword.
 
 This is the package's own model: its prior differs from flexBART 2.0.6's in
 the points listed in the parity report (no sparse prior, a cutpoint grid,
@@ -273,7 +275,9 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     calibration_q::Real = 0.9, sigest = nothing, cutpoints = nothing,
     standardize_modifiers::Bool = true, nburn = 1000, nsave = 1000, nthin = 1,
     nchains = 1, keep_trees::Bool = true, probes = nothing, probes_Z = nothing,
-    seed = nothing, rng = nothing)
+    seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing)
+    _refuse_observation_weights("bart_flex", weights, weight_convention; planned = true,
+        reason = "the weighted kernel of the subset rules is not implemented")
     warmup = _check_integer("nburn", nburn; min = 0)
     draws = _check_integer("nsave", nsave; min = 1)
     step = _check_integer("nthin", nthin; min = 1)

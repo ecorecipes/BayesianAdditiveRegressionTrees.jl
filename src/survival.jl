@@ -944,7 +944,8 @@ censoring:
 where `status = 1` observes `log T_i = log times[i]` and `status = 0` only
 `log T_i > log times[i]`. `o` is `offset`, by default the mean log time over
 all subjects; `w` are known standard-deviation multipliers (`weights`, all
-one by default). The prior is the Gaussian model's of [`bart`](@ref) on the
+one by default), not frequency weights: the conditional of `σ²` counts each
+subject once whatever its weight. The prior is the Gaussian model's of [`bart`](@ref) on the
 log times centred at `o` and scaled by their range (the leaf standard
 deviation is `range / (2 k sqrt(ntrees))`), with `sigest` estimated by least
 squares treating censored times as observed unless supplied.

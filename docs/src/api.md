@@ -72,8 +72,11 @@ chains, chain by chain. `sigma` is absent where there is no single noise
 scale (a variance forest, a covariance matrix, binary outcomes, a likelihood
 supplied by the caller); the model's page names its replacement
 ([`conditional_variance`](@ref), [`error_covariance`](@ref)). A dot under
-`weights` means the model refuses them; the repository's wiki
-(`plan/open-items.md`) records why for each. `BMAFit` is approximate and
+`weights` means the model refuses them, with an error naming the keyword;
+the repository's wiki (`plan/open-items.md`) records why for each. Where
+they are accepted they are precision weights, not frequency weights: the
+noise variance's conditional counts each row once, so integer weights do
+not reproduce a fit to repeated rows (see [`bart`](@ref)). `BMAFit` is approximate and
 has no posterior draws. [`variable_inclusion`](@ref) has methods for
 `BARTFit`, `MIAFit` and `BMAFit`.
 

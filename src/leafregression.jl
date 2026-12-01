@@ -70,7 +70,10 @@ is `scale` times the transformed one.
   variance's sum of squares are weighted by the precisions (derivation in
   the repository's wiki, `specs/observation-weights-models.md`); unit
   weights reproduce the unweighted chain bit for bit. The default `sigest`
-  ignores the weights.
+  ignores the weights. These are precision weights, not frequency weights:
+  the conditional of `v` has shape `(ν + n)/2` with `n` the number of rows,
+  so integer weights do not reproduce a fit to rows repeated that many
+  times (only the conditionals given `v` agree with it).
 
 Advance the chain with [`sample!`](@ref); [`fitted`](@ref
 fitted(::BasisSampler)) and `predict(sampler, X, basis)` give the

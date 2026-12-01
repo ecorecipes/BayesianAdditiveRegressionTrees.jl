@@ -279,7 +279,10 @@ The other keywords go to [`BARTSampler`](@ref); the model is Gaussian and
 `prior_only` is not supported. Known observation weights (`weights`,
 `weight_convention`, as for [`bart`](@ref)) scale the noise variance of each
 observation, and the conditionals of the random effects are weighted
-accordingly. `nchains` chains are run, in parallel when Julia has several
+accordingly. They are precision weights, not frequency weights: the
+conditional of `σ²` has shape `(ν + n)/2` with `n` the number of rows, so
+integer weights do not reproduce a fit to rows repeated that many times.
+`nchains` chains are run, in parallel when Julia has several
 threads, each with `nburn` sweeps discarded and `nsave` kept, one every
 `nthin`; chain `c` draws from a stream that depends on the seed and `c`
 only, so a seed alone reproduces the run. Without `seed` or `rng` the run is

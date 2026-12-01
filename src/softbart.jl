@@ -759,6 +759,8 @@ conditional and the concentration by slice sampling. Where SoftBart 1.0.3
 departs from these, the package does not copy it (see the manual page).
 
 Chains run on threads when there are several; `seed` alone determines them.
+Observation weights are not supported: `weights` or `weight_convention`
+other than `nothing` raises a `NotImplementedError` naming the keyword.
 
 # Example
 
@@ -783,7 +785,10 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     concentration::Real = 1.0, concentration_scale = nothing,
     concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
     update_sigma = nothing, update_sigma_mu::Bool = true, predictors::Symbol = :ecdf,
-    standardize::Bool = true, seed = nothing, rng = nothing)
+    standardize::Bool = true, seed = nothing, rng = nothing, weights = nothing,
+    weight_convention = nothing)
+    _refuse_observation_weights("bart_soft", weights, weight_convention; planned = true,
+        reason = "the weighted soft-tree kernel is not implemented")
     (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(ArgumentError(
         "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"))
     kind = outcome isa GaussianOutcome ? :gaussian : :probit

@@ -497,7 +497,11 @@ Model:
   `:precision`, observation `i` has noise variance `σ² / weights[i]`; with
   `:sd_multiplier` it has standard deviation `σ weights[i]`. The convention
   and a digest of the weights enter the model fingerprint. The default
-  `sigest` estimate ignores the weights.
+  `sigest` estimate ignores the weights. These are precision weights, not
+  frequency weights: the conditional of `σ²` has shape `(ν + n)/2` with `n`
+  the number of rows, whatever the weights, so integer weights do not
+  reproduce a fit to rows repeated that many times (only the conditionals
+  given `σ²` agree with it).
 
 Run:
 

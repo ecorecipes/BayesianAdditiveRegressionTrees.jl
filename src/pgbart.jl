@@ -177,7 +177,9 @@ enters the particle weights, and every step leaves the posterior invariant.
 
 `seed` or `rng` as for [`BARTSampler`](@ref): with neither, a seed is drawn
 from the default generator and recorded in the field `seed`. The trees
-start as single leaves of value zero.
+start as single leaves of value zero. There are no observation weights: any
+weighting belongs in `loglik`, and `weights` or `weight_convention` other
+than `nothing` raises an `ArgumentError`.
 
 The fields `trees` (one [`TreeState`](@ref) per tree, leaf values in
 `tree.value`) and `mu` hold the current state; [`fitted`](@ref) returns a
@@ -241,9 +243,15 @@ mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
     const scratch::Vector{Int32}
 end
 
+const _PG_WEIGHTS_REASON = "the likelihood is the caller's; write any weighting of the " *
+    "observations into loglik"
+
 function ParticleGibbsSampler(X, loglik; ntrees = 50, leaf_sd = nothing, alpha = 0.95,
     beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
-    cutpoints = nothing, feature_names = nothing, kwargs...)
+    cutpoints = nothing, feature_names = nothing, weights = nothing,
+    weight_convention = nothing, kwargs...)
+    _refuse_observation_weights("ParticleGibbsSampler", weights, weight_convention;
+        planned = false, reason = _PG_WEIGHTS_REASON)
     ens = _pg_ensemble(X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
         max_depth = max_depth, min_leaf_n = min_leaf_n,
         variable_weights = variable_weights, cutpoints = cutpoints,
@@ -828,7 +836,8 @@ threads, chain `c` drawing from a stream that depends on the seed and `c`
 only, so a seed alone reproduces the run. `loglik` is then called from
 several tasks at once and must not mutate shared state. Observation weights
 are not a keyword here: a likelihood supplied by the caller states any
-weighting itself (for example `sum(w .* logpdf.(...))`).
+weighting itself (for example `sum(w .* logpdf.(...))`), and `weights` or
+`weight_convention` other than `nothing` raises an `ArgumentError`.
 
 # Example
 
@@ -850,7 +859,9 @@ true
 ```
 """
 function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
-    seed = nothing, rng = nothing, kwargs...)
+    seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing, kwargs...)
+    _refuse_observation_weights("bart_particle_gibbs", weights, weight_convention;
+        planned = false, reason = _PG_WEIGHTS_REASON)
     burn = _check_integer("nburn", nburn; min = 0)
     save = _check_integer("nsave", nsave; min = 1)
     thin = _check_integer("nthin", nthin; min = 1)

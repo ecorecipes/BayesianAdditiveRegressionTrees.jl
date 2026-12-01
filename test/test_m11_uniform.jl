@@ -351,7 +351,8 @@ end
     @testset "weights: refused where a model has no noise variance to scale" begin
         X = reshape(collect(0.01:0.02:0.99), 50, 1)
         y = Int.(vec(X) .> 0.5)
-        @test_throws MethodError bart_cloglog(X, y; nsave = 1, weights = ones(50))
+        @test_throws BayesianAdditiveRegressionTrees.NotImplementedError bart_cloglog(X, y;
+            nsave = 1, weights = ones(50))
         @test_throws ArgumentError bart_random_effects(X, vec(X), repeat(1:2, 25); nsave = 1,
             weights = ones(49))
     end

@@ -94,8 +94,8 @@ the exact posterior of every tree of small problems, enumerated, for one
 tree and for the joint state of two trees.
 
 Not offered yet: grow-from-root sweeps for this model, change and swap
-moves, observation weights, several chains, single precision, and a `basis`
-keyword of [`bart`](@ref).
+moves, several chains, single precision, and a `basis` keyword of
+[`bart`](@ref).
 
 ## StochTree's leaf regression
 
