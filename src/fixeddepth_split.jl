@@ -46,20 +46,22 @@ mutable struct _FDSplit
     state::Union{Nothing,_SplitState}
     log_blocked::Vector{Float64}     # scratch: per predictor
     eligible::Vector{Bool}           # scratch: per predictor
+    log_shape::Vector{Float64}       # scratch: per group
 end
 
 function _FDSplit(prior::UniformSplitPrior, p::Int)
-    return _FDSplit(:uniform, Float64[], nothing, Float64[], Bool[])
+    return _FDSplit(:uniform, Float64[], nothing, Float64[], Bool[], Float64[])
 end
 function _FDSplit(prior::FixedSplitPrior, p::Int)
     return _FDSplit(:fixed, Float64[log(w) for w in prior.weights], nothing, Float64[],
-        Bool[])
+        Bool[], Float64[])
 end
 function _FDSplit(prior::DirichletSplitPrior, p::Int)
     state = _SplitState(prior, p)
     # The proposal's log weights share the state's vector: an update changes
     # the weights the proposal reads.
-    return _FDSplit(:dirichlet, state.log_weights, state, fill(-Inf, p), zeros(Bool, p))
+    return _FDSplit(:dirichlet, state.log_weights, state, fill(-Inf, p), zeros(Bool, p),
+        zeros(length(state.log_s)))
 end
 
 #     _fd_weighted_available(rng, log_w, var, cut, ncuts, node) -> (v, l, r)
@@ -99,11 +101,16 @@ end
 # Exact methods (Knuth, The Art of Computer Programming, vol. 2, 3rd ed.,
 # section 3.4.1, algorithms for the Poisson and binomial distributions by
 # gamma and beta variates, after Ahrens and Dieter 1974): the count is kept
-# as a Float64, exact up to 2^53. Above `_FD_POISSON_NORMAL` the mean is so
-# large that the normal approximation's error is below the resolution of the
-# Dirichlet shape it is added to; it is used there and recorded.
+# as a Float64, exact up to 2^53. The augmentation counts can be far larger
+# (a node whose eligible mass is tiny), so they are carried as logarithms, as
+# bartz does: above a mean of 2^52 the count is drawn from its normal
+# approximation (its relative spread is below 2^-26 and its skewness below
+# that), and above 2^106 it is its mean, whose relative spread 2^-53 is below
+# the resolution of a Float64 (bartz: float32 and 10^20). The same bound
+# makes a gamma variate of a larger shape equal to its shape.
 
 const _FD_POISSON_NORMAL = 2.0^52
+const _FD_LOG_HUGE = 106 * log(2.0)
 
 # Poisson(mu) by sequential inversion, for a small mean.
 function _fd_poisson_small(rng::AbstractRNG, mu::Float64)
@@ -149,7 +156,6 @@ function _fd_poisson(rng::AbstractRNG, mu::Float64)
     (isfinite(mu) && mu >= 0) || throw(NumericalStateError(
         "Poisson mean is not a nonnegative finite number: $mu"))
     mu == 0 && return 0.0
-    mu > _FD_POISSON_NORMAL && return max(0.0, round(mu + sqrt(mu) * randn(rng)))
     count = 0.0
     while mu > 16
         m = floor(7 * mu / 8)
@@ -164,7 +170,64 @@ function _fd_poisson(rng::AbstractRNG, mu::Float64)
     return count + _fd_poisson_small(rng, mu)
 end
 
+# log of a Poisson(exp(log_mu)) variate (-Inf for zero), for any finite
+# `log_mu`.
+function _fd_log_poisson(rng::AbstractRNG, log_mu::Float64)
+    isnan(log_mu) && throw(NumericalStateError("Poisson log mean is NaN"))
+    log_mu > _FD_LOG_HUGE && return log_mu
+    mu = exp(log_mu)
+    mu > _FD_POISSON_NORMAL && return log(mu + sqrt(mu) * randn(rng))
+    return log(_fd_poisson(rng, mu))
+end
+
+_fd_logaddexp(a::Float64, b::Float64) =
+    a == -Inf ? b : b == -Inf ? a : max(a, b) + log1p(exp(-abs(a - b)))
+
+# A Dirichlet draw in logarithms from log shapes: log s_g = log G_g - log(sum
+# exp(log G)), with G_g ~ Gamma(shape_g), equal to its shape above 2^106.
+function _fd_log_rand_dirichlet!(rng::AbstractRNG, log_s::Vector{Float64},
+    log_shape::Vector{Float64})
+    top = -Inf
+    for g in eachindex(log_shape)
+        log_s[g] = log_shape[g] > _FD_LOG_HUGE ? log_shape[g] :
+                   _log_rand_gamma(rng, exp(log_shape[g]))
+        top = max(top, log_s[g])
+    end
+    total = 0.0
+    for g in eachindex(log_shape)
+        total += exp(log_s[g] - top)
+    end
+    normalizer = top + log(total)
+    for g in eachindex(log_shape)
+        log_s[g] -= normalizer
+    end
+    return log_s
+end
+
 # ─── The update of the Dirichlet split probabilities ───────────────────────
+
+#     _fd_log_eligible!(eligible, log_w, var, cut, ncuts, node) -> (log_e, all)
+#
+# Marks in `eligible` the predictors with a cutpoint left at `node` and
+# returns the log of their total weight `e_u` and whether every predictor is
+# eligible (then `log_e` is not computed and is 0).
+function _fd_log_eligible!(eligible::Vector{Bool}, log_w::Vector{Float64},
+    var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, node::Integer)
+    top = -Inf
+    all_eligible = true
+    for v in eachindex(ncuts)
+        l, r = _fd_split_range(var, cut, ncuts, node, v)
+        eligible[v] = l < r
+        all_eligible &= eligible[v]
+        eligible[v] && (top = max(top, log_w[v]))
+    end
+    all_eligible && return (0.0, true)
+    total = 0.0
+    for v in eachindex(ncuts)
+        eligible[v] && (total += exp(log_w[v] - top))
+    end
+    return (top + log(total), false)
+end
 
 #     _fd_update_split!(rng, s)
 #
@@ -190,36 +253,25 @@ function _fd_update_split!(rng::AbstractRNG, s)
         for u in 1:ninternal
             cut[u] == 0 && continue
             state.counts[state.group[var[u]]] += 1
-            # The eligible mass e_u in logarithms; a node where every predictor
-            # is eligible has e_u = 1 and blocks nothing.
-            top = -Inf
-            all_eligible = true
-            for v in 1:p
-                l, r = _fd_split_range(var, cut, s.ncuts, u, v)
-                eligible[v] = l < r
-                all_eligible &= eligible[v]
-                eligible[v] && (top = max(top, lw[v]))
-            end
+            # A node where every predictor is eligible has e_u = 1 and blocks
+            # nothing.
+            log_e, all_eligible = _fd_log_eligible!(eligible, lw, var, cut, s.ncuts, u)
             all_eligible && continue
-            total = 0.0
-            for v in 1:p
-                eligible[v] && (total += exp(lw[v] - top))
-            end
             # bartz `log_blocked_mass_tree`: lambda_u / e_u, lambda_u ~ Exp(1),
             # added to every blocked predictor.
-            weight = log(randexp(rng)) - (top + log(total))
+            weight = log(randexp(rng)) - log_e
             for v in 1:p
                 eligible[v] && continue
-                b = blocked[v]
-                blocked[v] = b == -Inf ? weight :
-                             max(b, weight) + log1p(exp(-abs(b - weight)))
+                blocked[v] = _fd_logaddexp(blocked[v], weight)
             end
         end
     end
     # The rejected draws of group g are Poisson with mean
-    # (s_g / n_g) sum_{v in g} blocked_v (bartz: `s.log_s + log_blocked_mass`).
+    # (s_g / n_g) sum_{v in g} blocked_v (bartz: `s.log_s + log_blocked_mass`),
+    # added to the conjugate shape in logarithms.
+    log_shape = split.log_shape
     for g in 1:G
-        state.shape[g] = state.concentration / G + state.counts[g]
+        log_shape[g] = log(state.concentration / G + state.counts[g])
     end
     for g in 1:G
         top = -Inf
@@ -232,9 +284,9 @@ function _fd_update_split!(rng::AbstractRNG, s)
             state.group[v] == g && (total += exp(blocked[v] - top))
         end
         log_rate = state.log_s[g] - log(state.group_size[g]) + top + log(total)
-        state.shape[g] += _fd_poisson(rng, exp(log_rate))
+        log_shape[g] = _fd_logaddexp(log_shape[g], _fd_log_poisson(rng, log_rate))
     end
-    _log_rand_dirichlet!(rng, state.log_s, state.shape)
+    _fd_log_rand_dirichlet!(rng, state.log_s, log_shape)
     for v in 1:p
         g = state.group[v]
         lw[v] = state.log_s[g] - log(state.group_size[g])

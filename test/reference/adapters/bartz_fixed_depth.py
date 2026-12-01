@@ -12,7 +12,10 @@ inputs prepared by test/reference/bartz_fixed_depth.jl: eligible cutpoint
 ranges, the leaf choices of the grow and prune proposals and their
 probabilities, the partial and complete Metropolis-Hastings ratio, the
 univariate likelihood ratio and leaf conditional draw given the normal
-variate, and forest evaluation. Every float crosses as its IEEE-754 float32
+variate, and forest evaluation; for backlog gap 7, the same likelihood terms
+with real per-leaf precision totals (`error_scale`) and the blocked mass of
+the data augmentation of the sparse prior (`log_blocked_mass_tree`) with the
+exponential variates it drew. Every float crosses as its IEEE-754 float32
 bit pattern, so nothing is rounded in transit.
 
 `chains` runs bartz's MCMC (`bartz.mcmcstep.init` and `step`) on a binned
@@ -135,6 +138,39 @@ def kernels(request):
                                   'leaves': bits(leaves[1:4]),
                                   'lrt': bits(one.lrt),
                                   'log_sqrt_term': bits([one.log_sqrt_term])[0]})
+    # Backlog gap 7: real precision totals per leaf (error scales).
+    out['weighted_likelihood'] = []
+    for case in request.get('weighted_likelihood', []):
+        wl, wr = f32(case['precisions'])
+        prec_trees = jnp.asarray(np.array([[0.0, wl + wr, wl, wr]], dtype=np.float32))
+        eci = jnp.asarray(f32([case['error_cov_inv']])[0])
+        lpci = jnp.asarray(f32([case['leaf_prior_cov_inv']])[0])
+        z = jnp.asarray(f32([0] + case['z'])[None, :])
+        prelf = _step._precompute_leaf_terms_uv(key, prec_trees, eci, lpci, z)
+        lrt_nodes = jnp.array([[2, 3, 1]], dtype=jnp.int32)
+        prelkv = _step._precompute_likelihood_terms_uv(eci, lpci, prelf, lrt_nodes)
+        sl, sr = f32(case['sums'])
+        resid_lrt = _step._fill_lrt_total(jnp.asarray(np.array([sl, sr, 0.0], dtype=np.float32)))
+        one = jax.tree.map(lambda x: x[0], prelkv)
+        llk = _step._compute_likelihood_ratio_uv(resid_lrt, one)
+        resid_tree = jnp.stack([jnp.float32(0), resid_lrt[2], resid_lrt[0], resid_lrt[1]])
+        leaves = resid_tree * prelf.mean_factor[0] + prelf.centered_leaves[0]
+        out['weighted_likelihood'].append({'log_ratio': bits([llk])[0],
+                                           'leaves': bits(leaves[1:4]),
+                                           'lrt': bits(one.lrt)})
+    # Backlog gap 7: the blocked mass of the sparse prior's augmentation, and
+    # the exponential variates `lambda_u` it drew from the same key.
+    out['blocked'] = []
+    for case in request.get('blocked', []):
+        var, split, _, max_split, _, _ = tree_arrays(case['tree'])
+        (half,) = split.shape
+        d_minus_1 = half.bit_length() - 1
+        log_s = jnp.asarray(f32(case['log_s']))
+        s = _step.S.from_log_s(log_s, max_split > 0, 2 * d_minus_1)
+        key_b = jax.random.key(case['seed'])
+        blocked = _step.log_blocked_mass_tree(key_b, var, split, max_split, s)
+        lam = jax.random.exponential(key_b, (half,))
+        out['blocked'].append({'log_blocked': bits(blocked), 'lambda': bits(lam)})
     for case in request['forests']:
         X = as_uint(case['X'], np.uint16)
         trees = grove.TreesTrace(

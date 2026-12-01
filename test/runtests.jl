@@ -229,6 +229,7 @@ reference_transition(; kwargs...) =
     # M9 "Multivariate and mixed outcomes": vector leaves on the fixed-depth
     # model (bartz port), exact posteriors and Geweke tests.
     _inc("test_fixed_depth_mv.jl")
+    _inc("test_fixed_depth_options.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing
