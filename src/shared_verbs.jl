@@ -24,8 +24,8 @@
 # this file and routes the bins directly; it is kept unchanged.
 
 # Every fit type, for the explicit refusals below.
-const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,
-    CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
+const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
+    BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
 
 const _TimeToEventFit = Union{SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit}
@@ -79,7 +79,7 @@ end
 
 # The fit's own training rows, or `nothing` when it does not keep them.
 _pd_training(fit::Union{BARTFit,FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    RandomEffectsFit,BasisFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
+    RandomEffectsFit,BasisFit,CompositeFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
 _pd_training(fit::ParticleGibbsFit) =
     (_binned_rows(fit.ensemble.data), fit.ensemble.data.preprocessing)
 _pd_training(fit::BCFFit) = (_binned_rows(fit.tau_data), fit.tau_data.preprocessing)
@@ -124,6 +124,7 @@ end
 # The fit types whose prediction needs per-row inputs besides the predictors
 # (a basis, group labels, a treatment) take the training rows only.
 _pd_takes_new_rows(::Union{BasisFit,RandomEffectsFit,BCFFit}) = false
+_pd_takes_new_rows(fit::CompositeFit) = fit.basis === nothing && fit.effects === nothing
 _pd_takes_new_rows(fit) = true
 
 function _pd_design(fit, X, rows)
@@ -273,6 +274,12 @@ _pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogF
     _draws4(predict(fit, X; draws = true))
 _pd_predict(fit::BasisFit, X, rows) =
     _draws4(predict(fit, X, fit.basis[rows, :]; draws = true))
+# A composite fit: its own basis rows and groups at the training rows `rows`
+# (`nothing` for the caller's rows of a fit that needs neither).
+_pd_predict(fit::CompositeFit, X, rows) = _draws4(predict(fit, X;
+    basis = fit.basis === nothing ? nothing : fit.basis[rows, :],
+    groups = fit.effects === nothing ? nothing : fit.labels[fit.groups[rows]],
+    rfx_basis = fit.effects === nothing ? nothing : fit.rfx_basis[rows, :], draws = true))
 _pd_predict(fit::RandomEffectsFit, X, rows) =
     _draws4(predict(fit, X, fit.labels[fit.groups[rows]]; basis = fit.basis[rows, :],
         draws = true))
@@ -414,8 +421,8 @@ end
 
 # The fit types with a generic method (every type with a prediction function
 # except `BARTFit`, whose one-variable method is in summaries.jl).
-const _PDFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,CloglogFit,
-    MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit}
+const _PDFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
+    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit}
 
 """
     partial_dependence(fit, variable; grid = nothing, ngrid = 20, level = 0.95,
@@ -802,6 +809,7 @@ credible_interval(fit::BMAFit, X; kwargs...) = _throw_verb_refused("credible_int
 # The noise standard deviation draws of a fit (`nsave × nchains`), or nothing.
 _sigma_draws(fit::Union{BasisFit,RandomEffectsFit,BCFFit,FixedDepthFit,FlexFit}) =
     Matrix{Float64}(fit.sigma)
+_sigma_draws(fit::CompositeFit) = fit.sigma === nothing ? nothing : Matrix{Float64}(fit.sigma)
 _sigma_draws(fit::SoftFit) = fit.outcome === :gaussian ? Matrix{Float64}(fit.sigma) : nothing
 _sigma_draws(fit::MIAFit) = fit.outcome === :gaussian ? Matrix{Float64}(fit.sigmas) : nothing
 _sigma_draws(fit) = nothing
@@ -849,7 +857,7 @@ function _scalar_functionals(fit)
     end
     # A sampled leaf scale (backlog gap 1): its standard deviation on the
     # transformed scale, as `leaf_scale` reports it.
-    if fit isa BasisFit && fit.leaf_variance !== nothing
+    if fit isa Union{BasisFit,CompositeFit} && fit.leaf_variance !== nothing
         push!(out, "leaf_scale" => sqrt.(fit.leaf_variance))
     elseif fit isa BCFFit
         fit.mu_leaf_variance === nothing ||
@@ -867,8 +875,8 @@ function _scalar_functionals(fit)
 end
 
 # The MCMC fit types other than `BARTFit`.
-const _ChainsFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,CloglogFit,
-    MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit}
+const _ChainsFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
+    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit}
 
 _has_acceptance(::Union{MIAFit,MultivariateFit,ParticleGibbsFit,SoftFit,FlexFit}) = true
 _has_acceptance(fit::FixedDepthFit) = fit.move_counts !== nothing

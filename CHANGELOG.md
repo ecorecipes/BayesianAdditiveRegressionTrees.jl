@@ -4,6 +4,25 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart_composite` and `CompositeFit` (backlog gap 4, StochTree's composed
+  `bart()`); fit format version 6.** One model composing a mean forest
+  (constant leaves, or leaf regression on `basis`), additive random effects
+  (`groups`, `rfx_basis`) and a variance forest (`ntrees_variance`), with a
+  Gaussian or probit outcome; random effects under probit are new. Probit
+  with a variance forest, a leaf basis or weights, other outcomes and a model
+  without a mean forest are refused with `NotImplementedError`. With a
+  component switched off the draws are those of `bart`, `bart_basis`,
+  `bart_random_effects` or `bart_heteroskedastic`, bit for bit; those entry
+  points are unchanged. The readers are methods of `predict`, `fitted`,
+  `random_effects`, `conditional_variance`, `basis_coefficients`, `sigma`,
+  `leaf_scale`, `credible_interval`, `posterior_predictive`,
+  `predictive_interval` and the shared verbs. Fit format **6**: the new fit
+  type; `_FIELDS_ADDED_V6` is empty for this gap (no field of an existing
+  type changes), and a record of an older version that holds a
+  `CompositeFit` is refused. No fingerprint or canonical string is added and
+  no pinned digest moves. The API choice is the draft decision 0018 in the
+  wiki.
+
 - **One fit format 5 and numbered transition formats 4 and 5 for backlog
   gaps 7, 10, 11 and 12 (merge before release).** The four branches were
   developed in parallel from fit format 4 and each bumped it to 5 with its

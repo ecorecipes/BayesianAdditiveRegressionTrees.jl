@@ -340,7 +340,7 @@ const FDO_P2 = M4Tiny.P2
         @test predict(loaded, Xr) == predict(sparse, Xr)
         # A record of version 4 is read as a fit without the options.
         document = BART._fit_document(plain)
-        @test document["version"] == 5
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         old = deepcopy(document)
         old["version"] = 4
         BART._strip_added_fields!(old["fit"], 4)

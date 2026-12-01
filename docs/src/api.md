@@ -20,6 +20,7 @@ is `seed` or `rng`, the number of trees is `ntrees`, and an outcome is an
 | [`bart_basis`](@ref) | [`BasisFit`](@ref) | [`BasisSampler`](@ref) | [Leaf Regression on a Basis](leaf_regression.md) |
 | [`bart_random_effects`](@ref) | [`RandomEffectsFit`](@ref) | | [Random Effects](random_effects.md) |
 | [`bart_heteroskedastic`](@ref) | [`HeteroskedasticFit`](@ref) | | [Heteroskedastic Regression](heteroskedastic.md) |
+| [`bart_composite`](@ref) | [`CompositeFit`](@ref) | | [Composite Models](composite.md) |
 | [`bcf`](@ref) | [`BCFFit`](@ref) | | [Bayesian Causal Forests](causal_forests.md) |
 | [`bart_cloglog`](@ref) | [`CloglogFit`](@ref) | | [Complementary Log-Log Outcomes](cloglog.md) |
 | [`bart_multinomial`](@ref) | [`MultinomialFit`](@ref) | | [Outcomes](outcomes.md) |
@@ -52,6 +53,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `BasisFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `RandomEffectsFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `HeteroskedasticFit` | yes | yes | yes | . | yes (rows × draws) | yes | yes | yes | yes | yes |
+| `CompositeFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes | yes | yes (Gaussian) | yes |
 | `BCFFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `CloglogFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `MultinomialFit` | yes (probabilities) | yes | . | . | yes (labels) | yes (per category) | . | yes | . | yes |
@@ -96,6 +98,7 @@ cell is a bare `MethodError`.
 | `BasisFit` | yes | yes | yes | refused | refused | refused |
 | `RandomEffectsFit` | yes | yes | yes | refused | refused | refused |
 | `HeteroskedasticFit` | yes | yes | yes | refused | refused | refused |
+| `CompositeFit` | yes | yes | yes | refused | refused | refused |
 | `BCFFit` | yes (CATE) | yes (CATE) | yes (with `ate`) | refused | refused | refused |
 | `CloglogFit` | yes (per category) | yes | yes | refused | refused | refused |
 | `MultinomialFit` | yes (per category) | yes | yes | refused (per binary model) | refused (per binary model) | refused (per binary model) |

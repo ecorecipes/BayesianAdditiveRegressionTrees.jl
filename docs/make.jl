@@ -61,6 +61,7 @@ makedocs(;
         "Model Extensions" => [
             "Leaf Regression on a Basis" => "leaf_regression.md",
             "Random Effects" => "random_effects.md",
+            "Composite Models" => "composite.md",
             "Bayesian Causal Forests" => "causal_forests.md",
             "Soft Trees" => "softbart.md",
             "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
