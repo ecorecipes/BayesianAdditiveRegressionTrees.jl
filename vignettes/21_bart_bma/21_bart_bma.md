@@ -60,14 +60,14 @@ bma_time = @elapsed bma = bart_bma(X, y)
 bma
 ```
 
-    BMAFit(88 models in Occam's window, up to 5 trees, approximate)
+    BMAFit(15 models in Occam's window, up to 5 trees, approximate)
 
 ``` julia
 (models = length(bma.weights), largest_weights = round.(sort(bma.weights; rev = true)[1:5]; digits = 3),
     seconds = round(bma_time; digits = 2))
 ```
 
-    (models = 88, largest_weights = [0.086, 0.071, 0.043, 0.035, 0.032], seconds = 1.17)
+    (models = 15, largest_weights = [0.372, 0.146, 0.13, 0.061, 0.058], seconds = 1.79)
 
 For comparison, ordinary BART with 200 trees:
 
@@ -76,7 +76,7 @@ bart_time = @elapsed fit = bart(X, y; ntrees = 200, nburn = 1000, nsave = 1000, 
 round(bart_time; digits = 2)
 ```
 
-    1.85
+    2.49
 
 ## Predictions
 
@@ -88,7 +88,7 @@ p_bart = predict(fit, Xtest)
     rmse(p_bma, test.f), rmse(p_bart, test.f))
 ```
 
-    test RMSE against the true mean: BART-BMA 2.130, BART 0.840
+    test RMSE against the true mean: BART-BMA 2.028, BART 0.840
 
 ``` julia
 scatter(test.f, p_bma; label = "BART-BMA", markersize = 3, xlabel = "true mean",
@@ -118,7 +118,7 @@ cover(lo, hi) = mean(lo .<= test.y .<= hi)
     mean(pi_bart.upper .- pi_bart.lower))
 ```
 
-    BART-BMA: coverage 0.928, mean width 8.30
+    BART-BMA: coverage 0.940, mean width 8.45
     BART:     coverage 0.950, mean width 5.11
 
 Both intervals cover close to the nominal fraction here; BART-BMA’s are
@@ -142,10 +142,10 @@ DataFrame(variable = vi.names, importance = round.(vi.pooled_proportion; digits 
 | Row | variable | importance | inclusion |
 |----:|:---------|-----------:|----------:|
 |     | String   |    Float64 |   Float64 |
-|   1 | x1       |      0.098 |       1.0 |
-|   2 | x2       |      0.199 |       1.0 |
-|   3 | x3       |      0.147 |       1.0 |
-|   4 | x4       |      0.344 |       1.0 |
-|   5 | x5       |       0.21 |       1.0 |
+|   1 | x1       |      0.144 |       1.0 |
+|   2 | x2       |      0.197 |       1.0 |
+|   3 | x3       |      0.144 |       1.0 |
+|   4 | x4       |      0.353 |       1.0 |
+|   5 | x5       |      0.162 |       1.0 |
 
 </div>

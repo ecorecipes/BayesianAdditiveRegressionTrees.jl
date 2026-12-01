@@ -130,4 +130,224 @@ function compare_workload(entry, outdir; manifest = manifest())
     return m
 end
 
+# ─── Score parity (backlog gap 20) ──────────────────────────────────────────
+#
+# The engine's own retained models, read from its `sumoftrees`, rescored by
+# the package: lambda, the score of every model, and (on those models) the
+# exact prediction intervals and treatment effects. Declared in the
+# manifest's "score_parity" section before any run.
+
+const TREE_ADAPTER = joinpath(OracleRunner.ADAPTER_DIR, "bartbma_trees.R")
+const BART = BayesianAdditiveRegressionTrees
+
+"The data of a score-parity workload: X (with the treatment first for `ite`), y, Xtest, z."
+function score_data(entry)
+    rng = StableRNG(Int(entry["generator_seed"]))
+    n, p, nt = Int(entry["n"]), Int(entry["p"]), Int(entry["ntest"])
+    id = entry["generator_id"]
+    z = nothing
+    if id == "step03"
+        X = rand(rng, n, p)
+        y = stepf(X) .+ 0.3 .* randn(rng, n)
+    elseif id == "friedman"
+        X = rand(rng, n, p)
+        y = friedman(X) .+ randn(rng, n)
+    elseif id == "probit"
+        X = rand(rng, n, p)
+        y = Float64.(rand(rng, n) .< BART._normal_cdf.(6 .* (X[:, 1] .- 0.5)))
+    elseif id == "ite"
+        Xc = rand(rng, n, p)
+        z = Float64.(rand(rng, n) .< 0.5)
+        y = 2 .* Xc[:, 1] .+ (1 .+ 2 .* (Xc[:, 2] .> 0.5)) .* z .+ 0.3 .* randn(rng, n)
+        X = hcat(z, Xc)
+    else
+        error("unknown generator $id")
+    end
+    Xt = nt > 0 ? rand(rng, nt, size(X, 2)) : nothing
+    return (X = X, y = y, Xt = Xt, z = z)
+end
+
+function write_score_data(dir, entry, d; check = true)
+    mkpath(dir)
+    names = ["x$j" for j in axes(d.X, 2)]
+    hashes = Dict("X" => _write(joinpath(dir, "X.tsv"), names, d.X),
+        "y" => _write(joinpath(dir, "y.tsv"), ["y"], reshape(d.y, :, 1)))
+    d.Xt === nothing || (hashes["Xtest"] = _write(joinpath(dir, "Xtest.tsv"), names, d.Xt))
+    d.z === nothing || (hashes["z"] = _write(joinpath(dir, "z.tsv"), ["z"], reshape(d.z, :, 1)))
+    if check
+        for (k, v) in hashes
+            v == entry["data_sha256"][k] ||
+                error("$k of $(entry["id"]) does not have the declared SHA-256 ($v)")
+        end
+    end
+    return hashes
+end
+
+_tsv(path) = (lines = readlines(path);
+              (split(lines[1], '\t'), [split(l, '\t') for l in lines[2:end]]))
+
+"The engine's models as package trees, built by routing the training rows."
+function engine_models(path, X)
+    _, rows = _tsv(path)
+    n = size(X, 1)
+    models = Vector{Vector{BART._BMATree}}()
+    groups = Dict{Tuple{Int,Int},Vector{Any}}()
+    for r in rows
+        key = (parse(Int, r[1]), parse(Int, r[2]))
+        push!(get!(groups, key, Any[]), r)
+    end
+    nmodels = maximum(first, keys(groups))
+    for m in 1:nmodels
+        trees = BART._BMATree[]
+        ntrees = maximum(k[2] for k in keys(groups) if k[1] == m)
+        for t in 1:ntrees
+            table = groups[(m, t)]
+            node = Dict(1 => Int32(1))
+            tree = BART._bma_stump(n)
+            queue = [1]
+            while !isempty(queue)
+                r = popfirst!(queue)
+                row = table[r]
+                parse(Int, row[8]) == 1 || continue
+                v = parse(Int, row[6])
+                s = parse(Float64, row[7])
+                id = node[r]
+                tree = BART._bma_grow(tree, id, v, s, X)
+                node[parse(Int, row[4])] = tree.left[id]
+                node[parse(Int, row[5])] = tree.right[id]
+                push!(queue, parse(Int, row[4]), parse(Int, row[5]))
+            end
+            push!(trees, tree)
+        end
+        push!(models, trees)
+    end
+    return models
+end
+
+# bartBMA 1.0's spike-and-tree log prior as the specification states it
+# (lab/wiki/specs/bartbma.md, "Spike-and-tree prior"; confirmed by addendum
+# 1): a binomial coefficient, the beta-binomial without 1/B(a, b), D
+# subtracted on the log scale and the two inclusion priors exchanged for a
+# stump. Written here, from the specification, to rescore the engine's
+# models; the package's prior (src/bartbma.jl) does not have these terms.
+function engine_spike_logprior(t, n, p, hyper; ps = 0.5, as = 1.0, bs = 3.0, lam = 10.0)
+    k = count(==(0), t.left)
+    q = length(Set(t.var[v] for v in eachindex(t.var) if t.left[v] != 0))
+    beta_form = BART.loggamma(q + as) + BART.loggamma(p - q + bs) - BART.loggamma(p + as + bs)
+    fixed_form = q * log(ps) + (p - q) * log1p(-ps)
+    use_beta = q == 0 ? hyper == 0 : hyper == 1
+    lpi = use_beta ? beta_form : fixed_form
+    D = BART.gamma_inc(q + 1, lam)[1] - BART.gamma_inc(n + 1, lam)[1]
+    lbinom = BART.loggamma(p + 1) - BART.loggamma(q + 1) - BART.loggamma(p - q + 1)
+    lcount = q == 0 ? 0.0 : BART.loggamma(n) + BART._bma_log_stirling2(k - 1, q) +
+                            BART.loggamma(q + 1) - BART.loggamma(n - k + 1)
+    return lbinom + lpi + k * log(lam) - lam - BART.loggamma(k + 1) - D - lcount
+end
+
+function score_workload(entry, outdir; manifest = manifest())
+    c = manifest["score_parity"]["criteria"]
+    d = score_data(entry)
+    dir = joinpath(outdir, entry["id"])
+    write_score_data(dir, entry, d)
+    open(joinpath(dir, "settings.tsv"), "w") do io
+        for key in ("ntrees", "rules", "outcome", "spike_tree", "s_t_hyperprior")
+            println(io, key, '\t', entry[key])
+        end
+    end
+    exe = OracleRunner.rscript()
+    log = IOBuffer()
+    proc = run(pipeline(ignorestatus(setenv(`$exe --no-save --no-restore $TREE_ADAPTER $dir`,
+            OracleRunner.adapter_environment())); stdout = log, stderr = log))
+    success(proc) || error("the bartBMA tree adapter failed:\n" * String(take!(log)))
+    realized = Dict{String,String}()
+    for l in readlines(joinpath(dir, "realized.tsv"))
+        k, v = split(l, '\t'; limit = 2)
+        realized[k] = v
+    end
+    lambda_engine = parse(Float64, realized["lambda"])
+    bic_engine = parse.(Float64, split(realized["bic"], ','))
+    probit = entry["outcome"] == "probit"
+    spike = entry["spike_tree"] == 1
+    hyper = entry["s_t_hyperprior"]
+    # The package's own fit with the same settings (its search, its models).
+    kw = (ntrees = Int(entry["ntrees"]), rules = Symbol(entry["rules"]),
+        outcome = probit ? ProbitOutcome() : GaussianOutcome())
+    kw = spike ? (; kw..., tree_prior = :spike_and_tree,
+        spike_hyperprior = hyper == 1 ? :beta : :fixed) : kw
+    own = bart_bma(d.X, d.y; kw...)
+    ystar = own.ystar
+    n, p = size(d.X)
+    models = engine_models(joinpath(dir, "trees.tsv"), d.X)
+    h = BART._BMAHyper(own.a, own.nu, own.lambda, 0.95, 2.0)
+    loglik = [BART._bma_loglik(trees, ystar, h) for trees in models]
+    bic_package = if spike
+        [-2 * (loglik[k] + sum(t -> engine_spike_logprior(t, n, p, hyper), models[k]))
+         for k in eachindex(models)]
+    else
+        [BART._bma_bic(trees, ystar, h) for trees in models]
+    end
+    m = Dict{String,Any}("workload" => entry["id"], "engine_version" => realized["version"],
+        "lambda_engine" => lambda_engine, "lambda_package" => own.lambda,
+        "lambda_rel" => abs(own.lambda - lambda_engine) / lambda_engine,
+        "sigma_rel" => abs(own.sigma_hat - parse(Float64, realized["sigma"])) / own.sigma_hat,
+        "nmodels_engine" => length(models), "nmodels_package" => length(own.bic),
+        "best_bic_engine" => minimum(bic_engine), "best_bic_package" => minimum(own.bic),
+        "bic_rel" => maximum(abs.(bic_package .- bic_engine) ./ abs.(bic_engine)))
+    verdicts = Dict("lambda" => m["lambda_rel"] <= c["lambda_rtol"] ? "pass" : "fail",
+        "bic" => m["bic_rel"] <= c["bic_rtol"] ? "pass" : "fail")
+    if spike
+        # The package's proper prior on the engine's models: the size of the
+        # recorded divergence on the score scale.
+        hs = BART._BMAHyper(own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree, own.spike,
+            n, p)
+        m["bic_package_prior_minus_engine"] =
+            [BART._bma_bic(trees, ystar, hs) for trees in models] .- bic_engine
+    end
+    # A fit holding the engine's models, weighted by the engine's scores.
+    hfit = spike ? BART._BMAHyper(own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree,
+        own.spike, n, p) : h
+    efit = BART._bma_fit(models, bic_engine, Int(entry["ntrees"]), copy(own.names), hfit,
+        own.sigma_hat, own.y_min, own.y_range, ystar, :noncentral,
+        probit ? :probit : :gaussian)
+    tol = c["interval_atol_transformed"]
+    if isfile(joinpath(dir, "pi.tsv"))
+        _, rows = _tsv(joinpath(dir, "pi.tsv"))
+        E = [parse(Float64, r[j]) for r in rows, j in 1:3]
+        ci = predictive_interval(efit, d.Xt; level = 0.95, precision = 1e-9)
+        J = hcat(ci.lower, ci.median, ci.upper)
+        m["interval_diff_transformed"] = maximum(abs.(J .- E)) / own.y_range
+        verdicts["interval"] = m["interval_diff_transformed"] <= tol ? "pass" : "fail"
+    end
+    if d.z !== nothing
+        Xc = d.X[:, 2:end]
+        _, rows = _tsv(joinpath(dir, "ite.tsv"))
+        E = [parse(Float64, r[j]) for r in rows, j in 1:4]
+        ite = cate(efit, Xc; level = 0.95, precision = 1e-9)
+        m["ite_estimate_diff_transformed"] =
+            maximum(abs.(ite.estimate .- E[:, 1])) / own.y_range
+        m["ite_interval_diff_transformed"] =
+            maximum(abs.(hcat(ite.lower, ite.median, ite.upper) .- E[:, 2:4])) / own.y_range
+        _, rows = _tsv(joinpath(dir, "cate.tsv"))
+        avg = Dict(r[1] => parse.(Float64, r[2:5]) for r in rows)
+        diffs = Float64[]
+        idiffs = Float64[]
+        for (name, sel) in (("all", Colon()), ("treated", findall(==(1), d.z)),
+            ("control", findall(==(0), d.z)))
+            a = ate(efit, Xc; rows = sel, level = 0.95, precision = 1e-9)
+            push!(diffs, abs(a.estimate - avg[name][1]) / own.y_range)
+            push!(idiffs, maximum(abs.([a.lower, a.median, a.upper] .- avg[name][2:4])) /
+                          own.y_range)
+        end
+        m["average_estimate_diff_transformed"] = maximum(diffs)
+        m["average_interval_diff_transformed"] = maximum(idiffs)
+        verdicts["treatment_effects"] =
+            (max(m["ite_estimate_diff_transformed"], m["average_estimate_diff_transformed"]) <=
+             c["estimate_atol_transformed"] &&
+             max(m["ite_interval_diff_transformed"], m["average_interval_diff_transformed"]) <=
+             tol) ? "pass" : "fail"
+    end
+    m["verdicts"] = verdicts
+    return m
+end
+
 end # module BMAComparison

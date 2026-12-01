@@ -381,13 +381,13 @@ end
     @testset "fit format 7" begin
         fit = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 3, nburn = 5, nsave = 4,
             seed = 31)
-        @test BART._FIT_FORMAT_VERSION == 7
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7)
-        @test BART._FIELDS_ADDED[end] == (7 => BART._FIELDS_ADDED_V7)
+        @test BART._FIT_FORMAT_VERSION == 8
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8)
+        @test BART._FIELDS_ADDED[7 - 3] == (7 => BART._FIELDS_ADDED_V7)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V7) ==
               Dict("ParticleGibbsFit" => ["subset_forests"])
         document = BART._fit_document(fit)
-        @test document["version"] == 7
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         loaded = BART._fit_from_document(deepcopy(document))
         @test predict(loaded, X; draws = true) == predict(fit, X; draws = true)
         @test loaded.draws == fit.draws && BART._pg_is_subset(loaded)

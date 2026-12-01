@@ -101,10 +101,19 @@
 # cutpoint rules). Its `ensemble` may now be a `_PGSubsetEnsemble`, which a
 # reader of version 6 does not know; a record of version 1 to 6 that holds one
 # is damaged. No fingerprint changes.
+#
+# Version 8 (unreleased; backlog gap 20, bartBMA's probit, post-hoc Gibbs
+# sampler, treatment effects, spike-and-tree prior and the corrected
+# calibration of lambda) adds the fields of `_FIELDS_ADDED_V8` to a `BMAFit`:
+# `calibration`, `:central` in a record of version 1 to 7 (the calibration
+# that every earlier `bart_bma` used, so the recorded `lambda` is described
+# correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
+# `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
+# No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 7
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7)
+const _FIT_FORMAT_VERSION = 8
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -198,9 +207,21 @@ const _FIELDS_ADDED_V7 = let none = () -> _node("nothing")
     )
 end
 
+# Type name => the fields added in version 8, each with a function giving the
+# node of its value in a record of version 1 to 7.
+const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
+    symbol(v) = () -> _node("symbol", "v" => v)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # bartBMA's calibration of lambda, probit, spike-and-tree prior and the
+        # transformed response for the post-hoc Gibbs sampler (gap 20).
+        "BMAFit" => ["calibration" => symbol("central"), "outcome" => symbol("gaussian"),
+            "tree_prior" => symbol("cgm"), "spike" => none, "ystar" => none],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

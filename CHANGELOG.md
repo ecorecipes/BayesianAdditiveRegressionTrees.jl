@@ -4,6 +4,34 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **bartBMA's calibration of lambda corrected; probit, exact and Gibbs
+  intervals for f(x), treatment effects, the spike-and-tree prior and three
+  search options (backlog gap 20); fit format version 8.** *Behaviour
+  change*: `bart_bma` now calibrates `lambda` as bartBMA 1.0 does
+  (specification addendum 1): `sigma_hat^2 q / nu` with `q` the lower-tail
+  `calibration_q` quantile of a non-central chi-squared distribution with
+  non-centrality 1. The previous value (the central calibration the approved
+  page described) was about 1/14 of the engine's at the defaults, so every
+  score, weight, prediction and interval of a default `bart_bma` fit changes;
+  `calibration = :central` gives the old value. New: `outcome =
+  ProbitOutcome()` (fixed latents `±3.1`, `predict` returns probabilities,
+  `predict_latent`); `credible_interval(::BMAFit)` (previously refused) and
+  `predictive_interval`/`predict` with `method = :exact` or `:gibbs` (the
+  post-hoc Gibbs sampler with bartBMA's new-initial-value start and the exact
+  full conditional of the noise variance; `nburn`, `nsave`, `seed`, `rng`);
+  `cate(::BMAFit, X)` and `ate(::BMAFit, X; rows)` (exact individual and
+  sample-average treatment effects, CATT and CATNT through `rows`);
+  `tree_prior = :spike_and_tree` (a proper version of bartBMA's prior;
+  `spike_hyperprior`, `spike_p`, `spike_a`, `spike_b`, `spike_poisson`);
+  `rebuild_rules`, `carry_shorter`, `less_greedy`. `alpha` and `beta` now
+  default to `nothing` (0.95 and 2 under the default prior). Refused with an
+  error naming what was received: keywords of the prior or method not in
+  use, a probit offset, probit intervals and treatment effects. **Fit format
+  8**: `_FIELDS_ADDED_V8` adds `BMAFit.calibration` (`:central` in records of
+  versions 1 to 7, which is what they used), `outcome`, `tree_prior`,
+  `spike` and `ystar` (`nothing`; such a fit refuses the Gibbs sampler). No
+  pinned digest moved (no `BMAFit` is pinned).
+
 - **DART's `omega` is refused (decision 0019, item 5).** R BART 2.9.x accepts
   `omega` for its sparse prior but it has no effect there, so the package
   does not take it. Passing `omega` to `DirichletSplitPrior`, `BARTSampler`,

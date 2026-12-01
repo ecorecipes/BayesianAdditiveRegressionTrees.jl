@@ -63,7 +63,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
 | `FlexFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MIAFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
-| `BMAFit` | yes | . | . | . | . | refused | yes | . | . | yes |
+| `BMAFit` | yes (probabilities for probit) | . | . | . | . | yes (exact or post-hoc Gibbs; Gaussian) | yes (exact or post-hoc Gibbs; Gaussian) | . | . | yes |
 | `ParticleGibbsFit` | yes | yes | yes | . | . | yes | . | yes | . | yes |
 
 `nchains` and `weights` are keywords of the entry point that returns the
@@ -79,10 +79,11 @@ the repository's wiki (`plan/open-items.md`) records why for each. Where
 they are accepted they are precision weights, not frequency weights: the
 noise variance's conditional counts each row once, so integer weights do
 not reproduce a fit to repeated rows (see [`bart`](@ref)). `BMAFit` is approximate and
-has no posterior draws; its `credible_interval` is refused with an
-`ArgumentError` because the bartBMA specification defines an interval for
-`f(x)` only through post-hoc Gibbs chains, which are not implemented
-([`predictive_interval`](@ref) is its exact interval for a new observation).
+has no posterior draws: its `credible_interval` (for `f(x)`) and
+`predictive_interval` (for a new observation) are exact mixtures of Student
+`t` distributions over the models of the window, or, with
+`method = :gibbs`, quantiles of the post-hoc Gibbs chains run on each model
+with its trees fixed; both are refused for a probit fit.
 
 ## Summarising verbs
 
