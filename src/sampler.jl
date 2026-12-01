@@ -231,6 +231,10 @@ of the response, because a `BARTData` does not keep the predictor matrix that
   split probabilities of a Dirichlet split prior from their prior given the
   trees. The structure step then accepts on the prior and proposal ratios
   alone. This mode exists to check the prior by simulation.
+- `row_block = nothing`: within-chain threading, as in [`bart`](@ref). With
+  `nothing` a sweep runs on one thread. With a positive integer `B` the row
+  work of each tree's update is shared among the available threads in blocks
+  of `B` rows; the draws depend on `B` but not on the number of threads.
 
 # Embedding
 
@@ -334,6 +338,9 @@ const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, 
 # offset digest of `bart(...; offset)`, the parent's model of `resume`); never
 # forwarded from a caller.
 const _INTERNAL_SAMPLER_KEYWORDS = (:offset_sha256, :realized_model)
+# Within-chain threading (backlog gap 9): taken by `BARTSampler` and `bart`
+# only, which record it; not forwarded by the models built on the sampler.
+const _THREADING_SAMPLER_KEYWORDS = (:row_block,)
 
 function _refuse_internal_keywords(kwargs, caller::AbstractString)
     for key in keys(kwargs)
@@ -379,7 +386,7 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     variable_mass = :uniform_eligible_variables, small_node_n = 0,
     small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
     weights = nothing, weight_convention = :precision, offset_sha256 = nothing,
-    sample_leaf_scale = false, realized_model = nothing) where {T,B}
+    sample_leaf_scale = false, row_block = nothing, realized_model = nothing) where {T,B}
     # The forced-terminal convention follows the constraint policy unless the
     # caller states it, in which case the configuration checks the pair.
     forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
@@ -478,6 +485,8 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     prior = _tree_prior_with(TreePrior(model), realized_split, split)
     trees = [TreeState(data, prior) for _ in 1:model.ntrees]
     workspace = ProposalWorkspace(data)
+    block = _check_row_block(row_block)
+    block > 0 && (workspace.rowpar = _RowParallel{T}(n, block))
     weight_symbol = weights === nothing ? :none : convention
     weights === nothing || _precision_weights!(workspace.weights, raw, convention)
     # Logit: unit precision weights until the first sweep draws them.
@@ -704,12 +713,13 @@ function _sweep!(sampler::BARTSampler{T}) where {T}
     tau2 = sampler.tau2
     rng = sampler.rng
     weights = sampler.workspace.weights
+    rowpar = sampler.workspace.rowpar
     for state in sampler.trees
-        _restore_fit!(r, state, weights)
+        _restore_fit!(r, state, weights, rowpar)
         trace, accepted = _structure_update!(rng, state, sampler.workspace, sampler.data,
             sampler.prior, sampler.proposal, r, v, tau2, sampler.prior_only)
         _record!(sampler.counters, trace, accepted)
-        _draw_leaves!(rng, r, state, v, tau2, sampler.prior_only)
+        _draw_leaves!(rng, r, state, v, tau2, sampler.prior_only, rowpar)
     end
     _draw_sigma2!(sampler)
     _draw_leaf_variance!(sampler)
@@ -902,8 +912,19 @@ ERROR: ArgumentError: nsweeps must be an integer >= 0, got -1
 """
 function sample!(sampler::BARTSampler, nsweeps)
     count = _check_integer("nsweeps", nsweeps; min = 0)
-    for _ in 1:count
-        _sweep!(sampler)
+    par = sampler.workspace.rowpar
+    if par.block == 0
+        for _ in 1:count
+            _sweep!(sampler)
+        end
+    else
+        # Within-chain threading: the sweeps share a pool of worker tasks
+        # (src/rowthreads.jl), started here unless a chain of `bart` runs one.
+        _with_row_pool(par) do
+            for _ in 1:count
+                _sweep!(sampler)
+            end
+        end
     end
     return sampler
 end

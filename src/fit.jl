@@ -694,6 +694,21 @@ Run:
   holding fewer than `min_leaf_n` training rows, is refused. The run records
   `initialization = :supplied_ensemble` and the digest of the trees in
   `fit.transition`; it cannot be combined with `ngfr > 0`.
+- `row_block = nothing`: within-chain threading. With `nothing` each chain's
+  sweep runs on one thread. With a positive integer `B` the row work of each
+  tree's update (the add-back of its fit and the leaf statistics, the
+  partition of a grow, the merge of a prune, the legal cutpoints of the
+  drawn variable and the subtraction of the new fit) is shared among the
+  available threads in blocks of `B` consecutive rows of a node. The leaf
+  statistics of a node of more than `B` rows are summed block by block and
+  the block sums are added in block order, which changes their last bits: the
+  draws then depend on `B` but not on the number of threads or the chains
+  beside them, and equal those of `row_block = nothing` when no node holds
+  more than `B` rows. `B` is recorded in `fit.transition` and its
+  fingerprint. Grow-from-root sweeps are not threaded. While a chain samples,
+  its worker tasks spin between steps and keep their cores busy. It pays
+  only when nodes hold many thousands of rows; the manual's page "Threads
+  Within a Chain" gives measured speedups.
 
 Retention:
 
@@ -747,7 +762,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
     initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
     initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
-    num_features_subsample = nothing, kwargs...)
+    num_features_subsample = nothing, row_block = nothing, kwargs...)
     for key in keys(kwargs)
         key in (:chain, :prior_only, :labels) && throw(ArgumentError(
             "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
@@ -799,7 +814,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     chain_keywords = (; outcome = outcome, labels = labels, grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, initial_sigma2 = initial_sigma2, weights = weights,
-        weight_convention = weight_convention,
+        weight_convention = weight_convention, row_block = row_block,
         (offsets === nothing ? (;) : (; offset_sha256 = _weights_digest(offsets)))...)
     first_sampler = _sampler(data, sigest_value, sigest_method; seed = realized_seed,
         chain = 1, chain_keywords..., kwargs...)
@@ -814,7 +829,8 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         num_features_subsample = _check_features_subsample("num_features_subsample",
             num_features_subsample, size(data.bins, 2)),
         initialization = start === nothing ? :root_only : :supplied_ensemble,
-        initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start))
+        initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start),
+        row_block = row_block)
     if transition.ngfr > 0 && first_sampler.prior.grid
         throw(NotImplementedError("constraint_policy with ngfr > 0",
             repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))
@@ -949,12 +965,17 @@ function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
     ngfr = transition.ngfr
     subsample = transition.num_features_subsample
     nchains = length(samplers)
-    if nchains == 1 || Threads.nthreads() == 1
-        return [_run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
-                    subsample) for chain in 1:nchains]
+    # Within-chain threading (`row_block`): each chain's sweeps share
+    # `ntasks` tasks, its share of the threads. The draws do not depend on it.
+    ntasks = max(1, fld(Threads.nthreads(), nchains))
+    run(chain) = _with_row_pool(samplers[chain].workspace.rowpar, ntasks) do
+        _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
+            subsample)
     end
-    tasks = [Threads.@spawn _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave,
-                 nthin, warm; subsample) for chain in 1:nchains]
+    if nchains == 1 || Threads.nthreads() == 1
+        return [run(chain) for chain in 1:nchains]
+    end
+    tasks = [Threads.@spawn run(chain) for chain in 1:nchains]
     results = map(tasks) do task
         try
             fetch(task)

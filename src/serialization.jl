@@ -82,10 +82,15 @@
 # draws, weights (`weight_convention = :none`) or sampled leaf variance. Its
 # fingerprints are unchanged, and a record older than version 5 that already
 # holds one of the fields is damaged.
+#
+# Version 6 (unreleased; backlog gap 9, within-chain threading) adds the
+# fields of `_FIELDS_ADDED_V6`: a transition's `row_block`, `nothing` in a
+# record of version 1 to 5 (a run without the option), which keeps its
+# transition fingerprint.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 5
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
+const _FIT_FORMAT_VERSION = 6
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -151,8 +156,17 @@ const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 6, each with a function giving the
+# node of its value in a record of version 1 to 5.
+const _FIELDS_ADDED_V6 = let none = () -> _node("nothing")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # The row block of within-chain threading (backlog gap 9).
+        "TransitionConfig" => ["row_block" => none],
+    )
+end
+
 # The version that added each list of fields, oldest first.
-const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5)
+const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
