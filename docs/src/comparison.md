@@ -131,8 +131,15 @@ functional of BayesTree's run exceeded its margin against the package under
 BayesTree's stated target, but one was too imprecise to judge, so that
 comparison is inconclusive.
 
-This package has no change or swap move. When it gains them, the same exact
-problem is the test they must pass.
+Since this comparison was run, [`bart`](@ref) has gained change and swap
+moves of its own, through `change_weight` and `swap_weight` (both zero by
+default, so the default kernel is still grow and prune). The test suite checks
+their kernel by detailed balance on every tree of small enumerated supports,
+under the default prior and the globally conditioned one, and checks that a
+chain using all four moves visits trees with their exact posterior
+frequencies. The two-predictor problem above has not been rerun through
+`bart` with these moves, and the package's moves have not been compared with
+dbarts' or BayesTree's.
 
 ### BART 2.9.10, `wbart`
 

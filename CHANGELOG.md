@@ -4,6 +4,15 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Unknown keywords refused by name (M10 superset audit).** `bart`,
+  `bart_basis` and `bart_heteroskedastic` check the keywords they forward to
+  their sampler. An unknown one (for example `bart(...; offset)`,
+  `bart(...; sample_leaf_scale)`, `bart_basis(...; outcome)` or
+  `bart_heteroskedastic(...; basis)`) now raises an `ArgumentError` naming
+  the keyword, its value and the accepted keywords, instead of a
+  `MethodError` from an internal function. Accepted keywords and every fit
+  are unchanged.
+
 - **Uniform models (M11).** `nchains` (threaded, a seed alone reproduces a
   run, chain 1 equals the one-chain run of that seed) for `bart_basis`,
   `bart_random_effects`, `bart_heteroskedastic`, `bcf`, `bart_cloglog` and

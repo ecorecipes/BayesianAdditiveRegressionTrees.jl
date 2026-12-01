@@ -243,3 +243,42 @@
               "supported: :hard_le_left_gt_right"
     end
 end
+
+# M10 superset audit: an unknown keyword forwarded to a sampler is refused by
+# name, not by a `MethodError` from an internal function.
+@testset "Forwarded keywords are refused by name" begin
+    kw(m) = Set(Base.kwarg_decl(m))
+    @test Set(BART._SAMPLER_KEYWORDS) == kw(only(methods(BART._sampler)))
+    @test Set(BART._BASIS_SAMPLER_KEYWORDS) ==
+          kw(only(methods(BART.BasisSampler, (AbstractMatrix, AbstractVector, Any))))
+
+    X = reshape(collect(range(0.0, 1.0; length = 12)), 12, 1)
+    y = X[:, 1] .+ 0.1 .* sin.(1:12)
+    run = (; nburn = 1, nsave = 1, ntrees = 2, seed = 1)
+    cases = [
+        ("bart", "offset", () -> bart(X, y; offset = zeros(12), run...)),
+        ("bart", "interaction_constraints",
+         () -> bart(X, y; interaction_constraints = [[1]], run...)),
+        ("bart", "sample_leaf_scale", () -> bart(X, y; sample_leaf_scale = true, run...)),
+        ("bart_basis", "outcome",
+         () -> bart_basis(X, y, ones(12, 1); outcome = ProbitOutcome(), run...)),
+        ("bart_heteroskedastic", "basis",
+         () -> bart_heteroskedastic(X, y; basis = ones(12, 1), run...)),
+    ]
+    for (caller, key, call) in cases
+        err = try
+            call()
+            nothing
+        catch e
+            e
+        end
+        @test err isa ArgumentError
+        @test occursin("unsupported keyword $key = ", err.msg)
+        @test occursin("for $caller;", err.msg)
+    end
+    # Keywords the sampler takes still pass through.
+    @test bart(X, y; k = 2.5, run...) isa BARTFit
+    @test bart_basis(X, y, ones(12, 1); k = 2.5, run...) isa BasisFit
+    @test bart_heteroskedastic(X, y; k = 2.5, ntrees_variance = 2, run...) isa
+          HeteroskedasticFit
+end

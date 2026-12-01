@@ -318,6 +318,14 @@ end
 
 const _DATA_KEYWORDS = (:float_type, :cutpoints, :response_transform, :feature_names)
 
+# The keywords of `_sampler`, which `bart` and `bart_heteroskedastic` forward;
+# `test/test_validation.jl` checks the list against the method.
+const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, :alpha,
+    :beta, :min_leaf_n, :max_depth, :grow_weight, :prune_weight, :change_weight,
+    :swap_weight, :initial_sigma2, :check_every, :prior_only, :seed, :rng, :chain,
+    :constraint_policy, :forced_terminal_policy, :variable_mass, :small_node_n,
+    :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention)
+
 function _resolve_stream(seed, rng, chain::Int)
     if rng === nothing
         s = _resolve_seed(seed, nothing)

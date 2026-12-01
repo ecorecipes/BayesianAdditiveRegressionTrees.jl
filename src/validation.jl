@@ -41,6 +41,18 @@ end
 
 _list_options(options) = join((repr(o) for o in options), ", ")
 
+# An entry point that forwards its remaining keywords to a sampler constructor
+# checks them first, so that an unknown keyword is refused by name rather than
+# by a `MethodError` from an internal function.
+function _check_forwarded_keywords(kwargs, allowed, caller::AbstractString)
+    for key in keys(kwargs)
+        key in allowed || throw(ArgumentError(
+            "unsupported keyword $key = $(repr(kwargs[key])) for $caller; the keywords " *
+            "it passes to its sampler are: " * join(allowed, ", ")))
+    end
+    return nothing
+end
+
 # `supported` are the values the package implements; `planned` are values that
 # belong to a later milestone. Anything else is a caller error.
 function _check_option(name::AbstractString, value, supported, planned = ())

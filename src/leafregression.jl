@@ -139,6 +139,13 @@ function _basis_matrix(basis, n::Int)
     return W
 end
 
+# The keywords of `BasisSampler`, which `bart_basis` forwards;
+# `test/test_validation.jl` checks the list against the method.
+const _BASIS_SAMPLER_KEYWORDS = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta,
+    :min_leaf_n, :max_depth, :leaf_covariance, :sigest, :sample_sigma2, :initial_sigma2,
+    :grow_weight, :prune_weight, :seed, :rng, :chain, :cutpoints, :weights,
+    :weight_convention)
+
 function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
     max_depth = nothing, leaf_covariance = nothing, sigest = nothing, sample_sigma2 = true,
@@ -549,6 +556,7 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     nburn = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing, kwargs...)
     haskey(kwargs, :chain) && throw(ArgumentError(
         "chain is not an option of bart_basis; use nchains, got chain = $(repr(kwargs[:chain]))"))
+    _check_forwarded_keywords(kwargs, _BASIS_SAMPLER_KEYWORDS, "bart_basis")
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
