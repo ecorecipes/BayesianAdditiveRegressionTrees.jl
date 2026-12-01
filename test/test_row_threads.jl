@@ -164,6 +164,10 @@ print(Threads.nthreads(), " ", row_threads_digest())
         # Without workers (one thread) a sweep allocates nothing.
         @test minimum(one_sweep(s) for _ in 1:5) == 0
         # With workers neither: kernels reach them through cached references.
+        # `@allocated` counts every thread, so this also holds the workers to
+        # it: they start (and allocate) before `_with_row_pool` runs the
+        # body, and a kernel type's worker method is compiled on the chain's
+        # task when the type is first seen, not by a worker mid-sweep.
         BART._with_row_pool(s.workspace.rowpar, 4) do
             sample!(s, 30)
             @test minimum(one_sweep(s) for _ in 1:30) == 0

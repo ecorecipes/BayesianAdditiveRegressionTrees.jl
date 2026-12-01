@@ -4,6 +4,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Wave 4 merged into one fit format 9.** The six format-9 branches (bcf
+  scales, SoftBart addendum, bartMachine, live updates and the hot deck,
+  flexBART, sharded probit BART) share one `_FIELDS_ADDED_V9` and one rule
+  refusing a record of version 1 to 8 that holds a type added in version 9
+  (`SoftVaryingFit`, `SoftPartialLinearFit`, `ShardedFit` and the internal
+  `_MIAForestImputation` and `_HotDeckRecord`), naming the type.
+  `BARTSampler(...; missing_values)` and `bart_sharded(...; missing_values)`
+  now raise `NotImplementedError` naming the option. The row-worker pool of
+  `row_block` waits for its workers to start and compiles a kernel's worker
+  method on the chain's task, so a sweep with workers allocates nothing on
+  any thread even on a loaded machine (an intermittent failure of the
+  zero-allocation test). No fingerprint or pinned draw changes.
+
 - **`bcf`: where the propensity enters, separate covariates of the
   treatment forest, and the half-Cauchy and half-normal scales of Hahn,
   Murray and Carvalho (2020) (backlog gaps 3 and 1, from the approved bcf
