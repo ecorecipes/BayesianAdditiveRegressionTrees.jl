@@ -89,10 +89,11 @@ _pd_training(fit::MultinomialFit) =
     (_binned_rows(first(fit.fits).data), first(fit.fits).data.preprocessing)
 _pd_training(fit::SoftFit) = (_soft_untransform(fit), nothing)
 function _pd_training(fit::MIAFit)
-    p = length(fit.design.input_names)
-    X = Matrix{Union{Missing,Float64}}(undef, size(fit.design.X, 1), p)
+    raw = _mia_training_raw(fit.design)
+    p = size(raw, 2)
+    X = Matrix{Union{Missing,Float64}}(undef, size(raw, 1), p)
     for j in 1:p, i in axes(X, 1)
-        x = fit.design.X[i, j]
+        x = raw[i, j]
         X[i, j] = isnan(x) ? missing : x
     end
     return X, nothing

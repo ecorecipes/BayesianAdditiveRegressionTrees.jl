@@ -110,10 +110,20 @@
 # correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
 # `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
 # No fingerprint changes.
+#
+# Version 9 (unreleased; one version for the branches of the fourth backlog
+# wave, merged together) adds the fields of `_FIELDS_ADDED_V9`. Backlog gaps
+# 13 and 14 (bartMachine's interaction constraints and imputation): an
+# `MIAFit`'s `interaction_constraints` and its design's `means` (mean
+# imputation) and `forest` (forest-imputed copies, the new type
+# `_MIAForestImputation`), all `nothing` in a record of version 1 to 8 (a fit
+# without these options). A reader of version 8 does not know
+# `_MIAForestImputation`; a record of version 1 to 8 that holds one is
+# damaged. No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 8
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
+const _FIT_FORMAT_VERSION = 9
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -219,9 +229,20 @@ const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 9, each with a function giving the
+# node of its value in a record of version 1 to 8.
+const _FIELDS_ADDED_V9 = let none = () -> _node("nothing")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # bartMachine's interaction constraints (gap 13).
+        "MIAFit" => ["interaction_constraints" => none],
+        # Mean imputation and forest-imputed copies of the MIA design (gap 14).
+        "_MIADesign" => ["means" => none, "forest" => none],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

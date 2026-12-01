@@ -140,12 +140,19 @@ function _mia_eligible(X::Matrix{Float64}, rows, j::Integer)
     return false
 end
 
-function _mia_growable(X::Matrix{Float64}, rows)
+# Whether a node with training rows `rows` has a predictor that is both
+# allowed (`allowed === nothing`: every predictor; otherwise a 0/1 mask from
+# the interaction constraints) and eligible.
+function _mia_growable(X::Matrix{Float64}, rows, allowed = nothing)
     for j in axes(X, 2)
+        _mia_allows(allowed, j) || continue
         _mia_eligible(X, rows, j) && return true
     end
     return false
 end
+
+@inline _mia_allows(::Nothing, j) = true
+@inline _mia_allows(allowed, j) = @inbounds allowed[j]
 
 # The sorted distinct present values of predictor `j` among `rows`, in `vals`.
 function _mia_values!(vals::Vector{Float64}, X::Matrix{Float64}, rows, j::Integer)
@@ -164,12 +171,12 @@ _mia_weight(weights, j) = weights === nothing ? 1.0 : weights[j]
 # Draw a rule from the rule prior of a node whose training rows are `rows`;
 # the node must have an eligible predictor.
 function _mia_draw_rule(rng::AbstractRNG, X::Matrix{Float64}, rows, weights,
-    vals::Vector{Float64}, eligible::Vector{Bool})
+    vals::Vector{Float64}, eligible::Vector{Bool}, allowed = nothing)
     p = size(X, 2)
     resize!(eligible, p)
     total = 0.0
     for j in 1:p
-        eligible[j] = _mia_eligible(X, rows, j)
+        eligible[j] = _mia_allows(allowed, j) && _mia_eligible(X, rows, j)
         eligible[j] && (total += _mia_weight(weights, j))
     end
     total > 0 || error("internal error: a rule was drawn at a node with no eligible predictor")
@@ -190,16 +197,104 @@ end
 # that is not in the node's support. Used by the tests; the moves never
 # evaluate it because it cancels from every ratio.
 function _mia_rule_logprior(X::Matrix{Float64}, rows, weights, j::Integer, c::Real,
-    missleft::Bool)
+    missleft::Bool, allowed = nothing)
     total = 0.0
     for h in axes(X, 2)
-        _mia_eligible(X, rows, h) && (total += _mia_weight(weights, h))
+        _mia_allows(allowed, h) && _mia_eligible(X, rows, h) && (total += _mia_weight(weights, h))
     end
-    (total > 0 && _mia_eligible(X, rows, j)) || return -Inf
+    (total > 0 && _mia_allows(allowed, j) && _mia_eligible(X, rows, j)) || return -Inf
     vals = _mia_values!(Float64[], X, rows, j)
     k = findfirst(==(Float64(c)), vals)
     (k === nothing || k == length(vals)) && return -Inf
     return log(_mia_weight(weights, j) / total) - log(length(vals) - 1) - log(2.0)
+end
+
+# ─── Interaction constraints ────────────────────────────────────────────────
+
+# bartMachine's interaction constraints (addendum 1 of the specification):
+# `listed[a]` when model-matrix column `a` appears in a constraint vector, and
+# `partners[:, a]` the mask of `{a}` and its partner set `K(a)` (the union, over
+# the vectors that hold `a`, of their other elements). The predictors allowed
+# at a node depend only on its ancestors: every predictor at the root; below a
+# rule on a listed column `a`, `{a} ∪ K(a)`; below a rule on an unlisted
+# column, what was allowed at the parent. The rule prior of a node is the
+# covariate prior renormalised over its allowed and eligible predictors, and
+# a node with none is a forced leaf, as one without an eligible predictor.
+struct _MIAConstraint
+    listed::Vector{Bool}
+    partners::BitMatrix
+end
+
+function _mia_constraint(groups::Vector{Vector{Int}}, p::Int)
+    listed = fill(false, p)
+    partners = falses(p, p)
+    for g in groups, a in g
+        listed[a] = true
+        partners[a, a] = true
+        for b in g
+            partners[b, a] = true
+        end
+    end
+    return _MIAConstraint(listed, partners)
+end
+
+# The allowed mask of `node` (`nothing`: every predictor).
+function _mia_allowed(c::Union{Nothing,_MIAConstraint}, tree, node::Integer)
+    c === nothing && return nothing
+    v = node
+    while true
+        parent = tree.parent[v]
+        parent == 0 && return nothing
+        a = tree.var[parent]
+        c.listed[a] && return view(c.partners, :, a)
+        v = parent
+    end
+end
+
+# The allowed mask of the children of a node whose own mask is `allowed` and
+# whose rule splits on `j`.
+_mia_child_allowed(::Nothing, j, allowed) = nothing
+_mia_child_allowed(c::_MIAConstraint, j, allowed) =
+    c.listed[j] ? view(c.partners, :, j) : allowed
+
+# Resolve the caller's constraints against the model-matrix columns `names`:
+# a vector of non-empty vectors whose elements are column numbers (1 to p) or
+# column names (strings or symbols, matched against the model-matrix names).
+function _mia_resolve_constraints(constraints, names::Vector{String})
+    constraints === nothing && return nothing
+    p = length(names)
+    (constraints isa Union{AbstractVector,Tuple} && !isempty(constraints)) || throw(ArgumentError(
+        "interaction_constraints must be nothing or a non-empty vector of vectors of " *
+        "model-matrix columns (numbers or names), got $(repr(constraints))"))
+    groups = Vector{Int}[]
+    for (g, group) in enumerate(constraints)
+        (group isa Union{AbstractVector,Tuple} && !(group isa AbstractString) &&
+         !isempty(group)) || throw(ArgumentError(
+            "interaction_constraints[$g] must be a non-empty vector of model-matrix columns, " *
+            "got $(repr(group))"))
+        resolved = Int[]
+        for element in group
+            if element isa Bool || !(element isa Union{Integer,AbstractString,Symbol})
+                throw(ArgumentError("interaction_constraints[$g] holds $(repr(element)) of " *
+                                    "type $(typeof(element)); an element is a column number " *
+                                    "or a column name"))
+            elseif element isa Integer
+                1 <= element <= p || throw(ArgumentError(
+                    "interaction_constraints[$g] holds the column number $element; the " *
+                    "model matrix has the columns 1, ..., $p ($(join(names, ", ")))"))
+                push!(resolved, Int(element))
+            else
+                k = findfirst(==(String(element)), names)
+                k === nothing && throw(ArgumentError(
+                    "interaction_constraints[$g] holds the name $(repr(String(element))), " *
+                    "which is not a model-matrix column; the columns are " *
+                    "$(join(names, ", "))"))
+                push!(resolved, k)
+            end
+        end
+        push!(groups, unique(resolved))
+    end
+    return groups
 end
 
 # ─── The sampler ────────────────────────────────────────────────────────────
@@ -222,6 +317,7 @@ mutable struct _MIASampler
     lambda::Float64
     moves::NTuple{3,Float64}       # grow, prune, change
     weights::Union{Nothing,Vector{Float64}}
+    constraint::Union{Nothing,_MIAConstraint}
     rng::Xoshiro
     proposed::Vector{Int}
     accepted::Vector{Int}
@@ -237,12 +333,14 @@ end
 
 function _mia_sampler(X::Matrix{Float64}, y::Vector{Float64}, labels, offset::Float64;
     ntrees::Int, tau2::Float64, alpha::Float64, beta::Float64, nu::Float64, lambda::Float64,
-    sigma2::Float64, sample_sigma2::Bool, moves::NTuple{3,Float64}, weights, rng::Xoshiro)
+    sigma2::Float64, sample_sigma2::Bool, moves::NTuple{3,Float64}, weights, rng::Xoshiro,
+    constraint::Union{Nothing,_MIAConstraint} = nothing)
     n = size(X, 1)
     root_growable = _mia_growable(X, 1:n)
     trees = [_MIATree(root_growable) for _ in 1:ntrees]
     return _MIASampler(X, copy(y), labels, offset, trees, ones(Int32, n, ntrees), zeros(n),
-        zeros(n), sigma2, sample_sigma2, tau2, alpha, beta, nu, lambda, moves, weights, rng,
+        zeros(n), sigma2, sample_sigma2, tau2, alpha, beta, nu, lambda, moves, weights,
+        constraint, rng,
         zeros(Int, 3), zeros(Int, 3), Int32[], Int32[], Int32[], Float64[], Bool[], Int[],
         Float64[])
 end
@@ -317,8 +415,9 @@ function _mia_grow_logratio(s::_MIASampler, t::Integer, leaf::Integer, j::Intege
     SL, SR = _mia_partition!(s.rowsL, s.rowsR, s.X, s.r, rows, j, c, missleft)
     nL, nR = length(s.rowsL), length(s.rowsR)
     (nL > 0 && nR > 0) || return (-Inf, false, false)
-    gL = _mia_growable(s.X, s.rowsL)
-    gR = _mia_growable(s.X, s.rowsR)
+    child = _mia_child_allowed(s.constraint, j, _mia_allowed(s.constraint, tree, leaf))
+    gL = _mia_growable(s.X, s.rowsL, child)
+    gR = _mia_growable(s.X, s.rowsR, child)
     d = tree.depth[leaf]
     p = _mia_psplit(s, d)
     pc = _mia_psplit(s, d + 1)
@@ -381,8 +480,9 @@ function _mia_change_logratio(s::_MIASampler, t::Integer, node::Integer, j::Inte
     SL, SR = _mia_partition!(s.rowsL, s.rowsR, s.X, s.r, rows, j, c, missleft)
     nL, nR = length(s.rowsL), length(s.rowsR)
     (nL > 0 && nR > 0) || return (-Inf, false, false)
-    gL = _mia_growable(s.X, s.rowsL)
-    gR = _mia_growable(s.X, s.rowsR)
+    child = _mia_child_allowed(s.constraint, j, _mia_allowed(s.constraint, tree, node))
+    gL = _mia_growable(s.X, s.rowsL, child)
+    gR = _mia_growable(s.X, s.rowsR, child)
     pc = _mia_psplit(s, tree.depth[node] + 1)
     ll = _mia_leaf_ll(nL, SL, s.sigma2, s.tau2) + _mia_leaf_ll(nR, SR, s.sigma2, s.tau2) -
          _mia_leaf_ll(nL_old, SL_old, s.sigma2, s.tau2) -
@@ -400,7 +500,8 @@ function _mia_grow!(s::_MIASampler, t::Integer)
     leaf = candidates[rand(s.rng, 1:length(candidates))]
     leaf_of = view(s.leaf_of, :, t)
     rows = _mia_rows!(s.rows, leaf_of, leaf)
-    j, c, missleft = _mia_draw_rule(s.rng, s.X, rows, s.weights, s.vals, s.eligible)
+    j, c, missleft = _mia_draw_rule(s.rng, s.X, rows, s.weights, s.vals, s.eligible,
+        _mia_allowed(s.constraint, tree, leaf))
     logr, gL, gR = _mia_grow_logratio(s, t, leaf, j, c, missleft)
     log(rand(s.rng)) < logr || return false
     # `s.rowsL` and `s.rowsR` hold the children's rows from the ratio.
@@ -440,7 +541,8 @@ function _mia_change!(s::_MIASampler, t::Integer)
     leaf_of = view(s.leaf_of, :, t)
     l, r = tree.left[node], tree.right[node]
     rows = _mia_rows2!(s.rows, leaf_of, l, r)
-    j, c, missleft = _mia_draw_rule(s.rng, s.X, rows, s.weights, s.vals, s.eligible)
+    j, c, missleft = _mia_draw_rule(s.rng, s.X, rows, s.weights, s.vals, s.eligible,
+        _mia_allowed(s.constraint, tree, node))
     logr, gL, gR = _mia_change_logratio(s, t, node, j, c, missleft)
     log(rand(s.rng)) < logr || return false
     tree.var[node] = j
@@ -569,13 +671,33 @@ end
 
 # ─── The design: model matrix and missingness indicators ────────────────────
 
+# The forest imputation of a design (bartMachine's
+# `impute_missingness_with_rf_impute`, src/mia_imputation.jl): the input
+# columns with a missing training value, each of which has a copy
+# `<name>_imp` in the model matrix, the training predictors with their missing
+# values (the rows stacked under new rows at prediction), and the settings of
+# the two imputers.
+struct _MIAForestImputation
+    sources::Vector{Int}
+    training::Matrix{Float64}
+    iterations::Int                # fit: iterations of the proximity imputer
+    ntree::Int                     # fit: trees per iteration
+    maxiter::Int                   # prediction: iterations of the chained imputer
+    predict_ntree::Int             # prediction: trees per forest
+    seed::UInt64                   # prediction: the default generator's seed
+end
+
 struct _MIADesign
     X::Matrix{Float64}             # n × p model matrix, NaN = missing
     names::Vector{String}          # model-matrix column names
     input_names::Vector{String}
     indicator_sources::Vector{Int} # input columns that have an indicator column
+    means::Union{Nothing,Vector{Float64}}  # mean imputation: the training column means
+    forest::Union{Nothing,_MIAForestImputation}
 end
 
+_MIADesign(X, names, input_names, indicator_sources) =
+    _MIADesign(X, names, input_names, indicator_sources, nothing, nothing)
 function _mia_input(X, feature_names)
     if X isa AbstractMatrix
         n, p = size(X)
@@ -616,26 +738,105 @@ function _mia_input(X, feature_names)
     return out, names
 end
 
-function _mia_design(X, feature_names, missing_indicators::Bool)
+function _mia_design(X, feature_names, missing_indicators::Bool; y = nothing,
+    outcome = GaussianOutcome(), impute_mean::Bool = false, impute_forest::Bool = false,
+    forest_settings = _MIA_FOREST_DEFAULTS, seed::UInt64 = UInt64(0))
     raw, names = _mia_input(X, feature_names)
+    return _mia_design_raw(raw, names, missing_indicators; y = y, outcome = outcome,
+        impute_mean = impute_mean, impute_forest = impute_forest,
+        forest_settings = forest_settings, seed = seed)
+end
+
+# The design of the predictors `raw` (NaN = missing) with input names
+# `names`. Model-matrix columns: the predictors (mean-filled with
+# `impute_mean`), then a forest-imputed copy `<name>_imp` of each predictor
+# with a missing training value (with `impute_forest`), then a missingness
+# indicator `M_<name>` of each such predictor (with `missing_indicators`).
+function _mia_design_raw(raw::Matrix{Float64}, names::Vector{String}, missing_indicators::Bool;
+    y = nothing, outcome = GaussianOutcome(), impute_mean::Bool = false,
+    impute_forest::Bool = false, forest_settings = _MIA_FOREST_DEFAULTS,
+    seed::UInt64 = UInt64(0))
     n = size(raw, 1)
     n >= 2 || throw(ArgumentError("X must have at least two rows, got $n"))
-    sources = missing_indicators ?
-              [j for j in axes(raw, 2) if any(isnan, view(raw, :, j))] : Int[]
-    model = _mia_indicators(raw, sources)
-    all_names = vcat(names, ["M_" * names[j] for j in sources])
+    (impute_mean && missing_indicators) && throw(ArgumentError(
+        "impute_mean = true cannot be combined with missing_indicators = true (as in " *
+        "bartMachine): after mean imputation no training value is missing"))
+    incomplete = [j for j in axes(raw, 2) if any(isnan, view(raw, :, j))]
+    sources = missing_indicators ? incomplete : Int[]
+    means = nothing
+    if impute_mean
+        means = Float64[]
+        for j in axes(raw, 2)
+            present = filter(!isnan, view(raw, :, j))
+            isempty(present) && throw(ArgumentError(
+                "predictor $(names[j]) has no observed training value, so its mean is " *
+                "undefined; drop the column before mean imputation"))
+            push!(means, sum(present) / length(present))
+        end
+    end
+    forest = nothing
+    copies = Matrix{Float64}(undef, n, 0)
+    if impute_forest
+        settings = _mia_forest_settings(forest_settings)
+        if isempty(incomplete)
+            @warn "impute_forest = true, but no training predictor has a missing value: " *
+                  "the model matrix gets no imputed copy"
+        else
+            y === nothing && throw(ArgumentError("forest imputation needs the response"))
+            for j in incomplete
+                all(isnan, view(raw, :, j)) && throw(ArgumentError(
+                    "predictor $(names[j]) has no observed training value, so it cannot be " *
+                    "imputed; drop the column before forest imputation"))
+            end
+            target, classification = _mia_imputation_target(y, outcome, n)
+            completed = _rf_impute(_forest_backend(), _chain_rng(seed, _MIA_IMPUTATION_STREAM),
+                raw, target, classification; iterations = settings.iterations,
+                ntree = settings.ntree)
+            copies = completed[:, incomplete]
+            forest = _MIAForestImputation(incomplete, copy(raw), settings.iterations,
+                settings.ntree, settings.maxiter, settings.predict_ntree, seed)
+        end
+    end
+    filled = means === nothing ? raw : _mia_mean_fill(raw, means)
+    model = hcat(filled, copies, _mia_indicator_columns(raw, sources))
+    copy_names = forest === nothing ? String[] : [names[j] * "_imp" for j in forest.sources]
+    all_names = vcat(names, copy_names, ["M_" * names[j] for j in sources])
     allunique(all_names) || throw(ArgumentError(
         "the model-matrix column names $(repr(all_names)) are not unique; rename the " *
         "predictors"))
-    return _MIADesign(model, all_names, names, sources)
+    return _MIADesign(model, all_names, names, sources, means, forest)
 end
 
-_mia_indicators(raw::Matrix{Float64}, sources::Vector{Int}) =
-    isempty(sources) ? raw : hcat(raw, Float64[isnan(raw[i, j]) for i in axes(raw, 1), j in sources])
+_mia_indicator_columns(raw::Matrix{Float64}, sources::Vector{Int}) =
+    Float64[isnan(raw[i, j]) for i in axes(raw, 1), j in sources]
 
-# New rows on the training design: the same columns, and indicators of the
-# same source columns computed from the new rows' own missing values.
-function _mia_new_rows(design::_MIADesign, Xnew)
+function _mia_mean_fill(raw::Matrix{Float64}, means::Vector{Float64})
+    out = copy(raw)
+    for j in axes(out, 2), i in axes(out, 1)
+        isnan(out[i, j]) && (out[i, j] = means[j])
+    end
+    return out
+end
+
+# The training predictors as the model sees them: with their missing values
+# (NaN), mean-filled under mean imputation without forest imputation.
+_mia_training_raw(design::_MIADesign) = design.forest !== nothing ? design.forest.training :
+                                         design.X[:, 1:length(design.input_names)]
+
+# The new rows `Xnew` (the fit's predictors) as rows of the model matrix:
+# mean-filled with the training means, forest-imputed copies (equal to the
+# value where it is present), and indicators of the same source columns
+# computed from the new rows' own missing values. `rng` draws the forests of
+# the copies of missing values (default: a generator seeded from the fit).
+function _mia_new_rows(design::_MIADesign, Xnew; rng = nothing)
+    raw = _mia_new_raw(design, Xnew)
+    filled = design.means === nothing ? raw : _mia_mean_fill(raw, design.means)
+    copies = design.forest === nothing ? Matrix{Float64}(undef, size(raw, 1), 0) :
+             _mia_new_copies(design.forest, raw, rng)
+    return hcat(filled, copies, _mia_indicator_columns(raw, design.indicator_sources))
+end
+
+function _mia_new_raw(design::_MIADesign, Xnew)
     if Xnew isa AbstractMatrix
         size(Xnew, 2) == length(design.input_names) || throw(ArgumentError(
             "Xnew must have the $(length(design.input_names)) predictors of the fit, got " *
@@ -647,7 +848,7 @@ function _mia_new_rows(design::_MIADesign, Xnew)
             "the table must have the columns $(repr(design.input_names)) in that order, got " *
             "$(repr(names))"))
     end
-    return _mia_indicators(raw, design.indicator_sources)
+    return raw
 end
 
 # ─── Calibration ────────────────────────────────────────────────────────────
@@ -692,8 +893,12 @@ whose rules carry a direction for missing values. Use `predict`,
 [`interaction_counts`](@ref) and [`acceptance_rates`](@ref).
 
 Fields (read-only): `names` (model-matrix columns: the predictors, then the
-missingness indicators `M_<name>`), `input_names`, `indicator_sources`
-(predictors that have an indicator), `outcome` (`:gaussian` or `:probit`),
+forest-imputed copies `<name>_imp`, then the missingness indicators
+`M_<name>`), `input_names`, `indicator_sources` (predictors that have an
+indicator), `imputed_sources` (predictors that have a forest-imputed copy),
+`imputation_means` (the training means of a mean-imputed fit, or `nothing`),
+`interaction_constraints` (the constraint vectors as model-matrix column
+numbers, or `nothing`), `outcome` (`:gaussian` or `:probit`),
 `ntrees`, `nburn`, `nsave`, `nchains`, `seed`, the hyperparameters `alpha`,
 `beta`, `k`, `nu`, `calibration_q`, `lambda` (transformed scale), `sigest`
 (original units; `NaN` for probit), `leaf_sd` (leaf prior standard
@@ -744,24 +949,37 @@ struct MIAFit
     move_probabilities::NTuple{3,Float64}
     proposed::Matrix{Int}          # 3 × nchains
     accepted::Matrix{Int}
+    interaction_constraints::Union{Nothing,Vector{Vector{Int}}}
 end
 
 function Base.getproperty(fit::MIAFit, name::Symbol)
     name === :names && return getfield(fit, :design).names
     name === :input_names && return getfield(fit, :design).input_names
     name === :indicator_sources && return getfield(fit, :design).indicator_sources
+    name === :imputation_means && return getfield(fit, :design).means
+    if name === :imputed_sources
+        forest = getfield(fit, :design).forest
+        return forest === nothing ? Int[] : copy(forest.sources)
+    end
     return getfield(fit, name)
 end
 
-Base.propertynames(::MIAFit) = (:names, :input_names, :indicator_sources, :outcome, :ntrees,
-    :nburn, :nsave, :nchains, :seed, :alpha, :beta, :k, :nu, :calibration_q, :lambda, :sigest,
-    :leaf_sd, :offset, :y_min, :y_range, :move_probabilities)
+Base.propertynames(::MIAFit) = (:names, :input_names, :indicator_sources, :imputed_sources,
+    :imputation_means, :outcome, :ntrees, :nburn, :nsave, :nchains, :seed, :alpha, :beta, :k,
+    :nu, :calibration_q, :lambda, :sigest, :leaf_sd, :offset, :y_min, :y_range,
+    :move_probabilities, :interaction_constraints)
 
 function Base.show(io::IO, fit::MIAFit)
+    extras = String[]
+    isempty(fit.imputed_sources) ||
+        push!(extras, "$(length(fit.imputed_sources)) forest-imputed copies")
+    isempty(fit.indicator_sources) ||
+        push!(extras, "$(length(fit.indicator_sources)) missingness indicators")
     print(io, "MIAFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains, " chains, ",
         fit.ntrees, " trees, ", length(fit.names), " model columns",
-        isempty(fit.indicator_sources) ? "" :
-        " including $(length(fit.indicator_sources)) missingness indicators", ")")
+        isempty(extras) ? "" : " including " * join(extras, " and "),
+        fit.imputation_means === nothing ? "" : ", mean-imputed",
+        fit.interaction_constraints === nothing ? "" : ", interaction constraints", ")")
     return nothing
 end
 
@@ -787,8 +1005,9 @@ end
 """
     bart_mia(X, y; ntrees = 50, nburn = 250, nsave = 1000, nthin = 1, nchains = 1,
              seed = nothing, rng = nothing, outcome = GaussianOutcome(),
-             missing_indicators = false, k = 2.0, alpha = 0.95, beta = 2.0, nu = 3.0,
-             calibration_q = 0.9, sigest = :ols,
+             missing_indicators = false, impute_mean = false, impute_forest = false,
+             forest_options = (;), interaction_constraints = nothing,
+             k = 2.0, alpha = 0.95, beta = 2.0, nu = 3.0, calibration_q = 0.9, sigest = :ols,
              move_probabilities = (2.5, 2.5, 4.0), covariate_weights = nothing,
              feature_names = nothing) -> MIAFit
 
@@ -811,6 +1030,51 @@ predictor and is a leaf otherwise.
 1 where the value is missing, is appended for every predictor with a missing
 value in the training rows. A rule on an indicator separates missing from
 present rows. At prediction the indicators are computed from the new rows.
+
+**Mean imputation.** With `impute_mean = true` (bartMachine's
+`replace_missing_data_with_x_j_bar`), every missing value of a predictor is
+replaced by the mean of its observed training values, at fit and at
+prediction (the training means, matched to the new rows' columns by name for
+a table and by position for a matrix, as the fit's predictors). A predictor
+without an observed value is an error; the option cannot be combined with
+`missing_indicators`.
+
+**Forest imputation.** With `impute_forest = true` (bartMachine's
+`impute_missingness_with_rf_impute`; needs `import DecisionTree`), a copy
+`<name>_imp` of every predictor with a missing training value is appended to
+the model matrix; the predictor itself keeps its missing values (or is
+mean-filled with `impute_mean`). The training copies come from a
+proximity imputer that uses the response (randomForest's `rfImpute`
+algorithm: median start, then `iterations` forests of `ntree` trees of `y`,
+each missing value replaced by the out-of-bag-proximity-weighted mean of the
+column's observed values); at prediction, the new rows are stacked on the
+training rows and completed by a chained imputer without the response
+(missForest's algorithm: up to `maxiter` passes of forests of
+`predict_ntree` trees). `forest_options` sets
+`(; iterations = 5, ntree = 300, maxiter = 10, predict_ntree = 100)`, the
+engine's defaults. A copy equals the value where it is present. Both imputers
+draw from generators derived from the fit's seed (prediction: from the
+`rng` given to [`predict`](@ref predict(::MIAFit, ::Any)), by default one
+seeded from the fit, so a prediction is reproducible). The trees are grown by
+DecisionTree.jl and the out-of-bag proximity of two rows is the package's own
+normalisation (the fraction of the trees in which both are out of bag that
+put them in one leaf), because randomForest's is undocumented: the imputed
+values do **not** match bartMachine's draw for draw. With no missing training
+value nothing is copied, with a warning.
+
+**Interaction constraints.** `interaction_constraints` (bartMachine's
+argument of that name) is a vector of vectors of model-matrix columns, given
+by number or by name (the names of `fit.names`, so indicator and copy columns
+can be listed). Each vector is a set of columns allowed to interact; the
+partner set `K(a)` of a column is the union of the other members of every
+vector that holds it. Below a rule on a listed column `a`, only `a` and
+`K(a)` may be split on; below a rule on an unlisted column, the parent's set
+applies; at the root every column. The relation is not transitive: with
+`[[1, 2], [2, 3]]`, a path `1 → 2 → 3` is allowed. `[[j] for j in 1:p]`
+gives an additive model. The constraint restricts the rule prior (the
+covariate weights renormalised over the allowed and eligible columns; a node
+with none is a leaf), so the moves keep their exact ratios and the
+constraint holds in every draw.
 
 **Model.** For a Gaussian outcome the response is mapped to
 `(y - min y) / (max y - min y) - 1/2`, the leaf prior is
@@ -858,22 +1122,28 @@ julia> size(predict(fit, [1.0; missing;;]))
 """
 function bart_mia(X, y::AbstractVector; ntrees = 50, nburn = 250, nsave = 1000, nthin = 1,
     nchains = 1, seed = nothing, rng = nothing, outcome::AbstractOutcome = GaussianOutcome(),
-    missing_indicators::Bool = false, k = 2.0, alpha = 0.95, beta = 2.0, nu = 3.0,
-    calibration_q = 0.9, sigest = :ols, move_probabilities = (2.5, 2.5, 4.0),
-    covariate_weights = nothing, feature_names = nothing, weights = nothing,
-    weight_convention = nothing)
+    missing_indicators::Bool = false, impute_mean::Bool = false, impute_forest::Bool = false,
+    forest_options = (;), interaction_constraints = nothing, k = 2.0, alpha = 0.95,
+    beta = 2.0, nu = 3.0, calibration_q = 0.9, sigest = :ols,
+    move_probabilities = (2.5, 2.5, 4.0), covariate_weights = nothing, feature_names = nothing,
+    weights = nothing, weight_convention = nothing)
     _refuse_observation_weights("bart_mia", weights, weight_convention; planned = true,
         reason = "the weighted kernel of the missing-direction rules is not implemented")
-    design = _mia_design(X, feature_names, missing_indicators)
+    realized = _resolve_seed(seed, rng)
+    design = _mia_design(X, feature_names, missing_indicators; y = y, outcome = outcome,
+        impute_mean = impute_mean, impute_forest = impute_forest,
+        forest_settings = forest_options, seed = realized)
     return _mia_fit(design, y; ntrees = ntrees, nburn = nburn, nsave = nsave, nthin = nthin,
-        nchains = nchains, seed = _resolve_seed(seed, rng), outcome = outcome, k = k,
+        nchains = nchains, seed = realized, outcome = outcome, k = k,
         alpha = alpha, beta = beta, nu = nu, calibration_q = calibration_q, sigest = sigest,
-        move_probabilities = move_probabilities, covariate_weights = covariate_weights)
+        move_probabilities = move_probabilities, covariate_weights = covariate_weights,
+        interaction_constraints = interaction_constraints)
 end
 
 function _mia_fit(design::_MIADesign, y::AbstractVector; ntrees, nburn, nsave, nthin, nchains,
     seed::UInt64, outcome, k, alpha, beta, nu, calibration_q, sigest, move_probabilities,
-    covariate_weights, sample_sigma2::Bool = true, initial_sigma2 = nothing)
+    covariate_weights, interaction_constraints = nothing, sample_sigma2::Bool = true,
+    initial_sigma2 = nothing)
     X = design.X
     n, p = size(X)
     length(y) == n || throw(ArgumentError("y must have one value per row of X ($n), got $(length(y))"))
@@ -887,6 +1157,8 @@ function _mia_fit(design::_MIADesign, y::AbstractVector; ntrees, nburn, nsave, n
     b = _check_nonnegative("beta", beta)
     moves = _mia_moves(move_probabilities)
     weights = _mia_weights(covariate_weights, p)
+    groups = _mia_resolve_constraints(interaction_constraints, design.names)
+    constraint = groups === nothing ? nothing : _mia_constraint(groups, p)
     if outcome isa ProbitOutcome
         labels = _check_binary_labels(y)
         offset, _ = _probit_offset(outcome, labels)
@@ -929,7 +1201,8 @@ function _mia_fit(design::_MIADesign, y::AbstractVector; ntrees, nburn, nsave, n
     end
     samplers = [_mia_sampler(X, ytil, labels, offset; ntrees = m, tau2 = tau^2, alpha = a,
         beta = b, nu = nu_v, lambda = lambda, sigma2 = sigma2_0, sample_sigma2 = sample_sigma2,
-        moves = moves, weights = weights, rng = _chain_rng(seed, c)) for c in 1:chains]
+        moves = moves, weights = weights, rng = _chain_rng(seed, c),
+        constraint = constraint) for c in 1:chains]
     forests = [(var = Int32[], cut = Float64[], missleft = Bool[], left = Int32[],
         right = Int32[], value = Float64[], start = zeros(Int, m, draws)) for _ in 1:chains]
     sigmas = fill(NaN, draws, chains)
@@ -968,7 +1241,7 @@ function _mia_fit(design::_MIADesign, y::AbstractVector; ntrees, nburn, nsave, n
     accepted = reduce(hcat, [s.accepted for s in samplers])
     return MIAFit(design, kind, labels, kind === :gaussian ? Float64.(y) : Float64.(labels),
         all_forests, sigmas, m, warmup, draws, chains, seed, a, b, kk, nu_v, q, lambda,
-        sig_orig, tau, offset, y_min, y_range, moves, proposed, accepted)
+        sig_orig, tau, offset, y_min, y_range, moves, proposed, accepted, groups)
 end
 
 function _mia_concat(forests, m::Int, draws::Int)
@@ -1010,7 +1283,8 @@ function _mia_output(fit::MIAFit, values::Array{Float64,3}, draws::Bool)
 end
 
 """
-    predict(fit::MIAFit, Xnew; draws = false, device = nothing, float_type = Float64)
+    predict(fit::MIAFit, Xnew; draws = false, device = nothing, float_type = Float64,
+            rng = nothing)
 
 The regression function of an MIA fit at the rows of `Xnew`, in the units of
 the response (Gaussian) or as `P(y = 1)` (probit): the posterior mean, or
@@ -1018,6 +1292,10 @@ with `draws = true` the draws, an array of size `(nsave, nchains, nrows)`.
 `Xnew` has the fit's predictors; `missing` values are routed by the rules'
 directions in every draw, also in a predictor that had no missing training
 value, and the missingness indicators of the fit are computed from `Xnew`.
+A mean-imputed fit fills missing values with the training means; a fit with
+forest-imputed copies completes the copies of missing values by the chained
+forest imputer on `Xnew` stacked on the training rows, drawing from `rng`
+(default: a generator seeded from the fit, so repeated calls agree).
 
 With `device` set to a KernelAbstractions backend (package extension) the
 sums over trees run as a kernel on that device. Each rule is compared as an
@@ -1047,8 +1325,8 @@ julia> size(predict(fit, [2.5 missing]; draws = true))
 ```
 """
 function predict(fit::MIAFit, Xnew; draws::Bool = false, device = nothing,
-    float_type::Type = Float64)
-    X = _mia_new_rows(fit.design, Xnew)
+    float_type::Type = Float64, rng = nothing)
+    X = _mia_new_rows(fit.design, Xnew; rng = rng)
     return _mia_output(fit, _mia_values(fit, X, device, float_type), draws)
 end
 

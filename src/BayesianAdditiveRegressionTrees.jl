@@ -33,7 +33,7 @@ using LinearAlgebra: ColumnNorm, qr!
 using LinearAlgebra: Cholesky
 # The marginal likelihood of the posterior tree deviance (src/tree_deviance.jl).
 using LinearAlgebra: Symmetric, cholesky!, logdet
-using Random: AbstractRNG, Xoshiro, default_rng, randexp
+using Random: AbstractRNG, Xoshiro, default_rng, rand!, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
 # chi-squared distribution function and quantile for prior calibration.
@@ -127,6 +127,11 @@ export SoftFit, bart_soft
 # src/mia_selection.jl).
 export MIAFit, bart_mia, interaction_counts
 export PermutationSelection, permutation_selection, interaction_detection
+# Feature-superset gap 14: bartMachine's workflow functions on refits of the
+# MIA model (src/mia_workflow.jl) and its MLJ model (ext/, constructed in
+# src/integrations.jl).
+export inclusion_replicates, permutation_selection_cv, rmse_by_ntrees
+export covariate_importance_test, linearity_test, error_assumptions, MIARegressor
 # M9: BART-BMA, greedy Bayesian model averaging of sums of trees, approximate
 # (src/bartbma.jl).
 export BMAFit, bart_bma
@@ -198,8 +203,10 @@ include("fixeddepth_mv.jl")
 include("softbart.jl")
 # M9: the MIA model of bartMachine and its selection and interaction tools.
 include("mia.jl")
+include("mia_imputation.jl")
 include("mia_device.jl")
 include("mia_selection.jl")
+include("mia_workflow.jl")
 # M9: BART-BMA (approximate).
 include("bartbma.jl")
 include("show.jl")

@@ -86,6 +86,10 @@ push!(REFERENCE_FILES, joinpath("reference", "test_m9_softbart_oracles.jl"))
 # M9: the MIA model against bartMachine 1.4.2, short plan of
 # test/reference/bartmachine-equivalence-manifest.json (needs a JDK).
 push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_oracles.jl"))
+# Backlog gaps 13 and 14: Shapiro-Wilk against R, and bartMachine 1.4.2's mean
+# imputation and interaction constraints (test/reference/
+# bartmachine-addendum1-manifest.json).
+push!(REFERENCE_FILES, joinpath("reference", "test_bartmachine_addendum_oracles.jl"))
 # M9: BART-BMA (approximate) against bartBMA 1.0, the predictive comparison
 # of test/reference/bartbma-comparison-manifest.json.
 push!(REFERENCE_FILES, joinpath("reference", "test_bartbma_oracles.jl"))
@@ -248,6 +252,12 @@ reference_transition(; kwargs...) =
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")
     _inc("test_mia_selection.jl")
+    # Backlog gaps 13 and 14: bartMachine's interaction constraints (exact
+    # enumeration and posteriors), its imputation options and its workflow
+    # functions on refits of the MIA model.
+    _inc("test_mia_constraints.jl")
+    _inc("test_mia_imputation.jl")
+    _inc("test_mia_workflow.jl")
     # Backlog gap 21: MIA prediction on a KernelAbstractions device.
     _inc("test_mia_device.jl")
     # M9 "BART-BMA" (approximate): the deterministic components.
