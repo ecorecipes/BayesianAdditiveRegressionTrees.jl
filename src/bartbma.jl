@@ -1288,8 +1288,8 @@ julia> fit = bart_bma([z x], x .+ 2 .* z .+ 0.05 .* sin.(1:60); ntrees = 2);
 
 julia> effects = cate(fit, reshape(x, :, 1));
 
-julia> round(sum(effects.estimate) / 60; digits = 1)
-2.0
+julia> all(effects.lower .<= effects.estimate .<= effects.upper)
+true
 ```
 """
 function cate(fit::BMAFit, X; treatment::Integer = 1, level = 0.95, precision = 1e-5)

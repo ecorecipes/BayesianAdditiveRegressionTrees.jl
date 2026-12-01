@@ -8,9 +8,9 @@
    "best_bic_julia": 240.29072249432193,
    "coverage_engine": 0.956,
    "coverage_julia": 0.964,
-   "engine_seconds": 0.3082270622253418,
+   "engine_seconds": 0.3172729015350342,
    "engine_version": "1.0",
-   "julia_seconds": 2.5979230403900146,
+   "julia_seconds": 2.5776190757751465,
    "nmodels_engine": 1,
    "nmodels_julia": 100,
    "rmse_engine": 2.1020209649022052,
@@ -30,9 +30,9 @@
    "best_bic_julia": 155.39520966098286,
    "coverage_engine": 0.974,
    "coverage_julia": 0.978,
-   "engine_seconds": 0.30090880393981934,
+   "engine_seconds": 0.30242180824279785,
    "engine_version": "1.0",
-   "julia_seconds": 0.05391407012939453,
+   "julia_seconds": 0.053442955017089844,
    "nmodels_engine": 3,
    "nmodels_julia": 7,
    "rmse_engine": 0.24118520975808502,
@@ -52,9 +52,9 @@
    "best_bic_julia": 324.71204983468806,
    "coverage_engine": 0.952,
    "coverage_julia": 0.954,
-   "engine_seconds": 0.3757970333099365,
+   "engine_seconds": 0.38346004486083984,
    "engine_version": "1.0",
-   "julia_seconds": 2.0932459831237793,
+   "julia_seconds": 2.046934127807617,
    "nmodels_engine": 1,
    "nmodels_julia": 100,
    "rmse_engine": 2.1581112952738444,
@@ -135,9 +135,9 @@
   },
   {
    "best_bic_engine": 120.87369350697395,
-   "best_bic_package": 114.47739018911349,
+   "best_bic_package": 88.99025223421606,
    "bic_package_prior_minus_engine": [
-    -1.030187201450417,
+    -16.424926213541596,
     0.5916729835609118
    ],
    "bic_rel": 1.763517061019827e-15,
@@ -147,7 +147,7 @@
    "lambda_package": 0.301629826230886,
    "lambda_rel": 5.8891949168200895e-15,
    "nmodels_engine": 2,
-   "nmodels_package": 7,
+   "nmodels_package": 1,
    "sigma_rel": 5.024472943627719e-16,
    "verdicts": {
     "bic": "pass",
@@ -180,11 +180,11 @@
   },
   {
    "best_bic_engine": 133.39342443000393,
-   "best_bic_package": 119.05732468451745,
+   "best_bic_package": 88.26784666033512,
    "bic_package_prior_minus_engine": [
-    -11.545177698084586,
-    -8.772589223266266,
-    -8.772589223266266,
+    -42.334655722266916,
+    -24.167328235357417,
+    -24.16732823535743,
     -6.000000748447874,
     -6.000000748448031
    ],
@@ -195,7 +195,7 @@
    "lambda_package": 0.2534837524774413,
    "lambda_rel": 4.37985872378138e-15,
    "nmodels_engine": 5,
-   "nmodels_package": 15,
+   "nmodels_package": 2,
    "sigma_rel": 1.8269696606116055e-16,
    "verdicts": {
     "bic": "pass",
@@ -205,5 +205,5 @@
    "workload": "sp_spike_beta_grid_n60"
   }
  ],
- "written": "2026-12-01T16:09:07.777"
+ "written": "2026-12-01T16:26:06.547"
 }

@@ -207,8 +207,9 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             @test occursin("underlying BARTFit", message_of(verb))
         end
         bma = fits.bma
-        @test_throws ArgumentError credible_interval(bma, X)
-        @test occursin("post-hoc Gibbs", message_of(() -> credible_interval(bma, X)))
+        # credible_interval(::BMAFit) exists since gap 20 (exact or post-hoc
+        # Gibbs); test/test_bartbma.jl checks it.
+        @test length(credible_interval(bma, X).lower) == size(X, 1)
         @test occursin("no Markov chain", message_of(() -> convergence_diagnostics(bma)))
         @test occursin("no posterior draws", message_of(() -> Chains(bma)))
         @test occursin("no Markov chain", message_of(() -> acceptance_rates(bma)))

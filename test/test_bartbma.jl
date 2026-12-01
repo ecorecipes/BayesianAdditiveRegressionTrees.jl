@@ -591,6 +591,12 @@ import SpecialFunctions
             tree_prior = :spike_and_tree)
         again = BART._fit_from_document(BART._fit_document(sp))
         @test again.spike == sp.spike && again.bic == sp.bic
+        for format in (:binary, :json)
+            io = IOBuffer()
+            save_fit(io, sp; format = format)
+            back = load_fit(seekstart(io))
+            @test back.spike == sp.spike && predict(back, X) == predict(sp, X)
+        end
         # A record of version 7 loads as a fit with the central calibration
         # (what bart_bma used then) and without the transformed response.
         old = deepcopy(document)
