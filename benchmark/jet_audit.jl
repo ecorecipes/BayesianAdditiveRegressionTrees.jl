@@ -23,7 +23,8 @@ for (label, s) in (
     "grid" => BARTSampler(X, y; ntrees = 20, seed = 1, constraint_policy = :globally_conditioned_prior),
     "weights+change" => BARTSampler(X, y; ntrees = 20, seed = 1, weights = fill(2.0, 200), change_weight = 0.2, swap_weight = 0.1),
     "probit" => BARTSampler(X, y .> 0.5; ntrees = 20, seed = 1, outcome = ProbitOutcome()),
-    "Float32" => BARTSampler(X, y; ntrees = 20, seed = 1, float_type = Float32))
+    "Float32" => BARTSampler(X, y; ntrees = 20, seed = 1, float_type = Float32),
+    "Dirichlet" => BARTSampler(X, y; ntrees = 20, seed = 1, split_prior = DirichletSplitPrior()))
     sample!(s, 5)
     println("== ", label)
     r = @report_opt target_modules = (BART,) BART._sweep!(s)

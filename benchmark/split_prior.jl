@@ -108,7 +108,7 @@ function main(out)
     println(io, "| p | prior | ms/sweep (median) | ms/sweep (min) | bytes/sweep | ",
         "split-update ratio ms | internal nodes | load before | load after |")
     println(io, "| ---: | :---- | ---: | ---: | ---: | ---: | ---: | :---- | :---- |")
-    X, y = friedman_sparse(50, 3)
+    X, y = friedman_sparse(50, 6)
     sweeps(X, y, UniformSplitPrior()); sweeps(X, y, DirichletSplitPrior())  # compile
     for p in (10, 100, 500)
         X, y = friedman_sparse(1000, p)
