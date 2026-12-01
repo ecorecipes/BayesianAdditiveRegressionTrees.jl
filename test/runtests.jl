@@ -179,6 +179,8 @@ reference_transition(; kwargs...) =
     # summaries, serialization, and the package extensions.
     _inc("test_preprocessing.jl")
     _inc("test_summaries.jl")
+    # Gap 26 of the superset audit: the posterior tree deviance (BART.jl port).
+    _inc("test_tree_deviance.jl")
     _inc("test_serialization.jl")
     _inc("test_extensions.jl")
     # M5 sampler-core strand: change and swap moves, the probit outcome,

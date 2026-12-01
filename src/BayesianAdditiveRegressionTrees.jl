@@ -31,6 +31,8 @@ using EcologicalInterfaces: EcologicalInterfaces
 using LinearAlgebra: ColumnNorm, qr!
 # The Cholesky factors a BART-BMA fit holds, in the fit format (M11).
 using LinearAlgebra: Cholesky
+# The marginal likelihood of the posterior tree deviance (src/tree_deviance.jl).
+using LinearAlgebra: Symmetric, cholesky!, logdet
 using Random: AbstractRNG, Xoshiro, default_rng, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the
@@ -68,6 +70,8 @@ export predict, predict!, posterior_predictive, posterior_predictive!, sigma
 export credible_interval, predictive_interval
 export fitted, residuals, nobs, response
 export acceptance_rates, tree_sizes, tree_depths, varcount
+# Gap 26 of the superset audit: BART.jl's posterior tree deviance.
+export tree_deviance
 # M5 interface strand: predictors, summaries, diagnostics, serialization.
 export PredictorMap, PredictorVariable, encode_predictors, predictor_groups
 export MidpointGrid, QuantileGrid, UniformGrid
@@ -158,6 +162,7 @@ include("survival.jl")
 # M8: hot-deck imputation of missing predictors (src/hotdeck.jl).
 include("hotdeck.jl")
 include("diagnostics.jl")
+include("tree_deviance.jl")
 include("summaries.jl")
 include("integrations.jl")
 include("ecological_interfaces.jl")

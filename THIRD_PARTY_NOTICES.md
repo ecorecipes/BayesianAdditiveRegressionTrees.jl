@@ -15,6 +15,7 @@ in tests.
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
 | bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `lab/wiki/provenance/fixed-depth-heap-sampler.md`, `lab/wiki/provenance/fixed-depth-multivariate.md` |
+| BART.jl (Butcher) | commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c` (2020-06-16, `Project.toml` version 0.1.0) | MIT | `src/tree_deviance.jl` | `lab/wiki/provenance/tree-deviance.md` |
 
 ## StochTree
 
@@ -221,6 +222,39 @@ DEALINGS IN THE SOFTWARE.
 MIT License
 
 Copyright (c) 2024-2026 The Bartz Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## BART.jl
+
+- Source: https://github.com/brandondbutcher/BART.jl
+- Version or commit: commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c`
+  (2020-06-16; `Project.toml` version 0.1.0; no release), the copy installed
+  by `test/reference/setup.sh` in the reference environment's Julia depot
+- Licence: MIT
+- Files in this repository: `src/tree_deviance.jl` (the posterior tree
+  deviance, `ptd` of `src/proposals.jl`, adapted to hard trees)
+- Provenance record: `lab/wiki/provenance/tree-deviance.md`
+
+```text
+Copyright (c) 2019 Brandon Butcher, University of Iowa
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

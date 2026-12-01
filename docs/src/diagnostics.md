@@ -70,6 +70,18 @@ saved sweeps:
 acceptance_rates(fit)
 ```
 
+## Posterior tree deviance
+
+[`tree_deviance`](@ref) is a scalar per draw that does see the trees: minus
+twice the log posterior of the tree structures and `sigma` with the leaf
+values integrated out (the `ptd` diagnostic of Butcher's BART.jl, ported).
+Trace it, and compute its R-hat across chains, like `sigma`; a trend or a
+disagreement between chains says the ensemble has not settled.
+
+```@example diagnostics
+round.(tree_deviance(fit)[1:3, :]; digits = 1)
+```
+
 ## Variable inclusion
 
 [`variable_inclusion`](@ref) counts the split rules that use each variable,
@@ -115,6 +127,7 @@ row, grid value, draw and tree; pass `rows` to average over a subset.
 
 ```@docs
 convergence_diagnostics
+tree_deviance
 variable_inclusion
 partial_dependence
 ```
