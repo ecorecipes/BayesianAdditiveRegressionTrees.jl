@@ -113,6 +113,35 @@ const _ht_loggamma = BayesianAdditiveRegressionTrees.loggamma
         homo = TreeReference.posterior([log(p) for (_, p) in trees],
             [sum(-r[i]^2 / (2sigma2) for i in 1:n) for _ in trees]).probabilities
         @test maximum(abs.(mean .- homo) ./ max.(se, 1e-12)) > 20
+
+        # Backlog gap 11: the exact sweeps started by ten grow-from-root
+        # sweeps of the variance ensemble (and no other burn-in) target the
+        # same posterior.
+        warm, _, _ = variance_ensemble(X, r; shape = a, scale = b, cutpoints, max_depth = 2)
+        rng = StableRNG(8)
+        workspace = BART._GFRKernelWorkspace(data, 2)
+        for _ in 1:10
+            BART._variance_gfr_sweep!(rng, warm, r, sigma2, Float64[], workspace, nothing,
+                ones(n))
+        end
+        # Twice the length of the chain above (its standard errors are at the
+        # bound of 0.01 at that length).
+        len_w = 2 * len
+        means = zeros(length(trees), batches)
+        for bch in 1:batches, _ in 1:len_w
+            BART._variance_sweep!(rng, warm, r, sigma2)
+            means[index[tree_key(warm.trees[1].tree)], bch] += 1 / len_w
+        end
+        mean = vec(sum(means; dims = 2)) ./ batches
+        se = [sqrt(sum(abs2, means[s, :] .- mean[s]) / (batches - 1) / batches)
+              for s in eachindex(mean)]
+        z = abs.(mean .- exact) ./ max.(se, 1e-12)
+        @test maximum(z[exact .> 1e-3]) < 5
+        @test all(mean[exact .<= 1e-3] .< 5e-3)
+        @test maximum(se) < 0.01
+        get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
+            println("  variance ensemble after grow-from-root: worst |z| = ",
+                round(maximum(z[exact .> 1e-3]); digits = 2))
     end
 
     @testset "bart_heteroskedastic" begin

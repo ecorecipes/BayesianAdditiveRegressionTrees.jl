@@ -433,6 +433,54 @@ function sample!(s::BasisSampler, nsweeps)
     return s
 end
 
+# Grow-from-root sweeps of the basis model (backlog gap 11; derivation in
+# lab/wiki/provenance/grow-from-root-models.md): every tree in turn is
+# regrown from the root against its partial residual, the split weights
+# using the integrated likelihood of `_basis_log_marginal` (kernel
+# `_GFRBasisKernel` of gfr.jl), then its coefficients drawn from their
+# conditional; then the noise variance as in a sweep of `sample!`. The
+# documented entry point is `grow_from_root!` (see its docstring).
+function grow_from_root!(s::BasisSampler, nsweeps::Integer = 1;
+    num_features_subsample = nothing)
+    nsweeps >= 0 || throw(ArgumentError("nsweeps must be nonnegative, got $nsweeps"))
+    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
+        size(s.data.bins, 2))
+    _check_gfr_basis(s)
+    workspace = _GFRKernelWorkspace(s.data, _gfr_nstats(_basis_gfr_kernel(s)))
+    for _ in 1:nsweeps
+        _basis_gfr_sweep!(s, workspace, subsample)
+    end
+    return s
+end
+
+function _check_gfr_basis(s::BasisSampler)
+    # As for `bart`: the warm start is derived for a fixed leaf variance.
+    _samples_leaf_variance(s.model) && throw(NotImplementedError(
+        "sample_leaf_scale with grow-from-root sweeps", "an InverseGammaLeafScale leaf prior",
+        "a fixed leaf scale (sample_leaf_scale = false)"))
+    return nothing
+end
+
+_basis_gfr_kernel(s::BasisSampler) = _GFRBasisKernel(s.basis, s.residual, s.precision,
+    s.sigma2, s.leaf_precision, s.logdet_covariance)
+
+function _basis_gfr_sweep!(s::BasisSampler, workspace::_GFRKernelWorkspace,
+    subsample::Union{Nothing,Int})
+    for t in eachindex(s.trees)
+        _basis_apply_fit!(s, t, 1.0)
+        s.trees[t] = _gfr_model_tree(s.rng, s.data, s.prior, _basis_gfr_kernel(s), workspace,
+            subsample, s.zero_residual)
+        _basis_draw_leaves!(s, t)
+        _basis_apply_fit!(s, t, -1.0)
+    end
+    if s.sample_sigma2
+        s.sigma2 = draw_noise_variance(s.rng, s.model.nu, s.model.lambda, length(s.residual),
+            _weighted_sum_squares(s.residual, s.precision))
+    end
+    s.nsweeps += 1
+    return s
+end
+
 # The transformed fit of the forest at rows of `bins` with basis rows `W`.
 function _basis_forest_fit(trees, coefficients, bins::AbstractMatrix, W::Matrix{Float64})
     n, d = size(W)
@@ -520,6 +568,8 @@ of [`BasisSampler`](@ref).
 - `weights`, `weight_convention`: the observation weights as supplied (empty
   and `:none` without weights).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
+- `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
+  chain and their feature subsample (`0` and `nothing` without them).
 
 Use `predict(fit, X, basis)`, [`basis_coefficients`](@ref),
 [`fitted`](@ref fitted(::BasisFit)), [`sigma`](@ref),
@@ -555,6 +605,10 @@ struct BasisFit
     nthin::Int
     nchains::Int
     leaf_variance::Union{Nothing,Matrix{Float64}}
+    # Grow-from-root warm-start sweeps per chain and their feature subsample
+    # (fit format 5).
+    ngfr::Int
+    num_features_subsample::Union{Nothing,Int}
 end
 
 # "200 draws" for one chain, "200 draws x 2 chains" for several.
@@ -569,12 +623,17 @@ end
 
 """
     bart_basis(X, y, basis; nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
-               seed = nothing, rng = nothing, kwargs...) -> BasisFit
+               ngfr = 0, num_features_subsample = nothing, seed = nothing,
+               rng = nothing, kwargs...) -> BasisFit
 
 Fit BART with leaf regression on `basis` ([`BasisSampler`](@ref), whose
 keywords are accepted, observation weights included): `nchains` chains,
 each with `nburn` sweeps discarded and then `nsave` draws kept, one every
-`nthin` sweeps, as in [`bart`](@ref). Chain `c` draws from a stream that
+`nthin` sweeps, as in [`bart`](@ref). With `ngfr > 0` each chain first runs
+`ngfr` grow-from-root sweeps ([`grow_from_root!`](@ref)), an approximate
+warm start whose split weights integrate each leaf's coefficients out; they
+are never kept, and `num_features_subsample` subsamples the predictors of
+each regrown tree. Neither can be combined with `sample_leaf_scale`. Chain `c` draws from a stream that
 depends on the seed and `c` only, and the chains run in parallel when Julia
 has several threads, so a seed alone reproduces the run. Without `seed` or
 `rng` the run is unseeded and the seed it drew is recorded in the fit.
@@ -601,7 +660,8 @@ BasisFit(20 draws x 2 chains, 10 trees, 1 basis columns)
 ```
 """
 function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
-    nburn = 1000, nthin = 1, nchains = 1, seed = nothing, rng = nothing, kwargs...)
+    nburn = 1000, nthin = 1, nchains = 1, ngfr = 0, num_features_subsample = nothing,
+    seed = nothing, rng = nothing, kwargs...)
     haskey(kwargs, :chain) && throw(ArgumentError(
         "chain is not an option of bart_basis; use nchains, got chain = $(repr(kwargs[:chain]))"))
     _check_forwarded_keywords(kwargs, _BASIS_SAMPLER_KEYWORDS, "bart_basis")
@@ -609,15 +669,21 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
+    warm = _check_integer("ngfr", ngfr; min = 0)
+    _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
     streams, realized = _chain_streams(seed, rng, chains)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = BasisSampler(X, y, basis; rng = streams[1], kwargs...)
+    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
+        size(first_sampler.data.bins, 2))
+    warm > 0 && _check_gfr_basis(first_sampler)
     # A sampled leaf scale overwrites the sampler's covariance; the fit
     # records the initial one.
     covariance0 = copy(first_sampler.leaf_covariance)
     sampled = _samples_leaf_variance(first_sampler.model)
     function run_chain(c)
         s = c == 1 ? first_sampler : BasisSampler(X, y, basis; rng = streams[c], kwargs...)
+        warm > 0 && grow_from_root!(s, warm; num_features_subsample = subsample)
         sample!(s, warmup)
         scale = Float64(s.data.transform.scale)
         trees = Vector{Vector{Tree{Float64}}}(undef, draws)
@@ -641,7 +707,7 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
         _pool_chains([p.coefficients for p in parts]), _chain_matrix([p.sigma for p in parts]),
         covariance0 .* scale1^2, copy(s1.basis), copy(s1.raw_weights),
         s1.weight_convention, realized, draws, warmup, step, chains,
-        sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing)
+        sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing, warm, subsample)
 end
 
 """

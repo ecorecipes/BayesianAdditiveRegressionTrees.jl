@@ -56,6 +56,9 @@ treatment-effect forest and of the noise standard deviation.
   scale, and `mu_leaf_variance`, `tau_leaf_variance` its `nsave × nchains`
   draws; `nothing` for a fixed leaf scale. Read them with
   [`leaf_scale`](@ref leaf_scale(::BCFFit, ::Symbol)).
+- `ngfr`, `num_features_subsample_mu`, `num_features_subsample_tau`: the
+  grow-from-root warm-start sweeps per chain and the feature subsamples of
+  the two forests (`0` and `nothing` without them).
 
 # Example
 
@@ -91,6 +94,11 @@ struct BCFFit
     tau_leaf_prior::Union{Nothing,Tuple{Float64,Float64}}
     mu_leaf_variance::Union{Nothing,Matrix{Float64}}
     tau_leaf_variance::Union{Nothing,Matrix{Float64}}
+    # Grow-from-root warm-start sweeps per chain and the feature subsamples
+    # of the two forests (fit format 5).
+    ngfr::Int
+    num_features_subsample_mu::Union{Nothing,Int}
+    num_features_subsample_tau::Union{Nothing,Int}
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -121,7 +129,8 @@ end
         max_depth_mu = nothing, max_depth_tau = nothing, nu = 3.0,
         calibration_q = 0.9, sigest = nothing, weights = nothing,
         weight_convention = :precision, sample_leaf_scale_mu = false,
-        sample_leaf_scale_tau = false, seed = nothing, rng = nothing) -> BCFFit
+        sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
+        num_features_subsample_tau = nothing, seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -160,7 +169,15 @@ calibration. The half-Cauchy and half-normal scale priors of Hahn, Murray
 and Carvalho (2020) are not implemented.
 
 A sweep updates the prognostic trees and `sigma²` given the treatment term,
-then the treatment trees given the prognostic fit and `sigma²`. `nchains`
+then the treatment trees given the prognostic fit and `sigma²`. With
+`ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps
+([`grow_from_root!`](@ref)), the same two blocks with every tree regrown from
+the root (the treatment trees' split weights integrate each leaf's effect
+out); they are an approximate warm start and are never kept.
+`num_features_subsample_mu` and `num_features_subsample_tau` subsample the
+predictors of each regrown tree of either forest (the prognostic forest's
+predictors include the propensity). Grow-from-root sweeps cannot be combined
+with a sampled leaf scale. `nchains`
 chains are run, in parallel when Julia has several threads, each with
 `nburn` sweeps discarded and `nsave` kept, one every `nthin`; a seed alone
 reproduces the run. Without `seed` or `rng` the run is unseeded and the
@@ -195,7 +212,8 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
     beta_tau = 3.0, min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing,
     nu = 3.0, calibration_q = 0.9, sigest = nothing, weights = nothing,
     weight_convention = :precision, sample_leaf_scale_mu = false,
-    sample_leaf_scale_tau = false, seed = nothing, rng = nothing)
+    sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
+    num_features_subsample_tau = nothing, seed = nothing, rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -226,6 +244,17 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         return (mu, tau)
     end
     first_pair = make_samplers(streams[1])
+    warm = _check_integer("ngfr", ngfr; min = 0)
+    _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
+    _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
+    subsample_mu = _check_features_subsample("num_features_subsample_mu",
+        num_features_subsample_mu, size(first_pair[1].data.bins, 2))
+    subsample_tau = _check_features_subsample("num_features_subsample_tau",
+        num_features_subsample_tau, size(first_pair[2].data.bins, 2))
+    if warm > 0
+        _check_gfr_sampler(first_pair[1])
+        _check_gfr_basis(first_pair[2])
+    end
     function run_chain(c)
         mu, tau = c == 1 ? first_pair : make_samplers(streams[c])
         scale = Float64(mu.data.transform.scale)
@@ -233,22 +262,29 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         mu_fit = zeros(n)
         tau_fit = zeros(n)
         offset = zeros(n)
-        function sweep!()
+        # One sweep of the two blocks: exact (`gfr = false`) or grow-from-root.
+        mu_ws = warm > 0 ? _GFRWorkspace(mu.data) : nothing
+        tau_ws = warm > 0 ? _GFRKernelWorkspace(tau.data, _gfr_nstats(_basis_gfr_kernel(tau))) :
+                 nothing
+        function sweep!(gfr::Bool = false)
             for i in 1:n
                 offset[i] = scale * tau_fit[i]
             end
             set_offset!(mu, offset)
-            sample!(mu, 1)
+            gfr ? _gfr_sweep!(mu, mu_ws, subsample_mu) : sample!(mu, 1)
             for i in 1:n
                 mu_fit[i] = Float64(mu.target[i] - mu.residual[i])
                 tau.residual[i] = ystar[i] - mu_fit[i] - tau_fit[i]
             end
             tau.sigma2 = Float64(mu.sigma2)
-            sample!(tau, 1)
+            gfr ? _basis_gfr_sweep!(tau, tau_ws, subsample_tau) : sample!(tau, 1)
             for i in 1:n
                 tau_fit[i] = ystar[i] - mu_fit[i] - tau.residual[i]
             end
             return nothing
+        end
+        for _ in 1:warm
+            sweep!(true)
         end
         for _ in 1:warmup
             sweep!()
@@ -288,7 +324,8 @@ function bcf(X::AbstractMatrix, Z::AbstractVector, y::AbstractVector; propensity
         mu1.weight_convention, realized_seed, draws, warmup, step, chains,
         leaf_prior(mu1.model), leaf_prior(tau1.model),
         mu_sampled ? _chain_matrix([p.mu_leaf for p in parts]) : nothing,
-        tau_sampled ? _chain_matrix([p.tau_leaf for p in parts]) : nothing)
+        tau_sampled ? _chain_matrix([p.tau_leaf for p in parts]) : nothing, warm, subsample_mu,
+        subsample_tau)
 end
 
 """

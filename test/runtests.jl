@@ -211,6 +211,10 @@ reference_transition(; kwargs...) =
     _inc("test_bcf.jl")
     _inc("test_cloglog.jl")
     _inc("test_compat_stochtree_m7_part4.jl")
+    # Backlog gap 11: grow-from-root sweeps in the M7 models and feature
+    # subsampling.
+    _inc("test_gfr_kernels.jl")
+    _inc("test_gfr_models.jl")
     # M8: the R BART superset - logit, multinomial, time-to-event models,
     # hot-deck imputation.
     _inc("test_logit.jl")

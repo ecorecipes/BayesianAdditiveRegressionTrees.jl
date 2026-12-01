@@ -685,6 +685,11 @@ for a later milestone raises `NotImplementedError` and any other value raises
 - `adaptation`: `:none` when `ngfr = 0` and `:grow_from_root_warm_start`
   otherwise. It follows from `ngfr` and need not be given; a value that
   contradicts `ngfr` raises `ArgumentError`.
+- `num_features_subsample = nothing`: the number of predictors each tree of
+  a grow-from-root sweep is grown from (see [`grow_from_root!`](@ref)), a
+  positive integer, only with `ngfr > 0`. A configuration with one is
+  serialized in the format `bart-transition/5`; every other
+  one keeps its format and digest.
 - `initialization = :root_only`: every chain starts from root-only trees.
   `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
   chain from the trees the caller supplied; `initial_trees_sha256`, the
@@ -696,7 +701,7 @@ for a later milestone raises `NotImplementedError` and any other value raises
   `parent_transition_sha256` (the parent's [`transition_fingerprint`](@ref))
   and `initial_state_sha256` (the SHA-256 of the canonical text of the
   starting states, `bart-chain-state/1`) and `ngfr = 0`, and is serialized
-  in the format `bart-transition/resume-1`. Both digests are `nothing` with
+  in the format `bart-transition/4`. Both digests are `nothing` with
   any other initialization. `initial_sigma2` is then the starting noise
   variance of the first chain.
 
@@ -765,9 +770,13 @@ struct TransitionConfig
     # Gap 12 (lab/wiki/plan/resume-from-fit.md): with `initialization =
     # :resumed`, the parent's transition fingerprint and the digest of the
     # starting states; `nothing` otherwise. Written to the canonical string
-    # (format `bart-transition/resume-1`) only when set.
+    # (format `bart-transition/4`) only when set.
     parent_transition_sha256::Union{Nothing,String}
     initial_state_sha256::Union{Nothing,String}
+    # Backlog gap 11: the feature subsample of the grow-from-root sweeps, or
+    # `nothing`. Written to the canonical string (format `bart-transition/5`)
+    # only when set.
+    num_features_subsample::Union{Nothing,Int}
 
     function TransitionConfig(;
         seed,
@@ -795,8 +804,15 @@ struct TransitionConfig
         initial_trees_sha256 = nothing,
         parent_transition_sha256 = nothing,
         initial_state_sha256 = nothing,
+        num_features_subsample = nothing,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
+        subsample_checked = num_features_subsample === nothing ? nothing :
+                            _check_integer("num_features_subsample", num_features_subsample;
+            min = 1)
+        subsample_checked === nothing || ngfr_checked > 0 || throw(ArgumentError(
+            "num_features_subsample applies to grow-from-root sweeps only and needs " *
+            "ngfr > 0, got num_features_subsample = $subsample_checked with ngfr = 0"))
         initialization_checked = _transition_option(:initialization, initialization)
         parent_digest, state_digest = if initialization_checked === :resumed
             (parent_transition_sha256 === nothing || initial_state_sha256 === nothing) &&
@@ -868,6 +884,7 @@ struct TransitionConfig
             trees_digest,
             parent_digest,
             state_digest,
+            subsample_checked,
         )
     end
 end
@@ -906,9 +923,17 @@ const _TRANSITION_FORMAT_V2 = "bart-transition/2"
 const _TRANSITION_FORMAT_V3 = "bart-transition/3"
 # Runs resumed from a fit (gap 12, `resume`): the keys of format 2 (with
 # `ngfr`, which is then zero) and `parent_transition_sha256` and
-# `initial_state_sha256` after `initialization`. A distinct suffix rather
-# than a number, so that it cannot collide with a `/4` developed in parallel.
-const _TRANSITION_FORMAT_RESUME = "bart-transition/resume-1"
+# `initial_state_sha256` after `initialization`.
+const _TRANSITION_FORMAT_V4 = "bart-transition/4"
+# Runs whose grow-from-root sweeps subsample the predictors (backlog gap 11):
+# the keys of format 2 with `num_features_subsample` after `ngfr`.
+#
+# Formats 3, 4 and 5 never combine: a subsample needs `ngfr > 0`, and both a
+# supplied ensemble and a resumed run refuse grow-from-root sweeps; a run is
+# resumed or starts from a supplied ensemble, not both (one `initialization`).
+# Each configuration therefore has exactly one format, and one without any of
+# the three options keeps format 1 or 2 and its digest.
+const _TRANSITION_FORMAT_V5 = "bart-transition/5"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1070,12 +1095,16 @@ end
 function _canonical_string(t::TransitionConfig)
     supplied = t.initial_trees_sha256 !== nothing
     resumed = t.parent_transition_sha256 !== nothing
+    subsampled = t.num_features_subsample !== nothing
     warm = (t.ngfr > 0 || supplied || resumed) ? ("ngfr" => t.ngfr,) : ()
+    subsample = subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
     start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) :
             resumed ? ("parent_transition_sha256" => t.parent_transition_sha256,
         "initial_state_sha256" => t.initial_state_sha256) : ()
     return _canonical_json((
-        "format" => resumed ? _TRANSITION_FORMAT_RESUME : supplied ? _TRANSITION_FORMAT_V3 :
+        "format" => supplied ? _TRANSITION_FORMAT_V3 :
+                    resumed ? _TRANSITION_FORMAT_V4 :
+                    subsampled ? _TRANSITION_FORMAT_V5 :
                     t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
         "algorithm" => t.algorithm,
         "grow_weight" => t.grow_weight,
@@ -1094,6 +1123,7 @@ function _canonical_string(t::TransitionConfig)
         "initial_sigma2" => t.initial_sigma2,
         "adaptation" => t.adaptation,
         warm...,
+        subsample...,
         "nburn" => t.nburn,
         "nsave" => t.nsave,
         "nthin" => t.nthin,

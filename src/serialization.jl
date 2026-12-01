@@ -68,12 +68,20 @@
 # loads as the same fit. Such a record that already holds one of the fields is
 # damaged.
 #
-# Version 5 (unreleased; gap 12, `resume`) adds the fields of
-# `_FIELDS_ADDED_V5`: a `BARTFit`'s `final_state` and a transition's
-# `parent_transition_sha256` and `initial_state_sha256`. A record of version 1
-# to 4 is read with all three `nothing` (a run that was not resumed, whose
-# final state was not kept): its fingerprints are unchanged, and `resume`
-# refuses it.
+# Version 5 (unreleased; backlog gaps 7, 10, 11 and 12, developed apart from
+# version 4 and merged into this one version) adds the fields of
+# `_FIELDS_ADDED_V5` in the same way: a record of version 1 to 4 is read with
+# each new field at the value of a fit made without the option it records.
+# Gap 12 (`resume`): a `BARTFit`'s `final_state` and a transition's
+# `parent_transition_sha256` and `initial_state_sha256`, all `nothing` (a run
+# that was not resumed, whose final state was not kept; `resume` refuses it).
+# Gap 11: grow-from-root sweeps in the models other than `bart` and the
+# feature subsample, `ngfr = 0` and `nothing`. Gap 10: a particle-Gibbs fit
+# with one output, shared trees, no tuning batch and no adapted split
+# proposal. Gap 7: a fixed-depth or multivariate fit without split-prior
+# draws, weights (`weight_convention = :none`) or sampled leaf variance. Its
+# fingerprints are unchanged, and a record older than version 5 that already
+# holds one of the fields is damaged.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 5
@@ -107,16 +115,45 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
     )
 end
 
-# Type name => the fields added in version 5, as `_FIELDS_ADDED_V4`.
-const _FIELDS_ADDED_V5 = let none = () -> _node("nothing")
+# Type name => the fields added in version 5, each with a function giving the
+# node of its value in a record of version 1 to 4.
+const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
+    zero = () -> _node("int", "v" => Int64(0)),
+    one = () -> _node("int", "v" => Int64(1)),
+    no = () -> _node("bool", "v" => false),
+    no_weights = () -> _node("symbol", "v" => "none"),
+    # Grow-from-root warm-start sweeps and their feature subsample (gap 11).
+    gfr = ("ngfr" => zero, "num_features_subsample" => none)
     Dict{String,Vector{Pair{String,Function}}}(
-        # A run resumed from a fit (gap 12).
+        # A run resumed from a fit (gap 12) and the feature subsample of the
+        # grow-from-root sweeps (gap 11).
         "TransitionConfig" => ["parent_transition_sha256" => none,
-            "initial_state_sha256" => none],
+            "initial_state_sha256" => none, "num_features_subsample" => none],
         # The final state of each chain, read by `resume` (gap 12).
         "BARTFit" => ["final_state" => none],
+        # Grow-from-root warm starts in the M7 models (gap 11).
+        "BasisFit" => [gfr...],
+        "RandomEffectsFit" => [gfr...],
+        "CloglogFit" => [gfr...],
+        "HeteroskedasticFit" => [gfr..., "variance_num_features_subsample" => none],
+        "BCFFit" => ["ngfr" => zero, "num_features_subsample_mu" => none,
+            "num_features_subsample_tau" => none],
+        # Several outputs with shared or separate trees, a burn-in batch and
+        # an adapted split-variable proposal (gap 10).
+        "ParticleGibbsFit" => ["noutputs" => one, "separate_trees" => no,
+            "tuning_batch" => none, "split_proposal" => none],
+        # The split-variable prior's draws, observation weights and a sampled
+        # leaf variance of the fixed-depth model, and observation weights of
+        # the multivariate model (gap 7).
+        "FixedDepthFit" => ["split_probabilities" => none, "concentration" => none,
+            "weights" => none, "weight_convention" => no_weights, "leaf_variance" => none],
+        "MultivariateFit" => ["weights" => none, "weight_convention" => no_weights],
     )
 end
+
+# The version that added each list of fields, oldest first.
+const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5)
+
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
 const _ARRAY_ELTYPES = Dict{String,DataType}(
@@ -362,8 +399,9 @@ function _fit_from_document(document)
         "by package version $(repr(get(document, "package_version", "unknown"))))"))
     root = _field(document, "fit")
     version == 1 && _upgrade_v1!(root)
-    version < 4 && _upgrade_v3!(root)
-    version < 5 && _upgrade_v4!(root)
+    for (added_in, added_fields) in _FIELDS_ADDED
+        version < added_in && _upgrade_added!(root, added_fields, added_in)
+    end
     fit = _decode_node(root)
     if version < 3
         fit isa BARTFit || _throw_corrupt("the record does not hold a BARTFit")
@@ -419,16 +457,13 @@ function _upgrade_v1!(root)
     return root
 end
 
-# A record of version 1 to 3 lacks the fields of `_FIELDS_ADDED_V4`: supply
-# the value of a fit made without the options they record, in every struct
-# node of the listed types, however deeply nested.
-_upgrade_v3!(node) = _add_fields!(node, _FIELDS_ADDED_V4, 4)
-# A record of version 1 to 4 lacks those of `_FIELDS_ADDED_V5`.
-_upgrade_v4!(node) = _add_fields!(node, _FIELDS_ADDED_V5, 5)
-
-function _add_fields!(node, added_fields, version::Int)
+# A record older than `version` lacks the fields of `added_fields` (one list
+# of `_FIELDS_ADDED`): supply the value of a fit made without the options they
+# record, in every struct node of the listed types, however deeply nested. A
+# record that already holds one of them is damaged.
+function _upgrade_added!(node, added_fields, version::Int)
     if node isa AbstractVector
-        foreach(item -> _add_fields!(item, added_fields, version), node)
+        foreach(item -> _upgrade_added!(item, added_fields, version), node)
     elseif node isa AbstractDict
         if get(node, "t", nothing) == "struct"
             added = get(added_fields, get(node, "type", ""), nothing)
@@ -442,17 +477,18 @@ function _add_fields!(node, added_fields, version::Int)
                 end
             end
         end
-        foreach(item -> _add_fields!(item, added_fields, version), values(node))
+        foreach(item -> _upgrade_added!(item, added_fields, version), values(node))
     end
     return node
 end
 
-# The inverses, for the tests: `_strip_v5_fields!` deletes the fields of
-# `_FIELDS_ADDED_V5` from every struct node, as a record of version 4 has
-# them, and `_strip_v4_fields!` those of versions 4 and 5, as a record of
-# version 3 has them.
-_strip_v5_fields!(node) = _strip_fields!(node, (_FIELDS_ADDED_V5,))
-_strip_v4_fields!(node) = _strip_fields!(node, (_FIELDS_ADDED_V4, _FIELDS_ADDED_V5))
+# The inverse, for the tests: delete from every struct node the fields added
+# after format version `version` (every list of `_FIELDS_ADDED` with a later
+# version), so that the record has the fields of a record of that version.
+function _strip_added_fields!(node, version::Int)
+    lists = [fields for (added_in, fields) in _FIELDS_ADDED if added_in > version]
+    return _strip_fields!(node, lists)
+end
 
 function _strip_fields!(node, lists)
     if node isa AbstractVector
@@ -652,7 +688,9 @@ end
 
 Read a fit written by [`save_fit`](@ref), of whatever fit type it holds
 (records of format versions 1 and 2 hold a [`BARTFit`](@ref); records of
-versions 1 to 3 are read as fits with fixed leaf variances). The format (binary or JSON) is
+versions 1 to 3 are read as fits with fixed leaf variances, and records of
+versions 1 to 4 as fits without grow-from-root sweeps in the models other
+than `bart`). The format (binary or JSON) is
 recognised from the first bytes; a JSON record needs the JSON package to be
 loaded. A record of an unknown format version is an error that names the
 version, and a record whose contents do not match its recorded fingerprints

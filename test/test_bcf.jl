@@ -145,6 +145,35 @@ end
         wrong = exp.(wrong .- maximum(wrong))
         wrong ./= sum(wrong)
         @test maximum(abs.(got .- vec(wrong)) ./ max.(se, 1e-12)) > 20
+
+        # Backlog gap 11: chains started by five grow-from-root sweeps of
+        # both forests and no other burn-in target the same posterior.
+        freq_w = zeros(nm * nt, chains)
+        vmean_w = zeros(chains)
+        for c in 1:chains
+            fit = bcf(X, z, y; kw..., nsave = 20_000, nburn = 0, ngfr = 5, seed = 1900 + c)
+            @test fit.ngfr == 5
+            scale = Float64(fit.mu_data.transform.scale)
+            for d in 1:fit.nsave
+                i = index_mu[tree_key(fit.mu_trees[d][1])]
+                j = index_tau[tree_key(fit.tau_trees[d][1])]
+                freq_w[(j-1)*nm+i, c] += 1 / fit.nsave
+            end
+            vmean_w[c] = mean((fit.sigma ./ scale) .^ 2)
+        end
+        got_w = vec(mean(freq_w; dims = 2))
+        se_w = vec(std(freq_w; dims = 2)) ./ sqrt(chains)
+        z_w = abs.(got_w .- want) ./ max.(se_w, 1e-12)
+        @test maximum(z_w[want .> 1e-3]) < BCF_Z
+        @test all(got_w[want .<= 1e-3] .< 5e-3)
+        @test maximum(se_w) < 0.01
+        se_vw = std(vmean_w) / sqrt(chains)
+        @test abs(mean(vmean_w) - mean_v) / se_vw < BCF_Z
+        @test se_vw < 0.05 * mean_v
+        get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
+            println("  bcf after grow-from-root: worst |z| = ",
+                round(maximum(z_w[want .> 1e-3]); digits = 2), ", |z| of E[v] = ",
+                round(abs(mean(vmean_w) - mean_v) / se_vw; digits = 2))
     end
 
     @testset "recovery of heterogeneous effects" begin

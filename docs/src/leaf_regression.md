@@ -98,9 +98,12 @@ closed-form mean and covariance; and the chain's tree frequencies against
 the exact posterior of every tree of small problems, enumerated, for one
 tree and for the joint state of two trees.
 
-Not offered yet: grow-from-root sweeps for this model, change and swap
-moves, several chains, single precision, and a `basis` keyword of
-[`bart`](@ref).
+Grow-from-root warm-start sweeps are offered (`ngfr` of
+[`bart_basis`](@ref), and `grow_from_root!` on a [`BasisSampler`](@ref); see
+[Grow-from-Root Warm Starts](gfr.md)), but not with a sampled leaf scale.
+
+Not offered yet: change and swap moves, single precision, and a `basis`
+keyword of [`bart`](@ref).
 
 ## StochTree's leaf regression
 

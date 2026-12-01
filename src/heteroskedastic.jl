@@ -155,6 +155,35 @@ function _variance_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVe
     return ve
 end
 
+# Grow-from-root sweep of the variance ensemble (backlog gap 11; derivation
+# in lab/wiki/provenance/grow-from-root-models.md): as `_variance_sweep!`,
+# with every tree regrown from the root, the split weights using the
+# integrated likelihood of `_variance_leaf_log_marginal` (a `_GFRGammaKernel`
+# with x_i = 1, y_i = s_i and both scales 1/2), then its leaves drawn from
+# their inverse-gamma conditionals.
+function _variance_gfr_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
+    sigma2::Real, omega::Vector{Float64}, workspace::_GFRKernelWorkspace,
+    subsample::Union{Nothing,Int}, ones_::Vector{Float64})
+    for t in eachindex(ve.trees)
+        _variance_apply!(ve, t, -1.0)
+        if isempty(omega)
+            for i in eachindex(ve.s)
+                ve.s[i] = Float64(r[i])^2 * exp(-ve.g[i]) / sigma2
+            end
+        else
+            for i in eachindex(ve.s)
+                ve.s[i] = omega[i] * (Float64(r[i])^2 * exp(-ve.g[i]) / sigma2)
+            end
+        end
+        kernel = _GFRGammaKernel(ones_, ve.s, 0.5, 0.5, ve.shape, ve.scale)
+        ve.trees[t] = _gfr_model_tree(rng, ve.data, ve.prior, kernel, workspace, subsample,
+            ve.zero_residual)
+        _variance_draw_leaves!(rng, ve, t)
+        _variance_apply!(ve, t, 1.0)
+    end
+    return ve
+end
+
 """
     HeteroskedasticFit
 
@@ -171,6 +200,9 @@ ensemble, of the variance ensemble and of the scale `sigma2`.
 - `weights`, `weight_convention`: the observation weights as supplied (empty
   and `:none` without weights).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
+- `ngfr`, `num_features_subsample`, `variance_num_features_subsample`: the
+  grow-from-root warm-start sweeps per chain and the feature subsamples of
+  the mean and the variance ensembles (`0` and `nothing` without them).
 
 # Example
 
@@ -200,6 +232,11 @@ struct HeteroskedasticFit
     nburn::Int
     nthin::Int
     nchains::Int
+    # Grow-from-root warm-start sweeps per chain and the feature subsamples
+    # of the two ensembles (fit format 5).
+    ngfr::Int
+    num_features_subsample::Union{Nothing,Int}
+    variance_num_features_subsample::Union{Nothing,Int}
 end
 
 function Base.show(io::IO, fit::HeteroskedasticFit)
@@ -219,6 +256,8 @@ const _HETERO_REFUSED = (:prior_only, :outcome, :float_type, :chain, :sample_lea
                          variance_shape = nothing, variance_scale = nothing,
                          variance_alpha = 0.95, variance_beta = 2.0,
                          variance_min_leaf_n = 5, variance_max_depth = nothing,
+                         ngfr = 0, num_features_subsample = nothing,
+                         variance_num_features_subsample = nothing,
                          kwargs...) -> HeteroskedasticFit
 
 Fit BART with a learned conditional variance:
@@ -238,7 +277,14 @@ prior of `bart` and is sampled.
 A sweep is a sweep of a [`BARTSampler`](@ref) with precision weights
 `exp(-g(x_i))`, then every tree of `g` by the package's grow and prune step
 with its leaves integrated, then its leaves from their inverse-gamma
-conditionals. Known observation weights (`weights`, `weight_convention`, as
+conditionals. With `ngfr > 0` each chain first runs `ngfr` grow-from-root
+sweeps ([`grow_from_root!`](@ref)): the mean trees are regrown from the root
+with the precision weights `exp(-g(x_i))`, then every variance tree with its
+leaves' inverse-gamma prior integrated out of the split weights, as
+StochTree grows its variance forest. They are an approximate warm start and
+are never kept; `num_features_subsample` and
+`variance_num_features_subsample` subsample the predictors of each regrown
+tree of either ensemble. Known observation weights (`weights`, `weight_convention`, as
 for [`bart`](@ref)) divide the variance of observation `i`:
 `e_i ~ N(0, s^2 sigma2 exp(g(x_i)) / w_i)` for precision weights; both
 ensembles' conditionals are weighted accordingly. They are precision
@@ -281,7 +327,8 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     rng = nothing, weights = nothing, weight_convention = :precision,
     variance_calibration::Real = 1.5, variance_shape = nothing, variance_scale = nothing,
     variance_alpha::Real = 0.95, variance_beta::Real = 2.0, variance_min_leaf_n = 5,
-    variance_max_depth = nothing, kwargs...)
+    variance_max_depth = nothing, ngfr = 0, num_features_subsample = nothing,
+    variance_num_features_subsample = nothing, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -309,12 +356,26 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     first_sampler = BARTSampler(X, y; ntrees = ntrees, rng = streams[1], kwargs...)
     vprior = TreePrior(; alpha = variance_alpha, beta = variance_beta,
         min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
+    warm = _check_integer("ngfr", ngfr; min = 0)
+    _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    _check_subsample_needs_gfr("variance_num_features_subsample",
+        variance_num_features_subsample, warm)
+    p = size(first_sampler.data.bins, 2)
+    subsample = _check_features_subsample("num_features_subsample", num_features_subsample, p)
+    vsubsample = _check_features_subsample("variance_num_features_subsample",
+        variance_num_features_subsample, p)
+    warm > 0 && _check_gfr_sampler(first_sampler)
     function run_chain(c)
         sampler = c == 1 ? first_sampler :
                   BARTSampler(X, y; ntrees = ntrees, rng = streams[c], kwargs...)
         ve = _VarianceEnsemble(sampler.data, vprior, m, Float64(a), Float64(b))
         precision = ones(length(ve.g))
-        function sweep!()
+        mean_ws = warm > 0 ? _GFRWorkspace(sampler.data) : nothing
+        var_ws = warm > 0 ? _GFRKernelWorkspace(sampler.data, 2) : nothing
+        ones_ = warm > 0 ? ones(length(ve.g)) : Float64[]
+        # One sweep: the mean ensemble and sigma2 given g, then g; exact, or
+        # grow-from-root with `gfr = true`.
+        function sweep!(gfr::Bool = false)
             if isempty(omega)
                 for i in eachindex(precision)
                     precision[i] = exp(-ve.g[i])
@@ -325,9 +386,18 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
                 end
             end
             set_weights!(sampler, precision; weight_convention = :precision)
-            sample!(sampler, 1)
-            _variance_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega)
+            if gfr
+                _gfr_sweep!(sampler, mean_ws, subsample)
+                _variance_gfr_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega,
+                    var_ws, vsubsample, ones_)
+            else
+                sample!(sampler, 1)
+                _variance_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega)
+            end
             return nothing
+        end
+        for _ in 1:warm
+            sweep!(true)
         end
         for _ in 1:warmup
             sweep!()
@@ -350,7 +420,7 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     return HeteroskedasticFit(first_sampler.data, _pool_chains([p.trees for p in parts]),
         _pool_chains([p.vtrees for p in parts]), _chain_matrix([p.sigma2 for p in parts]),
         Float64(a), Float64(b), raw, weights === nothing ? :none : convention, realized,
-        draws, warmup, step, chains)
+        draws, warmup, step, chains, warm, subsample, vsubsample)
 end
 
 function _hetero_sum(trees::Vector{Tree{Float64}}, bins::AbstractMatrix, i::Int)

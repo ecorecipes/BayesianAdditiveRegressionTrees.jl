@@ -210,6 +210,8 @@ ensemble, of the group random effects and of the noise standard deviation.
 - `weights`, `weight_convention`: the observation weights as supplied (empty
   and `:none` without weights).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
+- `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
+  chain and their feature subsample (`0` and `nothing` without them).
 
 # Example
 
@@ -240,6 +242,10 @@ struct RandomEffectsFit
     nburn::Int
     nthin::Int
     nchains::Int
+    # Grow-from-root warm-start sweeps per chain and their feature subsample
+    # (fit format 5).
+    ngfr::Int
+    num_features_subsample::Union{Nothing,Int}
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
@@ -254,7 +260,8 @@ const _RFX_REFUSED = (:prior_only, :chain, :sample_leaf_scale)
 
 """
     bart_random_effects(X, y, groups; basis = nothing, nsave = 1000, nburn = 1000,
-                        nthin = 1, nchains = 1, seed = nothing, rng = nothing,
+                        nthin = 1, nchains = 1, ngfr = 0,
+                        num_features_subsample = nothing, seed = nothing, rng = nothing,
                         rfx_shape = 1.0, rfx_scale = 1.0, working_variance = 1.0,
                         kwargs...) -> RandomEffectsFit
 
@@ -275,6 +282,12 @@ transformed scale.
 One sweep is a sweep of a [`BARTSampler`](@ref) with the current random
 effects as offsets (trees and noise variance), then the group parameters,
 the working parameter and the variance components from their conditionals.
+With `ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps: the
+trees are regrown from the root ([`grow_from_root!`](@ref)) against the
+response with the current random effects removed, then the random effects
+are drawn as in a sweep. They are an approximate warm start and are never
+kept; `num_features_subsample` subsamples the predictors of each regrown
+tree.
 The other keywords go to [`BARTSampler`](@ref); the model is Gaussian and
 `prior_only` is not supported. Known observation weights (`weights`,
 `weight_convention`, as for [`bart`](@ref)) scale the noise variance of each
@@ -307,7 +320,8 @@ true
 ```
 """
 function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
-    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
+    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
+    num_features_subsample = nothing, seed = nothing,
     rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
     working_variance::Real = 1.0, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
@@ -342,6 +356,11 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
     group = _rfx_group_numbers(groups, labels)
     streams, realized = _chain_streams(seed, rng, chains)
     first_sampler = BARTSampler(X, y; rng = streams[1], kwargs...)
+    warm = _check_integer("ngfr", ngfr; min = 0)
+    _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
+        size(first_sampler.data.bins, 2))
+    warm > 0 && _check_gfr_sampler(first_sampler)
     function run_chain(c)
         sampler = c == 1 ? first_sampler : BARTSampler(X, y; rng = streams[c], kwargs...)
         precision = copy(sampler.workspace.weights)
@@ -351,8 +370,11 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         scale = Float64(sampler.data.transform.scale)
         effects_t = zeros(n)
         partial = zeros(n)
-        function sweep!()
-            sample!(sampler, 1)
+        gfr_workspace = warm > 0 ? _GFRWorkspace(sampler.data) : nothing
+        # One sweep: the trees and sigma2 given the random effects (exact, or
+        # grow-from-root with `gfr = true`), then the random-effects block.
+        function sweep!(gfr::Bool = false)
+            gfr ? _gfr_sweep!(sampler, gfr_workspace, subsample) : sample!(sampler, 1)
             # y* - f = (target + u) - f = residual + u
             for i in 1:n
                 partial[i] = sampler.residual[i] + effects_t[i]
@@ -361,6 +383,9 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
             _rfx_effects!(effects_t, st)
             set_offset!(sampler, effects_t .* scale)
             return nothing
+        end
+        for _ in 1:warm
+            sweep!(true)
         end
         for _ in 1:warmup
             sweep!()
@@ -393,7 +418,7 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         _pool_chains_last([p.group_variance for p in parts]),
         _chain_matrix([p.sigma for p in parts]), Vector{Any}(labels), B, group,
         Vector{Float64}(s1.raw_weights), s1.weight_convention, realized, draws, warmup, step,
-        chains)
+        chains, warm, subsample)
 end
 
 """

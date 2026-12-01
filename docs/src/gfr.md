@@ -103,6 +103,60 @@ Two properties are tested:
 - without the likelihood, the recursion is the generative definition of the
   tree prior: the probability of every tree equals its prior probability.
 
+## In the other models
+
+The same warm start is offered, through the keyword `ngfr`, by
+[`bart_basis`](@ref) (and `grow_from_root!` on a [`BasisSampler`](@ref)),
+[`bcf`](@ref), [`bart_random_effects`](@ref), [`bart_heteroskedastic`](@ref)
+and [`bart_cloglog`](@ref). In each, ``L`` is the integrated likelihood of a
+leaf under that model's own leaf prior, conditional on everything outside
+the tree being grown:
+
+| Model | Leaf likelihood ``L`` in the split weights |
+| :---- | :---- |
+| `bart_basis`, the treatment forest of `bcf` | the leaf's coefficients integrated against their normal prior (a linear-model marginal likelihood) |
+| the prognostic forest of `bcf`, `bart_random_effects`, the mean ensemble of `bart_heteroskedastic` | the constant Gaussian leaf above, on the response with the other model terms removed (and the variance ensemble's precision weights) |
+| the variance ensemble of `bart_heteroskedastic` | the leaf's inverse-gamma variance multiplier integrated out |
+| `bart_cloglog` | the leaf's gamma prior integrated out given the latent variables of the model's data augmentation |
+
+After a tree is grown its leaf parameters are drawn from their
+conditional, and the other blocks of the model (noise variance, random
+effects, latent variables and cutpoints) are updated as in an exact sweep.
+The sweeps are never kept; each fit records them (`fit.ngfr`). They cannot
+be combined with a sampled leaf scale.
+
+```jldoctest gfr
+julia> w = repeat([-1.0, 1.0], 20);
+
+julia> basis_fit = bart_basis(X, y .* w, w; ntrees = 5, ngfr = 3, nburn = 50, nsave = 50,
+           seed = 3);
+
+julia> basis_fit.ngfr
+3
+```
+
+## Feature subsampling
+
+`num_features_subsample = m` (StochTree's option of the same name) grows
+each tree of a grow-from-root sweep from `m` predictors only, drawn afresh
+for every tree without replacement and in proportion to their weights in the
+tree prior; the tree prior is restricted to them for that tree. The exact
+sweeps that follow use every predictor. `bcf` has one per forest
+(`num_features_subsample_mu`, `num_features_subsample_tau`) and
+`bart_heteroskedastic` one for its variance ensemble
+(`variance_num_features_subsample`). In [`bart`](@ref) it is part of the
+run's record:
+
+```jldoctest gfr
+julia> X3 = hcat(X, reverse(X; dims = 1), X .^ 2);
+
+julia> sub = bart(X3, y; ntrees = 10, ngfr = 5, num_features_subsample = 2, nburn = 50,
+           nsave = 50, seed = 3);
+
+julia> sub.transition.num_features_subsample
+2
+```
+
 ## StochTree's grow-from-root
 
 StochTree's grow-from-root sampler differs from this one in two ways: every
