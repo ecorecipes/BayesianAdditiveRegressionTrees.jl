@@ -62,7 +62,7 @@ true
 ```@docs
 bart_flex
 FlexFit
-varying_coefficients
+varying_coefficients(::FlexFit, ::Any)
 predict(::FlexFit, ::Any)
 ```
 

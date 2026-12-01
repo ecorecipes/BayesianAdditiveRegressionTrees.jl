@@ -30,7 +30,9 @@ is `seed` or `rng`, the number of trees is `ntrees`, and an outcome is an
 | [`bart_aft`](@ref) | [`AFTFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_fixed_depth`](@ref) | [`FixedDepthFit`](@ref) | [`FixedDepthSampler`](@ref) | [Fixed-Depth Trees](fixed_depth.md) |
 | [`bart_multivariate`](@ref) | [`MultivariateFit`](@ref) | [`MultivariateSampler`](@ref) | [Multivariate Outcomes](multivariate.md) |
-| [`bart_soft`](@ref) | [`SoftFit`](@ref) | | [Soft Trees](softbart.md) |
+| [`bart_soft`](@ref) | [`SoftFit`](@ref) | [`SoftSampler`](@ref) | [Soft Trees](softbart.md) |
+| [`bart_soft_varying`](@ref) | [`SoftVaryingFit`](@ref) | | [Soft Trees](softbart.md) |
+| [`bart_soft_partial_linear`](@ref) | [`SoftPartialLinearFit`](@ref) | | [Soft Trees](softbart.md) |
 | [`bart_flex`](@ref) | [`FlexFit`](@ref) | | [Categorical Subsets](categorical_subsets.md) |
 | [`bart_mia`](@ref) | [`MIAFit`](@ref) | | [Missing Data and Selection](missing_data.md) |
 | [`bart_bma`](@ref) | [`BMAFit`](@ref) | | [BART-BMA](bart_bma.md) |
@@ -60,7 +62,8 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MultivariateFit` | yes | yes | yes | . | yes (per output) | yes (per output) | . | yes | . | yes |
-| `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
+| `SoftFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | yes (Gaussian) | yes |
+| `SoftVaryingFit`, `SoftPartialLinearFit` | yes (with `z` or `Z`) | yes | yes | yes | . | . | . | yes | yes | yes |
 | `FlexFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
 | `MIAFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes (Gaussian) | yes | . | yes |
 | `BMAFit` | yes (probabilities for probit) | . | . | . | . | yes (exact or post-hoc Gibbs; Gaussian) | yes (exact or post-hoc Gibbs; Gaussian) | . | . | yes |
@@ -107,6 +110,7 @@ cell is a bare `MethodError`.
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes |
 | `MultivariateFit` | yes (per output) | yes | yes | yes | yes | yes (pooled) |
 | `SoftFit` | yes | yes | yes | refused | yes | yes (pooled) |
+| `SoftVaryingFit`, `SoftPartialLinearFit` | refused | refused | refused | refused | refused | refused |
 | `FlexFit` | yes (with `X`) | yes (with `X`) | yes (`sigma` only) | refused | yes | yes (pooled) |
 | `MIAFit` | yes | yes | yes | yes | refused | yes (pooled) |
 | `BMAFit` | yes (with `X`; no bands) | yes (with `X`) | refused | yes | refused | refused |

@@ -326,7 +326,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
                 weights = u), ArgumentError, "bart_particle_gibbs"),
             ("particle Gibbs sampler", () -> ParticleGibbsSampler(X, mu -> 0.0; leaf_sd = 0.5,
                 weights = u), ArgumentError, "ParticleGibbsSampler"),
-            ("soft", () -> bart_soft(X, y; nsave = 1, weights = u), NIE, "bart_soft"),
+            # Backlog gap 8: bart_soft takes weights for a Gaussian outcome
+            # (test/test_softbart_addendum.jl); a probit outcome refuses them.
+            ("soft probit", () -> bart_soft(X, labels; outcome = ProbitOutcome(), nsave = 1,
+                weights = u), NIE, "probit"),
             ("flex", () -> bart_flex(X, y; nsave = 1, weights = u), NIE, "bart_flex"),
             ("MIA", () -> bart_mia(X, y; nsave = 1, weights = u), NIE, "bart_mia"),
             # Backlog gap 7: the fixed-depth and multivariate models take
@@ -353,11 +356,11 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             @test occursin(name, message)
             err isa kind || @info "weights refusal of $model" message
         end
-        # The five that used to fail with a MethodError also refuse weight_convention.
+        # Four of the five that used to fail with a MethodError also refuse
+        # weight_convention (the fifth, bart_soft, takes weights since gap 8).
         for (name, f, kind) in [
             ("bart_cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1,
                 weight_convention = :precision), NIE),
-            ("bart_soft", () -> bart_soft(X, y; nsave = 1, weight_convention = :precision), NIE),
             ("bart_flex", () -> bart_flex(X, y; nsave = 1, weight_convention = :precision), NIE),
             ("bart_mia", () -> bart_mia(X, y; nsave = 1, weight_convention = :precision), NIE),
             ("bart_particle_gibbs", () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5,
@@ -375,12 +378,12 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         end
         # The exact wording of the shared refusal.
         @test sprint(showerror, try
-            bart_soft(X, y; nsave = 1, weights = u)
+            bart_mia(X, y; nsave = 1, weights = u)
         catch e
             e
-        end) == "NotImplementedError: weights = 50-element Vector{Float64} with bart_soft " *
-                "is not implemented; supported: weights = nothing (the weighted soft-tree " *
-                "kernel is not implemented)"
+        end) == "NotImplementedError: weights = 50-element Vector{Float64} with bart_mia " *
+                "is not implemented; supported: weights = nothing (the weighted kernel of " *
+                "the missing-direction rules is not implemented)"
         @test sprint(showerror, try
             bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1, weights = u)
         catch e

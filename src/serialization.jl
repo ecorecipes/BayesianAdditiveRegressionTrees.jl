@@ -110,10 +110,19 @@
 # correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
 # `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
 # No fingerprint changes.
+#
+# Version 9 (unreleased; backlog gap 8, SoftBart's addendum) adds the fields
+# of `_FIELDS_ADDED_V9` to a `SoftFit`: the draws of the learned tree-prior
+# parameters, bandwidth rate and number of trees (`nothing` in a record of
+# version 1 to 8, whose fits learned none of them), the tree-count
+# probability (`nothing`), the temperature (1.0) and the observation weights
+# (`nothing`, convention `:none`). It adds the fit types `SoftVaryingFit` and
+# `SoftPartialLinearFit`, which a reader of version 8 does not know. No
+# fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 8
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
+const _FIT_FORMAT_VERSION = 9
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -219,9 +228,23 @@ const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 9, each with a function giving the
+# node of its value in a record of version 1 to 8.
+const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
+    symbol(v) = () -> _node("symbol", "v" => v),
+    float(v) = () -> _node("float", "type" => "Float64", "v" => v)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # SoftBart's addendum (gap 8): learned tree-prior parameters, bandwidth
+        # rate and tree count, tempering and observation weights.
+        "SoftFit" => ["tree_alpha" => none, "tree_beta" => none, "bandwidth_rate" => none,
+            "ntrees" => none, "ntrees_probability" => none, "temperature" => float(1.0),
+            "weights" => none, "weight_convention" => symbol("none")],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -290,7 +313,8 @@ end
 # likelihood (the caller's function is not part of the fit) and is included.
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
-    FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
+    FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
+    BMAFit,ParticleGibbsFit}
 
 function _fit_document(fit::_SavableFit)
     return Dict{String,Any}("format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
@@ -484,6 +508,10 @@ function _fit_from_document(document)
     version < 7 && fit isa ParticleGibbsFit && fit.ensemble isa _PGSubsetEnsemble &&
         _throw_corrupt("a record of version $version holds a particle-Gibbs fit with " *
                        "subset split rules, added in version 7")
+    # SoftBart's two models were added in version 9 (gap 8).
+    version < 9 && (fit isa SoftVaryingFit || fit isa SoftPartialLinearFit) &&
+        _throw_corrupt("a record of version $version holds a $(nameof(typeof(fit))), added " *
+                       "in version 9")
     _check_loaded(fit)
     return fit
 end
@@ -730,8 +758,8 @@ loaded fit are bit-identical to those of the original, on any platform.
 Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
 `RandomEffectsFit`, `HeteroskedasticFit`, `CompositeFit`, `BCFFit`, `CloglogFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
-`AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `FlexFit`,
-`MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's
+`AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `SoftVaryingFit`,
+`SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's
 function, is not part of the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers

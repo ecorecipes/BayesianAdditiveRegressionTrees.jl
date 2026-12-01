@@ -244,6 +244,9 @@ reference_transition(; kwargs...) =
     _inc("test_fixed_depth_options.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
+    # Backlog gap 8: SoftBart's addendum (weights, tempering, the tree-count move,
+    # the varying-coefficient and partial-linear models, the embeddable forest).
+    _inc("test_softbart_addendum.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")
