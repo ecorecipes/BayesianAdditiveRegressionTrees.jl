@@ -369,7 +369,10 @@ with `w_i` the precision weights (`weights`, as for `bart`; one without).
 `outcome` is `GaussianOutcome()` or `ProbitOutcome()`; the probit model has
 latent variance one, so it takes neither a variance forest nor weights, and
 leaf regression on a basis is not offered for it (each is refused with an
-error). The remaining keywords go to the mean forest's sampler:
+error). Within-chain threading (`row_block`) and XBART's no-split
+multiplier (`nosplit_penalty`) of [`bart`](@ref) are not offered either and
+raise `NotImplementedError`. The remaining keywords go to the mean forest's
+sampler:
 [`BARTSampler`](@ref) with constant leaves (`ntrees`, `k`, the tree prior,
 `split_prior`, `sample_leaf_scale`, ...) and [`BasisSampler`](@ref) with a
 basis (`leaf_covariance`, `sample_sigma2`, ...).
@@ -454,6 +457,14 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
             key === :labels ? "the labels are y (a probit response of 0/1 values)" :
             "no $(key) in bart_composite (nchains for several chains)"))
     end
+    # Options of `bart` that the composite sweep does not implement (the
+    # merge of gaps 4, 9 and 22): named, never dropped or passed on.
+    haskey(kwargs, :row_block) && throw(NotImplementedError("row_block",
+        repr(kwargs[:row_block]), "no within-chain threading in bart_composite " *
+        "(row_block is an option of bart and BARTSampler)"))
+    haskey(kwargs, :nosplit_penalty) && throw(NotImplementedError("nosplit_penalty",
+        repr(kwargs[:nosplit_penalty]), "no no-split multiplier in bart_composite " *
+        "(nosplit_penalty is an option of bart, bcf and grow_from_root!)"))
     if haskey(kwargs, :float_type) && kwargs[:float_type] !== Float64
         throw(NotImplementedError("float_type", repr(kwargs[:float_type]),
             "Float64 in bart_composite"))

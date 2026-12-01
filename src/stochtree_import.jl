@@ -596,3 +596,24 @@ function _st_bcf(fit::StochTreeFit, X::Matrix{Float64}, term::Symbol, treatment,
     term === :cate && return cate
     return [mu[i, s] + cate[i, s] * Z[i] for i in 1:n, s in 1:S]
 end
+
+# ─── The shared verbs ───────────────────────────────────────────────────────
+# A `StochTreeFit` is a prediction-only record of a model fitted by another
+# engine (no training rows, no split counts, no move counts, no chain
+# structure), so the verbs that summarise the package's own fits refuse it by
+# name rather than with a `MethodError` (merge of the format-6 branches).
+
+const _ST_VERB_REASON = "it is a prediction-only record of a model fitted by StochTree, " *
+                        "without the training rows, split counts, move counts or chains " *
+                        "of the package's fits; use predict(fit, X; draws = true)"
+
+partial_dependence(fit::StochTreeFit, variable; kwargs...) =
+    _throw_verb_refused("partial_dependence", fit, _ST_VERB_REASON)
+convergence_diagnostics(fit::StochTreeFit; kwargs...) =
+    _throw_verb_refused("convergence_diagnostics", fit, _ST_VERB_REASON)
+varcount(fit::StochTreeFit) = _throw_verb_refused("varcount", fit, _ST_VERB_REASON)
+variable_inclusion(fit::StochTreeFit; kwargs...) =
+    _throw_verb_refused("variable_inclusion", fit, _ST_VERB_REASON)
+acceptance_rates(fit::StochTreeFit) =
+    _throw_verb_refused("acceptance_rates", fit, _ST_VERB_REASON)
+_chains_functionals(fit::StochTreeFit) = _throw_verb_refused("Chains", fit, _ST_VERB_REASON)

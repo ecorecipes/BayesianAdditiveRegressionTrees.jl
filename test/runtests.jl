@@ -287,6 +287,9 @@ reference_transition(; kwargs...) =
     # Backlog gap 4: one model composing a mean forest, a basis, random
     # effects and a variance forest (bart_composite).
     _inc("test_composite.jl")
+    # The four branches merged into fit format 6 (gaps 4, 9, 21/30, 22) with
+    # each other.
+    _inc("test_format6_interactions.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

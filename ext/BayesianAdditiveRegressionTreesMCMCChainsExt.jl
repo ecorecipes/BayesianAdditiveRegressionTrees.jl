@@ -63,10 +63,13 @@ with the chains of the fit kept as separate chains: the parameters that
 rows of the regression function as `predict` reports it, `ate` for a
 `BCFFit`, and the draws of a sampled leaf scale (`leaf_scale`, or
 `mu_leaf_scale` and `tau_leaf_scale`). Iteration numbers are those of the saved sweeps where the fit
-records its thinning. A `BMAFit` (no posterior draws) and the time-to-event
-fits (call it on their underlying `BARTFit`) refuse with an `ArgumentError`.
+records its thinning. A `BMAFit` (no posterior draws), the time-to-event
+fits (call it on their underlying `BARTFit`) and a `StochTreeFit` (a
+prediction-only record of another engine's model) refuse with an
+`ArgumentError`.
 """
-function MCMCChains.Chains(fit::Union{BART._ChainsFit,BART.BMAFit,BART._TimeToEventFit})
+function MCMCChains.Chains(fit::Union{BART._ChainsFit,BART.BMAFit,BART._TimeToEventFit,
+    BART.StochTreeFit})
     functionals, iterations = BART._chains_functionals(fit)
     names = first.(functionals)
     nsave, nchains = size(last(first(functionals)))
