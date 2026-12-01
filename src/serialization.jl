@@ -82,10 +82,17 @@
 # draws, weights (`weight_convention = :none`) or sampled leaf variance. Its
 # fingerprints are unchanged, and a record older than version 5 that already
 # holds one of the fields is damaged.
+#
+# Version 6 (unreleased; backlog gap 4) adds the fit type `CompositeFit`
+# (`bart_composite`), which a reader of version 5 does not know; a record of
+# version 6 holding it is refused by such a reader with a message naming the
+# version, not as a damaged record. `_FIELDS_ADDED_V6` lists the fields that
+# version 6 adds to existing types (none for gap 4; other version-6 work adds
+# its own), read from older records as for versions 4 and 5.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 5
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5)
+const _FIT_FORMAT_VERSION = 6
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -151,8 +158,13 @@ const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 6, each with a function giving the
+# node of its value in a record of version 1 to 5. Gap 4 adds a new type
+# (`CompositeFit`) and no field of an existing one.
+const _FIELDS_ADDED_V6 = Dict{String,Vector{Pair{String,Function}}}()
+
 # The version that added each list of fields, oldest first.
-const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5)
+const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -219,8 +231,8 @@ end
 
 # The fit types `save_fit` writes (versions 3 and 4). A `ParticleGibbsFit` holds no
 # likelihood (the caller's function is not part of the fit) and is included.
-const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,BCFFit,
-    CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
+const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
+    BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,BMAFit,ParticleGibbsFit}
 
 function _fit_document(fit::_SavableFit)
@@ -408,6 +420,9 @@ function _fit_from_document(document)
     else
         fit isa _SavableFit || _throw_corrupt("the record does not hold a fit")
     end
+    # The composite model's fit type was added in version 6 (gap 4).
+    version < 6 && fit isa CompositeFit &&
+        _throw_corrupt("a record of version $version holds a CompositeFit, added in version 6")
     _check_loaded(fit)
     return fit
 end
@@ -634,7 +649,7 @@ other fit types every field they hold. Predictions and summaries of the
 loaded fit are bit-identical to those of the original, on any platform.
 
 Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
-`RandomEffectsFit`, `HeteroskedasticFit`, `BCFFit`, `CloglogFit`,
+`RandomEffectsFit`, `HeteroskedasticFit`, `CompositeFit`, `BCFFit`, `CloglogFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
 `AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `FlexFit`,
 `MIAFit`, `BMAFit` and `ParticleGibbsFit` (whose likelihood, the caller's

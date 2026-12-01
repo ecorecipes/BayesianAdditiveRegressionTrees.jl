@@ -279,6 +279,9 @@ reference_transition(; kwargs...) =
     _inc("test_format5_interactions.jl")
     # Gap 30: reading a model saved by StochTree (stored fixtures, no engine).
     _inc("test_stochtree_import.jl")
+    # Backlog gap 4: one model composing a mean forest, a basis, random
+    # effects and a variance forest (bart_composite).
+    _inc("test_composite.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

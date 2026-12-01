@@ -557,7 +557,7 @@ using LinearAlgebra: Diagonal
         # damaged.
         cold = bart_cloglog(X, labels; ntrees = 2, nsave = 2, nburn = 1, seed = 58)
         document = BART._fit_document(cold)
-        @test document["version"] == 5
+        @test document["version"] == BART._FIT_FORMAT_VERSION
         old = deepcopy(document)
         old["version"] = 4
         @test occursin("older than version 5 has the field",

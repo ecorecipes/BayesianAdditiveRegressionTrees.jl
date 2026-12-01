@@ -123,7 +123,7 @@
             # A resumed fit resumes again.
             @test resume(reloaded; seed = 9) == resume(a; seed = 9)
         end
-        @test BART._fit_document(a)["version"] == 5
+        @test BART._fit_document(a)["version"] == BART._FIT_FORMAT_VERSION
         # An unseeded resume records the seed it drew.
         unseeded = resume(fit; nsave = 2)
         @test unseeded == resume(fit; nsave = 2, seed = unseeded.transition.seed)

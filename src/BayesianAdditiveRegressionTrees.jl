@@ -94,6 +94,9 @@ export BasisSampler, BasisFit, bart_basis, basis_coefficients
 # M7 part 3: additive random effects.
 export RandomEffectsFit, bart_random_effects, random_effects
 export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
+# Backlog gap 4: one model composing a mean forest, a basis, random effects
+# and a variance forest (src/composite.jl).
+export CompositeFit, bart_composite
 # M7 part 4: Bayesian causal forests and complementary log-log outcomes.
 export BCFFit, bcf, cate, ate, CloglogFit, bart_cloglog
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
@@ -182,6 +185,7 @@ include("gfr.jl")
 include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
+include("composite.jl")
 include("bcf.jl")
 include("cloglog.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the

@@ -62,6 +62,7 @@
         # M7 part 3
         :RandomEffectsFit, :bart_random_effects, :random_effects,
         :HeteroskedasticFit, :bart_heteroskedastic, :conditional_variance,
+        :CompositeFit, :bart_composite,
         # M7 part 4
         :BCFFit, :bcf, :cate, :ate, :CloglogFit, :bart_cloglog,
         # M8 follow-up.

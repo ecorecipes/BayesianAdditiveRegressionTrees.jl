@@ -107,7 +107,9 @@ Grow-from-root warm-start sweeps are offered (`ngfr`,
 trees are regrown against the response with the current random effects
 removed, then the random effects are drawn as in a sweep.
 
-Not offered yet: a probit or logit outcome with random effects, single
+Not offered here: a probit outcome with random effects, which
+[`bart_composite`](@ref) offers (with a leaf basis and a variance forest as
+well; see [Composite Models](composite.md)); a logit outcome; single
 precision.
 
 ## StochTree's random effects
