@@ -1,0 +1,1922 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:simon-frost:julia-bart:reference-output:1.0.0",
+  "title": "Per-seed BART reference/benchmark output",
+  "description": "Specified scaffold protocol; no engine adapter implemented. Semantic cross-field validation is required in addition to this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workload_id": {
+      "type": "string"
+    },
+    "regime": {
+      "type": "string",
+      "enum": [
+        "exact_target_equivalence",
+        "exact_predictive",
+        "approximate_predictive",
+        "specialist_predictive"
+      ]
+    },
+    "seed_label": {
+      "type": "string",
+      "pattern": "^[0-9]+$"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "not_implemented",
+        "unsupported_configuration",
+        "model_mismatch",
+        "input_error",
+        "timeout",
+        "out_of_memory",
+        "numerical_error",
+        "diagnostics_failed",
+        "engine_error"
+      ]
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "phase",
+          "details"
+        ]
+      }
+    },
+    "engine": {
+      "$ref": "#/$defs/engine"
+    },
+    "dataset": {
+      "$ref": "#/$defs/dataset_manifest"
+    },
+    "model": {
+      "$ref": "#/$defs/model"
+    },
+    "transition": {
+      "$ref": "#/$defs/transition"
+    },
+    "hardware": {
+      "$ref": "#/$defs/hardware"
+    },
+    "run_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chains": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chain_seeds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "minItems": 1
+        },
+        "rng_algorithm": {
+          "type": "string"
+        },
+        "cold_hot": {
+          "type": "string",
+          "enum": [
+            "cold",
+            "hot"
+          ]
+        },
+        "cache_policy": {
+          "type": "string"
+        },
+        "actual_saved_draws_per_chain": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "storage_policy": {
+          "type": "string",
+          "enum": [
+            "fixed_probes",
+            "full_draws",
+            "trees",
+            "summary_only"
+          ]
+        },
+        "probe_row_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "time_limit_s": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "chains",
+        "chain_seeds",
+        "rng_algorithm",
+        "cold_hot",
+        "cache_policy",
+        "actual_saved_draws_per_chain",
+        "storage_policy",
+        "probe_row_ids",
+        "time_limit_s"
+      ]
+    },
+    "timings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/timing"
+      }
+    },
+    "subtimings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/subtiming"
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "peak_rss": {
+          "$ref": "#/$defs/measurement"
+        },
+        "allocated_bytes": {
+          "$ref": "#/$defs/measurement"
+        },
+        "allocation_count": {
+          "$ref": "#/$defs/measurement"
+        },
+        "peak_device_memory": {
+          "$ref": "#/$defs/measurement"
+        }
+      },
+      "required": [
+        "peak_rss",
+        "allocated_bytes",
+        "allocation_count",
+        "peak_device_memory"
+      ]
+    },
+    "draws": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/draw"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/diagnostic"
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metric"
+      }
+    },
+    "proposal_counts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/proposal_count"
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    },
+    "matching": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target_match": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "unverified",
+            "mismatch",
+            "not_applicable"
+          ]
+        },
+        "transition_match": {
+          "type": "string",
+          "enum": [
+            "verified",
+            "different_valid_kernel",
+            "unverified",
+            "mismatch",
+            "not_applicable"
+          ]
+        },
+        "checked_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unresolved_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reference_run_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "target_match",
+        "transition_match",
+        "checked_fields",
+        "unresolved_fields",
+        "reference_run_ids"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "workload_id",
+    "regime",
+    "seed_label",
+    "status",
+    "started_at",
+    "finished_at",
+    "errors",
+    "engine",
+    "timings",
+    "subtimings",
+    "draws",
+    "diagnostics",
+    "metrics",
+    "proposal_counts",
+    "artifacts",
+    "warnings"
+  ],
+  "$defs": {
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "unavailable_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "method",
+        "unavailable_reason"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "unavailable_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "json",
+            "csv",
+            "tsv",
+            "npy",
+            "npz",
+            "arrow",
+            "hdf5",
+            "jld2",
+            "text"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "shape": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dtype": {
+          "type": "string"
+        },
+        "units": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "format",
+        "sha256",
+        "shape",
+        "axes",
+        "dtype",
+        "units"
+      ]
+    },
+    "numeric_values": {
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/numeric_values"
+          }
+        }
+      ]
+    },
+    "draw": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quantity": {
+          "type": "string",
+          "enum": [
+            "mean_function_train",
+            "mean_function_test",
+            "mean_function_probe",
+            "outcome_train",
+            "outcome_test",
+            "latent_probe",
+            "probability_test",
+            "sigma2",
+            "variable_counts",
+            "tree_size",
+            "log_likelihood",
+            "tree_samples"
+          ]
+        },
+        "data": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "storage": {
+                  "type": "string",
+                  "enum": [
+                    "inline"
+                  ]
+                },
+                "values": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/numeric_values"
+                  }
+                },
+                "shape": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "axes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "dtype": {
+                  "type": "string",
+                  "enum": [
+                    "float64",
+                    "float32",
+                    "int64"
+                  ]
+                },
+                "units": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "storage",
+                "values",
+                "shape",
+                "axes",
+                "dtype",
+                "units"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "storage": {
+                  "type": "string",
+                  "enum": [
+                    "artifact"
+                  ]
+                },
+                "artifact": {
+                  "$ref": "#/$defs/artifact"
+                }
+              },
+              "required": [
+                "storage",
+                "artifact"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "quantity",
+        "data"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "quantity": {
+                "const": "tree_samples"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "storage": {
+                    "type": "string",
+                    "enum": [
+                      "artifact"
+                    ]
+                  },
+                  "artifact": {
+                    "$ref": "#/$defs/artifact"
+                  }
+                },
+                "required": [
+                  "storage",
+                  "artifact"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "landing_url": {
+          "type": "string"
+        },
+        "direct_url": {
+          "type": "string"
+        },
+        "downloaded_at": {
+          "type": "string"
+        },
+        "archive_name": {
+          "type": "string"
+        },
+        "archive_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "archive_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "member_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "member_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "license": {
+          "type": "string"
+        },
+        "attribution": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "landing_url",
+        "direct_url",
+        "downloaded_at",
+        "archive_name",
+        "archive_bytes",
+        "archive_sha256",
+        "member_name",
+        "member_sha256",
+        "license",
+        "attribution"
+      ]
+    },
+    "transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "affine"
+          ]
+        },
+        "offset": {
+          "type": "number"
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fit_on": {
+          "type": "string",
+          "enum": [
+            "training_only"
+          ]
+        },
+        "constant_response_policy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "offset",
+        "scale",
+        "fit_on",
+        "constant_response_policy"
+      ]
+    },
+    "dataset_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dataset_id": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string",
+          "enum": [
+            "gaussian_regression",
+            "probit_classification",
+            "synthetic_gaussian_correctness"
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        },
+        "parser_revision": {
+          "type": "string"
+        },
+        "cleaning_log": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "n_source_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "n_clean_rows": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "n_train": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "n_test": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "p": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "feature_names": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "feature_names_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "target_name": {
+          "type": "string"
+        },
+        "target_mapping": {
+          "type": "string"
+        },
+        "dtype_X": {
+          "type": "string",
+          "enum": [
+            "float64"
+          ]
+        },
+        "dtype_y": {
+          "type": "string",
+          "enum": [
+            "float64",
+            "int64",
+            "bool"
+          ]
+        },
+        "missing_policy": {
+          "type": "string"
+        },
+        "categorical_policy": {
+          "type": "string"
+        },
+        "preprocessing_fit_on": {
+          "type": "string",
+          "enum": [
+            "training_only"
+          ]
+        },
+        "split_rule": {
+          "type": "string"
+        },
+        "train_row_ids": {
+          "$ref": "#/$defs/artifact"
+        },
+        "test_row_ids": {
+          "$ref": "#/$defs/artifact"
+        },
+        "X_train": {
+          "$ref": "#/$defs/artifact"
+        },
+        "y_train": {
+          "$ref": "#/$defs/artifact"
+        },
+        "X_test": {
+          "$ref": "#/$defs/artifact"
+        },
+        "y_test": {
+          "$ref": "#/$defs/artifact"
+        },
+        "response_transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "canonicalization": {
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "dataset_id",
+        "task",
+        "sources",
+        "parser_revision",
+        "cleaning_log",
+        "n_source_rows",
+        "n_clean_rows",
+        "n_train",
+        "n_test",
+        "p",
+        "feature_names",
+        "feature_names_sha256",
+        "target_name",
+        "target_mapping",
+        "dtype_X",
+        "dtype_y",
+        "missing_policy",
+        "categorical_policy",
+        "preprocessing_fit_on",
+        "split_rule",
+        "train_row_ids",
+        "test_row_ids",
+        "X_train",
+        "y_train",
+        "X_test",
+        "y_test",
+        "response_transform",
+        "canonicalization",
+        "manifest_sha256"
+      ]
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model_id": {
+          "type": "string"
+        },
+        "likelihood": {
+          "type": "string",
+          "enum": [
+            "gaussian_identity",
+            "probit_bernoulli"
+          ]
+        },
+        "routing": {
+          "type": "string",
+          "enum": [
+            "hard_le_left_gt_right"
+          ]
+        },
+        "response_transform": {
+          "$ref": "#/$defs/transform"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "m": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "tree_prior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "alpha": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "beta": {
+              "type": "number",
+              "minimum": 0
+            },
+            "root_depth": {
+              "const": 0
+            },
+            "forced_terminal_policy": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "alpha",
+            "beta",
+            "root_depth",
+            "forced_terminal_policy"
+          ]
+        },
+        "leaf_prior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "normal_zero_mean"
+              ]
+            },
+            "variance": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "k": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "calibration_description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "variance",
+            "k",
+            "calibration_description"
+          ]
+        },
+        "noise_prior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "inverse_gamma",
+                "fixed_variance"
+              ]
+            },
+            "shape": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "scale": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "fixed_variance": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "calibration_sigest_transformed": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0
+            },
+            "calibration_q": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "parameterization": {
+              "const": "IG density proportional to v^(-shape-1) exp(-scale/v); v is variance"
+            }
+          },
+          "required": [
+            "kind",
+            "shape",
+            "scale",
+            "fixed_variance",
+            "calibration_sigest_transformed",
+            "calibration_q",
+            "parameterization"
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "inverse_gamma"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "shape": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "scale": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "fixed_variance": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "fixed_variance"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "shape": {
+                    "type": "null"
+                  },
+                  "scale": {
+                    "type": "null"
+                  },
+                  "fixed_variance": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "support": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_leaf_n": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_depth": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "constraint_policy": {
+              "type": "string"
+            },
+            "empty_leaf_policy": {
+              "type": "string"
+            },
+            "additional_constraints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "min_leaf_n",
+            "max_depth",
+            "constraint_policy",
+            "empty_leaf_policy",
+            "additional_constraints"
+          ]
+        },
+        "cutpoints": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "construction": {
+              "type": "string"
+            },
+            "fit_on": {
+              "type": "string",
+              "enum": [
+                "training_only"
+              ]
+            },
+            "frozen_grid": {
+              "$ref": "#/$defs/artifact"
+            },
+            "ordered_feature_names_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "tie_policy": {
+              "type": "string"
+            },
+            "boundary_policy": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "construction",
+            "fit_on",
+            "frozen_grid",
+            "ordered_feature_names_sha256",
+            "tie_policy",
+            "boundary_policy"
+          ]
+        },
+        "rule_prior": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "variable_mass": {
+              "type": "string",
+              "enum": [
+                "uniform_eligible_variables",
+                "fixed_eligible_weights",
+                "explicit_profile"
+              ]
+            },
+            "variable_weights": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "cutpoint_mass": {
+              "type": "string",
+              "enum": [
+                "uniform_eligible_cuts",
+                "explicit_profile"
+              ]
+            },
+            "labelled_rule_multiplicity": {
+              "type": "string"
+            },
+            "blocked_rule_normalization": {
+              "type": "string"
+            },
+            "profile_evidence": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "variable_mass",
+            "variable_weights",
+            "cutpoint_mass",
+            "labelled_rule_multiplicity",
+            "blocked_rule_normalization",
+            "profile_evidence"
+          ]
+        },
+        "weights_semantics": {
+          "type": "string"
+        },
+        "sparsity": {
+          "type": "string"
+        },
+        "categorical_semantics": {
+          "type": "string"
+        },
+        "missing_semantics": {
+          "type": "string"
+        },
+        "leaf_model": {
+          "type": "string",
+          "enum": [
+            "constant"
+          ]
+        },
+        "model_fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "model_id",
+        "likelihood",
+        "routing",
+        "response_transform",
+        "offset",
+        "m",
+        "tree_prior",
+        "leaf_prior",
+        "noise_prior",
+        "support",
+        "cutpoints",
+        "rule_prior",
+        "weights_semantics",
+        "sparsity",
+        "categorical_semantics",
+        "missing_semantics",
+        "leaf_model",
+        "model_fingerprint_sha256"
+      ]
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "enum": [
+            "local_mh_gibbs",
+            "particle_gibbs",
+            "grow_from_root_approximate",
+            "greedy_model_averaging"
+          ]
+        },
+        "proposal_weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "grow": {
+              "type": "number",
+              "minimum": 0
+            },
+            "prune": {
+              "type": "number",
+              "minimum": 0
+            },
+            "change": {
+              "type": "number",
+              "minimum": 0
+            },
+            "swap": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "grow",
+            "prune",
+            "change",
+            "swap"
+          ]
+        },
+        "unavailable_moves": {
+          "type": "string"
+        },
+        "grow_node_selection": {
+          "type": "string"
+        },
+        "prune_node_selection": {
+          "type": "string"
+        },
+        "rule_proposal": {
+          "type": "string"
+        },
+        "proposal_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tree_update_order": {
+          "type": "string"
+        },
+        "leaf_update": {
+          "type": "string"
+        },
+        "variance_update": {
+          "type": "string"
+        },
+        "initialization": {
+          "type": "string"
+        },
+        "adaptation": {
+          "type": "string"
+        },
+        "algorithm_controls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "num_particles": {
+              "type": "integer",
+              "minimum": 2
+            },
+            "batch_fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "gfr_sweeps": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_window_models": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": []
+        },
+        "burnin_sweeps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "saved_draws_per_chain": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "thin_sweeps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "save_schedule": {
+          "type": "string"
+        },
+        "transition_fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "algorithm",
+        "proposal_weights",
+        "unavailable_moves",
+        "grow_node_selection",
+        "prune_node_selection",
+        "rule_proposal",
+        "proposal_evidence",
+        "tree_update_order",
+        "leaf_update",
+        "variance_update",
+        "initialization",
+        "adaptation",
+        "algorithm_controls",
+        "burnin_sweeps",
+        "saved_draws_per_chain",
+        "thin_sweeps",
+        "save_schedule",
+        "transition_fingerprint_sha256"
+      ]
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adapter_status": {
+          "type": "string",
+          "enum": [
+            "implemented",
+            "not_implemented"
+          ]
+        },
+        "adapter_revision": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adapter_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "language": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "version"
+            ]
+          }
+        },
+        "source_urls": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "implemented_capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "commit",
+        "adapter_status",
+        "adapter_revision",
+        "adapter_sha256",
+        "language",
+        "license",
+        "dependencies",
+        "source_urls",
+        "implemented_capabilities"
+      ]
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "os": {
+          "type": "string"
+        },
+        "cpu_model": {
+          "type": "string"
+        },
+        "physical_cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "logical_cores": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ram_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "device_kind": {
+          "type": "string",
+          "enum": [
+            "cpu",
+            "gpu",
+            "tpu"
+          ]
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "memory_bytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "runtime_version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "model",
+              "count",
+              "memory_bytes",
+              "runtime_version"
+            ]
+          }
+        },
+        "processes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "threads_per_chain": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "blas_threads": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "blas_vendor": {
+          "type": "string"
+        },
+        "compiler": {
+          "type": "string"
+        },
+        "precision": {
+          "type": "string",
+          "enum": [
+            "float64",
+            "float32",
+            "mixed"
+          ]
+        },
+        "concurrency_policy": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "cpu_model",
+        "physical_cores",
+        "logical_cores",
+        "ram_bytes",
+        "device_kind",
+        "devices",
+        "processes",
+        "threads_per_chain",
+        "blas_threads",
+        "blas_vendor",
+        "compiler",
+        "precision",
+        "concurrency_policy"
+      ]
+    },
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "phase": {
+          "type": "string",
+          "enum": [
+            "dependency_install",
+            "download",
+            "process_startup",
+            "ingestion",
+            "preprocessing",
+            "compilation",
+            "initialization",
+            "adaptation",
+            "burnin",
+            "sampling_hot",
+            "prediction",
+            "diagnostics",
+            "serialization",
+            "total"
+          ]
+        },
+        "wall": {
+          "$ref": "#/$defs/measurement"
+        },
+        "cpu": {
+          "$ref": "#/$defs/measurement"
+        },
+        "boundaries": {
+          "type": "string"
+        },
+        "compilation_included": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "phase",
+        "wall",
+        "cpu",
+        "boundaries",
+        "compilation_included"
+      ]
+    },
+    "subtiming": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "enum": [
+            "host_to_device",
+            "device_to_host",
+            "device_synchronization"
+          ]
+        },
+        "parent_phase": {
+          "type": "string"
+        },
+        "wall": {
+          "$ref": "#/$defs/measurement"
+        },
+        "included_in_parent": {
+          "const": true
+        }
+      },
+      "required": [
+        "name",
+        "parent_phase",
+        "wall",
+        "included_in_parent"
+      ]
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "functional": {
+          "type": "string"
+        },
+        "units": {
+          "type": "string"
+        },
+        "mean": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "mcse_mean": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rhat_rank_split": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ess_bulk": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ess_tail": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ess_per_sampling_wall_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ess_per_sampling_cpu_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "quantile_mcse": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "probability": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "exclusiveMaximum": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "mcse": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "probability",
+              "value",
+              "mcse"
+            ]
+          }
+        },
+        "diagnostic_method": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "failed",
+            "not_available",
+            "not_applicable"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "functional",
+        "units",
+        "mean",
+        "sd",
+        "mcse_mean",
+        "rhat_rank_split",
+        "ess_bulk",
+        "ess_tail",
+        "ess_per_sampling_wall_s",
+        "ess_per_sampling_cpu_s",
+        "quantile_mcse",
+        "diagnostic_method",
+        "status",
+        "reason"
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "units": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "string"
+        },
+        "interval_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "method": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "units",
+        "quantity",
+        "interval_level",
+        "method",
+        "reason"
+      ]
+    },
+    "proposal_count": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "move": {
+          "type": "string",
+          "enum": [
+            "grow",
+            "prune",
+            "change",
+            "swap",
+            "particle_replace"
+          ]
+        },
+        "attempted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unavailable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "move",
+        "attempted",
+        "accepted",
+        "unavailable",
+        "invalid"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "dataset",
+          "model",
+          "transition",
+          "hardware",
+          "run_controls",
+          "resources",
+          "matching"
+        ],
+        "properties": {
+          "errors": {
+            "maxItems": 0
+          },
+          "engine": {
+            "properties": {
+              "adapter_status": {
+                "const": "implemented"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "enum": [
+              "not_implemented",
+              "unsupported_configuration",
+              "model_mismatch",
+              "input_error",
+              "timeout",
+              "out_of_memory",
+              "numerical_error",
+              "diagnostics_failed",
+              "engine_error"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "errors": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not_implemented"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "engine": {
+            "properties": {
+              "adapter_status": {
+                "const": "not_implemented"
+              },
+              "implemented_capabilities": {
+                "maxItems": 0
+              }
+            }
+          },
+          "draws": {
+            "maxItems": 0
+          },
+          "diagnostics": {
+            "maxItems": 0
+          },
+          "metrics": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "regime": {
+            "const": "exact_target_equivalence"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "matching": {
+            "properties": {
+              "target_match": {
+                "const": "verified"
+              },
+              "unresolved_fields": {
+                "maxItems": 0
+              }
+            }
+          },
+          "transition": {
+            "properties": {
+              "algorithm": {
+                "enum": [
+                  "local_mh_gibbs",
+                  "particle_gibbs"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -34,7 +34,7 @@ package. HTML and PDF renders are local-only build artifacts.
 | 21 | [BART-BMA: model averaging of sums of trees (approximate)](21_bart_bma/21_bart_bma.md) | [bartBMA](21_bart_bma/R/21_bart_bma.md) |
 | 22 | [Multivariate and mixed outcomes](22_multivariate/22_multivariate.md) | [bartz](22_multivariate/python/22_multivariate.md) (Python) |
 
-The planned list is in `lab/wiki/plan/package-style.md`. A vignette is added
+The planned list is kept with the project's design notes. A vignette is added
 when its feature exists.
 
 A companion is not a validation. The engines' default models differ (for

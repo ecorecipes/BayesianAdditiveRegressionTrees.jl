@@ -5,12 +5,12 @@
 # and polychotomous response data", JASA 88, 669-679), as used for BART by
 # Chipman, George and McCulloch (2010, "BART: Bayesian additive regression
 # trees", Annals of Applied Statistics 4, section 4), and from
-# lab/reviews/bart-review/AGENTS.md, work item 8: exact 0/1 labels, a latent
+# the review's AGENTS.md, work item 8: exact 0/1 labels, a latent
 # `z | f, y` that is normal with unit variance truncated to the side the label
 # gives, probability `Phi(offset + f)`, a fixed offset and the latent-scale
 # leaf calibration `3 / (k sqrt(m))` stated explicitly; no range scaling of
 # the response and no sampled residual variance. The derivation is in
-# lab/wiki/specs/probit-outcome.md.
+# design note specs/probit-outcome.
 
 """
     AbstractOutcome

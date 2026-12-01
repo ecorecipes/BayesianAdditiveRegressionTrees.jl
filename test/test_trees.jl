@@ -1,6 +1,6 @@
 # M2: the node-pool tree and hard routing (src/trees.jl, src/rules.jl).
 # Layers T4 (invariants) and T8 (type stability, allocations) of
-# lab/wiki/plan/testing-and-validation.md.
+# design note plan/testing-and-validation.
 
 using StableRNGs: StableRNG
 

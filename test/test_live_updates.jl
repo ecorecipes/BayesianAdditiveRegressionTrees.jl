@@ -1,5 +1,5 @@
 # Backlog gap 16: replacing data in a live sampler (src/live_updates.jl),
-# from lab/wiki/specs/dbarts-live-updates.md.
+# from design note specs/dbarts-live-updates.
 #
 # Exact and exhaustive checks first:
 #

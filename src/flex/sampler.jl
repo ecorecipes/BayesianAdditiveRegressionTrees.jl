@@ -1,7 +1,7 @@
 # The Gaussian sampler of the categorical-subset model with varying
 # coefficients (milestone M9).
 #
-# Written from lab/wiki/specs/flexbart.md, sections "Varying coefficients"
+# Written from design note specs/flexbart, sections "Varying coefficients"
 # and "Gaussian sampler", and Deshpande (2025), appendix B. On the internal
 # scale
 #
@@ -30,10 +30,10 @@
 #
 # the rule's prior density cancelling against its proposal density; prune is
 # the reciprocal. The provenance record is
-# lab/wiki/provenance/flex-subset-rules.md.
+# design note provenance/flex-subset-rules.
 #
 # Binary outcomes and per-row precisions (backlog gap 5,
-# lab/wiki/specs/flexbart-addendum-1.md). Every leaf formula above takes a
+# design note specs/flexbart-addendum-1). Every leaf formula above takes a
 # per-row precision weight w_i (one for the Gaussian model): P = tau^-2 +
 # sigma^-2 sum w_i z_i^2, Theta = tau^-2 mu0 + sigma^-2 sum w_i z_i rho_i,
 # the integrated likelihood unchanged in form. The probit model (Albert and

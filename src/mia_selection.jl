@@ -2,11 +2,11 @@
 # MIA model (milestone M9, bartMachine features).
 #
 # Written by the implementer role from the approved specification
-# lab/wiki/specs/bartmachine.md (sections "Permutation variable selection"
+# design note specs/bartmachine (sections "Permutation variable selection"
 # and "Interaction detection") and from Bleich, Kapelner, George and Jensen
 # (2014), "Variable selection for BART", Annals of Applied Statistics 8(3),
 # sections 3.3 to 3.5. No source of bartMachine was read. Provenance:
-# lab/wiki/provenance/mia-selection.md.
+# design note provenance/mia-selection.
 
 # R's quantile of type 7 (Hyndman and Fan 1996): linear interpolation between
 # order statistics at position 1 + (n - 1) prob.

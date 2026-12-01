@@ -17,7 +17,7 @@
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
-# provenance record is lab/wiki/provenance/stochtree-variance-forest-port.md.
+# provenance record is design note provenance/stochtree-variance-forest-port.
 
 """
     StochTreeVarianceForestConfig(num_trees; alpha = 0.95, beta = 2.0,

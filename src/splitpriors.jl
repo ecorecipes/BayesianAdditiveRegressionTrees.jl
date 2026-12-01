@@ -6,7 +6,7 @@
 # concentration, updated by the sampler.
 #
 # The derivation, including the exact treatment of nodes at which some
-# variables have no legal rule, is in lab/wiki/specs/dirichlet-split-prior.md.
+# variables have no legal rule, is in design note specs/dirichlet-split-prior.
 # In short: under the package's tree prior the rule mass of variable `v` at
 # node `u` is `w_v / W_u(w)` with `W_u` the total weight of the variables
 # that have a legal rule at `u`. The tree prior is normalized for every `w`,
@@ -174,7 +174,7 @@ struct DirichletSplitPrior <: AbstractSplitPrior
 end
 
 # R BART's DART (`sparse = TRUE`) takes `omega`, which has no effect there
-# (lab/wiki/decisions/0019-backlog-blockers.md, item 5): the package does not
+# (decision 0019, item 5): the package does not
 # take it, and says why wherever the sparse prior can be configured.
 function _refuse_dart_omega(kwargs, caller::AbstractString)
     haskey(kwargs, :omega) || return nothing

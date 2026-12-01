@@ -17,11 +17,11 @@
 # quantization, multivariate leaves (src/fixeddepth_mv.jl). bartz's sharding of
 # the rows across devices is reproduced by the KernelAbstractions extension
 # for device lists (backlog gap 21; own code after bartz's design,
-# lab/wiki/provenance/fixed-depth-sharded-rows.md). The split
+# design note provenance/fixed-depth-sharded-rows). The split
 # priors (sparsity) are in src/fixeddepth_split.jl (backlog gap 7). The random-number
 # streams and their order of use are this package's own, so the port is
 # compared with bartz at the kernel level (P0) and statistically (P2), not
-# draw for draw. Provenance: lab/wiki/provenance/fixed-depth-heap-sampler.md.
+# draw for draw. Provenance: design note provenance/fixed-depth-heap-sampler.
 #
 # The model is the package's Gaussian model with the tree prior of
 # `TreePrior(; constraint_policy = :globally_conditioned_prior, max_depth = D,
@@ -453,7 +453,7 @@ function _fd_pass!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
 end
 
 # `_fd_pass!` with known precisions `omega` (backlog gap 7,
-# lab/wiki/specs/observation-weights.md): the slot sums are `sum omega_i r_i`,
+# design note specs/observation-weights): the slot sums are `sum omega_i r_i`,
 # and the precision total `sum omega_i` of every slot is summed with them
 # (the row count of the left child of a grow is still counted, for
 # `min_leaf_n`). Both are recomputed from the rows at every pass, so nothing
@@ -842,7 +842,7 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
     slot_old = s.slot_old
     # With observation weights the precision total of a slot (`sum omega`)
     # takes the place of its row count in every Gaussian term
-    # (lab/wiki/specs/observation-weights.md); the row counts still decide
+    # (design note specs/observation-weights); the row counts still decide
     # `min_leaf_n`.
     weighted = _fd_weighted(s)
     wslot = s.slot_weight

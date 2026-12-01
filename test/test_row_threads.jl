@@ -1,5 +1,5 @@
 # Backlog gap 9: within-chain threading (`row_block`), src/rowthreads.jl and
-# lab/wiki/plan/within-chain-threading.md. The option must never change a
+# design note plan/within-chain-threading. The option must never change a
 # default run, must give the same draws for every number of threads, and
 # its exact kernels must give the serial kernels' output bit for bit.
 

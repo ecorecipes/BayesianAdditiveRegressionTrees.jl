@@ -1,7 +1,7 @@
 # Validated training data: response transform, frozen cutpoint grids and
 # binned predictors.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, sections "MVP contract",
+# Written from the review's AGENTS.md, sections "MVP contract",
 # "Model, transformation and prior calibration" and "Tree prior, rule measure
 # and legal support" (the cutpoint paragraph). Everything a model needs from
 # the training predictors after construction is the bin matrix and the grids:

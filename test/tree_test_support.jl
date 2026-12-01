@@ -3,7 +3,7 @@
 # tree_reference.jl and the package's node pools, and bitwise comparison of
 # tree states.
 
-const M2_KIT = joinpath(_REPO, "lab", "reviews", "bart-review", "benchmark-kit")
+const M2_KIT = joinpath(_REPO, "test", "fixtures", "bart-review", "benchmark-kit")
 const M2_FIXTURE = JSON.parsefile(joinpath(M2_KIT, "gaussian-kernel-fixtures.json"))["bounded_tree_fixture"]
 
 # Deterministic-fixture tolerance (CLAUDE.md). Not a sampling tolerance.

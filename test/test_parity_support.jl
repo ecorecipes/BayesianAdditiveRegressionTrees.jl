@@ -442,8 +442,8 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test Set(keys(fingerprint_properties)) ==
               Set(["model_fingerprint_sha256", "transition_fingerprint_sha256"])
         # Engine ids are the review's fourteen plus the synthetic label.
-        spec = JSON.parsefile(joinpath(_REPO, "lab", "reviews", "bart-review", "benchmark-kit",
-            "benchmark-spec.json"))
+        spec = JSON.parsefile(joinpath(_REPO, "test", "fixtures", "bart-review",
+            "benchmark-kit", "benchmark-spec.json"))
         @test Set(defs["manifest"]["properties"]["engine"]["properties"]["id"]["enum"]) ==
               union(Set(a["id"] for a in spec["planned_adapters"]), Set(["synthetic"]))
     end

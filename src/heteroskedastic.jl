@@ -11,7 +11,7 @@
 # conjugate to a normal likelihood with that variance. The model is the one
 # StochTree 0.4.5 fits with `variance_forest_params` (its default calibration
 # of `a` and `b` is used). The provenance record is
-# lab/wiki/provenance/native-heteroskedastic.md.
+# design note provenance/native-heteroskedastic.
 #
 # On the transformed scale, with `f` the mean ensemble and `g` the variance
 # ensemble,
@@ -134,7 +134,7 @@ end
 # `s_i = r_i^2 exp(-g_i) / sigma2`, update its structure and leaves, add it back.
 # With known precisions `omega` (noise variance `sigma2 exp(g_i) / omega_i`),
 # `s_i` is multiplied by `omega_i`; nothing else changes
-# (lab/wiki/specs/observation-weights-models.md).
+# (design note specs/observation-weights-models).
 function _variance_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
     sigma2::Real, omega::Vector{Float64} = Float64[])
     for t in eachindex(ve.trees)
@@ -156,7 +156,7 @@ function _variance_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVe
 end
 
 # Grow-from-root sweep of the variance ensemble (backlog gap 11; derivation
-# in lab/wiki/provenance/grow-from-root-models.md): as `_variance_sweep!`,
+# in design note provenance/grow-from-root-models): as `_variance_sweep!`,
 # with every tree regrown from the root, the split weights using the
 # integrated likelihood of `_variance_leaf_log_marginal` (a `_GFRGammaKernel`
 # with x_i = 1, y_i = s_i and both scales 1/2), then its leaves drawn from

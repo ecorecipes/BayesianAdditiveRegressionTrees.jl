@@ -235,9 +235,9 @@ end
 
 These are single runs on one machine, shared with other work when the
 page was rendered (the load average printed above); they show the shape
-of the trade-off, not a benchmark. The repository’s recorded benchmark
+of the trade-off, not a benchmark. The project’s recorded benchmark
 of the same configuration (report
-`lab/wiki/benchmarks/m9-gpu-2026-11-28.md`, the same model on fresh
+m9-gpu of 2026-11-28, the same model on fresh
 Friedman data, Apple M3 Pro, one Julia thread) measured a host sweep 8
 times faster than the GPU at 10,000 rows, the two equal at 100,000, and
 the GPU 4.9 times faster at 1,000,000; prediction of 100 draws at 10,000

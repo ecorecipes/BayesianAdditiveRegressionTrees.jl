@@ -1,6 +1,6 @@
 # Environment switches for tests that need a live reference engine (R or
 # Python), in the pattern GAM.jl uses for its R comparisons. See
-# lab/wiki/plan/testing-and-validation.md, "Running the tests".
+# design note plan/testing-and-validation, "Running the tests".
 #
 #   BART_SKIP_REFERENCE=true     skip suites that need a live engine
 #   BART_REQUIRE_REFERENCE=true  a missing, empty or skipped reference suite

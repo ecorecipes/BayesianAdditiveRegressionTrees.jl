@@ -1,6 +1,6 @@
 # Backlog gap 31, second half: a stepwise covariate selection for parametric
 # survival regression, the package's counterpart of R BART's `srstepwise`
-# (approved specification lab/wiki/specs/bart-r-rs-pbart-srstepwise.md). It
+# (approved specification design note specs/bart-r-rs-pbart-srstepwise). It
 # involves no BART. The survival regression is the accelerated failure time
 # model of `survival::survreg`, fitted here by maximum likelihood from the
 # standard statistics (Kalbfleisch and Prentice 2002, chapter 3; Klein and
@@ -9,7 +9,7 @@
 # (Efroymson 1960) with two-sided Wald tests: minimum-p entry, maximum-p
 # removal, and termination guaranteed. The engine's rank-based choices,
 # one-sided tests, misaligned removal p-values, errors and endless cycles are
-# recorded as divergences (lab/wiki/parity/bart-r-rs-pbart.md), not copied.
+# recorded as divergences (design note parity/bart-r-rs-pbart), not copied.
 
 using LinearAlgebra: Symmetric, cholesky, inv, issuccess, diag, I
 using SpecialFunctions: erfcx

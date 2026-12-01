@@ -12,7 +12,7 @@
 # when both children are swapped) is found by brute force over all
 # candidates, not from the rule the package uses.
 #
-# The proposal distributions are those of lab/wiki/specs/change-swap-moves.md:
+# The proposal distributions are those of design note specs/change-swap-moves:
 # change picks an internal node uniformly and a rule from the proposal rule
 # measure of that node (the measure normalized over the variables eligible
 # there); swap picks an internal node other than the root uniformly.

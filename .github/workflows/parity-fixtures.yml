@@ -1,7 +1,7 @@
 name: parity-fixtures
 
 # Builds the instrumented StochTree 0.4.5 on the pinned reference runner,
-# generates the golden parity fixtures there (lab/wiki/plan/parity-mode.md),
+# generates the golden parity fixtures there (design note plan/parity-mode),
 # runs the parity tests against them on that same platform, and uploads the
 # fixtures as an artifact. Manual only.
 #
@@ -9,7 +9,7 @@ name: parity-fixtures
 # and the test log. No engine binary is uploaded.
 #
 # The sets checked into test/fixtures/ are a compact selection; the record is
-# what this workflow produces. See lab/wiki/parity/stochtree-gaussian-mcmc.md.
+# what this workflow produces. See design note parity/stochtree-gaussian-mcmc.
 
 on:
   workflow_dispatch:
@@ -119,7 +119,7 @@ jobs:
   stochtree-m7:
     # The four fixture sets of milestone M7, generated and checked on the
     # pinned reference platform (until M10 only on the development machine;
-    # lab/wiki/milestones/m7-stochtree-superset.md). The grow-from-root set
+    # design note milestones/m7-stochtree-superset). The grow-from-root set
     # needs an instrumented build (generate-gfr-fixtures.sh builds its own);
     # the other three are whole runs of the unpatched engine, two of them
     # with a kernel harness built against StochTree's vendored Eigen.

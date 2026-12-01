@@ -39,7 +39,7 @@ from pathlib import Path
 SCHEMA_VERSION = 2
 
 # One row per installable component. `engine_id` is the id column of
-# lab/reviews/bart-review/implementation-comparison.csv. `required` components
+# the review's implementation-comparison.csv. `required` components
 # must be installed at the requested version for the manifest to be written.
 COMPONENTS = [
     # component,        engine_id,     language, package,          requested, kind,     required

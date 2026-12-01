@@ -23,8 +23,8 @@
 # The engines must be installed by test/reference/setup.sh. Every record the
 # adapters write goes to DIR/records/ (git-ignored); DIR/summary-<plan>.json
 # holds every comparison with its per-functional differences, standard
-# errors, margins and diagnostics, and is what the parity reports under
-# lab/wiki/parity/ quote. Nothing here chooses a threshold: the manifest
+# errors, margins and diagnostics, and is what the parity reports in the
+# design notes quote. Nothing here chooses a threshold: the manifest
 # does. A failed or inconclusive comparison is written like any other.
 
 using BayesianAdditiveRegressionTrees

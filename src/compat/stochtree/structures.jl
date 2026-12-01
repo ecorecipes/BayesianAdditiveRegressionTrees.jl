@@ -4,7 +4,7 @@
 # ensemble or partition code (include/stochtree/tree.h, ensemble.h and
 # partition_tracker.h are among the eight headers StochTree's notice names as
 # derived from Apache-2.0 projects, and none of their code is used; open
-# decision D14 in lab/wiki/plan/open-decisions.md). The structure below is
+# decision D14 in design note plan/open-decisions). The structure below is
 # this package's node pool, `Tree`, with four things added that the profile
 # must reproduce because they decide the order in which the engine consumes
 # random variates and adds floating-point numbers:

@@ -406,7 +406,7 @@ function run_engine(data, plan, seed_label, dir; package_fit = nothing)
         push!(settings, "offset" => repr(data.offset))
     else
         # wbart centres at fmean and does not rescale: the package's prior in
-        # original units (lab/wiki/parity/bart-r.md, matching checklist).
+        # original units (design note parity/bart-r, matching checklist).
         transform = package_fit.data.transform
         model = package_fit.model
         scale = Float64(transform.scale)

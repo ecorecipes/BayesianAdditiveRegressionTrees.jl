@@ -5,7 +5,7 @@
 # Nothing here uses the package. Trees come from `TreeReference` (complete
 # enumeration of a bounded one-tree support with the literal rule `x <= c`).
 # The mathematics is the Gaussian model of
-# lab/reviews/bart-review/AGENTS.md written as one multivariate normal, which
+# the review's AGENTS.md written as one multivariate normal, which
 # is a different route from the sampler's per-tree residual updates.
 #
 # Model on the transformed scale: `y = f + e`, `e ~ N(0, v I)`,

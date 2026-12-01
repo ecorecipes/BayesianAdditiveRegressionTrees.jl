@@ -82,8 +82,7 @@ every variance is identical, with the system's and with Julia's `log`.
 
 Those fixtures are development evidence. The record is the set a CI
 workflow generates on the project's pinned reference platform, a Linux
-x86-64 runner. The project wiki (`lab/wiki/parity/`) says which of the two
-has been run and gives the numbers.
+x86-64 runner.
 
 ## Running the profile
 

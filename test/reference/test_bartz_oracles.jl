@@ -2,9 +2,9 @@
 # bartz 0.14.0, the engine it was ported from (test/reference/bartz_fixed_depth.jl).
 #
 # - P0 kernel parity, in Float32 on identical inputs. The gates are those of
-#   lab/wiki/plan/parity-mode.md: identical bits where only + - * / sqrt are
+#   design note plan/parity-mode: identical bits where only + - * / sqrt are
 #   involved, at most 1 ULP where one transcendental is. Two recorded
-#   divergences (lab/wiki/parity/bartz-fixed-depth.md) have their own bounds:
+#   divergences (design note parity/bartz-fixed-depth) have their own bounds:
 #   the normalizing sum of bartz's grow choice is XLA's `cumsum`, whose
 #   summation order is not the package's sequential one (observed at most
 #   2 ULP); and the likelihood ratio inherits the 1 ULP of its `log` through

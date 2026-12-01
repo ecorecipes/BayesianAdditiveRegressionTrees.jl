@@ -2,11 +2,11 @@
 # the varying-coefficient model and the partial-linear model.
 #
 # Written for this package (clean room, implementer role) from the
-# maintainer-approved specification lab/wiki/specs/softbart-addendum-1.md
-# (with lab/wiki/specs/softbart.md) and the derivation of the weighted and
-# tempered conditionals in lab/wiki/specs/observation-weights-soft.md. No
+# maintainer-approved specification design note specs/softbart-addendum-1
+# (with design note specs/softbart) and the derivation of the weighted and
+# tempered conditionals in design note specs/observation-weights-soft. No
 # engine source was read. The provenance record is
-# lab/wiki/provenance/native-softbart-addendum.md.
+# design note provenance/native-softbart-addendum.
 #
 # Varying-coefficient model: y = alpha(x) + z beta(x) + e, e ~ N(0, sigma^2 /
 # omega), alpha and beta two soft-tree ensembles. One iteration updates the

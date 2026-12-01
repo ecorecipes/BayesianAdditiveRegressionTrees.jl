@@ -8,7 +8,7 @@
 #   of fused multiply-adds the package does not reproduce, and several
 #   results come from cancellation, so the other kernels are gated by the
 #   scaled error |a - e| / (eps * scale), scale the magnitude the result is
-#   computed from (lab/wiki/parity/bartz-multivariate.md): at most 8, twice
+#   computed from (design note parity/bartz-multivariate): at most 8, twice
 #   the forward-error bound (K + 1) eps * scale of a sum of K + 1 <= 4 terms
 #   (K <= 3). The default priors are summed over up to 400 Float32 rows by
 #   bartz and in Float64 by the package: at most n = 400. These bounds were

@@ -7,18 +7,18 @@
 # residual diagnostics (`check_bart_error_assumptions`).
 #
 # Written by the implementer role from the approved specification
-# lab/wiki/specs/bartmachine.md and its addendum 1 (sections "Workflow
+# design note specs/bartmachine and its addendum 1 (sections "Workflow
 # functions"), Kapelner and Bleich (2016), "bartMachine", Journal of
 # Statistical Software 70(4), sections 4.3, 4.6 and 4.9, Bleich, Kapelner,
 # George and Jensen (2014), Annals of Applied Statistics 8(3), section 3.5
 # (BART-Best), decision 0020 item 4 (a covariate set is permuted jointly), and
 # Royston (1992, 1995) for the Shapiro-Wilk test. No source of bartMachine or
-# of R's shapiro.test was read. Provenance: lab/wiki/provenance/mia-workflow.md.
+# of R's shapiro.test was read. Provenance: design note provenance/mia-workflow.
 #
 # Where the package departs from bartMachine on purpose (joint permutation;
 # null statistics computed like the observed one; valid permutation p-values;
 # refits that keep the interaction constraints; seeded refits) is recorded in
-# lab/wiki/parity/bartmachine.md.
+# design note parity/bartmachine.
 
 # ─── Shared pieces ──────────────────────────────────────────────────────────
 

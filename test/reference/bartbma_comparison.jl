@@ -225,7 +225,7 @@ function engine_models(path, X)
 end
 
 # bartBMA 1.0's spike-and-tree log prior as the specification states it
-# (lab/wiki/specs/bartbma.md, "Spike-and-tree prior"; confirmed by addendum
+# (design note specs/bartbma, "Spike-and-tree prior"; confirmed by addendum
 # 1): a binomial coefficient, the beta-binomial without 1/B(a, b), D
 # subtracted on the log scale and the two inclusion priors exchanged for a
 # stump. Written here, from the specification, to rescore the engine's

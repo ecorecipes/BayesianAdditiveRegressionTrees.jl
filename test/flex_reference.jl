@@ -2,7 +2,7 @@
 # independent enumeration of the rule prior, the tree prior, the exact
 # posterior of one tree (or one tree per ensemble) with the noise variance
 # fixed, and the exact grow-and-prune Metropolis-Hastings kernel. It does not
-# use the package. Written from lab/wiki/specs/flexbart.md and the package's
+# use the package. Written from design note specs/flexbart and the package's
 # stated prior (src/flex/rules.jl header): level sets are Julia `Set`s here,
 # rule probabilities are enumerated (network cuts through every spanning
 # tree), and likelihoods are full multivariate normal densities.

@@ -9,8 +9,8 @@
 # negative controls (SoftBart 1.0.3's unweighted ratio; an added rescaling
 # Jacobian) that the same harness rejects; the two models against the closed
 # forms of single-leaf ensembles; and the interface. Seeds are fixed and were
-# not selected. Derivations: lab/wiki/specs/observation-weights-soft.md and
-# lab/wiki/specs/softbart-addendum-1.md.
+# not selected. Derivations: design note specs/observation-weights-soft and
+# design note specs/softbart-addendum-1.
 
 using LinearAlgebra: I, LowerTriangular, Diagonal
 using StableRNGs: StableRNG

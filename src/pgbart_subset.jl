@@ -6,11 +6,11 @@
 # src/pgbart.jl (Lakshminarayanan, Roy and Teh 2015; Andrieu, Doucet and
 # Holenstein 2010), written from those papers, with the trees and the rule
 # prior of the package's categorical-subset model (src/flex/rules.jl, written
-# from the approved specification lab/wiki/specs/flexbart.md and Deshpande
+# from the approved specification design note specs/flexbart and Deshpande
 # 2025). No PyMC-BART, bartrs or flexBART source was read; PyMC-BART is
 # reimplemented from its paper (Quiroga et al. 2022, arXiv:2206.03619), which
 # names subset rules for categorical predictors without stating their prior.
-# The provenance record is lab/wiki/provenance/particle-gibbs-subset-rules.md.
+# The provenance record is design note provenance/particle-gibbs-subset-rules.
 #
 # The model. `mu = sum_j g(X; T_j, M_j)`, each `T_j` from the rule prior
 # `_FlexRulePrior` (a node at depth d is internal with probability

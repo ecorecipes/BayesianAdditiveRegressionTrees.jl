@@ -1,0 +1,404 @@
+{
+  "spec_version": "1.0.0",
+  "review_date": "2026-11-27",
+  "project_owner": "Simon Frost",
+  "status": "specified_scaffold_not_engine_runner",
+  "implemented_adapters": [],
+  "planned_adapters": [
+    {
+      "id": "bart-r",
+      "status": "not_implemented",
+      "observed_engine_version": "2.9.10",
+      "source_url": "https://github.com/cran/BART",
+      "reference_role": "principal classic Gaussian oracle candidate"
+    },
+    {
+      "id": "dbarts",
+      "status": "not_implemented",
+      "observed_engine_version": "0.9-34",
+      "source_url": "https://github.com/vdorie/dbarts",
+      "reference_role": "principal classic oracle; conditional mutable sampler"
+    },
+    {
+      "id": "bayestree",
+      "status": "not_implemented",
+      "observed_engine_version": "0.3-1.5",
+      "source_url": "https://github.com/cran/BayesTree",
+      "reference_role": "strongest historical alternative exact-classic oracle"
+    },
+    {
+      "id": "bartmachine",
+      "status": "not_implemented",
+      "observed_engine_version": "1.4.2 CRAN; README 1.4.3",
+      "source_url": "https://github.com/kapelner/bartMachine",
+      "reference_role": "independent functional/reference and prediction competitor"
+    },
+    {
+      "id": "xbart",
+      "status": "not_implemented",
+      "observed_engine_version": "R metadata 1.1; Python setup 0.1.7",
+      "source_url": "https://github.com/JingyuHe/XBART",
+      "reference_role": "approximate predictive/acceleration competitor, not exact-classic oracle"
+    },
+    {
+      "id": "stochtree",
+      "status": "not_implemented",
+      "observed_engine_version": "R 0.4.5",
+      "source_url": "https://github.com/StochasticTree/stochtree",
+      "reference_role": "modern functionality comparator; conditional MCMC oracle; GFR separate"
+    },
+    {
+      "id": "pymc-bart",
+      "status": "not_implemented",
+      "observed_engine_version": "0.13.1",
+      "source_url": "https://github.com/pymc-devs/pymc-bart",
+      "reference_role": "PPL/links/particle-Gibbs functionality; qualified target oracle"
+    },
+    {
+      "id": "bartpy",
+      "status": "not_implemented",
+      "observed_engine_version": "0.0.2",
+      "source_url": "https://github.com/JakeColtman/bartpy",
+      "reference_role": "transparent regression reference; not strong oracle until defect audits"
+    },
+    {
+      "id": "bartz",
+      "status": "not_implemented",
+      "observed_engine_version": "0.14.0",
+      "source_url": "https://github.com/bartz-org/bartz",
+      "reference_role": "strong accelerator competitor and conditional exact-constrained oracle"
+    },
+    {
+      "id": "softbart",
+      "status": "not_implemented",
+      "observed_engine_version": "1.0.3",
+      "source_url": "https://github.com/theodds/SoftBART",
+      "reference_role": "primary soft-tree specialist reference, not hard-tree oracle"
+    },
+    {
+      "id": "bcf",
+      "status": "not_implemented",
+      "observed_engine_version": "2.0.2",
+      "source_url": "https://github.com/jaredsmurray/bcf",
+      "reference_role": "primary Gaussian BCF causal reference, not one-forest oracle"
+    },
+    {
+      "id": "flexbart",
+      "status": "not_implemented",
+      "observed_engine_version": "2.0.6",
+      "source_url": "https://github.com/skdeshpande91/flexBART",
+      "reference_role": "primary categorical/network/varying-coefficient specialist"
+    },
+    {
+      "id": "bartbma",
+      "status": "not_implemented",
+      "observed_engine_version": "1.0 archived",
+      "source_url": "https://github.com/BelindaHernandez/BART-BMA",
+      "reference_role": "historical high-dimensional/model-averaging competitor; not exact oracle"
+    },
+    {
+      "id": "bart-jl",
+      "status": "not_implemented",
+      "observed_engine_version": "Project 0.1.0; no releases observed",
+      "source_url": "https://github.com/brandondbutcher/BART.jl",
+      "reference_role": "strongest verified Julia predecessor; API/PTD ideas, not classic oracle"
+    }
+  ],
+  "executable_artifacts": [
+    {
+      "path": "make_kernel_fixtures.py",
+      "purpose": "analytic fixtures only; no sampler or timing",
+      "requires": "Python >=3.9 standard library"
+    },
+    {
+      "path": "gaussian-kernel-fixtures.json",
+      "purpose": "six leaf fixtures, bounded root/stump posterior, detailed balance and IG conditional",
+      "sha256": "f1a3fdcadba597c5b8d7228e516f60ff68ac300b3751eb2cecc7d631128af596",
+      "support": "one tree; depth-one children forced terminal; fixed noise/leaf variances"
+    }
+  ],
+  "output_schema": "reference-output.schema.json",
+  "canonical_gaussian_template": {
+    "model_id": "julia_mvp_local_legal_finite_grid",
+    "likelihood": "gaussian_identity",
+    "routing": "hard_le_left_gt_right",
+    "m": 200,
+    "alpha": 0.95,
+    "beta": 2.0,
+    "k": 2.0,
+    "nu": 3.0,
+    "calibration_q": 0.9,
+    "response_transform": "training range -> [-0.5,0.5]; constant response offset y[1], explicit scale 1 and positive supplied noise calibration",
+    "leaf_variance_formula": "0.25/(k*k*m) on transformed response scale",
+    "noise_shape_formula": "nu/2",
+    "noise_scale_formula": "nu*lambda/2",
+    "lambda_formula": "sigest_transformed^2 * ChiSquared(nu).quantile(1-q)/nu",
+    "requires_realization": [
+      "numeric response offset and scale",
+      "numeric positive sigest_transformed",
+      "numeric positive lambda/IG shape/scale",
+      "frozen cutpoint artifact",
+      "ordered features/hash",
+      "rule/constraint prior profile",
+      "model/transition fingerprints"
+    ],
+    "cutpoints": "sorted distinct training-value adjacent midpoints; representability/tie policy explicit; reference profiles may differ",
+    "variable_mass": "uniform among eligible positive-weight variables; cutpoints uniform within eligible variable",
+    "labelled_rule_multiplicity": "retain every variable/cutpoint-labelled state; do not collapse identical training partitions without mass aggregation",
+    "min_leaf_n": 1,
+    "max_depth": null,
+    "forced_terminal_policy": "split probability zero when no legal rule or at explicit maximum depth",
+    "constraint_policy": "locally normalized legal-rule branching prior; not globally conditioned unrestricted prior",
+    "missing_predictors": "reject in MVP",
+    "categorical_predictors": "reject unencoded; explicit train-fitted one-hot extension later",
+    "weights": "none",
+    "sparsity": "off",
+    "leaf_model": "constant"
+  },
+  "canonical_transition_template": {
+    "algorithm": "local_mh_gibbs",
+    "proposal_weights": {
+      "grow": 0.5,
+      "prune": 0.5,
+      "change": 0.0,
+      "swap": 0.0
+    },
+    "unavailable_moves": "renormalize available types; self-loop when none; no hidden rejection/redraw loop",
+    "grow_node_selection": "uniform legal grow leaves",
+    "prune_node_selection": "uniform cherry parents",
+    "rule_proposal": "same eligible-variable/cut rule mass as prior; compute explicit logq regardless",
+    "tree_update_order": "fixed 1..m backfitting; conditional leaf draws after structure attempt",
+    "variance_update": "IG after complete sampled ensemble sweep",
+    "initialization": "root-only trees; declared initial sigma2",
+    "adaptation": "none for baseline; GFR disabled"
+  },
+  "run_plan": {
+    "executed": false,
+    "seed_labels": [
+      "2026112701",
+      "2026112702",
+      "2026112703",
+      "2026112704",
+      "2026112705"
+    ],
+    "chains": 4,
+    "chain_seed_policy": "record explicit numeric-string chain seeds derived by a pinned mapping; each engine independent RNG streams",
+    "burnin_sweeps": 1000,
+    "saved_draws_per_chain": 1000,
+    "thin_sweeps": 1,
+    "save_schedule": "execute burnin then thin*n_saved sweeps; save every thin-th sweep",
+    "cold_hot": [
+      "cold",
+      "hot"
+    ],
+    "precision": "float64",
+    "threads_per_chain": 1,
+    "blas_threads": 1,
+    "storage_policy": "fixed_probes",
+    "time_limit_s": 7200,
+    "note": "initial planned budgets, not a convergence or runtime promise; predeclared extensions required on diagnostic failure"
+  },
+  "workloads": [
+    {
+      "id": "tiny_bounded",
+      "dataset_id": "tiny_enum",
+      "status": "mathematical_fixture_available_no_sampler",
+      "regime": "exact_target_equivalence",
+      "model_override": "one tree, fixed sigma2=.5/tau2=.25, alpha=.8, max_depth=1, min_leaf=1; listed three cuts; root always grow, stump always prune",
+      "n_train": 4,
+      "n_test": 0,
+      "p": 1,
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "friedman1_n1000",
+      "dataset_id": "friedman1",
+      "status": "not_prepared",
+      "regime": "exact_target_equivalence",
+      "n_train": 1000,
+      "n_test": 250,
+      "p": 10,
+      "noise_sd": 1.0,
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "friedman1_n10000",
+      "dataset_id": "friedman1",
+      "status": "not_prepared",
+      "regime": "exact_predictive",
+      "n_train": 10000,
+      "n_test": 2500,
+      "p": 10,
+      "noise_sd": 1.0,
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "p_gt_n",
+      "dataset_id": "p_gt_n",
+      "status": "not_prepared",
+      "regime": "exact_predictive",
+      "n_train": 24,
+      "n_test": 24,
+      "p": 200,
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "california_canonical",
+      "dataset_id": "california_housing",
+      "status": "not_prepared",
+      "regime": "exact_predictive",
+      "n_train": 16512,
+      "n_test": 4128,
+      "p": 8,
+      "split": "fixed saved 80/20 source IDs, indices pending; optional spatial sensitivity",
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "concrete_canonical",
+      "dataset_id": "uci_concrete",
+      "status": "not_prepared",
+      "regime": "exact_predictive",
+      "n_train": 824,
+      "n_test": 206,
+      "p": 8,
+      "split": "fixed saved 80/20 source IDs; optional repeated folds",
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "adult_probit_extension",
+      "dataset_id": "uci_adult",
+      "status": "not_prepared",
+      "regime": "specialist_predictive",
+      "n_train": 32561,
+      "n_test": 16281,
+      "p_raw": 14,
+      "p_encoded": null,
+      "model_override": "probit with fixed unit latent variance; latent-scale leaf prior; train-fit categorical mapping; no Gaussian response range scaling",
+      "enabled_for_engine_runs": false
+    },
+    {
+      "id": "yearprediction_scale",
+      "dataset_id": "yearpredictionmsd",
+      "status": "blocked_full_source_hash_and_canonical_preparation",
+      "regime": "exact_predictive",
+      "n_train": 463715,
+      "n_test": 51630,
+      "dimension_gate": "validate all 91-column rows, first-column target, full source/member hashes and canonical matrices before benchmark",
+      "enabled_for_engine_runs": false,
+      "p": 90,
+      "raw_columns": 91,
+      "dimension_validation": "first source row inspected; complete row count/widths pending"
+    }
+  ],
+  "dataset_contract": {
+    "dataset_catalog": "../datasets.csv",
+    "prepared_manifests": [],
+    "hash_algorithm": "SHA-256",
+    "canonicalization": "UTF-8 TSV, LF, no row-index column, explicit feature header/order, shortest round-trip Float64; pre-policy missing marker NA",
+    "splits": "save sorted original source-row IDs; no language-specific random split regeneration",
+    "preprocessing_fit_on": "training_only",
+    "source_member_hashes_required": true,
+    "row_feature_matrix_hashes_required": true
+  },
+  "requested_quantities": {
+    "scalar_response_axes": [
+      "chain",
+      "draw",
+      "observation"
+    ],
+    "scalar_parameter_axes": [
+      "chain",
+      "draw"
+    ],
+    "default": [
+      "mean_function_probe",
+      "sigma2",
+      "variable_counts",
+      "tree_size",
+      "log_likelihood"
+    ],
+    "predictive": [
+      "mean_function_test",
+      "outcome_test"
+    ],
+    "inline_policy": "small fixed probes only; large arrays hashed artifacts",
+    "units": "Gaussian predictions original response; sigma2 original squared response units; latent/probability separately named"
+  },
+  "functionals": [
+    "sigma2",
+    "f(probe_i) at frozen row IDs",
+    "original-scale log_likelihood",
+    "mean tree_size",
+    "variable split counts by frozen feature order"
+  ],
+  "diagnostic_policy": {
+    "method": "rank-normalized split R-hat, bulk/tail ESS, mean/quantile MCSE",
+    "screen_rhat_max": 1.01,
+    "screen_ess_bulk_min": 400,
+    "screen_ess_tail_min": 400,
+    "not_a_convergence_guarantee": true,
+    "failure_status": "diagnostics_failed"
+  },
+  "equivalence_policy": {
+    "deterministic_fixture_atol": 1e-11,
+    "deterministic_fixture_rtol": 1e-11,
+    "mean_screen": "abs(delta)<=4*sqrt(mcse_A^2+mcse_B^2)+practical_margin",
+    "margins": "functional-specific margins must be predeclared in prepared comparison manifest, not invented after observing results",
+    "precision_gate": "combined MCSE must be sufficiently smaller than practical margin; otherwise inconclusive",
+    "multiple_comparisons": "predeclared simultaneous control or explicitly labelled screen",
+    "samplewise_rng_equality": false,
+    "different_valid_kernels_allowed_with_same_verified_target": true
+  },
+  "timing_policy": {
+    "download_install_outside_run": true,
+    "phases": [
+      "process_startup",
+      "ingestion",
+      "preprocessing",
+      "compilation",
+      "initialization",
+      "adaptation",
+      "burnin",
+      "sampling_hot",
+      "prediction",
+      "diagnostics",
+      "serialization",
+      "total"
+    ],
+    "phase_boundaries": "nonoverlapping; total independently measured; unresolved lazy compilation flagged inclusive",
+    "cold": "fresh process; OS cache uncontrolled unless explicitly measured/flushed",
+    "hot": "same shape compiled and setup completed",
+    "gpu": "synchronize boundaries; transfer/sync submeasurements included in parent, not double counted",
+    "efficiency": "per-functional bulk ESS / hot sampling elapsed wall time; CPU-seconds efficiency separately; no pseudo-ESS for greedy approximation"
+  },
+  "required_resource_measurements": [
+    "peak RSS",
+    "allocation bytes/count when instrumentable",
+    "device peak memory when instrumentable",
+    "method and null reason for all unavailable measurements"
+  ],
+  "failure_statuses": [
+    "not_implemented",
+    "unsupported_configuration",
+    "model_mismatch",
+    "input_error",
+    "timeout",
+    "out_of_memory",
+    "numerical_error",
+    "diagnostics_failed",
+    "engine_error"
+  ],
+  "semantic_validation_required": [
+    "inline array lengths/shapes/axes",
+    "number of chain seeds and saved counts equals chains",
+    "all emitted numeric values finite",
+    "positive variance priors/draws",
+    "probabilities between zero and one",
+    "accepted <= attempted",
+    "cutpoint order, rule-count and exact model profile",
+    "file hashes/row IDs/feature order",
+    "timing units seconds; memory bytes; allocation count count",
+    "reported ESS/sec recomputes from declared denominator",
+    "no adapter capability without implementation and test"
+  ]
+}

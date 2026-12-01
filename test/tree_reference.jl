@@ -1,5 +1,5 @@
 # Independent reference for the M2 tests (layer T2 of
-# lab/wiki/plan/testing-and-validation.md): complete enumeration of a bounded
+# design note plan/testing-and-validation): complete enumeration of a bounded
 # one-tree support, its prior, its integrated likelihood and the grow/prune
 # transition kernel.
 #
@@ -10,7 +10,7 @@
 # priors and likelihoods, not from local ratios, and its grow side and prune
 # side are written out separately, so a comparison with the package's
 # proposal traces checks the forward and the reverse expressions against
-# independently derived values (lab/reviews/bart-review/AGENTS.md, "Prune uses
+# independently derived values (the review's AGENTS.md, "Prune uses
 # the exact reverse expression; compute it independently in tests").
 #
 # A tree is `nothing` (a leaf) or `(variable, cutpoint_index, left, right)`.

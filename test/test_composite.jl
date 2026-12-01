@@ -1,5 +1,5 @@
 # The composite model of backlog gap 4 (`bart_composite`, src/composite.jl;
-# derivation lab/wiki/specs/composite-model-conditionals.md):
+# derivation design note specs/composite-model-conditionals):
 #
 # - every block's conditional given the chain's own state, against closed
 #   forms computed here from the trees, effects and variance forest;

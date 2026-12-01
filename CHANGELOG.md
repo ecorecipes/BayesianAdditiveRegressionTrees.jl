@@ -4,6 +4,14 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`lab/` leaves the repository.** The wiki, specifications, software
+  review, papers and engine checkouts under `lab/` are a local working
+  folder of the maintainer and are no longer tracked (`.gitignore` ignores
+  `lab/`). The review's benchmark kit and dataset catalogue, which the tests
+  and the benchmark kit read, are byte-for-byte copies under
+  `test/fixtures/bart-review/`. Docstrings, error messages, the docs, the
+  README and the vignettes no longer point to `lab/` paths; code comments
+  name a design note instead. No behaviour changes.
 - **Wave 4 merged into one fit format 9.** The six format-9 branches (bcf
   scales, SoftBart addendum, bartMachine, live updates and the hot deck,
   flexBART, sharded probit BART) share one `_FIELDS_ADDED_V9` and one rule
@@ -61,8 +69,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   fit types need version 9. A probit soft fit refuses weights and
   `temperature != 1`. No fingerprint or pinned draw changes; a default
   `bart_soft` chain is bit-identical to before. The derivation of the
-  weighted conditionals is a draft awaiting review
-  (`lab/wiki/specs/observation-weights-soft.md`).
+  weighted conditionals is a draft awaiting review.
 
 - **bartMachine's interaction constraints, mean and random-forest
   imputation and workflow functions on the MIA model (backlog gaps 13 and
@@ -344,7 +351,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   digest. **Fit format 6:** `_FIELDS_ADDED_V6` adds
   `TransitionConfig.row_block`, `nothing` in a record of versions 1 to 5.
   `resume` inherits the parent's block; the models built on the sampler
-  refuse the keyword. Design: `lab/wiki/plan/within-chain-threading.md`.
+  refuse the keyword.
 
 - **One fit format 5 and numbered transition formats 4 and 5 for backlog
   gaps 7, 10, 11 and 12 (merge before release).** The four branches were
@@ -383,8 +390,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `previous_model_json`).** Continues the chains of a fit, in memory or
   loaded: a new run with its own seed (a seed equal to the parent's is
   refused) whose chain `c` starts at the final state of the parent's chain
-  `c` and runs the parent's model and kernel. Design:
-  `lab/wiki/plan/resume-from-fit.md`. Every `BARTFit` now records that state
+  `c` and runs the parent's model and kernel. Every `BARTFit` now records that state
   in a new field `final_state` (trees and leaf values, `sigma2`, `tau2`, the
   Dirichlet split state), whatever `retain` says. **Fit format version 5**
   (`_FIELDS_ADDED_V5`, `src/serialization.jl`) adds `BARTFit.final_state`
@@ -691,7 +697,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   (`test/fixtures/fit-format-v1/small.bart` was written before the change).
 
 - **One naming scheme for the public API (M10,
-  `lab/wiki/decisions/0016-api-naming.md`).** Every model other than `bart`
+  decision 0016).** Every model other than `bart`
   and `bcf` is fitted by `bart_<model>`, returns a `<Model>Fit` and, where it
   has one, is sampled by a `<Model>Sampler`. Nothing has been released, so the
   old names are removed without deprecations; entries below this one use the
@@ -869,8 +875,8 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `:logit_bernoulli` is now implemented rather than planned. Probit and logit
   share the binary layer; the draws of Gaussian and probit fits are
   unchanged (`test/test_pinned_draws.jl`). The equivalence screen against
-  BART 2.9.10 is in `test/reference/m8-equivalence-manifest.json` and
-  `lab/wiki/parity/bart-r-m8.md`.
+  BART 2.9.10 is in `test/reference/m8-equivalence-manifest.json` and its
+  summaries `test/reference/results/summary-m8-*.json`.
 - **M8 follow-up.** `survival_expansion`, `bart_survival`,
   `survival_function` and `hazard_function` take `time_dependent = a => b`
   (BART's `ztimes` and `zdelta`): covariates that switch on during
@@ -895,8 +901,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   partition of a node's rows has no data-dependent branches; prediction
   visits one tree for a block of rows. A small workload runs at
   precompilation, so the first fit in a session compiles less (load time
-  grows slightly). Measured effects are in
-  `lab/wiki/milestones/m6-performance.md`. `predict!` now allocates two work
+  grows slightly). `predict!` now allocates two work
   vectors per call besides the bin matrix of a chunk. New benchmark scripts:
   `benchmark/profile.jl`, `benchmark/memory.jl`, `benchmark/jet_audit.jl`;
   the M6 gate plans `m6` and `m6-long` in `benchmark/workloads.json`.
@@ -941,8 +946,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `bart-parity-fixture/1` for golden parity fixtures: a manifest and kernel,
   step and trajectory files, with every float stored as its IEEE-754 bit
   pattern beside a checked decimal mirror
-  (`test/reference/parity-fixture.schema.json`,
-  `lab/wiki/specs/parity-fixture-format.md`). Test support in
+  (`test/reference/parity-fixture.schema.json`). Test support in
   `test/parity_support.jl` reads and validates a fixture set and provides
   `ulp_distance`, an array comparer that reports the maximum distance and
   where it occurs, and the three tolerance classes (exact bits, at most
@@ -1150,7 +1154,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `test/reference/test_classic_oracles.jl` is registered, so strict mode
   (`BART_REQUIRE_REFERENCE=true`) now has a suite to run; without the engines
   it is skipped. `test/reference/run_equivalence.jl` runs the long plans
-  outside `Pkg.test()`. Results are in `lab/wiki/parity/`.
+  outside `Pkg.test()`. Summaries are in `test/reference/results/`.
 - **Test-only dependencies.** `MCMCDiagnosticTools` (MIT) and the standard
   library `Statistics`, for rank-normalized split R-hat, effective sample
   sizes and Monte Carlo standard errors in the equivalence screen. No
@@ -1223,7 +1227,8 @@ categorical and missing values. One
 deterministic comparison with another implementation exists (the StochTree
 profile of the compatibility mode), and statistical comparisons with dbarts,
 BART `wbart` and BayesTree on matched models, of which the one with dbarts
-restricted to grow and prune moves passes; see `lab/wiki/parity/`.
+restricted to grow and prune moves passes; the summaries are in
+`test/reference/results/`.
 - **Change and swap moves (roadmap M5, sampler-core strand).** `MoveProposal`
   with four composable weights (grow, prune, change, swap), renormalized
   over the moves available in each tree; `propose_change!`,

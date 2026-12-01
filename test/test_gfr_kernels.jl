@@ -1,6 +1,6 @@
 # Backlog gap 11: the leaf kernels of the grow-from-root sweeps of the M7
 # models (src/gfr.jl; derivation in
-# lab/wiki/provenance/grow-from-root-models.md), at P0:
+# design note provenance/grow-from-root-models), at P0:
 #
 # - the basis kernel's log integrated likelihood against the engine values of
 #   StochTree 0.4.5's multivariate leaf model (fixture set

@@ -5,7 +5,7 @@
 # inference", J. Comput. Graph. Statist. 33(2), 724-735 (arXiv:2204.10963),
 # sections 2.2 (equation 4, the partial residual), 3.1, 3.2 (equations 10 to
 # 12) and 3.3 (Algorithms 1 and 2); equation numbers of the arXiv version. XBART's source was not consulted. Provenance
-# and every reading of the paper: lab/wiki/provenance/xbart-gfr-options.md.
+# and every reading of the paper: design note provenance/xbart-gfr-options.
 #
 # The method is a predictive rule, not a posterior: for each retained draw
 # and each tree l, a new row x falls in a leaf b with training rows R_b. If x

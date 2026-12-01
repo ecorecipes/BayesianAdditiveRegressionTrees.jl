@@ -1,5 +1,5 @@
 # The fit-summarising verbs for every fit type (backlog gap 2 of the
-# feature-superset audit, lab/wiki/plan/open-items.md): partial dependence and
+# feature-superset audit, design note plan/open-items): partial dependence and
 # individual conditional expectation curves, two-variable partial dependence
 # (gap 17, dbarts' and BayesTree's `pd2bart`), split counts and inclusion,
 # acceptance rates and convergence diagnostics.

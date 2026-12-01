@@ -1,6 +1,6 @@
 # Versioned on-disk format of a fit.
 #
-# Written for roadmap M5 (lab/wiki/plan/architecture.md, "serialization.jl:
+# Written for roadmap M5 (design note plan/architecture, "serialization.jl:
 # versioned save and load"). A fit is first turned into a *document*: a tree
 # of `Dict{String,Any}`, `Vector{Any}`, strings, integers, booleans, `nothing`
 # and typed numeric vectors, which names every type it records. Two codecs

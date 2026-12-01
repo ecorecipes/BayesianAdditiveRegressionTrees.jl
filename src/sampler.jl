@@ -1,7 +1,7 @@
 # The backfitting sampler: one chain's state, one sweep, and the embedding
 # interface.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, sections "Integrated leaf
+# Written from the review's AGENTS.md, sections "Integrated leaf
 # likelihood and conditional draws", "Grow/prune Metropolis-Hastings (MH)"
 # (last paragraph) and "Architecture" (`Sampler.jl`). One sweep is:
 #

@@ -1,4 +1,4 @@
-# P0, kernel parity with StochTree 0.4.5 (lab/wiki/plan/parity-mode.md): the
+# P0, kernel parity with StochTree 0.4.5 (design note plan/parity-mode): the
 # deterministic functions of the profile against values the instrumented
 # engine wrote, read from test/fixtures/stochtree-0.4.5-gaussian-mcmc/.
 #

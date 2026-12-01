@@ -1,6 +1,6 @@
 # Feature-superset gap 13: bartMachine's interaction constraints on the MIA
 # model (src/mia.jl), against a reference written here from the rule of
-# lab/wiki/specs/bartmachine-addendum-1.md ("The rule on a path") that does
+# design note specs/bartmachine-addendum-1 ("The rule on a path") that does
 # not use the package's constraint code:
 #
 # - the constrained tree prior of an enumerated support sums to one;

@@ -34,7 +34,7 @@
 #   under the target its specification states.
 #
 # Those failures are recorded divergences of an engine from a stated target
-# (lab/wiki/parity/), not defects of the package: the package under the same
+# (the parity design notes), not defects of the package: the package under the same
 # policy passes against the same exact posterior in every run. The suite
 # asserts that each is still seen, so that a change in an engine pin, in an
 # adapter or in a policy cannot go unnoticed. A comparison that is neither a

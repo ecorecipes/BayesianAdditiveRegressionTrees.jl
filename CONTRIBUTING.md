@@ -1,17 +1,18 @@
 # Contributing to BayesianAdditiveRegressionTrees.jl
 
 Thanks for contributing. This note records the project's conventions so the
-codebase stays consistent. The plan the work follows is in
-`lab/wiki/plan/roadmap.md`.
+codebase stays consistent. The maintainer keeps the plan, design notes and
+reviewed specifications the work follows outside the repository; ask for
+the relevant page before starting a larger change.
 
 ## Licensing comes first
 
 The package is MIT, and several reference BART implementations are GPL. Before
-writing an algorithm, read `lab/wiki/plan/licensing-and-clean-room.md`:
+writing an algorithm, follow the project's clean-room policy:
 
 - Code from a permissively licensed engine may be ported, with a file header
-  naming the upstream project, commit and licence, a provenance record in the
-  wiki, and an entry in `THIRD_PARTY_NOTICES.md`.
+  naming the upstream project, commit and licence, a provenance record kept
+  with the design notes, and an entry in `THIRD_PARTY_NOTICES.md`.
 - An algorithm from a restricted engine is written from papers, manuals and a
   reviewed specification by someone who has not read that engine's source for
   the purpose. If you have read it, say so and write the specification
@@ -51,9 +52,8 @@ writing an algorithm, read `lab/wiki/plan/licensing-and-clean-room.md`:
   iterate on a single file via
   [TestEnv.jl](https://github.com/JuliaTesting/TestEnv.jl). Only the full
   `Pkg.test()` run counts as passing.
-- The test layers, from analytic kernels to cross-engine equivalence, are
-  described in `lab/wiki/plan/testing-and-validation.md`. New numerical
-  behaviour needs an analytic or exhaustive test before any comparison with a
+- The test layers run from analytic kernels to cross-engine equivalence.
+  New numerical behaviour needs an analytic or exhaustive test before any comparison with a
   reference engine. Reverse proposals are computed independently in tests,
   not by negating the forward expression.
 - Deterministic fixtures use `atol = rtol = 1e-11`. Statistical comparisons
@@ -71,8 +71,8 @@ writing an algorithm, read `lab/wiki/plan/licensing-and-clean-room.md`:
   `BART_SKIP_REFERENCE=true` and `BART_REQUIRE_REFERENCE=true` are mutually
   exclusive. No reference suite exists yet, so the strict command currently
   fails by design.
-- Files under `lab/reviews/` are inputs and are not modified; add new
-  fixtures as new versioned files.
+- Files under `test/fixtures/bart-review/` are inputs retained as delivered
+  and are not modified; add new fixtures as new versioned files.
 - Behaviour changes must update `CHANGELOG.md`. A change to a fingerprint's
   canonical serialization must bump its `format` string.
 

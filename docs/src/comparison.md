@@ -194,8 +194,8 @@ moves remains the one engine matched to a stated target.
 | BART 2.9.10 `wbart` | grow and prune | fail, both | fail | not the stated target; matches its own kernel |
 
 The full tables, with every difference, standard error, margin and
-diagnostic, are in the project's parity reports
-(`lab/wiki/parity/` in the repository).
+diagnostic, are in the run summaries under `test/reference/results/` in
+the repository.
 
 ## Reproducing
 

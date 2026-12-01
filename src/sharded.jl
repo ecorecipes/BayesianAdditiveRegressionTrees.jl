@@ -1,13 +1,13 @@
 # Backlog gap 31: R BART's divide-and-combine probit model (`rs.pbart`) and its
 # stratified shard assignment (`stratrs`), from the approved specification
-# lab/wiki/specs/bart-r-rs-pbart-srstepwise.md (implementer role; no engine
+# design note specs/bart-r-rs-pbart-srstepwise (implementer role; no engine
 # source read). The shards are fitted by `bart` with a probit outcome on one
 # cutpoint grid built from all rows, and their draws are pooled with equal
 # weight: the result is the equal-weight mixture of the shard posteriors, an
 # approximation of a different object than the full-data posterior. The
 # engine's quirks (every row of a stratum of one row sent to shard 2, `P > 0`
 # collapsing to two strata, non-integer shard counts, a constant column with a
-# cutpoint) are recorded as divergences in lab/wiki/parity/bart-r-rs-pbart.md,
+# cutpoint) are recorded as divergences in design note parity/bart-r-rs-pbart,
 # not copied.
 
 # A uniformly random permutation of `1:n` (Fisher and Yates).

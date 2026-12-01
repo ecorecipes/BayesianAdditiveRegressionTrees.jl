@@ -1,7 +1,7 @@
 # Grow, prune, change and swap proposals for one tree, with every term of the
 # Metropolis-Hastings ratio kept as a separate number.
 #
-# Grow and prune are written from lab/reviews/bart-review/AGENTS.md, section
+# Grow and prune are written from the review's AGENTS.md, section
 # "Grow/prune Metropolis-Hastings (MH)". With `G(T)` the leaves that have a
 # legal rule and `P(T)` the internal nodes whose two children are leaves, the
 # move type is drawn with the weights renormalized over the types available
@@ -21,7 +21,7 @@
 # child that is forced terminal contributes `1 - p = 1`.
 #
 # Change and swap (Chipman, George and McCulloch 1998, section 3.1) are
-# derived in lab/wiki/specs/change-swap-moves.md. Both keep the shape of the
+# derived in design note specs/change-swap-moves. Both keep the shape of the
 # tree and change the rules of some internal nodes, which moves training rows
 # between the leaves below them. The legal rules (default policy) or the
 # eligible rules (globally conditioned prior) of every node below the changed
@@ -55,7 +55,7 @@
 # records the move there; `commit!` copies them in and edits the tree, and
 # `rollback!` only forgets the record. A rejection therefore leaves the tree,
 # the index buffer and the cached statistics bit-identical with no undo work
-# (lab/wiki/plan/performance.md, "Transactional proposals").
+# (design note plan/performance, "Transactional proposals").
 
 """
     GrowPruneProposal(; grow_weight = 0.5, prune_weight = 0.5)
@@ -125,8 +125,7 @@ Both keep the shape of the tree and move training rows between the leaves
 below the changed node. Their acceptance ratios include the full change of
 the prior over that subtree, so they are exact for every tree prior of
 [`TreePrior`](@ref), including rules that the cutpoint grid allows but that
-would leave a leaf with too few rows (such a proposal is rejected). The
-derivation is in the package's wiki (`lab/wiki/specs/change-swap-moves.md`).
+would leave a leaf with too few rows (such a proposal is rejected).
 The weights change the transition kernel, not the posterior target.
 
 # Example

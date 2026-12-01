@@ -51,7 +51,7 @@ const P2 = (
 # `GridTreeReference.Support`. `:native` is the package's default.
 #
 # - dbarts 0.9-34: rule measure normalized over the grid, leaves non-empty
-#   (lab/wiki/specs/dbarts-gaussian.md, "Tree prior" and "Minimum leaf size
+#   (design note specs/dbarts-gaussian, "Tree prior" and "Minimum leaf size
 #   and support").
 # - BART 2.9.10 `wbart`: variable mass 1/p over all columns that have a
 #   cutpoint, every leaf of a non-root tree at least five rows

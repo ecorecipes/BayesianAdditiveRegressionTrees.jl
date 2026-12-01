@@ -1,5 +1,5 @@
 # Backlog gap 22: XBART's options on the package's grow-from-root machinery
-# and models (derivations in lab/wiki/provenance/xbart-gfr-options.md):
+# and models (derivations in design note provenance/xbart-gfr-options):
 #
 # 1. the no-split multiplier `nosplit_penalty` (He, Yalov and Hahn 2019,
 #    section 3.1 and its footnote; He and Hahn 2023, section 2.1.1);

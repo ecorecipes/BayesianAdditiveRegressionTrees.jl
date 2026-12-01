@@ -1,7 +1,7 @@
 # The default noise-scale estimate used to calibrate the noise prior when the
 # caller supplies none.
 #
-# lab/reviews/bart-review/AGENTS.md, "Model, transformation and prior
+# the review's AGENTS.md, "Model, transformation and prior
 # calibration": "An optional OLS-derived estimate needs a written
 # rank-deficiency/high-dimensional/zero-residual fallback". This file is that
 # written rule. The estimate is an empirical prior convention; the value it

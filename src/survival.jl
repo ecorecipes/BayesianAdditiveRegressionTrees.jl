@@ -1,6 +1,6 @@
 # Time-to-event models (milestone M8).
 #
-# Written from lab/wiki/specs/bart-r-survival.md (R BART 2.9.10 `surv.bart`,
+# Written from design note specs/bart-r-survival (R BART 2.9.10 `surv.bart`,
 # `crisk.bart`, `crisk2.bart`, `recur.bart`, `abart`; approved) and the
 # binary page it rests on, with the package paper (Sparapani, Spanbauer and
 # McCulloch 2021, JSS 97(1), section 5) for the stated models.
@@ -1013,7 +1013,7 @@ function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing
     # The leaf standard deviation is `scale / (2 k sqrt(ntrees))` in log-time
     # units: the range by default, and `2 tau_numerator` for R BART's
     # `tau.num`, which gives `tau_numerator / (k sqrt(ntrees))`
-    # (lab/wiki/specs/bart-r-survival.md, "Accelerated failure time",
+    # (design note specs/bart-r-survival, "Accelerated failure time",
     # "Priors"; superset gap 27).
     scale = tau_numerator === nothing ? range :
             2 * _check_positive("tau_numerator", tau_numerator)

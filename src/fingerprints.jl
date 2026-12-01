@@ -1,6 +1,6 @@
 # Configuration types and fingerprints.
 #
-# Two separate identities (lab/reviews/bart-review/AGENTS.md, "Mission"):
+# Two separate identities (the review's AGENTS.md, "Mission"):
 # the model fingerprint identifies the posterior target, the transition
 # fingerprint identifies the sampler and its schedule. Changing a prior, the
 # tree support, the cutpoint measure, routing, preprocessing or the likelihood
@@ -9,7 +9,7 @@
 #
 # The fields cover `canonical_gaussian_template` and
 # `canonical_transition_template` in
-# lab/reviews/bart-review/benchmark-kit/benchmark-spec.json;
+# test/fixtures/bart-review/benchmark-kit/benchmark-spec.json;
 # test/test_benchmark_kit.jl checks that no template field is left unmapped.
 
 # ─── Supported and planned option values ────────────────────────────────────
@@ -489,7 +489,7 @@ function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256
         # rows, which depends on the split weights and is not computable; with
         # `min_leaf_n = 0` (and no small-node factor, and the eligible-variable
         # mass) there is no such indicator and `Z(s) = 1` exactly
-        # (lab/wiki/specs/dirichlet-split-prior.md, addendum of backlog gap 7).
+        # (design note specs/dirichlet-split-prior, addendum of backlog gap 7).
         exact_grid = constraint_policy === :globally_conditioned_prior && min_leaf_n == 0 &&
                      variable_mass === :uniform_eligible_variables && small_node_n == 0
         (constraint_policy === :local_legal_rule_prior || exact_grid) ||
@@ -806,7 +806,7 @@ struct TransitionConfig
     # ensemble (`initialization = :supplied_ensemble`), or `nothing`. Written
     # to the canonical string (format 3) only when set.
     initial_trees_sha256::Union{Nothing,String}
-    # Gap 12 (lab/wiki/plan/resume-from-fit.md): with `initialization =
+    # Gap 12 (design note plan/resume-from-fit): with `initialization =
     # :resumed`, the parent's transition fingerprint and the digest of the
     # starting states; `nothing` otherwise. Written to the canonical string
     # (format `bart-transition/4`) only when set.

@@ -7,7 +7,7 @@
 #
 # The reference platform is the pinned CI runner (ubuntu-24.04, x86-64) with
 # the R, Python, Java and Julia versions of pins.env; see README.md and
-# lab/wiki/decisions/0009-reference-environment.md.
+# decision 0009.
 # On any other machine this script still works, as a smoke test: it then
 # needs --lenient and writes a manifest marked "lenient": true.
 #

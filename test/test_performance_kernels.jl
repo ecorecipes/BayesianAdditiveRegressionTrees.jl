@@ -1,7 +1,7 @@
 # M6: each faster kernel against the slower form it replaced, written out
 # here independently. Every comparison is exact (`===` or `==` on integers):
 # these optimisations are meant to change no bit of any result
-# (lab/wiki/milestones/m6-performance.md). test_pinned_draws.jl checks the
+# (design note milestones/m6-performance). test_pinned_draws.jl checks the
 # same on whole runs.
 
 # Neumaier's step as it was written before M6, with one sum per call.

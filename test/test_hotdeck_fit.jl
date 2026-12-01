@@ -1,5 +1,5 @@
 # Backlog gap 6: the hot deck inside `bart` (`missing_values = :hotdeck`),
-# from lab/wiki/specs/bart-r-hotdeck-and-weights-addendum-1.md.
+# from design note specs/bart-r-hotdeck-and-weights-addendum-1.
 #
 # The order of a fit is checked step by step, each step against an
 # independent computation: the grids against the grid rule applied to the

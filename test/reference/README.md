@@ -19,11 +19,11 @@ things depend on that:
 
 - **Golden fixtures** for ported kernels are bit-level records. They are only
   comparable if produced on one platform with one compiler, one maths library
-  and no fused multiply-add. See `lab/wiki/plan/parity-mode.md` and
-  `lab/wiki/specs/parity-fixture-format.md`.
+  and no fused multiply-add. The format is
+  `parity-fixture.schema.json`.
 - **Statistical-equivalence runs** against independent engines need the engine
   versions fixed, so a difference can be attributed to the package and not to
-  an upstream release. See `lab/wiki/plan/testing-and-validation.md`.
+  an upstream release.
 
 ## The reference platform
 
@@ -51,7 +51,8 @@ archive's `DESCRIPTION` or package metadata for the version, install it, and
 call nothing else. Do not add anything to this directory that opens, patches
 or prints engine source. Instrumented builds for variate tapes are allowed
 only for engines on the port route, and belong to milestone M4. The licence
-position of each engine is in `lab/wiki/engines/licence-audit.md`.
+position of each engine was audited on 2026-11-27; the audit is kept with
+the project's design notes.
 
 ## Files
 
@@ -63,7 +64,7 @@ position of each engine is in `lab/wiki/engines/licence-audit.md`.
 | `requirements.txt` | Fully resolved Python lock with hashes, for CPython 3.13 on linux x86-64 |
 | `write-manifest.py` | Writes `manifest.json` and fails on any mismatch with the pins |
 | `manifest.schema.json` | JSON Schema (2020-12) for `manifest.json`, schema version 2 |
-| `parity-fixture.schema.json` | JSON Schema for golden parity fixture sets; see `lab/wiki/specs/parity-fixture-format.md` |
+| `parity-fixture.schema.json` | JSON Schema for golden parity fixture sets |
 | `adapters/` | Black-box R adapters for dbarts, BART `wbart` and BayesTree, with their shared code; see "Classic-engine oracles" |
 | `oracle_runner.jl` | Julia side of the oracles: workload preparation, adapter subprocesses, record validation, diagnostics and the equivalence screen |
 | `equivalence-manifest.json` | The predeclared workloads, functionals, margins, chains, run lengths and seeds of the equivalence screen |
@@ -194,8 +195,7 @@ full hash.
   dependency bounds, so resolution on Julia 1.13 may fail.
 
 The maintainer was shown this recommendation and answered "continue"; the
-pins are adopted on that basis and await explicit confirmation
-(`lab/wiki/plan/open-decisions.md`).
+pins are adopted on that basis and await explicit confirmation.
 
 One dependency question remains. BartPy 0.0.2 dates from 2019 and declares
 unpinned dependencies, one of them the retired `sklearn` name. It is
@@ -277,7 +277,7 @@ for smoke tests on other machines and its output is not a reference manifest.
 2. Run a fixture script from this directory in that environment. Parity
    fixtures are written in the format of `parity-fixture.schema.json`;
    statistical-equivalence records use the benchmark kit's output schema
-   (`lab/reviews/bart-review/benchmark-kit/`).
+   (`test/fixtures/bart-review/benchmark-kit/`).
 3. Store the outputs as a Julia artifact with a hash. Each fixture set
    records the script and its hash, the engine version and the manifest hash
    it came from.
@@ -294,7 +294,7 @@ dbarts 0.9-34, BART 2.9.10 (`wbart`) and BayesTree 0.3-1.5 are restricted
 engines: they are run, never read. Each has an adapter in `adapters/`, an R
 script that takes a prepared workload directory and writes one record in the
 benchmark kit's output schema
-(`lab/reviews/bart-review/benchmark-kit/reference-output.schema.json`):
+(`test/fixtures/bart-review/benchmark-kit/reference-output.schema.json`):
 
 ```bash
 Rscript test/reference/adapters/dbarts.R <workload directory> <output.json>
@@ -329,8 +329,7 @@ kit lists (`OracleRunner.semantic_errors`).
 | `bart-r.R` | Variable mass `1/p` over all columns, leaves of at least five rows; cutpoints through `xinfo`; scales through `fmean`, `sigmaf`, `lambda` | unverified; exact-predictive regime only |
 | `bayestree.R` | Grid-normalized rule measure, split probability times 0.001 below five rows; all adjacent midpoints through `usequants` | unverified; exact-predictive regime only |
 
-Why three of the four are unverified, and what was measured, is in
-`lab/wiki/parity/`.
+What was measured is in the summaries under `results/`.
 
 ### Use by the benchmark kit (milestone M6)
 
@@ -398,8 +397,7 @@ the data it produces is. The workflow `.github/workflows/parity-fixtures.yml`
 (manual dispatch) does all of this on the reference runner and uploads the
 sets, their hashes and the check logs. **It has not been run.** The sets in
 `test/fixtures/` were generated on a development machine (macOS arm64) with
-a lenient reference manifest, and say so in their manifests; see
-`lab/wiki/parity/stochtree-gaussian-mcmc.md`.
+a lenient reference manifest, and say so in their manifests.
 
 ## What was checked
 

@@ -900,7 +900,7 @@ end
 fitted(fit::FlexFit) = copy(fit.fitted_mean)
 
 # ─── Prior tree draws and the co-clustering kernel ─────────────────────────
-# lab/wiki/specs/flexbart.md, "Outputs" (rflexBART): independent trees from
+# design note specs/flexbart, "Outputs" (rflexBART): independent trees from
 # the tree prior and, for the training rows, the number of leaves, the
 # singleton and empty leaves, the leaf sizes, the rule counts and the n x n
 # proportion of draws in which two rows share a leaf. Leaf values play no

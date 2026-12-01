@@ -5,11 +5,11 @@
 # model probabilities renormalised over the set; nothing is sampled.
 #
 # Written by the implementer role from the approved functional specification
-# lab/wiki/specs/bartbma.md (verified 2026-11-29), its addendum
-# lab/wiki/specs/bartbma-addendum-1.md (verified 2026-12-01; the calibration
+# design note specs/bartbma (verified 2026-11-29), its addendum
+# design note specs/bartbma-addendum-1 (verified 2026-12-01; the calibration
 # of lambda, probit, the post-hoc Gibbs samplers, the treatment effects, the
 # spike-and-tree prior and the search options) and the arXiv paper they cite.
-# No source of bartBMA was read. Provenance: lab/wiki/provenance/bart-bma.md.
+# No source of bartBMA was read. Provenance: design note provenance/bart-bma.
 #
 # Model (on y* = (y - min y) / (max y - min y) - 1/2): y* | S, O, sigma2 ~
 # N(W O, sigma2 I), O ~ N(0, sigma2 / a I), 1 / sigma2 ~ Gamma(nu / 2, rate
@@ -104,8 +104,8 @@ function _bma_log_stirling2(m::Int, q::Int)
 end
 
 # The spike-and-tree prior of a tree with `k` leaves and `q` distinct split
-# variables, from the components the specification names (lab/wiki/specs/
-# bartbma.md, "Spike-and-tree prior"; addendum 1): the probability of the set
+# variables, from the components the specification names (design note
+# specs/bartbma, "Spike-and-tree prior"; addendum 1): the probability of the set
 # of split variables (beta-binomial, or independent inclusion with
 # probability `p`), a Poisson number of leaves truncated to `q < k <= n` and
 # normalised by `D = P(q < K <= n)` (a tree without split variables is a
@@ -116,7 +116,7 @@ end
 # formula that make it improper (a binomial coefficient, `D` subtracted
 # instead of `log D`, the beta-binomial without `1 / B(a, b)`, the exchanged
 # inclusion prior of a stump and the Poisson term of a stump) are recorded
-# as divergences (lab/wiki/parity/bartbma.md) and not copied.
+# as divergences (design note parity/bartbma) and not copied.
 function _bma_spike_logprior(t::_BMATree, s::NamedTuple, n::Int, p::Int)
     k = count(==(0), t.left)
     vars = Set{Int32}(t.var[v] for v in eachindex(t.var) if t.left[v] != 0)

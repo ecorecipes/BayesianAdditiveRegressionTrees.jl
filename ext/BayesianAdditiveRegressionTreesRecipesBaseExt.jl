@@ -1,5 +1,5 @@
 # Plot recipes for a fit (Plots, through RecipesBase, which Plots loads; see
-# lab/wiki/decisions/0007-plotting-backend.md). One recipe on `BARTFit`,
+# decision 0007). One recipe on `BARTFit`,
 # chosen by the `kind` attribute:
 #
 #     plot(fit)                                   # sigma trace, one line per chain

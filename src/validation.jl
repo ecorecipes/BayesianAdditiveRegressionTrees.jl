@@ -42,7 +42,7 @@ end
 _list_options(options) = join((repr(o) for o in options), ", ")
 
 # Refuse known observation weights in a model that does not take them
-# (lab/wiki/specs/observation-weights-models.md, "Models that do not take
+# (design note specs/observation-weights-models, "Models that do not take
 # weights"). `nothing` means no weights. Where a weighted version of the model
 # is an open item (`planned = true`) the error is a `NotImplementedError`, as
 # for the probit and logit outcomes; where the keyword can never apply, an

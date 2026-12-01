@@ -9,7 +9,7 @@
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
-# provenance record is lab/wiki/provenance/stochtree-gaussian-mcmc-port.md.
+# provenance record is design note provenance/stochtree-gaussian-mcmc-port.
 
 """
     Compat.StochTree(version = v"0.4.5"; math = JuliaMath())
@@ -25,8 +25,8 @@ through: [`JuliaMath`](@ref) (the default), [`SystemLibm`](@ref) (the C
 library of the running system, which is what an engine built on the same
 system calls) or a [`ReplayMath`](@ref).
 
-A profile makes a parity claim, recorded in
-`lab/wiki/parity/stochtree-gaussian-mcmc.md`; it reproduces the engine's
+A profile makes a parity claim, checked against the engine's fixtures in
+the test suite; it reproduces the engine's
 defects too, which [`divergences`](@ref) lists. It is not a recommended way
 to fit a model.
 

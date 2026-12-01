@@ -26,7 +26,7 @@
 # ends with a draw of its forest's leaf variance from its inverse-gamma
 # conditional given that forest's leaves (src/leafscale.jl), which is again
 # an exact conditional update. The provenance record is
-# lab/wiki/provenance/native-bcf.md.
+# design note provenance/native-bcf.
 #
 # Adaptive coding (backlog gap 22; Hahn, Murray and Carvalho 2020, section
 # 5.3, and Krantsevich, He and Hahn 2023, section 3.1, the XBCF model): with
@@ -38,7 +38,7 @@
 # same `BasisSampler` with basis b_{z_i} (its leaves are tau~), and a third
 # block draws b_0 and b_1 from their independent normal conditionals given
 # both forests and sigma2 (`_bcf_draw_coding!`), again an exact conditional
-# update. Derivation: lab/wiki/provenance/xbart-gfr-options.md.
+# update. Derivation: design note provenance/xbart-gfr-options.
 #
 # Variances by arm (backlog gap 22; Krantsevich, He and Hahn 2023, section
 # 3.1, the XBCF model, and the last update of section 3.2.1): with
@@ -52,8 +52,8 @@
 #
 # The propensity's placement, separate covariates and the learned scales
 # (backlog gaps 1 and 3; the approved specification
-# lab/wiki/specs/bcf-note.md and Hahn, Murray and Carvalho 2020, sections 5.2
-# and 5.3; derivation and provenance in lab/wiki/provenance/bcf-scales.md):
+# design note specs/bcf-note and Hahn, Murray and Carvalho 2020, sections 5.2
+# and 5.3; derivation and provenance in design note provenance/bcf-scales):
 #
 # - `include_pi` appends the propensity as the last predictor of the
 #   prognostic forest (`:control`), of the treatment forest (`:moderate`), of
@@ -292,7 +292,7 @@ end
 # the current `delta`: `rule = :exact` gives the full conditional
 # `Gamma((1 + L)/2, rate (1 + S)/2)` under `delta ~ Gamma(1/2, rate 1/2)`;
 # `rule = :bcf` gives bcf 2.0.2's update, `rate (1 + delta S)/2`, which is not
-# that conditional unless `delta = 1` (lab/wiki/specs/bcf-note.md, D5).
+# that conditional unless `delta = 1` (design note specs/bcf-note, D5).
 function _half_cauchy_precision_conditional(nleaves::Integer, S::Real, delta::Real,
     rule::Symbol)
     shape = (1 + nleaves) / 2

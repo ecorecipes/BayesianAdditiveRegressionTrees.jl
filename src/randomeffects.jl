@@ -9,7 +9,7 @@
 # documents for `bart(rfx_group_ids_train, rfx_basis_train)`, with the
 # conditional of the variance components derived from the stated prior (see
 # the divergence `rfx_variance_component_update` of the StochTree profile).
-# The provenance record is lab/wiki/provenance/native-random-effects.md.
+# The provenance record is design note provenance/native-random-effects.
 #
 # The model on the sampler's transformed scale is
 #
@@ -35,7 +35,7 @@ mutable struct _RandomEffectsState
     const scale::Float64
     # Observation precisions (empty: none). With precisions omega the noise of
     # observation i has variance sigma2 / omega_i, and every W'W and W'r below
-    # is W' Omega W and W' Omega r (lab/wiki/specs/observation-weights-models.md).
+    # is W' Omega W and W' Omega r (design note specs/observation-weights-models).
     const precision::Vector{Float64}
 end
 

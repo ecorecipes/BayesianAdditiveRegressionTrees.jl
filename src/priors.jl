@@ -2,7 +2,7 @@
 # of the noise-variance prior, the consistency check deferred from M0 and the
 # constructor of a fully realized `GaussianModelConfig`.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, section "Model,
+# Written from the review's AGENTS.md, section "Model,
 # transformation and prior calibration". All quantities are on the
 # transformed response scale unless a name says otherwise.
 
@@ -272,7 +272,7 @@ function gaussian_model_config(data::BARTData;
 end
 
 # ─── Tree prior ─────────────────────────────────────────────────────────────
-# Written from lab/reviews/bart-review/AGENTS.md, section "Tree prior, rule
+# Written from the review's AGENTS.md, section "Tree prior, rule
 # measure and legal support". The type and the nominal split probability are
 # here; the quantities that need a tree and data (`p_u`, the rule mass, the
 # full log prior and prior simulation) are in treeprior.jl.

@@ -15,7 +15,7 @@
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
-# provenance record is lab/wiki/provenance/stochtree-leaf-regression-port.md.
+# provenance record is design note provenance/stochtree-leaf-regression-port.
 #
 # The multivariate model evaluates its expressions with Eigen 3.4.1, which
 # StochTree vendors. No Eigen code is translated here. What the profile

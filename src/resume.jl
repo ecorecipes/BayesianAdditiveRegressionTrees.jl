@@ -1,7 +1,7 @@
 # Resuming the chains of a fit (gap 12 of the feature-superset audit,
-# lab/wiki/plan/open-items.md; StochTree's `previous_model_json`). Own design,
-# recorded in lab/wiki/plan/resume-from-fit.md; no engine's code was read.
-# Provenance record: lab/wiki/provenance/resume-from-fit.md.
+# design note plan/open-items; StochTree's `previous_model_json`). Own design,
+# recorded in design note plan/resume-from-fit; no engine's code was read.
+# Provenance record: design note provenance/resume-from-fit.
 #
 # A resumed run is a new run with its own seed (definition (b) of the design
 # page): every chain starts at the final state the parent fit recorded for it

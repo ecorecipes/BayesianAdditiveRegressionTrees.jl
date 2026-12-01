@@ -658,7 +658,7 @@ end
 
     @testset "weighted error-precision conditionals in closed form" begin
         # Given the trees, the conditional of P with row precisions omega_i
-        # (lab/wiki/specs/observation-weights-models-amendment-1.md): dense
+        # (design note specs/observation-weights-models-amendment-1): dense
         # Wishart(df + n_obs, (rate + sum omega_i r_i r_i')^-1) over the rows
         # observed (no mask, whole rows masked); with an entry mask, P is
         # diagonal and P_jj ~ Gamma(df_marg / 2 + n_j / 2, rate_jj / 2 +

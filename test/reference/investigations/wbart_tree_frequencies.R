@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Black-box observation behind lab/wiki/parity/bart-r.md, "The divergence":
+# Black-box observation behind design note parity/bart-r, "The divergence":
 # the frequency of every tree structure that wbart (BART 2.9.10) visits on a
 # one-predictor, one-tree problem, from the `treedraws` component of its
 # result. Called by wbart_tree_frequencies.jl, which compares the

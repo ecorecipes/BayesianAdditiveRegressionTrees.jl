@@ -1,7 +1,7 @@
 # M8: time-to-event models (src/survival.jl).
 #
 # - Expansions against the black-box observations recorded in the approved
-#   specification (lab/wiki/specs/bart-r-survival.md, observations 1 to 3
+#   specification (design note specs/bart-r-survival, observations 1 to 3
 #   and 8) and against further black-box runs of R BART 2.9.10's
 #   surv.pre.bart, crisk.pre.bart and recur.pre.bart made in the M8 session
 #   (outputs copied below as literals).

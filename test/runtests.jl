@@ -145,7 +145,7 @@ reference_transition(; kwargs...) =
     _inc("test_validation.jl")
     _inc("test_fingerprints.jl")
     # M1: data layer, prior calibration, Gaussian leaf kernels (layers T1,
-    # T3 and T8 of lab/wiki/plan/testing-and-validation.md).
+    # T3 and T8 of design note plan/testing-and-validation).
     _inc("test_data.jl")
     _inc("test_priors.jl")
     _inc("test_leafmodels.jl")
@@ -308,7 +308,7 @@ reference_transition(; kwargs...) =
     # half-Cauchy and half-normal scales (exact posterior, Geweke, no-data run).
     _inc("test_bcf_scales.jl")
     _inc("test_ecological_interfaces.jl")
-    # The gaps of the feature-superset audit (lab/wiki/plan/open-items.md,
+    # The gaps of the feature-superset audit (design note plan/open-items,
     # "Feature-superset audit (2026-11-30)").
     _inc("test_inspection.jl")
     _inc("test_offset.jl")

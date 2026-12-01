@@ -2,9 +2,9 @@
 # a Tables.jl table to the numeric model matrix the sampler sees.
 #
 # Written for roadmap M5 from the package's own design
-# (lab/wiki/plan/architecture.md, "Public API": "Categorical and missing
+# (design note plan/architecture, "Public API": "Categorical and missing
 # columns are handled by explicit options and otherwise raise an error";
-# lab/reviews/bart-review/AGENTS.md, "MVP contract": preprocessing maps are
+# the review's AGENTS.md, "MVP contract": preprocessing maps are
 # fitted on training rows only). The dummy-coding convention (one indicator
 # for a two-level factor, one per level otherwise) is the one described in
 # the documentation of R's dbarts (`makeModelMatrixFromDataFrame`) and BART

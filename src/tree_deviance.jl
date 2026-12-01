@@ -18,7 +18,7 @@
 # (`_ptd`), whose likelihood term does not depend on the response. The
 # determinant and solve use the matrix determinant lemma and Woodbury's
 # identity when there are fewer leaves than rows, which is this package's
-# own. Provenance: lab/wiki/provenance/tree-deviance.md.
+# own. Provenance: design note provenance/tree-deviance.
 
 # Tree `index` (counted over draws and trees) of a compact forest as a `Tree`.
 function _compact_tree(forest::_ForestDraws{T}, index::Int) where {T}

@@ -2,7 +2,7 @@
 # node, the mass of a rule, the full log prior and prior simulation. The type
 # `TreePrior` and the nominal split probability are in priors.jl.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, section "Tree prior, rule
+# Written from the review's AGENTS.md, section "Tree prior, rule
 # measure and legal support":
 #
 #     p(T | X) = prod_{u internal} p_u pi_u(rule_u)  prod_{u leaf} (1 - p_u),

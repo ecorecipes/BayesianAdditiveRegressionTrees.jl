@@ -4,12 +4,12 @@
 # An adapter takes a prepared workload directory written by
 # test/reference/oracle_runner.jl and writes one record in the benchmark
 # kit's output schema
-# (lab/reviews/bart-review/benchmark-kit/reference-output.schema.json).
+# (test/fixtures/bart-review/benchmark-kit/reference-output.schema.json).
 #
 # Clean-room note. The engines are called through their documented R
 # interface only; nothing here opens, patches or prints engine source. The
 # settings each adapter passes are those listed in the approved
-# specifications under lab/wiki/specs/, sections "Observable behaviour for
+# specifications (design notes specs/), sections "Observable behaviour for
 # black-box matching".
 #
 # No package beyond base R and the engine is used: the reference environment

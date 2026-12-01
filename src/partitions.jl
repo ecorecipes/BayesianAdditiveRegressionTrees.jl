@@ -1,7 +1,7 @@
 # A tree together with the partition of the training observations it induces,
 # and the enumeration of the legal rules of a node.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, sections "Tree prior, rule
+# Written from the review's AGENTS.md, sections "Tree prior, rule
 # measure and legal support" (the set `A_u`, `V_u`, `K_uv`), "Grow/prune
 # Metropolis-Hastings" (last paragraph: partition the indices once, agree
 # with a slow full routing, restore exactly on rejection) and "Architecture"
@@ -371,7 +371,7 @@ _histogram_scratch(data::BARTData) = zeros(Int32, maximum(length, data.cutpoints
 # bounds, found by walking from the node to the root.
 #
 # Written from the definitions of the grid-available cut set and the
-# grid-available variables in lab/wiki/specs/dbarts-gaussian.md, section
+# grid-available variables in design note specs/dbarts-gaussian, section
 # "Notation" (the same definitions are in the two other classic
 # specifications).
 

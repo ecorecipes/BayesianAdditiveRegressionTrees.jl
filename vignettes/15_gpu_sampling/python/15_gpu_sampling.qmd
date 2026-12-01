@@ -23,7 +23,7 @@ differ from the Julia call (its quantile cutpoint grid, its minimum number
 of rows per decision node, its own random streams), so the numbers are not
 expected to agree with the Julia render, and a time measured here includes
 JAX's compilation. The matched comparison of the two samplers is the
-package's parity work (`lab/wiki/parity/` in the repository), not this page.
+package's parity work, not this page.
 
 ## Setup
 

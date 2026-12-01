@@ -1,5 +1,5 @@
 # The M9 comparisons of the fixed-depth model with bartz 0.14.0, the engine
-# it was ported from (lab/wiki/parity/bartz-fixed-depth.md):
+# it was ported from (design note parity/bartz-fixed-depth):
 #
 # - P0 kernel parity: bartz's deterministic functions (eligible ranges, the
 #   leaf choices of the proposal and their probabilities, the partial and

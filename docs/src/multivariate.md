@@ -120,7 +120,9 @@ joint-distribution test (`test/test_fixed_depth_mv.jl`). Against bartz
 the other kernels agree to within the rounding of their sums; the
 statistical screen on two workloads passed 17 of 21 functionals, failed none
 and left 4 short of its convergence gates, so it is inconclusive as a whole.
-Details are in the project's parity report (`lab/wiki/parity/bartz-multivariate.md`).
+The workloads and margins are declared in
+`test/reference/bartz-multivariate-manifest.json`, and the results are the
+summaries `test/reference/results/summary-bartz-mv-*.json`.
 
 ```@docs
 MultivariateSampler

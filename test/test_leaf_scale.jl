@@ -1,5 +1,5 @@
 # Backlog gap 1: the sampled leaf variance (src/leafscale.jl), derived in
-# lab/wiki/provenance/sampled-leaf-variance.md.
+# design note provenance/sampled-leaf-variance.
 #
 # Checks, in the order of CLAUDE.md:
 #

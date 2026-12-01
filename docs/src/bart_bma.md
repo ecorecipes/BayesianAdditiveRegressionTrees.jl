@@ -88,8 +88,9 @@ true
 
 How the package's search, scores and predictions compare with bartBMA 1.0
 on declared workloads, and where the package departs from the engine on
-purpose, is recorded in the repository's report
-(`lab/wiki/parity/bartbma.md`).
+purpose, was measured on workloads declared in
+`test/reference/bartbma-comparison-manifest.json`; the summary of that run
+is `test/reference/results/summary-bartbma.json`.
 
 ```@docs
 bart_bma

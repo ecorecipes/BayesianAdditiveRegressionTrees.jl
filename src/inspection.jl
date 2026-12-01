@@ -1,11 +1,11 @@
 # Tree inspection and a supplied starting ensemble (gap 15 of the
-# feature-superset audit, lab/wiki/plan/open-items.md; R audit rank 11,
+# feature-superset audit, design note plan/open-items; R audit rank 11,
 # other-engines audit G22). Own design: no engine's code or specification is
 # followed. The quantities are those the audit names (dbarts 0.9-34's live
 # trees with per-node data counts, bartMachine's leaf membership of rows and
 # projection weights, BartPy's starting ensemble); their definitions here are
 # the package's own and are stated in the docstrings. Provenance record:
-# lab/wiki/provenance/tree-inspection.md.
+# design note provenance/tree-inspection.
 #
 # Nodes are numbered as the compact retained form stores them (src/fit.jl):
 # breadth first from the root, which is node 1, a node's left child before

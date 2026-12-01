@@ -249,7 +249,7 @@ include("stochtree_import.jl")
 # Resuming the chains of a fit (gap 12; after the fit types it refuses).
 include("resume.jl")
 # Compatibility mode: reference profiles checked against other engines bit
-# for bit. Experimental and unexported; see lab/wiki/plan/parity-mode.md.
+# for bit. Experimental and unexported; see design note plan/parity-mode.
 include("compat/Compat.jl")
 # A first fit, prediction and sampler run while the package image is built
 # (milestone M6).

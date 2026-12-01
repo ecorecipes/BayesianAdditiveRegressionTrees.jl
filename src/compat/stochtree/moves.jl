@@ -13,7 +13,7 @@
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
-# provenance record is lab/wiki/provenance/stochtree-gaussian-mcmc-port.md.
+# provenance record is design note provenance/stochtree-gaussian-mcmc-port.
 #
 # The order of the statements below is the order in which the engine draws
 # random variates and calls `log` and `pow`. Do not reorder them: the parity

@@ -23,7 +23,7 @@
 # N(P^-1 b, P^-1). The structure update is the package's grow/prune
 # Metropolis-Hastings step (proposals.jl): its proposal and prior ratios are
 # used as they are and the likelihood ratio is formed from the expression
-# above. Provenance: lab/wiki/provenance/native-leaf-regression.md.
+# above. Provenance: design note provenance/native-leaf-regression.
 
 using LinearAlgebra: cholesky, Symmetric, logdet, I, ldiv!
 
@@ -75,8 +75,7 @@ is `scale` times the transformed one.
   weights, as for [`bart`](@ref): observation `i` has noise variance
   `v / w_i` (`:precision`) or standard deviation `sqrt(v) w_i`
   (`:sd_multiplier`). Every sum over the rows of a leaf and the noise
-  variance's sum of squares are weighted by the precisions (derivation in
-  the repository's wiki, `specs/observation-weights-models.md`); unit
+  variance's sum of squares are weighted by the precisions; unit
   weights reproduce the unweighted chain bit for bit. The default `sigest`
   ignores the weights. These are precision weights, not frequency weights:
   the conditional of `v` has shape `(ν + n)/2` with `n` the number of rows,
@@ -434,7 +433,7 @@ function sample!(s::BasisSampler, nsweeps)
 end
 
 # Grow-from-root sweeps of the basis model (backlog gap 11; derivation in
-# lab/wiki/provenance/grow-from-root-models.md): every tree in turn is
+# design note provenance/grow-from-root-models): every tree in turn is
 # regrown from the root against its partial residual, the split weights
 # using the integrated likelihood of `_basis_log_marginal` (kernel
 # `_GFRBasisKernel` of gfr.jl), then its coefficients drawn from their

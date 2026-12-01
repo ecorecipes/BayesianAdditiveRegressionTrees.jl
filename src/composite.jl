@@ -4,10 +4,10 @@
 # StochTree's composed `bart()`).
 #
 # Own composition of the package's blocks; no restricted source was opened.
-# The design is lab/wiki/plan/composite-model.md, the conditionals of every
+# The design is design note plan/composite-model, the conditionals of every
 # block given the others are derived in
-# lab/wiki/specs/composite-model-conditionals.md, and the provenance record is
-# lab/wiki/provenance/composite-model.md. The order of the blocks was checked
+# design note specs/composite-model-conditionals, and the provenance record is
+# design note provenance/composite-model. The order of the blocks was checked
 # against StochTree 0.4.5's `bart()` (MIT, R/bart.R, the MCMC loop).
 #
 # On the sampler's transformed scale (the latent scale for probit), with `f`

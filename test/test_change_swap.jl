@@ -1,6 +1,6 @@
 # M5: change and swap moves (src/proposals.jl), against the independent
 # four-move reference of m5_move_reference.jl. Layers T2 to T4 and T8 of
-# lab/wiki/plan/testing-and-validation.md, as for grow and prune in
+# design note plan/testing-and-validation, as for grow and prune in
 # test_proposals.jl and test_grid_policy.jl:
 #
 # - on every enumerated support (the M2 supports under the default prior and

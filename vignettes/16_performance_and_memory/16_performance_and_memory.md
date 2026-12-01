@@ -236,8 +236,7 @@ Threads are used across chains only: a single chain runs on one thread.
 
 ## The recorded benchmark
 
-The repository’s M6 benchmark report
-(`lab/wiki/benchmarks/m6-2026-11-28.md`) compared the package with
+The project’s M6 benchmark report of 2026-11-28 compared the package with
 dbarts and StochTree on Friedman data with 1,000 and 10,000 rows and on
 the Concrete data, four chains per run, on an Apple M3 Pro with one
 thread per engine. Its conclusions, which this vignette does not

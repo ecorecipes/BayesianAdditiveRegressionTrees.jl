@@ -12,7 +12,7 @@
 # The upstream file says of itself that the 53-bit uniform and the two gamma
 # algorithms follow numpy's and that the alias table is "simplified from"
 # Boost.Random's discrete_distribution; see the provenance record,
-# lab/wiki/provenance/stochtree-gaussian-mcmc-port.md, for what that means
+# design note provenance/stochtree-gaussian-mcmc-port, for what that means
 # for this file. The upstream notice is reproduced in THIRD_PARTY_NOTICES.md.
 #
 # The engine draws everything from one `std::mt19937`, whose output ISO C++

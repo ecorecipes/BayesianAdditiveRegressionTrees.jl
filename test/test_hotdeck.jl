@@ -1,7 +1,7 @@
 # M8: hot-deck imputation (src/hotdeck.jl).
 #
 # The law of the imputed values, against exact probabilities derived from the
-# rule of the specification (lab/wiki/specs/bart-r-hotdeck-and-weights.md,
+# rule of the specification (design note specs/bart-r-hotdeck-and-weights,
 # "Training rows"): the r-th missing entry of a column is uniform over the
 # n_obs + r - 1 values then present. On a small column all joint outcomes
 # are enumerated (a Polya urn) and two columns of one row are independent;

@@ -1,7 +1,7 @@
 # M9 test support (soft trees): an independent statement of the soft-tree
 # model and of the exact posterior of a one-tree problem. It does not use the
 # package. Written from Linero and Yang (2018) and the approved specification
-# lab/wiki/specs/softbart.md (gate, leaf weights, integrated likelihood).
+# design note specs/softbart (gate, leaf weights, integrated likelihood).
 
 module M9SoftReference
 

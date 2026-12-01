@@ -1,5 +1,5 @@
 # M9, bartMachine features: the MIA model (src/mia.jl). Layers T2 to T4 and
-# T8 of lab/wiki/plan/testing-and-validation.md, against references written
+# T8 of design note plan/testing-and-validation, against references written
 # here that do not use the package's MIA code:
 #
 # - the rule prior of a node with missing values sums to one over its support

@@ -1,9 +1,9 @@
 # Prediction of an MIA fit on a KernelAbstractions device (backlog gap 21;
 # bartMachine 1.4.2 added GPU prediction). Own design from the package's MIA
 # tree representation (mia.jl, `_MIAForests`) and the rule of the approved
-# specification lab/wiki/specs/bartmachine.md ("Rules", "Missing data"): a
+# specification design note specs/bartmachine ("Rules", "Missing data"): a
 # present value goes left when `x_j <= c`, a missing value follows the rule's
-# direction. Provenance: lab/wiki/provenance/mia-device-prediction.md.
+# direction. Provenance: design note provenance/mia-device-prediction.
 #
 # Routing is made exact on every device by replacing each comparison of
 # floats by a comparison of integers. For each model-matrix column `j` let

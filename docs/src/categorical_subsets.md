@@ -236,4 +236,5 @@ under the nested variable rule (the package runs them), and its slope
 ensembles in a heteroskedastic model get the variance ensemble's default
 priors. A statistical-equivalence screen against
 flexBART 2.0.6, declared before it was run, is recorded in the repository
-(`lab/wiki/parity/flexbart.md`).
+(`test/reference/m9-flexbart-manifest.json` and the summaries
+`test/reference/results/summary-m9-flexbart-*.json`).

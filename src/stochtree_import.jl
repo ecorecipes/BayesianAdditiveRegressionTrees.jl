@@ -17,7 +17,7 @@
 #   Copyright (c) 2023-2025 stochtree authors, MIT License
 #
 # The upstream notice is reproduced in THIRD_PARTY_NOTICES.md and the
-# provenance record is lab/wiki/provenance/stochtree-json-import.md.
+# provenance record is design note provenance/stochtree-json-import.
 #
 # The arithmetic follows StochTree's order: each draw sums its trees in tree
 # order from zero (a leaf regression adds leaf times basis column, column by

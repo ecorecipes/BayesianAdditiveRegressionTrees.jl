@@ -17,7 +17,7 @@
 # tree, and the host adds the group totals in group order. The number of
 # groups depends only on the number of rows. A seed therefore gives the same
 # chain, bit for bit, on every backend whose arithmetic is IEEE on `+` and `-`.
-# Provenance: lab/wiki/provenance/fixed-depth-heap-sampler.md.
+# Provenance: design note provenance/fixed-depth-heap-sampler.
 
 module BayesianAdditiveRegressionTreesKernelAbstractionsExt
 
@@ -303,7 +303,7 @@ end
 # every cycle `q` but the last is complete. Each group total is therefore the
 # same floating-point sum, and the host adds the group totals in global group
 # order, so the chain equals the single-device chain bit for bit.
-# Provenance: lab/wiki/provenance/fixed-depth-sharded-rows.md.
+# Provenance: design note provenance/fixed-depth-sharded-rows.
 
 BART._fd_is_backend(::KA.Backend) = true
 
@@ -442,7 +442,7 @@ end
 # The rules are compared as integer ranks computed on the host
 # (src/mia_device.jl), so the path of a row is the host's on every device;
 # the sum over trees is made from zero in tree order in `T`, as on the host.
-# Provenance: lab/wiki/provenance/mia-device-prediction.md.
+# Provenance: design note provenance/mia-device-prediction.
 
 @kernel function _mia_predict_kernel!(out, @Const(rank), @Const(var), @Const(cutrank),
     @Const(missleft), @Const(left), @Const(right), @Const(value), @Const(start), ntrees::Int)

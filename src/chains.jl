@@ -1,5 +1,5 @@
 # Several chains for the model entry points that run their own samplers
-# (milestone M11, lab/wiki/milestones/m11-uniform-models.md).
+# (milestone M11, design note milestones/m11-uniform-models).
 #
 # The convention is the one of `bart` (src/fit.jl): a run has one seed; chain
 # `c` draws from the stream `_chain_rng(seed, c)`, which depends on `(seed, c)`

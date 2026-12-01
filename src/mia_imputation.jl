@@ -2,13 +2,13 @@
 # `impute_missingness_with_rf_impute` (feature-superset gap 14).
 #
 # Written by the implementer role from the approved specification addendum
-# lab/wiki/specs/bartmachine-addendum-1.md (section "Random-forest
+# design note specs/bartmachine-addendum-1 (section "Random-forest
 # imputation", the algorithms of rfImpute and missForest as stated there),
 # Stekhoven and Buehlmann (2012), "MissForest - non-parametric missing value
 # imputation for mixed-type data", Bioinformatics 28(1), 112-118, section 2 and
 # Algorithm 1, and decisions 0019 (item 4) and 0020 (item 3). No source of
 # bartMachine, randomForest or missForest was read. Provenance:
-# lab/wiki/provenance/mia-imputation.md.
+# design note provenance/mia-imputation.
 #
 # Two imputers, as bartMachine uses them:
 #

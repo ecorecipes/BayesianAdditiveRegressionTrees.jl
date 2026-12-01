@@ -40,8 +40,7 @@ The thresholds are those Vehtari, Gelman, Simpson, Carpenter and Bürkner
 
 MCMCDiagnosticTools is a weak dependency rather than a dependency: through
 StatsFuns it loads `libRmath`, which is GPL-licensed, and the package keeps
-GPL binaries out of its runtime dependencies
-(`lab/wiki/plan/licensing-and-clean-room.md` in the repository).
+GPL binaries out of its runtime dependencies.
 
 ## What the checks can show
 

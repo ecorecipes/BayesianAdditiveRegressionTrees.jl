@@ -42,11 +42,11 @@ makedocs(;
         # The search index covers every page of the manual and grows with it
         # (560 KiB at M10, over the 500 KiB default warning); 1 MiB still
         # loads quickly. Page sizes keep the default limits: a page over
-        # 100 KiB is split instead (lab/wiki/milestones/m10-completion.md).
+        # 100 KiB is split instead (design note milestones/m10-completion).
         search_size_threshold_warn = 2^20,
     ),
     # Pages are added as their features land; the site does not document an
-    # unbuilt feature (lab/wiki/plan/package-style.md).
+    # unbuilt feature (design note plan/package-style).
     pages = [
         "Home" => "index.md",
         "Getting Started" => "getting_started.md",

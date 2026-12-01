@@ -9,7 +9,7 @@
 # the whole test suite there. The suite instead checks the two consequences
 # that matter for speed: the inferred return type of a sweep is concrete and
 # a sweep allocates nothing (test/test_performance_kernels.jl). The output of
-# this script at M6 is recorded in lab/wiki/milestones/m6-performance.md.
+# this script at M6 is recorded in design note milestones/m6-performance.
 #
 # `@report_opt` reports runtime dispatch and captured variables in code of
 # this package reached from the call; error paths (string building in a

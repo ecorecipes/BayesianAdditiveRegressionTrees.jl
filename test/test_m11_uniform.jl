@@ -1,4 +1,4 @@
-# Milestone M11 (lab/wiki/milestones/m11-uniform-models.md): the model family
+# Milestone M11 (design note milestones/m11-uniform-models): the model family
 # made uniform where it is defined.
 #
 # - Several chains: for every entry point that gained `nchains`, a seed alone
@@ -9,7 +9,7 @@
 #   here without the package (dense normal densities and Gaussian conditioning,
 #   quadrature, complete enumeration of a small tree support with
 #   tree_reference.jl), and unit weights against the unweighted chain bit for
-#   bit. The derivations are in lab/wiki/specs/observation-weights-models.md.
+#   bit. The derivations are in design note specs/observation-weights-models.
 # - The draw-based verbs: `predict(...; draws = true)` against the posterior
 #   mean, credible intervals against the quantiles of those draws, and the
 #   posterior predictive draws against the draws of the mean plus the noise

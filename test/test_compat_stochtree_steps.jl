@@ -1,4 +1,4 @@
-# P1a, stepwise parity with StochTree 0.4.5 (lab/wiki/plan/parity-mode.md):
+# P1a, stepwise parity with StochTree 0.4.5 (design note plan/parity-mode):
 # from a state the instrumented engine saved, consuming the variates the
 # engine consumed, one transition must give the engine's next state.
 #

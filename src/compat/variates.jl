@@ -1,6 +1,6 @@
 # Variate sources for compatibility mode.
 #
-# Written for this package from lab/wiki/plan/parity-mode.md ("Variate
+# Written for this package from design note plan/parity-mode ("Variate
 # sources"); nothing here is ported from an engine.
 #
 # Every kernel of a reference profile takes its random numbers from a variate

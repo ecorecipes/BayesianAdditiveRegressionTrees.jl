@@ -2,7 +2,7 @@
 # likelihood of one leaf, the conditional of the leaf value and the
 # conditional of the noise variance.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, section "Integrated leaf
+# Written from the review's AGENTS.md, section "Integrated leaf
 # likelihood and conditional draws". `v` is the noise variance and `tau2` the
 # leaf prior variance, both on the transformed response scale; both are
 # variances, never standard deviations.
@@ -130,7 +130,7 @@ LeafSufficientStats(n::Integer, sum::Real, sumsq::Real) =
 # results agree bit for bit) and `@inbounds` on the loops that call this.
 # Both made the compiled statistics kernel slower on Apple M3 (1.96 ns per
 # row and pass pair as written, 2.7 with TwoSum, 2.6 with `@inbounds`);
-# lab/wiki/milestones/m6-performance.md.
+# design note milestones/m6-performance.
 @inline function _compensated_add(s::T, c::T, x::T) where {T<:AbstractFloat}
     t = s + x
     c += ifelse(abs(s) >= abs(x), (s - t) + x, (x - t) + s)

@@ -1,6 +1,6 @@
 # Strict arithmetic for compatibility mode.
 #
-# Written for this package from lab/wiki/plan/parity-mode.md ("What controls
+# Written for this package from design note plan/parity-mode ("What controls
 # the last bit"); nothing here is ported from an engine.
 #
 # A reference profile must compute with the reference's operation order and,

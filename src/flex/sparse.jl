@@ -1,7 +1,7 @@
 # The sparse Dirichlet prior on the splitting variables of one ensemble of
 # the categorical-subset model (backlog gap 5).
 #
-# Written from lab/wiki/specs/flexbart-addendum-1.md, "The sparse prior as
+# Written from design note specs/flexbart-addendum-1, "The sparse prior as
 # implemented" (approved 2026-12-01), and the package's own rule prior
 # (src/flex/rules.jl). For ensemble r with predictor set S_r, p_r = |S_r|,
 #
@@ -35,7 +35,7 @@
 # coordinate, F3, does not occur). The update always covers S_r (the
 # engine's several-ensemble heteroskedastic sampler covers every predictor,
 # F1, which is recorded as a divergence and not copied). The provenance
-# record is lab/wiki/provenance/flex-sparse-prior.md.
+# record is design note provenance/flex-sparse-prior.
 
 mutable struct _FlexSparse
     const vars::Vector{Int}

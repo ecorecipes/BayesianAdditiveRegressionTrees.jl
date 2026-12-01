@@ -1,6 +1,6 @@
 # Hard routing of observations through a tree.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, "MVP contract": `x[v] <= c`
+# Written from the review's AGENTS.md, "MVP contract": `x[v] <= c`
 # goes left, otherwise right, and equality, repeated extrema, values outside
 # the training range and rows never seen in training follow the same rule.
 # The fast path compares bin indices (`x <= c[k]` exactly when `bin < k`, see

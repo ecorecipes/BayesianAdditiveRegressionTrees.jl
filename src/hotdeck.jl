@@ -1,6 +1,6 @@
 # Hot-deck imputation of missing predictor values (milestone M8).
 #
-# Written from lab/wiki/specs/bart-r-hotdeck-and-weights.md, part 1 (R BART
+# Written from design note specs/bart-r-hotdeck-and-weights, part 1 (R BART
 # 2.9.10's imputation in `gbart`; approved). Each missing entry is filled
 # independently of the response and of the other columns: entries are
 # visited in row order and, within a row, by column; for entry (i, j) a donor
@@ -142,7 +142,7 @@ end
 
 # ─── The hot deck inside `bart` (backlog gap 6) ─────────────────────────────
 #
-# Written from lab/wiki/specs/bart-r-hotdeck-and-weights-addendum-1.md
+# Written from design note specs/bart-r-hotdeck-and-weights-addendum-1
 # (approved 2026-12-01 after its review), which places R BART's imputation
 # in the order of a `gbart` fit: the cutpoint grid of each column from its
 # observed values; the default noise scale from the rows with every
@@ -150,7 +150,7 @@ end
 # hot deck, training rows first and test rows after, once per chain from the
 # chain's own stream; then the sampler, which never revisits the imputed
 # entries. Where the package departs from R BART on purpose is listed on
-# lab/wiki/parity/bart-r-hotdeck-in-fit.md.
+# design note parity/bart-r-hotdeck-in-fit.
 
 const _MISSING_VALUE_OPTIONS = (:error, :hotdeck)
 

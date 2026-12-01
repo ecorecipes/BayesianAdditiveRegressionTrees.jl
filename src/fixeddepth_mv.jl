@@ -33,10 +33,10 @@
 # sanitize_y, compute_scale_related_attrs). The tree proposal and the heap
 # layout are those of src/fixeddepth.jl. Error scales of one per row are the
 # package's observation weights (backlog gap 7, own derivation from
-# lab/wiki/specs/observation-weights-models.md). Not ported: per-component
+# design note specs/observation-weights-models). Not ported: per-component
 # error scales, sparsity,
 # the decision-node minimum, storage units and quantization, sharding. The
-# random streams and their order of use are this package's own. Provenance: lab/wiki/provenance/fixed-depth-multivariate.md.
+# random streams and their order of use are this package's own. Provenance: design note provenance/fixed-depth-multivariate.
 #
 # The model, for `K` outcome components and row `i`:
 #
@@ -872,8 +872,7 @@ function _mv_sampler(data::BARTData{T,B}, Yt::Matrix{Float64}, kinds::Vector{Sym
     if raw !== nothing
         any(k -> k === :binary, kinds) && throw(NotImplementedError("weights",
             "observation weights with a binary component", "weights with every " *
-            "component continuous (a weighted probit likelihood is a different model; " *
-            "lab/wiki/specs/observation-weights-models.md)"))
+            "component continuous (a weighted probit likelihood is a different model)"))
         _precision_weights!(precision, raw, convention)
         all(isone, precision) && empty!(precision)
     end

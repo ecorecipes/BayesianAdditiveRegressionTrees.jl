@@ -21,7 +21,7 @@
 # test/reference/stochtree/m7/rfx-kernels.cpp, which compiles the engine's
 # own expressions against those headers. The upstream notice is reproduced
 # in THIRD_PARTY_NOTICES.md and the provenance record is
-# lab/wiki/provenance/stochtree-random-effects-port.md.
+# design note provenance/stochtree-random-effects-port.
 
 """
     StochTreeRandomEffects(groups, basis; working_mean = nothing, group_mean = nothing,

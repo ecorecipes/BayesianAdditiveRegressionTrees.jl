@@ -29,7 +29,7 @@ include(joinpath(_TESTDIR, "reference", "bartbma_comparison.jl"))
         # Score parity (gap 20): the engine's own models rescored by the
         # package. The manifest declares criteria but no predictions; the
         # verdicts below are those of the first run (2026-12-01,
-        # lab/wiki/parity/bartbma.md), asserted so that any change, in either
+        # design note parity/bartbma), asserted so that any change, in either
         # direction, is seen. Two are failures on record: the median of the
         # exact interval of a single model differs from the engine's by about
         # 1e-8 on the transformed scale (the lower and upper bounds agree to

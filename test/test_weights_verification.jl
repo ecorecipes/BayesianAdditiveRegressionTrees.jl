@@ -1,5 +1,5 @@
-# Independent verification of lab/wiki/specs/observation-weights-models.md
-# (report: lab/wiki/specs/observation-weights-models-verification.md).
+# Independent verification of design note specs/observation-weights-models
+# (report: design note specs/observation-weights-models-verification).
 #
 # The checks here do not reuse the specification's argument. They are:
 #

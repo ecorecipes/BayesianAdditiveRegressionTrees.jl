@@ -1,5 +1,5 @@
 # M2: grow and prune proposals (src/proposals.jl). This file holds the M2
-# gate of lab/wiki/plan/roadmap.md: complete enumeration of bounded one-tree
+# gate of design note plan/roadmap: complete enumeration of bounded one-tree
 # supports, with the prior, the posterior, every transition probability and
 # detailed balance checked against the independent reference of
 # tree_reference.jl (layer T2), then the invariants of the cached state along
@@ -14,7 +14,7 @@ using StableRNGs: StableRNG
 #    the larger flow;
 #  - the posterior is stationary within M2_STATIONARY_ATOL per state.
 # The observed residuals are recorded in
-# lab/wiki/milestones/m2-trees-and-moves.md (largest: row 2.2e-16, flow
+# design note milestones/m2-trees-and-moves (largest: row 2.2e-16, flow
 # 1.9e-15 relative, stationarity 1.4e-16, on one machine). Each bound is
 # between 45 and 75 times the largest observed, to allow for the exponential
 # and logarithm of another platform's mathematical library.

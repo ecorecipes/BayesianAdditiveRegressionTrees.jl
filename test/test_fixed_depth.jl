@@ -1,6 +1,6 @@
 # M9, "Fixed-depth and GPU": the fixed-depth (heap-layout) model ported from
 # bartz 0.14.0 (src/fixeddepth.jl), on the host. Layers T2 to T4 and T8 of
-# lab/wiki/plan/testing-and-validation.md, against the independent references
+# design note plan/testing-and-validation, against the independent references
 # of tree_reference.jl, grid_tree_reference.jl and ensemble_reference.jl
 # (none of which uses the package):
 #

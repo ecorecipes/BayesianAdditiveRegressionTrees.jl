@@ -16,6 +16,28 @@ roadmap and the design pages under `lab/wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
 
+## `lab/` is local only
+
+`lab/` (the wiki, the specifications, the software review, downloaded papers
+and the reference engines' source under `lab/code/`) is the maintainer's
+working folder on the development Mac. It is git-ignored and is not part of
+the repository; there is no separate repository for it. Every path under
+`lab/` in this file refers to that local folder. An agent working in a git
+worktree reaches it through a symlink from the worktree's `lab` to the main
+checkout's `lab/` (`ln -s <main checkout>/lab lab`). The `.gitignore` entry
+`lab/` matches only a directory, so git lists the link as untracked: never
+stage it (no `git add -A` or `git add .` in a worktree with the link).
+
+Nothing the repository ships or runs may depend on `lab/`: the suite, the
+docs build, the benchmark kit and the vignettes run without it. Inputs the
+tests read live under `test/fixtures/` (the review's benchmark kit is in
+`test/fixtures/bart-review/`). Docstrings, error messages, the docs, the
+README and the vignettes never send a reader to a `lab/` path; cite the
+decision number (`decision 0019`), the paper, a file that is in the
+repository or the docs page. A code comment names a wiki page as
+`design note <section>/<name>`, for example `design note specs/flexbart` for
+`lab/wiki/specs/flexbart.md`.
+
 Correctness here means, in this order: **the analytic and exhaustive tests
 pass** (closed-form kernels, complete enumeration of small state spaces,
 detailed balance), and then **parity or statistical equivalence with a named
@@ -86,8 +108,9 @@ margin after a result; lengthen a chain, and record the change under the
 manifest's `amendments`. A failed or inconclusive screen is a result to
 report, never a pass, and a recorded divergence of an engine from its
 specification is not a defect to fix in the package. The long runs are made
-by `test/reference/run_equivalence.jl`, outside `Pkg.test()`; the reports
-are under `lab/wiki/parity/`.
+by `test/reference/run_equivalence.jl`, outside `Pkg.test()`; their
+summaries are tracked under `test/reference/results/`, and the reports are
+under `lab/wiki/parity/` (local only).
 
 Deterministic fixtures are compared at `atol = rtol = 1e-11`. That is not a
 sampling tolerance. An assertion is not loosened to make it pass and not
@@ -147,8 +170,9 @@ the two engines sample the same posterior; matched comparisons are M4.
 ## Benchmarks
 
 The benchmark kit is in `benchmark/` (its README describes it); reports with
-their hardware and software manifests are under `lab/wiki/benchmarks/`. A
-number goes into the README, docs or wiki only from such a report. JET is
+their hardware and software manifests are under `lab/wiki/benchmarks/`
+(local only). A number goes into the README, docs or wiki only from such a
+report, cited by name and date, not by path. JET is
 not a dependency: `benchmark/jet_audit.jl` (type stability of the sweep) and
 `benchmark/jet_entry_points.jl` (error analysis of every fitting function)
 run in a temporary environment.
@@ -181,8 +205,9 @@ session**, and do not hold both roles in one session.
 Permissively licensed engines (StochTree, bartz, Butcher's BART.jl, BartPy)
 may be ported from `lab/code/permissive/`. A ported file carries a header
 naming the upstream project, commit and licence, gets a provenance record in
-the wiki, and its notice is added to `THIRD_PARTY_NOTICES.md` in the same
-change.
+the (local) wiki, and its notice is added to `THIRD_PARTY_NOTICES.md` in the
+same change, where the record is named by its identifier
+(`provenance/<name>`).
 
 Dependencies follow the same rule: a runtime dependency must be permissively
 licensed including the binaries it loads. `Rmath` (loads GPL `libRmath`) and
@@ -191,15 +216,21 @@ vignette environments.
 
 ## Files that are inputs
 
-Do not modify anything under `lab/reviews/`. The review, the benchmark
-specification, the output schema and `gaussian-kernel-fixtures.json` are
-retained as delivered; the test suite checks the fixture file's SHA-256. New
-fixtures are added as new versioned files elsewhere.
+Do not modify anything under `test/fixtures/bart-review/`. The benchmark
+kit there (the benchmark specification, the output schema,
+`gaussian-kernel-fixtures.json` and the kit's README and generator) and the
+dataset catalogue `datasets.csv` are byte-for-byte copies of the review's
+files, retained as delivered; the test suite checks the fixture file's
+SHA-256. The originals, with the review itself and `AGENTS.md`, stay under
+the local `lab/reviews/`, which is not modified either. New fixtures are
+added as new versioned files elsewhere under `test/fixtures/`.
 
 ## Wiki upkeep
 
-`lab/wiki/` is the project's working memory (`lab/wiki/conventions.md`). Every
-session that changes code or evidence ends with three actions:
+`lab/wiki/` is the project's working memory (`lab/wiki/conventions.md`). It
+is local only and never committed, but its upkeep is still required. Every
+session that changes code or evidence ends with three actions in the main
+checkout's `lab/wiki/` (through the symlink from a worktree):
 
 1. Update the milestone page under `lab/wiki/milestones/` with what was
    implemented, which tests were run and their output, what is unresolved and

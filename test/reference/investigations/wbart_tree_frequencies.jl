@@ -1,4 +1,4 @@
-# Black-box observation behind lab/wiki/parity/bart-r.md, "The divergence".
+# Black-box observation behind design note parity/bart-r, "The divergence".
 # Runs wbart_tree_frequencies.R and prints, for every tree structure of a
 # one-predictor, one-tree problem, the frequency with which wbart visits it
 # beside its exact posterior probability under the target the specification

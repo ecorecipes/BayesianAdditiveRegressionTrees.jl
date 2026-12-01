@@ -5,7 +5,7 @@
 transition of a named release of another BART engine closely enough to be
 checked against it bit for bit. Nothing in this module is exported, its
 interface may change in any release. It ships with the package (decision
-0017). The design is `lab/wiki/plan/parity-mode.md`.
+0017). The manual's compatibility-mode page describes the design.
 
 A profile makes a parity claim, not a modelling recommendation: it
 reproduces its engine's conventions and its defects, which its divergence

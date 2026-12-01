@@ -8,7 +8,7 @@
 # Assoc. 116(534), 756-769, whose leaves `lambda` have `exp(lambda) ~ Gamma`;
 # StochTree 0.4.5 fits the same model (`OutcomeModel(link = "cloglog")`,
 # after Alam et al. 2025). The provenance record is
-# lab/wiki/provenance/native-cloglog.md.
+# design note provenance/native-cloglog.
 #
 # Labels y in {0, ..., K-1}. With eta(x) = sum_t lambda_t(x) and cutpoint
 # increments gamma_0 = 0, gamma_1, ..., gamma_{K-2},
@@ -292,7 +292,7 @@ function _cloglog_tree_terms!(st::_CloglogState, t::Int)
 end
 
 # A grow-from-root sweep (backlog gap 11; derivation in
-# lab/wiki/provenance/grow-from-root-models.md): the latents, then every tree
+# design note provenance/grow-from-root-models): the latents, then every tree
 # regrown from the root given the latents and the other trees, the split
 # weights using the integrated likelihood of `_cloglog_leaf_log_marginal` (a
 # `_GFRGammaKernel` with x = s, y = w and both scales 1) and its leaves drawn

@@ -1,4 +1,4 @@
-# Backlog gaps 2 and 17 (lab/wiki/plan/open-items.md, "Feature-superset audit"):
+# Backlog gaps 2 and 17 (design note plan/open-items, "Feature-superset audit"):
 # partial dependence (one and two variables), split counts, acceptance rates,
 # convergence diagnostics and Chains for every fit type, and the explicit
 # refusals where a verb is not defined.

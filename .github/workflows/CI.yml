@@ -159,7 +159,7 @@ jobs:
   equivalence-m8-m9:
     # The full plans of the M8 and M9 statistical-equivalence screens on the
     # pinned reference platform (until M10 they had run on the development
-    # machine only; lab/wiki/plan/open-items.md). One job per screen, so a
+    # machine only; design note plan/open-items). One job per screen, so a
     # screen's six-hour limit is its own. Manual only: dispatch CI.yml with
     # `run_m8_m9_equivalence`. Margins, chains and seeds are those declared
     # in each screen's manifest under test/reference/; nothing here changes

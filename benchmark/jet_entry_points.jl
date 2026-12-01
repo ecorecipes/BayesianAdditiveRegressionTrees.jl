@@ -9,7 +9,7 @@
 # (a method that does not exist for an inferred argument type, an undefined
 # name, a field that does not exist). Each entry point is called once on a
 # small problem first, so the call is known to run. The output at M10 is
-# recorded in lab/wiki/milestones/m10-completion.md.
+# recorded in design note milestones/m10-completion.
 
 using JET, BayesianAdditiveRegressionTrees
 const BART = BayesianAdditiveRegressionTrees

@@ -1,5 +1,5 @@
 # Within-chain threading of the classic sweep (backlog gap 9; design in
-# lab/wiki/plan/within-chain-threading.md). Own design, no engine source.
+# design note plan/within-chain-threading). Own design, no engine source.
 #
 # The option `row_block = B` of `bart` and `BARTSampler` splits the row work
 # of a sweep over threads. Every row-parallel computation here works on a

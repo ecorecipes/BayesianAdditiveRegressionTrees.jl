@@ -1,7 +1,7 @@
 # Backlog gap 11: grow-from-root sweeps in bcf, bart_basis,
 # bart_random_effects, bart_heteroskedastic and bart_cloglog, and feature
 # subsampling (src/gfr.jl and the model files; derivation in
-# lab/wiki/provenance/grow-from-root-models.md).
+# design note provenance/grow-from-root-models).
 #
 # Checks, in the order of CLAUDE.md:
 #

@@ -51,7 +51,8 @@ against exact posteriors (Gaussian with one and two trees, and probit)
 Where bartMachine 1.4.2 differs (its grow and prune ratios, its eligibility
 rule, its finite libraries of random variates), and how far its predictions
 and split counts are from the package's on declared workloads, is recorded in
-the repository's parity report (`lab/wiki/parity/bartmachine.md`).
+the repository (`test/reference/bartmachine-equivalence-manifest.json` and
+the summaries `test/reference/results/summary-bartmachine-*.json`).
 
 With KernelAbstractions loaded, `predict` and `fitted` take a `device`, as
 for [fixed-depth fits](fixed_depth.md): the rules are compared as integer

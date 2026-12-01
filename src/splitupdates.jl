@@ -1,6 +1,6 @@
 # The state of a sampler's split prior and the conditional updates of the
 # Dirichlet sparse prior. The types are in splitpriors.jl; the derivation is
-# summarized there and given in full in lab/wiki/specs/dirichlet-split-prior.md.
+# summarized there and given in full in design note specs/dirichlet-split-prior.
 
 # ─── The state of a sampler's split prior ───────────────────────────────────
 

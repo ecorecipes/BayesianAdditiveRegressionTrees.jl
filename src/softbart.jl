@@ -6,8 +6,8 @@
 # and sparsity", JRSS-B 80(5), sections 2.1 to 2.5 and supplement S.1,
 # Linero (2022), "SoftBart: Soft Bayesian Additive Regression Trees", arXiv
 # 2210.16375, and the maintainer-approved functional specification
-# lab/wiki/specs/softbart.md. No engine source was read. The provenance
-# record is lab/wiki/provenance/native-softbart.md.
+# design note specs/softbart. No engine source was read. The provenance
+# record is design note provenance/native-softbart.
 #
 # Model, on the normalised scale. A soft tree routes x left at branch b with
 # probability psi_b(x) = logistic((c_b - x_{j_b}) / tau), tau the tree's
@@ -251,7 +251,7 @@ end
 
 # The same with per-row precisions `p` (observation i has variance
 # sigma^2 / p_i): Q = Phi' P Phi / sigma^2 + I / sigma_mu^2, b = Phi' P r /
-# sigma^2 (lab/wiki/specs/observation-weights-soft.md). `p` holds the product
+# sigma^2 (design note specs/observation-weights-soft). `p` holds the product
 # of the temperature and the observation precisions; a row with p_i = 0 does
 # not enter the likelihood. `logp` is the sum of log p_i over the `m` rows
 # with p_i > 0, so that `logm` is the log density of those rows. An empty `p`

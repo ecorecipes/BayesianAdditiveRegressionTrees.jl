@@ -1,13 +1,13 @@
 # Syntax and shape checks of the benchmark kit retained from the review, and
 # of the correspondence between its two canonical templates and the
-# configuration types. The kit is read, never written: files under
-# lab/reviews/ are inputs.
+# configuration types. The kit is read, never written: the files under
+# test/fixtures/bart-review/ are inputs retained as delivered.
 #
 # This is contract validation only. No engine is run and nothing here is a
 # benchmark.
 
 @testset "Benchmark kit contract" begin
-    kit = joinpath(_REPO, "lab", "reviews", "bart-review", "benchmark-kit")
+    kit = joinpath(_REPO, "test", "fixtures", "bart-review", "benchmark-kit")
     spec_path = joinpath(kit, "benchmark-spec.json")
     schema_path = joinpath(kit, "reference-output.schema.json")
     fixtures_path = joinpath(kit, "gaussian-kernel-fixtures.json")

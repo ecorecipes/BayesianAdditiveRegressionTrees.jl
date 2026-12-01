@@ -116,8 +116,10 @@ functional:
   value rather than drawing it;
 - the concentration is drawn on a 999-point grid rather than continuously.
 
-The statistical-equivalence screen in `lab/wiki/parity/softbart.md` measures
-the effect of each on the posterior.
+The statistical-equivalence screen declared in
+`test/reference/m9-softbart-manifest.json` measures the effect of each on
+the posterior; its summaries are
+`test/reference/results/summary-m9-softbart-*.json`.
 
 ## SoftBart's further options
 

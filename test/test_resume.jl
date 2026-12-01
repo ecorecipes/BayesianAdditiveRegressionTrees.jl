@@ -1,5 +1,5 @@
 # Gap 12 of the feature-superset audit: resuming the chains of a fit
-# (lab/wiki/plan/resume-from-fit.md). A resumed run is a new run with its own
+# (design note plan/resume-from-fit). A resumed run is a new run with its own
 # seed that starts every chain at the final state its parent recorded, so
 # the tests check (1) that the recorded final state is the chain's state
 # after its last sweep, which a hand-driven sampler with the same seed

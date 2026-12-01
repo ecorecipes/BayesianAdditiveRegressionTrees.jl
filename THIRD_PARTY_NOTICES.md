@@ -1,21 +1,21 @@
 # Third-party notices
 
 This file reproduces the licence notices of third-party code that has been
-**ported into** this package, as the clean-room policy requires
-(`lab/wiki/plan/licensing-and-clean-room.md`, rule 4). It does not list
-dependencies installed by the package manager, which carry their own
-licences, and it does not list engines that are only run as black-box oracles
-in tests.
+**ported into** this package, as rule 4 of the project's clean-room policy
+requires. It does not list dependencies installed by the package manager,
+which carry their own licences, and it does not list engines that are only
+run as black-box oracles in tests. Provenance records are kept with the maintainer's design notes,
+outside the repository, and are named here by their identifier.
 
 ## Register
 
 | Upstream project | Version or commit | Licence | Files in this repository | Provenance record |
 | :---- | :---- | :---- | :---- | :---- |
-| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl`; `src/stochtree_import.jl` | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`, `lab/wiki/provenance/stochtree-gfr-port.md`, `lab/wiki/provenance/stochtree-leaf-regression-port.md`, `lab/wiki/provenance/stochtree-random-effects-port.md`, `lab/wiki/provenance/stochtree-variance-forest-port.md`, `lab/wiki/provenance/stochtree-bcf-port.md`, `lab/wiki/provenance/stochtree-cloglog-port.md`, `lab/wiki/provenance/stochtree-json-import.md` |
-| NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
-| Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md` |
-| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `lab/wiki/provenance/fixed-depth-heap-sampler.md`, `lab/wiki/provenance/fixed-depth-multivariate.md`, `lab/wiki/provenance/fixed-depth-split-priors.md`, `lab/wiki/provenance/fixed-depth-sharded-rows.md` |
-| BART.jl (Butcher) | commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c` (2020-06-16, `Project.toml` version 0.1.0) | MIT | `src/tree_deviance.jl` | `lab/wiki/provenance/tree-deviance.md` |
+| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl`; `src/stochtree_import.jl` | `provenance/stochtree-gaussian-mcmc-port`, `provenance/stochtree-gfr-port`, `provenance/stochtree-leaf-regression-port`, `provenance/stochtree-random-effects-port`, `provenance/stochtree-variance-forest-port`, `provenance/stochtree-bcf-port`, `provenance/stochtree-cloglog-port`, `provenance/stochtree-json-import` |
+| NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
+| Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
+| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `provenance/fixed-depth-heap-sampler`, `provenance/fixed-depth-multivariate`, `provenance/fixed-depth-split-priors`, `provenance/fixed-depth-sharded-rows` |
+| BART.jl (Butcher) | commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c` (2020-06-16, `Project.toml` version 0.1.0) | MIT | `src/tree_deviance.jl` | `provenance/tree-deviance` |
 
 ## StochTree
 
@@ -36,21 +36,21 @@ in tests.
   (complementary log-log outcomes, M7 part 4), and `src/stochtree_import.jl`
   (reading StochTree's saved-model JSON and its prediction rules, backlog
   gap 30). The other files under `src/compat/` contain no ported code.
-- Provenance records: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`,
-  `lab/wiki/provenance/stochtree-gfr-port.md`,
-  `lab/wiki/provenance/stochtree-leaf-regression-port.md`,
-  `lab/wiki/provenance/stochtree-random-effects-port.md`,
-  `lab/wiki/provenance/stochtree-variance-forest-port.md`,
-  `lab/wiki/provenance/stochtree-bcf-port.md`,
-  `lab/wiki/provenance/stochtree-cloglog-port.md`,
-  `lab/wiki/provenance/stochtree-json-import.md`
+- Provenance records: `provenance/stochtree-gaussian-mcmc-port`,
+  `provenance/stochtree-gfr-port`,
+  `provenance/stochtree-leaf-regression-port`,
+  `provenance/stochtree-random-effects-port`,
+  `provenance/stochtree-variance-forest-port`,
+  `provenance/stochtree-bcf-port`,
+  `provenance/stochtree-cloglog-port`,
+  `provenance/stochtree-json-import`
 
 Only StochTree's own code was translated. Nothing was taken from the headers
 its dependency notice (`CPP_DEPS_LICENSE.md`) attributes to Apache-2.0
 projects, nor from its vendored dependencies. The upstream file
 `include/stochtree/distributions.h` credits NumPy and Boost.Random in its
 comments for algorithms it implements; their notices are reproduced below
-as a precaution (decision D16 in `lab/wiki/plan/open-decisions.md`).
+as a precaution (decision D16 of the project's open decisions).
 
 `test/reference/stochtree/instrumentation.patch` and
 `test/reference/stochtree/instrumentation-gfr.patch` are patches to
@@ -114,7 +114,7 @@ SOFTWARE.
   translation was made from StochTree's text, which StochTree licenses
   under MIT; this notice is reproduced in case any expression in that text
   derives from NumPy's.
-- Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
+- Provenance record: `provenance/stochtree-gaussian-mcmc-port`
 
 ```text
 Copyright (c) 2005-2026, NumPy Developers.
@@ -169,7 +169,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   https://github.com/boostorg/random at tag `boost-1.86.0` (git ref
   `29ac88879985418c6284587485d0ad8c36e33cbc`), fetched on 2026-11-28 (M10).
   Only that header comment was read; no Boost code was read or copied.
-- Provenance record: `lab/wiki/provenance/stochtree-gaussian-mcmc-port.md`
+- Provenance record: `provenance/stochtree-gaussian-mcmc-port`
 
 ```text
 Boost Software License - Version 1.0 - August 17th, 2003
@@ -225,10 +225,10 @@ DEALINGS IN THE SOFTWARE.
   `test/reference/adapters/bartz_multivariate.py` call bartz and contain none
   of its code (the latter replicates, to recover its Bartlett factor, the
   six-line body of bartz's `_sample_wishart_bartlett`).
-- Provenance records: `lab/wiki/provenance/fixed-depth-heap-sampler.md`,
-  `lab/wiki/provenance/fixed-depth-multivariate.md`,
-  `lab/wiki/provenance/fixed-depth-split-priors.md`,
-  `lab/wiki/provenance/fixed-depth-sharded-rows.md`
+- Provenance records: `provenance/fixed-depth-heap-sampler`,
+  `provenance/fixed-depth-multivariate`,
+  `provenance/fixed-depth-split-priors`,
+  `provenance/fixed-depth-sharded-rows`
 
 ```text
 MIT License
@@ -263,7 +263,7 @@ SOFTWARE.
 - Licence: MIT
 - Files in this repository: `src/tree_deviance.jl` (the posterior tree
   deviance, `ptd` of `src/proposals.jl`, adapted to hard trees)
-- Provenance record: `lab/wiki/provenance/tree-deviance.md`
+- Provenance record: `provenance/tree-deviance`
 
 ```text
 Copyright (c) 2019 Brandon Butcher, University of Iowa
@@ -299,7 +299,7 @@ the ported code:
 - Version or commit: <tag or full commit hash>
 - Licence: <SPDX identifier>
 - Files in this repository: <paths under src/ or ext/ that contain ported code>
-- Provenance record: <path under lab/wiki/provenance/>
+- Provenance record: <identifier of the provenance record, provenance/<name>>
 
 <The upstream copyright and permission notice, reproduced in full.>
 ```

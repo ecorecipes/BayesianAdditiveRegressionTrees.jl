@@ -1,7 +1,7 @@
 # A sampled leaf variance (backlog gap 1 of the feature-superset audit).
 #
 # Written for this package from its own derivation, recorded in
-# lab/wiki/provenance/sampled-leaf-variance.md. Every leaf value of every
+# design note provenance/sampled-leaf-variance. Every leaf value of every
 # tree of a forest is a priori `mu ~ N(0, tau2)` independently given `tau2`,
 # and `tau2 ~ InverseGamma(a, b)` (density proportional to
 # `tau2^(-a - 1) exp(-b / tau2)`). Nothing else in the model involves `tau2`:

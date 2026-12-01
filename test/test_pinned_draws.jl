@@ -6,7 +6,7 @@
 # optimisations on the recording platform below, and every optimisation that
 # is meant to be bit-identical must leave them unchanged. A digest is moved
 # only by a deliberate, documented change of the arithmetic, never to make
-# this test pass (lab/wiki/milestones/m6-performance.md).
+# this test pass (design note milestones/m6-performance).
 #
 # Every value is written as the hexadecimal bit pattern of the number, so a
 # change in the last bit of any draw changes the digest.

@@ -1,6 +1,6 @@
 # The M9 comparisons of the fixed-depth model with vector leaves
 # (src/fixeddepth_mv.jl) with bartz 0.14.0, the engine it was ported from
-# (lab/wiki/parity/bartz-multivariate.md):
+# (design note parity/bartz-multivariate):
 #
 # - P0 kernel parity: bartz's deterministic multivariate functions (the
 #   stabilized Cholesky factor, the leaf terms, the likelihood terms and

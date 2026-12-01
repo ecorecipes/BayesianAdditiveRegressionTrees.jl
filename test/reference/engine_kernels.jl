@@ -2,9 +2,9 @@
 # from the approved addenda (milestone M4, oracle close-out), and their
 # stationary distributions on the one-tree supports of the tiny problems.
 #
-#   lab/wiki/specs/bart-r-wbart-gaussian-addendum-1.md
-#   lab/wiki/specs/dbarts-gaussian-addendum-1.md
-#   lab/wiki/specs/bayestree-gaussian-addendum-1.md
+#   design note specs/bart-r-wbart-gaussian-addendum-1
+#   design note specs/dbarts-gaussian-addendum-1
+#   design note specs/bayestree-gaussian-addendum-1
 #
 # and the approved pages they amend (sections "Transition"). Nothing here is
 # taken from engine source, and nothing here uses the package.

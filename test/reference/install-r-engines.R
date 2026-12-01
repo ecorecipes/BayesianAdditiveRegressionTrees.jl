@@ -39,7 +39,7 @@ cran_urls <- function(pkg, version) {
 }
 
 # SHA-256 values are those of the CRAN archives downloaded for the licence
-# audit on 2026-11-27 (lab/wiki/engines/licence-audit.md). The dated
+# audit on 2026-11-27 (design note engines/licence-audit). The dated
 # package-manager snapshot serves repacked source archives with different
 # hashes, so engine archives always come from CRAN itself.
 engines <- list(

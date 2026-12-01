@@ -1,8 +1,8 @@
 # Retained draws, the fitted-model object and the high-level `bart`.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, "Architecture and
+# Written from the review's AGENTS.md, "Architecture and
 # illustrative public API" (`n_saved` semantics, separate chain and draw
-# axes, explicit retention) and lab/wiki/plan/performance.md, "Memory"
+# axes, explicit retention) and design note plan/performance, "Memory"
 # (retention policies, compact trees).
 
 # ─── Compact retained trees ─────────────────────────────────────────────────
@@ -194,7 +194,7 @@ end
 # ─── Final chain state ──────────────────────────────────────────────────────
 
 # The state of one chain after its last sweep (gap 12,
-# lab/wiki/plan/resume-from-fit.md): the whole Markov chain state, from which
+# design note plan/resume-from-fit): the whole Markov chain state, from which
 # `resume` continues it. The ensemble is in the compact form of the retained
 # trees (one draw), `sigma2` and `tau2` on the transformed scale in the fit's
 # float type (`sigma2` is one for a binary outcome; `tau2` is the fixed leaf

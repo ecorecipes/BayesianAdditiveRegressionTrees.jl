@@ -1,6 +1,6 @@
 # bcf's propensity placement, separate covariates, treatment coding and the
 # learned scales (backlog gaps 3 and 1; the approved specification
-# lab/wiki/specs/bcf-note.md, decision 0020 item 6, src/bcf.jl).
+# design note specs/bcf-note, decision 0020 item 6, src/bcf.jl).
 #
 # Checks, in the order of CLAUDE.md:
 #

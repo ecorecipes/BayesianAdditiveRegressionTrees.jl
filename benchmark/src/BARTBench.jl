@@ -3,7 +3,7 @@
 # the R adapters, record completion and validation, and summaries.
 #
 # The record format is the kit's per-seed output schema
-# (lab/reviews/bart-review/benchmark-kit/reference-output.schema.json),
+# (test/fixtures/bart-review/benchmark-kit/reference-output.schema.json),
 # validated with the project's own checker (test/parity_support.jl) and the
 # semantic checks of the oracle runner (test/reference/oracle_runner.jl),
 # which this module reuses rather than duplicates: workload directories are

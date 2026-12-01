@@ -21,8 +21,8 @@
 # split probabilities are updated from the first sweep (bartz starts at half
 # the burn-in). The Poisson variates are the package's own (Knuth's exact
 # gamma-binomial recursion). Provenance:
-# lab/wiki/provenance/fixed-depth-split-priors.md; the derivation is the
-# addendum of lab/wiki/specs/dirichlet-split-prior.md.
+# design note provenance/fixed-depth-split-priors; the derivation is the
+# addendum of design note specs/dirichlet-split-prior.
 #
 # The model is that of `FixedDepthSampler` with `min_leaf_n = 0`: the grid
 # prior, whose rule mass at node `u` is `w_v / e_u(w) / K_uv` with `e_u` the

@@ -1,8 +1,8 @@
 # The variance ensemble of the heteroskedastic categorical-subset model
 # (backlog gap 5, flexBART's `sigma(...)` term).
 #
-# Written from lab/wiki/specs/flexbart.md, "Heteroskedastic Gaussian" and
-# "Non-conjugate updates", and lab/wiki/specs/flexbart-addendum-1.md,
+# Written from design note specs/flexbart, "Heteroskedastic Gaussian" and
+# "Non-conjugate updates", and design note specs/flexbart-addendum-1,
 # "Heteroskedastic ensemble". On the internal scale
 #
 #     y~_i ~ N(mu(x_i), exp(lambda(x_i))),   lambda = sum of M_v trees,
@@ -41,7 +41,7 @@
 # approximations of both directions (identity Jacobian), hence exact; then
 # every leaf by an independence Metropolis-Hastings step with proposal q,
 # also exact. The provenance record is
-# lab/wiki/provenance/flex-heteroskedastic.md.
+# design note provenance/flex-heteroskedastic.
 
 function _FlexVariance(ens::_FlexEnsemble, n::Int)
     return _FlexVariance(ens, zeros(n), zeros(n), zeros(Int, 6))

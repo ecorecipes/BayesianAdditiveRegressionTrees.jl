@@ -1,6 +1,6 @@
 # Prediction from retained trees, in original response units.
 #
-# Written from lab/reviews/bart-review/AGENTS.md: "Return
+# Written from the review's AGENTS.md: "Return
 # `f_original = c_y + s_y * f`, `sigma_original = s_y * sqrt(v)` ... Generate
 # outcome draws as `c_y + s_y * (f + sqrt(v) * z)`, `z ~ N(0, 1)`.
 # Mean-function credible intervals and noisy predictive intervals are

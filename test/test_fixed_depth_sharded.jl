@@ -3,7 +3,7 @@
 # `data` axis of a device mesh). The rows are divided along the work groups
 # of the single-device kernel, so a seed must give the single-device chain
 # bit for bit (the argument is in the extension and in
-# lab/wiki/provenance/fixed-depth-sharded-rows.md). Here the devices are
+# design note provenance/fixed-depth-sharded-rows). Here the devices are
 # several instances of the KernelAbstractions CPU backend, each holding its
 # own arrays; Metal with the CPU backend is in test/gpu/test_metal.jl.
 

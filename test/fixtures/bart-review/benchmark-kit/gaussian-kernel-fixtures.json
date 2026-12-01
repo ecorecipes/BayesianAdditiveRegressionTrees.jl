@@ -1,0 +1,219 @@
+{
+  "fixture_version": "1.0",
+  "purpose": "Deterministic analytic unit fixtures, not empirical BART benchmarks",
+  "variance_convention": "sigma2 and tau2 are variances, not standard deviations",
+  "leaf_fixtures": [
+    {
+      "name": "empty_leaf",
+      "residuals": [],
+      "sigma2": 1.0,
+      "tau2": 0.25,
+      "n": 0,
+      "sum": 0.0,
+      "sum_of_squares": 0.0,
+      "log_marginal_including_constants": -0.0,
+      "conditional_mu": {
+        "mean": 0.0,
+        "variance": 0.25
+      }
+    },
+    {
+      "name": "single_observation",
+      "residuals": [
+        0.75
+      ],
+      "sigma2": 1.0,
+      "tau2": 0.25,
+      "n": 1,
+      "sum": 0.75,
+      "sum_of_squares": 0.5625,
+      "log_marginal_including_constants": -1.2555103088617776,
+      "conditional_mu": {
+        "mean": 0.15000000000000002,
+        "variance": 0.2
+      }
+    },
+    {
+      "name": "centered_residuals",
+      "residuals": [
+        -1.0,
+        -0.5,
+        0.5,
+        1.0
+      ],
+      "sigma2": 0.5,
+      "tau2": 0.0625,
+      "n": 4,
+      "sum": 0.0,
+      "sum_of_squares": 2.5,
+      "log_marginal_including_constants": -4.992192325752883,
+      "conditional_mu": {
+        "mean": 0.0,
+        "variance": 0.041666666666666664
+      }
+    },
+    {
+      "name": "nonzero_sum",
+      "residuals": [
+        1.0,
+        2.0,
+        -0.5
+      ],
+      "sigma2": 0.7,
+      "tau2": 0.2,
+      "n": 3,
+      "sum": 2.5,
+      "sum_of_squares": 5.25,
+      "log_marginal_including_constants": -5.594509601095845,
+      "conditional_mu": {
+        "mean": 0.3846153846153847,
+        "variance": 0.1076923076923077
+      }
+    },
+    {
+      "name": "tied_residuals",
+      "residuals": [
+        0.3,
+        0.3,
+        0.3,
+        0.3
+      ],
+      "sigma2": 0.01,
+      "tau2": 0.5,
+      "n": 4,
+      "sum": 1.2,
+      "sum_of_squares": 0.36,
+      "log_marginal_including_constants": 2.7933815463219864,
+      "conditional_mu": {
+        "mean": 0.29850746268656714,
+        "variance": 0.0024875621890547263
+      }
+    },
+    {
+      "name": "weak_leaf_prior",
+      "residuals": [
+        -0.2,
+        0.4
+      ],
+      "sigma2": 3.0,
+      "tau2": 1e-06,
+      "n": 2,
+      "sum": 0.2,
+      "sum_of_squares": 0.20000000000000004,
+      "log_marginal_including_constants": -2.9698230195217903,
+      "conditional_mu": {
+        "mean": 6.666662222225185e-08,
+        "variance": 9.999993333337778e-07
+      }
+    }
+  ],
+  "bounded_tree_fixture": {
+    "model": "One hard tree; mu leaves integrated out; fixed noise and leaf variances",
+    "x": [
+      0.0,
+      1.0,
+      2.0,
+      3.0
+    ],
+    "residuals": [
+      -1.0,
+      -0.5,
+      0.5,
+      1.0
+    ],
+    "sigma2": 0.5,
+    "tau2": 0.25,
+    "alpha": 0.8,
+    "max_depth": 1,
+    "min_leaf_n": 1,
+    "root_split_probability": 0.8,
+    "child_split_probability": 0.0,
+    "cutpoint_prior": "Uniform over the three listed global midpoint cutpoints",
+    "routing": "x <= cutpoint goes left; x > cutpoint goes right",
+    "proposal": "Root always attempts grow, chooses cutpoint uniformly; stump always attempts prune",
+    "important": "Not the unrestricted standard depth prior: depth-one terminal nodes are forced by this bounded support",
+    "states": [
+      {
+        "name": "root",
+        "cutpoint": null,
+        "prior_probability": 0.19999999999999996,
+        "log_likelihood": -5.338765916032855,
+        "posterior_probability": 0.1159763459135958
+      },
+      {
+        "name": "stump_0.5",
+        "cutpoint": 0.5,
+        "prior_probability": 0.26666666666666666,
+        "log_likelihood": -4.917004358356627,
+        "posterior_probability": 0.2357636655008636
+      },
+      {
+        "name": "stump_1.5",
+        "cutpoint": 1.5,
+        "prior_probability": 0.26666666666666666,
+        "log_likelihood": -4.357606952258745,
+        "posterior_probability": 0.41249632308467715
+      },
+      {
+        "name": "stump_2.5",
+        "cutpoint": 2.5,
+        "prior_probability": 0.26666666666666666,
+        "log_likelihood": -4.917004358356627,
+        "posterior_probability": 0.2357636655008636
+      }
+    ],
+    "transitions": [
+      {
+        "from": "root",
+        "to": "stump_0.5",
+        "q_forward": 0.3333333333333333,
+        "q_reverse": 1.0,
+        "log_prior_ratio": 0.2876820724517812,
+        "log_likelihood_ratio": 0.4217615576762279,
+        "log_mh_ratio": 1.808055918796119,
+        "acceptance_probability": 1.0,
+        "reverse_acceptance_probability": 0.16397260319596182
+      },
+      {
+        "from": "root",
+        "to": "stump_1.5",
+        "q_forward": 0.3333333333333333,
+        "q_reverse": 1.0,
+        "log_prior_ratio": 0.2876820724517812,
+        "log_likelihood_ratio": 0.98115896377411,
+        "log_mh_ratio": 2.367453324894001,
+        "acceptance_probability": 1.0,
+        "reverse_acceptance_probability": 0.09371909471120964
+      },
+      {
+        "from": "root",
+        "to": "stump_2.5",
+        "q_forward": 0.3333333333333333,
+        "q_reverse": 1.0,
+        "log_prior_ratio": 0.2876820724517812,
+        "log_likelihood_ratio": 0.4217615576762279,
+        "log_mh_ratio": 1.808055918796119,
+        "acceptance_probability": 1.0,
+        "reverse_acceptance_probability": 0.16397260319596182
+      }
+    ],
+    "log_evidence": -4.79383480525982
+  },
+  "sigma2_conditional_fixture": {
+    "prior": "InverseGamma(shape=nu/2, scale=nu*lambda/2), density proportional to v^(-shape-1)*exp(-scale/v)",
+    "nu": 3.0,
+    "lambda": 0.5,
+    "n": 4,
+    "rss": 2.5,
+    "posterior_shape": 3.5,
+    "posterior_scale": 2.0
+  },
+  "validation_performed": [
+    "Integrated leaf formula agrees with independent dense covariance Cholesky calculation",
+    "Bounded-tree transition probabilities satisfy detailed balance"
+  ],
+  "validation_not_performed": [
+    "No Julia implementation or external BART package tested",
+    "No sampling or runtime benchmark executed"
+  ]
+}

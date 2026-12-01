@@ -1,6 +1,6 @@
 # Reference profiles and their divergence registers.
 #
-# Written for this package from lab/wiki/plan/parity-mode.md ("Reference
+# Written for this package from design note plan/parity-mode ("Reference
 # profiles"); nothing here is ported from an engine.
 
 """

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Build the INSTRUMENTED StochTree 0.4.5 used to produce golden parity
-# fixtures (lab/wiki/plan/parity-mode.md, lab/wiki/parity/stochtree-gaussian-mcmc.md).
+# fixtures (design note plan/parity-mode, design note parity/stochtree-gaussian-mcmc).
 #
 # StochTree is MIT-licensed and on the port route, so its source may be
 # patched. The patch (instrumentation.patch, next to this script) adds a

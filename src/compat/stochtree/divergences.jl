@@ -5,7 +5,7 @@
 # while porting it and confirmed against states the instrumented engine
 # wrote. The profile reproduces every one of them; the last column says what
 # the package's own sampler does. The same list, with the evidence, is in
-# lab/wiki/parity/stochtree-gaussian-mcmc.md.
+# design note parity/stochtree-gaussian-mcmc.
 
 const _NATIVE_GRID = "Rules are (variable, cutpoint index) pairs on a finite grid fixed " *
                      "before sampling; a rule is legal when both children are nonempty."
@@ -122,7 +122,7 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "Reproduced as the profile's defaults (StochTreeConfig).",
         "A calibrated scaled inverse chi-squared prior on the error variance and a fixed " *
         "leaf scale."),
-    # Grow-from-root (milestone M7), lab/wiki/parity/stochtree-gfr.md.
+    # Grow-from-root (milestone M7), design note parity/stochtree-gfr.
     Divergence(:gfr_options_dropped_by_bart,
         "R/config.R, createForestModelConfig, as called from bart() in R/bart.R",
         "createForestModelConfig passes its arguments to ForestModelConfig\$new by " *
@@ -180,7 +180,7 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "Reproduced (stochtree_warm_start!).",
         "The residual is carried over unchanged."),
     # Leaf regression on a basis (milestone M7, part 2),
-    # lab/wiki/parity/stochtree-leaf-regression.md.
+    # design note parity/stochtree-leaf-regression.
     Divergence(:root_reset_residual_rounding,
         "R/bart.R (the start of an MCMC chain without grow-from-root sweeps: " *
         "resetActiveForest, set_root_leaves, resetForestModel); src/partition_tracker.cpp, " *
@@ -230,7 +230,7 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "Not reproduced: the profile raises StochTreeInvalidState.",
         "The posterior precision is factorized and a failure is an error."),
     # Additive random effects (milestone M7, part 3),
-    # lab/wiki/parity/stochtree-random-effects.md.
+    # design note parity/stochtree-random-effects.
     Divergence(:rfx_prior_means_are_starting_values,
         "R/bart.R (random_effects_params working_parameter_prior_mean and " *
         "group_parameter_prior_mean); src/random_effects.cpp, WorkingParameterMean and " *
@@ -277,7 +277,7 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "per group; a larger group with two columns raises an ArgumentError.",
         "Ordinary sums; no claim to the engine's bits."),
     # Learned variance forests (milestone M7, part 3),
-    # lab/wiki/parity/stochtree-variance-forest.md.
+    # design note parity/stochtree-variance-forest.
     Divergence(:variance_forest_fixes_global_variance,
         "R/bart.R (runtime checks for the variance forest)",
         "With a variance forest bart() does not sample the global error variance although " *
@@ -311,8 +311,8 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "units in the last place; none did in the fixtures.",
         "SpecialFunctions.loggamma."),
     # Milestone M7, part 4: Bayesian causal forests and the cloglog model.
-    # The evidence is in lab/wiki/parity/stochtree-bcf.md and
-    # lab/wiki/parity/stochtree-cloglog.md.
+    # The evidence is in design note parity/stochtree-bcf and
+    # design note parity/stochtree-cloglog.
     Divergence(:bcf_initial_forest_subtracted_twice,
         "R/bcf.R (prepare_for_sampler followed by adjust_residual for each forest); " *
         "include/stochtree/tree_sampler.h, UpdateResidualEntireForest",

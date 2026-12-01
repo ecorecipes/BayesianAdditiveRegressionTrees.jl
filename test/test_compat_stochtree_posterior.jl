@@ -1,5 +1,5 @@
 # A statistical check of the StochTree profile's sampler as an ordinary
-# Markov chain (level P2 of lab/wiki/plan/parity-mode.md, on one small
+# Markov chain (level P2 of design note plan/parity-mode, on one small
 # problem).
 #
 # The profile's target cannot be enumerated with the package's exact

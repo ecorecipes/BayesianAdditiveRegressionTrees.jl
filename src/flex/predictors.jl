@@ -3,11 +3,11 @@
 # unordered categorical columns coded by level, an optional dedicated level
 # for missing categorical values, network adjacency and detected nesting.
 #
-# Written from the approved specification lab/wiki/specs/flexbart.md,
+# Written from the approved specification design note specs/flexbart,
 # sections "Predictors", "Dedicated missing level", "Network-structured
 # categorical predictors" and "Nested categorical predictors", and from the
 # paper it cites (Deshpande 2025, JCGS 34(3)). The package departs from the
-# engine where the provenance record lab/wiki/provenance/flex-subset-rules.md
+# engine where the provenance record design note provenance/flex-subset-rules
 # says so: numeric predictors keep the package's finite cutpoint grids
 # instead of continuous cutpoints on a padded [-1, 1] scale (D1 to D3), the
 # missing level is the last level and must be requested, and nesting is

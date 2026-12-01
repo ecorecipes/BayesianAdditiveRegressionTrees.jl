@@ -19,7 +19,7 @@
 #   eligible-variable measure; a proposal that leaves the support is a
 #   rejection.
 #
-# The definitions are those of lab/wiki/specs/dbarts-gaussian.md,
+# The definitions are those of design note specs/dbarts-gaussian,
 # bart-r-wbart-gaussian.md and bayestree-gaussian.md (sections "Notation",
 # "Tree prior", "Rule measure at a node", "Minimum leaf size and support").
 

@@ -141,7 +141,7 @@ varcount(fit::BARTFit) = copy(fit.varcounts)
 # ─── Convergence ────────────────────────────────────────────────────────────
 # R-hat and effective sample sizes are computed by MCMCDiagnosticTools, which
 # is a weak dependency: it loads Rmath through StatsFuns, and a runtime
-# dependency must not load GPL code (lab/wiki/plan/licensing-and-clean-room.md).
+# dependency must not load GPL code (design note plan/licensing-and-clean-room).
 # The extension adds a method to `_rhat_ess`; without it the diagnostics say
 # that they were not computed.
 

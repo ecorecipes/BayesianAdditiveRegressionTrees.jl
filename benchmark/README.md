@@ -1,15 +1,15 @@
 # benchmark
 
 The benchmark kit of milestone M6, implementing the protocol in
-`lab/reviews/bart-review/benchmark-kit/`: prepared datasets with hashes,
+`test/fixtures/bart-review/benchmark-kit/`: prepared datasets with hashes,
 cold and hot runs measured phase by phase, one record per run in the kit's
 output schema, and memory and allocation measurement. Reports, with their
-hardware and software manifests, are in `lab/wiki/benchmarks/`.
+hardware and software manifests, are kept with the project's development
+notes, outside the repository.
 
 Results so far, all on one machine (Apple M3 Pro, macOS): a first
-**baseline** (`lab/wiki/benchmarks/baseline-2026-11-28.md`) and the **M6
-gate report** (`lab/wiki/benchmarks/m6-2026-11-28.md`). Each page says what
-its numbers do and do not support.
+**baseline** (2026-11-28) and the **M6 gate report** (2026-11-28). Each
+report says what its numbers do and do not support.
 
 ## Layout
 
@@ -53,7 +53,7 @@ julia +1.13 --project=benchmark benchmark/data/prepare.jl --only concrete_canoni
 
 Downloads go to `data/cache/downloads/`; an archive is untrusted data, read in
 memory by ZipArchives and never extracted or executed. Each archive's SHA-256
-is compared with `lab/reviews/bart-review/datasets.csv`; a mismatch stops the
+is compared with `test/fixtures/bart-review/datasets.csv`; a mismatch stops the
 preparation of that dataset and is reported, never overridden.
 YearPredictionMSD has no digest in the catalogue: its archive digest and
 size, member size, row count (515,345) and the width of every row (91) are

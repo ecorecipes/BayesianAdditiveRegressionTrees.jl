@@ -3,31 +3,30 @@
 [![CI](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/actions/workflows/CI.yml)
 
 An MIT-licensed Julia package for Bayesian additive regression trees (BART).
-It covers the models of the BART engines surveyed in its
-[software review](lab/reviews/bart-review/BART-software-review.md) (BART,
+It covers the models of the BART engines surveyed in the software review it
+was planned from (BART,
 dbarts, BayesTree, bartMachine, bartBMA, SoftBart, bcf, flexBART, XBART,
 StochTree, bartz, PyMC-BART, BART.jl and BartPy) in idiomatic Julia on
 permissively licensed dependencies.
 
 ## Status: release-ready work in progress, not released
 
-Milestones M0 to M9 of the [roadmap](lab/wiki/plan/roadmap.md) are merged
+Milestones M0 to M9 of the project's roadmap are merged
 and M10 (completion) is in progress. The package is not registered and has
 had no release: tagging, releasing and registering are the maintainer's
-decision ([decision 0011](lab/wiki/decisions/0011-no-release-metal-gpu.md)).
+decision (decision 0011).
 The version stays `0.1.0-DEV`. Every comparison with another engine listed
 below was run on one development machine (an Apple M3 Pro, macOS arm64)
 unless the table says otherwise; the pinned reference runner (GitHub's
 `ubuntu-24.04`) has so far run only the StochTree Gaussian profile's
 fixtures and the short classic-engine suite. Treat the package as work in
-progress: the [known divergences and open items](lab/wiki/plan/open-items.md)
-page lists what remains.
+progress; the limitations below list the main gaps.
 
 ## What it fits
 
 Every model is fitted by one function, `bart` for the classic model,
 `bcf` for causal forests and `bart_<model>` for the others; each returns a
-`<Model>Fit` ([decision 0016](lab/wiki/decisions/0016-api-naming.md)).
+`<Model>Fit` (decision 0016).
 
 | Function | Model | Exact or approximate |
 | :---- | :---- | :---- |
@@ -79,11 +78,11 @@ protocol and compared statistically.
 | PyMC-BART 0.13.1 | `bart_particle_gibbs`, `PGBART` | reimplemented from the paper | P2 screen, different targets (the engine states no leaf prior) | dev Mac |
 | bcf, XBART, BART.jl, BartPy | covered by `bcf`, grow-from-root and `bart` | from papers | not compared directly | none |
 
-P-levels follow the [compatibility-mode design](lab/wiki/plan/parity-mode.md):
-P0 kernels, P1a single transitions, P1b whole runs bit for bit, P2
-statistical equivalence. The reports are under
-[`lab/wiki/parity/`](lab/wiki/parity/index.md); a recorded divergence of an
-engine from its own specification is reported there, not copied.
+P-levels follow the compatibility-mode design: P0 kernels, P1a single
+transitions, P1b whole runs bit for bit, P2 statistical equivalence. The
+screens are declared in the manifests under `test/reference/` and their
+summaries are under `test/reference/results/`; a recorded divergence of an
+engine from its own specification is reported, not copied.
 
 ## Quick start
 
@@ -133,8 +132,7 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 - **Uneven coverage of options.** Several models lack options the classic
   model has: several chains, observation weights, `Float32`, change and swap
   moves or grow-from-root for some of them; save and load exist for
-  `BARTFit` only. The [open items](lab/wiki/plan/open-items.md) page lists
-  each gap.
+  `BARTFit` only. An unsupported option raises an error naming it.
 - **Noise calibration.** When `sigest` is not supplied it is estimated by
   least squares with stated fallbacks; the value and its origin are
   recorded in the fit. The default estimate ignores observation weights.
@@ -149,7 +147,8 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 - **Speed.** On one machine (Apple M3 Pro, one core), against dbarts
   restricted to grow and prune moves on the same model, the package's
   sampling took 1.6 to 2 times as long as dbarts' for the same effective
-  sample size per draw ([M6 benchmark report](lab/wiki/benchmarks/m6-2026-11-28.md)).
+  sample size per draw (the M6 benchmark report of 2026-11-28, with its
+  hardware and software manifest, kept with the project's development notes).
   No engine's chains passed the convergence thresholds in those runs. A
   sweep allocates nothing, and that is tested.
 - **GPU.** The fixed-depth model's KernelAbstractions backend is tested on
@@ -168,9 +167,8 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 | `src/`, `test/`, `docs/` | The package, its tests and its Documenter site |
 | `vignettes/` | Quarto vignettes with their data and R or Python companions |
 | `benchmark/` | Benchmark apparatus, profiling and memory scripts; see its README |
-| `lab/reviews/` | The software review and benchmark kit the plan is built on (read-only inputs) |
-| `lab/wiki/` | Plans, designs, decisions and validation records |
-| `lab/code/` | Git-ignored checkouts of reference engines |
+| `test/fixtures/bart-review/` | The benchmark kit of the software review the plan is built on (inputs retained as delivered) |
+| `test/reference/` | Reference-engine harness, equivalence manifests and run summaries |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and
 [CLAUDE.md](CLAUDE.md) for the rules that agents working on the repository

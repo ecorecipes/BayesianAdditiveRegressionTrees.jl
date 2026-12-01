@@ -2,12 +2,12 @@
 # (all-or-nothing, forced with collapse, or row by row), the response or the
 # offsets with the response scale recomputed.
 #
-# Written from lab/wiki/specs/dbarts-live-updates.md (dbarts 0.9-34,
+# Written from design note specs/dbarts-live-updates (dbarts 0.9-34,
 # approved 2026-12-01 after its review, dbarts-live-updates-review.md); no
 # restricted source was opened. The specification is a functional one; the
 # structure below is the package's own. What the package does differently
 # from the engine, on purpose, is listed under "Divergences" on
-# lab/wiki/parity/dbarts-live-updates.md.
+# design note parity/dbarts-live-updates.
 #
 # The package routes on bins: the bin of a value is the number of cutpoints
 # below it and a row goes left at cutpoint index `k` when its bin is below

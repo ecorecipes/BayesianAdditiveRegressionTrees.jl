@@ -3,7 +3,7 @@
 # and stored in the image instead of being compiled at the first call. It
 # runs only during precompilation (`jl_generating_output`), on a fixed tiny
 # problem with a fixed seed, and changes nothing at load time.
-# lab/wiki/milestones/m6-performance.md records what it saves.
+# design note milestones/m6-performance records what it saves.
 
 function _precompile_workload()
     X = Float64[i / 20 + 0.3 * sin(i + j) for i in 1:40, j in 1:3]

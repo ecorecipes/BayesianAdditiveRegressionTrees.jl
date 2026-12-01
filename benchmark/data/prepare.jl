@@ -2,7 +2,7 @@
 #
 #     julia +1.13 --project=benchmark benchmark/data/prepare.jl [--only id,id] [--offline]
 #
-# For each real dataset in lab/reviews/bart-review/datasets.csv that the kit
+# For each real dataset in test/fixtures/bart-review/datasets.csv that the kit
 # uses (Concrete, California Housing, YearPredictionMSD, and Adult for the
 # later probit work) this script
 #
@@ -48,9 +48,9 @@ const PREPARED = joinpath(CACHE, "prepared")
 const SPLITS = joinpath(DATA, "splits")
 const MANIFESTS = joinpath(DATA, "manifests")
 const SYNTHETIC = joinpath(DATA, "synthetic")
-const CATALOGUE = joinpath(REPO, "lab", "reviews", "bart-review", "datasets.csv")
-const SCHEMA = joinpath(REPO, "lab", "reviews", "bart-review", "benchmark-kit",
-    "reference-output.schema.json")
+const CATALOGUE = joinpath(REPO, "test", "fixtures", "bart-review", "datasets.csv")
+const SCHEMA = joinpath(REPO, "test", "fixtures", "bart-review",
+    "benchmark-kit", "reference-output.schema.json")
 const CANONICALIZATION = "UTF-8 TSV, LF newlines, no index column, explicit header row, " *
                          "Float64 values in Julia's shortest round-trip form (string(x::Float64)); " *
                          "split files hold integer source row IDs"

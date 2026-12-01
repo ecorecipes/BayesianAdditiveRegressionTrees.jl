@@ -3,7 +3,7 @@
 #
 # Three references, none of which shares code with the package:
 #   1. the six supplied leaf fixtures and the sigma2 fixture
-#      (lab/reviews/bart-review/benchmark-kit/gaussian-kernel-fixtures.json),
+#      (test/fixtures/bart-review/benchmark-kit/gaussian-kernel-fixtures.json),
 #      at the deterministic-fixture tolerance atol = rtol = 1e-11;
 #   2. a dense-covariance calculation: build v*I + tau2*11', factor it, and
 #      evaluate the multivariate normal log density;
@@ -23,7 +23,7 @@
 using LinearAlgebra: Symmetric, cholesky, diag, dot
 using StableRNGs: StableRNG
 
-const M1_FIXTURES = JSON.parsefile(joinpath(_REPO, "lab", "reviews", "bart-review",
+const M1_FIXTURES = JSON.parsefile(joinpath(_REPO, "test", "fixtures", "bart-review",
     "benchmark-kit", "gaussian-kernel-fixtures.json"))
 
 m1_fixture_close(a, b) = isapprox(a, b; atol = 1e-11, rtol = 1e-11)

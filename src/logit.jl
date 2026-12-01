@@ -3,7 +3,7 @@
 # Model: y_i in {0, 1}, P(y_i = 1 | f) = L(o + f(x_i)) with L(u) = 1/(1 + e^-u)
 # the standard logistic distribution function, a fixed offset o and the
 # binary BART prior on f, as stated for the logit samplers of R BART 2.9.10
-# (lab/wiki/specs/bart-r-pbart-lbart.md, "Likelihood and link", "Offset",
+# (design note specs/bart-r-pbart-lbart, "Likelihood and link", "Offset",
 # "Leaf prior on the latent scale"). The defaults follow binary `gbart`
 # there: ntrees = 50, leaf standard deviation tau_numerator / (k sqrt(m))
 # with tau_numerator = 6 and k = 2, offset L^-1(mean(y)). `lbart`'s scale is
@@ -29,7 +29,7 @@
 # blocks are exact conditionals (the tree block is the package's
 # Metropolis-within-Gibbs kernel), so the chain leaves p(T, M, omega | y)
 # invariant. The derivation and its tests are recorded in
-# lab/wiki/specs/logit-outcome.md.
+# design note specs/logit-outcome.
 
 # log erfc for the tail masses of the Polya-Gamma proposal.
 using SpecialFunctions: logerfc

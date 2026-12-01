@@ -1,10 +1,10 @@
 # Trees with numeric cutpoint rules and categorical subset rules, and the
 # decision-rule prior of the categorical-subset model (milestone M9).
 #
-# Written from lab/wiki/specs/flexbart.md, sections "Tree prior",
+# Written from design note specs/flexbart, sections "Tree prior",
 # "Network-structured categorical predictors" and "Nested categorical
 # predictors", and Deshpande (2025), section 3. The provenance record is
-# lab/wiki/provenance/flex-subset-rules.md. The rule law at a node depends
+# design note provenance/flex-subset-rules. The rule law at a node depends
 # only on the rules of its ancestors (no data), so the tree prior is proper
 # and a grow move that draws its rule from that law cancels the rule density
 # in the Metropolis-Hastings ratio.
@@ -453,7 +453,7 @@ function _flex_tree_side(edges::Vector{Tuple{Int,Int}}, skip::Integer, start::In
 end
 
 # ─── Fiedler-vector cuts ───────────────────────────────────────────────────
-# lab/wiki/specs/flexbart.md, "Network-structured categorical predictors",
+# design note specs/flexbart, "Network-structured categorical predictors",
 # graph_cut_type 1 and 4: split a connected G[A] by the sign of the Fiedler
 # vector (an eigenvector of the second smallest eigenvalue of L = D - A),
 # negative entries left and the rest right. The specification leaves the

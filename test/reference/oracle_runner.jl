@@ -11,7 +11,7 @@
 #
 # References:
 # - adapter protocol, semantic checks, screen and failure statuses:
-#   lab/reviews/bart-review/benchmark-kit/README.md and benchmark-spec.json;
+#   test/fixtures/bart-review/benchmark-kit/README.md and benchmark-spec.json;
 # - rank-normalized split R-hat, bulk and tail effective sample size and the
 #   Monte Carlo standard error of a mean: Vehtari, Gelman, Simpson, Carpenter
 #   and Bürkner (2021), "Rank-normalization, folding, and localization: an
@@ -32,7 +32,7 @@ const BART = BayesianAdditiveRegressionTrees
 const REFERENCE_DIR = @__DIR__
 const ADAPTER_DIR = joinpath(REFERENCE_DIR, "adapters")
 const REPO = dirname(dirname(REFERENCE_DIR))
-const KIT = joinpath(REPO, "lab", "reviews", "bart-review", "benchmark-kit")
+const KIT = joinpath(REPO, "test", "fixtures", "bart-review", "benchmark-kit")
 const SCHEMA_PATH = joinpath(KIT, "reference-output.schema.json")
 const MANIFEST_PATH = joinpath(REFERENCE_DIR, "equivalence-manifest.json")
 
@@ -41,7 +41,7 @@ const MANIFEST_PATH = joinpath(REFERENCE_DIR, "equivalence-manifest.json")
 # pinned release (test/reference/install-r-engines.R), the name of the target
 # the adapter states, and the tree-prior policy of the package that states
 # the same target (keywords of `bart`; see `TreePrior`). The policies are
-# derived in lab/wiki/parity/ from the "Differences from the Julia MVP
+# derived in the parity design notes from the "Differences from the Julia MVP
 # contract" tables of the three approved specifications.
 const ENGINES = Dict(
     "dbarts" => (adapter = "dbarts.R", package = "dbarts", pinned = "0.9-34",

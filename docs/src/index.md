@@ -10,9 +10,8 @@ the regression function, so every prediction comes with an uncertainty.
 
 ## Status
 
-Milestones M0 to M9 of the
-[roadmap](https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/lab/wiki/plan/roadmap.md)
-are merged and M10 (completion) is in progress. Besides the classic model,
+Milestones M0 to M9 of the project's roadmap are merged and M10
+(completion) is in progress. Besides the classic model,
 [`bart`](@ref) fits probit and logit classification, weighted regression and
 sparse split priors, and each model of the other BART engines has its own
 `bart_<model>` function (or [`bcf`](@ref)); the

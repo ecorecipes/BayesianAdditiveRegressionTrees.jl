@@ -1,11 +1,11 @@
 # Binary trees as node pools.
 #
-# Written from lab/reviews/bart-review/AGENTS.md, section "Architecture"
+# Written from the review's AGENTS.md, section "Architecture"
 # ("typed node pools/struct-of-arrays, integer node IDs, parent/child links,
 # free list, leaf means and depth; root is always valid"). A tree is a set of
 # parallel arrays indexed by an `Int32` node id. Growing a leaf takes two ids
 # from a free list and pruning returns them, so once the arrays have been
-# sized neither operation allocates (lab/wiki/plan/performance.md).
+# sized neither operation allocates (design note plan/performance).
 #
 # A rule is stored as a predictor index and a one-based cutpoint *index* into
 # that predictor's frozen grid, never as a floating-point threshold, so that

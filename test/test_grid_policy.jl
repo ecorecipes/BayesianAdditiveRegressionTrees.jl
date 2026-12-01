@@ -2,7 +2,7 @@
 # `constraint_policy = :globally_conditioned_prior`, with
 # `variable_mass = :uniform_all_variables` and the small-node split factor.
 # They exist so that the tree priors of the classic reference engines can be
-# stated (lab/wiki/parity/). No engine is run here.
+# stated (the parity design notes). No engine is run here.
 #
 # The checks follow the M2 and M3 suites, against the independent reference
 # of grid_tree_reference.jl:
@@ -237,7 +237,7 @@ end
     end
 
     @testset "one predictor, full midpoint grid: the conditioned prior is the default prior" begin
-        # lab/wiki/specs/dbarts-gaussian.md, differences table, row 7: with
+        # design note specs/dbarts-gaussian, differences table, row 7: with
         # one predictor and every adjacent midpoint, each remaining cutpoint
         # separates rows of the node, so the two rule sets coincide.
         X = reshape([0.0, 1.0, 2.0, 3.0], 4, 1)

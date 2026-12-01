@@ -3,8 +3,8 @@
 # keywords test/reference/parity-fixture.schema.json uses, and the reader and
 # validator for a fixture set.
 #
-# The format is specified in lab/wiki/specs/parity-fixture-format.md; the
-# parity levels it serves are in lab/wiki/plan/parity-mode.md. This file is
+# The format is specified in design note specs/parity-fixture-format; the
+# parity levels it serves are in design note plan/parity-mode. This file is
 # test support only. Nothing here is part of the package or exported from it.
 #
 # No engine is involved: the code reads and checks files. Engine-specific

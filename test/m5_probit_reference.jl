@@ -2,7 +2,7 @@
 # the tree structures and of the class probability at fixed points, with the
 # latent variables and the leaf values integrated out.
 #
-# Nothing here uses the package. Model (lab/wiki/specs/probit-outcome.md):
+# Nothing here uses the package. Model (design note specs/probit-outcome):
 # y_i = [z_i > 0], z_i = o + f(x_i) + e_i, e_i ~ N(0, 1), f the sum of the
 # leaf values of the trees, each leaf value N(0, tau2) independently, and the
 # tree prior of tree_reference.jl. Integrating z_i gives

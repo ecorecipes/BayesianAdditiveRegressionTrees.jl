@@ -9,10 +9,10 @@ BayesianAdditiveRegressionTrees
 Every model is fitted by one function: [`bart`](@ref) for the classic
 model, [`bcf`](@ref) for Bayesian causal forests and `bart_<model>` for
 every other model. Each returns a `<Model>Fit`, and a model with an
-embeddable sampler has a `<Model>Sampler` (decision 0016 in the repository's
-wiki). Run lengths are `nburn`, `nsave`, `nthin` and `nchains`, randomness
-is `seed` or `rng`, the number of trees is `ntrees`, and an outcome is an
-[`AbstractOutcome`](@ref) object.
+embeddable sampler has a `<Model>Sampler` (decision 0016). Run lengths are
+`nburn`, `nsave`, `nthin` and `nchains`, randomness is `seed` or `rng`, the
+number of trees is `ntrees`, and an outcome is an [`AbstractOutcome`](@ref)
+object.
 
 | Function | Fit | Sampler | Page |
 | :---- | :---- | :---- | :---- |
@@ -79,9 +79,8 @@ chains, chain by chain. `sigma` is absent where there is no single noise
 scale (a variance forest, a covariance matrix, binary outcomes, a likelihood
 supplied by the caller); the model's page names its replacement
 ([`conditional_variance`](@ref), [`error_covariance`](@ref)). A dot under
-`weights` means the model refuses them, with an error naming the keyword;
-the repository's wiki (`plan/open-items.md`) records why for each. Where
-they are accepted they are precision weights, not frequency weights: the
+`weights` means the model refuses them, with an error naming the keyword.
+Where they are accepted they are precision weights, not frequency weights: the
 noise variance's conditional counts each row once, so integer weights do
 not reproduce a fit to repeated rows (see [`bart`](@ref)). `BMAFit` is approximate and
 has no posterior draws: its `credible_interval` (for `f(x)`) and

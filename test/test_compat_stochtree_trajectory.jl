@@ -1,4 +1,4 @@
-# P1b, free-running parity with StochTree 0.4.5 (lab/wiki/plan/parity-mode.md):
+# P1b, free-running parity with StochTree 0.4.5 (design note plan/parity-mode):
 # whole runs, never reset to the engine's state.
 #
 # Two kinds of run:

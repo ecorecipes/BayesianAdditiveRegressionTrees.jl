@@ -2,12 +2,12 @@
 # indicators: the model of bartMachine's missing-data features (milestone M9).
 #
 # Written by the implementer role from the approved functional specification
-# lab/wiki/specs/bartmachine.md (verified 2026-11-29) and the papers it cites:
+# design note specs/bartmachine (verified 2026-11-29) and the papers it cites:
 # Kapelner and Bleich, "Prediction with missing data via Bayesian additive
 # regression trees" (arXiv:1306.0618, Canadian Journal of Statistics 2015),
 # section 2.4 and Algorithm 1; Kapelner and Bleich (2016), "bartMachine",
 # Journal of Statistical Software 70(4), sections 2 and 4.7 to 4.10. No source
-# of bartMachine was read. Provenance: lab/wiki/provenance/mia-model.md.
+# of bartMachine was read. Provenance: design note provenance/mia-model.
 #
 # The model differs from the package's grid model in its rules. A rule is
 # `(j, c, d)`: a present value goes left when `x_j <= c`, a missing value goes
@@ -28,7 +28,7 @@
 # reversible with respect to the stated posterior. Where this departs from
 # bartMachine 1.4.2 (whose grow and prune ratios omit pi_P / pi_G and count
 # all leaves, and whose eligibility counts a missing value as a distinct
-# value) is recorded in lab/wiki/parity/bartmachine.md.
+# value) is recorded in design note parity/bartmachine.
 
 using Random: randperm
 

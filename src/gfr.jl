@@ -4,12 +4,12 @@
 # Written for this package from He and Hahn (2023), "Stochastic tree
 # ensembles for regularized nonlinear regression", J. Amer. Statist. Assoc.
 # 118, 551-570 (the XBART algorithm; arXiv:2002.03375), and from the
-# package's own tree prior (lab/reviews/bart-review/AGENTS.md, "Tree prior,
+# package's own tree prior (the review's AGENTS.md, "Tree prior,
 # rule measure and legal support"). Not ported from any engine: StochTree's
 # grow-from-root sampler is ported separately, as the compatibility profile
 # in src/compat/stochtree/gfr.jl, and differs from this one in the rule
 # measure and the candidate cutpoints (divergence `gfr_cutpoint_mass` of
-# that profile). Provenance: lab/wiki/provenance/native-grow-from-root.md.
+# that profile). Provenance: design note provenance/native-grow-from-root.
 #
 # The algorithm. For one tree, with the other trees' fit removed from the
 # residual `r`, the tree is discarded and a new one grown from the root.
@@ -151,7 +151,7 @@ function _check_gfr_sampler(sampler::BARTSampler)
     prior.grid && throw(NotImplementedError("constraint_policy of grow_from_root!",
         repr(prior.constraint_policy), ":local_legal_rule_prior"))
     # The warm start is derived for a fixed leaf variance; a sampled one would
-    # need its own derivation (lab/wiki/provenance/sampled-leaf-variance.md).
+    # need its own derivation (design note provenance/sampled-leaf-variance).
     _samples_leaf_variance(sampler.model) && throw(NotImplementedError(
         "sample_leaf_scale with grow_from_root!",
         "an InverseGammaLeafScale leaf prior", "a fixed leaf scale (sample_leaf_scale = false)"))
@@ -277,7 +277,7 @@ end
 
 # The log weight of "no split" at a node whose split probability is `split`:
 # log(1 - split), plus log(kappa) when XBART's no-split multiplier is not one
-# (lab/wiki/provenance/xbart-gfr-options.md). With kappa = 1 nothing is added,
+# (design note provenance/xbart-gfr-options). With kappa = 1 nothing is added,
 # so the default weights are those of the earlier releases bit for bit.
 @inline _gfr_nosplit_logweight(split::Float64, log_nosplit::Float64) =
     log_nosplit == 0.0 ? log1p(-split) : log1p(-split) + log_nosplit
@@ -504,7 +504,7 @@ function _gfr_draw_option(rng::AbstractRNG, ws::_GFRWorkspace, count::Int)
 end
 
 # ─── Grow-from-root under the other leaf models (backlog gap 11) ────────────
-# Derivation: lab/wiki/provenance/grow-from-root-models.md. The recursion is
+# Derivation: design note provenance/grow-from-root-models. The recursion is
 # the one above, with the integrated likelihood L of a leaf replaced by that
 # of the model's own leaf prior and likelihood, conditional on everything
 # outside the tree being grown:

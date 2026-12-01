@@ -1,6 +1,6 @@
 # Categorical outcomes (milestone M8), built from independent binary fits.
 #
-# Written from lab/wiki/specs/bart-r-multinomial.md (R BART 2.9.10 `mbart`
+# Written from design note specs/bart-r-multinomial (R BART 2.9.10 `mbart`
 # and `mbart2`, approved) and the binary page it rests on. Two constructions:
 #
 # - :sequential (the conditional-probability model of `mbart`). For the
