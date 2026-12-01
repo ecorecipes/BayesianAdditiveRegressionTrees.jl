@@ -40,7 +40,8 @@ true
 
 `propensity` is a required keyword: pass the estimated propensities (they
 become a predictor of the prognostic forest) or `nothing` to state that none
-is used. The package does not fit a propensity model for you. [`cate`](@ref)
+is used. The package does not fit a propensity model for you. A logical
+treatment (`false`/`true`) is the 0/1 treatment. [`cate`](@ref)
 returns the draws of ``\tau(x)`` at given rows (rows by draws); [`ate`](@ref)
 the draws of the average of ``\tau`` over the training rows (or a subset,
 such as the treated rows for the effect on the treated);
@@ -92,6 +93,81 @@ julia> size(coded.b0), size(coded.sigma1)
 Both are tested against the exact joint posterior of a one-tree problem with
 ``b_0, b_1`` (or both variances) integrated by quadrature.
 
+## Where the propensity enters, and separate covariates
+
+`include_pi` places the propensity, as the last predictor, in the prognostic
+forest (`:control`, the default with a propensity, as in the paper), in the
+treatment forest (`:moderate`), in both (`:both`) or in neither (`:none`, the
+default and the only value with `propensity = nothing`). `x_moderate` gives
+the treatment forest its own covariates, a matrix with one row per row of
+`X`; `X` then holds the prognostic forest's. These are the options of R
+`bcf` 2.0.2, which also accepts an unrecognised `include_pi` and treats it
+as `"none"`; here any value other than the four symbols, or a propensity
+with `:none`, is an error. `predict`, `credible_interval`,
+`posterior_predictive` and `predictive_interval` then take `x_moderate`,
+and [`cate`](@ref) takes the treatment forest's covariates with
+`propensity` when that forest uses it.
+
+```jldoctest bcf
+julia> sep = bcf(X, z, y; propensity = fill(0.5, 100), include_pi = :both,
+           x_moderate = hcat(X, X .^ 2), ntrees_mu = 20, ntrees_tau = 10, nsave = 50,
+           nburn = 50, seed = 1);
+
+julia> size(cate(sep, [0.1 0.01; 0.9 0.81]; propensity = [0.5, 0.5]))
+(2, 50)
+```
+
+## Half-Cauchy and half-normal scales
+
+Hahn, Murray and Carvalho (2020, section 5.2) put a half-Cauchy prior on
+the scale of the prognostic function and a half-normal prior on that of the
+treatment effect, and R `bcf` samples both by parameter expansion
+(`use_muscale`, `use_tauscale`). `sample_leaf_scale_mu = :half_cauchy`
+writes the prognostic function as ``m f(x)`` with ``m \sim N(0, 1)`` and the
+leaves of ``f`` ``N(0, s^2/\delta)`` given
+``\delta \sim \mathrm{Gamma}(1/2, \text{rate } 1/2)``, ``s^2`` the fixed leaf
+variance; the leaf standard deviation ``|m| s / \sqrt\delta`` of ``m f`` is
+then half-Cauchy with scale ``s``. After the two forest blocks (and the
+coding) a sweep draws ``m`` from its normal conditional, a regression of
+``y^* - \tau(x) z`` on ``f`` without intercept, and then
+
+```math
+\delta \mid \cdot \sim \mathrm{Gamma}\!\left(\frac{1 + L}{2},\;
+\text{rate } \frac{1}{2}\Bigl(1 + \frac{1}{s^2}\sum_\ell f_\ell^2\Bigr)\right),
+```
+
+both exact conditional updates. `sample_leaf_scale_tau = :half_normal` is the
+adaptive coding above with the treatment forest's leaf standard deviation
+divided by the median of ``|N(0, 1)|`` (0.67449), so that the leaf standard
+deviation ``|b_1 - b_0| d`` of the effect is half-normal with median the
+fixed one. The draws of ``m`` and ``\delta`` are `fit.mu_multiplier` and
+`fit.mu_precision`; [`leaf_scale`](@ref leaf_scale(::BCFFit, ::Symbol))
+returns the leaf standard deviations of ``m f`` and of the effect.
+
+`half_cauchy_update = :bcf` replaces the draw of ``\delta`` by R `bcf`
+2.0.2's update, whose rate is ``(1 + \delta S)/2`` with the current
+``\delta`` (``S`` the sum above over ``s^2``). **It does not sample the
+half-Cauchy model**: with no data ``\delta`` stays near one instead of
+following its chi-squared prior, so the prognostic scale is in effect
+half-normal. It is offered only to reproduce bcf.
+
+```jldoctest bcf
+julia> hc = bcf(X, z, y; propensity = fill(0.5, 100), ntrees_mu = 20, ntrees_tau = 10,
+           nsave = 50, nburn = 50, seed = 1, sample_leaf_scale_mu = :half_cauchy,
+           sample_leaf_scale_tau = :half_normal);
+
+julia> hc.adaptive_coding, size(hc.mu_precision)
+(true, (50, 1))
+```
+
+The checks: the two conditionals in closed form; the long-run frequencies
+and scalar posterior means of a one-tree problem against its exact joint
+posterior, with the scale ``m^2/\delta`` (an ``F(1, 1)`` variable a priori)
+and ``\sigma^2`` integrated by quadrature; a Geweke joint-distribution test
+of the whole sweep with both scales, whose negative control (bcf's update)
+fails; and a run with no data, in which the exact update keeps the
+chi-squared prior of ``\delta`` and bcf's does not.
+
 ## The prior and a sweep
 
 Both forests use the package's tree prior and leaf prior on the transformed
@@ -135,17 +211,18 @@ exact conditional updates. StochTree's `bcf()` samples the prognostic
 scale and not the treatment scale by default, with an inverse-gamma prior
 of the same form; Hahn, Murray and Carvalho (2020) use a half-Cauchy prior
 on the prognostic scale and a half-normal prior on the treatment scale
-instead, which the package does not implement. The draws are read with
+instead (above). The draws are read with
 [`leaf_scale`](@ref leaf_scale(::BCFFit, ::Symbol)). The checks are a Geweke
 joint-distribution test of the whole sweep with both scales sampled (its
 negative control, the hyperparameters halved, fails) and the bit-identity
 of that sweep with `bcf`.
 
-Not offered: a treatment intercept, adaptive coding of a binary treatment,
-several treatment columns, random effects or a variance forest with it.
-Grow-from-root warm-start sweeps of both forests are offered (`ngfr`,
-`num_features_subsample_mu`, `num_features_subsample_tau`; see
-[Grow-from-Root Warm Starts](gfr.md)), but not with a sampled leaf scale.
+Not offered: a treatment intercept, several treatment columns, random
+effects or a variance forest with it, and R `bcf`'s fixed coding
+``-1/2, +1/2`` without a learned treatment scale. Grow-from-root warm-start
+sweeps of both forests are offered (`ngfr`, `num_features_subsample_mu`,
+`num_features_subsample_tau`; see [Grow-from-Root Warm Starts](gfr.md)), but
+not with a sampled leaf scale or the half-Cauchy scale.
 
 ## StochTree's `bcf()`
 

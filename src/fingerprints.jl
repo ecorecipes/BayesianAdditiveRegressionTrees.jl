@@ -44,7 +44,8 @@ const _MODEL_OPTIONS = (
     leaf_model = ((:constant,), (:linear_basis,)),
     # Backlog gap 1 (src/leafscale.jl): a fixed leaf variance, or an
     # inverse-gamma prior on it sampled at every sweep. The half-Cauchy prior
-    # on the leaf scale of bcf (Hahn, Murray and Carvalho 2020) is planned.
+    # of Hahn, Murray and Carvalho (2020) is implemented inside `bcf` by
+    # parameter expansion (src/bcf.jl); as a value of this option it is planned.
     leaf_variance_prior = ((:fixed, :inverse_gamma), (:half_cauchy,)),
 )
 
