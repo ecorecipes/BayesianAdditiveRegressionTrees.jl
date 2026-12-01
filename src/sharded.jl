@@ -217,6 +217,12 @@ function bart_sharded(X::AbstractMatrix, y::AbstractVector; nshards = nothing,
         haskey(kwargs, key) && throw(NotImplementedError(String(key),
             repr(kwargs[key]), "$key = nothing in bart_sharded"))
     end
+    # The hot deck of `bart` (gap 6) imputes from the rows of one fit; with
+    # shards its grids and donors would have to be shared, which is not
+    # specified.
+    haskey(kwargs, :missing_values) && throw(NotImplementedError("missing_values",
+        repr(kwargs[:missing_values]) * " in bart_sharded",
+        "complete predictors (impute them first, for example with hotdeck_impute)"))
     n = length(y)
     size(X, 1) == n || throw(ArgumentError(
         "X must have one row per label ($n), got $(size(X, 1)) rows"))

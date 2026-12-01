@@ -518,10 +518,22 @@ function _with_model_fields(model::AbstractModelConfig; overrides...)
     return typeof(model)(; merge(current, NamedTuple(overrides))...)
 end
 
+# The hot deck (gap 6) imputes once per chain inside `bart`; a sampler holds
+# one chain on complete data, and its live updates (gap 16) refuse missing
+# values, so the option is refused by name here rather than left to the
+# keyword check.
+function _refuse_sampler_hotdeck(kwargs)
+    haskey(kwargs, :missing_values) && throw(NotImplementedError("missing_values",
+        repr(kwargs[:missing_values]) * " in BARTSampler",
+        "bart(X, y; missing_values = :hotdeck), or a matrix completed with hotdeck_impute"))
+    return nothing
+end
+
 function BARTSampler(X::AbstractMatrix, y::AbstractVector; sigest = nothing,
     outcome::AbstractOutcome = GaussianOutcome(), float_type = Float64, cutpoints = nothing,
     response_transform = nothing, feature_names = nothing, kwargs...)
     _refuse_internal_keywords(kwargs, "BARTSampler")
+    _refuse_sampler_hotdeck(kwargs)
     if outcome isa _BinaryOutcome
         sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
             "noise scale; sigest must not be given, got $(repr(sigest))"))
@@ -544,6 +556,7 @@ end
 function BARTSampler(data::BARTData; sigest = nothing,
     outcome::AbstractOutcome = GaussianOutcome(), kwargs...)
     _refuse_internal_keywords(kwargs, "BARTSampler")
+    _refuse_sampler_hotdeck(kwargs)
     for key in keys(kwargs)
         key in _DATA_KEYWORDS && throw(ArgumentError(
             "$key belongs to the construction of the BARTData and cannot be passed with " *

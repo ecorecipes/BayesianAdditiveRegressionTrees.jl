@@ -329,6 +329,8 @@ reference_transition(; kwargs...) =
     # The four branches merged into fit format 6 (gaps 4, 9, 21/30, 22) with
     # each other.
     _inc("test_format6_interactions.jl")
+    # The six branches merged into fit format 9 (wave 4) with each other.
+    _inc("test_format9_interactions.jl")
 
     for f in REFERENCE_FILES
         _inc(f)

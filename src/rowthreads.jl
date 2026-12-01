@@ -42,6 +42,9 @@ mutable struct _RowPool
     done::Threads.Atomic{Int}
     stop::Threads.Atomic{Int}
     sleeping::Threads.Atomic{Int}
+    # The workers that have started, so that `_start_pool!` returns only
+    # once every worker has made its one allocation (its generation `Ref`).
+    started::Threads.Atomic{Int}
     cond::Threads.Condition
     work::Any
     tasks::Vector{Task}
@@ -53,7 +56,7 @@ end
 
 _RowPool() = _RowPool(0, Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
     Threads.Atomic{Int}(0), Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
-    Threads.Condition(), nothing, Task[], nothing, Any[])
+    Threads.Atomic{Int}(0), Threads.Condition(), nothing, Task[], nothing, Any[])
 
 # The settings and scratch of one chain. `block == 0`: the option is off and
 # none of this is used.
@@ -235,6 +238,7 @@ _drain_generation!(::Any, ::_RowPool, ::Base.RefValue{Int}) = nothing
 
 function _pool_worker(pool::_RowPool, seen::Int)
     generation = Ref(seen)
+    Threads.atomic_add!(pool.started, 1)
     spins = 0
     idle_since = time_ns()
     while true
@@ -277,15 +281,23 @@ end
 
 # `seen` is the generation when the pool starts, read before the workers are
 # spawned, so that a worker that starts late still takes part in the first
-# region.
+# region. The pool is returned only when every worker has started: a worker
+# allocates when it starts (its task's first run and its generation `Ref`),
+# and on a loaded machine a worker may otherwise first run, and allocate,
+# in the middle of a later sweep. (`yield` lets a worker that shares this
+# thread start.)
 function _start_pool!(pool::_RowPool, nworkers::Int)
     pool.nworkers = nworkers
     pool.stop[] = 0
+    pool.started[] = 0
     pool.failure = nothing
     empty!(pool.tasks)
     seen = pool.counter[] >>> 32
     for _ in 1:nworkers
         push!(pool.tasks, Threads.@spawn _pool_worker(pool, seen))
+    end
+    while pool.started[] < nworkers
+        yield()
     end
     return pool
 end
@@ -320,13 +332,20 @@ function _with_row_pool(f::F, par::_RowParallel,
     end
 end
 
-# The cached `Ref` of kernel type `F`.
+# The cached `Ref` of kernel type `F`. When a kernel type is first seen, the
+# calling task also makes the workers' dynamic call of `_drain_generation!`
+# for it once, under a generation that matches no region (so it claims
+# nothing), which compiles that method and caches the dispatch here.
+# Otherwise the first worker to meet the kernel compiles it while holding an
+# item, which stalls the region for the length of a compilation and
+# allocates on the worker's thread in the middle of a later sweep.
 @inline function _work_ref!(pool::_RowPool, ::Type{F}) where {F}
     for ref in pool.refs
         ref isa Base.RefValue{F} && return ref
     end
     ref = Base.RefValue{F}()
     push!(pool.refs, ref)
+    _drain_generation!(Base.inferencebarrier(ref), pool, Ref(-1))
     return ref
 end
 
