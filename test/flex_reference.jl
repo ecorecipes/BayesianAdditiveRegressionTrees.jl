@@ -407,7 +407,8 @@ function exact_posterior(Ss::Vector, X, y, Zs, sigma2, tau, mu0, Xq; ref_trees =
         D = reduce(hcat, blocks)
         m = reduce(vcat, [fill(mu0[r], size(blocks[r], 2)) for r in 1:R])
         V = Diagonal(reduce(vcat, [fill(tau[r]^2, size(blocks[r], 2)) for r in 1:R]))
-        C = sigma2 * I + D * V * D'
+        # A vector `sigma2` gives each row its own noise variance.
+        C = (sigma2 isa AbstractVector ? Matrix(Diagonal(sigma2)) : sigma2 * I) + D * V * D'
         push!(logw, lp + lognormal(y, D * m, Matrix(C)))
         post = m + V * D' * (C \ (y - D * m))
         # Function values at the query rows, ensemble by ensemble.
@@ -506,6 +507,71 @@ function cherries(t, path = Int[])
     t === nothing && return Vector{Int}[]
     t[5] === nothing && t[6] === nothing && return [path]
     return vcat(cherries(t[5], vcat(path, 0)), cherries(t[6], vcat(path, 1)))
+end
+
+# ─── Backlog gap 5: the sparse prior and non-Gaussian leaf likelihoods ─────
+
+# The internal nodes of a tree with the variables eligible there: (var, eligible).
+function internal_nodes(S, t, path = Any[])
+    t === nothing && return Tuple{Int,Vector{Int}}[]
+    (j, c, s, A, l, r) = t
+    return vcat([(j, eligible(S, path))],
+        internal_nodes(S, l, vcat(path, [(j, c, s, A, true)])),
+        internal_nodes(S, r, vcat(path, [(j, c, s, A, false)])))
+end
+
+# The rows of `X` in each leaf of `t` (leaves in the order of `leaves(t)`).
+function leaf_rows(t, X)
+    ls = leaves(t)
+    rows = [Int[] for _ in ls]
+    for i in axes(X, 1)
+        push!(rows[findfirst(==(leaf_path(t, X[i, :])), ls)], i)
+    end
+    return rows
+end
+
+# log of the integral of exp(sum_{i in rows} ell(i, m)) N(m; mu0, tau^2) over m
+# and the mean of m under the normalized integrand, by the trapezoid rule on
+# mu0 +- width tau.
+function leaf_integral(ell, rows, mu0, tau; npts = 40001, width = 14.0)
+    grid = range(mu0 - width * tau, mu0 + width * tau; length = npts)
+    h = [sum((ell(i, m) for i in rows); init = 0.0) - 0.5 * log(2pi * tau^2) -
+         (m - mu0)^2 / (2 * tau^2) for m in grid]
+    top = maximum(h)
+    w = exp.(h .- top)
+    w[1] /= 2
+    w[end] /= 2
+    Z = sum(w) * step(grid)
+    return top + log(Z), sum(w .* grid) * step(grid) / Z
+end
+
+# The exact posterior of one tree whose leaves have the prior N(mu0, tau^2) and
+# a per-row log likelihood ell(i, m) of the leaf value m: the posterior
+# probability of each tree of the prior's support, the posterior mean of the
+# function at the query rows and of the number of leaves.
+function exact_posterior_leafwise(S, X, ell, mu0, tau, Xq)
+    support = all_trees(S)
+    logw = Float64[]
+    vals = Vector{Vector{Float64}}()
+    nl = Int[]
+    for (t, prior) in support
+        rows = leaf_rows(t, X)
+        lw = log(prior)
+        means = Float64[]
+        for r in rows
+            lz, m = leaf_integral(ell, r, mu0, tau)
+            lw += lz
+            push!(means, m)
+        end
+        ls = leaves(t)
+        push!(vals, [means[findfirst(==(leaf_path(t, Xq[q, :])), ls)] for q in axes(Xq, 1)])
+        push!(logw, lw)
+        push!(nl, length(ls))
+    end
+    w = exp.(logw .- maximum(logw))
+    w ./= sum(w)
+    return (weights = w, mean = sum(w[k] * vals[k] for k in eachindex(w)),
+        nleaves = sum(w .* nl))
 end
 
 end # module

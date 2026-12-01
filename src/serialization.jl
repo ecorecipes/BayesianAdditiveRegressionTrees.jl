@@ -110,10 +110,19 @@
 # correctly), `outcome` `:gaussian`, `tree_prior` `:cgm`, `spike` and `ystar`
 # `nothing` (such a fit cannot run the post-hoc Gibbs sampler, which says so).
 # No fingerprint changes.
+#
+# Version 9 (unreleased; one version for the branches of the fourth backlog
+# wave merged together) adds the fields of `_FIELDS_ADDED_V9`. Backlog gap 5
+# (flexBART's sparse prior, binary outcomes and variance ensemble) adds to a
+# `FlexFit` its `outcome` (`:gaussian` in a record of version 1 to 8),
+# `variance_ensemble` (empty: homoskedastic), `sparse` (`false`), `sparse_a`
+# and `sparse_b` (0.5 and 1, the defaults, unused without the sparse prior),
+# and the empty arrays `split_probabilities`, `concentration`,
+# `sigma_fitted_mean` and `probe_sigma`. No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 8
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8)
+const _FIT_FORMAT_VERSION = 9
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -219,9 +228,26 @@ const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 9, each with a function giving the
+# node of its value in a record of version 1 to 8.
+const _FIELDS_ADDED_V9 = let symbol(v) = () -> _node("symbol", "v" => v),
+    no = () -> _node("bool", "v" => false),
+    float(v) = () -> _node("float", "type" => "Float64", "v" => v),
+    empty(dims...) = () -> _node("array", "type" => "Float64", "dims" => Any[dims...],
+        "data" => Float64[]),
+    no_names = () -> _node("list", "dims" => Any[Int64(0)], "items" => Any[])
+    Dict{String,Vector{Pair{String,Function}}}(
+        # flexBART's binary outcomes, variance ensemble and sparse prior (gap 5).
+        "FlexFit" => ["outcome" => symbol("gaussian"), "variance_ensemble" => no_names,
+            "sparse" => no, "sparse_a" => float(0.5), "sparse_b" => float(1.0),
+            "split_probabilities" => empty(0, 0, 0, 0), "concentration" => empty(0, 0, 0),
+            "sigma_fitted_mean" => empty(0), "probe_sigma" => empty(0, 0, 0)],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

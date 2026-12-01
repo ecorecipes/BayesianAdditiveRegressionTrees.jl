@@ -17,7 +17,11 @@ y = \beta_0(x) + \sum_{r=1}^{R} \beta_r(x)\, z_r + \varepsilon,
 ```
 
 with one sum of trees per coefficient function, the trees splitting on the
-predictors `x` and the modifiers `z` entering linearly.
+predictors `x` and the modifiers `z` entering linearly. The response may
+also be binary (probit or logit link on the right-hand side), and a
+Gaussian response may have a variance function of its own, ``\log
+\sigma^2(x)`` a further sum of trees; Linero's sparse Dirichlet prior on the
+splitting variables is available for every model.
 
 ## Using it
 
@@ -59,11 +63,40 @@ julia> all(abs.(b1 .- [2.0, 0.0, -1.0]) .< 0.3)
 true
 ```
 
+A binary response takes `outcome = ProbitOutcome()` or `LogitOutcome()`;
+`predict` then returns probabilities. A heteroskedastic model names the
+predictors of its variance ensemble, and
+[`conditional_variance`](@ref conditional_variance(::FlexFit, ::Any))
+returns the draws of ``\sigma^2(x)``:
+
+```jldoctest flex
+julia> labels = [v in ("a", "b") ? 1 : 0 for v in g];
+
+julia> probit = bart_flex((g = g,), labels; outcome = ProbitOutcome(), ntrees = 20,
+                          nburn = 200, nsave = 200, seed = 3);
+
+julia> p = predict(probit, (g = ["a", "c"],)); p[1] > 0.5 > p[2]
+true
+
+julia> x = collect(range(0, 1; length = 120));
+
+julia> y = [mu[v] for v in g] .+ (0.1 .+ x) .* cos.(17 .* (1:120));
+
+julia> hetero = bart_flex((g = g, x = x), y; variance_ensemble = ["x"], ntrees = 20,
+                          nburn = 300, nsave = 300, seed = 4);
+
+julia> v = conditional_variance(hetero, (g = ["a", "a"], x = [0.05, 0.95]));
+
+julia> sum(v[1, :]) < sum(v[2, :])
+true
+```
+
 ```@docs
 bart_flex
 FlexFit
 varying_coefficients
 predict(::FlexFit, ::Any)
+conditional_variance(::FlexFit, ::Any)
 ```
 
 ## The prior over decision rules
@@ -117,6 +150,24 @@ any other level; a missing value in new data then routes through it.
 Without it a missing categorical value is an error, as is a missing
 numeric value.
 
+**The sparse prior.** With `sparse = true` each ensemble ``r``, the
+variance ensemble included, has its own splitting probabilities
+``\theta_r \sim \mathrm{Dirichlet}(\eta_r, \dots, \eta_r)`` over its
+``p_r`` predictors, with ``\eta_r / (1 + \eta_r) \sim
+\mathrm{Beta}(a, b)`` (`sparse_a = 0.5`, `sparse_b = 1` by default; this is
+Linero's prior with ``\rho = p_r``). The variable of a rule has
+probability ``\theta_j / W``, ``W`` the total of ``\theta`` over the
+predictors that have a rule at the node. Given the trees,
+``p(\theta \mid T, \eta) \propto \mathrm{Dir}(\theta; \eta + c)
+\prod_u W_u(\theta)^{-1}``, ``c`` the rule counts: ``\theta`` is drawn
+from ``\mathrm{Dir}(\eta + c)`` and accepted with probability
+``\min(1, \prod_u W_u(\theta) / W_u(\theta'))``, which is one when every
+predictor has a rule at every node (flexBART's case), and ``\eta`` by an
+independence step from its prior. The draws are kept in
+`fit.split_probabilities` and `fit.concentration`. The sparse prior is off
+by default (flexBART's default is on) and cannot be combined with
+`nest_variables`, under which flexBART ignores it.
+
 **Prior draws.** [`flex_prior_draws`](@ref) draws trees from this prior
 on given predictors, without a response, and reports how they partition the
 rows: the numbers of leaves, of leaves with one row and with none, the leaf
@@ -145,6 +196,26 @@ options), the package's step against the exact transition matrix, and the
 posterior of one tree, and of two varying-coefficient ensembles, against
 the exact posterior.
 
+A probit model draws Albert and Chib's truncated-normal latents before each
+sweep, and a logit model Pólya-Gamma latents (Polson, Scott and Windle
+2013), which turn the tree updates into the weighted Gaussian ones above
+(``\sigma = 1``, weight ``\omega_i``). In a heteroskedastic model the mean
+trees take the weights ``1/\sigma^2(x_i)``. A variance tree has no
+conjugate leaf: with ``s_i = r_i^2 e^{-\lambda_{-t}(x_i)}`` (``r`` the mean
+residual, ``\lambda_{-t}`` the other variance trees), a leaf with ``n`` rows
+has the log target ``-n m/2 - (\sum s_i) e^{-m}/2 + \log N(m; \mu_0,
+\tau^2)``, which is concave. Its Laplace approximation proposes the
+children's values of a grow (and the parent's of a prune) in a joint
+structure-and-leaf Metropolis-Hastings step, and then each leaf in an
+independence step; the approximation depends only on the rows of the leaf
+and on what the move does not change, so both steps are exact. flexBART's
+logit and variance samplers are approximate, and the package does not
+copy them. The analytic tests check the sparse prior against the exact
+posterior of one tree with ``\theta`` and ``\eta`` integrated out, the
+probit and logit models and the variance tree against exact posteriors
+computed by quadrature, and the mean trees with given per-row variances
+against the exact Gaussian posterior.
+
 ## Relation to flexBART
 
 The model is the package's own; its prior is flexBART's as the approved
@@ -155,7 +226,14 @@ categorical predictor with fewer than two available levels has no rule
 (flexBART resets its levels and allows a split that leaves a child empty);
 each network applies to its own predictor; the Fiedler vector's sign and
 repeated eigenvalues follow the package's convention above; the sparse
-Dirichlet prior and the probit, logit and heteroskedastic flexBART models
-are not implemented. A statistical-equivalence screen against
+prior is normalised over the predictors that have a rule and is off by
+default. Where flexBART departs from its own model, the package implements
+the model: its several-ensemble heteroskedastic sampler lets every ensemble
+split on every predictor once the sparse prior is on, its sparse prior has
+no effect under the nested variable rule, a predictor whose probability
+underflows to zero is excluded for good, its heteroskedastic fits crash
+under the nested variable rule (the package runs them), and its slope
+ensembles in a heteroskedastic model get the variance ensemble's default
+priors. A statistical-equivalence screen against
 flexBART 2.0.6, declared before it was run, is recorded in the repository
 (`lab/wiki/parity/flexbart.md`).

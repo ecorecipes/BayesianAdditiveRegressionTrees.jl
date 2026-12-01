@@ -781,8 +781,10 @@ _acceptance_reason(fit) =
 # ─── Scalar functionals for convergence diagnostics and Chains ──────────────
 
 # The noise standard deviation draws of a fit (`nsave × nchains`), or nothing.
-_sigma_draws(fit::Union{BasisFit,RandomEffectsFit,BCFFit,FixedDepthFit,FlexFit}) =
+_sigma_draws(fit::Union{BasisFit,RandomEffectsFit,BCFFit,FixedDepthFit}) =
     Matrix{Float64}(fit.sigma)
+_sigma_draws(fit::FlexFit) = fit.outcome === :gaussian && !_flex_heteroskedastic(fit) ?
+    Matrix{Float64}(fit.sigma) : nothing
 _sigma_draws(fit::CompositeFit) = fit.sigma === nothing ? nothing : Matrix{Float64}(fit.sigma)
 _sigma_draws(fit::SoftFit) = fit.outcome === :gaussian ? Matrix{Float64}(fit.sigma) : nothing
 _sigma_draws(fit::MIAFit) = fit.outcome === :gaussian ? Matrix{Float64}(fit.sigmas) : nothing
