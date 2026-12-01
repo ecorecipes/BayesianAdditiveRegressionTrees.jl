@@ -147,3 +147,29 @@ host's bit for bit. Each tree costs one synchronization between host and
 device per sweep, so the GPU pays off only for large numbers of rows; the
 measurements are in the repository's benchmark reports. Other GPU backends
 are untested.
+
+### Rows split across several devices
+
+A list (a vector or a tuple) of KernelAbstractions backends splits the
+training rows across them, as bartz's `num_data_devices` does:
+
+```julia
+fit = bart_fixed_depth(X, y; float_type = Float32,
+    device = [MetalBackend(), KernelAbstractions.CPU()])
+```
+
+The kernel's work groups (one per 4096 rows, at most 1024, a number fixed by
+the number of rows) are divided into contiguous blocks, one per device, and
+each device holds exactly the rows its groups visit, in row order. Each
+device sums its rows by leaf, the host adds the group totals in the order of
+the single-device run, and the trees and decisions stay on the host. Every
+floating-point operation is therefore the one-device run's, in the same
+order, and a seed gives the same chain bit for bit as on any one device of
+the list. The test suite checks this with up to four instances of the CPU
+backend and with Metal and the CPU backend mixed. A list may not be longer
+than the number of work groups (a list of two needs more than 4096 rows),
+and the host loops (`nothing`) cannot be part of one. `predict` and `fitted`
+take a list too and split the new rows into contiguous blocks, with the same
+result as one device. The fit records the backends in `fit.device`; the
+draws do not depend on the list. No timing of a device list has been
+recorded.

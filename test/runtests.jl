@@ -235,6 +235,9 @@ reference_transition(; kwargs...) =
     # its KernelAbstractions backends (Metal in test/gpu, Apple Silicon only).
     _inc("test_fixed_depth.jl")
     _inc("test_fixed_depth_kernels.jl")
+    # Backlog gap 21: the fixed-depth sampler with its rows split across
+    # several KernelAbstractions devices (bit for bit with one device).
+    _inc("test_fixed_depth_sharded.jl")
     # M9 "Multivariate and mixed outcomes": vector leaves on the fixed-depth
     # model (bartz port), exact posteriors and Geweke tests.
     _inc("test_fixed_depth_mv.jl")

@@ -11,7 +11,9 @@
 # and prediction equals the host's. Float64 on Metal is refused. Prediction of
 # an MIA fit (backlog gap 21) in Float32 on Metal equals the host's Float32
 # path and the CPU backend's, bit for bit (test/test_mia_device.jl bounds the
-# difference from Float64).
+# difference from Float64). With the rows split across a device list (backlog
+# gap 21: Metal with the CPU backend, or Metal twice) the chain equals the
+# single-device chain bit for bit.
 
 using Test
 using BayesianAdditiveRegressionTrees
@@ -98,6 +100,27 @@ end
         host64 = bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, nburn = 1, nsave = 2,
             seed = 1)
         @test_throws "has no Float64 support" predict(host64, Xnew; device = gpu)
+    end
+
+    @testset "rows split across Metal and the CPU backend (gap 21)" begin
+        X, y = friedman_data(21, 3 * 4096 + 900, 5)       # four work groups
+        keywords = (max_depth = 5, ntrees = 12, min_leaf_n = 2, float_type = Float32,
+            refresh_every = 7, seed = 13)
+        one = sample!(FixedDepthSampler(X, y; device = gpu, keywords...), 15)
+        for devices in ([gpu, cpu], [cpu, gpu, cpu], (gpu, gpu), [gpu, cpu, gpu, cpu])
+            split = sample!(FixedDepthSampler(X, y; device = devices, keywords...), 15)
+            @test same_chain(one, split)
+            @test (one.grow_accepted, one.prune_accepted) ==
+                  (split.grow_accepted, split.prune_accepted)
+        end
+        @test_throws "has no Float64 support" FixedDepthSampler(X, y; device = [cpu, gpu],
+            seed = 1)
+        fit = bart_fixed_depth(X, y; max_depth = 3, ntrees = 5, nburn = 2, nsave = 3,
+            float_type = Float32, seed = 2, device = [gpu, cpu])
+        @test occursin("MetalBackend + ", fit.device)
+        Xnew = rand(Xoshiro(6), 101, 5)
+        @test predict(fit, Xnew; draws = true, device = [gpu, cpu]) ==
+              predict(fit, Xnew; draws = true)
     end
 
     @testset "MIA prediction (gap 21)" begin

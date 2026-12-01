@@ -14,7 +14,10 @@
 # _compute_likelihood_ratio_uv, accept_move_and_sample_leaves) and the
 # deferred update of the cached leaf indices (apply_grow_to_indices,
 # apply_moves_to_leaf_indices). Not ported: JAX-specific storage units,
-# quantization, sharding, multivariate leaves (src/fixeddepth_mv.jl). The split
+# quantization, multivariate leaves (src/fixeddepth_mv.jl). bartz's sharding of
+# the rows across devices is reproduced by the KernelAbstractions extension
+# for device lists (backlog gap 21; own code after bartz's design,
+# lab/wiki/provenance/fixed-depth-sharded-rows.md). The split
 # priors (sparsity) are in src/fixeddepth_split.jl (backlog gap 7). The random-number
 # streams and their order of use are this package's own, so the port is
 # compared with bartz at the kernel level (P0) and statistically (P2), not
@@ -232,7 +235,15 @@ so its `maxdepth = 6` is `max_depth = 5` here.
   backend runs the same kernels with the same fixed reduction order, and the
   per-tree decisions stay on the host, so a seed gives the same chain on
   every KernelAbstractions backend. The host loops sum in a different order
-  and give a different chain for the same seed.
+  and give a different chain for the same seed. A list (vector or tuple) of
+  KernelAbstractions backends splits the training rows across them (backlog
+  gap 21; bartz's `num_data_devices`): the kernel's work groups, one per
+  4096 rows up to 1024, are divided into contiguous blocks, one per device;
+  each device sums its rows by leaf, and the host adds the group totals in
+  the single-device order. A seed gives the same chain bit for bit as on one
+  device. A list may mix backends (for example Metal and the CPU backend in
+  `Float32`); it may not be longer than the number of work groups, and the
+  host loops (`nothing`) cannot be part of it.
 - `refresh_every = 100`: every this many sweeps the residuals are recomputed
   from the trees, which removes the rounding drift of their running update.
 - `split_prior = UniformSplitPrior()` (backlog gap 7): the weights of the
@@ -359,6 +370,34 @@ struct _FDHost{T,I<:Unsigned} <: _FDEngine
 end
 
 _fd_engine_name(::_FDHost) = "host"
+
+# A device list (backlog gap 21): the rows are split across its devices by
+# the extension's `_fd_sharded_engine`, which `_fd_is_backend` admits.
+const _FDDeviceList = Union{Tuple,AbstractVector}
+
+_fd_is_backend(device) = false
+function _fd_sharded_engine end
+
+# The elements of a device list as a `Vector{Any}`, after checking that each
+# is a KernelAbstractions backend (which needs the extension loaded).
+function _fd_check_device_list(device::_FDDeviceList)
+    isempty(device) && throw(ArgumentError(
+        "device = $(repr(device)) is an empty list: pass nothing for the host loops, one " *
+        "KernelAbstractions backend, or a list of them to split the rows across"))
+    for (j, d) in enumerate(device)
+        _fd_is_backend(d) || throw(ArgumentError(
+            "device = $(repr(device)): element $j, $(repr(d)), is not a KernelAbstractions " *
+            "backend; a device list splits the rows across KernelAbstractions backends " *
+            "(load the extension with `using KernelAbstractions`; the host loops, " *
+            "device = nothing, cannot be part of a list)"))
+    end
+    return Any[d for d in device]
+end
+
+function _fd_engine(device::_FDDeviceList, ::Type{T}, ::Type{I}, data::BARTData,
+    ntrees::Int, maxslots::Int) where {T,I}
+    return _fd_sharded_engine(_fd_check_device_list(device), T, I, data, ntrees, maxslots)
+end
 
 # The extension adds a method for KernelAbstractions backends.
 function _fd_engine(device, ::Type{T}, ::Type{I}, data::BARTData, ntrees::Int,
@@ -1113,7 +1152,9 @@ fixed-depth model ([`FixedDepthSampler`](@ref)).
   transformed scale; `cut = 0` marks a leaf). Draw `d` is draw
   `(d - 1) % nsave + 1` of chain `(d - 1) ÷ nsave + 1`.
 - `sigma`: the noise standard deviation in original units, `nsave × nchains`.
-- `seed`, `nsave`, `nburn`, `nthin`, `nchains`, `device`.
+- `seed`, `nsave`, `nburn`, `nthin`, `nchains`, `device` (a description of
+  the engine that ran the chains: `"host"`, or `"KernelAbstractions "` and
+  the backend name or names; a device list does not change the draws).
 - `move_counts`: grow and prune moves proposed and accepted in each chain
   over the sweeps after burn-in (vectors with one entry per chain), read by
   [`acceptance_rates`](@ref); `nothing` for a fit loaded from a record of
@@ -1185,7 +1226,8 @@ accepted (`max_depth = 5` by default; the depth limit is part of the model).
 Each chain runs `nburn` sweeps that are discarded and then keeps `nsave`
 draws, one every `nthin` sweeps, as [`bart`](@ref) does. Chain `c` uses the
 random stream of `(seed, c)`. With `device = nothing` and more than one
-thread the chains run in parallel; with a device they run one after another.
+thread the chains run in parallel; with a device, or a list of devices that
+share the rows, they run one after another.
 Without `seed` or `rng` the run is unseeded and the seed it drew is recorded
 in the fit.
 
@@ -1307,6 +1349,30 @@ end
 # backends; every method sums over trees in tree order in `T`.
 function _fd_forest_draws(device, fit::FixedDepthFit{T}, bins::AbstractMatrix) where {T}
     device === nothing || _fd_engine(device, T, UInt8, fit.data, 0, 0)
+    return _fd_forest_draws_host(fit, bins)
+end
+
+# A device list (backlog gap 21): contiguous blocks of rows, one per device.
+# Every row is computed as on a single device, so the result is the same bit
+# for bit.
+function _fd_forest_draws(device::_FDDeviceList, fit::FixedDepthFit{T},
+    bins::AbstractMatrix) where {T}
+    devices = _fd_check_device_list(device)
+    nrows = size(bins, 1)
+    ndraws = size(fit.leaf, 3)
+    out = Matrix{T}(undef, nrows, ndraws)
+    base, extra = divrem(nrows, length(devices))
+    start = 1
+    for (j, d) in enumerate(devices)
+        len = base + (j <= extra ? 1 : 0)
+        rows = start:(start + len - 1)
+        len > 0 && (out[rows, :] = _fd_forest_draws(d, fit, bins[rows, :]))
+        start += len
+    end
+    return out
+end
+
+function _fd_forest_draws_host(fit::FixedDepthFit{T}, bins::AbstractMatrix) where {T}
     nrows = size(bins, 1)
     ndraws = size(fit.leaf, 3)
     ninternal = _fd_ninternal(fit.max_depth)
@@ -1328,7 +1394,8 @@ training grids and routed by the training rule.
 With `device` set to a KernelAbstractions backend (package extension) the
 sums over trees run as a kernel on that device. Each draw is the sum over
 trees in tree order in the fit's float type on every backend, so the draws
-equal those computed on the host bit for bit.
+equal those computed on the host bit for bit. A list of backends splits the
+rows of `Xnew` into contiguous blocks, one per device, with the same result.
 
 # Example
 

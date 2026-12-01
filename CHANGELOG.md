@@ -4,6 +4,21 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Fixed-depth sampler with its rows split across several devices (backlog
+  gap 21, second half; bartz's `num_data_devices`).** `device` of
+  `FixedDepthSampler` and `bart_fixed_depth` (and of `predict`/`fitted` of a
+  `FixedDepthFit`) accepts a vector or tuple of KernelAbstractions backends.
+  The kernel's work groups are divided into contiguous blocks, one per
+  device; each device sums its rows by leaf and the host adds the group
+  totals in the single-device order, so a seed gives the chain of one device
+  bit for bit (checked on up to four CPU-backend instances, and on Metal
+  mixed with the CPU backend). An empty list, an element that is not a
+  KernelAbstractions backend (including `nothing`), and a list longer than
+  the number of work groups (one per 4096 rows) are refused with an
+  `ArgumentError` naming what was received; weights with a list are refused
+  as with one device. No fit or transition format change: `fit.device`, an
+  existing string, names the backends. No pinned digest moved.
+
 - **One fit format 6 and transition format 6 for backlog gaps 4, 9 and 22
   (merge before release).** The branches of gaps 4 (`bart_composite`), 22
   (XBART's options) and 9 (`row_block`) each bumped the fit format to 6; they
