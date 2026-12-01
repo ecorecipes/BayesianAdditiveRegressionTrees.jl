@@ -264,10 +264,15 @@
                          sigest = 0.5)
         @test predict(old, [0.5;;]) == [0.853003594052753]
         Y = hcat(sin.(3 .* vec(X)), cos.(3 .* vec(X)))
+        # The multivariate record gives `offset`, `sigma_scale` and `sigma_init`
+        # explicitly: their defaults are means and variances of the response,
+        # whose SIMD-blocked sums differ in the last bits between arm64 and
+        # x86-64, so the refit would not be bit-identical across platforms.
         mv = load_fit(joinpath(dir, "multivariate.bart"))
         @test mv.missing === nothing
-        @test predict(mv, [0.5;;]) == [0.8344247425085328 -0.1096095375015661]
+        @test predict(mv, [0.5;;]) == [0.8390478143218445 0.38759579694373447]
         @test predict(mv, X) == predict(bart_multivariate(X, Y; ntrees = 4, nburn = 5,
-            nsave = 4, seed = 20261130), X)
+            nsave = 4, seed = 20261130, offset = [0.0, 0.0], sigma_scale = [0.5, 0.5],
+            sigma_init = [0.5, 0.5]), X)
     end
 end
