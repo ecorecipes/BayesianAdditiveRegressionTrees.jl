@@ -4,6 +4,23 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Decision 0021 merged into one fit format 11.** The five branches that
+  each moved the format from 10 to 11 (the rest of BCF, linear leaves in
+  particle Gibbs, `nosplit_penalty` in the gap 11 models, Murray's log-linear
+  multinomial model, the multivariate model's error scales and device
+  kernels) share one version 11: `_FIELDS_ADDED_V11` is the union of their
+  fields (`BCFFit`'s twelve, `ParticleGibbsFit.leaf_coefficients`,
+  `nosplit_penalty` of `BasisFit`, `RandomEffectsFit`, `CloglogFit` and
+  `HeteroskedasticFit` with the latter's `variance_nosplit_penalty`, and
+  `MultivariateFit.device`) and `_TYPES_ADDED_V11` the union of their types
+  (`_PGLinearEnsemble`, `LogLinearMultinomialFit`); the union is pinned once
+  in `test/test_format5_interactions.jl`, and the tests that looked up a
+  version's list by its position from the end now use its fixed index. The
+  entries below describe each branch as it was written. No pinned digest
+  changes. The multivariate manual and the README now report the bartz
+  multivariate screen at its second amendment (`long2`): 21 of 21 functionals
+  pass on the development Mac and on the reference runner (parity record
+  *bartz-multivariate*), where they said it was inconclusive at 17 of 21.
 - **The rest of BCF (backlog gap 3, decision 0021 item 3); fit format
   version 11.** `bcf` gains a treatment intercept (`treatment_intercept`,
   `tau0_prior_variance`; `tau_0 ~ N(0, V0)` per treatment column, drawn from

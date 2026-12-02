@@ -57,6 +57,23 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # model's device) one more each.
         @test BART._FIT_FORMAT_VERSION == 11
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11)
+        # Version 11 is one format for every item of decision 0021: the union
+        # of the fields and of the types each item added, pinned here once.
+        @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
+            "BCFFit" => ["outcome", "latent_offset", "treatment_columns", "tau0",
+                "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",
+                "rfx_groups", "rfx_basis", "variance_trees", "variance_prior"],
+            "ParticleGibbsFit" => ["leaf_coefficients"],
+            "BasisFit" => ["nosplit_penalty"], "RandomEffectsFit" => ["nosplit_penalty"],
+            "CloglogFit" => ["nosplit_penalty"],
+            "HeteroskedasticFit" => ["nosplit_penalty", "variance_nosplit_penalty"],
+            "MultivariateFit" => ["device"])
+        @test BART._TYPES_ADDED_V11 == ("_PGLinearEnsemble", "LogLinearMultinomialFit")
+        for (type, list) in BART._FIELDS_ADDED_V11
+            T = getfield(BART, Symbol(type))
+            @test all(name -> Symbol(first(name)) in fieldnames(T), list)
+        end
+        @test all(name -> isdefined(BART, Symbol(name)), BART._TYPES_ADDED_V11)
     end
 
     # A fit of each type with the new options set where it has them; each is

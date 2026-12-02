@@ -185,12 +185,19 @@ on fixed inputs at a tolerance of ``10^{-11}``
 `test/reference/adapters/bartz_error_scales.py`); the device kernels in
 `test/test_fixed_depth_mv_kernels.jl` and `test/gpu/test_metal.jl`. Against bartz
 0.14.0, the stabilized Cholesky factor is identical to the bit in Float32 and
-the other kernels agree to within the rounding of their sums; the
-statistical screen on two workloads passed 17 of 21 functionals, failed none
-and left 4 short of its convergence gates, so it is inconclusive as a whole.
-The workloads and margins are declared in
-`test/reference/bartz-multivariate-manifest.json`, and the results are the
-summaries `test/reference/results/summary-bartz-mv-*.json`.
+the other kernels agree to within the rounding of their sums. The
+statistical screen on two workloads (a continuous pair, and a continuous
+with a binary outcome; neither with error scales or a device) passes 21 of
+21 functionals at the length of its second amendment (`long2`: eight chains
+of 510,000 sweeps), on the development Mac and on the reference runner, and
+every predeclared verdict held. The shorter plans before it failed no
+functional but left some short of their convergence gates (17 of 21 passed
+at the length of the first amendment); no margin was changed between them.
+The workloads, margins and amendments are declared in
+`test/reference/bartz-multivariate-manifest.json`, the results are the
+summaries `test/reference/results/summary-bartz-mv-*.json` (the `long2`
+summary is the development Mac's), and the parity record
+*bartz-multivariate* (2026-11-29) reports both machines' runs.
 
 ```@docs
 MultivariateSampler

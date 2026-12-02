@@ -75,7 +75,7 @@ protocol and compared statistically.
 | bartMachine 1.4.2 | `bart_mia` | clean room | P2 (28 of 33 functionals pass, 5 without a verdict) | dev Mac |
 | SoftBart 1.0.3 | `bart_soft` | clean room | P2 on one-tree and probit problems; Friedman regression inconclusive | dev Mac |
 | bartBMA 1.0 | `bart_bma` | clean room | predictive comparison only; predictions disagree on Friedman data | dev Mac |
-| bartz 0.14.0 | `bart_fixed_depth`, `bart_multivariate` | port | P0 kernels (within 2 ULP); P2 inconclusive on Friedman and on the multivariate screen | dev Mac (GPU: Metal only) |
+| bartz 0.14.0 | `bart_fixed_depth`, `bart_multivariate` | port | P0 kernels (within 2 ULP); P2 inconclusive on Friedman; P2 pass on the multivariate screen (21 of 21, also on `ubuntu-24.04`) | dev Mac (GPU: Metal only) |
 | PyMC-BART 0.13.1 | `bart_particle_gibbs`, `PGBART` | reimplemented from the paper | P2 screen, different targets (the engine states no leaf prior) | dev Mac |
 | bcf, XBART, BART.jl, BartPy | covered by `bcf`, grow-from-root and `bart` | from papers | not compared directly | none |
 
