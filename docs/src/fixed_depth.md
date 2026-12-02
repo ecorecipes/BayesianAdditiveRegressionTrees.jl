@@ -166,8 +166,16 @@ device sums its rows by leaf, the host adds the group totals in the order of
 the single-device run, and the trees and decisions stay on the host. Every
 floating-point operation is therefore the one-device run's, in the same
 order, and a seed gives the same chain bit for bit as on any one device of
-the list. The test suite checks this with up to four instances of the CPU
-backend and with Metal and the CPU backend mixed. A list may not be longer
+the list. Concretely, the host adds the Float64 group totals from left to
+right: the devices in the order of the list and, within a device, its groups
+in order, which is the single-device group order because each device holds
+a contiguous block of groups. The test suite checks this with up to four
+instances of the CPU backend, with Metal and the CPU backend mixed, and by
+comparing each device's group totals and the host's fold with the
+single-device ones. **Runs on several physical GPUs are untested:** the
+development machine has one GPU, so every list in the tests is simulated by
+several CPU-backend instances or by one Metal device listed more than once
+or mixed with the CPU backend. A list may not be longer
 than the number of work groups (a list of two needs more than 4096 rows),
 and the host loops (`nothing`) cannot be part of one. `predict` and `fitted`
 take a list too and split the new rows into contiguous blocks, with the same

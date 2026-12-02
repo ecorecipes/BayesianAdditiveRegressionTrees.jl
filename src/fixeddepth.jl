@@ -243,7 +243,9 @@ so its `maxdepth = 6` is `max_depth = 5` here.
   the single-device order. A seed gives the same chain bit for bit as on one
   device. A list may mix backends (for example Metal and the CPU backend in
   `Float32`); it may not be longer than the number of work groups, and the
-  host loops (`nothing`) cannot be part of it.
+  host loops (`nothing`) cannot be part of it. Lists are tested with
+  several CPU-backend instances and with Metal mixed with the CPU backend;
+  runs on several physical GPUs are untested.
 - `refresh_every = 100`: every this many sweeps the residuals are recomputed
   from the trees, which removes the rounding drift of their running update.
 - `split_prior = UniformSplitPrior()` (backlog gap 7): the weights of the

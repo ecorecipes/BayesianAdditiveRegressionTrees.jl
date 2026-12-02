@@ -75,6 +75,39 @@ const FDS_EXT = Base.get_extension(BART, :BayesianAdditiveRegressionTreesKernelA
         end
     end
 
+    @testset "reduction order: the group totals and their fold" begin
+        # The determinism argument in two parts. (1) Each device's group
+        # totals are, bit for bit, the single-device totals of the same
+        # groups, so the per-device partial sums concatenated in list order
+        # are the one-device partial sums. (2) The host fold adds them in
+        # Float64 from left to right in that order (devices in list order,
+        # groups in order within a device), which is the single-device fold.
+        # A different association would round differently; it is pinned here.
+        bits(A) = map(x -> reinterpret(x isa Float64 ? UInt64 : UInt32, x), A)
+        for T in (Float64, Float32)
+            keywords = (max_depth = 4, ntrees = 5, float_type = T, refresh_every = 4,
+                seed = 77)
+            one = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 6)
+            for k in 2:4
+                split = sample!(FixedDepthSampler(X, y; device = [FDS_KA.CPU() for _ in 1:k],
+                    keywords...), 6)
+                shards = split.engine.shards
+                @test [s.ngroups for s in shards] == length.(FDS_EXT._fd_group_blocks(4, k))
+                @test bits(reduce(hcat, [s.hpartial for s in shards])) ==
+                      bits(one.engine.hpartial)
+                @test reduce(vcat, [s.hcount for s in shards]) == one.engine.hcount
+                nslots = size(one.engine.hpartial, 1)
+                sums = zeros(nslots)
+                count = FDS_EXT._fd_fold_sums!(sums, shards, nslots)
+                left = [foldl(+, Float64.(one.engine.hpartial[slot, :]); init = 0.0)
+                        for slot in 1:nslots]
+                @test bits(sums) == bits(left)
+                @test count == sum(Int, one.engine.hcount)
+                @test FDS_EXT._fd_fold_ssr(shards) === left[1]
+            end
+        end
+    end
+
     @testset "gap 7 options with a device list" begin
         for options in ((; min_leaf_n = 0, split_prior = DirichletSplitPrior()),
             (; split_prior = FixedSplitPrior([1.0, 2.0, 0.0, 1.0]),
@@ -96,6 +129,12 @@ const FDS_EXT = Base.get_extension(BART, :BayesianAdditiveRegressionTreesKernelA
         split = bart_fixed_depth(X, y; device = [cpu, cpu], keywords...)
         @test one.var == split.var && one.cut == split.cut && one.leaf == split.leaf
         @test one.sigma == split.sigma && one.move_counts == split.move_counts
+        # A seed alone reproduces a multi-chain run with a device list, also
+        # when the chains run on several threads (run with
+        # JULIA_NUM_THREADS=2).
+        again = bart_fixed_depth(X, y; device = [cpu, cpu], keywords...)
+        @test again.leaf == split.leaf && again.sigma == split.sigma &&
+              again.var == split.var && again.cut == split.cut
         @test split.device == "KernelAbstractions POCLBackend + POCLBackend " *
                              "(rows split over 2 devices)" ||
               occursin("(rows split over 2 devices)", split.device)

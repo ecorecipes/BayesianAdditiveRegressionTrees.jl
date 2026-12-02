@@ -4,6 +4,18 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Fixed-depth device lists: the reduction order is tested directly and
+  multi-GPU runs are stated as untested (decision 0021 item 5d).** Tests
+  only and documentation; no behaviour change. The suite now checks that
+  each device's group totals are, bit for bit, the single-device totals of
+  the same groups, that the host's Float64 fold is a left fold over the
+  devices in list order and their groups in order, and that a seed alone
+  reproduces a two-chain fit with a device list (run with 1 and 2 threads).
+  The manual and the `FixedDepthSampler` docstring say that runs on several
+  physical GPUs are untested (the lists in the tests are CPU-backend
+  instances and Metal mixed with the CPU backend). No fit format or pinned
+  digest changes.
+
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split
