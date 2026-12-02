@@ -52,8 +52,8 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # its own list after these, and version 7 (gap 10, subset split rules
         # in particle Gibbs), version 8 (gap 20, bartBMA) and version 9 (the
         # six branches of wave 4) and version 10 (gap 24, DART's augment) one
-        # more each.
-        @test BART._FIT_FORMAT_VERSION == 10
+        # more each; version 11 (decision 0021) adds a fit type and no fields.
+        @test BART._FIT_FORMAT_VERSION == 11
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10)
     end
 

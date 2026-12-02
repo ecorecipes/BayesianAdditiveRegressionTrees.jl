@@ -55,6 +55,7 @@ makedocs(;
         "Outcome Models" => [
             "Binary, Categorical and Time-to-Event Outcomes" => "outcomes.md",
             "Complementary Log-Log Outcomes" => "cloglog.md",
+            "Log-Linear Multinomial Outcomes" => "loglinear_multinomial.md",
             "Heteroskedastic Regression" => "heteroskedastic.md",
             "Multivariate and Mixed Outcomes" => "multivariate.md",
         ],

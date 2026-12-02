@@ -168,7 +168,8 @@ function _draws_interval(draws::AbstractArray{T,4}, level) where {T}
 end
 
 """
-    credible_interval(fit::Union{MultivariateFit, MultinomialFit, CloglogFit}, X;
+    credible_interval(fit::Union{MultivariateFit, MultinomialFit, CloglogFit,
+                                 LogLinearMultinomialFit}, X;
                       level = 0.95, kwargs...) -> (; lower, upper)
 
 For a fit with a vector of outcomes per row, the equal-tailed `level`
@@ -191,7 +192,8 @@ julia> ci = credible_interval(fit, X[1:3, :]); size(ci.lower), all(ci.lower .<= 
 ((3, 2), true)
 ```
 """
-credible_interval(fit::Union{MultivariateFit,MultinomialFit,CloglogFit}, X; level = 0.95,
+credible_interval(fit::Union{MultivariateFit,MultinomialFit,CloglogFit,
+        LogLinearMultinomialFit}, X; level = 0.95,
     kwargs...) = _draws_interval(predict(fit, X; draws = true, kwargs...), level)
 
 # Categorical outcomes: one category per element of `(nsave, nchains, nrows)`
@@ -218,18 +220,20 @@ function _categorical_draws(probabilities::AbstractArray{<:Real,4}, labels::Abst
 end
 
 """
-    posterior_predictive(fit::Union{CloglogFit, MultinomialFit}, X;
+    posterior_predictive(fit::Union{CloglogFit, MultinomialFit, LogLinearMultinomialFit},
+                         X;
                          rng = Random.default_rng()) -> Array{<:Any,3}
 
 Draws of new categorical outcomes at the rows of `X`, of size
 `(nsave, nchains, nrows)`: for each retained draw, one category drawn with
 that draw's class probabilities (those of `predict(fit, X; draws = true)`).
 The elements are category labels, `fit.labels` for a [`CloglogFit`](@ref)
-and `fit.categories` for a [`MultinomialFit`](@ref). One uniform variate is
+and `fit.categories` for a [`MultinomialFit`](@ref) or a
+[`LogLinearMultinomialFit`](@ref). One uniform variate is
 taken from `rng` per element, in the storage order of the result, so the
 call is reproducible given `rng` and unseeded without it. A predictive
 interval of a categorical outcome is not defined; use
-[`credible_interval`](@ref credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any))
+[`credible_interval`](@ref credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit, LogLinearMultinomialFit}, ::Any))
 of the class probabilities.
 
 # Example
@@ -249,9 +253,10 @@ julia> size(outcomes), all(in(fit.categories), outcomes)
 ((40, 1, 3), true)
 ```
 """
-posterior_predictive(fit::Union{CloglogFit,MultinomialFit}, X;
+posterior_predictive(fit::Union{CloglogFit,MultinomialFit,LogLinearMultinomialFit}, X;
     rng::AbstractRNG = default_rng()) =
     _categorical_draws(predict(fit, X; draws = true), _category_labels(fit), rng)
 
 _category_labels(fit::CloglogFit) = fit.labels
 _category_labels(fit::MultinomialFit) = fit.categories
+_category_labels(fit::LogLinearMultinomialFit) = fit.categories

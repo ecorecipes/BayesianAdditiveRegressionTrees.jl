@@ -149,10 +149,15 @@
 # 1 to 9 (a run that updated the split probabilities by the
 # Metropolis-Hastings step, the only update those versions had). No
 # fingerprint changes: neither key enters a canonical string when false.
+#
+# Version 11 (unreleased; decision 0021) adds the fit types of
+# `_TYPES_ADDED_V11`, which a record of version 1 to 10 cannot hold: Murray's
+# log-linear multinomial model, `LogLinearMultinomialFit` (item 2). No fields
+# of existing types and no fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 10
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+const _FIT_FORMAT_VERSION = 11
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -375,7 +380,7 @@ end
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit,ShardedFit}
+    BMAFit,ParticleGibbsFit,ShardedFit,LogLinearMultinomialFit}
 
 # The types added in version 9, by the name a record gives them. A record of
 # version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
@@ -384,6 +389,10 @@ const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,C
 # fit (gap 31).
 const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
     "_HotDeckRecord", "ShardedFit")
+
+# The types added in version 11, which a record of version 1 to 10 cannot
+# hold: Murray's log-linear multinomial model (decision 0021, item 2).
+const _TYPES_ADDED_V11 = ("LogLinearMultinomialFit",)
 
 # The first struct node of `node` whose type is in `names`, or `nothing`.
 function _find_struct_type(node, names)
@@ -584,6 +593,11 @@ function _fit_from_document(document)
         added = _find_struct_type(root, _TYPES_ADDED_V9)
         added === nothing ||
             _throw_corrupt("a record of version $version holds a $added, added in version 9")
+    end
+    if version < 11
+        added = _find_struct_type(root, _TYPES_ADDED_V11)
+        added === nothing ||
+            _throw_corrupt("a record of version $version holds a $added, added in version 11")
     end
     version == 1 && _upgrade_v1!(root)
     for (added_in, added_fields) in _FIELDS_ADDED
@@ -851,8 +865,8 @@ Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
 `RandomEffectsFit`, `HeteroskedasticFit`, `CompositeFit`, `BCFFit`, `CloglogFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
 `AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `SoftVaryingFit`,
-`SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit`, `ShardedFit` and
-`ParticleGibbsFit` (whose likelihood, the caller's function, is not part of
+`SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit`, `ShardedFit`,
+`LogLinearMultinomialFit` and `ParticleGibbsFit` (whose likelihood, the caller's function, is not part of
 the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers

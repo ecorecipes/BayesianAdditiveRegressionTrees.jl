@@ -65,6 +65,8 @@
         :CompositeFit, :bart_composite,
         # M7 part 4
         :BCFFit, :bcf, :cate, :ate, :CloglogFit, :bart_cloglog,
+        # Decision 0021, item 2: Murray's log-linear multinomial model.
+        :LogLinearMultinomialFit, :bart_loglinear_multinomial,
         # M8 follow-up.
         :BARTClassifier,
         # M9: the fixed-depth model.

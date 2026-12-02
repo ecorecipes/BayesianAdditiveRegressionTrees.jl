@@ -24,6 +24,7 @@ object.
 | [`bcf`](@ref) | [`BCFFit`](@ref) | | [Bayesian Causal Forests](causal_forests.md) |
 | [`bart_cloglog`](@ref) | [`CloglogFit`](@ref) | | [Complementary Log-Log Outcomes](cloglog.md) |
 | [`bart_multinomial`](@ref) | [`MultinomialFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_loglinear_multinomial`](@ref) | [`LogLinearMultinomialFit`](@ref) | | [Log-Linear Multinomial Outcomes](loglinear_multinomial.md) |
 | [`bart_survival`](@ref) | [`SurvivalFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_competing_risks`](@ref) | [`CompetingRisksFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_recurrent`](@ref) | [`RecurrentFit`](@ref) | | [Outcomes](outcomes.md) |
@@ -60,6 +61,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `BCFFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `CloglogFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `MultinomialFit` | yes (probabilities) | yes | . | . | yes (labels) | yes (per category) | . | yes | . | yes |
+| `LogLinearMultinomialFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
 | `ShardedFit` | yes (probabilities) | yes (chains of all shards) | yes (own shard) | . | . | . | . | yes (per shard) | . | yes |
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes | yes | yes | . | yes |
@@ -107,6 +109,7 @@ cell is a bare `MethodError`.
 | `BCFFit` | yes (CATE) | yes (CATE) | yes (with `ate`) | refused | refused | refused |
 | `CloglogFit` | yes (per category) | yes | yes | refused | refused | refused |
 | `MultinomialFit` | yes (per category) | yes | yes | refused (per binary model) | refused (per binary model) | refused (per binary model) |
+| `LogLinearMultinomialFit` | yes (per category) | yes | yes | yes (all categories) | yes (all categories) | yes (pooled) |
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | refused | refused | refused (use `fit.fit`) | refused | refused | refused |
 | `FixedDepthFit` | yes | yes | yes | yes | yes | yes |
 | `MultivariateFit` | yes (per output) | yes | yes | yes | yes | yes (pooled) |
