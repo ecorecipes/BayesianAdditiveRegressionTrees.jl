@@ -302,7 +302,8 @@ Unsupported combinations are errors that name them: probit with weights,
 `arm_variances`, a variance forest, `sample_leaf_scale_tau` or the
 half-Cauchy and half-normal scales; a treatment matrix with adaptive coding,
 `arm_variances` or `sample_leaf_scale_tau`; a variance forest with
-`arm_variances`.
+`arm_variances`; a treated variance forest (below) without a variance
+forest or with a treatment matrix.
 
 The checks: the intercept's conditional in closed form (log prior plus log
 likelihood minus the stated normal density is constant; the two-column
@@ -316,6 +317,90 @@ intercept. Each has a negative control that fails (a regeneration that
 ignores the weights, a probit regeneration on the wrong latent scale, a
 sampler whose intercept prior is doubled). No comparison with StochTree's
 `bcf()` for these options has been run.
+
+## A treated variance forest: the heteroskedastic XBCF
+
+With a binary treatment, a variance forest (`ntrees_variance > 0`) and
+`ntrees_variance_tau > 0`, the noise variance is
+
+```math
+\varepsilon_i \sim N\bigl(0,\; \sigma^2 e^{g(x_i) + z_i h(v_i)} / \omega_i\bigr),
+```
+
+with ``g`` the variance forest on the prognostic forest's covariates (with
+the propensity when `include_pi` puts it there) and ``h`` a second
+log-linear forest on the treatment forest's covariates ``v_i`` that acts on
+the treated rows only: its trees partition the treated rows, on the
+treatment forest's cutpoints. The noise of the two arms can then differ as
+a function of the covariates, which a single variance forest on the
+prognostic covariates cannot represent (it does not see the treatment).
+`ntrees_variance_tau = 0`, the default, is the single forest.
+
+This is the model of XBART's two variance-tree XBCF samplers
+(`XBCF.discrete.heterosk` and `XBCF.discrete.heterosk3`, XBART 1.1: in
+precision form a product of gamma leaves, the treated factor only on
+treated rows), written from a clean-room specification of that source and
+implemented as the exact model with the package's priors, not as the
+engine. Differences from the engine, by choice:
+
+- `y` is standardised as everywhere in `bcf`, and ``\sigma^2`` keeps the
+  noise prior of [`bart`](@ref); the engine fixes the scale at one, so its
+  priors depend on the units of `y`.
+- Both forests have the leaf prior of [`bart_heteroskedastic`](@ref),
+  ``e^{\mathrm{leaf}} \sim \mathrm{InverseGamma}(a, b)`` with StochTree's
+  calibration (``a = m / c^2 + 1/2``, ``b = m / c^2``, ``m`` the forest's
+  trees), each settable (`variance_shape_tau`, `variance_scale_tau`,
+  `variance_calibration_tau`); the engine hard-codes ``\mathrm{Gamma}(20,
+  20)`` for the treated forest's leaves and ignores the arguments meant for
+  it.
+- The treated forest has its own tree count, tree prior, minimum leaf size,
+  depth, feature subsample and no-split multiplier (`ntrees_variance_tau`,
+  `variance_alpha_tau`, `variance_beta_tau`, `variance_min_leaf_n_tau`,
+  `variance_max_depth_tau`, `variance_num_features_subsample_tau`,
+  `variance_nosplit_penalty_tau`); the engine reuses the mean forests'.
+- Every block is an exact conditional update: ``g`` given ``h`` is the
+  variance-forest block with the known precisions
+  ``\omega_i e^{-z_i h(v_i)}``, and ``h`` given ``g`` the same block on the
+  treated rows with ``\omega_i e^{-g(x_i)}``. A leaf
+  ``\theta = e^{\mathrm{leaf}}`` of either is drawn from
+  ``\mathrm{InverseGamma}(a + n/2,\, b + S/2)``, ``S`` the sum over its rows
+  of ``r_i^2`` times the known precision times ``e^{-\mathrm{rest}}`` over
+  ``\sigma^2`` (``\mathrm{rest}`` the forest's other trees), and the tree
+  moves integrate the leaf with the full gamma marginal. The engine's split
+  weights truncate ``n/2`` and drop ``a \log b - \log\Gamma(a)``, and its
+  prognostic leaf kernel is exact only when its scale ``a`` is one.
+
+Grow-from-root warm-start sweeps (`ngfr`) regrow both forests with the same
+integrated likelihood, `variance_nosplit_penalty` and
+`variance_nosplit_penalty_tau` multiplying the weight of "no split"; MCMC
+follows. Read the variance with
+[`conditional_variance(fit, X, Z; propensity, x_moderate)`](@ref
+conditional_variance(::BCFFit, ::AbstractMatrix, ::AbstractVector)); the
+predictive verbs and [`potential_outcomes`](@ref) use each arm's variance.
+The draws of ``h`` are `fit.variance_tau_trees`.
+
+```jldoctest bcf
+julia> yh = sin.(3 .* vec(X)) .+ z .+ (0.1 .+ 0.5 .* z .* vec(X)) .* cos.(97 .* (1:100));
+
+julia> het = bcf(X, z, yh; propensity = nothing, ntrees_mu = 20, ntrees_tau = 10,
+           ntrees_variance = 5, ntrees_variance_tau = 5, nsave = 100, nburn = 100, seed = 1);
+
+julia> v = conditional_variance(het, [0.9; 0.9;;], [0.0, 1.0]; propensity = nothing);
+
+julia> size(v), length(het.variance_tau_trees[1])
+((2, 100), 5)
+```
+
+The checks are analytic and exhaustive only. No comparison with XBART has
+been run, and none would be meaningful: the engine's chain targets a
+different model. They are: the conditional of every leaf of both forests in
+closed form (log prior plus log likelihood minus the stated density is
+constant), the draws of a scalar arm factor against its gamma conditional,
+the exact posterior over the trees of ``h`` given ``g`` and of ``g`` given
+``h`` by enumeration (also after grow-from-root sweeps), and a Geweke
+joint-distribution test of the whole sweep, each with a negative control
+that fails (the other forest ignored); and the recovery of a variance that
+depends on the arm and on ``x``.
 
 ## Both potential outcomes under an assumed correlation
 
@@ -349,6 +434,7 @@ julia> size(po.ite), po.y1[2, 1] ≈ y[2]
 ```@docs
 potential_outcomes
 conditional_variance(::BCFFit, ::AbstractMatrix)
+conditional_variance(::BCFFit, ::AbstractMatrix, ::AbstractVector)
 random_effects(::BCFFit)
 ```
 

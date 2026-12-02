@@ -460,7 +460,9 @@ end
         @test Set(first.(BART._FIELDS_ADDED_V11["BCFFit"])) ==
               Set(["outcome", "latent_offset", "treatment_columns", "tau0",
             "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",
-            "rfx_groups", "rfx_basis", "variance_trees", "variance_prior"])
+            "rfx_groups", "rfx_basis", "variance_trees", "variance_prior",
+            "variance_tau_trees", "variance_tau_prior", "variance_nosplit_penalty",
+            "variance_nosplit_penalty_tau"])
         @test all(name -> Symbol(name) in fieldnames(BCFFit),
             first.(BART._FIELDS_ADDED_V11["BCFFit"]))
         plain = run()

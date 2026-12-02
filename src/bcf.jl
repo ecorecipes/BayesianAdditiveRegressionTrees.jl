@@ -108,7 +108,37 @@
 #   (src/heteroskedastic.jl) on the full residual after the prognostic block;
 #   its precisions exp(-g) then weight the prognostic and treatment blocks.
 # Each is an exact conditional update, so the sweep keeps the joint posterior
-# invariant. `potential_outcomes` imputes the unobserved potential outcome
+# invariant.
+#
+# The treated variance forest (backlog gap 22 item 4, decision 0021 item 4;
+# the exact model of the approved specification
+# design note specs/xbart-heteroskedastic-xbcf with its review's choices,
+# provenance in design note provenance/xbcf-heteroskedastic). With
+# `ntrees_variance_tau > 0`, a binary treatment and a variance forest g,
+#
+#     e_i ~ N(0, sigma2 exp(g(x_i) + z_i h(v_i)) / omega_i),
+#
+# h a second log-linear forest on the treatment forest's covariates whose
+# trees partition the treated rows only (its likelihood has no other row),
+# with its own tree prior and leaf prior exp(leaf) ~ InvGamma(a_h, b_h). In
+# precision form this is XBART's variant 2: the precision of row i is a
+# product of gamma leaves of g and, for a treated row, of h. Its blocks,
+# after the prognostic one:
+#
+# - g given h: the variance-forest block above with the known precisions
+#   omega_i exp(-z_i h(v_i)), the exact conditional of every leaf
+#   theta = exp(leaf) ~ InvGamma(a + n/2, b + S/2), S the sum over the leaf
+#   of omega_i exp(-z_i h_i) r_i^2 exp(-g_{-t,i}) / sigma2;
+# - h given g: the same block on the treated rows, with the known precisions
+#   omega_i exp(-g(x_i)), its leaves InvGamma(a_h + n/2, b_h + S/2) over the
+#   treated rows of the leaf;
+#
+# and the precisions omega_i exp(-g_i - z_i h_i) then weight every other
+# block. Both are the package's grow-and-prune step with the leaves
+# integrated (the full gamma marginal with n/2 and a log b - lgamma(a)), and
+# grow-from-root warm-start sweeps regrow both forests with the same
+# marginal. XBART's departures from these conditionals (the specification's
+# H1 to H9) are not reproduced. `potential_outcomes` imputes the unobserved potential outcome
 # under an assumed correlation rho of the two arms' errors (a summary that
 # depends on rho, which the data do not identify).
 
@@ -186,6 +216,13 @@ treatment-effect forest and of the noise standard deviation.
 - `variance_trees`, `variance_prior`: with `ntrees_variance > 0`, the trees
   of the log-variance forest `g` per draw and the `(shape, scale)` of the
   inverse-gamma prior of `exp` of its leaves; `nothing` otherwise.
+- `variance_tau_trees`, `variance_tau_prior`: with `ntrees_variance_tau > 0`,
+  the trees of the treated log-variance forest `h` per draw (on the
+  treatment forest's covariates, `tau_data`) and the `(shape, scale)` of the
+  inverse-gamma prior of `exp` of its leaves; `nothing` otherwise.
+- `variance_nosplit_penalty`, `variance_nosplit_penalty_tau`: XBART's
+  multipliers of the "no split" weight in the grow-from-root sweeps of the
+  two variance forests (`1.0` without them).
 
 # Example
 
@@ -262,6 +299,12 @@ struct BCFFit
     rfx_basis::Union{Nothing,Matrix{Float64}}
     variance_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
     variance_prior::Union{Nothing,Tuple{Float64,Float64}}
+    # Gap 22 item 4, decision 0021 (fit format 11): the treated variance
+    # forest and the no-split multipliers of both variance forests.
+    variance_tau_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
+    variance_tau_prior::Union{Nothing,Tuple{Float64,Float64}}
+    variance_nosplit_penalty::Float64
+    variance_nosplit_penalty_tau::Float64
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -453,8 +496,12 @@ end
         working_variance = 1.0, ntrees_variance = 0, variance_calibration = 1.5,
         variance_shape = nothing, variance_scale = nothing, variance_alpha = 0.95,
         variance_beta = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
-        variance_num_features_subsample = nothing, seed = nothing,
-        rng = nothing) -> BCFFit
+        variance_num_features_subsample = nothing, variance_nosplit_penalty = 1.0,
+        ntrees_variance_tau = 0, variance_calibration_tau = 1.5,
+        variance_shape_tau = nothing, variance_scale_tau = nothing,
+        variance_alpha_tau = 0.95, variance_beta_tau = 2.0, variance_min_leaf_n_tau = 5,
+        variance_max_depth_tau = nothing, variance_num_features_subsample_tau = nothing,
+        variance_nosplit_penalty_tau = 1.0, seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -603,6 +650,18 @@ of each row's arm.
   [`bart_heteroskedastic`](@ref) (`variance_*`; its trees split the
   prognostic forest's covariates). Read it with `conditional_variance(fit, X;
   propensity)`. Not with `arm_variances` or probit.
+  `variance_nosplit_penalty` multiplies the weight of "no split" in its
+  grow-from-root sweeps.
+- `ntrees_variance_tau > 0` (with a variance forest and one binary
+  treatment) adds a second log-linear variance forest `h` that acts on the
+  treated rows only, `e_i ~ N(0, sigma² exp(g(x_i) + z_i h(v_i)))`, `v_i`
+  the treatment forest's covariates (the heteroskedastic XBCF, with the
+  noise of the two arms free to differ as a function of `v`). Its trees
+  partition the treated rows, with their own tree prior and leaf prior
+  (`variance_*_tau`, the defaults and the calibration of the forest `g`, by
+  its own tree count). Both forests are drawn from their exact conditionals
+  after the prognostic block. Read it with `conditional_variance(fit, X, Z;
+  propensity, x_moderate)`.
 
 These blocks compose with each other and with the options above except where
 stated; an unsupported combination is an error naming it.
@@ -690,7 +749,12 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     ntrees_variance = 0, variance_calibration = 1.5, variance_shape = nothing,
     variance_scale = nothing, variance_alpha = 0.95, variance_beta = 2.0,
     variance_min_leaf_n = 5, variance_max_depth = nothing,
-    variance_num_features_subsample = nothing, seed = nothing, rng = nothing)
+    variance_num_features_subsample = nothing, variance_nosplit_penalty = 1.0,
+    ntrees_variance_tau = 0, variance_calibration_tau = 1.5, variance_shape_tau = nothing,
+    variance_scale_tau = nothing, variance_alpha_tau = 0.95, variance_beta_tau = 2.0,
+    variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
+    variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
+    seed = nothing, rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -833,6 +897,10 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     vprior = m_var == 0 ? nothing :
              TreePrior(; alpha = variance_alpha, beta = variance_beta,
         min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
+    # The treated variance forest (gap 22 item 4).
+    vtau = _bcf_treated_variance_options(z, tcols, m_var, ntrees_variance_tau,
+        variance_calibration_tau, variance_shape_tau, variance_scale_tau, variance_alpha_tau,
+        variance_beta_tau, variance_min_leaf_n_tau, variance_max_depth_tau)
     # The basis of the treatment forest: z, or b_{z_i} from b0 = -1/2,
     # b1 = 1/2 with adaptive coding, or the treatment matrix.
     basis0 = adaptive_coding ? [t == 1.0 ? 0.5 : -0.5 for t in z] : basis_in
@@ -907,6 +975,25 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         num_features_subsample_tau, size(tau1.data.bins, 2))
     vsubsample = _check_features_subsample("variance_num_features_subsample",
         variance_num_features_subsample, size(mu1.data.bins, 2))
+    _check_subsample_needs_gfr("variance_num_features_subsample_tau",
+        variance_num_features_subsample_tau, warm)
+    (vtau.m == 0 && variance_num_features_subsample_tau !== nothing) && throw(ArgumentError(
+        "variance_num_features_subsample_tau applies only with a treated variance forest " *
+        "(ntrees_variance_tau > 0), got variance_num_features_subsample_tau = " *
+        "$(repr(variance_num_features_subsample_tau))"))
+    vsubsample_tau = _check_features_subsample("variance_num_features_subsample_tau",
+        variance_num_features_subsample_tau, size(tau1.data.bins, 2))
+    penalty_v = _check_nosplit_penalty("variance_nosplit_penalty", variance_nosplit_penalty)
+    penalty_vtau = _check_nosplit_penalty("variance_nosplit_penalty_tau",
+        variance_nosplit_penalty_tau)
+    _check_penalty_needs_gfr("variance_nosplit_penalty", penalty_v, warm)
+    _check_penalty_needs_gfr("variance_nosplit_penalty_tau", penalty_vtau, warm)
+    (m_var == 0 && penalty_v != 1.0) && throw(ArgumentError(
+        "variance_nosplit_penalty applies only with a variance forest (ntrees_variance > 0), " *
+        "got variance_nosplit_penalty = $penalty_v"))
+    (vtau.m == 0 && penalty_vtau != 1.0) && throw(ArgumentError(
+        "variance_nosplit_penalty_tau applies only with a treated variance forest " *
+        "(ntrees_variance_tau > 0), got variance_nosplit_penalty_tau = $penalty_vtau"))
     penalty_mu = _check_nosplit_penalty("nosplit_penalty_mu", nosplit_penalty_mu)
     penalty_tau = _check_nosplit_penalty("nosplit_penalty_tau", nosplit_penalty_tau)
     _check_penalty_needs_gfr("nosplit_penalty_mu", penalty_mu, warm)
@@ -927,7 +1014,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         raw_weights, convention, tau0_var, rfx_labels, rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
-        vshape = Float64(vshape), vscale = Float64(vscale),
+        vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
+        penalty_vtau,
         basis_store = tcols == 0 ? z : vec(Matrix{Float64}(basis_in)))
 end
 
@@ -945,6 +1033,137 @@ function _bcf_set_leaf_variance!(tau::BasisSampler, s2::Float64)
     end
     tau.logdet_covariance = d * log(s2)
     return tau
+end
+
+# ─── The treated variance forest (gap 22 item 4, decision 0021 item 4) ─────
+#
+# The second log-linear variance forest h of the file header: its trees are
+# grown on the treated rows of the treatment forest's covariates (the
+# training data `tau.data` restricted to those rows, on the same cutpoints),
+# and it enters the noise variance of a treated row as exp(h).
+
+# Resolve and check the keywords of the treated variance forest: the number
+# of trees `m` (0: none), the realized leaf prior `(shape, scale)` of
+# exp(leaf) ~ InvGamma, its tree prior and the treated rows.
+function _bcf_treated_variance_options(z::Vector{Float64}, tcols::Int, m_var::Int, ntrees,
+    calibration, shape, scale, alpha, beta, min_leaf_n, max_depth)
+    m = _check_integer("ntrees_variance_tau", ntrees; min = 0)
+    (isfinite(calibration) && calibration > 0) || throw(ArgumentError(
+        "variance_calibration_tau must be positive and finite, got $calibration"))
+    if m == 0
+        for (value, name) in ((shape, "variance_shape_tau"), (scale, "variance_scale_tau"))
+            value === nothing || throw(ArgumentError(
+                "$name applies only with a treated variance forest (ntrees_variance_tau > " *
+                "0), got $name = $(repr(value))"))
+        end
+        return (; m, shape = 0.0, scale = 0.0, prior = nothing, rows = Int[])
+    end
+    m_var > 0 || throw(NotImplementedError("ntrees_variance_tau",
+        "$m without a variance forest (ntrees_variance = 0)",
+        "a treated variance forest on top of a variance forest (ntrees_variance > 0)"))
+    tcols == 0 || throw(NotImplementedError("ntrees_variance_tau",
+        "$m with a treatment matrix of $tcols columns", "one binary treatment vector"))
+    bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
+    bad === nothing || throw(ArgumentError("ntrees_variance_tau needs a binary (0/1) " *
+        "treatment, got Z[$bad] = $(z[bad])"))
+    rows = findall(==(1.0), z)
+    isempty(rows) && throw(ArgumentError(
+        "ntrees_variance_tau = $m needs at least one treated row (Z = 1), got none"))
+    a = shape === nothing ? m / calibration^2 + 0.5 :
+        _check_positive("variance_shape_tau", shape)
+    b = scale === nothing ? m / calibration^2 : _check_positive("variance_scale_tau", scale)
+    prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+        max_depth = max_depth)
+    return (; m, shape = Float64(a), scale = Float64(b), prior, rows)
+end
+
+# The training data restricted to `rows`, on the same cutpoints, transform
+# and feature map (the response is not used by a variance forest).
+function _bcf_row_subset(data::BARTData{T,B}, rows::Vector{Int}) where {T,B}
+    return BARTData{T,B}(Val(:restore), data.y[rows], data.bins[rows, :],
+        data.cutpoints, data.lower_endpoint_cutpoints, data.transform,
+        data.feature_names, data.cutpoint_source, data.cutpoints_sha256,
+        data.features_sha256, data.preprocessing)
+end
+
+# One chain's treated variance forest: the ensemble on the treated rows, those
+# rows, buffers of their residuals and known precisions, the known precisions
+# of the forest g at every row, and the grow-from-root workspace.
+struct _BCFTreatedVariance
+    ve::_VarianceEnsemble
+    rows::Vector{Int}
+    r::Vector{Float64}
+    omega::Vector{Float64}
+    omega_g::Vector{Float64}
+    ws::Union{Nothing,_GFRKernelWorkspace}
+    ones_::Vector{Float64}
+    subsample::Union{Nothing,Int}
+end
+
+function _BCFTreatedVariance(prep, data::BARTData, warm::Int)
+    v = prep.vtau
+    sub = _bcf_row_subset(data, v.rows)
+    n1 = length(v.rows)
+    ws = warm > 0 ? _GFRKernelWorkspace(sub, 2; nosplit_penalty = prep.penalty_vtau) : nothing
+    return _BCFTreatedVariance(_VarianceEnsemble(sub, v.prior, v.m, v.shape, v.scale),
+        v.rows, zeros(n1), zeros(n1), zeros(prep.n), ws, warm > 0 ? ones(n1) : Float64[],
+        prep.vsubsample_tau)
+end
+
+# The known precisions of the forest g given h, omega_i exp(-z_i h_i), at
+# every row.
+function _bcf_common_variance_inputs!(ch)
+    vt = ch.vtau
+    w = vt.omega_g
+    for i in eachindex(w)
+        w[i] = isempty(ch.omega) ? 1.0 : ch.omega[i]
+    end
+    h = vt.ve.g
+    for (k, i) in enumerate(vt.rows)
+        w[i] *= exp(-h[k])
+    end
+    return w
+end
+
+# The residuals of the treated rows and the known precisions of the forest h
+# given g there, omega_i exp(-g_i).
+function _bcf_treated_variance_inputs!(ch)
+    vt, mu = ch.vtau, ch.mu
+    g = ch.ve.g
+    for (k, i) in enumerate(vt.rows)
+        vt.r[k] = Float64(mu.residual[i])
+        vt.omega[k] = (isempty(ch.omega) ? 1.0 : ch.omega[i]) * exp(-g[i])
+    end
+    return (vt.r, vt.omega)
+end
+
+# The forest g given h (file header): the variance-forest block with the
+# known precisions omega_i exp(-z_i h_i).
+function _bcf_common_variance_step!(ch, sigma2::Float64, gfr::Bool)
+    o, mu = ch.opts, ch.mu
+    w = _bcf_common_variance_inputs!(ch)
+    if gfr
+        _variance_gfr_sweep!(mu.rng, ch.ve, mu.residual, sigma2, w, o.var_ws, o.vsubsample,
+            o.ones_)
+    else
+        _variance_sweep!(mu.rng, ch.ve, mu.residual, sigma2, w)
+    end
+    return nothing
+end
+
+# The forest h given g (file header): the variance-forest block on the
+# treated rows, with their residuals and the known precisions
+# omega_i exp(-g_i).
+function _bcf_treated_variance_step!(ch, sigma2::Float64, gfr::Bool)
+    vt, mu = ch.vtau, ch.mu
+    _bcf_treated_variance_inputs!(ch)
+    if gfr
+        _variance_gfr_sweep!(mu.rng, vt.ve, vt.r, sigma2, vt.omega, vt.ws, vt.subsample,
+            vt.ones_)
+    else
+        _variance_sweep!(mu.rng, vt.ve, vt.r, sigma2, vt.omega)
+    end
+    return nothing
 end
 
 # One chain's state (file header): the two samplers and the current value of
@@ -983,6 +1202,8 @@ struct _BCFChain{M<:BARTSampler,S<:BasisSampler}
     omega::Vector{Float64}
     lambda::Vector{Float64}
     opts::NamedTuple
+    # The treated variance forest (nothing without it).
+    vtau::Union{Nothing,_BCFTreatedVariance}
 end
 
 function _bcf_new_chain(prep, c::Int)
@@ -1014,7 +1235,8 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         scale = prep.rfx_scale, precision = Float64[])
     ve = prep.m_var == 0 ? nothing :
          _VarianceEnsemble(mu.data, prep.vprior, prep.m_var, prep.vshape, prep.vscale)
-    var_ws = ve !== nothing && warm > 0 ? _GFRKernelWorkspace(mu.data, 2) : nothing
+    var_ws = ve !== nothing && warm > 0 ?
+             _GFRKernelWorkspace(mu.data, 2; nosplit_penalty = prep.penalty_v) : nothing
     ones_ = ve !== nothing && warm > 0 ? ones(n) : Float64[]
     opts = (; adaptive_coding = prep.adaptive_coding, arm_variances = prep.arm_variances,
         half_cauchy = prep.half_cauchy, hc_rule = prep.hc_rule, mu_ws, tau_ws, var_ws, ones_,
@@ -1027,7 +1249,8 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         Float64(mu.tau2), arm_sigma2, base,
         prep.tau0_var === nothing ? Float64[] : zeros(prep.q),
         prep.tau0_var === nothing ? 0.0 : 1 / prep.tau0_var, rfx, ve, omega,
-        ve === nothing ? Float64[] : zeros(n), opts)
+        ve === nothing ? Float64[] : zeros(n), opts,
+        prep.vtau.m == 0 ? nothing : _BCFTreatedVariance(prep, tau.data, warm))
 end
 
 # The noise variance the blocks after the prognostic one condition on: the
@@ -1064,7 +1287,10 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false)
     if ch.ve !== nothing
         # The residual of the prognostic sampler is the full residual.
         sigma2 = Float64(mu.sigma2)
-        if gfr
+        if ch.vtau !== nothing
+            _bcf_common_variance_step!(ch, sigma2, gfr)
+            _bcf_treated_variance_step!(ch, sigma2, gfr)
+        elseif gfr
             _variance_gfr_sweep!(mu.rng, ch.ve, mu.residual, sigma2, ch.omega, o.var_ws,
                 o.vsubsample, o.ones_)
         else
@@ -1095,6 +1321,13 @@ function _bcf_variance_precisions!(ch::_BCFChain)
     lambda = ch.lambda
     for i in eachindex(lambda)
         lambda[i] = isempty(ch.omega) ? exp(-g[i]) : ch.omega[i] * exp(-g[i])
+    end
+    # The treated variance forest: exp(-h) on the treated rows.
+    if ch.vtau !== nothing
+        h = ch.vtau.ve.g
+        for (k, i) in enumerate(ch.vtau.rows)
+            lambda[i] *= exp(-h[k])
+        end
     end
     set_weights!(ch.mu, lambda; weight_convention = :precision)
     resize!(ch.tau.precision, length(lambda))
@@ -1209,6 +1442,7 @@ function _bcf_run_chain(prep, c::Int)
     effects = zeros(k, G, rfx === nothing ? 0 : draws)
     group_variance = zeros(k, rfx === nothing ? 0 : draws)
     vtrees = Vector{Vector{Tree{Float64}}}(undef, ch.ve === nothing ? 0 : draws)
+    vtau_trees = Vector{Vector{Tree{Float64}}}(undef, ch.vtau === nothing ? 0 : draws)
     for d in 1:draws
         for _ in 1:step
             _bcf_sweep!(ch)
@@ -1241,12 +1475,14 @@ function _bcf_run_chain(prep, c::Int)
             end
         end
         ch.ve === nothing || (vtrees[d] = [deepcopy(t.tree) for t in ch.ve.trees])
+        ch.vtau === nothing ||
+            (vtau_trees[d] = [deepcopy(t.tree) for t in ch.vtau.ve.trees])
     end
     return (mu_trees = mu_trees, tau_trees = tau_trees,
         tau_coefficients = tau_coefficients, sigma = sigma, mu_leaf = mu_leaf,
         tau_leaf = tau_leaf, b0 = b0, b1 = b1, sigma1 = sigma1, multiplier = multiplier,
         precision = precision, tau0 = tau0, effects = effects,
-        group_variance = group_variance, vtrees = vtrees)
+        group_variance = group_variance, vtrees = vtrees, vtau_trees = vtau_trees)
 end
 
 # The fit from the chains' draws.
@@ -1282,7 +1518,10 @@ function _bcf_assemble(prep, parts)
         has_rfx ? reduce(hcat, [p.group_variance for p in parts]) : nothing,
         prep.rfx_labels, prep.rfx_group, prep.rfx_W,
         prep.m_var == 0 ? nothing : _pool_chains([p.vtrees for p in parts]),
-        prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale))
+        prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale),
+        prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
+        prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
+        prep.penalty_vtau)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic
@@ -1603,11 +1842,11 @@ function _bcf_treatment_rows(fit::BCFFit, Z, n::Int)
         Z isa AbstractVector || throw(ArgumentError(
             "this fit has one treatment: Z must be a vector, got $(typeof(Z))"))
         z = _bcf_treatment(Z, n)
-        if fit.adaptive_coding || fit.arm_variances
+        if fit.adaptive_coding || fit.arm_variances || fit.variance_tau_trees !== nothing
             bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
             bad === nothing || throw(ArgumentError("this fit has a binary treatment " *
-                "(adaptive coding or variances by arm): Z must be 0 or 1, got Z[$bad] = " *
-                "$(z[bad])"))
+                "(adaptive coding, variances by arm or a treated variance forest): Z must " *
+                "be 0 or 1, got Z[$bad] = $(z[bad])"))
         end
         return reshape(z, n, 1)
     end
@@ -1689,6 +1928,14 @@ function _bcf_rows(fit::BCFFit, X::AbstractMatrix, Z, propensity, x_moderate,
     groups = nothing, rfx_basis = nothing)
     n = size(X, 1)
     T = _bcf_treatment_rows(fit, Z, n)
+    rfx = _bcf_rfx_rows(fit, groups, rfx_basis, n)
+    return (_bcf_forest_bins(fit, X, propensity, x_moderate)..., T, rfx)
+end
+
+# The bins of rows of `X` on the cutpoints of the prognostic and of the
+# treatment forest, after checking `propensity` and `x_moderate`.
+function _bcf_forest_bins(fit::BCFFit, X::AbstractMatrix, propensity, x_moderate)
+    n = size(X, 1)
     _bcf_check_propensity(fit.with_propensity || fit.propensity_in_tau, propensity,
         "this fit")
     if fit.separate_moderate
@@ -1700,12 +1947,11 @@ function _bcf_rows(fit::BCFFit, X::AbstractMatrix, Z, propensity, x_moderate,
             "this fit was made without x_moderate (X is the covariates of both forests): " *
             "pass x_moderate = nothing"))
     end
-    rfx = _bcf_rfx_rows(fit, groups, rfx_basis, n)
     pihat = propensity === nothing ? nothing : _bcf_vector("propensity", propensity, n)
     Xm = fit.separate_moderate ? x_moderate : X
     Xmu = fit.with_propensity ? hcat(Matrix{Float64}(X), pihat) : X
     Xtau = fit.propensity_in_tau ? hcat(Matrix{Float64}(Xm), pihat) : Xm
-    return (bin_predictors(fit.mu_data, Xmu), bin_predictors(fit.tau_data, Xtau), T, rfx)
+    return (bin_predictors(fit.mu_data, Xmu), bin_predictors(fit.tau_data, Xtau))
 end
 
 # The training rows, as `_bcf_rows` gives them.
@@ -1812,7 +2058,10 @@ forest's covariates; `propensity` as for `predict`), in squared units of
 the response, one column per draw (`nsave * nchains` columns, chain by
 chain). For a fit with observation weights it is the variance of an
 observation of weight one. A fit without a variance forest raises an
-`ArgumentError`.
+`ArgumentError`, and so does a fit with a treated variance forest
+(`ntrees_variance_tau > 0`), whose variance depends on the treatment: use
+[`conditional_variance(fit, X, Z; propensity, x_moderate)`](@ref
+conditional_variance(::BCFFit, ::AbstractMatrix, ::AbstractVector)).
 
 # Example
 
@@ -1834,18 +2083,76 @@ julia> size(v), all(>(0), v)
 function conditional_variance(fit::BCFFit, X::AbstractMatrix; propensity)
     fit.variance_trees === nothing && throw(ArgumentError(
         "this fit has no variance forest (it was made with ntrees_variance = 0)"))
+    fit.variance_tau_trees === nothing || throw(ArgumentError(
+        "this fit has a treated variance forest (ntrees_variance_tau > 0), so the variance " *
+        "depends on the treatment: call conditional_variance(fit, X, Z; propensity, " *
+        "x_moderate)"))
     _bcf_check_propensity(fit.with_propensity, propensity, "the prognostic forest of this fit")
     Xmu = fit.with_propensity ?
           hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, size(X, 1))) : X
     return _bcf_variance_draws(fit, bin_predictors(fit.mu_data, Xmu))
 end
 
-# sigma^2 exp(g(x)) at the rows of the prognostic bins, `nrows × ndraws`.
-function _bcf_variance_draws(fit::BCFFit, bins::AbstractMatrix)
+"""
+    conditional_variance(fit::BCFFit, X, Z; propensity, x_moderate = nothing)
+        -> Matrix{Float64}
+
+The draws of the noise variance `σ² exp(g(x) + z h(v))` of a [`bcf`](@ref)
+fit with a variance forest at the rows of `X` with treatment `Z` (a 0/1
+vector for a fit with a treated variance forest, `ntrees_variance_tau > 0`;
+`propensity` and `x_moderate` as for `predict`; `h` is evaluated on the
+treatment forest's covariates of the treated rows), in squared units of the
+response, one column per draw (`nsave * nchains` columns, chain by chain).
+For a fit without a treated variance forest the variance does not depend on
+`Z` and this equals `conditional_variance(fit, X; propensity)`. For a fit
+with observation weights it is the variance of an observation of weight
+one. A fit without a variance forest raises an `ArgumentError`.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1); z = repeat([0.0, 1.0], 25);
+
+julia> y = vec(X) .+ 2 .* z .+ (0.1 .+ 0.4 .* z) .* cos.(1:50);   # noisier when treated
+
+julia> fit = bcf(X, z, y; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+           ntrees_variance = 2, ntrees_variance_tau = 2, nsave = 10, nburn = 10, seed = 6);
+
+julia> v = conditional_variance(fit, X[1:2, :], [0.0, 1.0]; propensity = nothing);
+
+julia> size(v), all(>(0), v), length(fit.variance_tau_trees[1])
+((2, 10), true, 2)
+```
+"""
+function conditional_variance(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+    x_moderate = nothing)
+    fit.variance_trees === nothing && throw(ArgumentError(
+        "this fit has no variance forest (it was made with ntrees_variance = 0)"))
+    fit.treatment_columns == 0 || throw(ArgumentError(
+        "this fit has a treatment matrix; its variance does not depend on the treatment: " *
+        "call conditional_variance(fit, X; propensity)"))
+    T = _bcf_treatment_rows(fit, Z, size(X, 1))
+    mu_bins, tau_bins = _bcf_forest_bins(fit, X, propensity, x_moderate)
+    return _bcf_variance_draws(fit, mu_bins, tau_bins, T)
+end
+
+# sigma^2 exp(g(x)) at the rows of the prognostic bins, `nrows × ndraws`;
+# with a treated variance forest, sigma^2 exp(g(x) + z h(v)) for the
+# treatments `T` (n x 1; `nothing`: every row under control) and the rows'
+# bins `tau_bins` of the treatment forest.
+function _bcf_variance_draws(fit::BCFFit, bins::AbstractMatrix, tau_bins = nothing,
+    T = nothing)
     sig = vec(fit.sigma)
+    treated = fit.variance_tau_trees
     out = Matrix{Float64}(undef, size(bins, 1), length(fit.mu_trees))
     for d in eachindex(fit.mu_trees), i in axes(bins, 1)
-        out[i, d] = sig[d]^2 * exp(_hetero_sum(fit.variance_trees[d], bins, i))
+        g = _hetero_sum(fit.variance_trees[d], bins, i)
+        if treated !== nothing && T !== nothing && T[i, 1] == 1.0
+            g += _hetero_sum(treated[d], tau_bins, i)
+        end
+        out[i, d] = sig[d]^2 * exp(g)
     end
     return out
 end
@@ -1957,7 +2264,8 @@ function posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMa
     # One noise scale per arm (backlog gap 22), or sigma exp(g(x)/2) with a
     # variance forest (gap 3): each row's.
     T = rows[3]
-    variance = fit.variance_trees === nothing ? nothing : _bcf_variance_draws(fit, rows[1])
+    variance = fit.variance_trees === nothing ? nothing :
+               _bcf_variance_draws(fit, rows[1], rows[2], T)
     sd = Array{Float64,3}(undef, size(draws))
     for i in axes(T, 1), c in 1:fit.nchains, d in 1:fit.nsave
         sd[d, c, i] = if variance !== nothing
@@ -2080,6 +2388,9 @@ function potential_outcomes(fit::BCFFit; rho, rng::AbstractRNG = default_rng())
     yobs = _bcf_observed_response(fit)
     precision = _bcf_row_precisions(fit, n)
     variance = fit.variance_trees === nothing ? nothing : _bcf_variance_draws(fit, mu_bins)
+    # With a treated variance forest the treated arm's variance differs.
+    variance1 = fit.variance_tau_trees === nothing ? variance :
+                _bcf_variance_draws(fit, mu_bins, tau_bins, ones(n, 1))
     total = length(fit.mu_trees)
     y0 = Matrix{Float64}(undef, n, total)
     y1 = Matrix{Float64}(undef, n, total)
@@ -2088,7 +2399,7 @@ function potential_outcomes(fit::BCFFit; rho, rng::AbstractRNG = default_rng())
     for d in 1:total, i in 1:n
         m0 = _bcf_point_mean(fit, d, mu_bins, tau_bins, t0, rfx, i)
         m1 = _bcf_point_mean(fit, d, mu_bins, tau_bins, t1, rfx, i)
-        s0, s1 = _bcf_arm_sds(fit, d, i, precision, variance)
+        s0, s1 = _bcf_arm_sds(fit, d, i, precision, variance, variance1)
         if z[i] == 1.0
             y1[i, d] = yobs[i]
             y0[i, d] = m0 + r * s0 / s1 * (yobs[i] - m1) + s0 * sqrt(1 - r * r) * randn(rng)
@@ -2113,12 +2424,14 @@ function _bcf_row_precisions(fit::BCFFit, n::Int)
     return _precision_weights!(Float64[], fit.weights, fit.weight_convention)
 end
 
-# The noise standard deviations of the two arms of training row i in draw d.
-function _bcf_arm_sds(fit::BCFFit, d::Int, i::Int, precision::Vector{Float64}, variance)
+# The noise standard deviations of the two arms of training row i in draw d
+# (`variance1`, the treated arm's variances, is `variance` without a treated
+# variance forest).
+function _bcf_arm_sds(fit::BCFFit, d::Int, i::Int, precision::Vector{Float64}, variance,
+    variance1 = variance)
     w = precision[i]
     if variance !== nothing
-        s = sqrt(variance[i, d] / w)
-        return (s, s)
+        return (sqrt(variance[i, d] / w), sqrt(variance1[i, d] / w))
     end
     s0 = fit.sigma[d] / sqrt(w)
     s1 = fit.arm_variances ? fit.sigma1[d] / sqrt(w) : s0

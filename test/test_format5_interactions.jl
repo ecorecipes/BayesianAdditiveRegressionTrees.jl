@@ -54,7 +54,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # six branches of wave 4), version 10 (gap 24, DART's augment) and
         # version 11 (decision 0021: the rest of BCF, linear leaves in particle
         # Gibbs, nosplit_penalty in the gap 11 models, the multivariate
-        # model's device) one more each.
+        # model's device, the heteroskedastic XBCF) one more each.
         @test BART._FIT_FORMAT_VERSION == 11
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11)
         # Version 11 is one format for every item of decision 0021: the union
@@ -62,7 +62,9 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
             "BCFFit" => ["outcome", "latent_offset", "treatment_columns", "tau0",
                 "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",
-                "rfx_groups", "rfx_basis", "variance_trees", "variance_prior"],
+                "rfx_groups", "rfx_basis", "variance_trees", "variance_prior",
+                "variance_tau_trees", "variance_tau_prior", "variance_nosplit_penalty",
+                "variance_nosplit_penalty_tau"],
             "ParticleGibbsFit" => ["leaf_coefficients"],
             "BasisFit" => ["nosplit_penalty"], "RandomEffectsFit" => ["nosplit_penalty"],
             "CloglogFit" => ["nosplit_penalty"],

@@ -4,6 +4,35 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **The heteroskedastic XBCF (backlog gap 22 item 4, decision 0021 item
+  4); fit format 11.** `bcf` gains a treated variance forest:
+  with a binary treatment and a variance forest, `ntrees_variance_tau > 0`
+  gives the noise variance `σ² exp(g(x) + z h(v))`, `h` a second log-linear
+  forest on the treatment forest's covariates whose trees partition the
+  treated rows (`variance_calibration_tau`, `variance_shape_tau`,
+  `variance_scale_tau`, `variance_alpha_tau`, `variance_beta_tau`,
+  `variance_min_leaf_n_tau`, `variance_max_depth_tau`,
+  `variance_num_features_subsample_tau`, `variance_nosplit_penalty_tau`);
+  `variance_nosplit_penalty` is new for the forest `g`. It is the exact
+  model of XBART 1.1's variance-tree XBCF samplers with the package's
+  priors (standardised `y`, the leaf prior and calibration of
+  `bart_heteroskedastic` for both forests, separate keywords), each forest
+  drawn from its exact conditional given the other; XBART's departures from
+  those conditionals are recorded, not reproduced. New:
+  `conditional_variance(fit::BCFFit, X, Z; propensity, x_moderate)`; the
+  two-argument method refuses a fit with a treated forest, and
+  `posterior_predictive`, `predictive_interval` and `potential_outcomes`
+  use each arm's variance. Fit format 11 adds the `BCFFit` fields
+  `variance_tau_trees`, `variance_tau_prior` (`nothing` without the
+  forest), `variance_nosplit_penalty` and `variance_nosplit_penalty_tau`
+  (1.0) to `_FIELDS_ADDED_V11`. Fits made without the new options are bit
+  for bit as before; no pinned digest changes. Tested in
+  `test/test_bcf_heteroskedastic.jl` by analytic and exhaustive checks only
+  (closed-form leaf conditionals, the scalar arm factor's draws, exact
+  posteriors over the trees of either forest given the other, also after
+  grow-from-root sweeps, a Geweke test of the whole sweep, each with a
+  failing negative control; recovery of an arm-dependent variance; threads
+  1 and 2). No comparison with XBART has been run.
 - **Decision 0021 merged into one fit format 11.** The five branches that
   each moved the format from 10 to 11 (the rest of BCF, linear leaves in
   particle Gibbs, `nosplit_penalty` in the gap 11 models, Murray's log-linear

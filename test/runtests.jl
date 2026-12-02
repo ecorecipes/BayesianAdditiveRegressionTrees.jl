@@ -327,6 +327,11 @@ reference_transition(; kwargs...) =
     # forest in bcf, and the potential outcomes under an assumed rho
     # (closed-form conditional, Geweke tests, joint law of the imputation).
     _inc("test_bcf_complete.jl")
+    # Backlog gap 22 item 4 (decision 0021): the heteroskedastic XBCF, a
+    # treated variance forest in bcf (closed-form conditionals, exact
+    # posteriors over the trees, Geweke test, recovery; uses the helpers of
+    # test_leaf_scale.jl).
+    _inc("test_bcf_heteroskedastic.jl")
     _inc("test_ecological_interfaces.jl")
     # The gaps of the feature-superset audit (design note plan/open-items,
     # "Feature-superset audit (2026-11-30)").

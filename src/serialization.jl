@@ -159,6 +159,11 @@
 #   `tau0`, `tau0_prior_variance`, the random effects (`rfx_*`) and the
 #   variance forest (`variance_trees`, `variance_prior`), all `nothing` (a fit
 #   without them). A `BCFFit` has no fingerprint.
+# - The heteroskedastic XBCF (backlog gap 22 item 4): a `BCFFit`'s treated
+#   variance forest (`variance_tau_trees`, `variance_tau_prior`), `nothing`
+#   (a fit without it), and the no-split multipliers of the grow-from-root
+#   sweeps of both variance forests (`variance_nosplit_penalty`,
+#   `variance_nosplit_penalty_tau`), 1.0 (the unmodified weight).
 # - Linear leaves in particle Gibbs (backlog gap 10): a `ParticleGibbsFit`'s
 #   `leaf_coefficients`, `nothing` in a record of version 1 to 10 (a fit with
 #   constant leaves), and the type `_PGLinearEnsemble` (the ensemble of a fit
@@ -347,7 +352,11 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
             "treatment_columns" => int(0), "tau0" => none, "tau0_prior_variance" => none,
             "rfx_effects" => none, "rfx_group_variance" => none, "rfx_labels" => none,
             "rfx_groups" => none, "rfx_basis" => none, "variance_trees" => none,
-            "variance_prior" => none],
+            "variance_prior" => none,
+            # The treated variance forest of the heteroskedastic XBCF (gap 22
+            # item 4) and the no-split multipliers of both variance forests.
+            "variance_tau_trees" => none, "variance_tau_prior" => none,
+            "variance_nosplit_penalty" => unit, "variance_nosplit_penalty_tau" => unit],
         # The leaf coefficients of a particle-Gibbs fit with linear leaves
         # (gap 10); `nothing` for constant leaves.
         "ParticleGibbsFit" => ["leaf_coefficients" => none],
