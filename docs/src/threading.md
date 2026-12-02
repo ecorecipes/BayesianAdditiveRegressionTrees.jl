@@ -65,7 +65,10 @@ was:
 
 Without the option a sweep took 9.5, 84.4 and 833.4 ms. Blocks of 16,384
 rows were slower at 100,000 rows. Other machines, other loads and long
-chains with large trees will differ.
+chains with large trees will differ. These figures are from the
+within-chain threading benchmark report of 2026-11-30
+(`benchmark/reports/row-threads-2026-11-30.md`), which gives the protocol,
+the manifest and the other configurations measured.
 
 ## Choosing the block and the threads
 

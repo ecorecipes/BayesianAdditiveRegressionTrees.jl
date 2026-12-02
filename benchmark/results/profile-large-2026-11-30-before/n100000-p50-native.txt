@@ -75,9 +75,9 @@ Julia 1.13.4, Apple M3 Pro, 2026-12-01T06:47:53.174Z
   1280         0 @Base/loading.jl                                                                                  3151 _include(mapexpr::Function, mod::Module, _path::String)
   1280         0 @Base/loading.jl                                                                                  3091 include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
   1280         0 @Base/boot.jl                                                                                      489 eval(m::Module, e::Any)
-  1280         0 <repo>/.claude/worktrees/agent-a5b5556a9d0815796/benchmark/profile_large.jl   197 main(outdir::String)
-  1280         0 <repo>/.claude/worktrees/agent-a5b5556a9d0815796/benchmark/profile_large.jl   143 run_config
-  1280         0 <repo>/.claude/worktrees/agent-a5b5556a9d0815796/benchmark/profile_large.jl   169 run_config(n::Int64, p::Int64, policy::String, outdir::String; warm::Int64, nsweeps::Int64, profile_sweeps::Int64)
+  1280         0 <repo>/benchmark/profile_large.jl   197 main(outdir::String)
+  1280         0 <repo>/benchmark/profile_large.jl   143 run_config
+  1280         0 <repo>/benchmark/profile_large.jl   169 run_config(n::Int64, p::Int64, policy::String, outdir::String; warm::Int64, nsweeps::Int64, profile_sweeps::Int64)
   1280         0 @Profile/src/Profile.jl                                                                             60 macro expansion
   1280         0 @BayesianAdditiveRegressionTrees/src/sampler.jl                                                    906 sample!(sampler::BARTSampler{Float64, UInt32, Random.Xoshiro, GaussianModelConfig}, nsweeps::Int64)
 Total snapshots: 2564. Utilization: 50% across all threads and tasks. Use the `groupby` kwarg to break down by thread and/or task.

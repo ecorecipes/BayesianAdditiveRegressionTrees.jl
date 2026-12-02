@@ -290,7 +290,8 @@ t_sparse = @elapsed bart(X, y; nburn = 200, nsave = 200, seed = 5,
 Here the sparse chain takes a little longer than the uniform one. These
 are single timings on one machine with 100 predictors, not a benchmark;
 the recorded comparison over 10, 100 and 500 predictors is the
-split-prior benchmark report of 2026-11-30 kept with the project’s development notes.
+split-prior benchmark report of 2026-11-30
+(`benchmark/reports/split-prior-2026-11-30.md`).
 
 ## Notes
 

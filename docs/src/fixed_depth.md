@@ -145,7 +145,8 @@ so their chain for the same seed is different, though of the same model.
 Prediction sums over trees in tree order on every backend and equals the
 host's bit for bit. Each tree costs one synchronization between host and
 device per sweep, so the GPU pays off only for large numbers of rows; the
-measurements are in the repository's benchmark reports. Other GPU backends
+measurements are in the repository's M9 GPU benchmark report of 2026-11-28
+(`benchmark/reports/m9-gpu-2026-11-28.md`). Other GPU backends
 are untested.
 
 ### Rows split across several devices

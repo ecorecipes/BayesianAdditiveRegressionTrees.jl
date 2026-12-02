@@ -147,8 +147,8 @@ Pkg.develop(path = "path/to/BayesianAdditiveRegressionTrees.jl")
 - **Speed.** On one machine (Apple M3 Pro, one core), against dbarts
   restricted to grow and prune moves on the same model, the package's
   sampling took 1.6 to 2 times as long as dbarts' for the same effective
-  sample size per draw (the M6 benchmark report of 2026-11-28, with its
-  hardware and software manifest, kept with the project's development notes).
+  sample size per draw (the M6 gate benchmark report of 2026-11-28, with its
+  hardware and software manifest, `benchmark/reports/m6-2026-11-28.md`).
   No engine's chains passed the convergence thresholds in those runs. A
   sweep allocates nothing, and that is tested.
 - **GPU.** The fixed-depth model's KernelAbstractions backend is tested on
