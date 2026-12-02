@@ -236,6 +236,8 @@ include(joinpath("flex", "fit.jl"))
 include("pgbart.jl")
 # Backlog gap 10: subset split rules in particle Gibbs (src/pgbart_subset.jl).
 include("pgbart_subset.jl")
+# Backlog gap 10: linear leaves in particle Gibbs (src/pgbart_linear.jl).
+include("pgbart_linear.jl")
 # M11: the draw-based verbs of the fit types that return their draws.
 include("verbs.jl")
 include("shared_verbs.jl")

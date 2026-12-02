@@ -4,6 +4,32 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Linear leaves in particle Gibbs (backlog gap 10, item 4; decision 0021);
+  fit format version 11.** `bart_particle_gibbs(X, loglik; basis, ...)`
+  gives every leaf a vector of coefficients on a basis the caller supplies
+  (one row per row of `X`, the same for every tree): the sum of trees at row
+  `i` is `sum_j basis[i, :]' * beta_j`. This is the package's own model, the
+  leaf model of `bart_basis` with the caller's likelihood: each leaf's
+  coefficients are `N(0, Sigma0)`, `Sigma0` given as `leaf_covariance` or as
+  `leaf_sd` (then `leaf_sd^2 I`). A new node's coefficients are proposed
+  from the prior or (default) from the prior times a Gaussian fitted to the
+  log likelihood by finite differences, which for a Gaussian likelihood is
+  `bart_basis`'s conjugate update; the proposal's density is in the
+  particle weights, and the elliptical slice refresh acts on all the
+  coefficients of the chosen tree. New keywords `basis`, `leaf_model`
+  (`:constant` or `:linear_basis`) and `leaf_covariance`; new methods
+  `predict(fit, X, basis; draws)` and `credible_interval(fit, X, basis)`.
+  No parity with PyMC-BART's `response = "linear"` is claimed (its covariates
+  and coefficient prior are not documented), and `leaf_model = :mix`
+  (PyMC-BART's `"mix"`, undefined in its published material) raises an
+  `ArgumentError`. With linear leaves several outputs, starting trees,
+  `adapt_split_variables`, subset split rules and `submodel_importance` raise
+  `NotImplementedError`, as do `basis` and `leaf_covariance` in
+  `ParticleGibbsSampler` and `bart_prior`. Fit format 11 adds
+  `ParticleGibbsFit.leaf_coefficients` (`_FIELDS_ADDED_V11`; `nothing` in a
+  record of version 1 to 10) and the ensemble type `_PGLinearEnsemble`
+  (`_TYPES_ADDED_V11`, which a record of version 1 to 10 cannot hold). Fits
+  with constant leaves are unchanged, and no fingerprint changes.
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split

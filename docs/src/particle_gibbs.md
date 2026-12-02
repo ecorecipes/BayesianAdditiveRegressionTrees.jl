@@ -257,12 +257,76 @@ implemented with subset rules, and refused with an error: several outputs,
 `variable_weights` and starting trees, and subset rules in
 [`ParticleGibbsSampler`](@ref) and Turing's [`PGBART`](@ref).
 
+## [Linear leaves on a basis](@id pg-linear)
+
+Passing `basis` gives every leaf a vector of coefficients on a basis the
+caller supplies, one row per row of `X`: the sum of trees at row `i` is
+`sum_j basis[i, :]' * beta_j`, with `beta_j` the coefficients of the leaf of
+tree `j` that the row reaches. This is the leaf model of
+[`bart_basis`](@ref) with the caller's likelihood in place of the Gaussian
+one: each leaf's coefficients are independently `N(0, Sigma0)`, with
+`Sigma0` given as `leaf_covariance` or as `leaf_sd` (then `leaf_sd^2` times
+the identity). The basis is used as given, the same for every tree, so an
+intercept is a column of ones; prediction needs the basis at the new rows.
+
+```jldoctest pg
+julia> Xl = reshape(collect(range(0, 1; length = 60)), 60, 1);
+
+julia> dose = repeat([0.0, 0.5, 1.0], 20);          # enters each leaf linearly
+
+julia> yl = [round(Int, exp(0.3 + (x < 0.5 ? 0.2 : 1.0) * d)) for (x, d) in zip(Xl, dose)];
+
+julia> Wl = [ones(60) dose];
+
+julia> fitl = bart_particle_gibbs(Xl, mu -> sum(yl .* mu .- exp.(mu)); basis = Wl,
+           leaf_sd = 0.3, ntrees = 10, nburn = 200, nsave = 200, seed = 1)
+ParticleGibbsFit(200 draws, 10 trees, linear leaves on 2 basis columns, 10 particles, Float64)
+
+julia> doses(x) = predict(fitl, [x; x;;], [1.0 1.0; 1.0 0.0]);   # dose 1, dose 0
+
+julia> doses(0.9)[1] - doses(0.9)[2] > doses(0.1)[1] - doses(0.1)[2]   # the dose effect
+true
+```
+
+A new node's coefficients are proposed from the prior or, by default, from
+the prior times a Gaussian fitted to the log likelihood around the parent's
+coefficients by finite differences (`2d + d(d - 1)/2` evaluations of the
+likelihood per node for `d` basis columns). A quadratic log likelihood is
+fitted exactly, so for a Gaussian likelihood the proposal is the conjugate
+update of `bart_basis`. The proposal's density is in the particle weights
+and the elliptical slice refresh acts on all the coefficients of the chosen
+tree, so the chain leaves the posterior invariant. The tests compare the
+proposal with the conjugate update in closed form, and the chain with exact
+posteriors computed by enumerating every tree of small supports: the prior
+(a flat likelihood), a Gaussian likelihood with two trees and two basis
+columns (the CSMC kernel alone with either proposal, and with the
+refresh), and a Poisson likelihood with two basis columns (one tree, by
+quadrature). A chain run with half the prior covariance fails the same
+comparison.
+
+This is the package's own model, not PyMC-BART's `response = "linear"`,
+whose documentation says only that a leaf holds "a linear regression",
+without the covariates, the prior of the coefficients or how they are
+drawn; no parity with PyMC-BART is claimed. `leaf_model = :mix` (PyMC-BART's
+`"mix"`) is refused, since its documentation does not say with what
+probability a leaf is constant or linear. With linear leaves, several
+outputs, `adapt_split_variables`, starting trees, subset split rules and
+[`submodel_importance`](@ref) are not implemented (an error says so);
+[`ParticleGibbsSampler`](@ref) and [`bart_prior`](@ref) have constant leaves
+only.
+
+```@docs
+predict(::ParticleGibbsFit, ::Any, ::Any)
+```
+
 ## PyMC-BART options not offered
 
-- Linear and mixed leaves (`response = "linear"`, `"mix"`, experimental in
-  PyMC-BART): its documentation says only that a leaf holds "a linear
-  regression". It does not say which covariates enter or what prior the
-  coefficients have, so the model cannot be stated without guessing.
+- Mixed leaves (`response = "mix"`, experimental in PyMC-BART): its
+  documentation says that a leaf is constant or linear "at random", without
+  the probability, the covariates of a linear leaf or the prior of its
+  coefficients. `leaf_model = :mix` raises an `ArgumentError`. PyMC-BART's
+  `"linear"` is not reproduced either; the package's linear leaves are its
+  own model ([Linear leaves on a basis](@ref pg-linear)).
 - Subset split rules together with several outputs or
   `adapt_split_variables`, or through [`ParticleGibbsSampler`](@ref): see
   [Categorical predictors: subset split rules](@ref pg-subset).

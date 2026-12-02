@@ -130,6 +130,7 @@ end
 # (a basis, group labels, a treatment) take the training rows only.
 _pd_takes_new_rows(::Union{BasisFit,RandomEffectsFit,BCFFit}) = false
 _pd_takes_new_rows(fit::CompositeFit) = fit.basis === nothing && fit.effects === nothing
+_pd_takes_new_rows(fit::ParticleGibbsFit) = !_pg_is_linear(fit)
 _pd_takes_new_rows(fit) = true
 
 function _pd_design(fit, X, rows)
@@ -275,7 +276,11 @@ function _pd_predict(fit::BARTFit{T}, X, rows) where {T}
     return _draws4(_predict!(dest, fit, X; offset = offset))
 end
 _pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    MultinomialFit,SoftFit,MIAFit,ParticleGibbsFit}, X, rows) =
+    MultinomialFit,SoftFit,MIAFit}, X, rows) =
+    _draws4(predict(fit, X; draws = true))
+# A particle-Gibbs fit with linear leaves: its own basis at the training rows.
+_pd_predict(fit::ParticleGibbsFit, X, rows) = _pg_is_linear(fit) ?
+    _draws4(predict(fit, X, fit.ensemble.basis[rows, :]; draws = true)) :
     _draws4(predict(fit, X; draws = true))
 _pd_predict(fit::BasisFit, X, rows) =
     _draws4(predict(fit, X, fit.basis[rows, :]; draws = true))
