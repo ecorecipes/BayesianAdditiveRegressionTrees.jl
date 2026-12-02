@@ -149,10 +149,18 @@
 # 1 to 9 (a run that updated the split probabilities by the
 # Metropolis-Hastings step, the only update those versions had). No
 # fingerprint changes: neither key enters a canonical string when false.
+#
+# Version 11 (unreleased; backlog gap 3, the rest of BCF, decision 0021)
+# adds the fields of `_FIELDS_ADDED_V11` to a `BCFFit`: `outcome`
+# (`:gaussian`), `latent_offset` (0.0), `treatment_columns` (0, one
+# treatment vector) and `tau0`, `tau0_prior_variance`, the random effects
+# (`rfx_*`) and the variance forest (`variance_trees`, `variance_prior`), all
+# `nothing` (a fit without them). No fingerprint changes (a `BCFFit` has
+# none).
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 10
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+const _FIT_FORMAT_VERSION = 11
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -302,10 +310,28 @@ const _FIELDS_ADDED_V10 = let no = () -> _node("bool", "v" => false)
     )
 end
 
+# Type name => the fields added in version 11, each with a function giving the
+# node of its value in a record of version 1 to 10.
+const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
+    symbol(v) = () -> _node("symbol", "v" => v),
+    float(v) = () -> _node("float", "type" => "Float64", "v" => v),
+    int(v) = () -> _node("int", "v" => Int64(v))
+    Dict{String,Vector{Pair{String,Function}}}(
+        # The rest of BCF (gap 3, decision 0021): probit outcome, several
+        # treatment columns, treatment intercept, random effects and variance
+        # forest.
+        "BCFFit" => ["outcome" => symbol("gaussian"), "latent_offset" => float(0.0),
+            "treatment_columns" => int(0), "tau0" => none, "tau0_prior_variance" => none,
+            "rfx_effects" => none, "rfx_group_variance" => none, "rfx_labels" => none,
+            "rfx_groups" => none, "rfx_basis" => none, "variance_trees" => none,
+            "variance_prior" => none],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
-    10 => _FIELDS_ADDED_V10)
+    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

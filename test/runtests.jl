@@ -310,6 +310,11 @@ reference_transition(; kwargs...) =
     # Backlog gaps 1 and 3 for bcf: include_pi, x_moderate and the learned
     # half-Cauchy and half-normal scales (exact posterior, Geweke, no-data run).
     _inc("test_bcf_scales.jl")
+    # Backlog gap 3, the rest of BCF (decision 0021): the treatment
+    # intercept, probit, a treatment matrix, random effects and a variance
+    # forest in bcf, and the potential outcomes under an assumed rho
+    # (closed-form conditional, Geweke tests, joint law of the imputation).
+    _inc("test_bcf_complete.jl")
     _inc("test_ecological_interfaces.jl")
     # The gaps of the feature-superset audit (design note plan/open-items,
     # "Feature-superset audit (2026-11-30)").
