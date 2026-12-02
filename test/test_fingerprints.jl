@@ -129,7 +129,7 @@
         for f in fieldnames(TransitionConfig)
             f in (:ngfr, :initial_trees_sha256, :parent_transition_sha256,
                 :initial_state_sha256, :num_features_subsample, :nosplit_penalty,
-                :row_block) && continue
+                :row_block, :sparse_augment) && continue
             @test String(f) in transition_keys
         end
     end
@@ -149,7 +149,7 @@
         @test transition_fingerprint(warm) == bytes2hex(sha256(warm_string))
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "parent_transition_sha256",
-                    "initial_state_sha256", "num_features_subsample", "nosplit_penalty", "row_block"])),
+                    "initial_state_sha256", "num_features_subsample", "nosplit_penalty", "row_block", "sparse_augment"])),
             Set(keys(JSON.parse(warm_string))))
         @test transition_fingerprint(reference_transition(; ngfr = 5,
             adaptation = :grow_from_root_warm_start)) == warm_digest
@@ -176,7 +176,7 @@
               "aadf6297e9a7bffef0d71c43f03163396b5a94348b2fdc4fc40df4424b4629a7"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["parent_transition_sha256", "initial_state_sha256",
-                    "num_features_subsample", "nosplit_penalty", "row_block"])),
+                    "num_features_subsample", "nosplit_penalty", "row_block", "sparse_augment"])),
             Set(keys(JSON.parse(start_string))))
         @test transition_fingerprint(reference_transition(; initialization = :root_only)) ==
               transition_digest
@@ -201,7 +201,7 @@
         @test transition_fingerprint(resumed) ==
               "f3f70a48a030e34994847c720765c3b0265e2fb104ca4b6d438264959098497e"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
-                Set(["initial_trees_sha256", "num_features_subsample", "nosplit_penalty", "row_block"])),
+                Set(["initial_trees_sha256", "num_features_subsample", "nosplit_penalty", "row_block", "sparse_augment"])),
             Set(keys(JSON.parse(resumed_string))))
         # A resumed run refuses grow-from-root sweeps, so never meets format 5.
         @test_throws ArgumentError reference_transition(; initialization = :resumed,
@@ -225,7 +225,7 @@
               "d5f6e7e542f94498c80f0ee9a3d4b76afec2ce4c3ad6ee64cea030ddd0213080"
         @test issubset(setdiff(Set(String.(fieldnames(TransitionConfig))),
                 Set(["initial_trees_sha256", "parent_transition_sha256",
-                    "initial_state_sha256", "nosplit_penalty", "row_block"])),
+                    "initial_state_sha256", "nosplit_penalty", "row_block", "sparse_augment"])),
             Set(keys(JSON.parse(subsample_string))))
         # A subsample needs grow-from-root sweeps, which a supplied ensemble
         # refuses: formats 3 and 5 never combine either.
@@ -307,6 +307,40 @@
         @test JSON.parse(BART._canonical_string(everything))["format"] ==
               "bart-transition/6+row-block-1"
         @test transition_fingerprint(everything) == "cbafa6166aa29c54a20f587d70be6166cd3a3df9d05b9ffaf77a98a9aa8dbaef"
+    end
+
+    @testset "data augmentation of the split prior: the suffix +sparse-augment-1 (gap 24)" begin
+        # Pinned when the suffix was introduced: the format of the
+        # configuration without the option, marked, and the key last (after
+        # the row block's); every other format is unchanged.
+        augment_string = replace(transition_string,
+            "\"format\":\"bart-transition/1\"" =>
+                "\"format\":\"bart-transition/1+sparse-augment-1\"")
+        augment_string = augment_string[1:end-1] * ",\"sparse_augment\":true}"
+        augmented = reference_transition(; sparse_augment = true)
+        @test BART._canonical_string(augmented) == augment_string
+        @test transition_fingerprint(augmented) == bytes2hex(sha256(augment_string))
+        @test transition_fingerprint(augmented) ==
+              "3d33164eece0edcc4562c946b41b3e319db36b65f0c9ebf0188a0b29f2faa308"
+        @test transition_fingerprint(reference_transition(; sparse_augment = false)) ==
+              transition_digest
+        for kw in ((; ngfr = 5), (; ngfr = 5, nosplit_penalty = 2.0),
+            (; initialization = :resumed, parent_transition_sha256 = "c"^64,
+                initial_state_sha256 = "d"^64), (; row_block = 64))
+            plain = BART._canonical_string(reference_transition(; kw...))
+            format = JSON.parse(plain)["format"]
+            with = BART._canonical_string(reference_transition(; kw..., sparse_augment = true))
+            @test with == replace(plain, "\"format\":\"$format\"" =>
+                "\"format\":\"$format+sparse-augment-1\"")[1:end-1] *
+                          ",\"sparse_augment\":true}"
+        end
+        everything = reference_transition(; ngfr = 5, num_features_subsample = 2,
+            nosplit_penalty = 2.0, row_block = 64, sparse_augment = true)
+        @test JSON.parse(BART._canonical_string(everything))["format"] ==
+              "bart-transition/6+row-block-1+sparse-augment-1"
+        @test transition_fingerprint(everything) ==
+              "28ad967e5c130e606e3358429eff1cd7b803e4265bcde20b7a06f7b3b1e231e6"
+        @test_throws ArgumentError reference_transition(; sparse_augment = nothing)
     end
 
     @testset "repeatable and independent of how a value is written" begin
@@ -429,6 +463,7 @@
             (; nsave = 500),
             (; nthin = 2),
             (; nchains = 4),
+            (; sparse_augment = true),
             (; ngfr = 1),
             (; initialization = :supplied_ensemble, initial_trees_sha256 = "c"^64),
             (; initialization = :resumed, parent_transition_sha256 = "c"^64,

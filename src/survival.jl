@@ -1032,7 +1032,7 @@ function bart_aft(times, status, X; offset = nothing, K = 100, weights = nothing
         prune_weight = first_sampler.proposal.prune_weight,
         change_weight = first_sampler.proposal.change_weight,
         swap_weight = first_sampler.proposal.swap_weight, nburn = nburn, nsave = nsave,
-        nthin = nthin, nchains = nchains)
+        nthin = nthin, nchains = nchains, sparse_augment = _sparse_augment(model))
     probe_bins = similar(data.bins, 0, size(data.bins, 2))
     output = _Output(data, model, transition.nsave, transition.nchains, retained, probe_bins, 0)
     multipliers = weights === nothing ? ones(n) : Float64.(first_sampler.raw_weights)

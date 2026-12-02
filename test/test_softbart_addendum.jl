@@ -528,7 +528,7 @@ using Statistics: mean, std, var
         @test predict(load_fit(seekstart(io)), X, z) == predict(v, X, z)
         plain = bart_soft(X, y; run..., seed = 3)
         document = BART._fit_document(plain)
-        @test document["version"] == 9 == BART._FIT_FORMAT_VERSION
+        @test document["version"] == 10 == BART._FIT_FORMAT_VERSION
         @test first.(BART._FIELDS_ADDED_V9["SoftFit"]) ==
               ["tree_alpha", "tree_beta", "bandwidth_rate", "ntrees",
                   "ntrees_probability", "temperature", "weights", "weight_convention"]

@@ -19,8 +19,9 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
     end
 
     @testset "one version, one list of fields, one list of types" begin
-        @test BART._FIT_FORMAT_VERSION == 9
-        @test BART._FIELDS_ADDED[end] == (9 => BART._FIELDS_ADDED_V9)
+        # Version 10 (gap 24, DART's augment) follows.
+        @test BART._FIT_FORMAT_VERSION == 10
+        @test BART._FIELDS_ADDED[end - 1] == (9 => BART._FIELDS_ADDED_V9)
         @test Set(keys(BART._FIELDS_ADDED_V9)) ==
               Set(["BCFFit", "SoftFit", "MIAFit", "_MIADesign", "BARTFit", "FlexFit"])
         for (type, list) in BART._FIELDS_ADDED_V9

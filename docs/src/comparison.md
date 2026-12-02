@@ -197,6 +197,24 @@ The full tables, with every difference, standard error, margin and
 diagnostic, are in the run summaries under `test/reference/results/` in
 the repository.
 
+### The sparse prior's `augment`
+
+[`DirichletSplitPrior`](@ref) with `augment = true` updates the split
+probabilities by the data augmentation of Linero (2018, supplement,
+Algorithm 1): at each update, the failed split attempts at every internal
+node are drawn afresh given the current probabilities, and then discarded.
+It targets the same posterior as the default update. R BART 2.9.10's
+`augment = TRUE` does something else: at every grow proposal it adds a
+fixed, truncated count to each predictor that has no cutpoint left at the
+node, and it keeps these counts for the rest of the run. It does this even
+with `sparse = FALSE`. That is not a valid update of the split
+probabilities. The package records it as a divergence and does not
+reproduce it (decisions 0019 and 0020). R BART's default
+(`augment = FALSE`) uses the conjugate update with the actual split counts.
+This agrees with the paper only when every predictor has a cutpoint at
+every internal node. The package's default update is exact in every case.
+No comparison run has been made, and none is claimed.
+
 ## Reproducing
 
 The engines are installed into a project-local directory by

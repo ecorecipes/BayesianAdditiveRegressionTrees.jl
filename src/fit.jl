@@ -920,7 +920,7 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         nosplit_penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty),
         initialization = start === nothing ? :root_only : :supplied_ensemble,
         initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start),
-        row_block = row_block)
+        row_block = row_block, sparse_augment = _sparse_augment(model))
     if transition.ngfr > 0 && first_sampler.prior.grid
         throw(NotImplementedError("constraint_policy with ngfr > 0",
             repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))

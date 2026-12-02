@@ -4,6 +4,28 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **DART's `augment` (backlog gap 24): Linero's data augmentation of the
+  split probabilities; fit format version 10.** `DirichletSplitPrior(;
+  augment = true)` replaces the independence Metropolis-Hastings update of
+  `s` by Algorithm 1 of Linero (2018, supplement S.2). At every update it
+  draws, at each internal node, a geometric number of failed split attempts
+  with success probability the weight of the predictors that have a legal
+  rule there. It assigns each failed attempt to a predictor without one, in
+  proportion to its weight, and draws `s` from the Dirichlet given the
+  actual splits plus these counts. The counts are redrawn at every update
+  and never kept. Both updates leave the same exact conditional invariant,
+  so the model fingerprint is unchanged. `TransitionConfig` gains
+  `sparse_augment` (set by `bart`, `resume` and `bart_aft` from the prior),
+  serialized only when true, with the suffix `+sparse-augment-1` on the
+  transition format and the key last. Fit format 10 adds
+  `DirichletSplitPrior.augment` and `TransitionConfig.sparse_augment`
+  (`_FIELDS_ADDED_V10`); a record of version 1 to 9 reads with both `false`.
+  `augment = true` is refused under the fixed-depth model, whose update is
+  always a data augmentation. R BART's `augment = TRUE` (fixed, truncated
+  counts added at every grow proposal and kept for the run) is a
+  divergence, recorded and not reproduced; `omega` stays refused (decisions
+  0019 and 0020). With `augment = false` every fit, draw and fingerprint is
+  bit for bit as before.
 - **`lab/` leaves the repository.** The wiki, specifications, software
   review, papers and engine checkouts under `lab/` are a local working
   folder of the maintainer and are no longer tracked (`.gitignore` ignores

@@ -500,6 +500,14 @@ function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256
                 "depends on the split probabilities)",
                 "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior, or " *
                 "with :globally_conditioned_prior and min_leaf_n = 0"))
+        # Backlog gap 24: `augment` chooses between the two updates of `s`
+        # under the default tree prior. The grid prior's (fixed-depth) update
+        # is always bartz's data augmentation, so there is nothing to choose.
+        constraint_policy === :globally_conditioned_prior && split_prior.augment &&
+            throw(ArgumentError("augment = true is not an option of DirichletSplitPrior " *
+                "with constraint_policy = :globally_conditioned_prior (the fixed-depth " *
+                "model), whose update of the split probabilities is always a data " *
+                "augmentation; use DirichletSplitPrior(; augment = false) there"))
     end
     expected = split_prior isa DirichletSplitPrior ? :dirichlet : :off
     sparsity_checked = sparsity === nothing ? expected : _model_option(:sparsity, sparsity)
@@ -729,6 +737,15 @@ for a later milestone raises `NotImplementedError` and any other value raises
   `+row-block-1` on the format it would have without it (for example
   `bart-transition/1+row-block-1` or `bart-transition/6+row-block-1`);
   every other one keeps its format and digest.
+- `sparse_augment = false`: `true` when the run updates the split
+  probabilities of a [`DirichletSplitPrior`](@ref) by data augmentation
+  (its `augment = true`; set by the fitting functions from the prior). Both
+  updates leave the same posterior invariant, so the choice is recorded
+  here and not in the model fingerprint. A configuration with it is
+  serialized with the key `sparse_augment` last and the suffix
+  `+sparse-augment-1` on the format it would have without it (after
+  `+row-block-1` when both are set); every other one keeps its format and
+  digest.
 - `initialization = :root_only`: every chain starts from root-only trees.
   `:supplied_ensemble` (the `initial_trees` of [`bart`](@ref)) starts every
   chain from the trees the caller supplied; `initial_trees_sha256`, the
@@ -824,6 +841,10 @@ struct TransitionConfig
     # Written to the canonical string (format suffix `+row-block-1`) only
     # when set.
     row_block::Union{Nothing,Int}
+    # Backlog gap 24: the split probabilities of a Dirichlet split prior are
+    # updated by data augmentation. Written to the canonical string (format
+    # suffix `+sparse-augment-1`) only when true.
+    sparse_augment::Bool
 
     function TransitionConfig(;
         seed,
@@ -854,6 +875,7 @@ struct TransitionConfig
         num_features_subsample = nothing,
         nosplit_penalty = 1.0,
         row_block = nothing,
+        sparse_augment = false,
     )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
         penalty_checked = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
@@ -938,6 +960,8 @@ struct TransitionConfig
             subsample_checked,
             penalty_checked,
             row_block === nothing ? nothing : _check_integer("row_block", row_block; min = 1),
+            sparse_augment isa Bool ? sparse_augment : throw(ArgumentError(
+                "sparse_augment must be true or false, got $(repr(sparse_augment))")),
         )
     end
 end
@@ -1004,6 +1028,15 @@ const _TRANSITION_FORMAT_V6 = "bart-transition/6"
 # block. Each configuration therefore still has one canonical string, and one
 # without a block keeps its format and digest.
 const _TRANSITION_ROW_BLOCK_SUFFIX = "+row-block-1"
+# Runs that update a Dirichlet split prior by the data augmentation of
+# Linero (2018, supplement, Algorithm 1) rather than the independence
+# Metropolis-Hastings step (`DirichletSplitPrior(; augment = true)`, backlog
+# gap 24): the format of the run without it (with the row-block suffix if
+# any) with this suffix, and the key `sparse_augment` last. The two updates
+# leave the same posterior invariant, so the choice belongs to the
+# transition, and the model fingerprint does not see it. Every run without
+# it keeps its format and digest.
+const _TRANSITION_SPARSE_AUGMENT_SUFFIX = "+sparse-augment-1"
 
 function _write_json_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -1026,6 +1059,7 @@ _write_json_value(io::IO, x::AbstractString) = _write_json_string(io, x)
 _write_json_value(io::IO, x::Symbol) = _write_json_string(io, String(x))
 _write_json_value(io::IO, ::Nothing) = (print(io, "null"); nothing)
 _write_json_value(io::IO, x::Int) = (print(io, x); nothing)
+_write_json_value(io::IO, x::Bool) = (print(io, x ? "true" : "false"); nothing)
 function _write_json_value(io::IO, x::Vector{<:Union{Int,Float64}})
     print(io, '[')
     for (i, value) in enumerate(x)
@@ -1164,13 +1198,21 @@ end
 
 function _canonical_string(t::TransitionConfig)
     base = _canonical_entries(t)
-    t.row_block === nothing && return _canonical_json(base)
     # Within-chain threading (backlog gap 9): the entries of the
     # configuration without it, its format marked, and the block last. The
     # suffix composes with every format above, so each configuration still
     # has one canonical string.
-    format = "format" => last(first(base)) * _TRANSITION_ROW_BLOCK_SUFFIX
-    return _canonical_json((format, Base.tail(base)..., "row_block" => t.row_block))
+    if t.row_block !== nothing
+        format = "format" => last(first(base)) * _TRANSITION_ROW_BLOCK_SUFFIX
+        base = (format, Base.tail(base)..., "row_block" => t.row_block)
+    end
+    # The data augmentation of the Dirichlet split prior (backlog gap 24):
+    # likewise a suffix after the row block's, and its key last.
+    if t.sparse_augment
+        format = "format" => last(first(base)) * _TRANSITION_SPARSE_AUGMENT_SUFFIX
+        base = (format, Base.tail(base)..., "sparse_augment" => true)
+    end
+    return _canonical_json(base)
 end
 
 function _canonical_entries(t::TransitionConfig)

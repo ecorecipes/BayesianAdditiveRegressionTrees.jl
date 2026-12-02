@@ -200,6 +200,9 @@ reference_transition(; kwargs...) =
     _inc("test_probit.jl")
     _inc("test_weights.jl")
     _inc("test_split_priors.jl")
+    # Backlog gap 24: DART's augment, Linero's data augmentation of the
+    # split probabilities.
+    _inc("test_dart_augment.jl")
     _inc("test_embedding.jl")
     # Backlog gap 16: replacing a predictor, the response or the offsets in a
     # live sampler (dbarts' setPredictor and its relatives).

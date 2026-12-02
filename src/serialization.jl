@@ -142,10 +142,17 @@
 #   sparse prior), and the empty arrays `split_probabilities`,
 #   `concentration`, `sigma_fitted_mean` and `probe_sigma`.
 # - Sharded probit BART (gap 31): the fit type `ShardedFit`; no fields.
+#
+# Version 10 (unreleased; backlog gap 24, DART's `augment`) adds the fields
+# of `_FIELDS_ADDED_V10`: a `DirichletSplitPrior`'s `augment` and a
+# `TransitionConfig`'s `sparse_augment`, both `false` in a record of version
+# 1 to 9 (a run that updated the split probabilities by the
+# Metropolis-Hastings step, the only update those versions had). No
+# fingerprint changes: neither key enters a canonical string when false.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 9
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9)
+const _FIT_FORMAT_VERSION = 10
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -285,9 +292,20 @@ const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 10, each with a function giving the
+# node of its value in a record of version 1 to 9.
+const _FIELDS_ADDED_V10 = let no = () -> _node("bool", "v" => false)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # DART's data augmentation of the split probabilities (gap 24).
+        "DirichletSplitPrior" => ["augment" => no],
+        "TransitionConfig" => ["sparse_augment" => no],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
-    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9)
+    7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
+    10 => _FIELDS_ADDED_V10)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -596,6 +614,8 @@ function _check_loaded(fit::BARTFit)
         _throw_corrupt("the model configuration does not match its fingerprint")
     transition_fingerprint(fit.transition) == fit.transition_fingerprint ||
         _throw_corrupt("the transition configuration does not match its fingerprint")
+    fit.transition.sparse_augment == _sparse_augment(fit.model) ||
+        _throw_corrupt("the transition's sparse_augment does not match the split prior")
     fit.model.cutpoints_sha256 == fit.data.cutpoints_sha256 &&
         fit.model.features_sha256 == fit.data.features_sha256 ||
         _throw_corrupt("the model configuration does not match the stored data")

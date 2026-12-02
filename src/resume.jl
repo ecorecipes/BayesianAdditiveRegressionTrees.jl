@@ -138,7 +138,8 @@ function resume(fit::BARTFit; nsave = fit.transition.nsave, nburn = 0,
         swap_weight = parent.swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = parent.nchains, ngfr = 0, initialization = :resumed,
         parent_transition_sha256 = fit.transition_fingerprint,
-        initial_state_sha256 = _chain_states_digest(states), row_block = parent.row_block)
+        initial_state_sha256 = _chain_states_digest(states), row_block = parent.row_block,
+        sparse_augment = parent.sparse_augment)
     offsets = fit.offset === nothing ? nothing : copy(fit.offset)
     # A fit with the hot deck (gap 6): each chain keeps its own imputation,
     # of the training rows and of the fit's own probes.

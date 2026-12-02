@@ -102,7 +102,7 @@ Base.:(==)(a::FixedSplitPrior, b::FixedSplitPrior) = a.weights == b.weights
 
 """
     DirichletSplitPrior(; a = 0.5, b = 1.0, rho = nothing, concentration = nothing,
-                        groups = nothing)
+                        groups = nothing, augment = false)
 
 The Dirichlet sparse split prior of Linero (2018). Predictors are organized
 in `G` groups (by default each predictor is its own group); the group
@@ -122,6 +122,23 @@ not updated (`a`, `b` and `rho` are then not used).
 
 - `groups`: `nothing`, or a vector with one group index per predictor,
   using every index of `1:G` (for example `predictor_groups(data)`).
+- `augment = false`: how `s` is updated, not what it targets. With `true`,
+  each update of `s` is the data augmentation of Linero (2018, supplement,
+  Algorithm 1) in place of the Metropolis-Hastings step: at every internal
+  node `u` of the ensemble it draws the number of failed split attempts, a
+  geometric count with success probability `P_u`, the total weight of the
+  predictors with a legal rule at `u`, assigns each failed attempt to a
+  predictor without one with probability proportional to its weight, and
+  draws `s` from the Dirichlet conditional given the actual splits plus
+  these counts. The counts are drawn afresh at every update and then
+  discarded. Both updates leave the same exact conditional of `s` invariant,
+  so the model fingerprint does not change; the run's transition
+  configuration records the choice (`sparse_augment`). This is not R BART's
+  `augment = TRUE`, which adds fixed, truncated counts at every grow
+  proposal and keeps them for the rest of the run; that is not a valid
+  update of `s`, and the package does not reproduce it. Not an option of
+  the fixed-depth model ([`FixedDepthSampler`](@ref)), whose update is
+  always a data augmentation.
 
 R BART's DART also accepts `omega`, which has no effect there; the package
 does not take it, and passing `omega` here or to a model that takes this
@@ -143,8 +160,11 @@ julia> using BayesianAdditiveRegressionTrees
 
 julia> prior = DirichletSplitPrior(; groups = [1, 1, 2]);
 
-julia> prior.a, prior.b, prior.groups
-(0.5, 1.0, [1, 1, 2])
+julia> prior.a, prior.b, prior.groups, prior.augment
+(0.5, 1.0, [1, 1, 2], false)
+
+julia> DirichletSplitPrior(; augment = true).augment
+true
 
 julia> DirichletSplitPrior(; groups = [1, 3])
 ERROR: ArgumentError: groups must use every index of 1:G with G the largest index, got [1, 3]
@@ -157,19 +177,25 @@ struct DirichletSplitPrior <: AbstractSplitPrior
     rho::Union{Nothing,Float64}
     concentration::Union{Nothing,Float64}
     groups::Union{Nothing,Vector{Int}}
+    # Backlog gap 24: update s by Linero's data augmentation (supplement,
+    # Algorithm 1) instead of the independence Metropolis-Hastings step.
+    augment::Bool
 
     function DirichletSplitPrior(; a = 0.5, b = 1.0, rho = nothing, concentration = nothing,
-        groups = nothing, kwargs...)
+        groups = nothing, augment = false, kwargs...)
         _refuse_dart_omega(kwargs, "DirichletSplitPrior")
         for key in keys(kwargs)
             throw(ArgumentError("unsupported keyword $key = $(repr(kwargs[key])) for " *
-                "DirichletSplitPrior; its keywords are a, b, rho, concentration and groups"))
+                "DirichletSplitPrior; its keywords are a, b, rho, concentration, groups " *
+                "and augment"))
         end
+        augment isa Bool || throw(ArgumentError(
+            "augment must be true or false, got $(repr(augment))"))
         group_checked = groups === nothing ? nothing : _check_groups(groups)
         return new(_check_positive("a", a), _check_positive("b", b),
             rho === nothing ? nothing : _check_positive("rho", rho),
             concentration === nothing ? nothing : _check_positive("concentration", concentration),
-            group_checked)
+            group_checked, augment)
     end
 end
 
@@ -181,12 +207,13 @@ function _refuse_dart_omega(kwargs, caller::AbstractString)
     throw(ArgumentError("omega = $(repr(kwargs[:omega])) is not an option of $caller: " *
         "R BART 2.9.x accepts omega for its DART sparse prior but it has no effect " *
         "there, so the package does not take it (decision 0019); the sparse prior is " *
-        "DirichletSplitPrior(; a, b, rho, concentration, groups), passed as split_prior"))
+        "DirichletSplitPrior(; a, b, rho, concentration, groups, augment), passed as " *
+        "split_prior"))
 end
 
 Base.:(==)(a::DirichletSplitPrior, b::DirichletSplitPrior) =
     a.a == b.a && a.b == b.b && a.rho == b.rho && a.concentration == b.concentration &&
-    a.groups == b.groups
+    a.groups == b.groups && a.augment == b.augment
 
 function _check_groups(groups)
     (groups isa AbstractVector && !isempty(groups) &&
@@ -215,10 +242,14 @@ function _realize_split_prior(prior::DirichletSplitPrior, p::Int)
     G = maximum(groups)
     rho = prior.rho === nothing ? Float64(G) : prior.rho
     return DirichletSplitPrior(; a = prior.a, b = prior.b, rho = rho,
-        concentration = prior.concentration, groups = groups)
+        concentration = prior.concentration, groups = groups, augment = prior.augment)
 end
 _realize_split_prior(prior, p::Int) = throw(ArgumentError(
     "split_prior must be an AbstractSplitPrior, got $(repr(prior)) of type $(typeof(prior))"))
+
+# Whether a model's split probabilities are updated by data augmentation
+# (recorded in the run's `TransitionConfig`, backlog gap 24).
+_sparse_augment(model) = model.split_prior isa DirichletSplitPrior && model.split_prior.augment
 
 _split_prior_kind(::UniformSplitPrior) = :uniform
 _split_prior_kind(::FixedSplitPrior) = :fixed

@@ -25,6 +25,15 @@ mutable struct _SplitState
     rho::Float64
     proposed::Int
     accepted::Int
+    # Backlog gap 24: update s by the data augmentation of Linero (2018,
+    # supplement, Algorithm 1). Scratch per group for it: the latent counts
+    # (exact integers in Float64, and the log of those drawn in logarithms),
+    # and a node's blocked mass and its tail sums.
+    augment::Bool
+    latent::Vector{Float64}
+    log_latent::Vector{Float64}
+    node_log_mass::Vector{Float64}
+    node_log_tail::Vector{Float64}
 end
 
 function _SplitState(prior::DirichletSplitPrior, p::Int)
@@ -43,12 +52,14 @@ function _SplitState(prior::DirichletSplitPrior, p::Int)
             prior.concentration
     return _SplitState(true, log_weights, copy(log_weights), copy(groups), sizes, log_s,
         copy(log_s), zeros(Int, G), zeros(G), alpha, prior.concentration === nothing,
-        prior.a, prior.b, prior.rho, 0, 0)
+        prior.a, prior.b, prior.rho, 0, 0, prior.augment, zeros(G), fill(-Inf, G),
+        fill(-Inf, G), fill(-Inf, G))
 end
 
 # A state for the deterministic priors: nothing is updated.
 _SplitState(p::Int) = _SplitState(false, Float64[], Float64[], Int[], Int[], Float64[],
-    Float64[], Int[], Float64[], 0.0, false, 0.0, 0.0, 0.0, 0, 0)
+    Float64[], Int[], Float64[], 0.0, false, 0.0, 0.0, 0.0, 0, 0, false, Float64[],
+    Float64[], Float64[], Float64[])
 
 # The tree prior a sampler uses for a split prior: the base prior with the
 # split weights. For the Dirichlet prior the log weights are the state's own
@@ -184,6 +195,8 @@ function _update_split_state!(rng::AbstractRNG, state::_SplitState, trees,
     bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
     legal_count::Vector{Int32}, hist::Vector{Int32})
     state.dirichlet || return state
+    state.augment && return _augment_split_state!(rng, state, trees, bins, prior,
+        legal_first, legal_count, hist)
     G = length(state.log_s)
     counts = _split_counts!(state, trees)
     for g in 1:G
@@ -205,3 +218,152 @@ function _update_split_state!(rng::AbstractRNG, state::_SplitState, trees,
     _update_concentration!(rng, state)
     return state
 end
+
+# ─── The data augmentation of Linero (2018), backlog gap 24 ─────────────────
+#
+# Linero (2018, supplement, section S.2, Algorithm 1). Under the package's
+# tree prior the rule at internal node `u` takes predictor `v` with mass
+# `w_v / P_u`, `P_u` the total weight of the predictors with a legal rule at
+# `u` (`V_u`) and `w_v = s_g / n_g` for `v` in group `g`; the conditional of
+# `s` is therefore `Dir(s; α/G + c) prod_u 1 / P_u(s)` (design note
+# specs/dirichlet-split-prior). Read the rule draw as draws from the whole
+# weight vector repeated until one lands in `V_u`: the attempts at `u`
+# number `W_u ~ Geometric(P_u)`, and each of the `W_u - 1` failed ones is a
+# predictor outside `V_u`, `v` with probability `w_v / Q_u`, `Q_u = 1 - P_u`.
+# Summed over those histories the joint of `s` and the failed attempts has
+# `s`-marginal the conditional above, and given the failed attempts `A_g` of
+# each group, `s ~ Dir(α/G + c + A)`. Drawing the attempts given `s` and the
+# trees, then `s` given them, is a Gibbs scan whose `s`-marginal is the exact
+# conditional; the attempts are drawn afresh at every update and discarded.
+# Eligibility is the package's `V_u` (a legal rule given the rows at `u`
+# and `min_leaf_n`), the set over which the tree prior normalizes, so the
+# scan targets the package's own conditional (design note
+# provenance/dart-augment).
+#
+# Numbers of failed attempts are kept exactly (integers in Float64) up to
+# `_FD_POISSON_NORMAL = 2^52`. When the eligible mass `P_u` is so small that
+# a node's count exceeds it, the count is carried as a logarithm and each
+# group's share is drawn from the Poisson law of the same mean (with the
+# normal and mean-value limits of `_fd_log_poisson`); the relative spread of
+# such a count is below 2^-26, as in the fixed-depth model.
+
+# log(-log(1 - P)) for P = exp(log_p) in (0, 1], accurately at both ends:
+# -log1p(-P) when P is not close to 1 (equal to P to double precision once P
+# is below 2^-60), and -log(Q) from the blocked mass otherwise.
+function _log_geometric_rate(log_p::Float64, log_q::Float64)
+    log_q == -Inf && return Inf
+    log_p < -60 * log(2.0) && return log_p
+    log_p < -log(2.0) && return log(-log1p(-exp(log_p)))
+    return log(-log_q)
+end
+
+# The failed attempts at one internal node: their number given `s`, then
+# their split over the groups, added to `state.latent` (exact counts) or
+# `state.log_latent` (logarithms). `blocked[v]` is true for the predictors
+# without a legal rule at the node; `log_p` and `log_q` are the logs of the
+# eligible and blocked weight.
+function _draw_failed_attempts!(rng::AbstractRNG, state::_SplitState, blocked,
+    log_p::Float64, log_q::Float64)
+    G = length(state.log_s)
+    log_rate = _log_geometric_rate(log_p, log_q)
+    log_rate == Inf && return state
+    # Failures before the first success: floor(E / rate), E ~ Exp(1).
+    log_failures = log(randexp(rng)) - log_rate
+    exact = log_failures < log(_FD_POISSON_NORMAL)
+    failures = exact ? floor(exp(log_failures)) : NaN
+    exact && failures == 0 && return state
+    # Each group's blocked weight at the node, and the tail sums over the
+    # groups from g on, in logarithms.
+    mass = state.node_log_mass
+    fill!(mass, -Inf)
+    for v in eachindex(state.log_weights)
+        blocked[v] || continue
+        g = state.group[v]
+        mass[g] = _fd_logaddexp(mass[g], state.log_weights[v])
+    end
+    if !exact
+        for g in 1:G
+            mass[g] == -Inf && continue
+            draw = _fd_log_poisson(rng, log_failures + mass[g] - log_q)
+            state.log_latent[g] = _fd_logaddexp(state.log_latent[g], draw)
+        end
+        return state
+    end
+    tail = state.node_log_tail
+    running = -Inf
+    for g in G:-1:1
+        running = _fd_logaddexp(running, mass[g])
+        tail[g] = running
+    end
+    # The multinomial split by successive binomials; the last group with
+    # blocked weight takes what remains.
+    remaining = failures
+    for g in 1:G
+        (mass[g] == -Inf || remaining == 0) && continue
+        share = mass[g] == tail[g] ? 1.0 : min(1.0, exp(mass[g] - tail[g]))
+        count = share >= 1.0 ? remaining : _fd_binomial(rng, remaining, share)
+        state.latent[g] += count
+        remaining -= count
+    end
+    return state
+end
+
+# One update of the Dirichlet split prior by the data augmentation, then of
+# the concentration. Every internal node at which some predictor has no
+# legal rule contributes failed attempts; the others contribute none
+# (`Q_u = 0`). The draw of `s` is always kept (`accepted == proposed`).
+function _augment_split_state!(rng::AbstractRNG, state::_SplitState, trees,
+    bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
+    legal_count::Vector{Int32}, hist::Vector{Int32})
+    G = length(state.log_s)
+    p = length(state.log_weights)
+    counts = _split_counts!(state, trees)
+    fill!(state.latent, 0.0)
+    fill!(state.log_latent, -Inf)
+    blocked = _BlockedMask(legal_count)
+    for tree_state in trees
+        tree = tree_state.tree
+        for node in _node_ids(tree)
+            (tree.used[node] && !_is_leaf(tree, node)) || continue
+            nvariables, log_p = _enumerate_legal_lazy!(legal_first, legal_count, hist,
+                bins, _node_rows(tree_state, node), prior, tree.depth[node])
+            nvariables == p && continue
+            log_q = _log_sum_weights(state.log_weights, blocked)
+            _draw_failed_attempts!(rng, state, blocked, log_p, log_q)
+        end
+    end
+    if all(==(-Inf), state.log_latent)
+        for g in 1:G
+            state.shape[g] = state.concentration / G + counts[g] + state.latent[g]
+        end
+        _log_rand_dirichlet!(rng, state.log_s, state.shape)
+    else
+        # Some count was drawn in logarithms: the shapes in logarithms.
+        log_shape = state.proposal_log_s
+        for g in 1:G
+            log_shape[g] = _fd_logaddexp(
+                log(state.concentration / G + counts[g] + state.latent[g]),
+                state.log_latent[g])
+        end
+        _fd_log_rand_dirichlet!(rng, state.log_s, log_shape)
+    end
+    for v in eachindex(state.log_weights)
+        g = state.group[v]
+        state.log_weights[v] = state.log_s[g] - log(state.group_size[g])
+    end
+    copyto!(state.proposal_log_s, state.log_s)
+    copyto!(state.proposal_log_weights, state.log_weights)
+    state.proposed += 1
+    state.accepted += 1
+    _update_concentration!(rng, state)
+    return state
+end
+
+# The predictors without a legal rule at a node, read from the enumeration's
+# counts without a copy: `mask[v] > 0` and `mask[v]` (as a Bool) are true
+# exactly when `legal_count[v] == 0`.
+struct _BlockedMask <: AbstractVector{Bool}
+    legal_count::Vector{Int32}
+end
+Base.size(m::_BlockedMask) = size(m.legal_count)
+Base.@propagate_inbounds Base.getindex(m::_BlockedMask, v::Int) = m.legal_count[v] == 0
