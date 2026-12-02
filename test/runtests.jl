@@ -270,6 +270,11 @@ reference_transition(; kwargs...) =
     # model (bartz port), exact posteriors and Geweke tests.
     _inc("test_fixed_depth_mv.jl")
     _inc("test_fixed_depth_options.jl")
+    # Decision 0021 item 5a: the multivariate model's error scales (bartz
+    # fixtures, closed-form conditionals, exact posteriors, Geweke) and its
+    # KernelAbstractions backends (Metal in test/gpu).
+    _inc("test_fixed_depth_mv_scales.jl")
+    _inc("test_fixed_depth_mv_kernels.jl")
     # M9: soft trees with learned bandwidths (SoftBart model).
     _inc("test_softbart.jl")
     # Backlog gap 8: SoftBart's addendum (weights, tempering, the tree-count move,

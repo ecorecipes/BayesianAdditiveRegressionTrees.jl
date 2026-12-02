@@ -107,15 +107,83 @@ julia> masked.priors.error_mode, size(masked.missing)
 (:diagonal, (80, 2))
 ```
 
-Not available: error scales and sparsity of bartz, GPU backends, and vector
-leaves on the package's pointer-based trees.
+## Error scales (observation weights)
+
+`weights` gives known error scales, with `weight_convention = :precision`
+(the default; a weight multiplies the error precision) or `:sd_multiplier`
+(a weight multiplies the error standard deviation: bartz's `error_scale`).
+A vector holds one weight per row: row ``i`` has error precision
+``\omega_i P``. An ``n \times K`` matrix holds one weight per entry, bartz's
+`error_scale` of shape `(k, n)`: row ``i`` has error precision
+``D_i P D_i`` with ``D_i = \operatorname{diag}(\sqrt{\omega_{i1}}, \dots,
+\sqrt{\omega_{iK}})``. With a dense ``P`` a leaf then has precision
+``\Lambda + P \circ C`` with ``C = \sum_i d_i d_i'`` over its rows
+(``d_i = \sqrt{\omega_i}``), so a leaf carries ``K \times K`` totals instead
+of ``K`` sums; with a diagonal ``P`` each component has its own totals. On a
+binary component the weight scales the latent error, so that
+``P(y_{ij} = 1) = \Phi(f_{ij} \sqrt{\omega_{ij}})``. The weights are
+precision weights, not frequency weights: the conditional of ``P`` counts
+rows (or observed entries), not their total weight. The default priors
+ignore the weights (bartz weights the variance that sets its default error
+scale). `predict` and `posterior_predictive` describe the model at unit
+weight.
+
+```jldoctest multivariate
+julia> W = hcat(fill(1.0, 80), [i <= 40 ? 2.0 : 0.5 for i in 1:80]);
+
+julia> weighted = bart_multivariate(X, Y; outcome_types = [:continuous, :binary],
+           weights = W, weight_convention = :sd_multiplier, max_depth = 2,
+           ntrees = 20, nburn = 200, nsave = 200, seed = 11);
+
+julia> size(weighted.weights), weighted.weight_convention
+((80, 2), :sd_multiplier)
+```
+
+## GPU and other KernelAbstractions backends
+
+As for the [fixed-depth model](fixed_depth.md), `device` may be a
+KernelAbstractions backend (loaded with `using KernelAbstractions`): the
+passes over the rows (the routing of each tree's proposed move, the update
+of the residual vectors and their sums by leaf, weighted or as ``K \times K``
+totals) and the sums over trees of `predict` and `fitted` then run as
+kernels on it. Apple GPUs through Metal.jl support `Float32` only:
+
+```julia
+using BayesianAdditiveRegressionTrees, KernelAbstractions, Metal
+
+fit = bart_multivariate(X, Y; float_type = Float32, device = MetalBackend())
+predict(fit, Xnew; device = MetalBackend())
+```
+
+The decisions on the trees, the latent variables of the binary components
+and the updates of ``P`` and ``\Lambda`` stay on the host, which receives the
+residuals once per sweep. Every reduction over rows has a fixed order that
+depends only on the number of rows, so a seed gives the same chain, bit for
+bit, on Metal and on `KernelAbstractions.CPU()`; the test suite checks this
+on Metal in every row mode. The host loops sum the rows in another order, so
+their chain for the same seed differs from the device chain by rounding
+(in `Float64` the test suite finds the same trees, and leaves within
+``10^{-10}``, after 20 sweeps); the sums of one pass are checked against the
+bound ``(\lceil n / G \rceil + \log_2 W + g + 1)\,\epsilon \sum |x|`` of their
+order (``G`` the stride of the grid, ``W = 256`` the work-group size, ``g``
+the number of groups). Prediction sums over trees in tree order and equals
+the host's bit for bit. A list of devices is not supported for this model,
+and no timing of the multivariate kernels has been recorded.
+
+Not available: sparsity of bartz, the decision-node minimum, a list of
+devices, and vector leaves on the package's pointer-based trees.
 
 ## Evidence
 
 The kernels are checked against dense Gaussian algebra, the chain against
 exact posteriors of small problems (every tree structure enumerated) and, with
 the precisions sampled and with binary components, by Geweke's
-joint-distribution test (`test/test_fixed_depth_mv.jl`). Against bartz
+joint-distribution test (`test/test_fixed_depth_mv.jl`). The error scales
+are checked the same way, and against bartz's own kernels run in `Float64`
+on fixed inputs at a tolerance of ``10^{-11}``
+(`test/test_fixed_depth_mv_scales.jl`; the fixture is written by
+`test/reference/adapters/bartz_error_scales.py`); the device kernels in
+`test/test_fixed_depth_mv_kernels.jl` and `test/gpu/test_metal.jl`. Against bartz
 0.14.0, the stabilized Cholesky factor is identical to the bit in Float32 and
 the other kernels agree to within the rounding of their sums; the
 statistical screen on two workloads passed 17 of 21 functionals, failed none

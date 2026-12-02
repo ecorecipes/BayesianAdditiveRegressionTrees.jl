@@ -14,7 +14,7 @@ outside the repository, and are named here by their identifier.
 | StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl`; `src/stochtree_import.jl`; `src/bcf_stochtree_defaults.jl` | `provenance/stochtree-gaussian-mcmc-port`, `provenance/stochtree-gfr-port`, `provenance/stochtree-leaf-regression-port`, `provenance/stochtree-random-effects-port`, `provenance/stochtree-variance-forest-port`, `provenance/stochtree-bcf-port`, `provenance/stochtree-cloglog-port`, `provenance/stochtree-json-import`, `provenance/bcf-completion-stochtree-defaults` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
-| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `provenance/fixed-depth-heap-sampler`, `provenance/fixed-depth-multivariate`, `provenance/fixed-depth-split-priors`, `provenance/fixed-depth-sharded-rows` |
+| bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt/multivariate.jl` | `provenance/fixed-depth-heap-sampler`, `provenance/fixed-depth-multivariate`, `provenance/fixed-depth-split-priors`, `provenance/fixed-depth-sharded-rows`, `provenance/fixed-depth-multivariate-device` |
 | BART.jl (Butcher) | commit `6aaaf428e0d3c7fc45ec206c6df2f5a387c8b14c` (2020-06-16, `Project.toml` version 0.1.0) | MIT | `src/tree_deviance.jl` | `provenance/tree-deviance` |
 
 ## StochTree
@@ -222,17 +222,30 @@ DEALINGS IN THE SOFTWARE.
   updates, the probit augmentation of binary components, the default priors
   of the interface, and masked (missing) response entries: zero precision at
   a masked entry, per-component counts, the diagonal error precision under a
-  per-entry mask and the defaults from the observed entries), and
+  per-entry mask and the defaults from the observed entries; decision 0021
+  item 5a: per-component error scales, the `K x K` leaf totals and the
+  likelihood ratio, leaf draw and error-precision scatter with a dense error
+  precision, and the probit latent with a scaled error), and
+  `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt/multivariate.jl`
+  (decision 0021 item 5a: the device design of the fixed-depth model applied
+  to vector leaves, with bartz's precision-scaled residual sums by leaf; the
+  kernels are written for KernelAbstractions), and
   `src/fixeddepth_split.jl` (the weighted choice of the split variable and
   the exact data augmentation of the Dirichlet split probabilities, backlog
-  gap 7). `test/reference/adapters/bartz_fixed_depth.py` and
-  `test/reference/adapters/bartz_multivariate.py` call bartz and contain none
-  of its code (the latter replicates, to recover its Bartlett factor, the
-  six-line body of bartz's `_sample_wishart_bartlett`).
+  gap 7). `test/reference/adapters/bartz_fixed_depth.py`,
+  `test/reference/adapters/bartz_multivariate.py` and
+  `test/reference/adapters/bartz_error_scales.py` call bartz and contain none
+  of its code (the second replicates, to recover its Bartlett factor, the
+  six-line body of bartz's `_sample_wishart_bartlett`; the third replaces
+  bartz's float32-only `pow2_near_sqrt` by the same rule on float64 bits so
+  that the other functions run in float64). The fixture
+  `test/fixtures/bartz-0.14.0-error-scales/error_scales.json` holds outputs
+  of bartz's functions.
 - Provenance records: `provenance/fixed-depth-heap-sampler`,
   `provenance/fixed-depth-multivariate`,
   `provenance/fixed-depth-split-priors`,
-  `provenance/fixed-depth-sharded-rows`
+  `provenance/fixed-depth-sharded-rows`,
+  `provenance/fixed-depth-multivariate-device`
 
 ```text
 MIT License

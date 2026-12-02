@@ -171,6 +171,11 @@
 #   These fits have no transition configuration.
 # - Murray's log-linear multinomial model (item 2): the fit type
 #   `LogLinearMultinomialFit`, which a record of version 1 to 10 cannot hold.
+# - The multivariate model's error scales and device kernels (item 5a): a
+#   `MultivariateFit`'s `device`, `"host"` in a record of version 1 to 10
+#   (the only engine those versions had). Its `weights` may now be an
+#   `n x K` matrix (one weight per entry), which a reader of version 10
+#   cannot hold.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 11
@@ -330,7 +335,8 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
     symbol(v) = () -> _node("symbol", "v" => v),
     float(v) = () -> _node("float", "type" => "Float64", "v" => v),
     int(v) = () -> _node("int", "v" => Int64(v)),
-    unit = float(1.0)
+    unit = float(1.0),
+    host = () -> _node("string", "v" => "host")
     Dict{String,Vector{Pair{String,Function}}}(
         # The rest of BCF (gap 3, decision 0021): probit outcome, several
         # treatment columns, treatment intercept, random effects and variance
@@ -349,6 +355,9 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
         "RandomEffectsFit" => ["nosplit_penalty" => unit],
         "CloglogFit" => ["nosplit_penalty" => unit],
         "HeteroskedasticFit" => ["nosplit_penalty" => unit, "variance_nosplit_penalty" => unit],
+        # The engine of the multivariate model's row loops (decision 0021
+        # item 5a).
+        "MultivariateFit" => ["device" => host],
     )
 end
 
