@@ -170,9 +170,11 @@ the two engines sample the same posterior; matched comparisons are M4.
 ## Benchmarks
 
 The benchmark kit is in `benchmark/` (its README describes it); reports with
-their hardware and software manifests are under `lab/wiki/benchmarks/`
-(local only). A number goes into the README, docs or wiki only from such a
-report, cited by name and date, not by path. JET is
+their hardware and software manifests are in `benchmark/reports/`
+(decision 0020; the local originals are under `lab/wiki/benchmarks/`, and a
+change to one is made to its copy in the same change). A number goes into
+the README, docs or wiki only from such a report, cited by name, date and
+file. JET is
 not a dependency: `benchmark/jet_audit.jl` (type stability of the sweep) and
 `benchmark/jet_entry_points.jl` (error analysis of every fitting function)
 run in a temporary environment.
