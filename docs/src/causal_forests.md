@@ -352,6 +352,51 @@ conditional_variance(::BCFFit, ::AbstractMatrix)
 random_effects(::BCFFit)
 ```
 
+## Extrapolating the effect beyond the overlap (XBCF-GP)
+
+Where only one arm is observed, the treatment trees have no data to split on
+and predict a constant. XBCF-GP (Wang, He and Hahn 2024, section 4.2) makes
+two changes. At fit time, `min_arm_n = k` (the paper's `Nmin`; off by
+default) restricts the treatment trees: a rule is legal only if each child
+it realises keeps at least `k` training rows of each arm. Ties cannot break
+it, because rows with equal values of the split predictor go to the same
+child, and it is part of the treatment trees' prior (the rule mass of a node
+is renormalized over its legal rules), in the sampler's moves and in the
+grow-from-root sweeps alike. At prediction, [`cate_gp`](@ref) extrapolates
+the treatment forest: in each leaf of each treatment tree, the overlap box is
+the intersection of the 95% quantile boxes of the treated and of the control
+rows; a new row outside it takes a draw from a Gaussian process fitted to the
+leaf's training rows inside it (their partial residuals divided by the
+coding ``b_z`` of their arm, with noise ``\sigma_z^2 / (L b_z^2)``, ``L`` the
+trees of both forests), and a leaf without overlap is drawn from the prior of
+the process for every new row. The defaults are the paper's, ``\theta = 0.1``
+and ``\tau = \hat\sigma^2 / L_\tau``.
+
+```jldoctest bcf
+julia> ruled = bcf(X, z, y; propensity = fill(0.5, 100), ntrees_mu = 20, ntrees_tau = 10,
+           nsave = 50, nburn = 50, seed = 1, min_arm_n = 5);
+
+julia> ruled.min_arm_n, size(cate_gp(ruled, X, [0.5; 1.5;;]; rng = Xoshiro(2)))
+(5, (2, 50))
+```
+
+The checks: the legal rules of every node against a brute-force count of
+each arm in each child on tied data; the tree prior with the rule by complete
+enumeration of a small support, and the frequencies of trees drawn from it;
+every leaf of every treatment tree of fits on tied covariates (MCMC and
+grow-from-root sweeps) keeps the required rows; a Geweke joint-distribution
+test of the bcf sweep with the rule, with the prior without the rule as a
+negative control; one leaf's overlap box, training rows and conditional
+normal written out, and the draws of a one-tree fit against that normal. The
+reference implementation of the paper differs in the ranks of its boxes, in
+how it selects exterior rows, in the noise of the training residuals and in
+the scale of its kernel's parameter; those differences are not reproduced,
+and no comparison with it has been run.
+
+```@docs
+cate_gp
+```
+
 ## StochTree's `bcf()`
 
 The [Compatibility Mode](compat.md) profile reproduces StochTree 0.4.5's

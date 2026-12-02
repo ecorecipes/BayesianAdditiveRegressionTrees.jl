@@ -327,6 +327,10 @@ reference_transition(; kwargs...) =
     # forest in bcf, and the potential outcomes under an assumed rho
     # (closed-form conditional, Geweke tests, joint law of the imputation).
     _inc("test_bcf_complete.jl")
+    # Backlog gap 22 item 5 (decision 0021 item 4): XBCF-GP's arm-count rule
+    # in bcf, cate_gp and predict_gp's quantile hypercube (enumerated prior,
+    # Geweke test, closed-form conditionals).
+    _inc("test_xbcf_gp.jl")
     _inc("test_ecological_interfaces.jl")
     # The gaps of the feature-superset audit (design note plan/open-items,
     # "Feature-superset audit (2026-11-30)").

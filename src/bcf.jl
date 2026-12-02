@@ -186,6 +186,8 @@ treatment-effect forest and of the noise standard deviation.
 - `variance_trees`, `variance_prior`: with `ntrees_variance > 0`, the trees
   of the log-variance forest `g` per draw and the `(shape, scale)` of the
   inverse-gamma prior of `exp` of its leaves; `nothing` otherwise.
+- `min_arm_n`: the arm-count rule of the treatment trees (`bcf`'s
+  `min_arm_n`), `0` without it.
 
 # Example
 
@@ -262,6 +264,9 @@ struct BCFFit
     rfx_basis::Union{Nothing,Matrix{Float64}}
     variance_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
     variance_prior::Union{Nothing,Tuple{Float64,Float64}}
+    # Gap 22 item 5, XBCF-GP (fit format 11): the arm-count rule of the
+    # treatment trees, 0 without it.
+    min_arm_n::Int
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -453,8 +458,8 @@ end
         working_variance = 1.0, ntrees_variance = 0, variance_calibration = 1.5,
         variance_shape = nothing, variance_scale = nothing, variance_alpha = 0.95,
         variance_beta = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
-        variance_num_features_subsample = nothing, seed = nothing,
-        rng = nothing) -> BCFFit
+        variance_num_features_subsample = nothing, min_arm_n = nothing,
+        seed = nothing, rng = nothing) -> BCFFit
 
 Fit a Bayesian causal forest (Hahn, Murray and Carvalho 2020):
 
@@ -604,6 +609,19 @@ of each row's arm.
   prognostic forest's covariates). Read it with `conditional_variance(fit, X;
   propensity)`. Not with `arm_variances` or probit.
 
+**XBCF-GP's arm-count rule** (Wang, He and Hahn 2024, section 4.2, its
+`Nmin`): `min_arm_n = k` (binary treatment vector only; off by default)
+makes a rule of a treatment tree legal only if each of the two children it
+realises keeps at least `k` training rows of each arm, in addition to
+`min_leaf_n` rows in all. Rows with equal values of the split predictor go to
+the same child, so ties cannot break the rule. Like `min_leaf_n` it is part
+of the treatment trees' prior: the rule mass of a node is renormalized over
+its legal rules and a node with none is a leaf, in the sampler's moves and in
+the grow-from-root sweeps alike. Prognostic trees have no arm-count rule.
+`min_arm_n = 1` forbids a treatment leaf holding a single arm; the paper uses
+20 with 500 rows. The rule is meant for [`cate_gp`](@ref), which extrapolates
+the treatment forest beyond the region where both arms are observed.
+
 These blocks compose with each other and with the options above except where
 stated; an unsupported combination is an error naming it.
 [`potential_outcomes`](@ref) gives the joint posterior of both potential
@@ -690,7 +708,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     ntrees_variance = 0, variance_calibration = 1.5, variance_shape = nothing,
     variance_scale = nothing, variance_alpha = 0.95, variance_beta = 2.0,
     variance_min_leaf_n = 5, variance_max_depth = nothing,
-    variance_num_features_subsample = nothing, seed = nothing, rng = nothing)
+    variance_num_features_subsample = nothing, min_arm_n = nothing, seed = nothing,
+    rng = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -738,6 +757,16 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         bad === nothing || throw(ArgumentError("$name needs a binary (0/1) " *
             "treatment, got Z[$bad] = $(z[bad])"))
     end
+    # XBCF-GP's arm-count rule (gap 22 item 5): a binary treatment vector.
+    arm_n = min_arm_n === nothing ? 0 : _check_integer("min_arm_n", min_arm_n; min = 1)
+    if arm_n > 0
+        tcols == 0 || throw(NotImplementedError("min_arm_n", "$arm_n with a treatment " *
+            "matrix of $tcols columns", "min_arm_n = nothing, or one binary treatment vector"))
+        bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
+        bad === nothing || throw(ArgumentError("min_arm_n needs a binary (0/1) treatment, " *
+            "got Z[$bad] = $(z[bad])"))
+    end
+    arm_rule = arm_n == 0 ? nothing : _ArmRule(Bool[t == 1.0 for t in z], arm_n)
     treatment_intercept isa Bool || throw(ArgumentError(
         "treatment_intercept must be true or false, got $(repr(treatment_intercept))"))
     (tau0_prior_variance === nothing || treatment_intercept) || throw(ArgumentError(
@@ -870,6 +899,10 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
             calibration_q = q_value, sigest = probit ? 1.0 : mu.sigest,
             sample_sigma2 = false, initial_sigma2 = probit ? 1.0 : Float64(mu.sigma2),
             rng = stream, sample_leaf_scale = leaf_tau, weight_kw...)
+        # The arm-count rule restricts the treatment trees' legal rules.
+        if arm_rule !== nothing
+            tau = _basis_with_prior(tau, _with_arm_rule(tau.prior, arm_rule))
+        end
         if probit
             _bcf_set_leaf_variance!(tau, tau_leaf_latent)
         else
@@ -928,7 +961,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale),
-        basis_store = tcols == 0 ? z : vec(Matrix{Float64}(basis_in)))
+        basis_store = tcols == 0 ? z : vec(Matrix{Float64}(basis_in)), arm_n)
 end
 
 # Set the prior covariance of every leaf of a treatment forest to `s2 I` on
@@ -1282,7 +1315,7 @@ function _bcf_assemble(prep, parts)
         has_rfx ? reduce(hcat, [p.group_variance for p in parts]) : nothing,
         prep.rfx_labels, prep.rfx_group, prep.rfx_W,
         prep.m_var == 0 ? nothing : _pool_chains([p.vtrees for p in parts]),
-        prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale))
+        prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale), prep.arm_n)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic

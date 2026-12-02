@@ -178,6 +178,10 @@
 #   cannot hold.
 # - Murray's count models (decision 0021, added 2026-12-02): the fit type
 #   `LogLinearCountFit`, which a record of version 1 to 10 cannot hold.
+# - XBCF-GP (decision 0021 item 4, backlog gap 22 item 5): a `BCFFit`'s
+#   `min_arm_n`, the arm-count rule of its treatment trees, 0 (no rule) in a
+#   record of version 1 to 10. A `TreePrior`'s arm-count rule is never
+#   written (`_serialized_fieldnames`); a fit's tree prior has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 11
@@ -347,7 +351,10 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
             "treatment_columns" => int(0), "tau0" => none, "tau0_prior_variance" => none,
             "rfx_effects" => none, "rfx_group_variance" => none, "rfx_labels" => none,
             "rfx_groups" => none, "rfx_basis" => none, "variance_trees" => none,
-            "variance_prior" => none],
+            "variance_prior" => none,
+            # XBCF-GP's arm-count rule of the treatment trees (gap 22 item 5,
+            # decision 0021 item 4); 0, no rule.
+            "min_arm_n" => int(0)],
         # The leaf coefficients of a particle-Gibbs fit with linear leaves
         # (gap 10); `nothing` for constant leaves.
         "ParticleGibbsFit" => ["leaf_coefficients" => none],
@@ -410,6 +417,13 @@ function _encode_node(x::AbstractArray)
     return _node("list", "dims" => dims, "items" => Any[_encode_node(item) for item in vec(x)])
 end
 
+# The fields a record holds: every field, except the arm-count rule of a
+# `TreePrior` (always `nothing` in a fit; `bcf` keeps its rule in the
+# `BCFFit`), so that the records of the fits that hold a tree prior are
+# unchanged.
+_serialized_fieldnames(T) = fieldnames(T)
+_serialized_fieldnames(::Type{TreePrior}) = filter(!=(:arm_rule), fieldnames(TreePrior))
+
 # Every struct of the package that a fit contains is written field by field.
 function _encode_node(x)
     T = typeof(x)
@@ -417,7 +431,10 @@ function _encode_node(x)
         "cannot serialize a value of type $T; the fit format knows the package's own types, " *
         "numbers, strings, symbols, tuples and arrays"))
     fields = Dict{String,Any}()
-    for name in fieldnames(T)
+    x isa TreePrior && x.arm_rule !== nothing && throw(ArgumentError(
+        "cannot serialize a tree prior with an arm-count rule (the treatment forest of " *
+        "bcf(...; min_arm_n) records the rule in the BCFFit, not in a tree prior)"))
+    for name in _serialized_fieldnames(T)
         fields[String(name)] = _encode_node(getfield(x, name))
     end
     return _node("struct", "type" => String(nameof(T)),
@@ -578,7 +595,7 @@ function _decode_struct(node)
     inferred = any(P -> !(P isa DataType), params)
     T = isempty(params) || inferred ? base : base{params...}
     fields = _field(node, "fields")
-    names = fieldnames(T)
+    names = _serialized_fieldnames(T)
     Set(keys(fields)) == Set(String.(names)) || _throw_corrupt(
         "the fields of $(nameof(T)) are $(sort(collect(keys(fields)))), expected " *
         "$(sort(String.(collect(names))))")

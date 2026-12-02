@@ -62,7 +62,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
             "BCFFit" => ["outcome", "latent_offset", "treatment_columns", "tau0",
                 "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",
-                "rfx_groups", "rfx_basis", "variance_trees", "variance_prior"],
+                "rfx_groups", "rfx_basis", "variance_trees", "variance_prior", "min_arm_n"],
             "ParticleGibbsFit" => ["leaf_coefficients"],
             "BasisFit" => ["nosplit_penalty"], "RandomEffectsFit" => ["nosplit_penalty"],
             "CloglogFit" => ["nosplit_penalty"],
