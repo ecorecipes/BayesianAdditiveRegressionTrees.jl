@@ -57,7 +57,7 @@ raises a `MethodError`, and the model's own page says what to use instead
 | `RandomEffectsFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
 | `HeteroskedasticFit` | yes | yes | yes | . | yes (rows × draws) | yes | yes | yes | yes | yes |
 | `CompositeFit` | yes | yes | yes | yes (Gaussian) | yes | yes | yes | yes | yes (Gaussian) | yes |
-| `BCFFit` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
+| `BCFFit` | yes (probabilities for probit) | yes | yes | yes (Gaussian) | yes (labels for probit) | yes | yes (Gaussian) | yes | yes (Gaussian) | yes |
 | `CloglogFit` | yes (probabilities) | yes | yes | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `MultinomialFit` | yes (probabilities) | yes | . | . | yes (labels) | yes (per category) | . | yes | . | yes |
 | `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`, `AFTFit` | . | . | . | . | . | . | . | yes | `AFTFit` | yes |
@@ -152,8 +152,7 @@ grow-from-root sweeps (`ngfr > 0` in every model that offers them, and
 [`bart_heteroskedastic`](@ref), [`bart_basis`](@ref) with several basis
 columns, and the models with their own samplers (the fixed-depth,
 multivariate, soft, categorical-subset, MIA and particle-Gibbs models,
-BART-BMA and the complementary log-log model). The half-Cauchy and
-half-normal scale priors of the `bcf` paper are not implemented.
+BART-BMA and the complementary log-log model).
 
 ## Pages
 

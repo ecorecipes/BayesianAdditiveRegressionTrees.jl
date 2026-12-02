@@ -293,10 +293,13 @@ _pd_predict(fit::RandomEffectsFit, X, rows) =
 function _pd_predict(fit::BCFFit, X, rows)
     # `X` has the treatment forest's columns (the propensity included when
     # that forest uses it, gap 3).
+    # A treatment matrix (gap 3) gives one output per treatment column.
     values = _bcf_tau_draws(fit, bin_predictors(fit.tau_data, X))
-    out = Array{Float64,4}(undef, fit.nsave, fit.nchains, size(values, 1), 1)
-    for i in axes(values, 1), c in 1:fit.nchains, d in 1:fit.nsave
-        out[d, c, i, 1] = values[i, (c-1)*fit.nsave+d]
+    q = _bcf_q(fit)
+    V = reshape(values, size(values, 1), q, :)
+    out = Array{Float64,4}(undef, fit.nsave, fit.nchains, size(V, 1), q)
+    for a in 1:q, i in axes(V, 1), c in 1:fit.nchains, d in 1:fit.nsave
+        out[d, c, i, a] = V[i, a, (c-1)*fit.nsave+d]
     end
     return out
 end
@@ -785,8 +788,9 @@ _acceptance_reason(fit) =
 # ─── Scalar functionals for convergence diagnostics and Chains ──────────────
 
 # The noise standard deviation draws of a fit (`nsave × nchains`), or nothing.
-_sigma_draws(fit::Union{BasisFit,RandomEffectsFit,BCFFit,FixedDepthFit}) =
+_sigma_draws(fit::Union{BasisFit,RandomEffectsFit,FixedDepthFit}) =
     Matrix{Float64}(fit.sigma)
+_sigma_draws(fit::BCFFit) = fit.outcome === :probit ? nothing : Matrix{Float64}(fit.sigma)
 _sigma_draws(fit::FlexFit) = fit.outcome === :gaussian && !_flex_heteroskedastic(fit) ?
     Matrix{Float64}(fit.sigma) : nothing
 _sigma_draws(fit::CompositeFit) = fit.sigma === nothing ? nothing : Matrix{Float64}(fit.sigma)
@@ -832,8 +836,8 @@ function _scalar_functionals(fit)
         X, _ = training
         rows = collect(1:size(X, 1))
         D = fit isa BCFFit ?
-            _draws4(_bcf_mean_draws(fit, fit.mu_data.bins, fit.tau_data.bins,
-                fit.treatment)) : _pd_predict(fit, X, rows)
+            _draws4(_bcf_mean_draws(fit, _bcf_training_rows(fit)...)) :
+            _pd_predict(fit, X, rows)
         S, C, n, K = size(D)
         for k in 1:K
             name = K == 1 ? "mean_f" : "mean_f[$k]"
@@ -856,12 +860,24 @@ function _scalar_functionals(fit)
         end
         # Variances by arm (gap 22): the treated arm's noise scale.
         fit.arm_variances && push!(out, "sigma1" => copy(fit.sigma1))
+        # The treatment intercept (gap 3), on the transformed scale.
+        if fit.tau0 !== nothing
+            q = size(fit.tau0, 1)
+            for a in 1:q
+                push!(out, (q == 1 ? "tau0" : "tau0[$a]") =>
+                    reshape(fit.tau0[a, :], fit.nsave, fit.nchains))
+            end
+        end
     end
     if fit isa BCFFit
-        values = cate(fit)
+        q = _bcf_q(fit)
+        values = reshape(cate(fit), size(fit.tau_data.bins, 1), q, :)
         n = size(values, 1)
-        push!(out, "ate" => [sum(view(values, :, (c-1)*fit.nsave+d)) / n
-                             for d in 1:fit.nsave, c in 1:fit.nchains])
+        for a in 1:q
+            push!(out, (q == 1 ? "ate" : "ate[$a]") =>
+                [sum(view(values, :, a, (c-1)*fit.nsave+d)) / n
+                 for d in 1:fit.nsave, c in 1:fit.nchains])
+        end
     end
     return out
 end

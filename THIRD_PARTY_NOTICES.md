@@ -11,7 +11,7 @@ outside the repository, and are named here by their identifier.
 
 | Upstream project | Version or commit | Licence | Files in this repository | Provenance record |
 | :---- | :---- | :---- | :---- | :---- |
-| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl`; `src/stochtree_import.jl` | `provenance/stochtree-gaussian-mcmc-port`, `provenance/stochtree-gfr-port`, `provenance/stochtree-leaf-regression-port`, `provenance/stochtree-random-effects-port`, `provenance/stochtree-variance-forest-port`, `provenance/stochtree-bcf-port`, `provenance/stochtree-cloglog-port`, `provenance/stochtree-json-import` |
+| StochTree | tag `v0.4.5`, commit `1c289728d3410b6c97f2991a9c8e3a4b6ae3325b` | MIT | `src/compat/stochtree/profile.jl`, `transforms.jl`, `kernels.jl`, `moves.jl`, `sampler.jl`, `gfr.jl`, `gfr_sweep.jl`, `leaf_models.jl`, `random_effects.jl`, `variance_forest.jl`, `bcf.jl`, `cloglog.jl`; `src/stochtree_import.jl`; `src/bcf_stochtree_defaults.jl` | `provenance/stochtree-gaussian-mcmc-port`, `provenance/stochtree-gfr-port`, `provenance/stochtree-leaf-regression-port`, `provenance/stochtree-random-effects-port`, `provenance/stochtree-variance-forest-port`, `provenance/stochtree-bcf-port`, `provenance/stochtree-cloglog-port`, `provenance/stochtree-json-import`, `provenance/bcf-completion-stochtree-defaults` |
 | NumPy (credited by StochTree) | licence file at `main`, commit `0b31b9b33b276e5d4886729532c51e3785f06bdd` (fetched 2026-11-28) | BSD-3-Clause | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
 | Boost.Random (credited by StochTree) | licence file of `boostorg/boost` at `master`, commit `1be7c27e1ab4ad49f512d634bf4d6c003bf0561b` (fetched 2026-11-28) | BSL-1.0 | `src/compat/stochtree/transforms.jl` (indirectly; see below) | `provenance/stochtree-gaussian-mcmc-port` |
 | bartz | release 0.14.0, PyPI sdist `bartz-0.14.0.tar.gz`, SHA-256 `6739c7db0e73407ab978bea747025a2929d6c04cd872ffbbe80241a16741bae4` | MIT | `src/fixeddepth.jl`, `src/fixeddepth_mv.jl`, `src/fixeddepth_split.jl`, `ext/BayesianAdditiveRegressionTreesKernelAbstractionsExt.jl` | `provenance/fixed-depth-heap-sampler`, `provenance/fixed-depth-multivariate`, `provenance/fixed-depth-split-priors`, `provenance/fixed-depth-sharded-rows` |
@@ -33,9 +33,12 @@ outside the repository, and are named here by their identifier.
   effects, M7 part 3), `src/compat/stochtree/variance_forest.jl` (the
   learned variance forest, M7 part 3), `src/compat/stochtree/bcf.jl`
   (Bayesian causal forests, M7 part 4) and `src/compat/stochtree/cloglog.jl`
-  (complementary log-log outcomes, M7 part 4), and `src/stochtree_import.jl`
+  (complementary log-log outcomes, M7 part 4), `src/stochtree_import.jl`
   (reading StochTree's saved-model JSON and its prediction rules, backlog
-  gap 30). The other files under `src/compat/` contain no ported code.
+  gap 30), and `src/bcf_stochtree_defaults.jl` (two default calibrations of
+  `bcf()`: the probit treatment forest's leaf variance from `delta_max` and
+  the prior variance of the treatment intercept, backlog gap 3). The other
+  files under `src/compat/` contain no ported code.
 - Provenance records: `provenance/stochtree-gaussian-mcmc-port`,
   `provenance/stochtree-gfr-port`,
   `provenance/stochtree-leaf-regression-port`,
@@ -43,7 +46,8 @@ outside the repository, and are named here by their identifier.
   `provenance/stochtree-variance-forest-port`,
   `provenance/stochtree-bcf-port`,
   `provenance/stochtree-cloglog-port`,
-  `provenance/stochtree-json-import`
+  `provenance/stochtree-json-import`,
+  `provenance/bcf-completion-stochtree-defaults`
 
 Only StochTree's own code was translated. Nothing was taken from the headers
 its dependency notice (`CPP_DEPS_LICENSE.md`) attributes to Apache-2.0

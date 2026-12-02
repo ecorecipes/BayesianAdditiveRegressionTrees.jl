@@ -53,12 +53,12 @@ bcf
 BCFFit
 cate
 ate
-predict(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+predict(::BCFFit, ::AbstractMatrix, ::AbstractVecOrMat)
 fitted(::BCFFit)
 sigma(::BCFFit)
-credible_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
-posterior_predictive(::BCFFit, ::AbstractMatrix, ::AbstractVector)
-predictive_interval(::BCFFit, ::AbstractMatrix, ::AbstractVector)
+credible_interval(::BCFFit, ::AbstractMatrix, ::AbstractVecOrMat)
+posterior_predictive(::BCFFit, ::AbstractMatrix, ::AbstractVecOrMat)
+predictive_interval(::BCFFit, ::AbstractMatrix, ::AbstractVecOrMat)
 leaf_scale(::BCFFit, ::Symbol)
 ```
 
@@ -217,12 +217,140 @@ joint-distribution test of the whole sweep with both scales sampled (its
 negative control, the hyperparameters halved, fails) and the bit-identity
 of that sweep with `bcf`.
 
-Not offered: a treatment intercept, several treatment columns, random
-effects or a variance forest with it, and R `bcf`'s fixed coding
-``-1/2, +1/2`` without a learned treatment scale. Grow-from-root warm-start
-sweeps of both forests are offered (`ngfr`, `num_features_subsample_mu`,
-`num_features_subsample_tau`; see [Grow-from-Root Warm Starts](gfr.md)), but
-not with a sampled leaf scale or the half-Cauchy scale.
+Not offered: R `bcf`'s fixed coding ``-1/2, +1/2`` without a learned
+treatment scale. Grow-from-root warm-start sweeps of both forests are
+offered (`ngfr`, `num_features_subsample_mu`, `num_features_subsample_tau`;
+see [Grow-from-Root Warm Starts](gfr.md)), but not with a sampled leaf scale
+or the half-Cauchy scale.
+
+## Treatment intercept, probit, several treatments, random effects, a variance forest
+
+On the transformed scale (the latent scale for probit), with ``b_i`` the
+treatment basis of row ``i`` (``z_i``, a row of a treatment matrix, or
+``b_{z_i}`` with adaptive coding), the full model is
+
+```math
+y^*_i = \mu(x_i) + b_i^\top\bigl(\tau_0 + \tau(x_i)\bigr) + w_i^\top \beta_{g(i)}
++ \varepsilon_i, \qquad
+\varepsilon_i \sim N\bigl(0, \sigma^2 e^{h(x_i)} / \omega_i\bigr),
+```
+
+each part optional, and for a probit outcome
+``P(y_i = 1) = \Phi(o + \mu(x_i) + b_i^\top(\tau_0 + \tau(x_i)) + w_i^\top \beta_{g(i)})``.
+Every block is an exact conditional update, and the sweep is the one above
+followed by the new blocks:
+
+- **Treatment intercept** (`treatment_intercept = true`):
+  ``\tau_0 \sim N(0, V_0 I)``, drawn from
+  ```math
+  \tau_0 \mid \cdot \sim N(P^{-1} h, P^{-1}), \quad
+  P = \frac{I}{V_0} + \sum_i \frac{\lambda_i b_i b_i^\top}{\sigma^2}, \quad
+  h = \sum_i \frac{\lambda_i b_i r_i}{\sigma^2},
+  ```
+  with ``r_i`` the response less every other term and ``\lambda_i`` the row's
+  precision. `tau0_prior_variance` is ``V_0`` in squared units of the
+  response per squared unit of treatment, by default the sample variance of
+  `y`, as in StochTree's `bcf()`.
+- **Probit** (`outcome = ProbitOutcome()`): the latent variables of Albert
+  and Chib (1993) are drawn at the start of the prognostic block, and every
+  later block conditions on them with ``\sigma^2 = 1``. The treatment
+  forest's leaf variance is StochTree's calibration from `delta_max` (the
+  largest plausible change of ``P(y = 1)`` between the arms, default 0.9),
+  ``(\texttt{delta\_max} / (q\,\phi(0)))^2 / m_\tau`` with
+  ``q = \Phi^{-1}(0.84135)``, or with `k_tau` the probit calibration of
+  [`bart`](@ref). [`cate`](@ref) is on the latent scale; `predict` and
+  `fitted` give probabilities, `posterior_predictive` 0/1 labels.
+- **Several treatments**: a treatment matrix `Z` (one column per treatment)
+  makes every leaf of the treatment forest a vector, with prior
+  ``N(0, s^2 I)``; [`cate`](@ref) returns `nrows × q × ndraws`,
+  [`ate`](@ref) `ndraws × q`.
+- **Random effects** (`groups`, `rfx_basis`, `rfx_shape`, `rfx_scale`,
+  `working_variance`): the parameter-expanded block of
+  [`bart_random_effects`](@ref) on the partial residual. They are part of
+  the mean, not of ``\tau(x)``; [`random_effects`](@ref
+  random_effects(::BCFFit)) returns their draws, and `predict` and the other
+  verbs take `groups` for their rows.
+- **Variance forest** (`ntrees_variance > 0`, `variance_*`): the
+  log-linear forest ``h`` of [`bart_heteroskedastic`](@ref), drawn after the
+  prognostic block from the full residual; its precisions
+  ``e^{-h(x_i)}`` then weight the other blocks.
+  [`conditional_variance`](@ref conditional_variance(::BCFFit, ::AbstractMatrix))
+  returns the draws of ``\sigma^2 e^{h(x)}``.
+
+```jldoctest bcf
+julia> yb = y .> 1.0;
+
+julia> pb = bcf(X, z, yb; propensity = nothing, outcome = ProbitOutcome(),
+           treatment_intercept = true, ntrees_mu = 20, ntrees_tau = 10, nsave = 100,
+           nburn = 100, seed = 1)
+BCFFit(probit, 100 draws, 20 prognostic trees, 10 treatment trees)
+
+julia> size(pb.tau0), all(0 .< fitted(pb) .< 1)
+((1, 100), true)
+
+julia> Z2 = hcat(z, repeat([0.0, 0.0, 1.0, 1.0], 25));
+
+julia> two = bcf(X, Z2, y .- 0.5 .* Z2[:, 2]; propensity = nothing, ntrees_mu = 20,
+           ntrees_tau = 10, nsave = 100, nburn = 100, seed = 1, groups = repeat(1:4, 25),
+           ntrees_variance = 5);
+
+julia> size(ate(two)), size(random_effects(two)), size(conditional_variance(two, X[1:2, :]; propensity = nothing))
+((100, 2), (1, 4, 100), (2, 100))
+```
+
+Unsupported combinations are errors that name them: probit with weights,
+`arm_variances`, a variance forest, `sample_leaf_scale_tau` or the
+half-Cauchy and half-normal scales; a treatment matrix with adaptive coding,
+`arm_variances` or `sample_leaf_scale_tau`; a variance forest with
+`arm_variances`.
+
+The checks: the intercept's conditional in closed form (log prior plus log
+likelihood minus the stated normal density is constant; the two-column
+precision and mean equal the dense weighted least-squares solution), and
+three Geweke joint-distribution tests of the package's own sweep, whose
+stationary distribution is the prior, on tree sizes, leaf values and every
+new parameter: a Gaussian model with the intercept, random effects, a
+variance forest and weights; a probit model with the intercept, adaptive
+coding and random effects; and a treatment matrix of two columns with the
+intercept. Each has a negative control that fails (a regeneration that
+ignores the weights, a probit regeneration on the wrong latent scale, a
+sampler whose intercept prior is doubled). No comparison with StochTree's
+`bcf()` for these options has been run.
+
+## Both potential outcomes under an assumed correlation
+
+The data show one potential outcome of each unit. For a binary treatment,
+[`potential_outcomes`](@ref) draws the other one under an **assumed**
+correlation ``\rho`` of the two arms' errors, which the data do not identify
+and which does not change the posterior of the model's parameters: for each
+posterior draw, the observed arm is ``y_i`` and
+
+```math
+Y_i(1 - z_i) \mid y_i \sim N\!\Bigl(m' + \rho \frac{s'}{s}(y_i - m),\;
+s'^2 (1 - \rho^2)\Bigr),
+```
+
+with ``(m, s)`` the observed arm's mean and standard deviation and
+``(m', s')`` the other arm's (Imbens and Rubin 2015, chapter 8). The
+individual effects ``Y_i(1) - Y_i(0)`` and their means over rows (the sample
+average treatment effect) depend on ``\rho``; report them for several
+values. The check: with the response of a row drawn from the model, the
+imputed pair has the stated means, variances and correlation ``\rho``.
+
+```jldoctest bcf
+julia> using Random
+
+julia> po = potential_outcomes(fit; rho = 0.5, rng = Xoshiro(1));
+
+julia> size(po.ite), po.y1[2, 1] ≈ y[2]
+((100, 200), true)
+```
+
+```@docs
+potential_outcomes
+conditional_variance(::BCFFit, ::AbstractMatrix)
+random_effects(::BCFFit)
+```
 
 ## StochTree's `bcf()`
 

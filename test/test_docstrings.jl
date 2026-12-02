@@ -64,7 +64,7 @@
         :HeteroskedasticFit, :bart_heteroskedastic, :conditional_variance,
         :CompositeFit, :bart_composite,
         # M7 part 4
-        :BCFFit, :bcf, :cate, :ate, :CloglogFit, :bart_cloglog,
+        :BCFFit, :bcf, :cate, :ate, :potential_outcomes, :CloglogFit, :bart_cloglog,
         # M8 follow-up.
         :BARTClassifier,
         # M9: the fixed-depth model.

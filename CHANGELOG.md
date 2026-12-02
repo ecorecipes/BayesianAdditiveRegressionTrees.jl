@@ -4,6 +4,42 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **The rest of BCF (backlog gap 3, decision 0021 item 3); fit format
+  version 11.** `bcf` gains a treatment intercept (`treatment_intercept`,
+  `tau0_prior_variance`; `tau_0 ~ N(0, V0)` per treatment column, drawn from
+  its normal conditional), probit BCF (`outcome = ProbitOutcome()`, Albert
+  and Chib latents; the treatment forest's leaf variance from `delta_max`,
+  StochTree's calibration, or from `k_tau`), several treatment columns (a
+  treatment matrix `Z`, the treatment forest with a vector leaf; `cate`
+  returns `nrows × q × ndraws` and `ate` `ndraws × q`), random effects
+  (`groups`, `rfx_basis`, `rfx_shape`, `rfx_scale`, `working_variance`) and
+  a log-linear variance forest (`ntrees_variance`, `variance_*`), each an
+  exact conditional block of the sweep, composable with each other and with
+  the earlier options except where an error says otherwise. New:
+  `potential_outcomes(fit; rho)`, the joint posterior of both potential
+  outcomes of the training rows under an assumed correlation `rho` of the
+  two arms' errors (not identified by the data; an assumption-driven
+  summary), and `conditional_variance` and `random_effects` methods for
+  `BCFFit`. `predict`, `credible_interval`, `posterior_predictive` and
+  `predictive_interval` take `groups` and `rfx_basis`; a probit fit predicts
+  probabilities, draws 0/1 labels, and refuses `sigma` and
+  `predictive_interval`. `k_tau`, `nu` and `calibration_q` now default to
+  `nothing` (2.0, 3.0 and 0.9 for a Gaussian outcome) so that a probit fit
+  can refuse them. Two calibrations are ported from StochTree 0.4.5 (MIT,
+  `src/bcf_stochtree_defaults.jl`, listed in `THIRD_PARTY_NOTICES.md`):
+  `delta_max` and the default prior variance of the intercept (the sample
+  variance of `y`). Fit format 11 adds the `BCFFit` fields of
+  `_FIELDS_ADDED_V11` (`outcome`, `latent_offset`, `treatment_columns`,
+  `tau0`, `tau0_prior_variance`, `rfx_*`, `variance_trees`,
+  `variance_prior`); a record of version 1 to 10 reads as a Gaussian fit of
+  one treatment without them. The sweep was reorganised into a chain object
+  (`_bcf_prepare`, `_bcf_new_chain`, `_bcf_sweep!`); fits made without the
+  new options are bit for bit as before, and no fingerprint changes (a
+  `BCFFit` has none). Tested in `test/test_bcf_complete.jl` (closed-form
+  intercept conditional; Geweke tests of the Gaussian, probit and
+  treatment-matrix sweeps with failing negative controls; the joint law of
+  the imputed potential outcomes). No comparison with StochTree's `bcf()`
+  for these options has been run.
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split

@@ -98,7 +98,7 @@ export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
 # and a variance forest (src/composite.jl).
 export CompositeFit, bart_composite
 # M7 part 4: Bayesian causal forests and complementary log-log outcomes.
-export BCFFit, bcf, cate, ate, CloglogFit, bart_cloglog
+export BCFFit, bcf, cate, ate, potential_outcomes, CloglogFit, bart_cloglog
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
@@ -205,6 +205,7 @@ include("leafregression.jl")
 include("randomeffects.jl")
 include("heteroskedastic.jl")
 include("composite.jl")
+include("bcf_stochtree_defaults.jl")
 include("bcf.jl")
 include("cloglog.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
