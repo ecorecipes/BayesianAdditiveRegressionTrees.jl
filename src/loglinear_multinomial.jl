@@ -607,8 +607,9 @@ the drawn seed recorded.
 
 Not offered: observation weights (`weights` or `weight_convention` other
 than `nothing` raises an `ArgumentError` naming the keyword: counts are the
-model's own replication), grow-from-root sweeps, and the paper's count
-models (Poisson, negative binomial, zero inflation).
+model's own replication) and grow-from-root sweeps. The paper's count models
+(Poisson, negative binomial, zero inflation) are
+[`bart_loglinear_count`](@ref).
 
 Read the fit with [`class_probabilities`](@ref), `predict(fit, X)` (the
 posterior mean class probabilities), `fitted(fit)`,

@@ -27,7 +27,7 @@
 const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit,LogLinearMultinomialFit}
+    BMAFit,ParticleGibbsFit,LogLinearMultinomialFit,LogLinearCountFit}
 
 const _TimeToEventFit = Union{SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit}
 
@@ -80,7 +80,8 @@ end
 
 # The fit's own training rows, or `nothing` when it does not keep them.
 _pd_training(fit::Union{BARTFit,FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    RandomEffectsFit,BasisFit,CompositeFit,LogLinearMultinomialFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
+    RandomEffectsFit,BasisFit,CompositeFit,LogLinearMultinomialFit,LogLinearCountFit}) =
+    (_binned_rows(fit.data), fit.data.preprocessing)
 # A particle-Gibbs fit with subset split rules keeps its training rows coded
 # only (as a `FlexFit`, whose predictors it shares): the caller passes `X`.
 _pd_training(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? nothing :
@@ -282,6 +283,9 @@ _pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogF
 _pd_predict(fit::ParticleGibbsFit, X, rows) = _pg_is_linear(fit) ?
     _draws4(predict(fit, X, fit.ensemble.basis[rows, :]; draws = true)) :
     _draws4(predict(fit, X; draws = true))
+# A count fit at exposure 1: an exposure is a known factor of a row, not a
+# function of the predictors (as an offset of a `BARTFit` above).
+_pd_predict(fit::LogLinearCountFit, X, rows) = _draws4(predict(fit, X; draws = true))
 _pd_predict(fit::BasisFit, X, rows) =
     _draws4(predict(fit, X, fit.basis[rows, :]; draws = true))
 # A composite fit: its own basis rows and groups at the training rows `rows`
@@ -438,7 +442,7 @@ end
 # except `BARTFit`, whose one-variable method is in summaries.jl).
 const _PDFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
     CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit,
-    LogLinearMultinomialFit}
+    LogLinearMultinomialFit,LogLinearCountFit}
 
 """
     partial_dependence(fit, variable; grid = nothing, ngrid = 20, level = 0.95,
@@ -595,7 +599,8 @@ end
 
 """
     varcount(fit::Union{FixedDepthFit, MultivariateFit, ParticleGibbsFit, SoftFit,
-                        FlexFit, LogLinearMultinomialFit}) -> Array{Int,3}
+                        FlexFit, LogLinearMultinomialFit,
+                        LogLinearCountFit}) -> Array{Int,3}
 
 The number of split rules in the ensemble that use each predictor at each
 retained draw, `nsave × nchains × p`, as for a [`BARTFit`](@ref): the sum
@@ -607,7 +612,8 @@ of branches that split on each column, and for a [`FlexFit`](@ref) the
 counts of all its ensembles (the intercept's and each modifier's) added
 (`fit.varcounts` keeps them per ensemble). For a
 [`LogLinearMultinomialFit`](@ref) the rules of every category's trees are
-counted together. The other fit types refuse with an `ArgumentError` that
+counted together, and for a [`LogLinearCountFit`](@ref) those of the mean's
+trees and of the zero-inflation trees. The other fit types refuse with an `ArgumentError` that
 says why.
 
 # Example
@@ -650,6 +656,7 @@ end
 varcount(fit::SoftFit) = copy(fit.varcounts)
 varcount(fit::FlexFit) = dropdims(sum(fit.varcounts; dims = 4); dims = 4)
 varcount(fit::LogLinearMultinomialFit) = _llm_varcounts(fit)
+varcount(fit::LogLinearCountFit) = _llc_varcounts(fit)
 
 varcount(fit::_AnyFit) = _throw_verb_refused("varcount", fit, _varcount_reason(fit))
 
@@ -668,7 +675,8 @@ _varcount_reason(fit) =
 
 """
     variable_inclusion(fit::Union{FixedDepthFit, MultivariateFit, ParticleGibbsFit,
-                                  LogLinearMultinomialFit}; by = :variable)
+                                  LogLinearMultinomialFit, LogLinearCountFit};
+                       by = :variable)
         -> (; names, counts, proportions, inclusion_probability, mean_count,
               mean_proportion)
 
@@ -696,7 +704,7 @@ julia> inclusion.names, inclusion.inclusion_probability[2]
 ```
 """
 function variable_inclusion(fit::Union{FixedDepthFit,MultivariateFit,ParticleGibbsFit,
-    LogLinearMultinomialFit}; by = :variable)
+    LogLinearMultinomialFit,LogLinearCountFit}; by = :variable)
     if fit isa ParticleGibbsFit && _pg_is_subset(fit)
         # Subset split rules: one model column per input variable.
         _check_choice("by", by, _INCLUSION_LEVELS)
@@ -727,6 +735,7 @@ _inclusion_reason(fit) =
     acceptance_rates(fit::SoftFit) -> NamedTuple
     acceptance_rates(fit::FlexFit) -> (; grow, prune, overall)
     acceptance_rates(fit::LogLinearMultinomialFit) -> (; grow, prune, change, swap, overall)
+    acceptance_rates(fit::LogLinearCountFit) -> (; grow, prune, change, swap, overall, kappa)
 
 Metropolis-Hastings acceptance rates of the tree moves, accepted over
 proposed (`NaN` where none was proposed):
@@ -748,6 +757,9 @@ proposed (`NaN` where none was proposed):
   sweeps.
 - `LogLinearMultinomialFit`: grow, prune, change and swap moves and
   `overall`, pooled over the categories' trees, chains and all sweeps.
+- `LogLinearCountFit`: the same, pooled over the trees of the mean and of
+  the zero inflation, and `kappa`, the dispersion step's rate over the
+  sweeps after burn-in (`NaN` for the Poisson families).
 
 # Example
 
@@ -787,6 +799,8 @@ end
 acceptance_rates(fit::FlexFit) = _acceptance(fit.acceptance)
 
 acceptance_rates(fit::LogLinearMultinomialFit) = _acceptance(fit.acceptance)
+
+acceptance_rates(fit::LogLinearCountFit) = _llc_acceptance_rates(fit)
 
 acceptance_rates(fit::_AnyFit) =
     _throw_verb_refused("acceptance_rates", fit, _acceptance_reason(fit))
@@ -883,6 +897,8 @@ function _scalar_functionals(fit)
             end
         end
     end
+    # The dispersion of a negative binomial count fit.
+    fit isa LogLinearCountFit && fit.kappa !== nothing && push!(out, "kappa" => copy(fit.kappa))
     if fit isa BCFFit
         q = _bcf_q(fit)
         values = reshape(cate(fit), size(fit.tau_data.bins, 1), q, :)
@@ -899,10 +915,10 @@ end
 # The MCMC fit types other than `BARTFit`.
 const _ChainsFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
     CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit,
-    LogLinearMultinomialFit}
+    LogLinearMultinomialFit,LogLinearCountFit}
 
 _has_acceptance(::Union{MIAFit,MultivariateFit,ParticleGibbsFit,SoftFit,FlexFit,
-    LogLinearMultinomialFit}) = true
+    LogLinearMultinomialFit,LogLinearCountFit}) = true
 _has_acceptance(fit::FixedDepthFit) = fit.move_counts !== nothing
 _has_acceptance(fit) = false
 
@@ -918,8 +934,10 @@ of a vector outcome; for a causal fit the mean of `mu + tau z`), and for a
 [`BCFFit`](@ref) also the average treatment effect `ate`. With a sampled
 leaf scale, its draws are checked too: `leaf_scale` for a
 [`BasisFit`](@ref), `mu_leaf_scale` and `tau_leaf_scale` for a `BCFFit`
-(the forests whose scale is sampled). A [`FlexFit`](@ref) does not keep its
-training predictors and is checked on `sigma` only.
+(the forests whose scale is sampled). For a [`LogLinearCountFit`](@ref)
+`mean_f` is the expected count at exposure 1, and the dispersion `kappa` of
+the negative binomial families is checked too. A [`FlexFit`](@ref) does not
+keep its training predictors and is checked on `sigma` only.
 
 `parameters` names the functionals; `rhat`, `ess_bulk` and `ess_tail` are
 vectors with one entry per functional, computed as for a `BARTFit`

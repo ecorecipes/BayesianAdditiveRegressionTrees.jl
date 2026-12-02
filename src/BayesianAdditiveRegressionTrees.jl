@@ -44,6 +44,9 @@ using SpecialFunctions: erfc, erfcinv, loggamma
 # The digamma and trigamma functions of the log-linear multinomial model's
 # leaf-prior calibration (Murray 2021, Proposition 4.1).
 using SpecialFunctions: digamma, trigamma
+# The negative binomial coefficient of the log-linear count model, without
+# cancellation for a large dispersion.
+using SpecialFunctions: logbeta
 using StatsAPI: StatsAPI
 # Table input (roadmap M5, src/preprocessing.jl).
 using Tables: Tables
@@ -104,6 +107,8 @@ export CompositeFit, bart_composite
 export BCFFit, bcf, cate, ate, potential_outcomes, CloglogFit, bart_cloglog
 # Decision 0021, item 2: Murray's (2021) log-linear multinomial logistic BART.
 export LogLinearMultinomialFit, bart_loglinear_multinomial
+# Decision 0021: Murray's (2021) log-linear count regression BART.
+export LogLinearCountFit, bart_loglinear_count
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
@@ -214,6 +219,7 @@ include("bcf_stochtree_defaults.jl")
 include("bcf.jl")
 include("cloglog.jl")
 include("loglinear_multinomial.jl")
+include("loglinear_count.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
 include("fixeddepth_split.jl")

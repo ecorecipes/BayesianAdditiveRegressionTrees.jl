@@ -143,5 +143,7 @@ sampler run on data drawn from them (a Geweke test); and the recovery of
 class probabilities. Each comparison has a negative control.
 
 Not offered: observation weights (a row's counts are the model's own
-replication), grow-from-root warm starts, and the paper's count models
-(Poisson and negative binomial regression with zero inflation).
+replication) and grow-from-root warm starts. The paper's count models
+(Poisson and negative binomial regression, with or without zero inflation)
+are [`bart_loglinear_count`](@ref) (see
+[Log-Linear Count Outcomes](loglinear_count.md)).

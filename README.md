@@ -33,6 +33,7 @@ Every model is fitted by one function, `bart` for the classic model,
 | `bart` | Gaussian regression, probit and logit classification, known observation weights, split priors including the Dirichlet sparse prior, tables with categorical and missing values, grow-from-root warm start (`ngfr`) | exact MCMC (the warm-start sweeps are approximate and never saved) |
 | `bart_multinomial`, `bart_survival`, `bart_competing_risks`, `bart_recurrent`, `bart_aft` | categorical outcomes and time-to-event models of R BART | exact MCMC |
 | `bart_loglinear_multinomial` | multinomial logistic regression with a sum of trees per category's log function (Murray 2021) | exact MCMC |
+| `bart_loglinear_count` | Poisson and negative binomial count regression with exposures, with or without zero inflation (Murray 2021) | exact MCMC |
 | `bart_basis`, `bart_random_effects`, `bart_heteroskedastic`, `bcf`, `bart_cloglog` | leaf regression on a basis, additive random effects, a learned variance forest, Bayesian causal forests, complementary log-log outcomes (StochTree's models) | exact MCMC |
 | `bart_flex` | categorical subset rules, network and nested priors, varying coefficients (flexBART) | exact MCMC |
 | `bart_mia` | missingness incorporated in attributes, permutation variable selection, interaction detection (bartMachine) | exact MCMC |

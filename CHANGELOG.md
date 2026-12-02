@@ -13,7 +13,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `nosplit_penalty` of `BasisFit`, `RandomEffectsFit`, `CloglogFit` and
   `HeteroskedasticFit` with the latter's `variance_nosplit_penalty`, and
   `MultivariateFit.device`) and `_TYPES_ADDED_V11` the union of their types
-  (`_PGLinearEnsemble`, `LogLinearMultinomialFit`); the union is pinned once
+  (`_PGLinearEnsemble`, `LogLinearMultinomialFit`, and `LogLinearCountFit` from the count models merged after); the union is pinned once
   in `test/test_format5_interactions.jl`, and the tests that looked up a
   version's list by its position from the end now use its fixed index. The
   entries below describe each branch as it was written. No pinned digest
@@ -100,6 +100,33 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `HeteroskedasticFit.nosplit_penalty`, `variance_nosplit_penalty`
   (`_FIELDS_ADDED_V11`); a record of version 1 to 10 reads with `1.0`.
   `bart_composite` still refuses the keyword.
+- **Murray's (2021) log-linear count regression BART (decision 0021);
+  fit format version 11.** `bart_loglinear_count(X, y; family)` fits
+  Poisson (`:poisson`), negative binomial (`:negbin`) and zero-inflated
+  Poisson and negative binomial (`:zip`, `:zinb`) regression with mean
+  `mu0 * t_i * f(x_i)`, `log f` a sum of `ntrees` trees, exposures `t_i`
+  (`exposure`, or `offset = log(t)`) and a base rate `mu0` (default the
+  pooled rate `sum(y) / sum(t)`, this package's choice), and returns a
+  `LogLinearCountFit`. The excess-zero probability is
+  `f0 / (f0 + f1)`, two forests of `ntrees_zero` trees. Every leaf has the
+  multinomial model's calibrated symmetric prior (defaults `ntrees = 200`,
+  `a0 = 2`, `ntrees_zero = 100`, `a0_zero = 3.5 / sqrt(2)`, from the paper);
+  the dispersion has the beta prime prior `kappa_prior = (5, 3)` (the
+  paper's example), read with the exponent `-(a + b)` that the paper's
+  stated moments require. The sampler is the paper's (supplement S.1.3):
+  `kappa` by a random walk on `log(kappa)` with the latent variables
+  integrated out, then the zero-inflation indicators, the gamma and
+  exponential latent variables, then every tree with its leaves integrated
+  out. The random walk's scale is adapted during burn-in only (towards the
+  paper's 0.23; the scheme is this package's) unless `kappa_step` fixes it.
+  `predict` (`quantity = :mean`, `:count_mean` or `:excess_zero`; `exposure`
+  or `offset`), `fitted`, `credible_interval`, `posterior_predictive`
+  (integer counts), `predictive_interval`, `partial_dependence`,
+  `convergence_diagnostics` and `Chains` (`mean_f` and `kappa`), `varcount`,
+  `variable_inclusion`, `acceptance_rates` (with the dispersion step's rate)
+  and `save_fit` take the fit. Fit format 11 adds the type to
+  `_TYPES_ADDED_V11`. No fingerprint changes. Not offered: weights, hurdle
+  models, a covariate-dependent dispersion and grow-from-root sweeps.
 - **Murray's (2021) log-linear multinomial logistic BART (decision 0021,
   item 2); fit format version 11.** `bart_loglinear_multinomial(X, y)`
   (labels) or `bart_loglinear_multinomial(X, Y)` (an `n × K` count matrix)
@@ -120,7 +147,8 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `Chains`, `varcount`, `variable_inclusion` and `acceptance_rates` take the
   fit. Fit format 11 adds the fit type (`_TYPES_ADDED_V11`); a record of
   version 1 to 10 holding one is refused as damaged. No fingerprint changes.
-  Not offered: weights, grow-from-root sweeps and the paper's count models.
+  Not offered: weights and grow-from-root sweeps (the paper's count models
+  are `bart_loglinear_count`, above).
 - **The multivariate model's error scales and device kernels (decision 0021
   item 5a); fit format version 11.** Ported from bartz 0.14.0 (MIT).
   `bart_multivariate` and `MultivariateSampler` take `weights` as an

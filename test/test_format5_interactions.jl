@@ -68,7 +68,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             "CloglogFit" => ["nosplit_penalty"],
             "HeteroskedasticFit" => ["nosplit_penalty", "variance_nosplit_penalty"],
             "MultivariateFit" => ["device"])
-        @test BART._TYPES_ADDED_V11 == ("_PGLinearEnsemble", "LogLinearMultinomialFit")
+        @test BART._TYPES_ADDED_V11 == ("_PGLinearEnsemble", "LogLinearMultinomialFit", "LogLinearCountFit")
         for (type, list) in BART._FIELDS_ADDED_V11
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)

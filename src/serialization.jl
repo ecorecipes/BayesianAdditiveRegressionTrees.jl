@@ -176,6 +176,8 @@
 #   (the only engine those versions had). Its `weights` may now be an
 #   `n x K` matrix (one weight per entry), which a reader of version 10
 #   cannot hold.
+# - Murray's count models (decision 0021, added 2026-12-02): the fit type
+#   `LogLinearCountFit`, which a record of version 1 to 10 cannot hold.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 11
@@ -434,7 +436,7 @@ end
 const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit,ShardedFit,LogLinearMultinomialFit}
+    BMAFit,ParticleGibbsFit,ShardedFit,LogLinearMultinomialFit,LogLinearCountFit}
 
 # The types added in version 9, by the name a record gives them. A record of
 # version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
@@ -446,9 +448,9 @@ const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestIm
 
 # The types added in version 11, which a record of version 1 to 10 cannot
 # hold (a record that holds one is damaged): the ensemble of a particle-Gibbs
-# fit with linear leaves (gap 10) and Murray's log-linear multinomial model
-# (decision 0021, item 2).
-const _TYPES_ADDED_V11 = ("_PGLinearEnsemble", "LogLinearMultinomialFit")
+# fit with linear leaves (gap 10) and Murray's log-linear multinomial and
+# count models (decision 0021, item 2 and its 2026-12-02 addition).
+const _TYPES_ADDED_V11 = ("_PGLinearEnsemble", "LogLinearMultinomialFit", "LogLinearCountFit")
 
 # The first struct node of `node` whose type is in `names`, or `nothing`.
 function _find_struct_type(node, names)
@@ -942,7 +944,7 @@ Every fit type of the package can be saved: `BARTFit`, `BasisFit`,
 `MultinomialFit`, `SurvivalFit`, `CompetingRisksFit`, `RecurrentFit`,
 `AFTFit`, `FixedDepthFit`, `MultivariateFit`, `SoftFit`, `SoftVaryingFit`,
 `SoftPartialLinearFit`, `FlexFit`, `MIAFit`, `BMAFit`, `ShardedFit`,
-`LogLinearMultinomialFit` and `ParticleGibbsFit` (whose likelihood, the caller's function, is not part of
+`LogLinearMultinomialFit`, `LogLinearCountFit` and `ParticleGibbsFit` (whose likelihood, the caller's function, is not part of
 the fit and is not saved).
 
 `format = :binary` (the default) uses only the standard library; numbers
