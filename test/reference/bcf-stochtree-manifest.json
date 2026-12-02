@@ -178,5 +178,7 @@
     {"option": "probit with a variance forest", "reason": "refused by both engines"},
     {"option": "grow-from-root warm starts (ngfr, num_gfr)", "reason": "a warm start, not a property of the posterior"}
   ],
-  "amendments": []
+  "amendments": [
+    {"id": "amendment1", "date": "2026-12-02", "change": "nsave 1000 -> 8000 per chain in both arms for the workloads treatment_matrix and variance_forest only (package nchains = 8, engine 8 runs with random_seed 1 to 8; nburn 500, data, seeds, margins, functionals, decision rule and predictions unchanged)", "reason": "the original run (results/summary-bcf-stochtree-original.json) was inconclusive on these two workloads, and every inconclusive functional there had SE above margin / 4 (treatment_matrix: mu_x0.1 SE 0.051, mu_x0.5 0.0598, mu_x0.9 0.0589 against 0.025, cate1_x0.1 0.0522 and cate1_x0.9 0.0482 against 0.0375; variance_forest: csd_x0.1 0.0156 against 0.0094, mu_x0.5 0.03 against 0.025). A standard error above its bound is a run too short, so the chains are lengthened; 8000 is chosen so that the largest of these standard errors, scaling as 1 / sqrt(nsave), falls below its bound. Not amended: the fails of intercept (tau0) and treatment_matrix_intercept (tau0_1), which stand as recorded, and the inconclusive functionals of those two workloads; probit, probit_intercept and random_effects passed as predicted.", "output": "results/summary-bcf-stochtree-amendment1.json"}
+  ]
 }
