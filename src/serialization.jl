@@ -163,6 +163,12 @@
 #   `leaf_coefficients`, `nothing` in a record of version 1 to 10 (a fit with
 #   constant leaves), and the type `_PGLinearEnsemble` (the ensemble of a fit
 #   with linear leaves), which a record of version 1 to 10 cannot hold.
+# - XBART's no-split multiplier of the grow-from-root sweeps (item 5b,
+#   backlog gap 22 item 1) in `bart_basis`, `bart_random_effects`,
+#   `bart_cloglog` (`nosplit_penalty`) and `bart_heteroskedastic`
+#   (`nosplit_penalty`, `variance_nosplit_penalty`), each 1.0 in a record of
+#   version 1 to 10 (the unmodified weight, the only one those versions had).
+#   These fits have no transition configuration.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 11
@@ -321,7 +327,8 @@ end
 const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
     symbol(v) = () -> _node("symbol", "v" => v),
     float(v) = () -> _node("float", "type" => "Float64", "v" => v),
-    int(v) = () -> _node("int", "v" => Int64(v))
+    int(v) = () -> _node("int", "v" => Int64(v)),
+    unit = float(1.0)
     Dict{String,Vector{Pair{String,Function}}}(
         # The rest of BCF (gap 3, decision 0021): probit outcome, several
         # treatment columns, treatment intercept, random effects and variance
@@ -334,6 +341,12 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
         # The leaf coefficients of a particle-Gibbs fit with linear leaves
         # (gap 10); `nothing` for constant leaves.
         "ParticleGibbsFit" => ["leaf_coefficients" => none],
+        # XBART's no-split multiplier of the grow-from-root sweeps in the
+        # models of gap 11 (gap 22 item 1, decision 0021 item 5b).
+        "BasisFit" => ["nosplit_penalty" => unit],
+        "RandomEffectsFit" => ["nosplit_penalty" => unit],
+        "CloglogFit" => ["nosplit_penalty" => unit],
+        "HeteroskedasticFit" => ["nosplit_penalty" => unit, "variance_nosplit_penalty" => unit],
     )
 end
 

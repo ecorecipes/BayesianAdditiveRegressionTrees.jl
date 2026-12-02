@@ -571,6 +571,8 @@ of [`BasisSampler`](@ref).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 - `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
   chain and their feature subsample (`0` and `nothing` without them).
+- `nosplit_penalty`: XBART's multiplier of the "no split" weight in those
+  sweeps (`1.0` without it).
 
 Use `predict(fit, X, basis)`, [`basis_coefficients`](@ref),
 [`fitted`](@ref fitted(::BasisFit)), [`sigma`](@ref),
@@ -610,6 +612,8 @@ struct BasisFit
     # (fit format 5).
     ngfr::Int
     num_features_subsample::Union{Nothing,Int}
+    # XBART's no-split multiplier of those sweeps (fit format 11).
+    nosplit_penalty::Float64
 end
 
 # "200 draws" for one chain, "200 draws x 2 chains" for several.
@@ -624,8 +628,8 @@ end
 
 """
     bart_basis(X, y, basis; nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
-               ngfr = 0, num_features_subsample = nothing, seed = nothing,
-               rng = nothing, kwargs...) -> BasisFit
+               ngfr = 0, num_features_subsample = nothing, nosplit_penalty = 1.0,
+               seed = nothing, rng = nothing, kwargs...) -> BasisFit
 
 Fit BART with leaf regression on `basis` ([`BasisSampler`](@ref), whose
 keywords are accepted, observation weights included): `nchains` chains,
@@ -633,8 +637,12 @@ each with `nburn` sweeps discarded and then `nsave` draws kept, one every
 `nthin` sweeps, as in [`bart`](@ref). With `ngfr > 0` each chain first runs
 `ngfr` grow-from-root sweeps ([`grow_from_root!`](@ref)), an approximate
 warm start whose split weights integrate each leaf's coefficients out; they
-are never kept, and `num_features_subsample` subsamples the predictors of
-each regrown tree. Neither can be combined with `sample_leaf_scale`. Chain `c` draws from a stream that
+are never kept, `num_features_subsample` subsamples the predictors of
+each regrown tree, and `nosplit_penalty` multiplies the weight of "no split"
+in those sweeps (XBART's no-split penalty; see [`grow_from_root!`](@ref)),
+changing the warm start, not the posterior; given other than one without
+`ngfr > 0` it raises `ArgumentError`. None can be combined with
+`sample_leaf_scale`. Chain `c` draws from a stream that
 depends on the seed and `c` only, and the chains run in parallel when Julia
 has several threads, so a seed alone reproduces the run. Without `seed` or
 `rng` the run is unseeded and the seed it drew is recorded in the fit.
@@ -662,7 +670,7 @@ BasisFit(20 draws x 2 chains, 10 trees, 1 basis columns)
 """
 function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     nburn = 1000, nthin = 1, nchains = 1, ngfr = 0, num_features_subsample = nothing,
-    seed = nothing, rng = nothing, kwargs...)
+    nosplit_penalty = 1.0, seed = nothing, rng = nothing, kwargs...)
     haskey(kwargs, :chain) && throw(ArgumentError(
         "chain is not an option of bart_basis; use nchains, got chain = $(repr(kwargs[:chain]))"))
     _check_forwarded_keywords(kwargs, _BASIS_SAMPLER_KEYWORDS, "bart_basis")
@@ -672,6 +680,8 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     chains = _check_integer("nchains", nchains; min = 1)
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
+    _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
     streams, realized = _chain_streams(seed, rng, chains)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = BasisSampler(X, y, basis; rng = streams[1], kwargs...)
@@ -684,7 +694,8 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     sampled = _samples_leaf_variance(first_sampler.model)
     function run_chain(c)
         s = c == 1 ? first_sampler : BasisSampler(X, y, basis; rng = streams[c], kwargs...)
-        warm > 0 && grow_from_root!(s, warm; num_features_subsample = subsample)
+        warm > 0 && grow_from_root!(s, warm; num_features_subsample = subsample,
+            nosplit_penalty = penalty)
         sample!(s, warmup)
         scale = Float64(s.data.transform.scale)
         trees = Vector{Vector{Tree{Float64}}}(undef, draws)
@@ -708,7 +719,8 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
         _pool_chains([p.coefficients for p in parts]), _chain_matrix([p.sigma for p in parts]),
         covariance0 .* scale1^2, copy(s1.basis), copy(s1.raw_weights),
         s1.weight_convention, realized, draws, warmup, step, chains,
-        sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing, warm, subsample)
+        sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing, warm, subsample,
+        penalty)
 end
 
 """

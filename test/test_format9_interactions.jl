@@ -19,7 +19,8 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
     end
 
     @testset "one version, one list of fields, one list of types" begin
-        # Version 10 (gap 24, DART's augment) follows.
+        # Version 10 (gap 24, DART's augment) and version 11 (decision 0021)
+        # follow.
         @test BART._FIT_FORMAT_VERSION == 11
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test Set(keys(BART._FIELDS_ADDED_V9)) ==

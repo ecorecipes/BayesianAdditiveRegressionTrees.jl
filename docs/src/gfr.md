@@ -169,8 +169,13 @@ one larger ones; without the likelihood a node splits with probability
 ``p_u / (p_u + \kappa (1 - p_u))``. It changes the warm start only: the exact
 sweeps that follow target the same posterior whatever its value. It is a
 keyword of [`grow_from_root!`](@ref) and of [`bart`](@ref) (recorded in the
-run's [`TransitionConfig`](@ref) when it is not one), and `bcf` has one per
-forest (`nosplit_penalty_mu`, `nosplit_penalty_tau`).
+run's [`TransitionConfig`](@ref) when it is not one), `bcf` has one per
+forest (`nosplit_penalty_mu`, `nosplit_penalty_tau`), and
+[`bart_basis`](@ref), [`bart_random_effects`](@ref) and
+[`bart_cloglog`](@ref) take `nosplit_penalty` and
+[`bart_heteroskedastic`](@ref) one per ensemble (`nosplit_penalty`,
+`variance_nosplit_penalty`), each recorded in the fit. Every one of them
+needs `ngfr > 0` unless it is one.
 
 ```jldoctest gfr
 julia> small = bart(X, y; ntrees = 10, ngfr = 5, nosplit_penalty = 4.0, nburn = 50,
