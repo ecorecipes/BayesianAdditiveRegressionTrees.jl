@@ -232,7 +232,7 @@ end
         # damaged.
         document = BART._fit_document(on)
         @test document["version"] == 11
-        @test BART._FIELDS_ADDED[end-1] == (10 => BART._FIELDS_ADDED_V10)
+        @test BART._FIELDS_ADDED[10 - 3] == (10 => BART._FIELDS_ADDED_V10)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V10) ==
               Dict("DirichletSplitPrior" => ["augment"], "TransitionConfig" => ["sparse_augment"])
         @test BART._fit_from_document(deepcopy(document)) == on

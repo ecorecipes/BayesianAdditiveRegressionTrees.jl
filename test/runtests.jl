@@ -293,6 +293,8 @@ reference_transition(; kwargs...) =
     _inc("test_pgbart_extensions.jl")
     # Backlog gap 10, item 3: subset split rules in particle Gibbs.
     _inc("test_pgbart_subset.jl")
+    # Backlog gap 10, item 4: linear leaves on a basis in particle Gibbs.
+    _inc("test_pgbart_linear.jl")
     _inc("test_pgbart_turing.jl")
     # M11: several chains, observation weights, the draw-based verbs and
     # serialization made uniform across the fit types.

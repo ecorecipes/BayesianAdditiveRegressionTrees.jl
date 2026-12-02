@@ -109,6 +109,61 @@ struct _PGSubsetEnsemble
     leaf_sd::Float64
 end
 
+# The prior of an ensemble with linear leaves on a basis supplied by the
+# caller (src/pgbart_linear.jl): training design, tree prior, number of
+# trees, the basis at the training rows (n x d) and the prior covariance
+# `Sigma0` of a leaf's coefficients (d x d).
+struct _PGLinearEnsemble{T<:AbstractFloat,B<:Unsigned}
+    data::BARTData{T,B}
+    prior::TreePrior
+    ntrees::Int
+    basis::Matrix{Float64}
+    leaf_covariance::Matrix{Float64}
+end
+
+# The leaf models of particle Gibbs: constant leaves, or linear leaves on a
+# basis supplied by the caller (src/pgbart_linear.jl). PyMC-BART's "mix" is
+# refused: its published material does not define it.
+const _PG_LEAF_MODELS = (:constant, :linear_basis)
+
+const _PG_MIX_REASON = "PyMC-BART's response = \"mix\" is not offered: its paper and API " *
+    "reference say only that it chooses between constant and linear leaves at random, " *
+    "without the probability of that choice, the covariates of a linear leaf or the " *
+    "prior of its coefficients, so the model is not defined (decision 0021)"
+
+# The leaf model from `leaf_model` (a symbol or string, or `nothing`: linear
+# exactly when a basis is given) and `basis`.
+function _pg_leaf_model(leaf_model, basis)
+    model = leaf_model === nothing ? (basis === nothing ? :constant : :linear_basis) :
+            leaf_model isa AbstractString ? Symbol(leaf_model) : leaf_model
+    model === :mix && throw(ArgumentError(
+        "leaf_model = $(repr(leaf_model)): " * _PG_MIX_REASON * "; use :constant, or " *
+        ":linear_basis with a basis"))
+    (model isa Symbol && model in _PG_LEAF_MODELS) || throw(ArgumentError(
+        "leaf_model must be :constant or :linear_basis (linear leaves on a basis " *
+        "supplied as basis), got $(repr(leaf_model))" * (model === :linear ?
+        "; PyMC-BART's response = \"linear\" does not state its covariates or the " *
+        "prior of its coefficients, and the package's linear leaves are its own model " *
+        "on the basis the caller gives" : "")))
+    model === :linear_basis && basis === nothing && throw(ArgumentError(
+        "leaf_model = :linear_basis needs basis, a vector or a matrix with one row per " *
+        "row of X"))
+    model === :constant && basis !== nothing && throw(ArgumentError(
+        "a basis was given with leaf_model = :constant; linear leaves are " *
+        "leaf_model = :linear_basis (the default when basis is given)"))
+    return model
+end
+
+# Callers that offer constant leaves only (`ParticleGibbsSampler`,
+# `bart_prior`): `leaf_model = :constant` and no basis or leaf covariance.
+function _pg_constant_only(caller::AbstractString, leaf_model, basis, leaf_covariance)
+    model = _pg_leaf_model(leaf_model, basis)
+    model === :constant && leaf_covariance === nothing && return nothing
+    throw(NotImplementedError("linear leaves in $caller",
+        model === :constant ? "leaf_covariance given" : repr(model),
+        "linear leaves through bart_particle_gibbs only; $caller has constant leaves"))
+end
+
 # ─── Particles ──────────────────────────────────────────────────────────────
 
 mutable struct _PGParticle{T<:AbstractFloat}
@@ -343,8 +398,10 @@ end
 function _particle_gibbs_sampler(X, loglik; ntrees = 50, leaf_sd = nothing, alpha = 0.95,
     beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
     cutpoints = nothing, feature_names = nothing, weights = nothing,
-    weight_convention = nothing, kwargs...)
+    weight_convention = nothing, leaf_model = nothing, basis = nothing,
+    leaf_covariance = nothing, kwargs...)
     _pg_refuse_subset_keywords("ParticleGibbsSampler", kwargs)
+    _pg_constant_only("ParticleGibbsSampler", leaf_model, basis, leaf_covariance)
     _refuse_observation_weights("ParticleGibbsSampler", weights, weight_convention;
         planned = false, reason = _PG_WEIGHTS_REASON)
     ens = _pg_ensemble(X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
@@ -1113,6 +1170,13 @@ its saved trees in `subset_forests` (`forests` is then empty) and its
 predictors and rule prior in `ensemble`; it is a `ParticleGibbsFit{Float64,
 UInt8}`, the second parameter (the bin type of a cutpoint fit) being unused.
 
+A fit with linear leaves (`bart_particle_gibbs(...; basis)`) keeps the tree
+structures in `forests` (their `value` fields are zero), the coefficients of
+their nodes in `leaf_coefficients` (draw by draw, tree by tree, a `d × nodes`
+matrix), and the training basis and the prior covariance of a leaf's
+coefficients in `ensemble` (`ensemble.basis`, `ensemble.leaf_covariance`);
+it is predicted with `predict(fit, X, basis)`.
+
 # Example
 
 ```jldoctest
@@ -1128,7 +1192,7 @@ julia> size(fit.draws), length(fit.forests)
 ```
 """
 struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
-    ensemble::Union{_PGEnsemble{T,B},_PGSubsetEnsemble}
+    ensemble::Union{_PGEnsemble{T,B},_PGSubsetEnsemble,_PGLinearEnsemble{T,B}}
     draws::Matrix{T}
     forests::Vector{Vector{Tree{T}}}
     nparticles::Int
@@ -1148,14 +1212,20 @@ struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
     # fit with subset split rules, whose `ensemble` is then a
     # `_PGSubsetEnsemble`; `nothing` for a fit with cutpoint rules.
     subset_forests::Union{Nothing,Vector{Vector{_FlexTree}}}
+    # Fit format 11 (backlog gap 10, linear leaves): the coefficients of the
+    # nodes of every saved tree (draw by draw, tree by tree, `d × nodes`) of
+    # a fit with linear leaves, whose `ensemble` is then a
+    # `_PGLinearEnsemble`; `nothing` for constant leaves.
+    leaf_coefficients::Union{Nothing,Vector{Vector{Matrix{Float64}}}}
 end
 
 # The ensemble of a fit: cutpoint rules on binned predictors, or subset rules
 # (src/pgbart_subset.jl). Declared as a union so that one fit type holds both.
 _pg_is_subset(fit::ParticleGibbsFit) = fit.subset_forests !== nothing
+_pg_is_linear(fit::ParticleGibbsFit) = fit.leaf_coefficients !== nothing
 
 # The type parameters of a fit from its ensemble.
-_pg_type_parameters(::_PGEnsemble{T,B}) where {T,B} = (T, B)
+_pg_type_parameters(::Union{_PGEnsemble{T,B},_PGLinearEnsemble{T,B}}) where {T,B} = (T, B)
 
 # The saved forests of either kind, draw by draw.
 _pg_forests(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? fit.subset_forests : fit.forests
@@ -1166,6 +1236,8 @@ function Base.show(io::IO, fit::ParticleGibbsFit{T}) where {T}
     fit.noutputs > 1 && print(io, fit.noutputs, " outputs (",
         fit.separate_trees ? "separate" : "shared", " trees), ")
     _pg_is_subset(fit) && print(io, "subset rules, ")
+    _pg_is_linear(fit) && print(io, "linear leaves on ", size(fit.ensemble.basis, 2),
+        " basis columns, ")
     print(io, fit.nparticles, " particles, ", T, ")")
     return nothing
 end
@@ -1173,7 +1245,8 @@ end
 """
     bart_particle_gibbs(X, loglik; leaf_sd, nburn = 200, nsave = 1000, nthin = 1,
             nchains = 1, batch = nothing, adapt_split_variables = false,
-            categorical = nothing, seed = nothing, rng = nothing,
+            categorical = nothing, basis = nothing, leaf_model = nothing,
+            leaf_covariance = nothing, seed = nothing, rng = nothing,
             kwargs...) -> ParticleGibbsFit
 
 Run a [`ParticleGibbsSampler`](@ref) (every other keyword is passed to it)
@@ -1221,6 +1294,39 @@ takes rows in the form of `X` (a table with the same columns, or a matrix),
 and an unseen categorical level is an error. Subset rules are not offered by
 [`ParticleGibbsSampler`](@ref) or Turing's [`PGBART`](@ref).
 
+# Linear leaves on a basis
+
+Passing `basis` (a matrix with one row per row of `X` and `d` columns, or a
+vector for one column), or `leaf_model = :linear_basis`, gives every leaf a
+vector of `d` coefficients: the sum of trees at row `i` is
+`mu_i = sum_j basis[i, :]' * beta_j`, `beta_j` the coefficients of the leaf
+of tree `j` that the row reaches. This is the leaf model of
+[`bart_basis`](@ref) with the caller's likelihood: the coefficients of each
+leaf are independently `N(0, Sigma0)`, with `Sigma0` given as
+`leaf_covariance` (`d × d`, positive definite) or as `leaf_sd` (then
+`leaf_sd^2` times the identity), in units of `mu` per unit of the basis. The
+basis is the caller's and the same for every tree; nothing is added to it,
+so an intercept is a column of ones. A new node's coefficients are proposed
+from the prior (`leaf_proposal = :prior`) or, by default, from the prior
+times a Gaussian fitted to the log likelihood around the parent's
+coefficients by finite differences (`2d + d(d - 1)/2` evaluations per node);
+for a Gaussian likelihood that proposal is the conjugate update of
+`bart_basis`. Either way the proposal's density enters the particle weights,
+and the elliptical slice refresh acts on all the coefficients of the chosen
+tree. Prediction needs the basis at the new rows: `predict(fit, X, basis)`
+and `credible_interval(fit, X, basis)`.
+
+This is the package's own model. PyMC-BART's `response = "linear"` is not
+reproduced (its published material does not state the covariates of a
+linear leaf, the prior of its coefficients or how they are drawn), and no
+parity with it is claimed. `leaf_model = :mix` (PyMC-BART's `"mix"`, which
+chooses constant or linear leaves "at random" with no stated probability) is
+refused with an `ArgumentError`. With linear leaves, several outputs
+(`noutputs`, `separate_trees`), starting `trees`, `adapt_split_variables`
+and subset split rules are not implemented (`NotImplementedError`);
+[`ParticleGibbsSampler`](@ref) and [`bart_prior`](@ref) have constant leaves
+only, and [`submodel_importance`](@ref) refuses a fit with linear leaves.
+
 # Chains
 
 With `nchains > 1` the chains run in parallel when Julia has several
@@ -1263,12 +1369,25 @@ true
 """
 function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
     seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing,
-    batch = nothing, adapt_split_variables = false, kwargs...)
+    batch = nothing, adapt_split_variables = false, leaf_model = nothing, basis = nothing,
+    leaf_covariance = nothing, kwargs...)
     _refuse_observation_weights("bart_particle_gibbs", weights, weight_convention;
         planned = false, reason = _PG_WEIGHTS_REASON)
+    # Linear leaves on a basis (src/pgbart_linear.jl): selected by `basis`.
+    linear = _pg_leaf_model(leaf_model, basis) === :linear_basis
+    (linear || leaf_covariance === nothing) || throw(ArgumentError(
+        "leaf_covariance is the prior covariance of the coefficients of linear leaves, " *
+        "which are selected by giving basis; with constant leaves the prior is leaf_sd"))
     # Subset split rules (src/pgbart_subset.jl): selected by `categorical` or
     # by a table `X`.
     subset = !(X isa AbstractMatrix) || get(kwargs, :categorical, nothing) !== nothing
+    (linear && subset) && throw(NotImplementedError(
+        "linear leaves with subset split rules", "a basis with " *
+        (X isa AbstractMatrix ? "categorical" : "a table X"),
+        "linear leaves with cutpoint rules (a matrix X and no categorical)"))
+    (linear && adapt_split_variables === true) && throw(NotImplementedError(
+        "adapt_split_variables with linear leaves", "true",
+        "false (the adapted split-variable proposal is implemented for constant leaves)"))
     if !subset
         for key in keys(kwargs)
             key in _PG_SUBSET_KEYWORDS && throw(ArgumentError(
@@ -1300,6 +1419,11 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
         ensemble, options = _pgs_ensemble(X; kwargs...)
         streams, realized = _chain_streams(seed, rng, chains)
         c -> _pgs_sampler(ensemble, loglik; rng = streams[c], batch = batch_burn, options...)
+    elseif linear
+        ensemble, options = _pgl_ensemble(X, basis; leaf_covariance = leaf_covariance,
+            kwargs...)
+        streams, realized = _chain_streams(seed, rng, chains)
+        c -> _pgl_sampler(ensemble, loglik; rng = streams[c], batch = batch_burn, options...)
     else
         streams, realized = _chain_streams(seed, rng, chains)
         c -> _particle_gibbs_sampler(X, loglik; rng = streams[c], batch = batch_burn,
@@ -1343,13 +1467,20 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
     if subset
         return ParticleGibbsFit{Float64,UInt8}(s1.ensemble, pooled_draws,
             Vector{Tree{Float64}}[], s1.nparticles, b_save, s1.leaf_refresh, burn, thin,
-            realized, kept, chains, 1, false, tuning, nothing, pooled_forests)
+            realized, kept, chains, 1, false, tuning, nothing, pooled_forests, nothing)
+    end
+    if linear
+        T1, B1 = _pg_type_parameters(s1.ensemble)
+        return ParticleGibbsFit{T1,B1}(s1.ensemble, pooled_draws,
+            Vector{Tree{T1}}[f[1] for f in pooled_forests], s1.nparticles, b_save,
+            s1.leaf_refresh, burn, thin, realized, kept, chains, 1, false, tuning, nothing,
+            nothing, Vector{Matrix{Float64}}[f[2] for f in pooled_forests])
     end
     proposal = adapt_split_variables ? reduce(hcat, [p.weights for p in parts]) : nothing
     T, B = _pg_type_parameters(s1.ensemble)
     return ParticleGibbsFit{T,B}(s1.ensemble, pooled_draws, pooled_forests, s1.nparticles, b_save,
         s1.leaf_refresh, burn, thin, realized, kept, chains, s1.noutputs, s1.separate_trees,
-        tuning, proposal, nothing)
+        tuning, proposal, nothing, nothing)
 end
 
 # Run steps of either sampler, and the forest it saves at a draw.
@@ -1389,6 +1520,9 @@ end
 
 function _pg_mean_draws(fit::ParticleGibbsFit{T}, X) where {T}
     _pg_is_subset(fit) && return _pgs_mean_draws(fit, X)
+    _pg_is_linear(fit) && throw(ArgumentError(
+        "this particle-Gibbs fit has linear leaves: its prediction needs the basis at the " *
+        "new rows, predict(fit, X, basis) or credible_interval(fit, X, basis)"))
     bins = bin_predictors(fit.ensemble.data, X)
     nsave = length(fit.forests) ÷ fit.nchains
     k = fit.noutputs
@@ -1435,6 +1569,54 @@ true
 """
 credible_interval(fit::ParticleGibbsFit, X; level = 0.95) =
     _draws_interval(_pg_mean_draws(fit, X), level)
+
+"""
+    predict(fit::ParticleGibbsFit, X, basis; draws = false)
+    credible_interval(fit::ParticleGibbsFit, X, basis; level = 0.95)
+
+Prediction and credible intervals for a fit with linear leaves
+(`bart_particle_gibbs(...; basis)`): `basis` holds the basis at the rows of
+`X` (one row per row of `X`, the columns of the training basis; a vector is
+one column). The sum of trees at row `i` is `sum_j basis[i, :]' * beta_j`,
+`beta_j` the coefficients of the leaf of tree `j` that the row reaches. The
+results have the shapes of `predict(fit, X)` and `credible_interval(fit, X)`
+for constant leaves (one output). A fit with constant leaves
+takes no basis.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(range(0, 1; length = 30)), 30, 1); W = [ones(30) X[:, 1]];
+
+julia> y = ifelse.(X[:, 1] .< 0.5, 1.0, -1.0) .+ 2 .* X[:, 1];
+
+julia> fit = bart_particle_gibbs(X, mu -> -sum(abs2, y .- mu) / 0.02; basis = W,
+           leaf_sd = 1.0, ntrees = 5, nburn = 50, nsave = 50, seed = 1);
+
+julia> f = predict(fit, X, W); maximum(abs, f .- y) < 0.5
+true
+
+julia> ci = credible_interval(fit, X[1:2, :], W[1:2, :]); all(ci.lower .<= ci.upper)
+true
+```
+"""
+function predict(fit::ParticleGibbsFit, X, basis; draws::Bool = false)
+    out = _pgl_draws(fit, X, basis)
+    draws && return out
+    return vec(sum(out; dims = (1, 2)) ./ length(fit.forests))
+end
+
+credible_interval(fit::ParticleGibbsFit, X, basis; level = 0.95) =
+    _draws_interval(_pgl_draws(fit, X, basis), level)
+
+function _pgl_draws(fit::ParticleGibbsFit, X, basis)
+    _pg_is_linear(fit) || throw(ArgumentError(
+        "this particle-Gibbs fit has constant leaves and takes no basis; use " *
+        "predict(fit, X) or credible_interval(fit, X)"))
+    return _pgl_mean_draws(fit, X, basis)
+end
 
 # ─── Prior draws (used by the Distributions extension) ──────────────────────
 
@@ -1500,8 +1682,10 @@ prior = bart_prior(X; leaf_sd = 0.3, ntrees = 20)
 chain = sample(poisson_bart(X, y, prior), externalsampler(PGBART(prior)), 1000)
 ```
 """
-function bart_prior(X; kwargs...)
+function bart_prior(X; leaf_model = nothing, basis = nothing, leaf_covariance = nothing,
+    kwargs...)
     _pg_refuse_subset_keywords("bart_prior", kwargs)
+    _pg_constant_only("bart_prior", leaf_model, basis, leaf_covariance)
     return _ppl_type(:BARTPriorDistribution)(_pg_ensemble(X; kwargs...))
 end
 

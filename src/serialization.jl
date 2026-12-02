@@ -150,13 +150,19 @@
 # Metropolis-Hastings step, the only update those versions had). No
 # fingerprint changes: neither key enters a canonical string when false.
 #
-# Version 11 (unreleased; backlog gap 3, the rest of BCF, decision 0021)
-# adds the fields of `_FIELDS_ADDED_V11` to a `BCFFit`: `outcome`
-# (`:gaussian`), `latent_offset` (0.0), `treatment_columns` (0, one
-# treatment vector) and `tau0`, `tau0_prior_variance`, the random effects
-# (`rfx_*`) and the variance forest (`variance_trees`, `variance_prior`), all
-# `nothing` (a fit without them). No fingerprint changes (a `BCFFit` has
-# none).
+# Version 11 (unreleased; decision 0021) adds the fields of
+# `_FIELDS_ADDED_V11` and the types of `_TYPES_ADDED_V11`. No fingerprint
+# changes.
+#
+# - The rest of BCF (backlog gap 3): a `BCFFit`'s `outcome` (`:gaussian`),
+#   `latent_offset` (0.0), `treatment_columns` (0, one treatment vector) and
+#   `tau0`, `tau0_prior_variance`, the random effects (`rfx_*`) and the
+#   variance forest (`variance_trees`, `variance_prior`), all `nothing` (a fit
+#   without them). A `BCFFit` has no fingerprint.
+# - Linear leaves in particle Gibbs (backlog gap 10): a `ParticleGibbsFit`'s
+#   `leaf_coefficients`, `nothing` in a record of version 1 to 10 (a fit with
+#   constant leaves), and the type `_PGLinearEnsemble` (the ensemble of a fit
+#   with linear leaves), which a record of version 1 to 10 cannot hold.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 11
@@ -325,6 +331,9 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
             "rfx_effects" => none, "rfx_group_variance" => none, "rfx_labels" => none,
             "rfx_groups" => none, "rfx_basis" => none, "variance_trees" => none,
             "variance_prior" => none],
+        # The leaf coefficients of a particle-Gibbs fit with linear leaves
+        # (gap 10); `nothing` for constant leaves.
+        "ParticleGibbsFit" => ["leaf_coefficients" => none],
     )
 end
 
@@ -410,6 +419,11 @@ const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,C
 # fit (gap 31).
 const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
     "_HotDeckRecord", "ShardedFit")
+
+# The types added in version 11: the ensemble of a particle-Gibbs fit with
+# linear leaves (gap 10). A record of version 1 to 10 that holds one is
+# damaged.
+const _TYPES_ADDED_V11 = ("_PGLinearEnsemble",)
 
 # The first struct node of `node` whose type is in `names`, or `nothing`.
 function _find_struct_type(node, names)
@@ -611,6 +625,11 @@ function _fit_from_document(document)
         added === nothing ||
             _throw_corrupt("a record of version $version holds a $added, added in version 9")
     end
+    if version < 11
+        added = _find_struct_type(root, _TYPES_ADDED_V11)
+        added === nothing ||
+            _throw_corrupt("a record of version $version holds a $added, added in version 11")
+    end
     version == 1 && _upgrade_v1!(root)
     for (added_in, added_fields) in _FIELDS_ADDED
         version < added_in && _upgrade_added!(root, added_fields, added_in)
@@ -657,6 +676,26 @@ function _check_loaded(fit::ParticleGibbsFit)
     subset = fit.ensemble isa _PGSubsetEnsemble
     subset == (fit.subset_forests !== nothing) || _throw_corrupt(
         "a particle-Gibbs fit's ensemble and its saved trees disagree on the rules")
+    linear = fit.ensemble isa _PGLinearEnsemble
+    linear == (fit.leaf_coefficients !== nothing) || _throw_corrupt(
+        "a particle-Gibbs fit's ensemble and its leaf coefficients disagree on the leaves")
+    if linear
+        d = size(fit.ensemble.basis, 2)
+        size(fit.ensemble.leaf_covariance) == (d, d) || _throw_corrupt(
+            "a particle-Gibbs fit's leaf covariance does not match its basis")
+        length(fit.leaf_coefficients) == length(fit.forests) == size(fit.draws, 2) ||
+            _throw_corrupt("a particle-Gibbs fit with linear leaves has " *
+                           "$(length(fit.leaf_coefficients)) coefficient sets and " *
+                           "$(length(fit.forests)) forests for $(size(fit.draws, 2)) draws")
+        for (forest, coefs) in zip(fit.forests, fit.leaf_coefficients)
+            (length(forest) == length(coefs) == fit.ensemble.ntrees) || _throw_corrupt(
+                "a saved forest of a particle-Gibbs fit does not have ntrees trees")
+            for (tree, c) in zip(forest, coefs)
+                (size(c, 1) == d && size(c, 2) >= length(tree.value)) || _throw_corrupt(
+                    "the leaf coefficients of a saved tree do not match its nodes")
+            end
+        end
+    end
     if subset
         isempty(fit.forests) || _throw_corrupt(
             "a particle-Gibbs fit with subset split rules holds cutpoint trees")

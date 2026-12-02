@@ -109,6 +109,10 @@ function submodel_importance(fit::ParticleGibbsFit{T}; X = nothing, method = :vi
     fixed = 0, samples = 50, level = 0.94, output = 1, seed = nothing,
     rng = nothing) where {T}
     _check_choice("method", method, _SUBMODEL_METHODS)
+    _pg_is_linear(fit) && throw(NotImplementedError(
+        "submodel_importance of a particle-Gibbs fit with linear leaves", "a fit with basis",
+        "fits with constant leaves (the weighted traversal of a linear leaf would need the " *
+        "basis at every row and is not implemented)"))
     # The predictors of the fit: binned (cutpoint rules) or coded (subset
     # rules, src/pgbart_subset.jl), with the routing of a row at a node.
     subset = _pg_is_subset(fit)

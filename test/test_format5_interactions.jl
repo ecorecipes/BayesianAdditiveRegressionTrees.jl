@@ -51,8 +51,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # Version 6 (backlog gaps 4, 22 and 9) adds the type CompositeFit and
         # its own list after these, and version 7 (gap 10, subset split rules
         # in particle Gibbs), version 8 (gap 20, bartBMA) and version 9 (the
-        # six branches of wave 4) and version 10 (gap 24, DART's augment) one
-        # more each.
+        # six branches of wave 4), version 10 (gap 24, DART's augment) and
+        # version 11 (decision 0021: the rest of BCF, linear leaves in particle
+        # Gibbs, nosplit_penalty in the gap 11 models, the multivariate
+        # model's device) one more each.
         @test BART._FIT_FORMAT_VERSION == 11
         @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11)
     end
