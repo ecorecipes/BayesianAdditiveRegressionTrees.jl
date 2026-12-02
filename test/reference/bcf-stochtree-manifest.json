@@ -1,0 +1,182 @@
+{
+  "schema": "bart-bcf-stochtree-screen/1",
+  "declaration": "Workloads, data generators, matched priors, functionals, margins, chains, run lengths, seeds, decision rule and predicted verdicts for the black-box comparison of the completed bcf (decision 0021 item 3, backlog gap 3: the treatment intercept tau_0, probit BCF with the delta_max calibration, a treatment matrix, random effects and a variance forest inside bcf) with StochTree 0.4.5's R bcf(), written on 2026-12-02 before any engine or package run on these workloads or with these seeds. Seen beforehand: StochTree 0.4.5's help page of bcf (general_params, prognostic_forest_params, treatment_effect_forest_params with sample_intercept, tau_0_prior_var and delta_max, variance_forest_params, random_effects_params) and its permissive R source (R/bcf.R: the calibration of both leaf variances on the standardized scale, the probit branch with y_bar = qnorm(mean(y)), a prognostic leaf variance 2 / num_trees and a treatment leaf variance (delta_max / (qnorm(0.84135) dnorm(0)))^2 / num_trees, the tau_0 update N(Sigma Z'r / sigma2, Sigma), Sigma = (Z'Z / sigma2 + I / tau_0_prior_var)^-1 with Z'Z unweighted and without the variance forest's precisions, the default tau_0_prior_var var(standardized y) (the variance of the labels for probit), the global variance fixed at its starting value when a variance forest is present, the variance forest's weight zero on the propensity column; include/stochtree/leaf_model.h and src/leaf_model.cpp: the variance leaf posterior IG(a + n/2, b + S/(2 sigma2)), the same inverse gamma the package uses, without halving); the earlier StochTree screens (weights-models-manifest.json, leaf-scale-manifest.json) and the parity reports of StochTree's bcf, random effects (registered divergence rfx_variance_component_update: the engine draws each variance component from IG(a + G, b + sum xi^2)) and variance forest; one black-box run of bcf with random effects, a variance forest, a probit outcome with tau_0 and a two-column treatment on a 300-row toy (other data, other seeds) to learn the shapes and units of the return values (rfx_preds_train and sigma2_x_hat_test in original units, tau_0_samples in original units, tau_hat_train n x q x draws for a treatment matrix, predict(..., scale = 'probability') equal to pnorm of the linear predictor including the probit offset, the engine's probit leaf variances as calibrated above); one run of the package's BARTSampler and BasisSampler constructors on a 60-row toy to read their default leaf variances (0.25 / (k^2 m) on the transformed scale, the treatment matrix's diagonal), the probit prognostic leaf variance (3 / (k sqrt(m)))^2 and the noise scale with nu = 1e6.",
+  "engine": {"id": "stochtree", "version": "0.4.5", "interface": "R: stochtree::bcf(X_train, Z_train, y_train, propensity_train, rfx_group_ids_train, rfx_basis_train) and predict.bcfmodel at the probes; num_gfr = 0, one thread, adaptive_coding = FALSE", "adapter": "test/reference/adapters/stochtree_bcf.R"},
+  "regime": "data_dominated: the engine's MCMC kernel has no enumerable stationary distribution and proposes its own cutpoints (lab/wiki/parity/stochtree-gaussian-mcmc.md, divergence register), so the screen matches the priors (tree priors with no depth limit and minimum leaf size 1 for both mean forests, 5 for the variance forest; both forests' leaf variances fixed, not sampled; the noise prior; the tau_0 prior; the random-effects prior; the variance-forest leaf prior), converted to the engine's standardized scale, and compares functionals that n = 400 or 500 observations dominate: the regression function, the effect at probes and on average, the noise scale, probabilities, centered group effects and the conditional standard deviation. Two kinds of functional are more exposed than the others and are named so: tau_0, which is identified only jointly with the mean of the treatment forest (its posterior is the matched prior's split of one effect between two terms, and depends on how well the two kernels move along that ridge), and the conditional standard deviation of the variance forest, a functional of the variance forest's partition, which depends on the kernel and the cutpoint grid as well as the data. The package's noise variance sigma2 is sampled; with a variance forest the engine fixes it at its starting value, so the package is given nu = 1e6 (prior coefficient of variation sqrt(2 / nu) = 0.0014 against the data's (nu + n) / 2) and the engine that variance as its fixed value: the two models then differ by a scale whose prior spread is 0.14 percent.",
+  "conversion": {
+    "standardized_scale": "the engine's scale: y standardized by mean(y) and sd(y) (n - 1); the package's transformed scale has response scale s = fit.mu_data.transform.scale. A variance v on the package's transformed scale is v s^2 / var(y) on the engine's; a treatment coefficient's variance is converted the same way (the treatment is not rescaled by either).",
+    "leaf_variances": "both forests' leaf variances fixed at the package's values (sample_sigma2_leaf = FALSE in both engine forests): prognostic 0.25 / (k_mu^2 ntrees_mu), treatment 0.25 / (k_tau^2 ntrees_tau) times the identity for a treatment matrix, k = 2, on the transformed scale, converted. Probit: the prognostic leaf variance is the package's (3 / (k_mu sqrt(ntrees_mu)))^2 on the latent scale (the engine's default 2 / ntrees_mu is replaced by it through sigma2_leaf_init); the treatment leaf variance is left to both engines' delta_max calibration at its default 0.9 (the package's port of the engine's formula), and the package's value is recorded in the summary.",
+    "noise_prior": "the package's default (nu = 3, q = 0.9, default sigest) converted to the engine's IG(sigma2_global_shape = nu / 2, sigma2_global_scale = nu lambda s^2 / (2 var(y))), as in the weights screen. Not used for probit (latent variance one in both). Variance-forest workload: package nu = 1e6 with sigest chosen so that lambda s^2 / var(y) = 1 (sigest = sd(y) / sqrt(r), r the value of lambda s^2 / var(y) at sigest = sd(y)); engine sample_sigma2_global = FALSE (as it forces) and sigma2_global_init = lambda s^2 / var(y).",
+    "tau0_prior": "package treatment_intercept = true with its default tau0_prior_variance V0 (the sample variance of y; of the labels for probit); engine sample_intercept = TRUE with tau_0_prior_var = V0 / var(y) for a Gaussian outcome and V0 for probit (latent scale, no rescaling). Every workload without tau_0 passes sample_intercept = FALSE to the engine (its default is TRUE).",
+    "random_effects": "intercept-only random effects; package rfx_shape = 1, rfx_scale = 1, working_variance = 1 (transformed scale, its defaults); engine rfx_basis_train a column of ones, variance_prior_shape = 1, variance_prior_scale = rfx_scale s^2 / var(y), working_parameter_prior_cov = 1, working_parameter_prior_mean = 0, group_parameter_prior_mean = 0, group_parameter_prior_cov = rfx_scale s^2 / var(y) (a starting value in the engine). The parameterization b_g = alpha xi_g, alpha ~ N(0, working), xi_g ~ N(0, s_c), s_c ~ IG(shape, scale) is the same in both; the working parameter is scale-free, so the scale of the response moves to s_c. The engine's update of s_c differs (registered divergence rfx_variance_component_update), which is why only centered group effects are compared.",
+    "variance_forest": "package ntrees_variance = 20 with its defaults (leaf prior exp(leaf) ~ IG(m / 1.5^2 + 0.5, m / 1.5^2), alpha 0.95, beta 2, minimum leaf size 5, no depth limit, the prognostic covariates without a propensity); engine num_trees = 20, var_forest_prior_shape and var_forest_prior_scale set to the package's fit.variance_prior, alpha 0.95, beta 2, min_samples_leaf 5, max_depth -1; propensity_covariate = 'none' and no propensity in both arms, so the variance forests split the same two covariates.",
+    "trees": "ntrees_mu = 50, ntrees_tau = 20 in every workload; prognostic alpha 0.95, beta 2; treatment alpha 0.25, beta 3; min_leaf_n = 1 (engine min_samples_leaf = 1) and no depth limit (engine max_depth = -1) for both mean forests; adaptive_coding = false in both."
+  },
+  "workloads": [
+    {
+      "id": "intercept",
+      "option": "treatment_intercept",
+      "data_seed": 20261211, "package_seed": 20261211,
+      "data": "n = 400; from StableRNG(data_seed), in this order: x1 = rand(n), x2 = rand(n), u = rand(n), e = randn(n). Propensity pi = 0.2 + 0.6 x1, treatment z = 1{u < pi}, y = 2 sin(2 pi x1) + x2 + (1 + x2) z + 0.5 e. Propensity supplied to both and used by the prognostic forest only (include_pi = :control, propensity_covariate = 'prognostic'). Probes for mu: x1 in {0.1, 0.5, 0.9}, x2 = 0.5, propensity 0.2 + 0.6 x1; for the effect: x2 in {0.1, 0.5, 0.9}, x1 = 0.5.",
+      "settings": {"outcome": "gaussian", "tau0": true, "propensity": "prognostic"},
+      "functionals": [
+        {"id": "mu_x0.1", "what": "posterior mean of mu at the probe x1 = 0.1 (prediction with z = 0), original units", "margin": 0.1},
+        {"id": "mu_x0.5", "what": "the same at x1 = 0.5", "margin": 0.1},
+        {"id": "mu_x0.9", "what": "the same at x1 = 0.9", "margin": 0.1},
+        {"id": "cate_x0.1", "what": "posterior mean of tau_0 + tau(x) at the probe x2 = 0.1, original units", "margin": 0.15},
+        {"id": "cate_x0.5", "what": "the same at x2 = 0.5", "margin": 0.15},
+        {"id": "cate_x0.9", "what": "the same at x2 = 0.9", "margin": 0.15},
+        {"id": "ate", "what": "posterior mean of the average of tau_0 + tau(x_i) over the training rows", "margin": 0.1},
+        {"id": "tau0", "what": "posterior mean of tau_0, original units", "margin": 0.25},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation, original units", "margin": "5 percent of the package's value"}
+      ]
+    },
+    {
+      "id": "probit",
+      "option": "outcome = ProbitOutcome() with the delta_max calibration",
+      "data_seed": 20261212, "package_seed": 20261212,
+      "data": "n = 500; from StableRNG(data_seed): x1 = rand(n), x2 = rand(n), u = rand(n), e = randn(n). pi = 0.2 + 0.6 x1, z = 1{u < pi}, latent = sin(2 pi x1) - 0.25 + (0.5 + 0.5 x2) z + e, y = 1{latent > 0}. Propensity supplied, prognostic forest only. Probes x1 in {0.1, 0.5, 0.9}, x2 = 0.5, propensity 0.2 + 0.6 x1.",
+      "settings": {"outcome": "probit", "tau0": false, "propensity": "prognostic"},
+      "functionals": [
+        {"id": "p0_x0.1", "what": "posterior mean of P(y = 1 | x, z = 0) at the probe x1 = 0.1", "margin": 0.05},
+        {"id": "p0_x0.5", "what": "the same at x1 = 0.5", "margin": 0.05},
+        {"id": "p0_x0.9", "what": "the same at x1 = 0.9", "margin": 0.05},
+        {"id": "p1_x0.1", "what": "posterior mean of P(y = 1 | x, z = 1) at the probe x1 = 0.1", "margin": 0.05},
+        {"id": "p1_x0.5", "what": "the same at x1 = 0.5", "margin": 0.05},
+        {"id": "p1_x0.9", "what": "the same at x1 = 0.9", "margin": 0.05},
+        {"id": "ate_latent", "what": "posterior mean of the average of the latent effect over the training rows", "margin": 0.15},
+        {"id": "ate_prob", "what": "posterior mean of the average over the training rows of P(y = 1 | x_i, z = 1) - P(y = 1 | x_i, z = 0)", "margin": 0.03}
+      ]
+    },
+    {
+      "id": "probit_intercept",
+      "option": "probit with the treatment intercept",
+      "data_seed": 20261212, "package_seed": 20261213,
+      "data": "the data of the workload probit (same generator and data seed)",
+      "settings": {"outcome": "probit", "tau0": true, "propensity": "prognostic"},
+      "functionals": [
+        {"id": "p0_x0.1", "what": "as in probit", "margin": 0.05},
+        {"id": "p0_x0.5", "what": "as in probit", "margin": 0.05},
+        {"id": "p0_x0.9", "what": "as in probit", "margin": 0.05},
+        {"id": "p1_x0.1", "what": "as in probit", "margin": 0.05},
+        {"id": "p1_x0.5", "what": "as in probit", "margin": 0.05},
+        {"id": "p1_x0.9", "what": "as in probit", "margin": 0.05},
+        {"id": "ate_latent", "what": "as in probit, the latent effect including tau_0", "margin": 0.15},
+        {"id": "ate_prob", "what": "as in probit", "margin": 0.03},
+        {"id": "tau0", "what": "posterior mean of tau_0 on the latent scale", "margin": 0.25}
+      ]
+    },
+    {
+      "id": "treatment_matrix",
+      "option": "a treatment matrix of two columns (vector leaf)",
+      "data_seed": 20261214, "package_seed": 20261214,
+      "data": "n = 400; from StableRNG(data_seed): x1 = rand(n), x2 = rand(n), z1 = rand(n), z2 = randn(n), e = randn(n). y = 2 sin(2 pi x1) + (1 + x1) z1 + (x2 - 1) z2 + 0.5 e. No propensity (propensity = nothing, include_pi = :none; engine propensity_covariate = 'none'). Probes for mu: x1 in {0.1, 0.5, 0.9}, x2 = 0.5; for the first effect x1 in {0.1, 0.5, 0.9}, x2 = 0.5; for the second x2 in {0.1, 0.5, 0.9}, x1 = 0.5.",
+      "settings": {"outcome": "gaussian", "tau0": false, "propensity": "none", "treatment_columns": 2},
+      "functionals": [
+        {"id": "mu_x0.1", "what": "posterior mean of mu at x1 = 0.1 (both treatments zero), original units", "margin": 0.1},
+        {"id": "mu_x0.5", "what": "the same at x1 = 0.5", "margin": 0.1},
+        {"id": "mu_x0.9", "what": "the same at x1 = 0.9", "margin": 0.1},
+        {"id": "cate1_x0.1", "what": "posterior mean of the first column's effect at x1 = 0.1", "margin": 0.15},
+        {"id": "cate1_x0.5", "what": "the same at x1 = 0.5", "margin": 0.15},
+        {"id": "cate1_x0.9", "what": "the same at x1 = 0.9", "margin": 0.15},
+        {"id": "cate2_x0.1", "what": "posterior mean of the second column's effect at x2 = 0.1", "margin": 0.15},
+        {"id": "cate2_x0.5", "what": "the same at x2 = 0.5", "margin": 0.15},
+        {"id": "cate2_x0.9", "what": "the same at x2 = 0.9", "margin": 0.15},
+        {"id": "ate1", "what": "posterior mean of the average first-column effect over the training rows", "margin": 0.1},
+        {"id": "ate2", "what": "the same for the second column", "margin": 0.1},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation", "margin": "5 percent of the package's value"}
+      ]
+    },
+    {
+      "id": "treatment_matrix_intercept",
+      "option": "a treatment matrix with the treatment intercept (one tau_0 per column)",
+      "data_seed": 20261214, "package_seed": 20261215,
+      "data": "the data of the workload treatment_matrix",
+      "settings": {"outcome": "gaussian", "tau0": true, "propensity": "none", "treatment_columns": 2},
+      "functionals": [
+        {"id": "mu_x0.1", "what": "as in treatment_matrix", "margin": 0.1},
+        {"id": "mu_x0.5", "what": "as in treatment_matrix", "margin": 0.1},
+        {"id": "mu_x0.9", "what": "as in treatment_matrix", "margin": 0.1},
+        {"id": "cate1_x0.1", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "cate1_x0.5", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "cate1_x0.9", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "cate2_x0.1", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "cate2_x0.5", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "cate2_x0.9", "what": "as in treatment_matrix, including tau_0", "margin": 0.15},
+        {"id": "ate1", "what": "as in treatment_matrix", "margin": 0.1},
+        {"id": "ate2", "what": "as in treatment_matrix", "margin": 0.1},
+        {"id": "tau0_1", "what": "posterior mean of the first column's tau_0, original units", "margin": 0.25},
+        {"id": "tau0_2", "what": "the same for the second column", "margin": 0.25},
+        {"id": "sigma", "what": "as in treatment_matrix", "margin": "5 percent of the package's value"}
+      ]
+    },
+    {
+      "id": "random_effects",
+      "option": "random intercepts inside bcf",
+      "data_seed": 20261216, "package_seed": 20261216,
+      "data": "n = 400; from StableRNG(data_seed): x1 = rand(n), x2 = rand(n), u = rand(n), e = randn(n). Group of row i: g_i = mod1(i, 5) (labels 1 to 5), effects (-1, -0.5, 0, 0.5, 1). pi = 0.2 + 0.6 x1, z = 1{u < pi}, y = sin(2 pi x1) + effect[g_i] + (1 + x2) z + 0.5 e. Propensity supplied, prognostic forest only. Effect probes x2 in {0.1, 0.5, 0.9}, x1 = 0.5.",
+      "settings": {"outcome": "gaussian", "tau0": false, "propensity": "prognostic", "groups": 5},
+      "functionals": [
+        {"id": "rfx_c1", "what": "posterior mean of the centered effect of group 1, b_1 - mean_g b_g (per draw), original units; the overall level of the effects is shared with the prognostic forest and is not compared", "margin": 0.1},
+        {"id": "rfx_c2", "what": "the same for group 2", "margin": 0.1},
+        {"id": "rfx_c3", "what": "the same for group 3", "margin": 0.1},
+        {"id": "rfx_c4", "what": "the same for group 4", "margin": 0.1},
+        {"id": "rfx_c5", "what": "the same for group 5", "margin": 0.1},
+        {"id": "cate_x0.1", "what": "posterior mean of tau(x) at x2 = 0.1", "margin": 0.15},
+        {"id": "cate_x0.5", "what": "the same at x2 = 0.5", "margin": 0.15},
+        {"id": "cate_x0.9", "what": "the same at x2 = 0.9", "margin": 0.15},
+        {"id": "ate", "what": "posterior mean of the average effect over the training rows", "margin": 0.1},
+        {"id": "sigma", "what": "posterior mean of the noise standard deviation", "margin": "5 percent of the package's value"}
+      ]
+    },
+    {
+      "id": "variance_forest",
+      "option": "a variance forest inside bcf",
+      "data_seed": 20261217, "package_seed": 20261217,
+      "data": "n = 500; from StableRNG(data_seed): x1 = rand(n), x2 = rand(n), u = rand(n), e = randn(n). z = 1{u < 0.5}, y = sin(2 pi x1) + (1 + x2) z + (0.25 + 0.75 x1) e. No propensity in either arm. Probes for mu and the conditional standard deviation x1 in {0.1, 0.5, 0.9}, x2 = 0.5; for the effect x2 in {0.1, 0.5, 0.9}, x1 = 0.5.",
+      "settings": {"outcome": "gaussian", "tau0": false, "propensity": "none", "ntrees_variance": 20},
+      "functionals": [
+        {"id": "csd_x0.1", "what": "posterior mean of the conditional noise standard deviation sqrt(sigma2 exp(g(x))) at x1 = 0.1, original units", "margin": "10 percent of the package's value"},
+        {"id": "csd_x0.5", "what": "the same at x1 = 0.5", "margin": "10 percent of the package's value"},
+        {"id": "csd_x0.9", "what": "the same at x1 = 0.9", "margin": "10 percent of the package's value"},
+        {"id": "mu_x0.1", "what": "posterior mean of mu at x1 = 0.1", "margin": 0.1},
+        {"id": "mu_x0.5", "what": "the same at x1 = 0.5", "margin": 0.1},
+        {"id": "mu_x0.9", "what": "the same at x1 = 0.9", "margin": 0.1},
+        {"id": "cate_x0.1", "what": "posterior mean of tau(x) at x2 = 0.1", "margin": 0.15},
+        {"id": "cate_x0.5", "what": "the same at x2 = 0.5", "margin": 0.15},
+        {"id": "cate_x0.9", "what": "the same at x2 = 0.9", "margin": 0.15},
+        {"id": "ate", "what": "posterior mean of the average effect over the training rows", "margin": 0.1}
+      ]
+    }
+  ],
+  "runs": {
+    "package": "per workload bcf(...; nchains = 8, seed = package_seed, nburn = 500, nsave = 1000, ngfr = 0)",
+    "engine": "per workload 8 runs of bcf with random_seed 1 to 8, num_gfr = 0, num_burnin = 500, num_mcmc = 1000, num_threads = 1",
+    "arms": {
+      "P": "the package, with the workload's settings",
+      "E": "the engine, with the matched settings of 'conversion'"
+    }
+  },
+  "decision": "Per functional: the difference D of the means of the per-chain posterior means (package minus engine) and its standard error SE = sqrt(s_p^2 / 8 + s_e^2 / 8) from the between-chain standard deviations. pass: |D| + 2 SE <= margin and SE <= margin / 4. fail: |D| - 2 SE > margin. Otherwise inconclusive. A workload's comparison passes when every functional passes, fails when any fails, and is otherwise inconclusive.",
+  "comparisons": [
+    {"id": "intercept", "workload": "intercept", "predicted": "pass", "why": "the same model and matched priors; the intercept's conditional is the same normal in both (no weights, no variance forest); tau0 is the functional most at risk (regime)"},
+    {"id": "probit", "workload": "probit", "predicted": "pass", "why": "the same probit model with the same offset qnorm(mean(y)), the prognostic leaf variance matched and the same delta_max calibration of the treatment leaf variance"},
+    {"id": "probit_intercept", "workload": "probit_intercept", "predicted": "pass", "why": "as probit; the engine centres the latent variable by its offset before the intercept's update, as the package does; tau0 most at risk"},
+    {"id": "treatment_matrix", "workload": "treatment_matrix", "predicted": "pass", "why": "both fit a vector leaf N(0, v I) on the treatment matrix as basis with v matched"},
+    {"id": "treatment_matrix_intercept", "workload": "treatment_matrix_intercept", "predicted": "pass", "why": "as treatment_matrix with a two-dimensional tau_0 of prior N(0, V0 I) in both; tau0_1 and tau0_2 most at risk"},
+    {"id": "random_effects", "workload": "random_effects", "predicted": "pass", "why": "with 80 rows per group the centered group effects are dominated by the data; the engine's different variance-component update (registered divergence) changes only the shrinkage of effects whose prior variance is far larger than their likelihood variance"},
+    {"id": "variance_forest", "workload": "variance_forest", "predicted": "pass", "why": "the same log-linear variance forest and leaf prior, the scale sigma2 fixed in the engine and held within 0.14 percent in the package; the conditional standard deviation is the functional most at risk (regime)"}
+  ],
+  "not_screened": [
+    {"option": "potential_outcomes(fit; rho)", "reason": "StochTree 0.4.5's bcf has no potential-outcomes output under an assumed correlation; nothing to compare. It rests on the package's own tests (closed forms and the joint-law check)."},
+    {"option": "the treated variance forest (ntrees_variance_tau), min_arm_n, cate_gp, arm_variances, the half-Cauchy and half-normal scales", "reason": "StochTree 0.4.5's bcf has none of them (the first three are XBART and XBCF-GP options, decision 0021 item 4)"},
+    {"option": "adaptive_coding", "reason": "StochTree has it, but it is not part of decision 0021 item 3; not screened here"},
+    {"option": "tau_0 with observation weights or with a variance forest", "reason": "the engine's tau_0 update uses Z'Z and Z'r without the observation weights and without the variance forest's precisions (R/bcf.R); its conditional is not the model's, so there is no matched target"},
+    {"option": "the random-effects variance component", "reason": "registered divergence rfx_variance_component_update: the engine draws it from IG(a + G, b + sum xi^2), not the conditional of its stated prior; not a matched target"},
+    {"option": "random effects or a variance forest with observation weights", "reason": "the engine creates its random-effects dataset without the weights and lets a variance forest overwrite them (weights-models-manifest.json, not_compared)"},
+    {"option": "probit with random effects, random slopes (rfx_basis), StochTree's 'intercept_plus_treatment' random-effects specification, probit with several treatment columns", "reason": "not declared, to keep the screen to one option or one pair per workload; the package's blocks are the same as in the screened workloads"},
+    {"option": "probit with a variance forest", "reason": "refused by both engines"},
+    {"option": "grow-from-root warm starts (ngfr, num_gfr)", "reason": "a warm start, not a property of the posterior"}
+  ],
+  "amendments": []
+}
