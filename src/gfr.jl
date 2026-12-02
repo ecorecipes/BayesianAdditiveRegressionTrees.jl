@@ -90,7 +90,10 @@ The same sweeps exist for a [`BasisSampler`](@ref)
 with the coefficients of a leaf integrated out of the split weights), and
 inside [`bcf`](@ref), [`bart_basis`](@ref), [`bart_random_effects`](@ref),
 [`bart_heteroskedastic`](@ref) and [`bart_cloglog`](@ref) through their
-keyword `ngfr`.
+keyword `ngfr`; each of these takes the multiplier as well
+(`nosplit_penalty`; `nosplit_penalty_mu` and `nosplit_penalty_tau` in `bcf`,
+`variance_nosplit_penalty` for the variance ensemble of
+`bart_heteroskedastic`).
 
 Only the default `constraint_policy = :local_legal_rule_prior` is
 supported; the globally conditioned prior is not a product of local draws

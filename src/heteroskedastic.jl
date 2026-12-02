@@ -203,6 +203,8 @@ ensemble, of the variance ensemble and of the scale `sigma2`.
 - `ngfr`, `num_features_subsample`, `variance_num_features_subsample`: the
   grow-from-root warm-start sweeps per chain and the feature subsamples of
   the mean and the variance ensembles (`0` and `nothing` without them).
+- `nosplit_penalty`, `variance_nosplit_penalty`: XBART's multipliers of the
+  "no split" weight in those sweeps of either ensemble (`1.0` without them).
 
 # Example
 
@@ -237,6 +239,9 @@ struct HeteroskedasticFit
     ngfr::Int
     num_features_subsample::Union{Nothing,Int}
     variance_num_features_subsample::Union{Nothing,Int}
+    # XBART's no-split multipliers of those sweeps (fit format 11).
+    nosplit_penalty::Float64
+    variance_nosplit_penalty::Float64
 end
 
 function Base.show(io::IO, fit::HeteroskedasticFit)
@@ -258,6 +263,7 @@ const _HETERO_REFUSED = (:prior_only, :outcome, :float_type, :chain, :sample_lea
                          variance_min_leaf_n = 5, variance_max_depth = nothing,
                          ngfr = 0, num_features_subsample = nothing,
                          variance_num_features_subsample = nothing,
+                         nosplit_penalty = 1.0, variance_nosplit_penalty = 1.0,
                          kwargs...) -> HeteroskedasticFit
 
 Fit BART with a learned conditional variance:
@@ -284,7 +290,11 @@ leaves' inverse-gamma prior integrated out of the split weights, as
 StochTree grows its variance forest. They are an approximate warm start and
 are never kept; `num_features_subsample` and
 `variance_num_features_subsample` subsample the predictors of each regrown
-tree of either ensemble. Known observation weights (`weights`, `weight_convention`, as
+tree of either ensemble, and `nosplit_penalty` and `variance_nosplit_penalty`
+multiply the weight of "no split" in those sweeps of either ensemble
+(XBART's no-split penalty; see [`grow_from_root!`](@ref)), changing the warm
+start, not the posterior; given other than one without `ngfr > 0` they raise
+`ArgumentError`. Known observation weights (`weights`, `weight_convention`, as
 for [`bart`](@ref)) divide the variance of observation `i`:
 `e_i ~ N(0, s^2 sigma2 exp(g(x_i)) / w_i)` for precision weights; both
 ensembles' conditionals are weighted accordingly. They are precision
@@ -328,7 +338,8 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     variance_calibration::Real = 1.5, variance_shape = nothing, variance_scale = nothing,
     variance_alpha::Real = 0.95, variance_beta::Real = 2.0, variance_min_leaf_n = 5,
     variance_max_depth = nothing, ngfr = 0, num_features_subsample = nothing,
-    variance_num_features_subsample = nothing, kwargs...)
+    variance_num_features_subsample = nothing, nosplit_penalty = 1.0,
+    variance_nosplit_penalty = 1.0, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -360,6 +371,10 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
     _check_subsample_needs_gfr("variance_num_features_subsample",
         variance_num_features_subsample, warm)
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
+    vpenalty = _check_nosplit_penalty("variance_nosplit_penalty", variance_nosplit_penalty)
+    _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
+    _check_penalty_needs_gfr("variance_nosplit_penalty", vpenalty, warm)
     p = size(first_sampler.data.bins, 2)
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample, p)
     vsubsample = _check_features_subsample("variance_num_features_subsample",
@@ -370,8 +385,9 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
                   BARTSampler(X, y; ntrees = ntrees, rng = streams[c], kwargs...)
         ve = _VarianceEnsemble(sampler.data, vprior, m, Float64(a), Float64(b))
         precision = ones(length(ve.g))
-        mean_ws = warm > 0 ? _GFRWorkspace(sampler.data) : nothing
-        var_ws = warm > 0 ? _GFRKernelWorkspace(sampler.data, 2) : nothing
+        mean_ws = warm > 0 ? _GFRWorkspace(sampler.data; nosplit_penalty = penalty) : nothing
+        var_ws = warm > 0 ? _GFRKernelWorkspace(sampler.data, 2; nosplit_penalty = vpenalty) :
+                 nothing
         ones_ = warm > 0 ? ones(length(ve.g)) : Float64[]
         # One sweep: the mean ensemble and sigma2 given g, then g; exact, or
         # grow-from-root with `gfr = true`.
@@ -420,7 +436,7 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     return HeteroskedasticFit(first_sampler.data, _pool_chains([p.trees for p in parts]),
         _pool_chains([p.vtrees for p in parts]), _chain_matrix([p.sigma2 for p in parts]),
         Float64(a), Float64(b), raw, weights === nothing ? :none : convention, realized,
-        draws, warmup, step, chains, warm, subsample, vsubsample)
+        draws, warmup, step, chains, warm, subsample, vsubsample, penalty, vpenalty)
 end
 
 function _hetero_sum(trees::Vector{Tree{Float64}}, bins::AbstractMatrix, i::Int)

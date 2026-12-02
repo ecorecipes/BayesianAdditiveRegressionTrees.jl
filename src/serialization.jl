@@ -149,10 +149,18 @@
 # 1 to 9 (a run that updated the split probabilities by the
 # Metropolis-Hastings step, the only update those versions had). No
 # fingerprint changes: neither key enters a canonical string when false.
+#
+# Version 11 (unreleased; decision 0021 item 5b, backlog gap 22 item 1) adds
+# the fields of `_FIELDS_ADDED_V11`: XBART's no-split multiplier of the
+# grow-from-root sweeps in `bart_basis`, `bart_random_effects`,
+# `bart_cloglog` (`nosplit_penalty`) and `bart_heteroskedastic`
+# (`nosplit_penalty`, `variance_nosplit_penalty`), each 1.0 in a record of
+# version 1 to 10 (the unmodified weight, the only one those versions had).
+# No fingerprint changes: these fits have no transition configuration.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 10
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+const _FIT_FORMAT_VERSION = 11
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -302,10 +310,23 @@ const _FIELDS_ADDED_V10 = let no = () -> _node("bool", "v" => false)
     )
 end
 
+# Type name => the fields added in version 11, each with a function giving the
+# node of its value in a record of version 1 to 10.
+const _FIELDS_ADDED_V11 = let unit = () -> _node("float", "type" => "Float64", "v" => 1.0)
+    Dict{String,Vector{Pair{String,Function}}}(
+        # XBART's no-split multiplier of the grow-from-root sweeps in the
+        # models of gap 11 (gap 22 item 1, decision 0021 item 5b).
+        "BasisFit" => ["nosplit_penalty" => unit],
+        "RandomEffectsFit" => ["nosplit_penalty" => unit],
+        "CloglogFit" => ["nosplit_penalty" => unit],
+        "HeteroskedasticFit" => ["nosplit_penalty" => unit, "variance_nosplit_penalty" => unit],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
-    10 => _FIELDS_ADDED_V10)
+    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

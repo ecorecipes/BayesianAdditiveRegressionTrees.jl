@@ -212,6 +212,8 @@ ensemble, of the group random effects and of the noise standard deviation.
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 - `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
   chain and their feature subsample (`0` and `nothing` without them).
+- `nosplit_penalty`: XBART's multiplier of the "no split" weight in those
+  sweeps (`1.0` without it).
 
 # Example
 
@@ -246,6 +248,8 @@ struct RandomEffectsFit
     # (fit format 5).
     ngfr::Int
     num_features_subsample::Union{Nothing,Int}
+    # XBART's no-split multiplier of those sweeps (fit format 11).
+    nosplit_penalty::Float64
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
@@ -261,7 +265,8 @@ const _RFX_REFUSED = (:prior_only, :chain, :sample_leaf_scale)
 """
     bart_random_effects(X, y, groups; basis = nothing, nsave = 1000, nburn = 1000,
                         nthin = 1, nchains = 1, ngfr = 0,
-                        num_features_subsample = nothing, seed = nothing, rng = nothing,
+                        num_features_subsample = nothing, nosplit_penalty = 1.0,
+                        seed = nothing, rng = nothing,
                         rfx_shape = 1.0, rfx_scale = 1.0, working_variance = 1.0,
                         kwargs...) -> RandomEffectsFit
 
@@ -287,7 +292,10 @@ trees are regrown from the root ([`grow_from_root!`](@ref)) against the
 response with the current random effects removed, then the random effects
 are drawn as in a sweep. They are an approximate warm start and are never
 kept; `num_features_subsample` subsamples the predictors of each regrown
-tree.
+tree, and `nosplit_penalty` multiplies the weight of "no split" in those
+sweeps (XBART's no-split penalty; see [`grow_from_root!`](@ref)), changing
+the warm start, not the posterior; given other than one without `ngfr > 0`
+it raises `ArgumentError`.
 The other keywords go to [`BARTSampler`](@ref); the model is Gaussian and
 `prior_only` is not supported. Known observation weights (`weights`,
 `weight_convention`, as for [`bart`](@ref)) scale the noise variance of each
@@ -321,7 +329,7 @@ true
 """
 function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
     basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
-    num_features_subsample = nothing, seed = nothing,
+    num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
     rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
     working_variance::Real = 1.0, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
@@ -358,6 +366,8 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
     first_sampler = BARTSampler(X, y; rng = streams[1], kwargs...)
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
+    _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
         size(first_sampler.data.bins, 2))
     warm > 0 && _check_gfr_sampler(first_sampler)
@@ -370,7 +380,8 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         scale = Float64(sampler.data.transform.scale)
         effects_t = zeros(n)
         partial = zeros(n)
-        gfr_workspace = warm > 0 ? _GFRWorkspace(sampler.data) : nothing
+        gfr_workspace = warm > 0 ? _GFRWorkspace(sampler.data; nosplit_penalty = penalty) :
+                        nothing
         # One sweep: the trees and sigma2 given the random effects (exact, or
         # grow-from-root with `gfr = true`), then the random-effects block.
         function sweep!(gfr::Bool = false)
@@ -418,7 +429,7 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         _pool_chains_last([p.group_variance for p in parts]),
         _chain_matrix([p.sigma for p in parts]), Vector{Any}(labels), B, group,
         Vector{Float64}(s1.raw_weights), s1.weight_convention, realized, draws, warmup, step,
-        chains, warm, subsample)
+        chains, warm, subsample, penalty)
 end
 
 """

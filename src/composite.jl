@@ -464,7 +464,8 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
         "(row_block is an option of bart and BARTSampler)"))
     haskey(kwargs, :nosplit_penalty) && throw(NotImplementedError("nosplit_penalty",
         repr(kwargs[:nosplit_penalty]), "no no-split multiplier in bart_composite " *
-        "(nosplit_penalty is an option of bart, bcf and grow_from_root!)"))
+        "(nosplit_penalty is an option of bart, bcf, bart_basis, bart_random_effects, " *
+        "bart_heteroskedastic, bart_cloglog and grow_from_root!)"))
     if haskey(kwargs, :float_type) && kwargs[:float_type] !== Float64
         throw(NotImplementedError("float_type", repr(kwargs[:float_type]),
             "Float64 in bart_composite"))

@@ -60,6 +60,8 @@ log-log model for a binary or ordinal outcome.
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`.
 - `ngfr`, `num_features_subsample`: the grow-from-root warm-start sweeps per
   chain and their feature subsample (`0` and `nothing` without them).
+- `nosplit_penalty`: XBART's multiplier of the "no split" weight in those
+  sweeps (`1.0` without it).
 
 # Example
 
@@ -92,6 +94,8 @@ struct CloglogFit
     # (fit format 5).
     ngfr::Int
     num_features_subsample::Union{Nothing,Int}
+    # XBART's no-split multiplier of those sweeps (fit format 11).
+    nosplit_penalty::Float64
 end
 
 function Base.show(io::IO, fit::CloglogFit)
@@ -317,8 +321,8 @@ end
                  alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
                  leaf_prior_calibration = 1.5, leaf_shape = nothing, leaf_rate = nothing,
                  cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing,
-                 ngfr = 0, num_features_subsample = nothing, seed = nothing,
-                 rng = nothing) -> CloglogFit
+                 ngfr = 0, num_features_subsample = nothing, nosplit_penalty = 1.0,
+                 seed = nothing, rng = nothing) -> CloglogFit
 
 Fit BART with a complementary log-log link to a binary or ordinal outcome.
 `y` holds integer labels whose distinct values are consecutive (for example
@@ -354,7 +358,10 @@ With `ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps
 from the root with its leaves' gamma prior integrated out of the split
 weights given the latents, then the increments. They are an approximate
 warm start and are never kept; `num_features_subsample` subsamples the
-predictors of each regrown tree.
+predictors of each regrown tree, and `nosplit_penalty` multiplies the weight
+of "no split" in those sweeps (XBART's no-split penalty; see
+[`grow_from_root!`](@ref)), changing the warm start, not the posterior;
+given other than one without `ngfr > 0` it raises `ArgumentError`.
 Observation weights and change and swap moves are not offered: the model
 has no noise variance for a weight to scale. Passing `weights` or
 `weight_convention` other than `nothing` raises a `NotImplementedError`
@@ -385,7 +392,7 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0, min_leaf_n = 1, max_depth = nothing,
     leaf_prior_calibration::Real = 1.5, leaf_shape = nothing, leaf_rate = nothing,
     cutpoint_shape = 2.0, cutpoint_rate = 2.0, cutpoints = nothing, ngfr = 0,
-    num_features_subsample = nothing, seed = nothing,
+    num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
     rng = nothing, weights = nothing, weight_convention = nothing)
     _refuse_observation_weights("bart_cloglog", weights, weight_convention; planned = true,
         reason = "the model has no noise variance for a weight to scale")
@@ -409,6 +416,8 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     chains = _check_integer("nchains", nchains; min = 1)
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
+    penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
+    _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
         size(data.bins, 2))
     streams, realized_seed = _chain_streams(seed, rng, chains)
@@ -422,7 +431,7 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
             zeros(n), zeros(n), streams[c])
         _cloglog_seg!(st)
         if warm > 0
-            workspace = _GFRKernelWorkspace(data, 2)
+            workspace = _GFRKernelWorkspace(data, 2; nosplit_penalty = penalty)
             for _ in 1:warm
                 _cloglog_gfr_sweep!(st, workspace, subsample)
             end
@@ -444,7 +453,7 @@ function bart_cloglog(X::AbstractMatrix, y::AbstractVector; ntrees = 50, nsave =
     parts = _run_chains(run_chain, chains)
     return CloglogFit(data, _pool_chains([p.trees for p in parts]),
         _pool_chains_last([p.gamma for p in parts]), labels, a, b, ag, bg, realized_seed, draws,
-        warmup, step, chains, warm, subsample)
+        warmup, step, chains, warm, subsample, penalty)
 end
 
 # Class probabilities of draw d for the linear predictor eta, into out[1:K].

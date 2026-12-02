@@ -4,6 +4,23 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **XBART's no-split multiplier in the other grow-from-root models
+  (decision 0021 item 5b, backlog gap 22 item 1); fit format version 11.**
+  `bart_basis`, `bart_random_effects` and `bart_cloglog` take
+  `nosplit_penalty`, and `bart_heteroskedastic` takes `nosplit_penalty` (mean
+  ensemble) and `variance_nosplit_penalty` (variance ensemble): the
+  multiplier `kappa` of the weight of "no split" in their grow-from-root
+  warm-start sweeps (He, Yalov and Hahn 2019, section 3.1 and its footnote),
+  as `bart` and `bcf` already had. It changes the warm start only; the exact
+  sweeps that follow target the same posterior. A value other than one
+  without `ngfr > 0`, or one that is not a positive finite number, raises an
+  `ArgumentError` naming the value. With the default `1.0` every draw is bit
+  for bit as before; no fingerprint changes (these fits have no transition
+  configuration). Fit format 11 adds `BasisFit.nosplit_penalty`,
+  `RandomEffectsFit.nosplit_penalty`, `CloglogFit.nosplit_penalty` and
+  `HeteroskedasticFit.nosplit_penalty`, `variance_nosplit_penalty`
+  (`_FIELDS_ADDED_V11`); a record of version 1 to 10 reads with `1.0`.
+  `bart_composite` still refuses the keyword.
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split

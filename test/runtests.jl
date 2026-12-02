@@ -236,6 +236,7 @@ reference_transition(; kwargs...) =
     # Backlog gap 22: XBART's no-split multiplier in the grow-from-root sweeps
     # and adaptive treatment coding in bcf.
     _inc("test_xbart_options.jl")
+    _inc("test_gfr_nosplit_models.jl")
     # M8: the R BART superset - logit, multinomial, time-to-event models,
     # hot-deck imputation.
     _inc("test_logit.jl")
