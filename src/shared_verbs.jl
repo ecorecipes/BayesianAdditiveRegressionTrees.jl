@@ -27,7 +27,7 @@
 const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
     BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
     FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit}
+    BMAFit,ParticleGibbsFit,LogLinearMultinomialFit}
 
 const _TimeToEventFit = Union{SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit}
 
@@ -80,7 +80,7 @@ end
 
 # The fit's own training rows, or `nothing` when it does not keep them.
 _pd_training(fit::Union{BARTFit,FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    RandomEffectsFit,BasisFit,CompositeFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
+    RandomEffectsFit,BasisFit,CompositeFit,LogLinearMultinomialFit}) = (_binned_rows(fit.data), fit.data.preprocessing)
 # A particle-Gibbs fit with subset split rules keeps its training rows coded
 # only (as a `FlexFit`, whose predictors it shares): the caller passes `X`.
 _pd_training(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? nothing :
@@ -276,7 +276,7 @@ function _pd_predict(fit::BARTFit{T}, X, rows) where {T}
     return _draws4(_predict!(dest, fit, X; offset = offset))
 end
 _pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    MultinomialFit,SoftFit,MIAFit}, X, rows) =
+    MultinomialFit,SoftFit,MIAFit,LogLinearMultinomialFit}, X, rows) =
     _draws4(predict(fit, X; draws = true))
 # A particle-Gibbs fit with linear leaves: its own basis at the training rows.
 _pd_predict(fit::ParticleGibbsFit, X, rows) = _pg_is_linear(fit) ?
@@ -437,7 +437,8 @@ end
 # The fit types with a generic method (every type with a prediction function
 # except `BARTFit`, whose one-variable method is in summaries.jl).
 const _PDFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
-    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit}
+    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit,
+    LogLinearMultinomialFit}
 
 """
     partial_dependence(fit, variable; grid = nothing, ngrid = 20, level = 0.95,
@@ -594,7 +595,7 @@ end
 
 """
     varcount(fit::Union{FixedDepthFit, MultivariateFit, ParticleGibbsFit, SoftFit,
-                        FlexFit}) -> Array{Int,3}
+                        FlexFit, LogLinearMultinomialFit}) -> Array{Int,3}
 
 The number of split rules in the ensemble that use each predictor at each
 retained draw, `nsave × nchains × p`, as for a [`BARTFit`](@ref): the sum
@@ -604,8 +605,10 @@ trees are shared). A fixed-depth tree is stored in heap order; a node counts
 when it and all its ancestors split. For a [`SoftFit`](@ref) it is the number
 of branches that split on each column, and for a [`FlexFit`](@ref) the
 counts of all its ensembles (the intercept's and each modifier's) added
-(`fit.varcounts` keeps them per ensemble). The other fit types refuse with
-an `ArgumentError` that says why.
+(`fit.varcounts` keeps them per ensemble). For a
+[`LogLinearMultinomialFit`](@ref) the rules of every category's trees are
+counted together. The other fit types refuse with an `ArgumentError` that
+says why.
 
 # Example
 
@@ -646,6 +649,7 @@ end
 # counts per ensemble (`nsave × nchains × p × ensembles`), summed here.
 varcount(fit::SoftFit) = copy(fit.varcounts)
 varcount(fit::FlexFit) = dropdims(sum(fit.varcounts; dims = 4); dims = 4)
+varcount(fit::LogLinearMultinomialFit) = _llm_varcounts(fit)
 
 varcount(fit::_AnyFit) = _throw_verb_refused("varcount", fit, _varcount_reason(fit))
 
@@ -663,8 +667,8 @@ _varcount_reason(fit) =
     "computed by the BARTFit and fixed-depth samplers only)"
 
 """
-    variable_inclusion(fit::Union{FixedDepthFit, MultivariateFit, ParticleGibbsFit};
-                       by = :variable)
+    variable_inclusion(fit::Union{FixedDepthFit, MultivariateFit, ParticleGibbsFit,
+                                  LogLinearMultinomialFit}; by = :variable)
         -> (; names, counts, proportions, inclusion_probability, mean_count,
               mean_proportion)
 
@@ -691,8 +695,8 @@ julia> inclusion.names, inclusion.inclusion_probability[2]
 (["x1", "x2"], 0.0)
 ```
 """
-function variable_inclusion(fit::Union{FixedDepthFit,MultivariateFit,ParticleGibbsFit};
-    by = :variable)
+function variable_inclusion(fit::Union{FixedDepthFit,MultivariateFit,ParticleGibbsFit,
+    LogLinearMultinomialFit}; by = :variable)
     if fit isa ParticleGibbsFit && _pg_is_subset(fit)
         # Subset split rules: one model column per input variable.
         _check_choice("by", by, _INCLUSION_LEVELS)
@@ -722,6 +726,7 @@ _inclusion_reason(fit) =
     acceptance_rates(fit::ParticleGibbsFit) -> (; overall)
     acceptance_rates(fit::SoftFit) -> NamedTuple
     acceptance_rates(fit::FlexFit) -> (; grow, prune, overall)
+    acceptance_rates(fit::LogLinearMultinomialFit) -> (; grow, prune, change, swap, overall)
 
 Metropolis-Hastings acceptance rates of the tree moves, accepted over
 proposed (`NaN` where none was proposed):
@@ -741,6 +746,8 @@ proposed (`NaN` where none was proposed):
   alphabetical order, pooled over chains and all sweeps.
 - `FlexFit`: grow and prune moves and `overall`, pooled over chains and all
   sweeps.
+- `LogLinearMultinomialFit`: grow, prune, change and swap moves and
+  `overall`, pooled over the categories' trees, chains and all sweeps.
 
 # Example
 
@@ -778,6 +785,8 @@ function acceptance_rates(fit::SoftFit)
 end
 
 acceptance_rates(fit::FlexFit) = _acceptance(fit.acceptance)
+
+acceptance_rates(fit::LogLinearMultinomialFit) = _acceptance(fit.acceptance)
 
 acceptance_rates(fit::_AnyFit) =
     _throw_verb_refused("acceptance_rates", fit, _acceptance_reason(fit))
@@ -889,9 +898,11 @@ end
 
 # The MCMC fit types other than `BARTFit`.
 const _ChainsFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
-    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit}
+    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit,
+    LogLinearMultinomialFit}
 
-_has_acceptance(::Union{MIAFit,MultivariateFit,ParticleGibbsFit,SoftFit,FlexFit}) = true
+_has_acceptance(::Union{MIAFit,MultivariateFit,ParticleGibbsFit,SoftFit,FlexFit,
+    LogLinearMultinomialFit}) = true
 _has_acceptance(fit::FixedDepthFit) = fit.move_counts !== nothing
 _has_acceptance(fit) = false
 

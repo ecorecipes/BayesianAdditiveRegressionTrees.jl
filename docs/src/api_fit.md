@@ -41,8 +41,8 @@ and, for the fit types whose `predict` returns its draws, here:
 credible_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
 posterior_predictive(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
 predictive_interval(::Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}, ::Any)
-credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit}, ::Any)
-posterior_predictive(::Union{CloglogFit, MultinomialFit}, ::Any)
+credible_interval(::Union{MultivariateFit, MultinomialFit, CloglogFit, LogLinearMultinomialFit}, ::Any)
+posterior_predictive(::Union{CloglogFit, MultinomialFit, LogLinearMultinomialFit}, ::Any)
 ```
 
 ## Extrapolation by local Gaussian processes

@@ -243,6 +243,8 @@ reference_transition(; kwargs...) =
     _inc("test_multinomial.jl")
     # Gap 19 of the superset audit: predictive draws of the categorical fits.
     _inc("test_categorical_predictive.jl")
+    # Decision 0021, item 2: Murray's (2021) log-linear multinomial BART.
+    _inc("test_loglinear_multinomial.jl")
     _inc("test_survival.jl")
     _inc("test_hotdeck.jl")
     # Backlog gap 6: the hot deck inside bart, once per chain.

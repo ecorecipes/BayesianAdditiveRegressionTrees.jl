@@ -83,6 +83,27 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `HeteroskedasticFit.nosplit_penalty`, `variance_nosplit_penalty`
   (`_FIELDS_ADDED_V11`); a record of version 1 to 10 reads with `1.0`.
   `bart_composite` still refuses the keyword.
+- **Murray's (2021) log-linear multinomial logistic BART (decision 0021,
+  item 2); fit format version 11.** `bart_loglinear_multinomial(X, y)`
+  (labels) or `bart_loglinear_multinomial(X, Y)` (an `n × K` count matrix)
+  fits `P(j | x) = f_j(x) / sum_l f_l(x)` with `log f_j` a sum of `ntrees`
+  trees per category, left unidentified as the paper recommends, and returns
+  a `LogLinearMultinomialFit`. The leaf prior is the paper's symmetric
+  conjugate mixture of a gamma and an inverse gamma, calibrated exactly
+  (`trigamma(c) = a0^2 / ntrees`, `d = exp(digamma(c))`, default
+  `a0 = 3.5 / sqrt(2)`, `ntrees = 100`). The sampler is the paper's: a
+  gamma latent per row, then each tree by grow, prune, change and swap moves
+  (weights 0.25, 0.25, 0.4, 0.1, this package's choice: the paper does not
+  state them) with the leaves integrated out, then the leaves from their
+  generalized inverse Gaussian and gamma mixture. `log K_nu` is computed by
+  the trapezoidal rule on its integral representation and GIG variates by
+  exact log-concave rejection, both the package's own. `predict`,
+  `fitted`, `class_probabilities`, `credible_interval`,
+  `posterior_predictive`, `partial_dependence`, `convergence_diagnostics`,
+  `Chains`, `varcount`, `variable_inclusion` and `acceptance_rates` take the
+  fit. Fit format 11 adds the fit type (`_TYPES_ADDED_V11`); a record of
+  version 1 to 10 holding one is refused as damaged. No fingerprint changes.
+  Not offered: weights, grow-from-root sweeps and the paper's count models.
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split

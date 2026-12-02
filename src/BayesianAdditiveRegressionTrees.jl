@@ -41,6 +41,9 @@ using SpecialFunctions: gamma_inc, gamma_inc_inv
 # The normal distribution function and quantile of the probit outcome, and
 # the log-gamma function of the Dirichlet split prior.
 using SpecialFunctions: erfc, erfcinv, loggamma
+# The digamma and trigamma functions of the log-linear multinomial model's
+# leaf-prior calibration (Murray 2021, Proposition 4.1).
+using SpecialFunctions: digamma, trigamma
 using StatsAPI: StatsAPI
 # Table input (roadmap M5, src/preprocessing.jl).
 using Tables: Tables
@@ -99,6 +102,8 @@ export HeteroskedasticFit, bart_heteroskedastic, conditional_variance
 export CompositeFit, bart_composite
 # M7 part 4: Bayesian causal forests and complementary log-log outcomes.
 export BCFFit, bcf, cate, ate, potential_outcomes, CloglogFit, bart_cloglog
+# Decision 0021, item 2: Murray's (2021) log-linear multinomial logistic BART.
+export LogLinearMultinomialFit, bart_loglinear_multinomial
 # M8: R BART superset (logit, multinomial, time-to-event, hot-deck).
 export LogitOutcome, LogitModelConfig, logit_model_config
 export MultinomialFit, bart_multinomial
@@ -208,6 +213,7 @@ include("composite.jl")
 include("bcf_stochtree_defaults.jl")
 include("bcf.jl")
 include("cloglog.jl")
+include("loglinear_multinomial.jl")
 # M9: the fixed-depth heap model and its sampler (src/fixeddepth.jl); the
 # KernelAbstractions backends are in ext/.
 include("fixeddepth_split.jl")

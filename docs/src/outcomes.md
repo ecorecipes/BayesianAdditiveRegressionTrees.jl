@@ -49,7 +49,10 @@ exact for this model. `construction = :one_vs_rest` is BART's `mbart2`: one
 binary model per category, combined by the softmax of the latent values.
 That is the product of independent one-against-rest posteriors, not the
 posterior of a multinomial logit model. Labels are matched by value; BART
-2.9.10 requires the labels `1, ..., K`.
+2.9.10 requires the labels `1, ..., K`. The multinomial logit model itself,
+with a sum of trees for each category's log odds, is
+[`bart_loglinear_multinomial`](@ref) (Murray 2021; see
+[Log-Linear Multinomial Outcomes](loglinear_multinomial.md)).
 
 ## Discrete-time survival
 
