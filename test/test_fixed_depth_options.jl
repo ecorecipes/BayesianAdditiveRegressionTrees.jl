@@ -642,8 +642,11 @@ end
         @test f1.leaf == f0.leaf && f1.error_precision == f0.error_precision
         @test f0.weights === nothing && f0.weight_convention === :none
         @test f1.weight_convention === :precision
-        @test_throws BART.NotImplementedError bart_multivariate(X, hcat(Y[:, 1], [0, 1, 0, 1, 1, 0]);
-            outcome_types = [:continuous, :binary], weights = w, nburn = 1, nsave = 1)
+        # A binary component with weights (decision 0021 item 5a; bartz's
+        # probit with error scales) is test/test_fixed_depth_mv_scales.jl.
+        @test bart_multivariate(X, hcat(Y[:, 1], [0, 1, 0, 1, 1, 0]);
+            outcome_types = [:continuous, :binary], weights = w, nburn = 1, nsave = 1,
+            seed = 1).weights == w
         @test_throws ArgumentError bart_multivariate(X, Y; weights = w[1:5], nburn = 1, nsave = 1)
         fw = bart_multivariate(X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1,
             weights = w, weight_convention = :sd_multiplier)

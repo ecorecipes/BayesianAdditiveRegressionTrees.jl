@@ -13,7 +13,9 @@
 # path and the CPU backend's, bit for bit (test/test_mia_device.jl bounds the
 # difference from Float64). With the rows split across a device list (backlog
 # gap 21: Metal with the CPU backend, or Metal twice) the chain equals the
-# single-device chain bit for bit.
+# single-device chain bit for bit. The multivariate model (decision 0021
+# item 5a) in Float32 on Metal gives the CPU backend's chain bit for bit in
+# every row mode, and its prediction equals the host's.
 
 using Test
 using BayesianAdditiveRegressionTrees
@@ -141,5 +143,47 @@ end
         @test fitted(fit; device = gpu, float_type = Float32) == fitted(fit; float_type = Float32)
         @test predict(fit, Xnew; draws = true, device = cpu) == predict(fit, Xnew; draws = true)
         @test_throws "has no Float64 support" predict(fit, Xnew; device = gpu)
+    end
+
+    @testset "multivariate model (decision 0021 item 5a)" begin
+        # Every row mode of the device kernels: plain sums, a mask, one weight
+        # per row, one weight per entry with a diagonal error precision (a
+        # binary component) and with a dense one (the K x K totals).
+        rng = Xoshiro(31)
+        n = 2 * 4096 + 700                                 # three work groups
+        X = rand(rng, n, 4)
+        Y = hcat(sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, n), X[:, 2] .- 0.3 .* randn(rng, n),
+            X[:, 3] .+ 0.1 .* randn(rng, n))
+        Yb = hcat(Y[:, 1], Float64.(X[:, 2] .+ 0.2 .* randn(rng, n) .> 0.5))
+        W = 0.5 .+ rand(rng, n, 3)
+        same_mv(a, b) = a.cut == b.cut && a.var == b.var && a.leaf == b.leaf &&
+                        a.count == b.count && a.error_precision == b.error_precision &&
+                        a.leaf_precision == b.leaf_precision && a.residual == b.residual &&
+                        a.target == b.target && BART._mv_leaf_index(a) == BART._mv_leaf_index(b)
+        for (name, YY, options) in (("plain", Y, (;)),
+            ("entries masked", Y, (; missing = rand(Xoshiro(2), n, 3) .< 0.1)),
+            ("a weight per row, binary", Yb, (; outcome_types = [:continuous, :binary],
+                weights = W[:, 1], sigma_mu_df = 5.0)),
+            ("a weight per entry, binary", Yb, (; outcome_types = [:continuous, :binary],
+                weights = W[:, 1:2], weight_convention = :sd_multiplier)),
+            ("a weight per entry, dense P", Y, (; weights = W)))
+            keywords = (max_depth = 5, ntrees = 12, float_type = Float32, refresh_every = 7,
+                seed = 17, options...)
+            a = sample!(MultivariateSampler(X, YY; device = gpu, keywords...), 15)
+            b = sample!(MultivariateSampler(X, YY; device = cpu, keywords...), 15)
+            @test occursin("MetalBackend", sprint(show, a))
+            @test same_mv(a, b)
+            @test BART._mv_check(a) < 1e-3
+        end
+        fit = bart_multivariate(X, Y; max_depth = 4, ntrees = 10, nburn = 5, nsave = 6,
+            nchains = 2, float_type = Float32, seed = 5, device = gpu, weights = W)
+        @test fit.device == "KernelAbstractions MetalBackend"
+        Xnew = rand(Xoshiro(9), 333, 4)
+        host = predict(fit, Xnew; draws = true, scale = :latent)
+        @test predict(fit, Xnew; draws = true, scale = :latent, device = gpu) == host
+        @test fitted(fit; device = gpu) == fitted(fit)
+        @test_throws "has no Float64 support" MultivariateSampler(X, Y; device = gpu, seed = 1)
+        @test_throws "has no Float64 support" predict(bart_multivariate(X, Y; max_depth = 2,
+            ntrees = 2, nburn = 1, nsave = 1, seed = 1), Xnew; device = gpu)
     end
 end

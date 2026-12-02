@@ -1,5 +1,7 @@
 # KernelAbstractions backends of the fixed-depth model (milestone M9), its
-# rows split across several devices (backlog gap 21, sharded section), and
+# rows split across several devices (backlog gap 21, sharded section), the
+# multivariate fixed-depth model (decision 0021 item 5a, in
+# BayesianAdditiveRegressionTreesKernelAbstractionsExt/multivariate.jl), and
 # MIA prediction (backlog gap 21, at the end of this file): the
 # row loops of the sampler and the sums over trees of prediction, as kernels
 # that run on any KernelAbstractions backend. Developed and tested on Apple
@@ -437,6 +439,10 @@ function BART._fd_forest_draws(device::KA.Backend, fit::BART.FixedDepthFit{T},
     KA.synchronize(device)
     return Array(out)
 end
+
+# ─── The multivariate model (decision 0021 item 5a) ─────────────────────────
+
+include(joinpath("BayesianAdditiveRegressionTreesKernelAbstractionsExt", "multivariate.jl"))
 
 # ─── Prediction of an MIA fit (backlog gap 21) ──────────────────────────────
 # The rules are compared as integer ranks computed on the host

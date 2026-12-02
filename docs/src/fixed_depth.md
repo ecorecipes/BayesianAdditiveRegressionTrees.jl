@@ -101,8 +101,9 @@ The options bartz offers on this model are keywords of
   None` does.
 - `weights` with `weight_convention` (`:precision` or `:sd_multiplier`, the
   latter bartz's `error_scale`): known per-row error scales, on the host.
-  [`bart_multivariate`](@ref) takes them too, one per row, for continuous
-  components.
+  [`bart_multivariate`](@ref) takes them too, one per row or one per entry
+  (bartz's `error_scale` of shape `(k, n)`), for continuous and binary
+  components ([Multivariate Outcomes](multivariate.md)).
 - `sample_leaf_scale = true` or an [`InverseGammaLeafScale`](@ref): the leaf
   variance is sampled (bartz's `sigma_mu_df = d` is `shape = d / 2`).
 

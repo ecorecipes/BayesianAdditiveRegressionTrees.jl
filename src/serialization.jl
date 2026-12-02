@@ -149,10 +149,17 @@
 # 1 to 9 (a run that updated the split probabilities by the
 # Metropolis-Hastings step, the only update those versions had). No
 # fingerprint changes: neither key enters a canonical string when false.
+#
+# Version 11 (unreleased; decision 0021 item 5a, the multivariate model's
+# error scales and device kernels) adds the fields of `_FIELDS_ADDED_V11`: a
+# `MultivariateFit`'s `device`, `"host"` in a record of version 1 to 10 (the
+# only engine those versions had). Its `weights` may now be an `n x K`
+# matrix (one weight per entry), which a reader of version 10 cannot hold.
+# No fingerprint changes.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 10
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)
+const _FIT_FORMAT_VERSION = 11
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -302,10 +309,20 @@ const _FIELDS_ADDED_V10 = let no = () -> _node("bool", "v" => false)
     )
 end
 
+# Type name => the fields added in version 11, each with a function giving the
+# node of its value in a record of version 1 to 10.
+const _FIELDS_ADDED_V11 = let host = () -> _node("string", "v" => "host")
+    Dict{String,Vector{Pair{String,Function}}}(
+        # The engine of the multivariate model's row loops (decision 0021
+        # item 5a).
+        "MultivariateFit" => ["device" => host],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
-    10 => _FIELDS_ADDED_V10)
+    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 

@@ -4,6 +4,33 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **The multivariate model's error scales and device kernels (decision 0021
+  item 5a); fit format version 11.** Ported from bartz 0.14.0 (MIT).
+  `bart_multivariate` and `MultivariateSampler` take `weights` as an
+  `n x K` matrix, one weight per entry (bartz's `error_scale` of shape
+  `(k, n)`): row `i` has error precision `D_i P D_i`, `D_i` the diagonal of
+  the square roots of its precisions. With a dense `P` a leaf carries the
+  `K x K` totals `sum d_a d_b` and `sum d_a d_b r_b` (bartz's `_mv_het`
+  kernels); with a diagonal `P`, per-component totals. Weights (one per row
+  or per entry) are now accepted with binary components, where they scale the
+  latent error, `P(y = 1) = Phi(f sqrt(omega))` (bartz's `step_z` with error
+  scales); they were refused before. `predict` and `posterior_predictive`
+  describe the model at unit weight. Unit weights give the unweighted chain
+  bit for bit, and every chain without these options is unchanged. The
+  default priors still ignore the weights (bartz weights its default error
+  scale; recorded divergence). `device` (a KernelAbstractions backend) runs
+  the row passes as kernels, with the decisions, latent draws and precision
+  updates on the host and a fixed reduction order, so a seed gives the same
+  chain bit for bit on Metal (`Float32`) and on the CPU backend; the host
+  loops sum in another order (in `Float64`, the same trees and leaves within
+  `1e-10` in the tests). `predict` and `fitted` take `device` and equal the
+  host bit for bit. A list of devices is refused (`NotImplementedError`).
+  Fit format 11 adds `MultivariateFit.device` (`_FIELDS_ADDED_V11`; `"host"`
+  in a record of version 1 to 10), and `MultivariateFit.weights` may be a
+  matrix. No fingerprint changes. Tests: `test/test_fixed_depth_mv_scales.jl`
+  (fixtures of bartz's functions run in float64, compared at `1e-11`;
+  closed-form conditionals; exact posteriors; Geweke),
+  `test/test_fixed_depth_mv_kernels.jl` and `test/gpu/test_metal.jl`.
 - **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
   A node's count of failed split attempts that reaches 2^52 (an eligible
   weight below about 2^-52) is no longer carried as a logarithm and split
