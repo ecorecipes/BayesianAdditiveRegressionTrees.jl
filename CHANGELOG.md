@@ -48,6 +48,15 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `test/fixtures/bart-review/`. Docstrings, error messages, the docs, the
   README and the vignettes no longer point to `lab/` paths; code comments
   name a design note instead. No behaviour changes.
+- **Benchmark reports in the repository (decision 0020).** The five reports
+  whose numbers the README, the docs and the vignettes quote (baseline, M6
+  gate and M9 GPU of 2026-11-28; within-chain threading and split-prior cost
+  of 2026-11-30) are copied, numbers unchanged, to `benchmark/reports/` with
+  an index, and the README, `docs/src/fixed_depth.md`,
+  `docs/src/threading.md`, `benchmark/README.md` and vignettes 05, 15 and 16
+  cite them by file. Home-directory paths in the checked-in profiler output
+  under `benchmark/results/` are replaced by `<repo>/`. No behaviour
+  changes.
 - **Wave 4 merged into one fit format 9.** The six format-9 branches (bcf
   scales, SoftBart addendum, bartMachine, live updates and the hot deck,
   flexBART, sharded probit BART) share one `_FIELDS_ADDED_V9` and one rule
