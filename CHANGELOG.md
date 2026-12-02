@@ -38,7 +38,7 @@ Every behaviour change adds an entry here. Released sections are not edited.
   particle Gibbs, `nosplit_penalty` in the gap 11 models, Murray's log-linear
   multinomial model, the multivariate model's error scales and device
   kernels) share one version 11: `_FIELDS_ADDED_V11` is the union of their
-  fields (`BCFFit`'s twelve, `ParticleGibbsFit.leaf_coefficients`,
+  fields (`BCFFit`'s twelve, and five more from the XBART items merged after (`variance_tau_trees`, `variance_tau_prior`, `variance_nosplit_penalty`, `variance_nosplit_penalty_tau`, `min_arm_n`), `ParticleGibbsFit.leaf_coefficients`,
   `nosplit_penalty` of `BasisFit`, `RandomEffectsFit`, `CloglogFit` and
   `HeteroskedasticFit` with the latter's `variance_nosplit_penalty`, and
   `MultivariateFit.device`) and `_TYPES_ADDED_V11` the union of their types
@@ -50,6 +50,36 @@ Every behaviour change adds an entry here. Released sections are not edited.
   multivariate screen at its second amendment (`long2`): 21 of 21 functionals
   pass on the development Mac and on the reference runner (parity record
   *bartz-multivariate*), where they said it was inconclusive at 17 of 21.
+- **XBCF-GP and the quantile hypercube (backlog gap 22 item 5, decision
+  0021 item 4); fit format version 11.** Written from Wang, He and Hahn
+  (2024), sections 3.3 and 4.2, and the approved specifications of the
+  "95% quantile" hypercube and of XBCF-GP (the reference engines' source was
+  not read by the implementer). `predict_gp` gains `hypercube = :quantile`
+  (and `hypercube_level`, default 0.95): on each predictor the box of a leaf
+  of `N` training rows runs between the order statistics of ranks `t + 1`
+  and `N - t`, `t = floor(N / 40)`; the length scale is the box's width (the
+  leaf's range when the width is zero) and the process is still fitted to all
+  the leaf's rows. The range box stays the default, bit for bit. `bcf` gains
+  `min_arm_n` (XBCF-GP's `Nmin`, off by default; binary treatment vector):
+  a rule of a treatment tree is legal only if each child it realises keeps
+  at least that many rows of each arm, part of the treatment trees' prior in
+  the sampler's moves, in the grow-from-root sweeps and in `logprior`,
+  `legal_rules` and `draw_tree` (the rule lives in the treatment sampler's
+  `TreePrior`, internal, and is never written to a record: a `TreePrior`'s
+  record is unchanged). New export `cate_gp(fit::BCFFit, Xtrain, Xnew; ...)`:
+  draws of the CATE with the treatment forest extrapolated by local Gaussian
+  processes outside each leaf's overlap box (the intersection of the treated
+  and control quantile boxes), fitted to the leaf's training rows inside it
+  with residuals divided by the arm's coding and noise `sigma_z^2 / (L b_z^2)`,
+  `L` the trees of both forests; a leaf without overlap is drawn from the
+  prior with every path predictor active; `theta = 0.1`,
+  `tau = sigma-hat^2 / L_tau`, at most `max_leaf_train = 100` rows. Gaussian
+  fits with one binary treatment, without weights, random effects or a
+  variance forest; `tau` must be given with `arm_variances`. `BCFFit` gains
+  `min_arm_n` (0 without the rule; added to `_FIELDS_ADDED_V11`, so a record
+  of version 1 to 10 reads as 0). `bcf` fits without `min_arm_n` are
+  unchanged. No comparison with the reference engines has been run. Tests in
+  `test/test_xbcf_gp.jl`.
 - **The rest of BCF (backlog gap 3, decision 0021 item 3); fit format
   version 11.** `bcf` gains a treatment intercept (`treatment_intercept`,
   `tau0_prior_variance`; `tau_0 ~ N(0, V0)` per treatment column, drawn from

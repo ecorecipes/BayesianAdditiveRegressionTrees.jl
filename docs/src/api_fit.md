@@ -56,6 +56,21 @@ the posterior draws, not a posterior predictive distribution of the model:
 the training data enter again at prediction. Rows inside every leaf's range
 are predicted exactly as by `predict`.
 
+With `hypercube = :quantile` the box that decides which rows are exterior is
+the paper's "95% quantile" hypercube (its section 3.3) instead of the range:
+on each predictor, the order statistics of ranks ``t + 1`` and ``N - t`` of
+the leaf's ``N`` training values, ``t = \lfloor N / 40 \rfloor``, so the
+same number of rows is trimmed from each end and a leaf of fewer than 40 rows
+keeps its range (`hypercube_level` sets another level). The process is still
+fitted to all the leaf's training rows. The tests check the ranks against
+exact integer arithmetic for every ``N`` up to 100,000, one extrapolated row
+of a hand-built tree against the conditional normal written out (including a
+box of zero width, whose length scale falls back to the leaf's range), and,
+draw by draw on a one-tree fit, that exactly the rows inside the box are
+predicted as by `predict`. The paper's engines use other ranks and select
+exterior rows differently; those differences are not reproduced. The
+extrapolation of a causal forest's treatment effect is [`cate_gp`](@ref).
+
 ```@docs
 predict_gp
 ```

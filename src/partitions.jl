@@ -233,6 +233,75 @@ function _legal_cut_range(bins::AbstractMatrix, v::Integer, rows, m::Int,
     return hi > lo ? (lo + 1, hi - lo) : (0, 0)
 end
 
+# The legal range of variable `v` under the policies of `prior`: the rows'
+# count `min_leaf_n` and, with an arm-count rule (XBCF-GP's `Nmin`, design
+# note specs/xbcf-gp), the count of each arm as well.
+@inline function _legal_cut_range(bins::AbstractMatrix, v::Integer, rows, prior::TreePrior,
+    hist::Vector{Int32})
+    rule = prior.arm_rule
+    rule === nothing && return _legal_cut_range(bins, v, rows, prior.min_leaf_n, hist)
+    return _arm_cut_range(bins, v, rows, prior.min_leaf_n, rule, hist)
+end
+
+# The order statistics of the bins of variable `v` over the rows `i` of
+# `rows` with `keep(i)`: the `m`-th smallest and the `m`-th largest, or
+# `(1, 0)` (an empty range) when fewer than `2m` rows are kept. As in
+# `_legal_cut_range`, at least `m` of the kept rows go left at cutpoint `k`
+# exactly when `k >= lo + 1`, and at least `m` go right exactly when `k <= hi`.
+function _kept_order_bins(keep, bins::AbstractMatrix, v::Integer, rows, m::Int,
+    hist::Vector{Int32})
+    lo = typemax(Int)
+    hi = -1
+    count = 0
+    for i in rows
+        keep(i) || continue
+        b = Int(bins[i, v])
+        lo = min(lo, b)
+        hi = max(hi, b)
+        count += 1
+    end
+    count >= 2 * m || return (1, 0)
+    hi > lo || return (1, 0)
+    for b in lo:hi
+        hist[b+1] = 0
+    end
+    for i in rows
+        keep(i) && (hist[Int(bins[i, v])+1] += Int32(1))
+    end
+    below = 0
+    while true
+        below += hist[lo+1]
+        below >= m && break
+        lo += 1
+    end
+    above = 0
+    while true
+        above += hist[hi+1]
+        above >= m && break
+        hi -= 1
+    end
+    return (lo, hi)
+end
+
+# The legal range with the arm-count rule: every child keeps at least `m`
+# rows and at least `rule.min_n` rows of each arm. Each condition is a
+# contiguous range of cutpoint indices (the counts on the left only grow with
+# the index), so the legal set is their intersection, again contiguous.
+function _arm_cut_range(bins::AbstractMatrix, v::Integer, rows, m::Int, rule::_ArmRule,
+    hist::Vector{Int32})
+    treated = rule.treated
+    lo, hi = _kept_order_bins(Returns(true), bins, v, rows, m, hist)
+    hi > lo || return (0, 0)
+    lo1, hi1 = _kept_order_bins(i -> treated[i], bins, v, rows, rule.min_n, hist)
+    lo = max(lo, lo1)
+    hi = min(hi, hi1)
+    hi > lo || return (0, 0)
+    lo0, hi0 = _kept_order_bins(i -> !treated[i], bins, v, rows, rule.min_n, hist)
+    lo = max(lo, lo0)
+    hi = min(hi, hi0)
+    return hi > lo ? (lo + 1, hi - lo) : (0, 0)
+end
+
 # Whether the node with rows `rows` at `depth` has any legal rule: `A_u` is
 # nonempty. Stops at the first variable that has one.
 function _has_legal_rule(bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer,
@@ -242,7 +311,9 @@ function _has_legal_rule(bins::AbstractMatrix, rows, prior::TreePrior, depth::In
     length(rows) >= 2 * m || return false
     for v in axes(bins, 2)
         _has_weight(prior, v) || continue
-        if m == 1
+        if prior.arm_rule !== nothing
+            _legal_cut_range(bins, v, rows, prior, hist)[2] > 0 && return true
+        elseif m == 1
             # The legal range `lo+1 : hi` is nonempty when two rows differ.
             _two_distinct(bins, v, rows) && return true
         else
@@ -299,7 +370,7 @@ function _enumerate_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32
     for v in axes(bins, 2)
         first, count = 0, 0
         if open && _has_weight(prior, v)
-            first, count = _legal_cut_range(bins, v, rows, m, hist)
+            first, count = _legal_cut_range(bins, v, rows, prior, hist)
             count > 0 && (nvariables += 1)
         end
         legal_first[v] = first
@@ -326,7 +397,7 @@ end
 
 function _enumerate_legal_lazy!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
     hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer)
-    prior.min_leaf_n == 1 ||
+    (prior.min_leaf_n == 1 && prior.arm_rule === nothing) ||
         return _enumerate_legal!(legal_first, legal_count, hist, bins, rows, prior, depth)
     open = _depth_permits(prior, depth) && length(rows) >= 2
     nvariables = 0
@@ -344,7 +415,7 @@ end
 @inline function _resolve_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
     hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, v::Integer)
     (legal_count[v] > 0 && legal_first[v] == 0) || return nothing
-    first, count = _legal_cut_range(bins, v, rows, prior.min_leaf_n, hist)
+    first, count = _legal_cut_range(bins, v, rows, prior, hist)
     legal_first[v] = first
     legal_count[v] = count
     return nothing
@@ -623,13 +694,24 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
         return rules
     end
     rows = [i for i in 1:n if _passes_through(tree, data.bins, i, node)]
+    rule = prior.arm_rule
     for v in 1:p
         _has_weight(prior, v) || continue
         legal = Int[]
         for k in eachindex(data.cutpoints[v])
             nleft = count(i -> _routes_left(data.bins[i, v], k), rows)
             nright = length(rows) - nleft
-            (nleft >= prior.min_leaf_n && nright >= prior.min_leaf_n) && push!(legal, k)
+            ok = nleft >= prior.min_leaf_n && nright >= prior.min_leaf_n
+            if ok && rule !== nothing
+                # Each arm's rows in each child.
+                for arm in (false, true)
+                    left = count(i -> rule.treated[i] == arm &&
+                                      _routes_left(data.bins[i, v], k), rows)
+                    right = count(i -> rule.treated[i] == arm, rows) - left
+                    ok &= left >= rule.min_n && right >= rule.min_n
+                end
+            end
+            ok && push!(legal, k)
         end
         isempty(legal) || push!(rules, (variable = v, cutpoints = legal))
     end

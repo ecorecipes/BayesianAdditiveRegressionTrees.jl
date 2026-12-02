@@ -64,7 +64,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
                 "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",
                 "rfx_groups", "rfx_basis", "variance_trees", "variance_prior",
                 "variance_tau_trees", "variance_tau_prior", "variance_nosplit_penalty",
-                "variance_nosplit_penalty_tau"],
+                "variance_nosplit_penalty_tau", "min_arm_n"],
             "ParticleGibbsFit" => ["leaf_coefficients"],
             "BasisFit" => ["nosplit_penalty"], "RandomEffectsFit" => ["nosplit_penalty"],
             "CloglogFit" => ["nosplit_penalty"],

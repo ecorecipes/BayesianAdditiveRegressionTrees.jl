@@ -219,6 +219,19 @@ function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
         weights === nothing ? :none : convention, Float64(sigma2), 0)
 end
 
+# The sampler `s` (not yet run) with the tree prior `prior` in place of its
+# own: every tree a root again, its legality decided by the new prior. Used
+# by `bcf` to give the treatment forest the arm-count rule (`min_arm_n`).
+function _basis_with_prior(s::BasisSampler, prior::TreePrior)
+    s.nsweeps == 0 || throw(ArgumentError("the prior of a sampler that has run is fixed"))
+    trees = [TreeState(s.data, prior) for _ in eachindex(s.trees)]
+    foreach(t -> refresh_leaf_stats!(t, s.zero_residual), trees)
+    return BasisSampler(s.data, s.basis, s.model, prior, s.proposal, s.leaf_covariance,
+        s.leaf_precision, s.logdet_covariance, s.sigest, s.sample_sigma2, trees,
+        s.coefficients, s.residual, s.zero_residual, s.workspace, s.rng, s.seed,
+        s.precision, s.raw_weights, s.weight_convention, s.sigma2, s.nsweeps)
+end
+
 function Base.show(io::IO, s::BasisSampler)
     n, p = size(s.data.bins)
     print(io, "BasisSampler(", n, " observations, ", p, " predictors, ", size(s.basis, 2),

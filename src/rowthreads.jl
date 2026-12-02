@@ -783,7 +783,7 @@ function _resolve_legal_rows!(par::_RowParallel, legal_first::Vector{Int32},
     legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
     rows::SubArray{Int32,1,Vector{Int32},Tuple{UnitRange{Int}},true}, prior::TreePrior,
     v::Integer)
-    if !(_row_shared(par, length(rows)) && prior.min_leaf_n == 1)
+    if !(_row_shared(par, length(rows)) && prior.min_leaf_n == 1 && prior.arm_rule === nothing)
         return _resolve_legal!(legal_first, legal_count, hist, bins, rows, prior, v)
     end
     (legal_count[v] > 0 && legal_first[v] == 0) || return nothing

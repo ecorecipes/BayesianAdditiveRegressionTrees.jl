@@ -272,6 +272,22 @@ function gaussian_model_config(data::BARTData;
 end
 
 # ─── Tree prior ─────────────────────────────────────────────────────────────
+
+# XBCF-GP's arm-count rule (Wang, He and Hahn 2024, section 4.2; backlog gap
+# 22 item 5, design note specs/xbcf-gp): a rule of a treatment tree is legal
+# only if each child keeps at least `min_n` training rows of each arm.
+# `treated[i]` is the arm of training row `i`. Counted on the children the
+# rule realises (rows of equal predictor code go the same way), so ties
+# cannot break it.
+struct _ArmRule
+    treated::Vector{Bool}
+    min_n::Int
+    function _ArmRule(treated::Vector{Bool}, min_n::Integer)
+        min_n >= 1 || throw(ArgumentError("min_arm_n must be at least 1, got $min_n"))
+        return new(treated, Int(min_n))
+    end
+end
+
 # Written from the review's AGENTS.md, section "Tree prior, rule
 # measure and legal support". The type and the nominal split probability are
 # here; the quantities that need a tree and data (`p_u`, the rule mass, the
@@ -384,13 +400,29 @@ struct TreePrior
     # nor change which variables are eligible. Under a Dirichlet split prior
     # the vector is the sampler's current state and changes between sweeps.
     log_weights::Union{Nothing,Vector{Float64}}
+    # XBCF-GP's arm-count rule (backlog gap 22 item 5, `bcf(...; min_arm_n)`):
+    # the treatment arm of every training row and the number of rows of each
+    # arm a child must keep, or `nothing`. Set only by `_with_arm_rule` on the
+    # treatment forest of `bcf`; never part of a saved fit.
+    arm_rule::Union{Nothing,_ArmRule}
 
     global function _tree_prior_unchecked(prior::TreePrior, variable_weights,
         log_weights::Union{Nothing,Vector{Float64}})
         return new(prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
             variable_weights, prior.constraint_policy, prior.variable_mass,
             prior.small_node_n, prior.small_node_split_factor, prior.grid,
-            prior.all_variables, log_weights)
+            prior.all_variables, log_weights, prior.arm_rule)
+    end
+
+    # The prior with the arm-count rule `rule` (or without one, `nothing`).
+    global function _with_arm_rule(prior::TreePrior, rule::Union{Nothing,_ArmRule})
+        rule === nothing || !prior.grid || throw(NotImplementedError("the arm-count rule",
+            "with constraint_policy = :globally_conditioned_prior",
+            "the default local legal-rule prior"))
+        return new(prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
+            prior.variable_weights, prior.constraint_policy, prior.variable_mass,
+            prior.small_node_n, prior.small_node_split_factor, prior.grid,
+            prior.all_variables, prior.log_weights, rule)
     end
 
     function TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
@@ -422,7 +454,8 @@ struct TreePrior
         log_weights = weights === nothing ? nothing : Float64[log(w) for w in weights]
         return new(_check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
             max_depth_checked, min_leaf_checked, weights, constraint_checked, mass_checked,
-            small_n, small_factor, grid, mass_checked === :uniform_all_variables, log_weights)
+            small_n, small_factor, grid, mass_checked === :uniform_all_variables, log_weights,
+            nothing)
     end
 end
 
@@ -444,6 +477,7 @@ function Base.show(io::IO, prior::TreePrior)
         prior.small_node_n > 0 && print(io, ", small_node_n = ", prior.small_node_n,
             ", small_node_split_factor = ", prior.small_node_split_factor)
     end
+    prior.arm_rule === nothing || print(io, ", min_arm_n = ", prior.arm_rule.min_n)
     print(io, ")")
     return nothing
 end

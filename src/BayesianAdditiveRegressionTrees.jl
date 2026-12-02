@@ -75,7 +75,7 @@ export noise_scale_estimate
 export BARTSampler, sample!, validate_sampler, move_counts
 export bart, BARTFit
 export predict, predict!, posterior_predictive, posterior_predictive!, sigma
-export credible_interval, predictive_interval, predict_gp
+export credible_interval, predictive_interval, predict_gp, cate_gp
 export fitted, residuals, nobs, response
 export acceptance_rates, tree_sizes, tree_depths, varcount
 # Gap 26 of the superset audit: BART.jl's posterior tree deviance.
