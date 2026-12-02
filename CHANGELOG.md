@@ -4,6 +4,20 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **DART's `augment`: latent counts above 2^52 are exact (decision 0020).**
+  A node's count of failed split attempts that reaches 2^52 (an eligible
+  weight below about 2^-52) is no longer carried as a logarithm and split
+  over the groups by Poisson draws; it is drawn exactly as a `BigInt`. The
+  count beyond 2^52 is a fresh geometric count (the exponential law is
+  memoryless), drawn from its independent binary digits; its split over the
+  groups is by successive binomials, each drawn by rejection from an
+  envelope that the binomial's log-concavity makes valid, with exact
+  comparisons against probabilities computed to at least 100 bits. The
+  parts sum to the total, and a group's sum moves to `BigInt` once it would
+  pass 2^53. Draws whose per-node counts stay below 2^52 and whose group
+  sums stay at most 2^53 are bit for bit as before; no fingerprint and no
+  fit format changes (the counts are not saved). The fixed-depth model's
+  rule for large counts is unchanged.
 - **DART's `augment` (backlog gap 24): Linero's data augmentation of the
   split probabilities; fit format version 10.** `DirichletSplitPrior(;
   augment = true)` replaces the independence Metropolis-Hastings update of

@@ -10,8 +10,15 @@
 # - the latent step in closed form: at one node with eligible weight P and
 #   blocked weight Q, the failed attempts are geometric (P(F = 0) = P,
 #   E F = Q / P, Var F = Q / P^2) and a group's share has mean
-#   (its blocked weight) / P; in the regime where the count is carried in
-#   logarithms, the mean of its log is -γ - log(-log(1 - P)) + log(share);
+#   (its blocked weight) / P; beyond 2^52, where the counts are BigInt, the
+#   mean of a share's log is -γ - log(-log(1 - P)) + log(share);
+# - the exact draws of counts beyond 2^52 (decision 0020): the Bernoulli,
+#   geometric and binomial samplers in BigInt against their exact laws, on
+#   small parameters (where they share the Float64 samplers' law) and huge
+#   ones, including low binary digits that a Float64 could not hold; the
+#   node's counts with the BigInt path forced on small counts and with the
+#   default limit, against the exact negative multinomial; the boundary at
+#   2^52; exact group sums past 2^53; a whole update with BigInt counts;
 # - the update of s on fixed trees, run as a chain, against the exact
 #   conditional Dir(s; α/G + c) prod_u 1 / P_u(s) by Gauss-Legendre
 #   quadrature (the same case as test_split_priors.jl), with negative
@@ -29,6 +36,7 @@
 # Seeds are fixed and were not selected. Thresholds: 5 Monte Carlo standard
 # errors, with a separate bound on each standard error.
 
+import Random
 using LinearAlgebra: SymTridiagonal, eigen
 
 const DAU_Z = 5.0
@@ -43,6 +51,13 @@ end
 dau_report(label, z) = REFERENCE_MODE.progress &&
                        println(stderr, "  DART augment, ", label, ": worst |z| = ",
     round(z; digits = 2))
+
+# A generator that returns scripted UInt64 digits, to check the exact
+# Bernoulli comparison digit by digit.
+struct DauDigits <: Random.AbstractRNG
+    digits::Vector{UInt64}
+end
+Random.rand(r::DauDigits, ::Random.SamplerType{UInt64}) = popfirst!(r.digits)
 
 # Worst |z| of batch means against exact values; whether every standard
 # error is within `max_se` (and positive where the value is not tiny).
@@ -269,7 +284,7 @@ end
             groups[i, :] .= state.latent
             zero_count += total[i] == 0
         end
-        @test all(==(-Inf), state.log_latent)
+        @test all(iszero, state.big_latent)
         @test all(isinteger, total)
         @test all(groups[:, 1] .== 0)
         # P(F = 0) = P, E F = Q / P, Var F = Q / P^2, and the shares w_v / P.
@@ -290,10 +305,10 @@ end
         @test se_mean < 0.01 && maximum(share_se) < 0.01
 
         # Eligible weight exp(-800) (only predictor 1 has a legal rule, and
-        # s_1 = exp(-800)): the counts are carried in logarithms. log F =
+        # s_1 = exp(-800)): the counts are BigInt (decision 0020). log F =
         # log E - log(-log(1 - P)) with E ~ Exp(1), and each group's share is
-        # its Poisson mean (relative spread far below double precision), so
-        # the mean of its log is -γ - log P + log(share).
+        # its binomial mean to a relative spread far below double precision,
+        # so the mean of its log is -γ - log P + log(share).
         state.log_s .= [-800.0, log(0.6), log(0.4)]
         for v in 1:4
             g = state.group[v]
@@ -303,23 +318,279 @@ end
         log_p_tiny = state.log_weights[1]
         log_q_one = BART._log_sum_weights(state.log_weights, tiny_blocked)
         @test log_p_tiny == -800.0 && abs(log_q_one) < 1e-15
-        nlog = 50_000
+        nlog = 20_000
         logs = zeros(nlog, 2)
+        float_counts = 0
         for i in 1:nlog
-            fill!(state.log_latent, -Inf)
+            fill!(state.latent, 0.0)
+            fill!(state.big_latent, BigInt(0))
             BART._draw_failed_attempts!(rng, state, tiny_blocked, log_p_tiny, log_q_one)
-            logs[i, 1] = state.log_latent[2]
-            logs[i, 2] = state.log_latent[3]
+            float_counts += any(!iszero, state.latent)
+            logs[i, 1] = Float64(log(BigFloat(state.big_latent[2])))
+            logs[i, 2] = Float64(log(BigFloat(state.big_latent[3])))
         end
-        @test all(isfinite, logs)
+        @test float_counts == 0 && all(isfinite, logs)
         expected = -Base.MathConstants.eulergamma - log_p_tiny .+ log.([0.6, 0.4])
         means = vec(sum(logs; dims = 1)) ./ nlog
         se = sqrt(pi^2 / 6 / nlog)
         z_log = maximum(abs.(means .- expected) ./ se)
-        dau_report("latent counts in logarithms", z_log)
+        dau_report("latent counts beyond 2^52 (BigInt)", z_log)
         @test z_log < DAU_Z
         # The two groups' logs differ by the log of their weight ratio.
         @test maximum(abs.(logs[:, 1] .- logs[:, 2] .- log(0.6 / 0.4))) < 1e-6
+    end
+
+    @testset "exact draws of large counts (decision 0020)" begin
+        # Above 2^52 the counts are drawn exactly in BigInt: a Bernoulli
+        # compared digit by digit with a uniform, a geometric from its
+        # independent binary digits, a binomial by rejection. Each is checked
+        # against its exact law, on small parameters (where the Float64
+        # samplers have the same law) and on huge ones.
+
+        # The Bernoulli on scripted base-2^64 digits of U: 2^-60 + 2^-100 has
+        # the digits 2^4 and 2^28 and no more.
+        two_digits = 2.0^-60 + 2.0^-100
+        @test BART._exact_bernoulli(DauDigits([UInt64(15)]), two_digits)
+        @test !BART._exact_bernoulli(DauDigits([UInt64(17)]), two_digits)
+        @test BART._exact_bernoulli(DauDigits([UInt64(16), UInt64(2)^28 - 1]), two_digits)
+        @test !BART._exact_bernoulli(DauDigits([UInt64(16), UInt64(2)^28]), two_digits)
+        third = setprecision(() -> BigFloat(1) / 3, BigFloat, 200)
+        digit = 0x5555555555555555
+        @test BART._exact_bernoulli(DauDigits([digit, digit, digit, UInt64(0)]), third)
+        @test !BART._exact_bernoulli(DauDigits([digit, digit + 1]), third)
+        @test !BART._exact_bernoulli(DauDigits(UInt64[]), 0.0)
+        @test BART._exact_bernoulli(DauDigits(UInt64[]), 1.0)
+        @test_throws BART.NumericalStateError BART._exact_bernoulli(DauDigits(UInt64[]), NaN)
+        rng = StableRNG(2401)
+        nbern = 200_000
+        hits = count(_ -> BART._exact_bernoulli(rng, 0.3), 1:nbern)
+        z_bern = abs(hits / nbern - 0.3) / sqrt(0.3 * 0.7 / nbern)
+
+        # Geometric, rate 0.3: P(F = k) = (1 - q) q^k, q = exp(-0.3).
+        q = exp(-0.3)
+        ngeo = 200_000
+        cells = zeros(Int, 11)
+        for _ in 1:ngeo
+            f = BART._big_geometric(rng, log(0.3))
+            cells[Int(min(f, 10))+1] += 1
+        end
+        exact_cells = [[(1 - q) * q^k for k in 0:9]; q^10]
+        z_geo = maximum(abs.(cells ./ ngeo .- exact_cells) ./
+                        sqrt.(exact_cells .* (1 .- exact_cells) ./ ngeo))
+
+        # Geometric, rate 2^-100 (counts near 10^30): F λ is exponential to
+        # within 2^-100, E[F λ] = λ / (exp(λ) - 1), the median is near
+        # log(2) / λ, and the low digits are fair (P(F odd) = 1 / (1 + q),
+        # 1/2 to within 2^-101; the digit 2^60 likewise): a count rounded to
+        # a Float64 could not have them.
+        lambda = 2.0^-100
+        nbig = 20_000
+        big_draws = [BART._big_geometric(rng, log(lambda)) for _ in 1:nbig]
+        scaled = [Float64(f * big(lambda)) for f in big_draws]
+        moments = m3_moments(scaled)
+        z_scaled = abs(moments.mean - 1) / moments.mean_se
+        median_cut = BigInt(ceil(big(log(2.0)) / big(lambda)))
+        above = count(>=(median_cut), big_draws) / nbig
+        z_median = abs(above - 0.5) / sqrt(0.25 / nbig)
+        residues = [count(f -> mod(f, 4) == r, big_draws) / nbig for r in 0:3]
+        z_mod = maximum(abs.(residues .- 0.25) ./ sqrt(0.25 * 0.75 / nbig))
+        bit60 = count(f -> isodd(f >> 60), big_draws) / nbig
+        z_bit = abs(bit60 - 0.5) / sqrt(0.25 / nbig)
+        @test moments.mean_se < 0.01
+        @test_throws BART.NumericalStateError BART._big_geometric(rng, Inf)
+
+        # Binomial on small sizes (the BigInt sampler forced where the
+        # Float64 one also applies): both against the exact probabilities,
+        # including tied modes (n = 9, p = 1/2) and a mode at 0.
+        z_small = 0.0
+        nsmall = 40_000
+        for (n, p) in ((1, 0.5), (7, 0.3), (9, 0.5), (20, 0.05))
+            exact_pmf = [binomial(n, k) * p^k * (1 - p)^(n - k) for k in 0:n]
+            for sampler in (() -> BART._big_binomial(rng, BigInt(n), p),
+                () -> BigInt(BART._fd_binomial(rng, Float64(n), p)))
+                tally = zeros(Int, n + 1)
+                for _ in 1:nsmall
+                    tally[Int(sampler())+1] += 1
+                end
+                z = abs.(tally ./ nsmall .- exact_pmf) ./
+                    sqrt.(exact_pmf .* (1 .- exact_pmf) ./ nsmall)
+                z_small = max(z_small, maximum(z[exact_pmf .> 1e-4]))
+                @test all(tally[exact_pmf .== 0] .== 0)
+            end
+        end
+        @test BART._big_binomial(rng, BigInt(0), 0.3) == 0
+        @test BART._big_binomial(rng, big(2)^90, 0.0) == 0
+        @test BART._big_binomial(rng, big(2)^90, 1.0) == big(2)^90
+        @test_throws BART.NumericalStateError BART._big_binomial(rng, BigInt(-1), 0.3)
+        @test_throws BART.NumericalStateError BART._big_binomial(rng, BigInt(5), 1.5)
+
+        # Binomial on huge sizes: n = 2^80 + 12345, p = 0.3, standardized
+        # mean 0 and variance 1, and P(k even) = (1 + 0.4^n) / 2 = 1/2.
+        n = big(2)^80 + 12345
+        p = 0.3
+        mean_k = n * big(p)
+        sd_k = sqrt(mean_k * (1 - big(p)))
+        nhuge = 20_000
+        draws = [BART._big_binomial(rng, n, p) for _ in 1:nhuge]
+        @test all(0 .<= draws .<= n)
+        standardized = [Float64((k - mean_k) / sd_k) for k in draws]
+        moments_huge = m3_moments(standardized)
+        z_huge = max(abs(moments_huge.mean) / moments_huge.mean_se,
+            abs(moments_huge.variance - 1) / moments_huge.variance_se)
+        even = count(iseven, draws) / nhuge
+        z_even = abs(even - 0.5) / sqrt(0.25 / nhuge)
+        # n = 2^100, p = 3 * 2^-100: np = 3, the law is Poisson(3) to within
+        # 10^-29 in each probability.
+        n_rare = big(2)^100
+        tally = zeros(Int, 10)
+        for _ in 1:nsmall
+            tally[Int(min(BART._big_binomial(rng, n_rare, 3 * 2.0^-100), 9))+1] += 1
+        end
+        poisson = [exp(-3.0) * 3.0^k / factorial(k) for k in 0:8]
+        poisson = [poisson; 1 - sum(poisson)]
+        z_rare = maximum(abs.(tally ./ nsmall .- poisson) ./
+                         sqrt.(poisson .* (1 .- poisson) ./ nsmall))
+        # p close to one: n - k has mean n (1 - p) = 2^30 and variance
+        # n p (1 - p).
+        p_high = 1 - 2.0^-50
+        misses = [Float64(big(2)^80 - BART._big_binomial(rng, big(2)^80, p_high))
+                  for _ in 1:nhuge]
+        moments_high = m3_moments(misses)
+        z_high = abs(moments_high.mean - 2.0^30) / moments_high.mean_se
+        @test moments_high.mean_se < 2.0^30 * 1e-3
+
+        # The failed attempts at one node (four predictors in three groups,
+        # predictors 2 and 4 blocked) with the Float64 limit lowered to 2, so
+        # that 41% of the counts take the BigInt path, and with the default
+        # limit: the same negative multinomial law, E A_g = w_g / P,
+        # Var A_g = w_g (P + w_g) / P^2, Cov(A_2, A_3) = w_2 w_4 / P^2, and
+        # P(F = k) = P Q^k.
+        realized = BART._realize_split_prior(DirichletSplitPrior(; groups = [1, 2, 2, 3],
+                augment = true), 4)
+        state = BART._SplitState(realized, 4)
+        state.log_s .= log.([0.06, 0.6, 0.34])
+        for v in 1:4
+            g = state.group[v]
+            state.log_weights[v] = state.log_s[g] - log(state.group_size[g])
+        end
+        w = exp.(state.log_weights)
+        blocked = [false, true, false, true]
+        P = w[1] + w[3]
+        Q = w[2] + w[4]
+        log_p, log_q = log(P), log(Q)
+        nnode = 60_000
+        z_node = 0.0
+        big_fraction = 0.0
+        for limit in (2.0, BART._AUGMENT_FLOAT_LIMIT)
+            counts = zeros(Int, nnode, 3)
+            nbig_path = 0
+            for i in 1:nnode
+                fill!(state.latent, 0.0)
+                fill!(state.big_latent, BigInt(0))
+                BART._draw_failed_attempts!(rng, state, blocked, log_p, log_q; limit = limit)
+                nbig_path += any(!iszero, state.big_latent)
+                for g in 1:3
+                    counts[i, g] = Int(state.big_latent[g]) + Int(state.latent[g])
+                end
+            end
+            limit == 2.0 && (big_fraction = nbig_path / nnode)
+            if limit != 2.0
+                @test nbig_path == 0
+            end
+            @test all(counts[:, 1] .== 0)
+            a2 = Float64.(counts[:, 2])
+            a3 = Float64.(counts[:, 3])
+            exact_mean = [w[2], w[4]] ./ P
+            exact_var = [w[2] * (P + w[2]), w[4] * (P + w[4])] ./ P^2
+            z = Float64[]
+            for (j, a) in enumerate((a2, a3))
+                m = m3_moments(a)
+                push!(z, abs(m.mean - exact_mean[j]) / m.mean_se,
+                    abs(m.variance - exact_var[j]) / m.variance_se)
+            end
+            products = (a2 .- sum(a2) / nnode) .* (a3 .- sum(a3) / nnode)
+            cov_moments = m3_moments(products)
+            push!(z, abs(cov_moments.mean - w[2] * w[4] / P^2) / cov_moments.mean_se)
+            totals = counts[:, 2] .+ counts[:, 3]
+            for k in 0:5
+                exact_k = P * Q^k
+                push!(z, abs(count(==(k), totals) / nnode - exact_k) /
+                         sqrt(exact_k * (1 - exact_k) / nnode))
+            end
+            z_node = max(z_node, maximum(z))
+        end
+        @test abs(big_fraction - Q^2) < 0.02
+
+        # The boundary: eligible weight P = 2^-52, so that P(F >= 2^52) is
+        # exp(-2^52 λ), about exp(-1), with λ = -log(1 - P). Below the limit
+        # every count is a Float64 and above it a BigInt; F λ has mean
+        # λ / (exp(λ) - 1); P(F >= 2^53) = exp(-2^53 λ); and the counts
+        # above 2^53, which a Float64 holds only when even, are odd half the
+        # time.
+        tiny_blocked = [false, true, true, true]
+        state.log_s .= [-52 * log(2.0), log(0.6), log(0.4)]
+        for v in 1:4
+            g = state.group[v]
+            state.log_weights[v] = state.log_s[g] - log(state.group_size[g])
+        end
+        log_p_edge = state.log_weights[1]
+        log_q_edge = BART._log_sum_weights(state.log_weights, tiny_blocked)
+        rate = big(-log1p(-exp(log_p_edge)))
+        nedge = 20_000
+        totals = Vector{BigInt}(undef, nedge)
+        mixed = 0
+        for i in 1:nedge
+            fill!(state.latent, 0.0)
+            fill!(state.big_latent, BigInt(0))
+            BART._draw_failed_attempts!(rng, state, tiny_blocked, log_p_edge, log_q_edge)
+            in_big = any(!iszero, state.big_latent)
+            in_float = any(!iszero, state.latent)
+            mixed += in_big && in_float
+            totals[i] = sum(state.big_latent) + BigInt(sum(state.latent))
+            mixed += in_big != (totals[i] >= big(2)^52)
+        end
+        @test mixed == 0
+        beyond = count(>=(big(2)^52), totals) / nedge
+        beyond2 = count(>=(big(2)^53), totals) / nedge
+        exact_beyond = Float64(exp(-big(2)^52 * rate))
+        exact_beyond2 = Float64(exp(-big(2)^53 * rate))
+        edge_moments = m3_moments([Float64(t * rate) for t in totals])
+        odd_beyond = [isodd(t) for t in totals if t >= big(2)^53]
+        z_edge = maximum([
+            abs(beyond - exact_beyond) / sqrt(exact_beyond * (1 - exact_beyond) / nedge),
+            abs(beyond2 - exact_beyond2) / sqrt(exact_beyond2 * (1 - exact_beyond2) / nedge),
+            abs(edge_moments.mean - Float64(rate / expm1(rate))) / edge_moments.mean_se,
+            abs(sum(odd_beyond) / length(odd_beyond) - 0.5) / sqrt(0.25 / length(odd_beyond))])
+        @test length(odd_beyond) > 1_000
+
+        worst = maximum([z_bern, z_geo, z_scaled, z_median, z_mod, z_bit, z_small, z_huge,
+            z_even, z_rare, z_high, z_node, z_edge])
+        dau_report("exact large counts", worst)
+        @test worst < DAU_Z
+
+        # Group sums stay exact past 2^53, where they move to BigInt.
+        fill!(state.latent, 0.0)
+        fill!(state.big_latent, BigInt(0))
+        state.latent[2] = 2.0^53 - 1
+        BART._add_latent!(state, 2, 5.0)
+        @test state.latent[2] == 0 && state.big_latent[2] == big(2)^53 + 4
+        BART._add_latent!(state, 2, 3.0)
+        @test state.latent[2] == 3 && state.big_latent[2] == big(2)^53 + 4
+
+        # A whole update whose counts are BigInt (s_1 = exp(-800), the only
+        # predictor with a legal rule at one node): s stays a probability
+        # vector and the BigInt counts reach the Dirichlet.
+        data, fixed_state, fixed_prior, trees = dau_fixed_trees(6.0)
+        fixed_state.log_s .= [-800.0, log(0.6), log(0.4)]
+        for v in 1:3
+            fixed_state.log_weights[v] = fixed_state.log_s[v]
+        end
+        workspace = ProposalWorkspace(data)
+        BART._update_split_state!(rng, fixed_state, trees, data.bins, fixed_prior,
+            workspace.legal_first, workspace.legal_count, workspace.hist)
+        @test sum(!iszero, fixed_state.big_latent) == 2
+        @test all(isfinite, fixed_state.log_s) && sum(exp, fixed_state.log_s) ≈ 1
+        @test fixed_state.accepted == fixed_state.proposed == 1
     end
 
     @testset "s given fixed trees: the exact conditional, and negative controls" begin
