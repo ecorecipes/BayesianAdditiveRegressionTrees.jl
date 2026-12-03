@@ -1,0 +1,188 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-12-03T14:03:00Z",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the P2 statistical-equivalence screen of the multivariate model's error scales (decision 0021 item 5a: bart_multivariate with weights and weight_convention = :sd_multiplier, Float64, host loops) against bartz 0.14.0 with error_scale, driven at the level of bartz.mcmcstep.init and step. Follows the regime, functionals, rule and margins of the multivariate screen (bartz-multivariate-manifest.json). Written before any chain of either side was run with error scales on these workloads or with these seed labels, and before any run of the extended adapter. Seen beforehand: the bartz 0.14.0 source (MIT, ported; error_scale in _interface.py, mcmcstep/_state.py init and compute_scale_related_attrs, mcmcstep/_step.py step_z, _step_error_cov_inv_mv and _step_error_cov_inv_diag), the package's tests of the error scales (test/test_fixed_depth_mv_scales.jl), the results of the multivariate screen without error scales (results/summary-bartz-mv-*.json; its long2 plan passed 21 of 21), and the generated data (shapes, ranges of the scales, component means), whose digests are below.",
+  "amendments": [],
+  "policy": {
+    "source": "bartz-multivariate-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "package: bart_multivariate(...; seed = seed_label, nchains), chain c using the stream (seed_label, c); bartz: chain c is jax.random.key((seed_label mod 1000000) * 10 + c), split once per step",
+  "option_mapping": {
+    "source": "bartz 0.14.0: _interface.py (Bart docstring, error_scale; _check_type_settings), mcmcstep/_state.py (State.error_scale, prec_scale, inv_sdev_scale; init; compute_scale_related_attrs), mcmcstep/_step.py (step_z; _step_error_cov_inv_mv; _step_error_cov_inv_diag); the package: MultivariateSampler docstring (weights, weight_convention), src/fixeddepth_mv.jl _mv_weighting",
+    "error_scale of shape (n,)": "weights = the vector s, weight_convention = :sd_multiplier; row i has error precision P / s_i^2 (package mode :rows; bartz prec_scale = inv_sdev_scale^2, shape (n,))",
+    "error_scale of shape (k, n), dense error precision": "weights = the n x K matrix s' (transposed), weight_convention = :sd_multiplier; row i has error precision D_i P D_i, D_i = diag(1 / s_i) (package mode :het; bartz prec_scale = outer(inv_sdev_scale, inv_sdev_scale), shape (k, k, n))",
+    "error_scale of shape (k, n), diagonal error precision (mixed kinds)": "the same matrix; entry (i, j) has precision P_jj / s_ij^2 (package mode :entries; bartz DiagWishart update with the scaled residuals)",
+    "binary component": "the latent error has standard deviation s_ij (or s_i), P(y_ij = 1) = Phi(f_ij / s_ij) (package latent_sd; bartz step_z, heteroskedastic probit)",
+    "error precision update": "Wishart (dense) or gamma (diagonal) with the scaled scatter sum((r_i / s_i)(r_i / s_i)') and the count of rows (precision weights, not frequency weights), on both sides",
+    "weight_convention = :precision": "w = 1 / s^2: an algebraic identity inside the package, not a separate configuration of bartz; not screened"
+  },
+  "excluded": [
+    {
+      "configuration": "bartz's default error prior with error_scale (Bart: sigma_scale and sigma_init from the precision-weighted variance, _guarded_response_variance)",
+      "reason": "recorded divergence (design note parity/bartz-multivariate, section Error scales; the observation-weights amendment): the package's default priors ignore the weights. The screen passes the package's realized (unweighted) priors to bartz.mcmcstep.init, so both sides have the same prior and this default is not exercised."
+    },
+    {
+      "configuration": "prediction with test error scales (Bart.predict with error_scale: P(y = 1) = Phi(latent / error_scale) at new rows)",
+      "reason": "recorded divergence: the package predicts at unit weight. The screened functionals are the regression function on the latent scale at probes (offset plus forest), which neither side scales."
+    },
+    {
+      "configuration": "error scales combined with a missingness mask; all-binary outcomes with error scales; Float32 and the KernelAbstractions device engine",
+      "reason": "not declared in this screen (scope: the three weighting modes and the binary latent); the package's fixture and Geweke tests cover them (test/test_fixed_depth_mv_scales.jl, test/test_fixed_depth_mv_kernels.jl)"
+    }
+  ],
+  "engine": {
+    "id": "bartz",
+    "version": "0.14.0",
+    "adapter": "test/reference/adapters/bartz_multivariate.py (command chains, with the request key error_scale), environment test/reference/setup_bartz.sh",
+    "settings": "as in bartz-multivariate-manifest.json (bartz.mcmcstep.init with the package's binned design, response, realized offset and priors, min_points_per_leaf = min_leaf_n, no decision-node minimum, float32, no sparsity, no quantization, no missing values), plus error_scale = the generator's scales in float32: shape (n,) for a vector, (k, n) for a matrix; one_bin_prec_reduction and the other reduction settings at their defaults",
+    "regime": "same model: bartz's prior with min_points_per_leaf and no decision-node minimum is the package's globally conditioned grid prior with max_depth = bartz levels - 1 and the leaf-size indicator; bartz's error_scale is the package's weights with weight_convention = :sd_multiplier (option_mapping); the offset, leaf and error precision priors and initial values are passed from the package"
+  },
+  "package": {
+    "sampler": "bart_multivariate (MultivariateSampler), float_type = Float64, refresh_every = 100, weights = the generator's scales, weight_convention = :sd_multiplier",
+    "grid": "the package's default midpoint grid of the training design, shared with bartz as the binned design"
+  },
+  "functionals": {
+    "sigma(i,j)": "entry (i, j) of the error covariance at unit error scale (inverse of the error precision P), units of the response",
+    "f(j,q)": "component j of the regression function (offset plus forest; latent scale for a binary component, at unit error scale) at probe row q",
+    "tree_size_mean_leaves": "the number of leaves per tree, averaged over the trees of a draw (bartz grove.forest_mean_leaves)"
+  },
+  "functional_groups": {
+    "sigma": "sigma(i,j)",
+    "f_continuous": "f(j,q) for a continuous component j",
+    "f_latent": "f(j,q) for a binary component j",
+    "tree_size": "tree_size_mean_leaves"
+  },
+  "workloads": [
+    {
+      "id": "mv_rows_n300_p3_d3",
+      "generator_seed": 2026120301,
+      "generator": "bartz_mv_scales.jl workload: X uniform 300 x 3 (StableRNG), f1 = 2 sin(pi x1), f2 = x2 + cos(pi x1), one error scale per row s_i = exp(U(-0.7, 0.7)), Y_i = (f1, f2) + s_i N_2(0, [0.25 0.1; 0.1 0.16]); probes: three rows given in the generator",
+      "data_sha256": "cc08dbce7ef4f30808c352abbd2a76d77fb9a8b5e0e7a6d7e101e01e007c91b9",
+      "scales": "vector (n,): bartz error_scale (n,); package mode :rows",
+      "model": {
+        "outcome_types": ["continuous", "continuous"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": null,
+        "priors": "the package defaults (bartz's interface rules, unweighted): offset the component means, leaf precision diag(1 / sigma_mu^2) fixed, dense Wishart error precision"
+      },
+      "functional_list": ["sigma(1,1)", "sigma(1,2)", "sigma(2,2)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.025,
+        "f_continuous": 0.1,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
+      }
+    },
+    {
+      "id": "mv_entries_n300_p3_d3",
+      "generator_seed": 2026120302,
+      "generator": "bartz_mv_scales.jl workload: as mv_rows_n300_p3_d3 but one error scale per entry s_ij = exp(U(-0.7, 0.7)), Y_i = (f1, f2) + diag(s_i) N_2(0, [0.25 0.1; 0.1 0.16])",
+      "data_sha256": "05325039e8dbf5d7247dbd6f78485f75702a41503b53683e9d09662a2331a8fd",
+      "scales": "matrix (n, K): bartz error_scale (k, n), dense error precision; package mode :het",
+      "model": {
+        "outcome_types": ["continuous", "continuous"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": null,
+        "priors": "as mv_rows_n300_p3_d3"
+      },
+      "functional_list": ["sigma(1,1)", "sigma(1,2)", "sigma(2,2)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.025,
+        "f_continuous": 0.1,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "full": {"sigma": "pass", "f_continuous": "pass", "tree_size": "pass"}
+      }
+    },
+    {
+      "id": "mixed_rows_n400_p3_d3",
+      "generator_seed": 2026120303,
+      "generator": "bartz_mv_scales.jl workload: X uniform 400 x 3 (StableRNG), f1 = 2 x1 - 1 + x3, f2 = 2 x2 - 1 + 0.5 x3, one error scale per row s_i = exp(U(-0.7, 0.7)), y1 = f1 + 0.3 s_i N(0, 1), y2 = [f2 + s_i N(0, 1) > 0]; probes: three rows given in the generator",
+      "data_sha256": "af0e376d246720088b87719a66a8d831df73cfbe5c3e895353664d1ffdee742c",
+      "scales": "vector (n,): bartz error_scale (n,) shared by both components (the binary one's latent error); package mode :rows with a diagonal error precision",
+      "model": {
+        "outcome_types": ["continuous", "binary"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": null,
+        "priors": "the package defaults (bartz's interface rules, unweighted): offset the mean and Phi^-1 of the proportion of ones, leaf precision fixed, diagonal error precision (gamma for the continuous entry, one for the binary)"
+      },
+      "functional_list": ["sigma(1,1)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.01,
+        "f_continuous": 0.1,
+        "f_latent": 0.2,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "tree_size": "pass"}
+      }
+    },
+    {
+      "id": "mixed_entries_n400_p3_d3",
+      "generator_seed": 2026120304,
+      "generator": "bartz_mv_scales.jl workload: as mixed_rows_n400_p3_d3 but one error scale per entry, y1 = f1 + 0.3 s_i1 N(0, 1), y2 = [f2 + s_i2 N(0, 1) > 0]",
+      "data_sha256": "85f687ed083473ff2c2c942cf78baf65e4546991585ad51c62619e83462815f0",
+      "scales": "matrix (n, K): bartz error_scale (k, n) with a DiagWishart error precision; package mode :entries, the binary component's latent error scaled per entry",
+      "model": {
+        "outcome_types": ["continuous", "binary"],
+        "ntrees": 20,
+        "max_depth": 3,
+        "min_leaf_n": 5,
+        "k": 2.0,
+        "alpha": 0.95,
+        "beta": 2.0,
+        "sigma_df": 3.0,
+        "sigma_mu_df": null,
+        "priors": "as mixed_rows_n400_p3_d3"
+      },
+      "functional_list": ["sigma(1,1)", "f(1,1)", "f(1,2)", "f(1,3)", "f(2,1)", "f(2,2)", "f(2,3)", "tree_size_mean_leaves"],
+      "margins": {
+        "sigma": 0.01,
+        "f_continuous": 0.1,
+        "f_latent": 0.2,
+        "tree_size": 0.1
+      },
+      "expected": {
+        "full": {"sigma": "pass", "f_continuous": "pass", "f_latent": "pass", "tree_size": "pass"}
+      }
+    }
+  ],
+  "full": {
+    "purpose": "the screen, by test/reference/run_bartz_mv_scales.jl outside Pkg.test, one workload per process; set from the multivariate screen's experience (its full plan of 12,000 sweeps missed readiness gates, its long2 plan of 510,000 sweeps on 8 chains passed): 8 chains of 210,000 sweeps",
+    "chains": 8,
+    "burn": 10000,
+    "thin": 100,
+    "nsave": 2000,
+    "seed_labels": ["2026120391"]
+  },
+  "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group. Every verdict is reported; a fail or an inconclusive is a result, not a pass. No short plan is added to Pkg.test by this manifest."
+}
