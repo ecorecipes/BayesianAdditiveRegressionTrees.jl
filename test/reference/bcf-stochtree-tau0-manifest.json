@@ -1,0 +1,79 @@
+{
+  "schema": "bart-bcf-stochtree-tau0-screen/1",
+  "declaration": "A new declared comparison of bcf's treatment intercept tau_0 with StochTree 0.4.5's R bcf(), written on 2026-12-02 after the recorded engine pilot (commit 8b71b20, results/summary-bcf-stochtree-tau0-pilot.json) and before any comparison run on these workloads with these seeds. It follows the approved specification of the translation move of tau_0 (section 'The StochTree screen rerun', with the review's finding 6) and the package at fit format 12, in which every fit with treatment_intercept = true draws tau_0 from its conditional and then applies the translation move (BCFFit.tau0_update = :translation). Seen beforehand: the original manifest and its two summaries, the parity report of the original screen, the pilot summary, the provenance record of the move (its recorded mixing run through the package: per-chain Geyer ESS of tau_0 with the move 18,468-20,047 per 20,000 draws, without it 9-33 per 20,000), and a smoke run of the new adapter (300 kept draws, engine seeds 1 and 2, not a comparison). No package run with the declared seeds and no engine run with the declared seeds was made before this declaration.",
+  "original_manifest": "test/reference/bcf-stochtree-manifest.json",
+  "relation_to_original": "The original screen's verdicts stand and are not amended: intercept failed on tau0 (D -1.2957, SE 0.3875), treatment_matrix_intercept failed on tau0_1 (D -1.4352, SE 0.4357) with tau0_2 inconclusive (results/summary-bcf-stochtree-original.json). Those runs used the package before the translation move (fit format 11) at 8 chains x (500 + 1000) per arm. This is a separate comparison with its own seeds, lengths and run counts; it does not replace, amend or re-label the original record. The functionals of these two workloads other than tau0 and the average effects (mu, cate at the probes, sigma) are not re-declared here; their original verdicts stand.",
+  "engine": {"id": "stochtree", "version": "0.4.5", "interface": "R: stochtree::bcf(X_train, Z_train, y_train, propensity_train) with sample_intercept = TRUE, num_gfr = 0, num_threads = 1, adaptive_coding = FALSE, keep_every as below", "adapter": "test/reference/adapters/stochtree_bcf_tau0.R", "runner": "test/reference/run_bcf_stochtree_tau0.jl (modes screen and internal)"},
+  "regime": "data_dominated for the average effects; tau_0 is the exposed functional. tau_0 is identified only jointly with the level of the treatment forest: its posterior is the matched priors' split of one effect between two terms (posterior sd about 1.2 in original units against a posterior mean of order 0.5), and its estimation depends on how well each kernel moves along that ridge. The engine's kernel has no translation move; the pilot measured its per-run integrated autocorrelation time of tau_0 at 1,241-1,554 iterations (intercept), 1,250-1,461 (treatment_matrix_intercept, tau0_1) and 2,466-3,860 (tau0_2), so the engine arm is sized from the pilot. The package's kernel with the move draws tau_0 nearly independently per sweep (recorded mixing run). The two models are the original screen's: same data, matched priors (both leaf variances fixed, the noise prior, the tau_0 prior N(0, V0 I) with V0 the sample variance of y, converted to the engine's standardized scale), the same tree priors and numbers of trees.",
+  "conversion": "as the original manifest's 'conversion' for a Gaussian outcome (standardized_scale, leaf_variances, noise_prior, tau0_prior, trees), computed by the runner from the package's own samplers exactly as the original runner does; the engine settings are recorded in each summary.",
+  "excluded": [
+    {"workload": "probit_intercept", "functional": "tau0", "reason": "registered divergence bcf_probit_latent_omits_tau0 (Compat.StochTree(v\"0.4.5\")): the engine's latent draw omits tau_0, so its tau_0 has no matched target. Its original verdict (pass) stands as recorded."}
+  ],
+  "workloads": [
+    {
+      "id": "intercept",
+      "data": "the original manifest's workload intercept: same generator, data_seed 20261211, n = 400, propensity supplied to the prognostic forest only",
+      "data_seed": 20261211,
+      "settings": {"outcome": "gaussian", "tau0": true, "propensity": "prognostic", "treatment_columns": 1, "ntrees_mu": 50, "ntrees_tau": 20},
+      "package_seed": 20261221,
+      "engine_seeds": "201 to 216",
+      "functionals": [
+        {"id": "tau0", "what": "posterior mean of tau_0, original units", "margin": 0.25, "role": "primary"},
+        {"id": "ate", "what": "posterior mean of the average of tau_0 + tau(x_i) over the training rows, original units", "margin": 0.1, "role": "sanity"}
+      ]
+    },
+    {
+      "id": "treatment_matrix_intercept",
+      "data": "the original manifest's workload treatment_matrix (generator and data_seed 20261214, n = 400, two treatment columns, no propensity)",
+      "data_seed": 20261214,
+      "settings": {"outcome": "gaussian", "tau0": true, "propensity": "none", "treatment_columns": 2, "ntrees_mu": 50, "ntrees_tau": 20},
+      "package_seed": 20261225,
+      "engine_seeds": "301 to 316",
+      "functionals": [
+        {"id": "tau0_1", "what": "posterior mean of the first column's tau_0, original units", "margin": 0.25, "role": "primary"},
+        {"id": "tau0_2", "what": "the same for the second column", "margin": 0.25, "role": "primary"},
+        {"id": "ate1", "what": "posterior mean of the average first-column effect (including tau_0) over the training rows", "margin": 0.1, "role": "sanity"},
+        {"id": "ate2", "what": "the same for the second column", "margin": 0.1, "role": "sanity"}
+      ]
+    }
+  ],
+  "runs": {
+    "package": "per workload bcf(X, Z, y; propensity, ntrees_mu = 50, ntrees_tau = 20, treatment_intercept = true, nchains = 16, seed = package_seed, nburn = 500, nsave = 1000, nthin = 1, ngfr = 0): the original screen's lengths, through bcf (the move always on), with 16 chains, the engine's number of runs.",
+    "engine": {
+      "intercept": "16 runs, random_seed 201 to 216, num_gfr = 0, num_burnin = 40000, num_mcmc = 17000, keep_every = 20 (340,000 post-burn-in iterations, 17,000 kept), num_threads = 1",
+      "treatment_matrix_intercept": "16 runs, random_seed 301 to 316, num_gfr = 0, num_burnin = 80000, num_mcmc = 20500, keep_every = 40 (820,000 post-burn-in iterations, 20,500 kept), num_threads = 1"
+    },
+    "per_run_value": "the run's (chain's) posterior mean of each functional over its kept draws",
+    "arms": {"P": "the package with the move (fit format 12, tau0_update = :translation, asserted)", "E": "the engine with the matched settings"}
+  },
+  "sizing": {
+    "from_pilot": "largest per-run IAT of the pilot: intercept tau0 1554; treatment_matrix_intercept tau0_1 1461, tau0_2 3860 (iterations). Largest per-run posterior sd after the pilot's discard: 1.214 (intercept), 1.301 (tau0_1), 1.21 (tau0_2). Escape from the start: at most 1,940 (intercept) and 2,260 (treatment_matrix_intercept) iterations.",
+    "burn_in": "intercept 40,000 = 25.7 x 1554 and 20.6 x the largest escape (1,940); treatment_matrix_intercept 80,000 = 20.7 x 3860 (54.8 x 1461) and 35.4 x the largest escape (2,260). Both at least 20 of the pilot's largest IATs.",
+    "length_rule": "expected SE = sqrt(s_p^2 / 16 + s_e^2 / 16) with s_e^2 = sd^2 IAT / N (N post-burn-in iterations; thinning at keep_every 20 or 40 against IATs of 1,200 to 3,900 changes the variance of a run mean by under 2 percent) and s_p^2 = sd^2 / 900 (the package with the move at 1000 kept draws, ESS taken as 900 against the recorded 923-1000 per 1000). With the largest IAT and the largest sd, the length that gives SE = margin / 8 = 0.03125 is about 162,000 (intercept), 179,000 (tau0_1) and 404,000 (tau0_2) iterations; the declared lengths are about twice these (340,000 and 820,000), as protection against the pilot's own IAT error (pilot ESS 47 to 145 per run).",
+    "expected_se": {"intercept.tau0": 0.0227, "treatment_matrix_intercept.tau0_1": 0.0175, "treatment_matrix_intercept.tau0_2": 0.0231, "bound_margin_over_4": 0.0625, "target_margin_over_8": 0.03125},
+    "se_estimation_error": "the SE is estimated from the between-run standard deviations of 16 runs per arm (15 degrees of freedom, relative error about 18 percent), which leaves the bound margin / 4 about 2.7 times the expected SE.",
+    "wall_time_estimate": "engine about 0.75 ms (intercept) and 1.0 ms (treatment matrix) per iteration in the pilot, 8 runs at a time: about 10 and 30 minutes; package arm under 2 minutes per workload."
+  },
+  "decision": "The rule of the earlier screens, unchanged. Per functional: D = mean of the 16 package run means minus mean of the 16 engine run means, SE = sqrt(s_p^2 / 16 + s_e^2 / 16) from the between-run standard deviations. pass: |D| + 2 SE <= margin and SE <= margin / 4. fail: |D| - 2 SE > margin. Otherwise inconclusive. A workload passes when every functional passes, fails when any fails, and is otherwise inconclusive. An inconclusive result may be lengthened only by a recorded amendment below; margins, seeds and the rule are never changed after a result. No outcome is predicted.",
+  "comparisons": [
+    {"id": "intercept", "workload": "intercept"},
+    {"id": "treatment_matrix_intercept", "workload": "treatment_matrix_intercept"}
+  ],
+  "supplementary_internal_check": {
+    "label": "supplementary; not a comparison with the engine, and not the evidence of the move's exactness (that rests on the analytic, kernel-identity and Geweke tests of test/test_bcf_tau0_translation.jl)",
+    "what": "the package with the move against the package without it, on the same two workloads and functionals: a coarse equivalence check that the move does not change the target",
+    "arm_on": "the package arm of the comparison above (bcf, move on, 16 chains x (500 + 1000), seed package_seed); the same fit is used",
+    "arm_off": "the package without the move, through the internal switch: _bcf_prepare(...; _tau0_update = :conditional), _run_chains(c -> _bcf_run_chain(prep, c), 16) and _bcf_assemble, the same model settings as arm_on, 16 chains, seed package_seed + 100 (20261321 and 20261325), nburn = 50000, nsave = 1000, nthin = 3000 (3,000,000 kept iterations per chain), ngfr = 0; tau0_update = :conditional asserted.",
+    "sizing": "the package's per-chain IAT of tau_0 without the move from the recorded mixing run (Geyer ESS 9 to 33 per 20,000): up to about 1,700 (intercept, tau0_1) and 2,200 (tau0_2), so the burn-in of 50,000 is at least 20 of them. Expected SE about 0.012 (intercept, tau0_1) and 0.013 (tau0_2), dominated by arm_on's 0.0097; the SE bound margin / 4 = 0.025.",
+    "functionals": [
+      {"workload": "intercept", "id": "tau0", "margin": 0.1},
+      {"workload": "intercept", "id": "ate", "margin": 0.1},
+      {"workload": "treatment_matrix_intercept", "id": "tau0_1", "margin": 0.1},
+      {"workload": "treatment_matrix_intercept", "id": "tau0_2", "margin": 0.1},
+      {"workload": "treatment_matrix_intercept", "id": "ate1", "margin": 0.1},
+      {"workload": "treatment_matrix_intercept", "id": "ate2", "margin": 0.1}
+    ],
+    "decision": "the same rule with 16 chains per arm (SE = sqrt(s_on^2 / 16 + s_off^2 / 16)); no outcome is predicted"
+  },
+  "amendments": []
+}
