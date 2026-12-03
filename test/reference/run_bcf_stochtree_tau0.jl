@@ -14,6 +14,22 @@
 # escape from its start. It is not a comparison and gives no verdict.
 # Writes test/reference/results/summary-bcf-stochtree-tau0-pilot.json.
 #
+# Mode "screen": the declared comparison of
+# test/reference/bcf-stochtree-tau0-manifest.json (written after the pilot,
+# before any comparison run). The package through bcf (the move always on),
+# the engine through test/reference/adapters/stochtree_bcf_tau0.R, 16 runs
+# per arm. Writes results/summary-bcf-stochtree-tau0-screen.json.
+#
+# Mode "internal": the manifest's supplementary package-internal check. The
+# arm with the move is the screen's package arm (read from the screen's
+# summary); the arm without it runs through _bcf_prepare(...; _tau0_update =
+# :conditional), _run_chains and _bcf_assemble. Writes
+# results/summary-bcf-stochtree-tau0-internal.json.
+#
+# Every margin, length, seed and rule of these two modes is the manifest's;
+# nothing here chooses one. BCF_TAU0_WORKLOADS (comma-separated ids) limits
+# a run.
+#
 # The engine is looked for in $BART_REFERENCE_DIR/r-lib (default
 # test/reference/.env/r-lib). Work directories and traces go to
 # test/reference/results/records/bcf-stochtree-tau0/ (git-ignored).
@@ -231,8 +247,187 @@ function pilot()
     println(stderr, "wrote ", path)
 end
 
+# --- The declared comparison and the internal check ---------------------------------
+
+const MANIFEST_PATH = joinpath(HERE, "bcf-stochtree-tau0-manifest.json")
+
+function seed_range(spec::AbstractString)
+    m = match(r"^(\d+) to (\d+)$", spec)
+    m === nothing && error("unknown seed range $spec")
+    return parse(Int, m.captures[1]):parse(Int, m.captures[2])
+end
+
+# "num_burnin = 40000, num_mcmc = 17000, keep_every = 20" -> the three numbers.
+function engine_lengths(spec::AbstractString)
+    field(key) = parse(Int, match(Regex(key * " = (\\d+)"), spec).captures[1])
+    return (; nburn = field("num_burnin"), nmcmc = field("num_mcmc"),
+        keep_every = field("keep_every"))
+end
+
+selected(id) = !haskey(ENV, "BCF_TAU0_WORKLOADS") || id in split(ENV["BCF_TAU0_WORKLOADS"], ",")
+
+package_kwargs(data, seed) = (; propensity = data.with_pi ? data.pi : nothing,
+    ntrees_mu = NTREES_MU, ntrees_tau = NTREES_TAU, treatment_intercept = true, seed = seed,
+    ngfr = 0)
+
+# Per-chain posterior means of tau0 (original units) and of the average effect.
+function package_run_means(fit, data, nsave, nchains)
+    cm(v) = vec(mean(reshape(v, nsave, nchains); dims = 1))
+    s = Float64(fit.mu_data.transform.scale)
+    V = Dict{String,Vector{Float64}}()
+    a = ate(fit)
+    if data.q == 1
+        V["tau0"] = cm(fit.tau0[1, :] .* s)
+        V["ate"] = cm(a)
+    else
+        for j in 1:data.q
+            V["tau0_$j"] = cm(fit.tau0[j, :] .* s)
+            V["ate$j"] = cm(a[:, j])
+        end
+    end
+    return V
+end
+
+function compare(p::Vector{Float64}, e::Vector{Float64}, m::Float64)
+    d = mean(p) - mean(e)
+    se = sqrt(var(p) / length(p) + var(e) / length(e))
+    verdict = (abs(d) + 2se <= m && se <= m / 4) ? "pass" :
+              (abs(d) - 2se > m ? "fail" : "inconclusive")
+    return Dict("package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
+        "margin" => m, "verdict" => verdict, "n_package" => length(p), "n_engine" => length(e))
+end
+
+workload_verdict(rows) = any(r -> r["verdict"] == "fail", rows) ? "fail" :
+                         all(r -> r["verdict"] == "pass", rows) ? "pass" : "inconclusive"
+
+function screen()
+    isdir(reference_library()) || error("no reference R library at $(reference_library())")
+    M = JSON.parsefile(MANIFEST_PATH)
+    pk = M["runs"]["package"]
+    occursin("nchains = 16", pk) && occursin("nburn = 500", pk) && occursin("nsave = 1000", pk) ||
+        error("the manifest's package arm is not the one this runner implements")
+    nchains, nburn, nsave = 16, 500, 1000
+    records = joinpath(HERE, "results", "records", "bcf-stochtree-tau0", "screen")
+    summary = Dict{String,Any}("manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
+        "label" => "screen", "engine" => "stochtree 0.4.5", "julia" => string(VERSION),
+        "threads" => Threads.nthreads(), "package" => Dict("nchains" => nchains,
+            "nburn" => nburn, "nsave" => nsave), "workloads" => Any[])
+    for w in M["workloads"]
+        id = w["id"]
+        selected(id) || continue
+        data = workload_data(id, w["data_seed"])
+        t0 = time()
+        fit = bcf(covariates(data), treatment(data), data.y;
+            package_kwargs(data, w["package_seed"])..., nchains, nburn, nsave)
+        fit.tau0_update === :translation || error("the package arm did not run the move")
+        P = package_run_means(fit, data, nsave, nchains)
+        tp = time() - t0
+        fit = nothing
+        GC.gc()
+        settings = engine_settings(data)
+        L = engine_lengths(M["runs"]["engine"][id])
+        seeds = collect(seed_range(w["engine_seeds"]))
+        work = joinpath(records, id)
+        write_work(work, data, settings; L...)
+        te = @elapsed runs = run_engine_runs(work, seeds)
+        E = Dict(f => [r.values[f] for r in runs] for f in keys(runs[1].values))
+        rows = Any[]
+        println(stderr, id, " (package ", round(tp; digits = 1), " s, engine ",
+            round(te; digits = 1), " s)")
+        for f in w["functionals"]
+            fid = f["id"]
+            r = compare(P[fid], E[fid], Float64(f["margin"]))
+            r["functional"] = fid
+            r["role"] = f["role"]
+            push!(rows, r)
+            println(stderr, "    ", rpad(fid, 8), " package ", round(r["package"]; digits = 4),
+                " engine ", round(r["engine"]; digits = 4), " D ",
+                round(r["difference"]; digits = 4), " SE ", round(r["se"]; digits = 4),
+                " margin ", r["margin"], " ", r["verdict"])
+        end
+        verdict = workload_verdict(rows)
+        println(stderr, id, ": ", verdict)
+        push!(summary["workloads"], Dict("id" => id, "verdict" => verdict,
+            "package_seed" => w["package_seed"], "engine_seeds" => seeds,
+            "engine_lengths" => Dict(String(k) => v for (k, v) in pairs(L)),
+            "engine_settings" => Dict(settings), "package_tau0_update" => "translation",
+            "package_seconds" => tp, "engine_seconds" => te,
+            "engine_run_seconds" => [r.seconds for r in runs],
+            "arms" => Dict("P" => P, "E" => E), "functionals" => rows))
+    end
+    path = joinpath(HERE, "results", "summary-bcf-stochtree-tau0-screen.json")
+    open(io -> JSON.print(io, summary, 2), path, "w")
+    println(stderr, "wrote ", path)
+end
+
+function internal()
+    M = JSON.parsefile(MANIFEST_PATH)
+    C = M["supplementary_internal_check"]
+    off = C["arm_off"]
+    occursin("16 chains", off) && occursin("nburn = 50000", off) &&
+        occursin("nsave = 1000", off) && occursin("nthin = 3000", off) &&
+        occursin("package_seed + 100", off) ||
+        error("the manifest's arm_off is not the one this runner implements")
+    nchains, nburn, nsave, nthin = 16, 50_000, 1000, 3000
+    screen_summary = JSON.parsefile(joinpath(HERE, "results",
+        "summary-bcf-stochtree-tau0-screen.json"))
+    on_arms = Dict(w["id"] => w["arms"]["P"] for w in screen_summary["workloads"])
+    summary = Dict{String,Any}("manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
+        "label" => "internal", "supplementary" => true, "julia" => string(VERSION),
+        "threads" => Threads.nthreads(),
+        "arm_on" => "the package arm of summary-bcf-stochtree-tau0-screen.json (bcf, move on, 16 x (500 + 1000))",
+        "arm_off" => Dict("tau0_update" => "conditional", "nchains" => nchains, "nburn" => nburn,
+            "nsave" => nsave, "nthin" => nthin), "workloads" => Any[])
+    for w in M["workloads"]
+        id = w["id"]
+        selected(id) || continue
+        haskey(on_arms, id) || error("no screen result for $id")
+        data = workload_data(id, w["data_seed"])
+        seed = w["package_seed"] + 100
+        t = @elapsed begin
+            prep = BART._bcf_prepare(covariates(data), treatment(data), data.y;
+                package_kwargs(data, seed)..., nchains, nburn, nsave, nthin,
+                _tau0_update = :conditional)
+            parts = BART._run_chains(c -> BART._bcf_run_chain(prep, c), prep.nchains)
+            fit = BART._bcf_assemble(prep, parts)
+        end
+        fit.tau0_update === :conditional || error("the arm without the move ran the move")
+        OFF = package_run_means(fit, data, nsave, nchains)
+        prep = parts = fit = nothing
+        GC.gc()
+        rows = Any[]
+        println(stderr, id, " (arm off ", round(t; digits = 1), " s)")
+        for f in C["functionals"]
+            f["workload"] == id || continue
+            fid = f["id"]
+            r = compare(Float64.(on_arms[id][fid]), OFF[fid], Float64(f["margin"]))
+            r["on"] = pop!(r, "package")
+            r["off"] = pop!(r, "engine")
+            r["n_on"] = pop!(r, "n_package")
+            r["n_off"] = pop!(r, "n_engine")
+            r["functional"] = fid
+            push!(rows, r)
+            println(stderr, "    ", rpad(fid, 8), " on ", round(r["on"]; digits = 4),
+                " off ", round(r["off"]; digits = 4), " D ", round(r["difference"]; digits = 4),
+                " SE ", round(r["se"]; digits = 4), " margin ", r["margin"], " ", r["verdict"])
+        end
+        verdict = workload_verdict(rows)
+        println(stderr, id, ": ", verdict)
+        push!(summary["workloads"], Dict("id" => id, "verdict" => verdict, "seed_off" => seed,
+            "off_seconds" => t, "arms" => Dict("on" => on_arms[id], "off" => OFF),
+            "functionals" => rows))
+    end
+    path = joinpath(HERE, "results", "summary-bcf-stochtree-tau0-internal.json")
+    open(io -> JSON.print(io, summary, 2), path, "w")
+    println(stderr, "wrote ", path)
+end
+
 if MODE == "pilot"
     pilot()
+elseif MODE == "screen"
+    screen()
+elseif MODE == "internal"
+    internal()
 elseif MODE == "lib"   # definitions only, for an interactive session
 else
     error("unknown mode $MODE")
