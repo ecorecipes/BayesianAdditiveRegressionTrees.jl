@@ -29,7 +29,7 @@ const MANIFEST_NAME = "test/reference/bartz-mv-scales-manifest.json"
 if which == "summary"
     results = Any[]
     for entry in manifest["workloads"]
-        path = joinpath(output, "bartz-mv-scales-$plan-$(entry["id"]).json")
+        local path = joinpath(output, "bartz-mv-scales-$plan-$(entry["id"]).json")
         isfile(path) || error("no result for workload $(entry["id"]) at $path")
         append!(results, JSON.parsefile(path)["results"])
     end
@@ -47,7 +47,7 @@ else
               filter(e -> e["id"] == which, manifest["workloads"])
     isempty(entries) && error("no workload $(repr(which)) in the manifest")
     for entry in entries
-        results = Any[]
+        local results = Any[]
         for label in manifest[plan]["seed_labels"]
             result = BartzMVScales.compare_workload(entry, plan, parse(Int, label);
                 dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
@@ -66,7 +66,7 @@ else
             push!(results, result)
         end
         record = Dict("manifest" => MANIFEST_NAME, "plan" => plan, "results" => results)
-        path = joinpath(output, "bartz-mv-scales-$plan-$(entry["id"]).json")
+        local path = joinpath(output, "bartz-mv-scales-$plan-$(entry["id"]).json")
         open(io -> JSON.print(io, record, 1), path, "w")
         println("written ", path)
     end
