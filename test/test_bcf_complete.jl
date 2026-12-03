@@ -26,7 +26,7 @@
 #   drawn from the model the pair (Y(0), Y(1)) has the stated means,
 #   variances and correlation rho;
 # - recovery of a probit effect, of two treatment effects, of a variance that
-#   grows with x and of group effects; determinism; fit format 11; the
+#   grows with x and of group effects; determinism; fit formats 11 and 12; the
 #   refusals.
 #
 # Seeds are fixed and were not selected. Thresholds: 5 Monte Carlo standard
@@ -455,8 +455,8 @@ end
         back = BART._fit_from_document(BART._fit_document(a))
         @test same(back, a) && cate(back) == cate(a)
         document = BART._fit_document(a)
-        @test document["version"] == 11
-        @test BART._FIELDS_ADDED[end] == (11 => BART._FIELDS_ADDED_V11)
+        @test document["version"] == 12
+        @test BART._FIELDS_ADDED[end - 1] == (11 => BART._FIELDS_ADDED_V11)
         @test Set(first.(BART._FIELDS_ADDED_V11["BCFFit"])) ==
               Set(["outcome", "latent_offset", "treatment_columns", "tau0",
             "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",

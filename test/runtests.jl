@@ -327,6 +327,10 @@ reference_transition(; kwargs...) =
     # forest in bcf, and the potential outcomes under an assumed rho
     # (closed-form conditional, Geweke tests, joint law of the imputation).
     _inc("test_bcf_complete.jl")
+    # The translation move of bcf's treatment intercept and fit format 12
+    # (closed-form conditional, the kernel identity on every small structure
+    # triple, Geweke tests with negative controls, pivots on real data).
+    _inc("test_bcf_tau0_translation.jl")
     # Backlog gap 22 item 4 (decision 0021): the heteroskedastic XBCF, a
     # treated variance forest in bcf (closed-form conditionals, exact
     # posteriors over the trees, Geweke test, recovery; uses the helpers of

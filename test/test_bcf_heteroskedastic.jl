@@ -438,7 +438,7 @@ end
         @test same(back, a)
         @test conditional_variance(back, X, z; propensity = nothing) ==
               conditional_variance(a, X, z; propensity = nothing)
-        @test BART._fit_document(a)["version"] == 11
+        @test BART._fit_document(a)["version"] == 12
         added = first.(BART._FIELDS_ADDED_V11["BCFFit"])
         @test all(name -> name in added, ["variance_tau_trees", "variance_tau_prior",
             "variance_nosplit_penalty", "variance_nosplit_penalty_tau"])

@@ -437,7 +437,7 @@ end
         )
         for fit in cold
             document = BART._fit_document(fit)
-            @test document["version"] == BART._FIT_FORMAT_VERSION == 11
+            @test document["version"] == BART._FIT_FORMAT_VERSION == 12
             old = deepcopy(document)
             old["version"] = 10
             @test occursin("older than version 11 has the field",

@@ -4,6 +4,24 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf`: the translation move of the treatment intercept; fit format
+  12.** With `treatment_intercept = true`, every sweep (the grow-from-root
+  sweeps too) now follows the intercept's conditional draw by an exact
+  translation along the ridge on which only `tau_0 + tau(x)` is identified:
+  `tau_0 -> tau_0 + c` and every leaf of treatment tree `t` shifted by
+  `-w_t c`, `w_t ∝ 1/L_t` (`L_t` its number of leaves), `c` drawn from its
+  normal conditional, which involves only the priors. It leaves the
+  posterior invariant and is always on; there is no keyword. Intercept fits
+  therefore change their draws from the first sweep. Fits without the
+  intercept are bit for bit as before. The fit records the update in a new
+  field, `BCFFit.tau0_update`: `:translation` for a new fit with an
+  intercept, `:none` without one. Fit format 12 adds that field
+  (`_FIELDS_ADDED_V12`). A record of format 11 or earlier loads with
+  `:conditional` (the conditional alone, the only update it had) if it holds
+  an intercept and `:none` otherwise, and a record whose `tau0_update`
+  contradicts its `tau0` is refused as corrupt. The default functions of
+  `_FIELDS_ADDED` may now take the struct's node. No fingerprint changes.
+
 - **StochTree 0.4.5 divergence `bcf_probit_latent_omits_tau0`.** The
   register of `Compat.StochTree(v"0.4.5")` gains an entry: with a probit
   outcome and a sampled treatment intercept, `bcf()` draws the latent

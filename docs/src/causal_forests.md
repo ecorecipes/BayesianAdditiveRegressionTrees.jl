@@ -250,7 +250,12 @@ followed by the new blocks:
   with ``r_i`` the response less every other term and ``\lambda_i`` the row's
   precision. `tau0_prior_variance` is ``V_0`` in squared units of the
   response per squared unit of treatment, by default the sample variance of
-  `y`, as in StochTree's `bcf()`.
+  `y`, as in StochTree's `bcf()`. Because only ``\tau_0 + \tau(x)`` enters
+  the likelihood, each sweep then also draws a step ``c`` that moves
+  ``\tau_0`` to ``\tau_0 + c`` and every leaf of treatment tree ``t`` by
+  ``-w_t c``, with ``w_t \propto 1/L_t`` (``L_t`` its number of leaves), an
+  exact Gibbs step along that ridge whose conditional involves only the
+  priors; `fit.tau0_update` records it as `:translation`.
 - **Probit** (`outcome = ProbitOutcome()`): the latent variables of Albert
   and Chib (1993) are drawn at the start of the prognostic block, and every
   later block conditions on them with ``\sigma^2 = 1``. The treatment

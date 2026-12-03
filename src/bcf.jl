@@ -94,6 +94,26 @@
 #   normal with precision I/V0 + sum_i lambda_i b_i b_i' / sigma2 and mean
 #   P^{-1} sum_i lambda_i b_i r_i / sigma2, r_i the response less every other
 #   term and lambda_i the row's precision (`_bcf_draw_intercept!`).
+# - The translation move of the intercept (design note
+#   specs/bcf-tau0-joint-update). Only tau_0 + tau(x) enters the likelihood,
+#   so the conditional above moves tau_0 along the ridge of the intercept and
+#   the forest's level by about sigma / sqrt(n) per sweep. After it, with the
+#   structures T fixed, the weights w_t = (1/L_t) / H (L_t the leaves of
+#   treatment tree t, H = sum_u 1/L_u, h = 1/H) and a step c in R^q,
+#
+#       tau_0 -> tau_0 + c,   beta_{t,l} -> beta_{t,l} - w_t c,
+#
+#   which leaves b_i'(tau_0 + tau(x_i)) and hence the likelihood unchanged.
+#   In the coordinates gamma_{t,l} = beta_{t,l} + w_t tau_0 (unit Jacobian
+#   on each slice of fixed T) it is the Gibbs draw of tau_0 given gamma, so
+#   it leaves the posterior invariant; c ~ N(P^{-1} r, P^{-1}) with
+#   P = I / V0 + h Sigma^{-1} and r = -tau_0 / V0 + Sigma^{-1} sum_t w_t S_t
+#   (S_t the sum of tree t's leaf coefficients, Sigma the current leaf
+#   covariance; the data drop out). The weights 1/L_t are normative: they
+#   make the direction orthogonal, in the prior, to the exchanges of level
+#   between trees (`_bcf_translate_intercept!`). It runs whenever the
+#   intercept is sampled, in the grow-from-root sweeps too, and the fit
+#   records it (`tau0_update = :translation`).
 # - Probit (Albert and Chib 1993): the latents are drawn from their truncated
 #   normal conditionals at the start of the prognostic block (the
 #   `BARTSampler`'s own step 0, given the offsets b_i'(tau_0 + tau) + u_i),
@@ -208,6 +228,11 @@ treatment-effect forest and of the noise standard deviation.
   draws of the treatment intercept on the transformed scale (latent scale
   for probit) per unit of treatment, and `tau0_prior_variance` its prior
   variance on that scale; `nothing` otherwise.
+- `tau0_update`: how the intercept was drawn: `:translation` (its normal
+  conditional followed by the translation move that shifts the intercept
+  and the treatment forest together, as `bcf` does), `:conditional` (the
+  conditional alone, as in a fit saved in format 11 or earlier) or `:none`
+  (no intercept).
 - `rfx_effects`, `rfx_group_variance`, `rfx_labels`, `rfx_groups`,
   `rfx_basis`: with `groups`, the draws of the random effects `w' b_g` in
   the units of the response (latent units for probit), `k × G × ndraws`,
@@ -310,6 +335,11 @@ struct BCFFit
     # Gap 22 item 5, XBCF-GP (fit format 11): the arm-count rule of the
     # treatment trees, 0 without it.
     min_arm_n::Int
+    # The update of the treatment intercept (fit format 12, design note
+    # specs/bcf-tau0-joint-update): `:translation` (its conditional followed
+    # by the translation move), `:conditional` (the conditional alone) or
+    # `:none` (no intercept).
+    tau0_update::Symbol
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -619,7 +649,10 @@ of each row's arm.
 
 - `treatment_intercept = true` adds an intercept to the effect,
   `tau_0 + tau(x)`, with `tau_0 ~ N(0, V0)` (one per treatment column),
-  drawn at every sweep from its normal conditional. `tau0_prior_variance`
+  drawn at every sweep from its normal conditional and then moved together
+  with the treatment forest by an exact translation along the ridge on
+  which only `tau_0 + tau(x)` is identified (`fit.tau0_update` records
+  `:translation`). `tau0_prior_variance`
   is `V0` in squared units of the response per squared unit of treatment;
   by default the sample variance of `y` (StochTree's default; of the labels,
   on the latent scale, for probit). With adaptive coding the term is
@@ -727,6 +760,10 @@ julia> hc.adaptive_coding, hc.half_cauchy_update, size(hc.mu_multiplier)
 """
 function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensity,
     kwargs...)
+    haskey(kwargs, :_tau0_update) && throw(ArgumentError(
+        "_tau0_update is an internal switch of the tests, not a keyword of bcf, got " *
+        "_tau0_update = $(repr(kwargs[:_tau0_update])); the treatment intercept is always " *
+        "drawn by its conditional followed by the translation move"))
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -773,7 +810,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_scale_tau = nothing, variance_alpha_tau = 0.95, variance_beta_tau = 2.0,
     variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
-    min_arm_n = nothing, seed = nothing, rng = nothing)
+    min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -997,6 +1034,12 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     else
         nothing
     end
+    # The update of the intercept (design note specs/bcf-tau0-joint-update):
+    # its conditional followed by the translation move; `:conditional`, the
+    # conditional alone, is an internal switch of the tests that `bcf`
+    # refuses. `:none` without an intercept.
+    tau0_rule = _check_choice("_tau0_update", _tau0_update, (:translation, :conditional))
+    tau0_update = tau0_var === nothing ? :none : tau0_rule
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
@@ -1044,7 +1087,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         draws, warmup, step, nchains = chains, warm, subsample_mu, subsample_tau, vsubsample,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
-        raw_weights, convention, tau0_var, rfx_labels, rfx_group, rfx_W,
+        raw_weights, convention, tau0_var, tau0_update, rfx_labels, rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
@@ -1274,7 +1317,7 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
     opts = (; adaptive_coding = prep.adaptive_coding, arm_variances = prep.arm_variances,
         half_cauchy = prep.half_cauchy, hc_rule = prep.hc_rule, mu_ws, tau_ws, var_ws, ones_,
         subsample_mu = prep.subsample_mu, subsample_tau = prep.subsample_tau,
-        vsubsample = prep.vsubsample)
+        vsubsample = prep.vsubsample, tau0_update = prep.tau0_update)
     ystar = prep.probit ? zeros(n) : tau.data.y
     return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
@@ -1291,13 +1334,18 @@ end
 # one for probit.
 _bcf_noise(ch::_BCFChain) = ch.probit ? 1.0 : Float64(ch.mu.sigma2)
 
-#     _bcf_sweep!(ch, gfr = false)
+#     _bcf_sweep!(ch, gfr = false; after_forest = nothing,
+#                 translate! = _bcf_translate_intercept!)
 #
 # One sweep (file header): the prognostic block (latents first for probit),
 # the variances by arm, the variance forest, the treatment forest, the
-# treatment intercept, the coding, the half-Cauchy expansion and the random
-# effects; with `gfr = true` the three forests are regrown from the root.
-function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false)
+# treatment intercept and its translation move, the coding, the half-Cauchy
+# expansion and the random effects; with `gfr = true` the three forests are
+# regrown from the root. For the tests only: `after_forest` is called with
+# the chain after the treatment forest and before the intercept, and
+# `translate!` replaces the translation move.
+function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
+    translate! = _bcf_translate_intercept!)
     mu, tau, o = ch.mu, ch.tau, ch.opts
     n = length(ch.offset)
     for i in 1:n
@@ -1336,7 +1384,11 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false)
     for i in 1:n
         ch.tau_fit[i] = ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - tau.residual[i]
     end
-    isempty(ch.tau0) || _bcf_draw_intercept!(ch)
+    after_forest === nothing || after_forest(ch)
+    if !isempty(ch.tau0)
+        _bcf_draw_intercept!(ch)
+        o.tau0_update === :translation && translate!(ch)
+    end
     if o.adaptive_coding
         _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
             ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit)
@@ -1423,6 +1475,78 @@ function _bcf_intercept_conditional(ch::_BCFChain)
     end
     F = cholesky(Symmetric(P))
     return (F, F \ h)
+end
+
+# The weights of the translation move for the treatment trees `trees`
+# (file header): w_t = (1/L_t) / H,
+# H = sum_u 1/L_u, L_t the number of leaves of treatment tree t; then
+# h = sum_t L_t w_t^2 = 1/H. These weights are normative (design note
+# specs/bcf-tau0-joint-update, "Weights"): they make the move's direction
+# orthogonal, in the prior, to the exchanges of level between trees.
+function _bcf_translation_weights(trees)
+    H = sum(tree -> 1 / tree.nleaves, trees)
+    return ([(1 / tree.nleaves) / H for tree in trees], 1 / H)
+end
+
+# The conditional of the step c of the translation move given the structures,
+# gamma_{t,l} = beta_{t,l} + w_t tau_0 and everything else (file header):
+#
+#     c ~ N(P^{-1} r, P^{-1}),  P = I / V0 + h Sigma^{-1},
+#                               r = -tau_0 / V0 + Sigma^{-1} sum_t w_t S_t,
+#
+# S_t the sum of the coefficients over the leaves of tree t and Sigma^{-1}
+# the current leaf precision of the treatment forest (a matrix, so that a
+# leaf covariance other than s^2 I is used as it is). The data do not enter.
+# Returns the Cholesky factor of P, the mean and the weights.
+function _bcf_translation_conditional(ch::_BCFChain)
+    tau = ch.tau
+    q = length(ch.tau0)
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, tau.trees))
+    S = zeros(q)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            S[a] += w[t] * beta[a, leaf]
+        end
+    end
+    Sinv = tau.leaf_precision
+    P = h .* Sinv
+    r = Sinv * S
+    for a in 1:q
+        P[a, a] += ch.tau0_precision
+        r[a] -= ch.tau0_precision * ch.tau0[a]
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, w)
+end
+
+# The translation move (file header): tau_0 -> tau_0 + c and every leaf of
+# treatment tree t -> beta - w_t c, c drawn from its conditional, the
+# structures held fixed. The treatment term b_i'(tau_0 + tau(x_i)) is
+# unchanged, so `tau_fit` is left as it is; `icpt_fit` receives b_i' tau_0.
+function _bcf_translate_intercept!(ch::_BCFChain)
+    tau = ch.tau
+    W = tau.basis
+    q = length(ch.tau0)
+    F, mean, w = _bcf_translation_conditional(ch)
+    c = mean .+ (F.U \ randn(tau.rng, q))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the translation of the treatment intercept, $c, is not finite"))
+    ch.tau0 .+= c
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            beta[a, leaf] -= w[t] * c[a]
+        end
+    end
+    for i in eachindex(ch.icpt_fit)
+        icpt = 0.0
+        for a in 1:q
+            icpt += W[i, a] * ch.tau0[a]
+        end
+        ch.icpt_fit[i] = icpt
+    end
+    return c
 end
 
 # The random-effects block (file header): the partial residual
@@ -1554,7 +1678,7 @@ function _bcf_assemble(prep, parts)
         prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale),
         prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
         prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
-        prep.penalty_vtau, prep.arm_n)
+        prep.penalty_vtau, prep.arm_n, prep.tau0_update)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic

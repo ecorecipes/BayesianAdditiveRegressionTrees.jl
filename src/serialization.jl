@@ -187,10 +187,20 @@
 #   `min_arm_n`, the arm-count rule of its treatment trees, 0 (no rule) in a
 #   record of version 1 to 10. A `TreePrior`'s arm-count rule is never
 #   written (`_serialized_fieldnames`); a fit's tree prior has none.
+#
+# Version 12 (unreleased; the translation move of `bcf`'s treatment
+# intercept, design note specs/bcf-tau0-joint-update) adds the field of
+# `_FIELDS_ADDED_V12`: a `BCFFit`'s `tau0_update`, the update that drew its
+# intercept. Its value in an older record depends on the record:
+# `:conditional` (the intercept's conditional alone, the only update those
+# versions had) when the record holds an intercept, `:none` when its `tau0`
+# is `nothing`; the default functions of `_FIELDS_ADDED` may therefore take
+# the struct's node. A loaded `BCFFit` must have `tau0 === nothing` exactly
+# when `tau0_update === :none`. No fingerprint changes: a `BCFFit` has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 11
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)
+const _FIT_FORMAT_VERSION = 12
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -379,10 +389,25 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
     )
 end
 
+# Type name => the fields added in version 12, each with a function of the
+# struct's node giving the node of its value in a record of version 1 to 11.
+# The intercept update of a `BCFFit`: `:conditional` when the record holds an
+# intercept (its `tau0`, filled by version 11's default if older, is not
+# `nothing`), `:none` otherwise.
+const _FIELDS_ADDED_V12 = let
+    function tau0_update(node)
+        tau0 = get(node["fields"], "tau0", nothing)
+        tau0 isa AbstractDict || _throw_corrupt("a BCFFit record has no entry \"tau0\"")
+        rule = get(tau0, "t", nothing) == "nothing" ? "none" : "conditional"
+        return _node("symbol", "v" => rule)
+    end
+    Dict{String,Vector{Pair{String,Function}}}("BCFFit" => ["tau0_update" => tau0_update])
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
-    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11)
+    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -761,6 +786,17 @@ function _check_loaded(fit::ParticleGibbsFit)
     return nothing
 end
 
+# A `BCFFit` records an intercept update exactly when it holds an intercept
+# (fit format 12).
+function _check_loaded(fit::BCFFit)
+    fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
+        "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
+    (fit.tau0 === nothing) == (fit.tau0_update === :none) || _throw_corrupt(
+        "a BCFFit's tau0_update $(repr(fit.tau0_update)) does not match its " *
+        (fit.tau0 === nothing ? "absent" : "sampled") * " treatment intercept")
+    return nothing
+end
+
 function _check_loaded(fit)
     for name in fieldnames(typeof(fit))
         value = getfield(fit, name)
@@ -805,7 +841,9 @@ function _upgrade_added!(node, added_fields, version::Int)
                     haskey(fields, name) && _throw_corrupt(
                         "a record older than version $version has the field " *
                         "$(repr(name)) of $(node["type"])")
-                    fields[name] = value()
+                    # A default may depend on the record: it then takes the
+                    # struct's node.
+                    fields[name] = applicable(value, node) ? value(node) : value()
                 end
             end
         end

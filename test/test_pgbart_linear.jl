@@ -445,14 +445,14 @@ end
     @testset "fit format 11" begin
         fit = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 3, nburn = 5,
             nsave = 4, seed = 31)
-        @test BART._FIT_FORMAT_VERSION == 11
+        @test BART._FIT_FORMAT_VERSION == 12
         @test Dict(BART._FIELDS_ADDED)[11] == BART._FIELDS_ADDED_V11
         # Version 11 is shared with the other items of decision 0021; the
         # union is pinned in test_format5_interactions.jl.
         @test first.(BART._FIELDS_ADDED_V11["ParticleGibbsFit"]) == ["leaf_coefficients"]
         @test "_PGLinearEnsemble" in BART._TYPES_ADDED_V11
         document = BART._fit_document(fit)
-        @test document["version"] == 11
+        @test document["version"] == 12
         loaded = BART._fit_from_document(deepcopy(document))
         @test predict(loaded, X, W; draws = true) == predict(fit, X, W; draws = true)
         @test loaded.draws == fit.draws && BART._pg_is_linear(loaded)
