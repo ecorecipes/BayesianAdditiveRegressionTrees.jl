@@ -17,7 +17,8 @@ float32 bit pattern.
 
 `chains` runs bartz's MCMC (`bartz.mcmcstep.init` and `step`) with vector
 leaves on a binned design and response supplied by the caller, with the
-priors stated in the request, and returns the draws of the error and leaf
+priors stated in the request (and the error scales of its optional key
+`error_scale`, shape `(n,)` or `(k, n)`), and returns the draws of the error and leaf
 covariances, of the regression function at probe rows and of the mean number
 of leaves per tree (P2 statistical equivalence).
 """
@@ -169,6 +170,10 @@ def chains(request):
                                        request['beta'])
     nburn, nsave = int(request['nburn']), int(request['nsave'])
     thin = int(request.get('thin', 1))
+    # Optional per-datapoint error scales: (n,) or (k, n), float32.
+    error_scale = request.get('error_scale')
+    error_scale_np = (None if error_scale is None
+                      else np.array(error_scale, dtype=np.float32))
     results = []
     for seed in request['seeds']:
         # `init` donates its array arguments, so each chain gets fresh copies.
@@ -186,6 +191,7 @@ def chains(request):
             min_points_per_leaf=request['min_leaf_n'],
             min_points_per_decision_node=None,
             filter_splitless_vars=int(np.sum(max_split_np == 0)),
+            error_scale=None if error_scale_np is None else jnp.array(error_scale_np),
         )
         key = jax.random.key(seed)
         sigma, leafcov, f, leaves = [], [], [], []
