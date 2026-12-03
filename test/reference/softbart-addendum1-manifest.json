@@ -2,7 +2,14 @@
   "manifest_version": 1,
   "declared": "2026-12-03T14:13:00Z",
   "declaration": "Workloads, data, matched priors, functionals, margins, chains, run lengths, seeds and predicted verdicts for the equivalence screen of the SoftBart addendum-1 options (backlog gap 8: weights, tempering, learned tree-prior parameters, the bandwidth-rate update, the tree-count move, the embeddable forest, the varying-coefficient and partial-linear models) of the package against SoftBart 1.0.3. Written and committed before any run of the engine or the package on the workload data. Seen beforehand: the approved specifications (design notes specs/softbart and specs/softbart-addendum-1, verified 2026-11-29 and 2026-12-01) and the draft derivation (design note specs/observation-weights-soft); the R help pages of Hypers, Opts, softbart, MakeForest, vc_softbart_regression and gsoftbart_regression; the base screen m9-softbart-manifest.json with its results (friedman_fixed_tau: f 5 of 5 and sigma2 pass at full_long; friedman_n200_p10 with the bandwidth learned: f at probe 4 fails and sigma2 stays apart at full_long2); one interface probe of the engine on other random data (n = 50, P = 3, 7 iterations; no functional compared): softbart() returns y_hat_test, sigma, sigma_mu, beta, gamma, tau_rate, num_tree and var_counts per saved draw, uses a supplied sigma_hat as given (sigma reported as 0.123 with update_sigma = FALSE and a response spanning [-0.5, 0.5]), Hypers() sets num_tree_prob = 2/num_tree by default, and in a forest object with the list element update_num_tree set and update_sigma_mu = FALSE the number of trees equals num_tree * (sigma_mu_init / sigma_mu)^2 at integers; the package's run time on other random data (2.4 ms an iteration for bart_soft, 8.3 for bart_soft_varying, on a loaded machine); the generated data's digests, the sigma_hat each side receives and the unit of each workload (below).",
-  "amendments": [],
+  "amendments": [
+{
+      "when": "2026-12-03T15:45:00Z, after the full plan as declared (results/summary-softbart-addendum1-full.json) and before any run of the plan added here",
+      "what": "amendment 1: plan full_long (8 chains, burn 5000, thin 30, nsave 5000; 155,000 iterations a chain, three times the thinning of full; seed label 2026120312; the margins of full) for the seven workloads whose predicted groups were not all settled by full: sb_control, sb_weights, sb_tree_prior, sb_bandwidth_rate, forest_ntrees, embedded_weighted and gs. Their predictions for full apply unchanged to full_long. sb_temperature and vc, whose predicted groups were all settled, are not rerun. No margin, seed of full, original plan or prediction changed; the full plan's results stand as recorded.",
+      "seen_beforehand": "the full plan: sb_control f 2 of 5 pass, 3 miss the package's R-hat (1.011 to 1.017), sigma2 pass (0.0494 package, 0.0540 engine); sb_weights every f and sigma2 miss the package's R-hat (up to 1.034), sigma2 0.0330 against 0.0419; sb_temperature f 5 of 5 pass, sigma2 fail (0.0698 against 0.0765, both sides past their gates); sb_tree_prior tree_alpha fail (0.834 against 0.896), f 1 of 5 pass, the rest and sigma2 and tree_beta miss gates; sb_bandwidth_rate bandwidth_rate 1.25 against 2.38 (gates missed); forest_ntrees every functional misses a gate (ntrees R-hat 1.52 package, 1.16 engine; sigma2 0.0534 against 0.0649); embedded_weighted every functional misses the package's R-hat (the package chain equals sb_weights'; engine sigma2 0.0419); vc 9 of 9 pass; gs coefficients 2 of 2 pass, f and sigma2 miss the engine's R-hat (up to 1.034; two of its eight chains hold sigma2 at 0.067 and 0.053 against 0.029 to 0.038 in the others). Package-alone: the data-generating noise variance in the unit of each grid workload, 0.0475 (sb_control) and 0.0343 (sb_weights; realized weighted mean square 0.0329).",
+      "why": "CLAUDE.md: an inconclusive screen is lengthened, not widened. Three times the thinning is what the remaining wall-time budget allows (about one hour on the shared machine); readiness gates that are still missed after it are reported as such"
+    }
+  ],
   "policy": {
     "source": "m9-softbart-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
     "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
@@ -51,7 +58,7 @@
       "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
       "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10"],
       "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}},
       "note": "control: softbart() with no addendum option and the bandwidth fixed; the analogue through softbart() of the base screen's friedman_fixed_tau, so that a difference in the workloads below is not one of the interface"
@@ -62,7 +69,7 @@
       "data_sha256": "c31b5cfa66fa89a8fef5d5bd86a8acc27390d3bcea7f869d59a3252dc2837a29",
       "sigma_hat": 0.10506158846231935, "unit": 0.19305995877655532,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": true, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10"],
       "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}},
       "note": "precision weights through Hypers(weights = w); sigma2 is the variance at unit weight"
@@ -84,7 +91,7 @@
       "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
       "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": false, "update_tau_mean": false, "update_beta": true, "update_gamma": true},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10", "tree_alpha (the engine's gamma)", "tree_beta"],
       "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none", "tree_alpha": "none", "tree_beta": "none"}},
       "note": "update_beta and update_gamma in softbart(), where each switch acts on its own parameter (in a forest object gamma's switch is tied to update_beta, so the forest is not used). The two parameters are learned from the tree structures, on which the engine's omitted factor 0.7 acts (it favours a stump over a single leaf), so no prediction is made for them; if they differ, the engine is expected to favour deeper trees (gamma higher or beta lower)"
@@ -95,7 +102,7 @@
       "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
       "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": true, "update_tau_mean": true, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10", "bandwidth_rate (the engine's tau_rate)"],
       "expected": {"full": {"f": "none", "sigma2": "none", "tree_size": "none", "variable_count": "none", "bandwidth_rate": "fail"}},
       "note": "the audit's 'leaf-mean update' is update_tau_mean, the rate of the bandwidth prior (addendum). It needs the bandwidth learned, so the engine's bandwidth reset on a prior redraw (to width = 0.1, whatever the rate) acts here; the base screen attributes its learned-bandwidth failure to it. The rate's conditional is exact on both sides given the bandwidths, Gamma(T + 1, 0.1 + sum tau); the reset holds the engine's bandwidths near 0.1 and so its rate near 21/2.1 = 10, while the package's bandwidths are larger (mean 0.13 to 0.145 with the rate fixed at 10, base screen), so the package's rate is predicted lower by more than the margin (fail). No prediction for the rest, which the reset is known to move"
@@ -106,7 +113,7 @@
       "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
       "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "num_tree_prob": 0.1, "update_sigma_mu": false, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2", "ntrees"],
       "expected": {"full": {"f": "pass", "sigma2": "pass", "ntrees": "none"}},
       "note": "the tree-count move only where the engine's step is exact for its stated target (geometric count prior with the mass at one tree halved, which the package also targets): a forest object driven one iteration a call (the stale running fit of softbart() then has no effect, addendum departure 2; softbart()'s index error, departure 3, is avoided), unit weights and temperature 1 (departure 1 does not act), q = 0.1 on both sides, update_s TRUE (in a forest the move runs only then). sigma_mu is fixed (update_sigma_mu FALSE on both sides; it is rescaled with the count), so the engine's count is read as 20 (sigma_mu_init / sigma_mu)^2; the count's per-tree outputs (get_tree_counts) are not read. No prediction for the count: the engine's omitted factor 0.7 changes its tree sizes, and through them the number of trees the data support"
@@ -117,7 +124,7 @@
       "data_sha256": "c31b5cfa66fa89a8fef5d5bd86a8acc27390d3bcea7f869d59a3252dc2837a29",
       "sigma_hat": 0.10506158846231935, "unit": 0.19305995877655532,
       "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(probe q), q = 1..5", "sigma2"],
       "expected": {"full": {"f": "pass", "sigma2": "pass"}},
       "note": "the embeddable forest: the engine's forest object driven by do_gibbs_weighted(X, y, w, probes, 1) against the package's SoftSampler driven by set_response!, set_weights! and sample!(s, 1) (sparse_start = burn / 2 + 1), the state read after each call through predict and sigma only"
@@ -139,7 +146,7 @@
       "data_sha256": "d4c118198f039ffc58c35b6aa612e6c97425db0a8fbb9f85d9ee8585860a547e",
       "sigma_hat": 0.29300683498892055, "unit": 1.766974679572198,
       "model": {"ntrees": 20, "k": 2.0, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
-      "plans": {"smoke": {}, "full": {}},
+      "plans": {"smoke": {}, "full": {}, "full_long": {}},
       "functionals": ["f(mu, probe q), q = 1..4 (r(x) + Z'b, original units / unit)", "sigma2", "coefficient[z1], coefficient[z2] (original units)"],
       "expected": {"full": {"f": "pass", "sigma2": "pass", "coefficient": "pass"}},
       "note": "the partial-linear model at temperature 1 only (the engine's coefficient draw is untempered, addendum), two linear columns (one column is an error in the engine), no intercept column on either side; sigma_hat the package's default (least squares on x and Z), alpha_scale 3 on both sides (supplied in the engine's hypers)"
@@ -154,6 +161,11 @@
     "purpose": "the declared screen, run outside Pkg.test by run_softbart_addendum1_equivalence.jl --plan full (4 Julia threads, 4 engine processes a workload); results in results/summary-softbart-addendum1-full.json",
     "chains": 8, "burn": 2000, "thin": 10, "nsave": 5000,
     "seed_labels": ["2026120311"]
+  },
+  "full_long": {
+    "purpose": "amendment 1: the lengthened plan, run outside Pkg.test by run_softbart_addendum1_equivalence.jl --plan full_long, which runs the seven workloads that declare it; results in results/summary-softbart-addendum1-full_long.json",
+    "chains": 8, "burn": 5000, "thin": 30, "nsave": 5000,
+    "seed_labels": ["2026120312"]
   },
   "expectation_rule": "expected values are predictions written before any run: pass, fail or none (no prediction) per functional group (f, sigma2, tree_size, variable_count, tree_alpha, tree_beta, bandwidth_rate, ntrees, coefficient); a prediction that turns out wrong is reported, not corrected; an inconclusive group may be lengthened only by a recorded amendment, margins and seeds never change",
   "not_screened": [
