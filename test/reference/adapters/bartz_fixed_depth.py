@@ -22,7 +22,15 @@ bit pattern, so nothing is rounded in transit.
 design and transformed response supplied by the caller, with the priors
 stated in the request, and returns the draws of the noise variance, of the
 regression function at probe rows and of the mean number of leaves per tree,
-all on the transformed scale (P2 statistical equivalence).
+all on the transformed scale (P2 statistical equivalence). For the screen of
+the split priors and the sampled leaf scale
+(test/reference/bartz-split-priors-manifest.json) the request may also give
+fixed split weights (`log_s`), the sparse prior (`sparse`: `theta`, or `a`,
+`b` and `rho`, with `sparse_on_at` and `augment`) and a prior on the leaf
+precision (`leaf_nu`, `leaf_rate`); with `extra` the result also holds, per
+kept draw, the number of splits on each predictor, the split probabilities,
+the concentration and the leaf variance. A request without these keys runs
+the chains exactly as before.
 """
 
 import json
@@ -195,8 +203,32 @@ def chains(request):
     p_nonterminal = make_p_nonterminal(levels, request['alpha'], request['beta'])
     nburn, nsave = int(request['nburn']), int(request['nsave'])
     thin = int(request.get('thin', 1))
+    # Options of the split-prior screen; absent keys leave the call unchanged.
+    options = {}
+    if request.get('log_s') is not None:
+        options['log_s'] = request['log_s']
+    sparse = request.get('sparse')
+    if sparse is not None:
+        for name in ('theta', 'a', 'b', 'rho'):
+            if sparse.get(name) is not None:
+                options[name] = float(sparse[name])
+        options['sparse_on_at'] = int(sparse['sparse_on_at'])
+        options['augment'] = bool(sparse.get('augment', True))
+    leaf_nu = request.get('leaf_nu')
+    extra = bool(request.get('extra', False))
+    min_leaf_n = request['min_leaf_n']
+    if extra and min_leaf_n == 0:
+        min_leaf_n = None  # bartz's unconstrained leaves (the package's min_leaf_n = 0)
+    p = int(max_split_np.size)
     results = []
     for seed in request['seeds']:
+        call = dict(options)
+        if 'log_s' in call:
+            call['log_s'] = jnp.array(np.array(call['log_s'], dtype=np.float32))
+        if leaf_nu is None:
+            leaf_prior = Wishart(None, None, 1.0 / request['tau2'])
+        else:
+            leaf_prior = Wishart(leaf_nu, request['leaf_rate'], 1.0 / request['tau2'])
         state = init(
             X=jnp.array(X_np),
             y=jnp.array(y_np),
@@ -204,15 +236,17 @@ def chains(request):
             max_split=jnp.array(max_split_np),
             num_trees=int(request['ntrees']),
             p_nonterminal=p_nonterminal,
-            leaf_prior_cov_inv=Wishart(None, None, 1.0 / request['tau2']),
+            leaf_prior_cov_inv=leaf_prior,
             error_cov_inv=Wishart(request['nu'], request['nu'] * request['lambda'],
                                   1.0 / request['sigma2_init']),
-            min_points_per_leaf=request['min_leaf_n'],
+            min_points_per_leaf=min_leaf_n,
             min_points_per_decision_node=None,
             filter_splitless_vars=int(np.sum(np.array(request['max_split']) == 0)),
+            **call,
         )
         key = jax.random.key(seed)
         sigma2, f, leaves = [], [], []
+        varcount, split_prob, theta, leaf_var = [], [], [], []
         start = time.perf_counter()
         for sweep in range(nburn + thin * nsave):
             key, sub = jax.random.split(key)
@@ -222,9 +256,25 @@ def chains(request):
                 values = grove.evaluate_forest(probes, state.forest, sum_batch_axis=0)
                 f.append(np.asarray(values + state.forest.offset, dtype=np.float64).tolist())
                 leaves.append(float(grove.forest_mean_leaves(state.forest.split_tree)))
+                if extra:
+                    counts = grove.var_histogram(p, state.forest.var_tree,
+                                                 state.forest.split_tree, sum_batch_axis=-1)
+                    varcount.append(np.asarray(counts).tolist())
+                    log_s = state.forest.sparsity.log_s
+                    if log_s is not None:
+                        ls = np.asarray(log_s, dtype=np.float64)
+                        w = np.exp(ls - ls.max())
+                        split_prob.append((w / w.sum()).tolist())
+                    if state.forest.sparsity.theta is not None:
+                        theta.append(float(state.forest.sparsity.theta))
+                    leaf_var.append(float(1.0 / state.forest.leaf_prior_cov_inv.value))
         elapsed = time.perf_counter() - start
-        results.append({'seed': seed, 'sigma2': sigma2, 'f': f, 'mean_leaves': leaves,
-                        'wall_seconds': elapsed})
+        chain = {'seed': seed, 'sigma2': sigma2, 'f': f, 'mean_leaves': leaves,
+                 'wall_seconds': elapsed}
+        if extra:
+            chain.update({'varcount': varcount, 'split_probabilities': split_prob,
+                          'theta': theta, 'leaf_variance': leaf_var})
+        results.append(chain)
     return {'bartz_version': bartz.__version__, 'jax_version': jax.__version__,
             'numpy_version': np.__version__, 'devices': [str(d) for d in jax.devices()],
             'chains': results}
