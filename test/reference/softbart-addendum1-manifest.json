@@ -1,0 +1,172 @@
+{
+  "manifest_version": 1,
+  "declared": "2026-12-03T14:13:00Z",
+  "declaration": "Workloads, data, matched priors, functionals, margins, chains, run lengths, seeds and predicted verdicts for the equivalence screen of the SoftBart addendum-1 options (backlog gap 8: weights, tempering, learned tree-prior parameters, the bandwidth-rate update, the tree-count move, the embeddable forest, the varying-coefficient and partial-linear models) of the package against SoftBart 1.0.3. Written and committed before any run of the engine or the package on the workload data. Seen beforehand: the approved specifications (design notes specs/softbart and specs/softbart-addendum-1, verified 2026-11-29 and 2026-12-01) and the draft derivation (design note specs/observation-weights-soft); the R help pages of Hypers, Opts, softbart, MakeForest, vc_softbart_regression and gsoftbart_regression; the base screen m9-softbart-manifest.json with its results (friedman_fixed_tau: f 5 of 5 and sigma2 pass at full_long; friedman_n200_p10 with the bandwidth learned: f at probe 4 fails and sigma2 stays apart at full_long2); one interface probe of the engine on other random data (n = 50, P = 3, 7 iterations; no functional compared): softbart() returns y_hat_test, sigma, sigma_mu, beta, gamma, tau_rate, num_tree and var_counts per saved draw, uses a supplied sigma_hat as given (sigma reported as 0.123 with update_sigma = FALSE and a response spanning [-0.5, 0.5]), Hypers() sets num_tree_prob = 2/num_tree by default, and in a forest object with the list element update_num_tree set and update_sigma_mu = FALSE the number of trees equals num_tree * (sigma_mu_init / sigma_mu)^2 at integers; the package's run time on other random data (2.4 ms an iteration for bart_soft, 8.3 for bart_soft_varying, on a loaded machine); the generated data's digests, the sigma_hat each side receives and the unit of each workload (below).",
+  "amendments": [],
+  "policy": {
+    "source": "m9-softbart-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+    "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+    "z": 4.0,
+    "precision_fraction": 0.25,
+    "rhat_max": 1.01,
+    "ess_bulk_min": 400,
+    "ess_tail_min": 400,
+    "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+    "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+  },
+  "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed before each chain; the chains are split into at most 4 contiguous blocks, one R process each, and a chain's seed depends on its index only; the package receives seed = seed_label (its chains derive their generators from it; SoftSampler chain c with seed = seed_label, chain = c)",
+  "regime": "exact_predictive. By the approved specification the engine's base chain does not leave its stated posterior invariant: the omitted move-type factor 0.7 between a single leaf and a stump and the change interval away from the root act on the tree structures in every workload; the bandwidth reset on a prior redraw acts only when the bandwidth is learned. Every workload but sb_bandwidth_rate therefore fixes the bandwidth at width = 0.1, the regime in which the base screen's f and sigma2 passed (friedman_fixed_tau), so that a difference on f or sigma2 points at the option under test. Where the addendum records that the engine departs from its own model for an option, the configuration is excluded or only the comparable part is run (not_screened).",
+  "engine": {
+    "id": "softbart",
+    "version": "1.0.3",
+    "archive_sha256": "77e4b7a7bfce94e33104bfbf87854242698638615656096eaff0bfe42ac9c798",
+    "adapter": "test/reference/adapters/softbart_addendum1.R",
+    "interfaces": "softbart(X, y, probes, Hypers(X, y, sigma_hat, gamma, beta, width, num_tree, tau_rate, alpha = 1, temperature, weights), Opts(...)) for the sb_* workloads; MakeForest with do_gibbs (the list element update_num_tree set) or do_gibbs_weighted, one iteration a call, for forest_ntrees and embedded_weighted; vc_softbart_regression(y ~ x1 + x2 + x3, 'z', data, test, num_tree = 20, k = 2, hypers_intercept = Hypers(X, standardized y, sigma_hat, gamma, beta, width, tau_rate, alpha = 1, alpha_scale = 3), opts) and gsoftbart_regression(y ~ x1 + x2 + x3, ~ z1 + z2, data, test, num_tree = 20, k = 2, hypers = the same Hypers, opts, remove_intercept = TRUE) for vc and gs. Opts: update_sigma, update_s and update_alpha (the Dirichlet concentration) TRUE, cache_trees FALSE, the other switches as each workload states"
+  },
+  "package": {
+    "functions": "bart_soft (sb_*, forest_ntrees), SoftSampler with set_response!, set_weights! and sample!(s, 1) before each recorded state (embedded_weighted), bart_soft_varying (vc), bart_soft_partial_linear (gs)",
+    "option_map": {
+      "Hypers gamma / Opts update_gamma": "alpha / update_alpha (tree-prior base, prior Uniform(0.5, 1))",
+      "Hypers beta / Opts update_beta": "beta / update_beta (tree-prior power, prior N+(0, 2^2))",
+      "Hypers tau_rate / Opts update_tau_mean": "bandwidth_rate / update_bandwidth_rate (rate prior Exponential(0.1))",
+      "Opts update_tau": "update_bandwidth",
+      "Opts update_s and update_alpha": "sparse (s and its concentration together)",
+      "Hypers alpha, alpha_scale": "concentration, concentration_scale",
+      "Hypers temperature": "temperature",
+      "Hypers weights (softbart), do_gibbs_weighted weights (forest)": "weights with weight_convention = :precision",
+      "Hypers num_tree_prob, Opts list element update_num_tree": "ntrees_probability, update_ntrees",
+      "MakeForest + do_gibbs / do_gibbs_weighted": "SoftSampler + set_response! / set_weights! + sample!",
+      "vc_softbart_regression": "bart_soft_varying",
+      "gsoftbart_regression": "bart_soft_partial_linear"
+    },
+    "settings": "grid workloads (sb_*, forest_ntrees, embedded_weighted): predictors = :identity, standardize = false, the response the engine's softbart() samples on ((y - min y)/(max y - min y) - 0.5, computed as the engine computes it), sigma_mu = 0.5/(2 sqrt 20) (softbart()'s leaf scale; set in the forest's hypers), the same sigma_hat; vc and gs: predictors = :ecdf (the formula interfaces' training-row maps), standardize = true (mean and n - 1 standard deviation, as the formula interfaces), k = 2, the same sigma_hat on the standardized scale; every workload: 20 trees, alpha (gamma) 0.95, beta 2, width 0.1, bandwidth_rate 10, concentration 1 with scale the number of tree predictors"
+  },
+  "units": "f and sigma2 are divided by the standard deviation (n - 1) of the response each side samples on, and by its square, a constant common to both sides, so that the margins are those of the base screen (response-sd units); the coefficients of gs are in the original units; the other functionals have no unit",
+  "margins": {"mean_function_probe": 0.03, "sigma2": 0.005, "tree_size": 0.05, "variable_counts": 0.2, "tree_alpha": 0.02, "tree_beta": 0.15, "bandwidth_rate": 1.0, "ntrees": 1.5, "coefficient": 0.02},
+  "margins_note": "f, sigma2, tree_size and variable_counts as the base screen's full plans; tree_alpha (posterior sd near 0.06 by the addendum's observation 2), tree_beta (sd near 0.5), bandwidth_rate (a Gamma(21, about 2.1) conditional, sd near 2) and ntrees are set so that the precision gate can be met at 400 effective draws a side; coefficient is 1.3 per cent of the larger coefficient",
+  "workloads": [
+    {
+      "id": "sb_control", "mode": "softbart", "generator_id": "grid_friedman", "generator_seed": 2026120301,
+      "generator": "_grid_friedman(seed; weighted = false): n = 200, P = 10, column j = (sortperm(rand(n)) - 1)/199, y = Friedman(x) + N(0, 1) mapped to span [-0.5, 0.5]; probes on the grid g(k) = k/199: all g(100); (g(40), g(159), g(100), ...); x3 = g(179); x4 = g(30); (g(159), g(139), g(60), g(119), g(169), g(100), ...)",
+      "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+      "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}},
+      "note": "control: softbart() with no addendum option and the bandwidth fixed; the analogue through softbart() of the base screen's friedman_fixed_tau, so that a difference in the workloads below is not one of the interface"
+    },
+    {
+      "id": "sb_weights", "mode": "softbart", "generator_id": "grid_friedman_weighted", "generator_seed": 2026120302,
+      "generator": "_grid_friedman(seed; weighted = true): as sb_control, with known weights w_i drawn uniformly from {0.25, 1, 4} and noise N(0, 1/w_i) before the map",
+      "data_sha256": "c31b5cfa66fa89a8fef5d5bd86a8acc27390d3bcea7f869d59a3252dc2837a29",
+      "sigma_hat": 0.10506158846231935, "unit": 0.19305995877655532,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": true, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}},
+      "note": "precision weights through Hypers(weights = w); sigma2 is the variance at unit weight"
+    },
+    {
+      "id": "sb_temperature", "mode": "softbart", "generator_id": "grid_friedman", "generator_seed": 2026120301,
+      "generator": "the data of sb_control",
+      "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+      "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 0.5, "weighted": false, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none"}},
+      "note": "temperature 0.5 through Hypers(temperature); by the addendum it multiplies the data terms of every tree move, the leaves and the sigma update in both"
+    },
+    {
+      "id": "sb_tree_prior", "mode": "softbart", "generator_id": "grid_friedman", "generator_seed": 2026120301,
+      "generator": "the data of sb_control",
+      "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+      "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": false, "update_tau_mean": false, "update_beta": true, "update_gamma": true},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10", "tree_alpha (the engine's gamma)", "tree_beta"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "tree_size": "none", "variable_count": "none", "tree_alpha": "none", "tree_beta": "none"}},
+      "note": "update_beta and update_gamma in softbart(), where each switch acts on its own parameter (in a forest object gamma's switch is tied to update_beta, so the forest is not used). The two parameters are learned from the tree structures, on which the engine's omitted factor 0.7 acts (it favours a stump over a single leaf), so no prediction is made for them; if they differ, the engine is expected to favour deeper trees (gamma higher or beta lower)"
+    },
+    {
+      "id": "sb_bandwidth_rate", "mode": "softbart", "generator_id": "grid_friedman", "generator_seed": 2026120301,
+      "generator": "the data of sb_control",
+      "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+      "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "temperature": 1.0, "weighted": false, "update_tau": true, "update_tau_mean": true, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "tree_size", "variable_count[x_j], j = 1..10", "bandwidth_rate (the engine's tau_rate)"],
+      "expected": {"full": {"f": "none", "sigma2": "none", "tree_size": "none", "variable_count": "none", "bandwidth_rate": "fail"}},
+      "note": "the audit's 'leaf-mean update' is update_tau_mean, the rate of the bandwidth prior (addendum). It needs the bandwidth learned, so the engine's bandwidth reset on a prior redraw (to width = 0.1, whatever the rate) acts here; the base screen attributes its learned-bandwidth failure to it. The rate's conditional is exact on both sides given the bandwidths, Gamma(T + 1, 0.1 + sum tau); the reset holds the engine's bandwidths near 0.1 and so its rate near 21/2.1 = 10, while the package's bandwidths are larger (mean 0.13 to 0.145 with the rate fixed at 10, base screen), so the package's rate is predicted lower by more than the margin (fail). No prediction for the rest, which the reset is known to move"
+    },
+    {
+      "id": "forest_ntrees", "mode": "forest_ntrees", "generator_id": "grid_friedman", "generator_seed": 2026120301,
+      "generator": "the data of sb_control",
+      "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+      "sigma_hat": 0.10718560956017091, "unit": 0.21138359633768936,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "num_tree_prob": 0.1, "update_sigma_mu": false, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2", "ntrees"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "ntrees": "none"}},
+      "note": "the tree-count move only where the engine's step is exact for its stated target (geometric count prior with the mass at one tree halved, which the package also targets): a forest object driven one iteration a call (the stale running fit of softbart() then has no effect, addendum departure 2; softbart()'s index error, departure 3, is avoided), unit weights and temperature 1 (departure 1 does not act), q = 0.1 on both sides, update_s TRUE (in a forest the move runs only then). sigma_mu is fixed (update_sigma_mu FALSE on both sides; it is rescaled with the count), so the engine's count is read as 20 (sigma_mu_init / sigma_mu)^2; the count's per-tree outputs (get_tree_counts) are not read. No prediction for the count: the engine's omitted factor 0.7 changes its tree sizes, and through them the number of trees the data support"
+    },
+    {
+      "id": "embedded_weighted", "mode": "embedded_weighted", "generator_id": "grid_friedman_weighted", "generator_seed": 2026120302,
+      "generator": "the data of sb_weights",
+      "data_sha256": "c31b5cfa66fa89a8fef5d5bd86a8acc27390d3bcea7f869d59a3252dc2837a29",
+      "sigma_hat": 0.10506158846231935, "unit": 0.19305995877655532,
+      "model": {"ntrees": 20, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "sigma_mu": 0.05590169943749474, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(probe q), q = 1..5", "sigma2"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass"}},
+      "note": "the embeddable forest: the engine's forest object driven by do_gibbs_weighted(X, y, w, probes, 1) against the package's SoftSampler driven by set_response!, set_weights! and sample!(s, 1) (sparse_start = burn / 2 + 1), the state read after each call through predict and sigma only"
+    },
+    {
+      "id": "vc", "mode": "vc", "generator_id": "vc", "generator_seed": 2026120303,
+      "generator": "_vc_data(seed): n = 300, x uniform on [0, 1]^3, z ~ N(0, 1), y = sin(2 pi x1) + 2 x2 z + N(0, 0.3^2); probes x = (0.25, 0.5, 0.5), (0.75, 0.25, 0.5), (0.5, 0.8, 0.5), (0.1, 0.9, 0.3), z = 1 (not used by the functionals)",
+      "data_sha256": "9df0158a6937427135d98cdfdb6847b0ca2cffbecba18de59a7d16a434b406c0",
+      "sigma_hat": 0.9387385425836496, "unit": 1.5163006242072226,
+      "model": {"ntrees": 20, "k": 2.0, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(alpha, probe q), f(beta, probe q), q = 1..4 (original units / unit)", "sigma2"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass"}},
+      "note": "the varying-coefficient model with every z nonzero (a zero z silently ruins the engine's fit, addendum, so it is excluded), the count move off (its slope ensemble's likelihood would be unweighted, departure 1); leaf scales 3/(k sqrt 20) and 1/(k sqrt 20) on both sides; sigma_hat the package's default (least squares on x without z)"
+    },
+    {
+      "id": "gs", "mode": "gs", "generator_id": "gs", "generator_seed": 2026120304,
+      "generator": "_gs_data(seed): n = 300, x uniform on [0, 1]^3, Z ~ N(0, I_2), y = sin(2 pi x1) + 1.5 z1 - 0.7 z2 + N(0, 0.3^2); probes x as vc with Z = (1, -0.5), (-1, 0.5), (0.5, 1), (0, 0)",
+      "data_sha256": "d4c118198f039ffc58c35b6aa612e6c97425db0a8fbb9f85d9ee8585860a547e",
+      "sigma_hat": 0.29300683498892055, "unit": 1.766974679572198,
+      "model": {"ntrees": 20, "k": 2.0, "gamma": 0.95, "beta": 2.0, "width": 0.1, "tau_rate": 10.0, "update_tau": false, "update_tau_mean": false, "update_beta": false, "update_gamma": false},
+      "plans": {"smoke": {}, "full": {}},
+      "functionals": ["f(mu, probe q), q = 1..4 (r(x) + Z'b, original units / unit)", "sigma2", "coefficient[z1], coefficient[z2] (original units)"],
+      "expected": {"full": {"f": "pass", "sigma2": "pass", "coefficient": "pass"}},
+      "note": "the partial-linear model at temperature 1 only (the engine's coefficient draw is untempered, addendum), two linear columns (one column is an error in the engine), no intercept column on either side; sigma_hat the package's default (least squares on x and Z), alpha_scale 3 on both sides (supplied in the engine's hypers)"
+    }
+  ],
+  "smoke": {
+    "purpose": "plumbing only (the adapters run, the columns are read, the realized settings are reported): no verdict or prediction; run before full; results in results/summary-softbart-addendum1-smoke.json if kept",
+    "chains": 2, "burn": 20, "thin": 1, "nsave": 20,
+    "seed_labels": ["2026120310"]
+  },
+  "full": {
+    "purpose": "the declared screen, run outside Pkg.test by run_softbart_addendum1_equivalence.jl --plan full (4 Julia threads, 4 engine processes a workload); results in results/summary-softbart-addendum1-full.json",
+    "chains": 8, "burn": 2000, "thin": 10, "nsave": 5000,
+    "seed_labels": ["2026120311"]
+  },
+  "expectation_rule": "expected values are predictions written before any run: pass, fail or none (no prediction) per functional group (f, sigma2, tree_size, variable_count, tree_alpha, tree_beta, bandwidth_rate, ntrees, coefficient); a prediction that turns out wrong is reported, not corrected; an inconclusive group may be lengthened only by a recorded amendment, margins and seeds never change",
+  "not_screened": [
+    {"option": "tree-count move in softbart()", "reason": "addendum departures 2 and 3: the running fit is not refreshed after an accepted move (every later residual and count move carries the error) and the call fails with an index error when the count ends higher than at the start of saving; the forest object, driven one iteration a call, is screened instead (forest_ntrees)"},
+    {"option": "tree-count move with weights, temperature != 1, or in vc_softbart_regression's slope ensemble", "reason": "addendum departure 1: the engine's acceptance ratio is unweighted and untempered (and the slope ensemble evaluates it at a sigma it then discards), so it is not a step for the chain's own target; the package uses the exact ratio by design (decision 0020 item 5)"},
+    {"option": "tree-count move: default q", "reason": "the engine's formula interfaces default to 0.1 whatever num_tree is and softbart() to 2/num_tree; q is set explicitly (0.1) on both sides"},
+    {"option": "partial-linear model with temperature != 1", "reason": "the engine's coefficient draw is untempered while its forest is tempered; the package tempers both"},
+    {"option": "varying-coefficient model with a zero z", "reason": "the engine silently returns non-finite draws everywhere (addendum, edge case 4)"},
+    {"option": "one linear column, one tree predictor in a formula interface", "reason": "errors in the engine (addendum)"},
+    {"option": "update_gamma alone in a forest object or formula interface", "reason": "the engine ties gamma's switch to update_beta there; softbart(), where each switch acts alone, is used"},
+    {"option": "rollback", "reason": "the engine's rollback aliases freed memory; the package offers none"},
+    {"option": "weights and tempering with a probit outcome", "reason": "the package refuses them; the engine's softbart_probit has no weights argument"},
+    {"option": "learned tree-prior parameters and the bandwidth rate with the varying-coefficient or partial-linear models, and these models with weights", "reason": "each option is screened once, in softbart(); the formula interfaces accept no user weights"},
+    {"option": "the learned bandwidth in vc and gs, and in every workload but sb_bandwidth_rate", "reason": "the engine's bandwidth reset on a prior redraw is a known divergence of the base chain (base screen); fixing the bandwidth isolates the options"}
+  ]
+}
