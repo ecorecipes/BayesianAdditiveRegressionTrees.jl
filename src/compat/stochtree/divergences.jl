@@ -353,6 +353,21 @@ const _STOCHTREE_DIVERGENCES = Divergence[
         "is double (the generating platform); on x86-64 a weight can differ in its last bit. " *
         "Not checked on the reference runner.",
         "Split variables are drawn by the package's split prior."),
+    Divergence(:bcf_probit_latent_omits_tau0,
+        "R/bcf.R (the probit branch of the MCMC loop: the latent draw, the residual reset " *
+        "and the tau_0 update)",
+        "With a probit outcome and sample_intercept = TRUE, the latent variables are drawn " *
+        "around the forests' prediction (plus random effects and the offset) without " *
+        "tau_0 * Z, the residual is reset without subtracting tau_0 * Z, and the tau_0 " *
+        "update then removes only the change in tau_0. The latent step does not condition " *
+        "on tau_0, so the chain does not target the stated model; observed in the screen " *
+        "of test/reference/bcf-stochtree-manifest.json, where the engine's tau_0 stays " *
+        "near 0 and the treatment forest carries the effect.",
+        "Not reproduced: the profile refuses sample_intercept = true " *
+        "(bcf_r_generator_options).",
+        "bcf with outcome = ProbitOutcome() and the treatment intercept draws the latent " *
+        "variables around the full linear predictor, including tau_0 * Z (decision 0021 " *
+        "item 3)."),
     Divergence(:cloglog_leaf_prior_ignored,
         "R/bart.R (cloglog_leaf_prior_shape, cloglog_leaf_prior_scale, cloglog_forest_shape, " *
         "cloglog_forest_rate)",

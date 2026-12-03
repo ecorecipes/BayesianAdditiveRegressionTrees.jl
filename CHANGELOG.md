@@ -4,6 +4,14 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **StochTree 0.4.5 divergence `bcf_probit_latent_omits_tau0`.** The
+  register of `Compat.StochTree(v"0.4.5")` gains an entry: with a probit
+  outcome and a sampled treatment intercept, `bcf()` draws the latent
+  variables without the intercept term, so its chain does not target the
+  stated model (found by the screen of
+  `test/reference/bcf-stochtree-manifest.json`). Not reproduced: the profile
+  already refuses the intercept. No change to `bcf`.
+
 - **The heteroskedastic XBCF (backlog gap 22 item 4, decision 0021 item
   4); fit format 11.** `bcf` gains a treated variance forest:
   with a binary treatment and a variance forest, `ntrees_variance_tau > 0`

@@ -172,7 +172,8 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
             Float64[]), 0.5)
         ids = Set(d.id for d in C.divergences(C.StochTree(v"0.4.5")))
         @test issubset([:bcf_initial_forest_subtracted_twice, :bcf_gfr_tau_leaf_scale,
-                :bcf_r_generator_options, :bcf_propensity_weight_sum, :cloglog_leaf_prior_ignored,
+                :bcf_r_generator_options, :bcf_propensity_weight_sum,
+                :bcf_probit_latent_omits_tau0, :cloglog_leaf_prior_ignored,
                 :cloglog_first_cutpoint_drawn, :cloglog_lgamma], ids)
         # The truncated exponential lies in (0, 1) and inverts its distribution
         # function: P(Z <= z) = (1 - exp(-r z)) / (1 - exp(-r)), evaluated with expm1.
