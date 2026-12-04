@@ -1,0 +1,150 @@
+{
+ "manifest_version": 1,
+ "declared": "2026-12-04T15:45:00Z",
+ "declaration": "A separate screen of the SoftBart learned tree prior (softbart() with update_beta and update_gamma; workload sb_tree_prior) of the package against SoftBart 1.0.3, under a new seed label, with a per-chain wall-time budget on both sides. Written and committed alone before any run under its seed labels. It is a new screen, as amendment 2 of the earlier manifest provides (its key new_seed_label): it is reported beside the earlier screen and never described as resolving that screen's sb_tree_prior full_long workload, which stays inconclusive. The data, model settings, functionals, margins and policy are those of the earlier screen's sb_tree_prior; the seed labels, the budget, the process layout and the predictions are new.",
+ "previous_screen": {
+  "manifest": "test/reference/softbart-addendum1-manifest.json",
+  "workload": "sb_tree_prior",
+  "status": "full: tree_alpha fail, the other groups miss gates or pass in part; full_long (amendment 1): not completed; full_long (amendment 2): inconclusive (engine chain 1 stopped at its budget)",
+  "summaries": [
+   "results/summary-softbart-addendum1-full.json",
+   "results/summary-softbart-addendum1-full_long.json",
+   "results/summary-softbart-addendum1-full_long-amendment2.json"
+  ]
+ },
+ "seen_beforehand": "The earlier screen of this workload, manifest test/reference/softbart-addendum1-manifest.json (declared at commit d1facf4; amendment 1 at c6fce5f; amendment 2 at 0e32e93) and its summaries results/summary-softbart-addendum1-full.json, -full_long.json and -full_long-amendment2.json. (1) Full plan (seed label 2026120311; 8 chains, burn 2000, thin 10, nsave 5000; package without a bound): tree_alpha fail (0.834 against 0.896; D -0.062, combined MCSE 0.004, margin 0.02); tree_beta 1.58 against 2.01 (package R-hat 1.043, bulk ESS 298); tree_size 2.84 against 2.61 (package R-hat 1.066, ESS 199); sigma2 0.0483 against 0.0546 (package R-hat 1.013); f probes D -0.023 to 0.042, probe 3 pass, the others miss the package's R-hat (1.011 to 1.016); variable counts x7 to x10 pass, x1 to x6 miss gates. (2) Amendment 1 (full_long, seed label 2026120312; burn 5000, thin 30, nsave 5000): not completed; package chains 3, 4 and 6 (no bound) and the engine's process of chains 1-2 did not finish; the engine's chains 3-8 finished (beta minima 0.18 to 0.32). (3) The diagnosis (design note parity/softbart, sb_tree_prior hang): a learned beta near 0 makes a prior redraw a near-critical or supercritical branching process; the package's unbounded redraw drew a tree past 2 x 10^6 nodes (chain 4) and proposals of 6,800 to 8,900 leaves (chains 3 and 6); SoftBart's chain 1 (seed 120312001) enters a deep-tree mode (600 to 1,130 branches, beta 0.15 to 0.26, gamma 0.70 to 0.88) at about iteration 22,000 and slows until it does not finish, memory flat. (4) The cap: commit f08dc36 bounds every prior-redraw and tree-count proposal at proposal_max_leaves = 256 leaves (design note specs/soft-bounded-redraw; acceptance multiplied by 1{L(T) <= N} 1{L(T') <= N}, exact for the prior truncated at N leaves), refuses beta = 0 with alpha > 1/2, and dispatches the Cholesky factor by size. (5) Amendment 2 (full_long rerun at seed label 2026120312, package at f08dc36, one process per chain, 2 h budget): inconclusive, as stated beforehand; engine chain 1 stopped at 7,204 s, engine chains 2-8 completed in 130 to 155 s; all eight package chains completed (54 to 153 s of sampling); 522 rejected redraw proposals, 513 of them in package chain 4, which went through a deep-tree excursion (forest up to 658 leaves, beta 0.09 to 0.29) and recovered; no redraw_current or tree-count events. Observations only (engine chains 2-8): tree_alpha 0.829 against 0.897; tree_beta 1.50 (package R-hat 1.063, bulk ESS 283) against 1.95; sigma2 0.0480 (package R-hat 1.021) against 0.0545; tree_size 3.49 (package R-hat 1.092, ESS 211) against 2.63; f probe means within 0.005 to 0.042. The zero-cap check of the other six full_long workloads (every count zero, draws bit for bit those without the bound). (6) Neither side has been run on this workload's data under this manifest's seed labels (2026120413 and 2026120414) before its commit.",
+ "amendments": [],
+ "policy": {
+  "source": "m9-softbart-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
+  "rule": "abs(delta) <= z * sqrt(mcse_a^2 + mcse_b^2) + margin",
+  "z": 4.0,
+  "precision_fraction": 0.25,
+  "rhat_max": 1.01,
+  "ess_bulk_min": 400,
+  "ess_tail_min": 400,
+  "verdict_per_functional": "diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule",
+  "multiple_comparisons": "explicitly labelled screen: no simultaneous control over the functionals; a pass is not a proof of equivalence"
+ },
+ "chain_seed_mapping": "engine chain seed = (seed_label mod 2000000) * 1000 + chain, passed to set.seed before the chain; one R process per chain (the adapter test/reference/adapters/softbart_addendum1.R with first = last = c), so a chain's seed and draws depend on its index only. Package chain c is SoftSampler(X, y; the settings of bart_soft for this workload, seed = seed_label, chain = c, sparse_start = burn / 2 + 1) in its own Julia process (one Julia thread, one BLAS thread), which by its documentation is chain c of bart_soft(X, y; nburn = burn, seed = seed_label, nchains = 8)",
+ "regime": "exact_predictive. By the approved specification the engine's base chain does not leave its stated posterior invariant: the omitted move-type factor 0.7 between a single leaf and a stump and the change interval away from the root act on the tree structures in every workload; the bandwidth reset on a prior redraw acts only when the bandwidth is learned. Every workload but sb_bandwidth_rate therefore fixes the bandwidth at width = 0.1, the regime in which the base screen's f and sigma2 passed (friedman_fixed_tau), so that a difference on f or sigma2 points at the option under test. Where the addendum records that the engine departs from its own model for an option, the configuration is excluded or only the comparable part is run (not_screened).",
+ "engine": {
+  "id": "softbart",
+  "version": "1.0.3",
+  "archive_sha256": "77e4b7a7bfce94e33104bfbf87854242698638615656096eaff0bfe42ac9c798",
+  "adapter": "test/reference/adapters/softbart_addendum1.R",
+  "interfaces": "softbart(X, y, probes, Hypers(X, y, sigma_hat, gamma, beta, width, num_tree, tau_rate, alpha = 1, temperature, weights), Opts(...)) for the sb_* workloads; MakeForest with do_gibbs (the list element update_num_tree set) or do_gibbs_weighted, one iteration a call, for forest_ntrees and embedded_weighted; vc_softbart_regression(y ~ x1 + x2 + x3, 'z', data, test, num_tree = 20, k = 2, hypers_intercept = Hypers(X, standardized y, sigma_hat, gamma, beta, width, tau_rate, alpha = 1, alpha_scale = 3), opts) and gsoftbart_regression(y ~ x1 + x2 + x3, ~ z1 + z2, data, test, num_tree = 20, k = 2, hypers = the same Hypers, opts, remove_intercept = TRUE) for vc and gs. Opts: update_sigma, update_s and update_alpha (the Dirichlet concentration) TRUE, cache_trees FALSE, the other switches as each workload states"
+ },
+ "package": {
+  "commit": "f08dc36 or a later commit of main that leaves the soft sampler unchanged (the runner records the commit); proposal_max_leaves = 256 (the default)",
+  "functions": "SoftSampler, sample!, predict, proposal_cap_events",
+  "option_map": {
+   "Hypers gamma / Opts update_gamma": "alpha / update_alpha (tree-prior base, prior Uniform(0.5, 1))",
+   "Hypers beta / Opts update_beta": "beta / update_beta (tree-prior power, prior N+(0, 2^2))",
+   "Hypers tau_rate / Opts update_tau_mean": "bandwidth_rate / update_bandwidth_rate (rate prior Exponential(0.1))",
+   "Opts update_tau": "update_bandwidth",
+   "Opts update_s and update_alpha": "sparse (s and its concentration together)",
+   "Hypers alpha, alpha_scale": "concentration, concentration_scale",
+   "Hypers temperature": "temperature",
+   "Hypers weights (softbart), do_gibbs_weighted weights (forest)": "weights with weight_convention = :precision",
+   "Hypers num_tree_prob, Opts list element update_num_tree": "ntrees_probability, update_ntrees",
+   "MakeForest + do_gibbs / do_gibbs_weighted": "SoftSampler + set_response! / set_weights! + sample!",
+   "vc_softbart_regression": "bart_soft_varying",
+   "gsoftbart_regression": "bart_soft_partial_linear"
+  },
+  "settings": "grid workloads (sb_*, forest_ntrees, embedded_weighted): predictors = :identity, standardize = false, the response the engine's softbart() samples on ((y - min y)/(max y - min y) - 0.5, computed as the engine computes it), sigma_mu = 0.5/(2 sqrt 20) (softbart()'s leaf scale; set in the forest's hypers), the same sigma_hat; vc and gs: predictors = :ecdf (the formula interfaces' training-row maps), standardize = true (mean and n - 1 standard deviation, as the formula interfaces), k = 2, the same sigma_hat on the standardized scale; every workload: 20 trees, alpha (gamma) 0.95, beta 2, width 0.1, bandwidth_rate 10, concentration 1 with scale the number of tree predictors"
+ },
+ "units": "f and sigma2 are divided by the standard deviation (n - 1) of the response each side samples on, and by its square, a constant common to both sides, so that the margins are those of the base screen (response-sd units); the coefficients of gs are in the original units; the other functionals have no unit",
+ "margins": {
+  "mean_function_probe": 0.03,
+  "sigma2": 0.005,
+  "tree_size": 0.05,
+  "variable_counts": 0.2,
+  "tree_alpha": 0.02,
+  "tree_beta": 0.15,
+  "bandwidth_rate": 1.0,
+  "ntrees": 1.5,
+  "coefficient": 0.02
+ },
+ "margins_note": "f, sigma2, tree_size and variable_counts as the base screen's full plans; tree_alpha (posterior sd near 0.06 by the addendum's observation 2), tree_beta (sd near 0.5), bandwidth_rate (a Gamma(21, about 2.1) conditional, sd near 2) and ntrees are set so that the precision gate can be met at 400 effective draws a side; coefficient is 1.3 per cent of the larger coefficient. Unchanged from the earlier screen.",
+ "workloads": [
+  {
+   "id": "sb_tree_prior",
+   "mode": "softbart",
+   "generator_id": "grid_friedman",
+   "generator_seed": 2026120301,
+   "generator": "the data of sb_control",
+   "data_sha256": "401b81dfbd9f8d7a1e409426640d7f475ae94f6eba97689c35ed9c288d071cf6",
+   "sigma_hat": 0.10718560956017091,
+   "unit": 0.21138359633768936,
+   "model": {
+    "ntrees": 20,
+    "gamma": 0.95,
+    "beta": 2.0,
+    "width": 0.1,
+    "tau_rate": 10.0,
+    "sigma_mu": 0.05590169943749474,
+    "temperature": 1.0,
+    "weighted": false,
+    "update_tau": false,
+    "update_tau_mean": false,
+    "update_beta": true,
+    "update_gamma": true
+   },
+   "plans": {
+    "smoke": {},
+    "screen": {}
+   },
+   "functionals": [
+    "f(probe q), q = 1..5",
+    "sigma2",
+    "tree_size",
+    "variable_count[x_j], j = 1..10",
+    "tree_alpha (the engine's gamma)",
+    "tree_beta"
+   ],
+   "expected": {
+    "screen": {
+     "f": "none",
+     "sigma2": "fail",
+     "tree_size": "fail",
+     "variable_count": "none",
+     "tree_alpha": "fail",
+     "tree_beta": "fail"
+    }
+   },
+   "note": "update_beta and update_gamma in softbart(), where each switch acts on its own parameter (in a forest object gamma's switch is tied to update_beta, so the forest is not used). The two parameters are learned from the tree structures, on which the engine's omitted factor 0.7 acts (it favours a stump over a single leaf), so no prediction is made for them; if they differ, the engine is expected to favour deeper trees (gamma higher or beta lower)",
+   "expected_note": "Written after the earlier screen's results (key seen_beforehand), so these are not blind predictions. tree_alpha: the full plan failed it with both sides past their gates (0.834 against 0.896; D -0.062, margin 0.02) and amendment 2's completed chains gave 0.829 against 0.897; the hypothesis is the engine's omitted move-type factor 0.7 (not established), which does not depend on the seed, so fail is predicted. tree_beta: 1.58 against 2.01 (full) and 1.50 against 1.95 (amendment 2's observations), D near -0.45 against a margin of 0.15: fail, or diagnostics_failed if the package misses its gates again. sigma2: D -0.0062 (full) and -0.0065 (observations) against a margin of 0.005, combined MCSE near 0.0002: fail (sb_control, without the learned prior, passed at D -0.0048). tree_size: the package's trees were larger in both (2.84 against 2.61; 3.49 against 2.63): fail, or diagnostics_failed. f: probe 5 differed by 0.042 in both (margin 0.03, bound near 0.045), the other probes by 0.003 to 0.027: no prediction. variable_count: differences of 0.4 to 1.4 on x1 to x6 against a margin of 0.2, with the package's gates missed: no prediction."
+  }
+ ],
+ "smoke": {
+  "purpose": "plumbing only (the runner's processes start, the files are read, the summaries are written): no verdict or prediction; its seed label is distinct from the screen's",
+  "chains": 2,
+  "burn": 20,
+  "thin": 1,
+  "nsave": 20,
+  "seed_labels": [
+   "2026120414"
+  ]
+ },
+ "screen": {
+  "purpose": "the declared screen, run outside Pkg.test by run_softbart_tree_prior_screen.jl (commands run, then assemble); results in results/summary-softbart-tree-prior-screen.json",
+  "chains": 8,
+  "burn": 5000,
+  "thin": 30,
+  "nsave": 5000,
+  "seed_labels": [
+   "2026120413"
+  ],
+  "length_choice": "The earlier screen's full_long length (155,000 iterations a chain). It met the readiness gates (R-hat 1.01, bulk and tail ESS 400) for every functional on the engine side and for f and tree_alpha on the package side. It is not lengthened further, by this reasoning recorded before any run: (a) the package's gate misses (tree_beta, tree_size, sigma2, variable counts x1 to x6) come from rare deep-tree excursions, not from chains too short in the ordinary sense: from the full plan (52,000 iterations) to full_long (155,000) the package's bulk ESS of tree_beta went from 298 to 283 and of tree_size from 199 to 211, and its R-hat did not fall (1.043 to 1.063; 1.066 to 1.092); (b) a stall on either side makes the screen inconclusive, and a longer chain raises its probability: the engine entered its deep-tree mode once in about 1.5 x 10^6 chain-iterations (one event, so the rate is uncertain by a factor of tens), which for this plan's 1.24 x 10^6 engine chain-iterations gives a crude probability of about 0.45 that no engine chain stalls, and about 0.1 at three times the length. The gates the package missed before may be missed again; such functionals are reported as diagnostics_failed, never as a pass.",
+  "budget_seconds": 7200,
+  "budget": "2 h of wall time per chain on each side, counted from the start of that chain's process (about 46 times the longest completed engine chain of amendment 2, 155 s, and 47 times the longest package chain, 153 s of sampling). A chain still running at its budget is stopped and recorded as not completed, with the iteration it had reached where the side reports it.",
+  "processes": "at most 2 package processes (one Julia thread each) and at most 3 R processes at a time, besides the runner's own mostly idle Julia process; the machine is shared with other work"
+ },
+ "verdict_rule": "If every chain of both sides completes within its budget, the policy decides per functional (diagnostics_failed if a side misses a readiness gate; otherwise inconclusive if the precision gate fails; otherwise pass or fail by the rule), and the overall verdict is fail if any functional fails, pass if all pass, otherwise inconclusive. If any chain on either side does not complete within its budget, or its process fails, the screen's verdict is inconclusive, never a pass: no chain is dropped or replaced, no chain is rerun under another seed, no comparison is computed from the completed chains, and the functionals of each side's completed chains are reported as observations only.",
+ "stall_note": "A stall under the new seed label is possible and is stated beforehand. The deep-tree mode is a property of both engines' posteriors under the learned prior (beta near 0 puts mass on deep trees), not of one seed: the engine's chain 1 under 2026120312 entered it, and the package's chain 4 under the same label went through a deep-tree excursion (658 leaves) that the cap kept cheap. The package's cost per iteration is bounded by the cap; the engine's is not, so an engine chain that enters the mode may not finish within the budget.",
+ "expected": {
+  "screen": "fail if every chain completes (tree_alpha, by the earlier screen's full plan and amendment 2's observations); inconclusive if any chain does not complete. Per group: the workload's key expected"
+ },
+ "expectation_rule": "expected values are predictions written before any run under this manifest's seed labels: pass, fail or none (no prediction) per functional group (f, sigma2, tree_size, variable_count, tree_alpha, tree_beta); a prediction that turns out wrong is reported, not corrected; an inconclusive group may be lengthened only by a recorded amendment, before its run; margins and seed labels never change",
+ "not_screened": "as the earlier manifest's key not_screened; this screen covers sb_tree_prior only"
+}
