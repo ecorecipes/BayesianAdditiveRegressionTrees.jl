@@ -69,5 +69,7 @@
     {"option": "sd_control and sd_moderate other than their defaults", "reason": "the same conversion through k_mu and k_tau; not separately declared"},
     {"option": "bcf's n_chains > 1 in one call, nthin, n_threads, the tree files and coda_chains", "reason": "bookkeeping, not part of the posterior; each engine chain is a separate call with n_chains = 1"}
   ],
-  "amendments": []
+  "amendments": [
+    {"id": "amendment1", "date": "2026-12-04", "change": "nsave (nsim) 4000 -> 16000 per chain in both arms for the workloads default, tauscale_only, pi_moderate, pi_both, pi_none and x_moderate (package nchains = 8 and seed = package_seed, engine 8 runs with random_seed 1 to 8; nburn 1000, data, seeds, margins, functionals, decision rule and predictions unchanged)", "reason": "the original run (results/summary-bcf-r-original.json) was inconclusive on these six workloads. The inconclusive functionals are abs_b in all six, each with SE above margin / 4 (default 0.0220 against 0.0203, tauscale_only 0.0354 against 0.0213, pi_moderate 0.0194 against 0.0192, pi_both 0.0194 against 0.0192, pi_none 0.0257 against 0.0185, x_moderate 0.0243 against 0.0202; the between-chain standard deviations are alike in the two arms), and mu_x0.9 in tauscale_only (D -0.0683, SE 0.0201, margin 0.1). A standard error above its bound is a run too short, so the chains are lengthened; 16000 is chosen so that the largest ratio of SE to its bound (1.66, tauscale_only abs_b), scaling as 1 / sqrt(nsave), falls below one. Not amended: the fail of default_exact (abs_m), which stands as recorded and as predicted.", "output": "results/summary-bcf-r-amendment1.json"}
+  ]
 }
