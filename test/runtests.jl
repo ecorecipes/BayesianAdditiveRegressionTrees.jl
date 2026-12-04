@@ -339,6 +339,11 @@ reference_transition(; kwargs...) =
     # (closed-form conditional, the kernel identity on every small structure
     # triple, Geweke tests with negative controls, pivots on real data).
     _inc("test_bcf_tau0_translation.jl")
+    # The ridge translation of bcf with random slopes on the treatment and
+    # fit format 14 (closed-form conditional, the kernel identity on every
+    # small structure triple, Geweke tests with negative controls, the pivot
+    # on the note's workload, detection, functionals, threads).
+    _inc("test_bcf_rfx_translation.jl")
     # Backlog gap 22 item 4 (decision 0021): the heteroskedastic XBCF, a
     # treated variance forest in bcf (closed-form conditionals, exact
     # posteriors over the trees, Geweke test, recovery; uses the helpers of

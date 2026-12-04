@@ -505,7 +505,7 @@ llm_progress(args...) =
             @test loaded.categories == two.categories && loaded.acceptance == two.acceptance
         end
         document = BART._fit_document(fit)
-        @test document["version"] == 13
+        @test document["version"] == 14
         document["version"] = 10
         message = try
             BART._fit_from_document(document)

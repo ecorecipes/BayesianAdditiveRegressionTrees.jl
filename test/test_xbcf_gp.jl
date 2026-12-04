@@ -701,7 +701,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
         back = BART._fit_from_document(BART._fit_document(ruled))
         @test same(back, ruled) && back.min_arm_n == 3
         doc = BART._fit_document(ruled)
-        @test doc["version"] == 13
+        @test doc["version"] == 14
         @test "min_arm_n" in first.(BART._FIELDS_ADDED_V11["BCFFit"])
         old = deepcopy(BART._fit_document(plain))
         old["version"] = 10

@@ -411,7 +411,7 @@ end
         # without the sparse prior.
         f0 = bart_flex(X, yg; short..., seed = 2)
         document = BART._fit_document(f0)
-        @test document["version"] == 13
+        @test document["version"] == 14
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test first.(BART._FIELDS_ADDED_V9["FlexFit"]) ==
             ["outcome", "variance_ensemble", "sparse", "sparse_a", "sparse_b",

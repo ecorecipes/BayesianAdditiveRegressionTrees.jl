@@ -264,10 +264,13 @@ end
         V = 0.7
         spreads = Float64[]
         # (i) Gaussian: weights, a variance forest, random effects with the
-        # basis [1 z] and adaptive coding.
+        # basis [1 z] and adaptive coding. The basis gives the ridge
+        # translation with random slopes a direction (test_bcf_rfx_translation.jl);
+        # this check is about the intercept's own move, so it is switched off.
         prep, ch = tt_chain(TT_Z1, TT_Y, StableRNG(11); k_tau = k, tau0_prior_variance = V,
             weights = TT_W, ntrees_variance = 1, variance_min_leaf_n = 1,
-            variance_max_depth = 2, groups = TT_G, rfx_basis = TT_RFX, adaptive_coding = true)
+            variance_max_depth = 2, groups = TT_G, rfx_basis = TT_RFX, adaptive_coding = true,
+            _rfx_translation = :none)
         @test tt_unequal!(ch)
         scale = Float64(ch.mu.data.transform.scale)
         @test ch.tau.leaf_covariance[1, 1] ≈ fixed rtol = 1e-12
@@ -446,9 +449,12 @@ end
     end
 
     @testset "3(d). Geweke: Gaussian, sampled leaf scale, weights, variance forest, random slopes" begin
+        # The basis [1 z] gives the ridge translation with random slopes a
+        # direction (test_bcf_rfx_translation.jl); these chains test the
+        # intercept's own move and its controls, so that move is switched off.
         kw = (; tree_kw..., sample_leaf_scale_tau = true, weights = TT_W, ntrees_variance = 1,
             variance_min_leaf_n = 1, variance_max_depth = 2, groups = TT_G, rfx_basis = TT_RFX,
-            rfx_shape = 2.0, rfx_scale = 1.0)
+            rfx_shape = 2.0, rfx_scale = 1.0, _rfx_translation = :none)
         initial = Ref(0.0)
         stale = "P with the initial s^2" =>
             ch -> tt_faulty_move!(ch; P_leaf_precision = _ -> fill(1 / initial[], 1, 1))
@@ -787,9 +793,9 @@ end
             @test same(back, fit) && back.tau0_update === fit.tau0_update
         end
         document = BART._fit_document(moved)
-        @test document["version"] == 13 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
-        @test BART._FIELDS_ADDED[end - 1] == (12 => BART._FIELDS_ADDED_V12)
+        @test document["version"] == 14 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+        @test BART._FIELDS_ADDED[end - 2] == (12 => BART._FIELDS_ADDED_V12)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V12) ==
               Dict("BCFFit" => ["tau0_update"])
         # A format-11 record: with an intercept it loads as :conditional,

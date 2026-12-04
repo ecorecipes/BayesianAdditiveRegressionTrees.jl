@@ -4,6 +4,34 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf`: the ridge translation with random slopes on the treatment; fit
+  format 14.** When a column of `rfx_basis` equals a treatment column on
+  every training row (for example `rfx_basis = [1 z]`, a random slope on
+  the treatment), or, with adaptive coding, the basis holds two of the
+  columns `1`, `z` and `1 - z`, only the sum of the treatment term and the
+  random effects is identified. Every sweep (the grow-from-root sweeps too)
+  now moves the treatment intercept (when sampled), the treatment forest's
+  leaves and the group slopes together along that ridge by an exact Gibbs
+  step whose conditional involves only the priors and the current scales; it
+  replaces the intercept's own translation in those fits and runs with or
+  without the intercept. The posterior is unchanged; `ate`, `cate` and
+  `random_effects` lie on the ridge, so the move changes how their draws
+  explore it. Fits with a matched basis change their draws from the first
+  sweep. This
+  includes a treatment matrix with a column of ones fitted with `groups` and
+  the default basis (a column of ones). Every other fit (no `groups`, or a
+  basis that matches no treatment column) is bit for bit as before
+  (fourteen configurations compared at the parent commit). Detection is by
+  exact equality of whole columns, without a tolerance. Fit format 14 adds
+  `BCFFit.rfx_translation` (`:translation` or `:none`, `_FIELDS_ADDED_V14`);
+  a record of format 13 or earlier loads with `:none`, and a record claiming
+  `:translation` without random effects or without a matched column is
+  refused. The `bcf` docstring and the manual now say that with random
+  slopes on the treatment `cate` and `ate` are the effect for a group at the
+  slopes' prior mean of zero, and that a counterfactual `predict` needs the
+  random-effects basis evaluated at the counterfactual `Z`. No fingerprint
+  changes.
+
 - **Soft trees: the leaf precision of a tree with more than 64 leaves is
   factored by LAPACK.** The integrated likelihood of a soft tree factors its
   leaf precision matrix with the hand-written Cholesky factorization for at

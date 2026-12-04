@@ -172,7 +172,7 @@ using StableRNGs: StableRNG
     @testset "fit format 9: save and load" begin
         fit = bart_sharded(X, y; nshards = 2, seed = 5, run...)
         document = BART._fit_document(fit)
-        @test document["version"] == 13
+        @test document["version"] == 14
         loaded = BART._fit_from_document(deepcopy(document))
         @test loaded isa ShardedFit && loaded.shards == fit.shards && loaded.seed == fit.seed
         @test predict(loaded, X; draws = true) == predict(fit, X; draws = true)

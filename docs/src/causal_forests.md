@@ -274,7 +274,18 @@ followed by the new blocks:
   [`bart_random_effects`](@ref) on the partial residual. They are part of
   the mean, not of ``\tau(x)``; [`random_effects`](@ref
   random_effects(::BCFFit)) returns their draws, and `predict` and the other
-  verbs take `groups` for their rows.
+  verbs take `groups` for their rows. With random slopes on the treatment (a
+  column of `rfx_basis` equal to a treatment column, such as `[1 z]`; with
+  adaptive coding, two of the columns `1`, `z` and `1 - z`; also a treatment
+  column of ones with the default basis), only the sum of the treatment term
+  and the random effects is identified, and each sweep moves ``\tau_0``, the
+  treatment forest's leaves and the group slopes together by an exact Gibbs
+  step along that ridge whose conditional again involves only the priors
+  (`fit.rfx_translation` records `:translation`). [`cate`](@ref) and
+  [`ate`](@ref) are then the effect for a group at the slopes' prior mean of
+  zero, how the effect is divided between them and the slopes being set by
+  the priors; for a counterfactual `Z`, pass the random-effects basis
+  evaluated at that `Z`.
 - **Variance forest** (`ntrees_variance > 0`, `variance_*`): the
   log-linear forest ``h`` of [`bart_heteroskedastic`](@ref), drawn after the
   prognostic block from the full residual; its precisions

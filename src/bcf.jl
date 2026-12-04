@@ -114,6 +114,38 @@
 #   between trees (`_bcf_translate_intercept!`). It runs whenever the
 #   intercept is sampled, in the grow-from-root sweeps too, and the fit
 #   records it (`tau0_update = :translation`).
+# - The ridge translation with random slopes on the treatment (design note
+#   specs/bcf-rfx-slope-translation). When a column of the random-effects
+#   basis W equals a treatment column on every training row, the likelihood
+#   sees tau_0, the treatment forest and the random effects eta_g =
+#   alpha .* xi_g only through b_i'(tau_0 + tau(x_i)) + W_i' eta_g(i). With
+#   matrices A_0 (q x d, absent without the intercept), A_b (q x d) and
+#   U (k x d) such that B (A_0 - A_b) = W U on the training rows, the move
+#
+#       tau_0 -> tau_0 + A_0 c,  beta_{t,l} -> beta_{t,l} - w_t A_b c,
+#       xi_{jg} -> xi_{jg} - (U c)_j / alpha_j   (every group g),
+#
+#   with the weights w_t above and alpha, s and the structures held fixed,
+#   leaves the likelihood unchanged; c ~ N(P^{-1} r, P^{-1}) with
+#
+#       P = A_0'A_0 / V0 + h A_b' Sigma^{-1} A_b + U' diag(G / (alpha_j^2 s_j)) U,
+#       r = -A_0' tau_0 / V0 + A_b' Sigma^{-1} sum_t w_t S_t
+#           + U' (sum_g xi_{jg} / (alpha_j s_j))_j
+#
+#   (the priors alone; the data drop out) is a Gibbs step along the ridge
+#   (`_bcf_translate_ridge!`). The directions (`_bcf_rfx_ridge`, exact
+#   equality of whole columns, no tolerance): with a fixed basis, every
+#   pair (a, j) with W[:, j] == B[:, a]; with adaptive coding, two of the
+#   columns 1, z and 1 - z, whose coefficients are rebuilt from the current
+#   coding (b_0, b_1) at every move. With p pairs, E = [e_{a_k}] (q x p) and
+#   F = [e_{j_k}] (k x p): with the intercept translated (`tau0_update =
+#   :translation`), d = q + p, A_0 = [I E], A_b = [I 0], U = [0 F], which
+#   subsumes the intercept's translation; with the intercept drawn by its
+#   conditional alone, A_0 = E, A_b = 0, U = F; without the intercept,
+#   A_b = -E, U = F. It runs at the site of the intercept's translation,
+#   in place of it, whenever a direction exists, and the fit records it
+#   (`rfx_translation = :translation`); without a direction the sweep is
+#   unchanged.
 # - Probit (Albert and Chib 1993): the latents are drawn from their truncated
 #   normal conditionals at the start of the prognostic block (the
 #   `BARTSampler`'s own step 0, given the offsets b_i'(tau_0 + tau) + u_i),
@@ -250,6 +282,11 @@ treatment-effect forest and of the noise standard deviation.
   two variance forests (`1.0` without them).
 - `min_arm_n`: the arm-count rule of the treatment trees (`bcf`'s
   `min_arm_n`), `0` without it.
+- `rfx_translation`: `:translation` when a column of the random-effects
+  basis equals a treatment column (or, with adaptive coding, the basis holds
+  two of the columns `1`, `z` and `1 - z`), so that the sampler translated
+  the treatment term against the random effects (see [`bcf`](@ref)); `:none`
+  otherwise, and in a fit saved in format 13 or earlier.
 
 # Example
 
@@ -340,6 +377,10 @@ struct BCFFit
     # by the translation move), `:conditional` (the conditional alone) or
     # `:none` (no intercept).
     tau0_update::Symbol
+    # The ridge translation with random slopes on the treatment (fit format
+    # 14, design note specs/bcf-rfx-slope-translation): `:translation` when
+    # it ran (a direction exists), `:none` otherwise.
+    rfx_translation::Symbol
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -683,7 +724,17 @@ of each row's arm.
   the transformed scale). They are part of the mean, not of `tau(x)`:
   [`cate`](@ref) excludes them; `predict` and the other verbs then take
   `groups` (and `rfx_basis`) for their rows; `random_effects(fit)` returns
-  their draws.
+  their draws. With random slopes on the treatment (a column of `rfx_basis`
+  equal to a treatment column, such as `rfx_basis = [1 z]`; with adaptive
+  coding, two of the columns `1`, `z` and `1 - z`; also a treatment column
+  of ones with the default basis), only the sum of the treatment term and
+  the random effects is identified: every sweep then moves the treatment
+  intercept, the treatment forest and the group slopes together by an exact
+  translation along that ridge (`fit.rfx_translation` records
+  `:translation`), and [`cate`](@ref) and [`ate`](@ref) are the effect for a
+  group at the slopes' prior mean of zero, how the effect is divided between
+  them and the slopes being set by the priors; for a counterfactual `Z`,
+  pass the random-effects basis evaluated at that `Z`.
 - `ntrees_variance > 0` adds a log-linear variance forest,
   `e_i ~ N(0, sigma² exp(g(x_i)))`, with the prior and keywords of
   [`bart_heteroskedastic`](@ref) (`variance_*`; its trees split the
@@ -764,6 +815,10 @@ function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensi
         "_tau0_update is an internal switch of the tests, not a keyword of bcf, got " *
         "_tau0_update = $(repr(kwargs[:_tau0_update])); the treatment intercept is always " *
         "drawn by its conditional followed by the translation move"))
+    haskey(kwargs, :_rfx_translation) && throw(ArgumentError(
+        "_rfx_translation is an internal switch of the tests, not a keyword of bcf, got " *
+        "_rfx_translation = $(repr(kwargs[:_rfx_translation])); the ridge translation " *
+        "with random slopes on the treatment always runs when a direction exists"))
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -810,7 +865,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_scale_tau = nothing, variance_alpha_tau = 0.95, variance_beta_tau = 2.0,
     variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
-    min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation)
+    min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
+    _rfx_translation = :translation)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1040,6 +1096,15 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # refuses. `:none` without an intercept.
     tau0_rule = _check_choice("_tau0_update", _tau0_update, (:translation, :conditional))
     tau0_update = tau0_var === nothing ? :none : tau0_rule
+    # The ridge translation with random slopes on the treatment (design note
+    # specs/bcf-rfx-slope-translation): its directions, found once from the
+    # training rows; `:none`, no move, is an internal switch of the tests
+    # that `bcf` refuses.
+    rfx_rule = _check_choice("_rfx_translation", _rfx_translation, (:translation, :none))
+    rfx_ridge = has_rfx && rfx_rule === :translation ?
+                _bcf_rfx_ridge(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in, adaptive_coding) :
+                nothing
+    rfx_translation = rfx_ridge === nothing ? :none : :translation
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
@@ -1087,7 +1152,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         draws, warmup, step, nchains = chains, warm, subsample_mu, subsample_tau, vsubsample,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
-        raw_weights, convention, tau0_var, tau0_update, rfx_labels, rfx_group, rfx_W,
+        raw_weights, convention, tau0_var, tau0_update, rfx_ridge, rfx_translation,
+        rfx_labels, rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
@@ -1317,7 +1383,8 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
     opts = (; adaptive_coding = prep.adaptive_coding, arm_variances = prep.arm_variances,
         half_cauchy = prep.half_cauchy, hc_rule = prep.hc_rule, mu_ws, tau_ws, var_ws, ones_,
         subsample_mu = prep.subsample_mu, subsample_tau = prep.subsample_tau,
-        vsubsample = prep.vsubsample, tau0_update = prep.tau0_update)
+        vsubsample = prep.vsubsample, tau0_update = prep.tau0_update,
+        rfx_ridge = prep.rfx_ridge)
     ystar = prep.probit ? zeros(n) : tau.data.y
     return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
@@ -1334,18 +1401,19 @@ end
 # one for probit.
 _bcf_noise(ch::_BCFChain) = ch.probit ? 1.0 : Float64(ch.mu.sigma2)
 
-#     _bcf_sweep!(ch, gfr = false; after_forest = nothing,
-#                 translate! = _bcf_translate_intercept!)
+#     _bcf_sweep!(ch, gfr = false; after_forest = nothing, translate! = nothing)
 #
 # One sweep (file header): the prognostic block (latents first for probit),
 # the variances by arm, the variance forest, the treatment forest, the
-# treatment intercept and its translation move, the coding, the half-Cauchy
-# expansion and the random effects; with `gfr = true` the three forests are
-# regrown from the root. For the tests only: `after_forest` is called with
-# the chain after the treatment forest and before the intercept, and
-# `translate!` replaces the translation move.
+# treatment intercept, the translation move (along the random-slope ridge
+# when it has a direction, else of the intercept against the forest), the
+# coding, the half-Cauchy expansion and the random effects; with
+# `gfr = true` the three forests are regrown from the root. For the tests
+# only: `after_forest` is called with the chain after the treatment forest
+# and before the intercept, and `translate!`, when given, replaces whichever
+# translation move would run (with or without the intercept).
 function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
-    translate! = _bcf_translate_intercept!)
+    translate! = nothing)
     mu, tau, o = ch.mu, ch.tau, ch.opts
     n = length(ch.offset)
     for i in 1:n
@@ -1385,9 +1453,13 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
         ch.tau_fit[i] = ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - tau.residual[i]
     end
     after_forest === nothing || after_forest(ch)
-    if !isempty(ch.tau0)
-        _bcf_draw_intercept!(ch)
-        o.tau0_update === :translation && translate!(ch)
+    isempty(ch.tau0) || _bcf_draw_intercept!(ch)
+    if o.rfx_ridge !== nothing
+        # The ridge translation (it includes the intercept's translation when
+        # that runs).
+        translate! === nothing ? _bcf_translate_ridge!(ch) : translate!(ch)
+    elseif !isempty(ch.tau0) && o.tau0_update === :translation
+        translate! === nothing ? _bcf_translate_intercept!(ch) : translate!(ch)
     end
     if o.adaptive_coding
         _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
@@ -1549,6 +1621,194 @@ function _bcf_translate_intercept!(ch::_BCFChain)
     return c
 end
 
+#     _bcf_rfx_ridge(W, B, adaptive_coding) -> directions or nothing
+#
+# The directions of the ridge translation with random slopes on the
+# treatment (file header; design note specs/bcf-rfx-slope-translation,
+# "Detection"), from the random-effects basis `W` (n x k) and the treatment
+# `B` (n x q; with adaptive coding the binary treatment z as one column), by
+# exact equality of whole Float64 columns (no tolerance):
+#
+# - a fixed basis: every pair (a, j) with W[:, j] == B[:, a], a then j in
+#   increasing order (`treatment` holds the a, `rfx` the j);
+# - adaptive coding: the first of the column pairs (1, z), (1 - z, z),
+#   (1, 1 - z) whose two columns are both in W, each at its smallest column
+#   index (`rfx` holds the two indices, `pattern` the pair); one direction,
+#   whose coefficients depend on the current coding.
+#
+# `nothing` when there is no direction.
+function _bcf_rfx_ridge(W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
+    adaptive_coding::Bool)
+    size(W, 1) == size(B, 1) || throw(DimensionMismatch(
+        "the random-effects basis has $(size(W, 1)) rows and the treatment $(size(B, 1))"))
+    if !adaptive_coding
+        treatment, rfx = Int[], Int[]
+        for a in axes(B, 2), j in axes(W, 2)
+            if view(W, :, j) == view(B, :, a)
+                push!(treatment, a)
+                push!(rfx, j)
+            end
+        end
+        isempty(rfx) && return nothing
+        return (coding = false, treatment = treatment, rfx = rfx, pattern = :fixed)
+    end
+    size(B, 2) == 1 || throw(ArgumentError(
+        "adaptive coding has one binary treatment column, got $(size(B, 2))"))
+    z = view(B, :, 1)
+    column(f) = findfirst(j -> all(i -> W[i, j] == f(z[i]), axes(W, 1)), axes(W, 2))
+    one = column(_ -> 1.0)
+    zc = column(identity)
+    omz = column(t -> 1.0 - t)
+    for (j1, j2, pattern) in ((one, zc, :one_z), (omz, zc, :omz_z), (one, omz, :one_omz))
+        (j1 === nothing || j2 === nothing || j1 == j2) && continue
+        return (coding = true, treatment = [1], rfx = [j1, j2], pattern = pattern)
+    end
+    return nothing
+end
+
+#     _bcf_ridge_directions(ridge, q, k, coding, intercept, with_c1) -> (A0, Ab, U)
+#
+# The matrices of the ridge translation (file header) for the directions
+# `ridge` of `_bcf_rfx_ridge`, q treatment columns, k random-effects
+# columns, the current coding (b_0, b_1) (read only with adaptive coding),
+# whether the chain has an intercept and whether the intercept's own
+# translation c_1 is part of the move. With p pairs, E = [e_{a_k}] and
+# F = [e_{j_k}]; with adaptive coding p = 1, E = [1] and F holds the
+# coefficients u of the two columns, W u = b_z:
+#
+#     (1, z): (b_0, b_1 - b_0);  (1 - z, z): (b_0, b_1);  (1, 1 - z): (b_1, b_0 - b_1).
+#
+# Then A0 = [I E], Ab = [I 0], U = [0 F] (with c_1); A0 = E, Ab = 0, U = F
+# (the intercept drawn by its conditional alone); A0 empty, Ab = -E, U = F
+# (no intercept).
+function _bcf_ridge_directions(ridge, q::Int, k::Int, coding::AbstractVector{Float64},
+    intercept::Bool, with_c1::Bool)
+    if ridge.coding
+        b0, b1 = coding[1], coding[2]
+        u = ridge.pattern === :one_z ? (b0, b1 - b0) :
+            ridge.pattern === :omz_z ? (b0, b1) : (b1, b0 - b1)
+        p = 1
+        E = ones(1, 1)
+        F = zeros(k, 1)
+        F[ridge.rfx[1], 1] = u[1]
+        F[ridge.rfx[2], 1] = u[2]
+    else
+        p = length(ridge.rfx)
+        E = zeros(q, p)
+        F = zeros(k, p)
+        for (m, (a, j)) in enumerate(zip(ridge.treatment, ridge.rfx))
+            E[a, m] = 1.0
+            F[j, m] = 1.0
+        end
+    end
+    if with_c1
+        Iq = Matrix{Float64}(I, q, q)
+        return (hcat(Iq, E), hcat(Iq, zeros(q, p)), hcat(zeros(k, q), F))
+    elseif intercept
+        return (E, zeros(q, p), F)
+    else
+        return (zeros(0, p), -E, F)
+    end
+end
+
+#     _bcf_ridge_conditional(ch) -> (F, mean, w, A0, Ab, U)
+#
+# The conditional of the step c of the ridge translation in the chain's
+# current state (file header): the Cholesky factor F of
+#
+#     P = A0'A0 / V0 + h Ab' Sigma^{-1} Ab + U' diag(G / (alpha_j^2 s_j)) U
+#
+# and the mean P^{-1} r, r = -A0' tau_0 / V0 + Ab' Sigma^{-1} sum_t w_t S_t +
+# U' (sum_g xi_{jg} / (alpha_j s_j))_j, with Sigma^{-1} the current leaf
+# precision of the treatment forest (a matrix) and the current alpha and s
+# of the random effects; the weights w_t = (1/L_t)/H and the directions.
+# A random-effects column j that the directions move needs alpha_j != 0.
+function _bcf_ridge_conditional(ch::_BCFChain)
+    tau, st = ch.tau, ch.rfx
+    q = size(tau.basis, 2)
+    k, G = size(st.xi)
+    intercept = !isempty(ch.tau0)
+    with_c1 = intercept && ch.opts.tau0_update === :translation
+    A0, Ab, U = _bcf_ridge_directions(ch.opts.rfx_ridge, q, k, ch.coding, intercept, with_c1)
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, tau.trees))
+    S = zeros(q)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            S[a] += w[t] * beta[a, leaf]
+        end
+    end
+    Sinv = tau.leaf_precision
+    P = h .* (Ab' * Sinv * Ab)
+    r = Ab' * (Sinv * S)
+    if intercept
+        P .+= ch.tau0_precision .* (A0' * A0)
+        r .-= ch.tau0_precision .* (A0' * ch.tau0)
+    end
+    for j in 1:k
+        any(!iszero, view(U, j, :)) || continue
+        a, s = st.alpha[j], st.s[j]
+        a == 0 && throw(NumericalStateError(
+            "the ridge translation divides by the working parameter alpha[$j] of the " *
+            "random effects, which is zero"))
+        Uj = view(U, j, :)
+        P .+= (G / (a * a * s)) .* (Uj * Uj')
+        r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, w, A0, Ab, U)
+end
+
+# The ridge translation (file header): tau_0 -> tau_0 + A0 c, every leaf of
+# treatment tree t -> beta - w_t Ab c and xi_{jg} -> xi_{jg} - (U c)_j /
+# alpha_j for every group, c drawn from its conditional (d normals from the
+# treatment forest's stream), the structures, alpha and s held fixed. Then
+# `icpt_fit` = b_i' tau_0, `tau_fit` += b_i'(A0 c - Ab c) and `rfx_fit` is
+# recomputed from the state, so that tau_fit + rfx_fit is unchanged and both
+# are current for the coding and half-Cauchy blocks that read them.
+function _bcf_translate_ridge!(ch::_BCFChain)
+    tau, st = ch.tau, ch.rfx
+    W = tau.basis
+    q = size(W, 2)
+    F, mean, w, A0, Ab, U = _bcf_ridge_conditional(ch)
+    c = mean .+ (F.U \ randn(tau.rng, length(mean)))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the ridge translation with random slopes on the treatment, $c, is not finite"))
+    intercept = !isempty(ch.tau0)
+    intercept && (ch.tau0 .+= A0 * c)
+    db = Ab * c
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            beta[a, leaf] -= w[t] * db[a]
+        end
+    end
+    du = U * c
+    for j in axes(U, 1)
+        any(!iszero, view(U, j, :)) || continue
+        for g in axes(st.xi, 2)
+            st.xi[j, g] -= du[j] / st.alpha[j]
+        end
+    end
+    dterm = intercept ? A0 * c .- db : -db
+    for i in eachindex(ch.tau_fit)
+        change = 0.0
+        for a in 1:q
+            change += W[i, a] * dterm[a]
+        end
+        ch.tau_fit[i] += change
+        if intercept
+            icpt = 0.0
+            for a in 1:q
+                icpt += W[i, a] * ch.tau0[a]
+            end
+            ch.icpt_fit[i] = icpt
+        end
+    end
+    _rfx_effects!(ch.rfx_fit, st)
+    return c
+end
+
 # The random-effects block (file header): the partial residual
 # y* - mu(x) - b'(tau_0 + tau(x)) with the rows' precisions (the prognostic
 # sampler's weights) and the noise variance, then the new effects.
@@ -1678,7 +1938,7 @@ function _bcf_assemble(prep, parts)
         prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale),
         prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
         prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
-        prep.penalty_vtau, prep.arm_n, prep.tau0_update)
+        prep.penalty_vtau, prep.arm_n, prep.tau0_update, prep.rfx_translation)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic

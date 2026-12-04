@@ -55,10 +55,11 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # version 11 (decision 0021: the rest of BCF, linear leaves in particle
         # Gibbs, nosplit_penalty in the gap 11 models, the multivariate
         # model's device, the heteroskedastic XBCF), version 12 (the
-        # translation move of bcf's treatment intercept) and version 13 (the
-        # bound on the soft-tree proposals) one more each.
-        @test BART._FIT_FORMAT_VERSION == 13
-        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+        # translation move of bcf's treatment intercept), version 13 (the
+        # bound on the soft-tree proposals) and version 14 (bcf's ridge
+        # translation with random slopes on the treatment) one more each.
+        @test BART._FIT_FORMAT_VERSION == 14
+        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
         # Version 11 is one format for every item of decision 0021: the union
         # of the fields and of the types each item added, pinned here once.
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
@@ -96,6 +97,12 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)
         end
+        # Version 14 adds one field of a BCFFit (the ridge translation with
+        # random slopes on the treatment) and no type; its default is :none.
+        @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V14) ==
+              Dict("BCFFit" => ["rfx_translation"])
+        @test all(name -> Symbol(first(name)) in fieldnames(BCFFit),
+            BART._FIELDS_ADDED_V14["BCFFit"])
     end
 
     # A fit of each type with the new options set where it has them; each is

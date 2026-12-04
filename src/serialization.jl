@@ -208,10 +208,18 @@
 # entry per chain, which depends on the record: a `SoftFit`'s `nchains`, and
 # for a `_SoftEnsembleDraws` (which has no `nchains`) the second dimension
 # of its `sigma_mu`. No fingerprint changes: a soft fit has none.
+#
+# Version 14 (unreleased; the ridge translation of `bcf` with random slopes
+# on the treatment, design note specs/bcf-rfx-slope-translation) adds the
+# field of `_FIELDS_ADDED_V14`: a `BCFFit`'s `rfx_translation`, `:none` in an
+# older record (those fits never ran the move). A loaded `BCFFit` with
+# `:translation` must have random effects whose stored basis, treatment and
+# coding flag give a direction when the detection is rerun. No fingerprint
+# changes: a `BCFFit` has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 13
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+const _FIT_FORMAT_VERSION = 14
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -443,11 +451,17 @@ const _FIELDS_ADDED_V13 = let none = () -> _node("nothing")
     )
 end
 
+# Type name => the fields added in version 14, each with a function giving
+# the node of its value in a record of version 1 to 13. Those fits never ran
+# the ridge translation with random slopes on the treatment: `:none`.
+const _FIELDS_ADDED_V14 = Dict{String,Vector{Pair{String,Function}}}(
+    "BCFFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")])
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
     10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12,
-    13 => _FIELDS_ADDED_V13)
+    13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -827,13 +841,32 @@ function _check_loaded(fit::ParticleGibbsFit)
 end
 
 # A `BCFFit` records an intercept update exactly when it holds an intercept
-# (fit format 12).
+# (fit format 12), and the ridge translation with random slopes only with
+# random effects that have a direction (fit format 14).
 function _check_loaded(fit::BCFFit)
     fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
         "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
     (fit.tau0 === nothing) == (fit.tau0_update === :none) || _throw_corrupt(
         "a BCFFit's tau0_update $(repr(fit.tau0_update)) does not match its " *
         (fit.tau0 === nothing ? "absent" : "sampled") * " treatment intercept")
+    # The ridge translation with random slopes on the treatment (fit format
+    # 14) ran only with random effects and a direction, which the detection
+    # rerun on the stored basis, treatment and coding flag must find.
+    fit.rfx_translation in (:translation, :none) || _throw_corrupt(
+        "a BCFFit's rfx_translation is $(repr(fit.rfx_translation))")
+    if fit.rfx_translation === :translation
+        (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
+            "a BCFFit's rfx_translation is :translation but it has no random effects")
+        n = size(fit.rfx_basis, 1)
+        q = fit.treatment_columns == 0 ? 1 : fit.treatment_columns
+        length(fit.treatment) == n * q || _throw_corrupt(
+            "a BCFFit's treatment has $(length(fit.treatment)) values for $n rows and " *
+            "$q columns")
+        B = reshape(fit.treatment, n, q)
+        _bcf_rfx_ridge(fit.rfx_basis, B, fit.adaptive_coding) === nothing && _throw_corrupt(
+            "a BCFFit's rfx_translation is :translation but no column of its random-effects " *
+            "basis gives a direction")
+    end
     return nothing
 end
 

@@ -668,7 +668,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         @test v.proposal_max_leaves == 128 && pl.proposal_max_leaves == 256
         for fit in (fixed, v, pl)
             document = S._fit_document(fit)
-            @test document["version"] == 13 == S._FIT_FORMAT_VERSION
+            @test document["version"] == 14 == S._FIT_FORMAT_VERSION
             old = deepcopy(document)
             old["version"] = 12
             S._strip_added_fields!(old["fit"], 12)
@@ -683,8 +683,8 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             bad["version"] = 12
             @test_throws ArgumentError S._fit_from_document(bad)
         end
-        @test S._FIT_FORMAT_VERSIONS_READ[end] == 13
-        @test S._FIELDS_ADDED[end] == (13 => S._FIELDS_ADDED_V13)
+        @test S._FIT_FORMAT_VERSIONS_READ[end - 1] == 13
+        @test S._FIELDS_ADDED[end - 1] == (13 => S._FIELDS_ADDED_V13)
     end
 
     # ─── 9. Threads ──────────────────────────────────────────────────────
