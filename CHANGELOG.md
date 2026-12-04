@@ -4,6 +4,37 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Soft trees: a bound on the prior-redraw and tree-count-birth proposals;
+  `beta = 0` refused with `alpha > 1/2`; new export `proposal_cap_events`;
+  fit format 13.** `bart_soft`, `bart_soft_varying`,
+  `bart_soft_partial_linear` and `SoftSampler` take
+  `proposal_max_leaves` (default 256; `nothing` for no bound): the
+  acceptance of a prior redraw is multiplied by `1{L(T) <= N} 1{L(T') <= N}`
+  (`L` the number of leaves) and that of a tree-count birth or death by
+  `1{L(t*) <= N}`, `t*` the tree created or removed. The factor is
+  symmetric, so every step stays exact and the posterior is unchanged. A
+  proposal is abandoned as soon as it passes `N` leaves, a redraw of a tree
+  already larger is skipped, and each counts as a rejected proposal in
+  `acceptance`. Without it, under `update_beta` (whose prior gives mass to
+  `beta` near 0) the expected cost of a proposal is infinite, and a chain
+  could stall on a single proposed tree of thousands of leaves or more. Fits in which the bound never acts are
+  bit for bit as before (seven configurations compared at the parent
+  commit); at the default prior it does not act in practice, and with
+  `update_beta` it acts routinely. The new export `proposal_cap_events`
+  gives its events per chain and per ensemble; a fit in which it acted
+  warns once, and a `SoftSampler` on the first `sample!` call in which its
+  counts rise. `beta = 0` is now refused with an `ArgumentError` naming the
+  values when `alpha > 1/2` or `update_alpha = true` (also as the starting
+  value under `update_beta`): the tree prior is then not proper, and such a
+  fit did not terminate. `_soft_cholesky!` reaches a GC safepoint once per
+  column, so a large factor no longer holds up the other threads' garbage
+  collection (no change in the arithmetic). Fit format 13 adds
+  `proposal_max_leaves` to `SoftFit`, `SoftVaryingFit` and
+  `SoftPartialLinearFit` and `proposal_cap_events` to `SoftFit` and to each
+  soft ensemble (`_FIELDS_ADDED_V13`); a record of format 12 or earlier
+  loads with `nothing` and zero counts, one per chain. No fingerprint
+  changes.
+
 - **`bcf`: the translation move of the treatment intercept; fit format
   12.** With `treatment_intercept = true`, every sweep (the grow-from-root
   sweeps too) now follows the intercept's conditional draw by an exact

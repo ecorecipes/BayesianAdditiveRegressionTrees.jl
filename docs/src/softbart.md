@@ -129,7 +129,9 @@ models below):
 - `update_alpha`, `update_beta`: learn the tree-shape parameters, with
   ``\alpha \sim U(0.5, 1)`` and ``\beta \sim N^+(0, 2^2)``, by independence
   steps from the prior accepted on the branching-process likelihood of the
-  trees (exact given the trees);
+  trees (exact given the trees). This prior gives mass to ``\beta`` near 0,
+  where with ``\alpha > 1/2`` the prior's expected tree size grows without
+  bound; the bound on the proposals below then acts routinely, as expected;
 - `update_bandwidth_rate`: learn the rate ``\lambda`` of the bandwidth prior,
   ``\lambda \sim \text{Exponential}(0.1)``, by its Gamma conditional;
 - `temperature = κ`: sample the prior times the likelihood to the power
@@ -191,3 +193,44 @@ while saving; its partial-linear coefficient draw is not tempered; and a
 zero ``z`` makes every draw of its varying-coefficient model non-finite.
 The package does not offer the forest object's rollback, which in SoftBart
 reads freed memory.
+
+## The bound on the proposals
+
+The prior redraw and the birth of the tree-count move propose a whole tree
+from the tree prior. The expected size of such a tree is
+``E[L] \gtrsim \exp(\beta (2\alpha)^{1/\beta})`` leaves, finite for every
+``\beta > 0`` but growing faster than exponentially as ``\beta \to 0`` with
+``\alpha > 1/2``, and the integrated likelihood of a tree of ``L`` leaves
+costs ``O(L^3)``. Under `update_beta` the prior and the posterior of
+``\beta`` keep positive density at 0, so the expected cost of an unbounded
+proposal is infinite at stationarity, and over a long enough chain
+arbitrarily expensive proposals occur.
+
+`proposal_max_leaves` (default 256 leaves, a choice on cost grounds) bounds
+the proposals: the acceptance of a redraw is multiplied by
+``1\{L(T) \le N\}\,1\{L(T') \le N\}`` and that of a count birth or death by
+``1\{L(t^*) \le N\}``, ``t^*`` the tree created or removed (chosen among all
+trees). A symmetric factor keeps detailed balance, so each step stays exact
+and the posterior is unchanged: trees with more than ``N`` leaves remain in
+its support and are reached by births. A proposal is abandoned as soon as it
+passes ``N`` leaves, and a redraw of a tree already larger is skipped; each
+counts as a rejected proposal in `acceptance`. Where the bound never acts the
+fit is the same, bit for bit, as without it; at the default prior
+(``\alpha = 0.95``, ``\beta = 2``) a prior tree has more than 16 leaves
+with probability about ``2 \times 10^{-12}``. With `update_beta` the bound
+acts routinely; this is expected, and it costs mixing of the affected trees,
+not correctness. `proposal_max_leaves = nothing` removes the bound, and the
+sampler may then not terminate under `update_beta`.
+
+[`proposal_cap_events`](@ref) gives the bound's events per chain (per
+ensemble for the varying-coefficient model), a fit in which the bound acted
+warns once, and a [`SoftSampler`](@ref) warns on the first `sample!` call
+in which its counts rise.
+
+A fixed ``\beta = 0`` with ``\alpha > 1/2`` (or with `update_alpha`) is
+refused: the tree prior is then a supercritical branching process that gives
+positive probability to infinite trees, not a proper prior on finite trees.
+
+```@docs
+proposal_cap_events
+```

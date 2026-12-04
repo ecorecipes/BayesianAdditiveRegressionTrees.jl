@@ -454,7 +454,7 @@ end
             ntrees_mu = 4, ntrees_tau = 2, nsave = 5, nburn = 5, seed = 2)
         @test same(BART._fit_from_document(BART._fit_document(sep)), sep)
         document = BART._fit_document(plain)
-        @test document["version"] == 12
+        @test document["version"] == 13
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test Set(first.(BART._FIELDS_ADDED_V9["BCFFit"])) ==
               Set(["propensity_in_tau", "separate_moderate", "half_cauchy_update",

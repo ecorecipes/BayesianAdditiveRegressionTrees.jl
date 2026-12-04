@@ -42,14 +42,16 @@ using Statistics: mean, std, var
         return mean(means), std(means) / sqrt(length(means))
     end
 
-    # Settings of a sampler with the options of the addendum (positional).
+    # Settings of a sampler with the options of the addendum (positional),
+    # with the bound `cap` on the redraw and count-birth proposals (design
+    # note specs/soft-bounded-redraw; none by default).
     settings(; T = 3, alpha = 0.95, beta = 2.0, rate = 10.0, update_bandwidth = true,
         update_sigma = false, update_sigma_mu = false, sigma = 1.0, sigma_mu = 0.5, P = 2,
         update_alpha = false, update_beta = false, update_rate = false, update_ntrees = false,
-        q = 0.5, kappa = 1.0) =
+        q = 0.5, kappa = 1.0, cap = typemax(Int)) =
         S._SoftSettings(T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, update_bandwidth,
             update_sigma, update_sigma_mu, false, 1, Float64(P), (0.5, 1.0), sigma, sigma_mu,
-            update_alpha, update_beta, update_rate, update_ntrees, q, kappa)
+            update_alpha, update_beta, update_rate, update_ntrees, q, kappa, cap)
 
     @testset "weighted and tempered kernel" begin
         rng = StableRNG(101)
@@ -320,18 +322,41 @@ using Statistics: mean, std, var
         # stalls; its step is checked exactly given the trees above. The
         # temperature 0.15 makes SoftBart 1.0.3's unweighted, untempered
         # ratio (the negative control) far from the chain's likelihood.
+        # The harness runs a second time with the bound on the redraw and
+        # count-birth proposals set to 3 leaves, where it acts (design note
+        # specs/soft-bounded-redraw, test 5); the per-tree leaf-count law is
+        # then a functional too, its exact value the Uniform(0.5, 1) mixture
+        # over alpha of the prior's leaf law at the fixed beta.
         n, p, T0, q, kappa, sigma, smu0 = 12, 2, 3, 0.4, 0.15, 0.5, 0.6
         X = rand(StableRNG(41), n, p)
         prec = kappa .* (0.25 .+ 3.75 .* rand(StableRNG(42), n))
-        st = settings(; T = T0, P = p, sigma = sigma, sigma_mu = smu0, update_alpha = true,
-            update_rate = true, q = q, kappa = kappa)
         law = count_law(q)
         exact = Dict(:T1 => law[1], :T => sum((1:200) .* law), :alpha => 0.75,
             :lam => 1 - exp(-1), :taulam => 1.0, :mu2 => 1.0)
         @test isapprox(exact[:T], 2.875; rtol = 1e-12) && isapprox(exact[:T1], 0.25; rtol = 1e-12)
-        function geweke(variant)
+        # P(L = 1), P(L = 2), P(L = 3) of the branching prior q(d) = a (1 + d)^-b
+        # (a tree of at most 3 leaves has depth at most 2), and P(L >= 4).
+        function small_leaf_law(a, b)
+            q0, q1, q2 = a, a * 2.0^-b, a * 3.0^-b
+            p1 = 1 - q0
+            p2 = q0 * (1 - q1)^2
+            p3 = q0 * 2 * q1 * (1 - q1) * (1 - q2)^2
+            return [p1, p2, p3, 1 - p1 - p2 - p3]
+        end
+        # The mixture over alpha ~ U(0.5, 1), by the midpoint rule (the law is a
+        # polynomial in alpha; 4000 points give an error far below 1e-6).
+        nodes = 0.5 .+ 0.5 .* ((1:4000) .- 0.5) ./ 4000
+        mixture = sum(small_leaf_law(a, 2.0) for a in nodes) ./ length(nodes)
+        leaf_keys = (:L1, :L2, :L3, :L4)
+        for (key, value) in zip(leaf_keys, mixture)
+            exact[key] = value
+        end
+        function geweke(variant; cap = typemax(Int))
+            st = settings(; T = T0, P = p, sigma = sigma, sigma_mu = smu0, update_alpha = true,
+                update_rate = true, q = q, kappa = kappa, cap = cap)
             nchains, nsave, thin, warm = 4, 30_000, 2, 300
             out = Dict(k => zeros(nchains, nsave) for k in keys(exact))
+            events = 0
             for c in 1:nchains
                 rng = S._chain_rng(UInt64(43), c)
                 s = S._SoftSampler(X, zeros(n), nothing, 0.0, collect(1:p), st, rng;
@@ -353,21 +378,44 @@ using Statistics: mean, std, var
                         out[:taulam][c, k] = mean(t.tau for t in s.trees) * s.bandwidth_rate
                         out[:mu2][c, k] = mean(t.mu[l]^2 for t in s.trees
                                                for l in S._soft_leaves(t)) / s.sigma_mu^2
+                        for (j, key) in enumerate(leaf_keys)
+                            out[key][c, k] = count(t -> min(S._soft_nleaves(t), 4) == j,
+                                s.trees) / T
+                        end
                     end
                 end
+                events += sum(values(s.cap_events))
             end
-            return out
+            return out, events
         end
-        good = geweke(:exact)
-        for (k, bound) in ((:T1, 0.01), (:T, 0.05), (:alpha, 0.002), (:lam, 0.01),
-                           (:taulam, 0.01), (:mu2, 0.01))
+        bounds = ((:T1, 0.01), (:T, 0.05), (:alpha, 0.002), (:lam, 0.01), (:taulam, 0.01),
+            (:mu2, 0.01), (:L1, 0.01), (:L2, 0.01), (:L3, 0.01), (:L4, 0.01))
+        good, events = geweke(:exact)
+        @test events == 0
+        worst = 0.0
+        for (k, bound) in bounds
             est, se = batch_mean(good[k])
             @test se < bound
             @test abs(est - exact[k]) < 4.5 * se
+            worst = max(worst, abs(est - exact[k]) / se)
         end
+        REFERENCE_MODE.progress && println(stderr, "  soft addendum Geweke without the ",
+            "bound: worst |z| = ", round(worst; digits = 2))
+        # With the bound at 3 leaves, which acts, the same stationary law.
+        capped, events = geweke(:exact; cap = 3)
+        @test events > 0
+        worst = 0.0
+        for (k, bound) in bounds
+            est, se = batch_mean(capped[k])
+            @test se < bound
+            @test abs(est - exact[k]) < 4.5 * se
+            worst = max(worst, abs(est - exact[k]) / se)
+        end
+        REFERENCE_MODE.progress && println(stderr, "  soft addendum Geweke with the bound ",
+            "at 3 leaves: $events events, worst |z| = ", round(worst; digits = 2))
         # Negative control: SoftBart 1.0.3's acceptance (unweighted and
         # untempered) through the same harness is rejected on the count.
-        bad = geweke(:unweighted)
+        bad, _ = geweke(:unweighted)
         est, se = batch_mean(bad[:T1])
         @test abs(est - exact[:T1]) > 10 * se
     end
@@ -528,7 +576,7 @@ using Statistics: mean, std, var
         @test predict(load_fit(seekstart(io)), X, z) == predict(v, X, z)
         plain = bart_soft(X, y; run..., seed = 3)
         document = BART._fit_document(plain)
-        @test document["version"] == 12 == BART._FIT_FORMAT_VERSION
+        @test document["version"] == 13 == BART._FIT_FORMAT_VERSION
         @test first.(BART._FIELDS_ADDED_V9["SoftFit"]) ==
               ["tree_alpha", "tree_beta", "bandwidth_rate", "ntrees",
                   "ntrees_probability", "temperature", "weights", "weight_convention"]

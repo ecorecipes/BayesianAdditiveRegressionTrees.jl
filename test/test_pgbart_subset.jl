@@ -381,8 +381,8 @@ end
     @testset "fit format 7" begin
         fit = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 3, nburn = 5, nsave = 4,
             seed = 31)
-        @test BART._FIT_FORMAT_VERSION == 12
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+        @test BART._FIT_FORMAT_VERSION == 13
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
         @test BART._FIELDS_ADDED[7 - 3] == (7 => BART._FIELDS_ADDED_V7)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V7) ==
               Dict("ParticleGibbsFit" => ["subset_forests"])

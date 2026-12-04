@@ -81,6 +81,9 @@
         # Backlog gap 8: the embeddable soft forest and SoftBart's two models.
         :SoftSampler, :SoftVaryingFit, :bart_soft_varying, :SoftPartialLinearFit,
         :bart_soft_partial_linear,
+        # The bound on the soft-tree proposals (design note
+        # specs/soft-bounded-redraw).
+        :proposal_cap_events,
         # M9: categorical subset rules and varying coefficients (src/flex/).
         :bart_flex, :FlexFit, :varying_coefficients, :flex_prior_draws,
         # M9: bartMachine features and BART-BMA.

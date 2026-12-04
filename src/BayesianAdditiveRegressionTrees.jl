@@ -139,6 +139,9 @@ export SoftFit, bart_soft
 # partial-linear soft-tree models (src/softbart_models.jl).
 export SoftSampler, SoftVaryingFit, bart_soft_varying, SoftPartialLinearFit
 export bart_soft_partial_linear
+# The bound on the soft-tree prior-redraw and tree-count-birth proposals
+# (design note specs/soft-bounded-redraw).
+export proposal_cap_events
 # M9: bartMachine features - missingness incorporated in attributes,
 # permutation variable selection, interaction detection (src/mia.jl,
 # src/mia_selection.jl).

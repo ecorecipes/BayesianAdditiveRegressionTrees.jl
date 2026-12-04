@@ -455,8 +455,8 @@ end
         back = BART._fit_from_document(BART._fit_document(a))
         @test same(back, a) && cate(back) == cate(a)
         document = BART._fit_document(a)
-        @test document["version"] == 12
-        @test BART._FIELDS_ADDED[end - 1] == (11 => BART._FIELDS_ADDED_V11)
+        @test document["version"] == 13
+        @test BART._FIELDS_ADDED[end - 2] == (11 => BART._FIELDS_ADDED_V11)
         @test Set(first.(BART._FIELDS_ADDED_V11["BCFFit"])) ==
               Set(["outcome", "latent_offset", "treatment_columns", "tau0",
             "tau0_prior_variance", "rfx_effects", "rfx_group_variance", "rfx_labels",

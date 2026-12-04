@@ -787,9 +787,9 @@ end
             @test same(back, fit) && back.tau0_update === fit.tau0_update
         end
         document = BART._fit_document(moved)
-        @test document["version"] == 12 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
-        @test BART._FIELDS_ADDED[end] == (12 => BART._FIELDS_ADDED_V12)
+        @test document["version"] == 13 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
+        @test BART._FIELDS_ADDED[end - 1] == (12 => BART._FIELDS_ADDED_V12)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V12) ==
               Dict("BCFFit" => ["tau0_update"])
         # A format-11 record: with an intercept it loads as :conditional,

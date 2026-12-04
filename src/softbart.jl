@@ -192,6 +192,11 @@ function _soft_cholesky!(A::Matrix{Float64})
         for k in 1:j-1
             s -= A[j, k]^2
         end
+        # A safepoint per column: the loops below never allocate, so without
+        # it a large factor would hold up every other thread that must
+        # collect (design note specs/soft-bounded-redraw, "Threads"). It adds
+        # no arithmetic.
+        GC.safepoint()
         s > 0 || throw(NumericalStateError(
             "the leaf precision matrix of a soft tree is not positive definite"))
         d = sqrt(s)
@@ -325,13 +330,27 @@ struct _SoftSettings
     update_ntrees::Bool
     ntrees_probability::Float64   # q of the tree-count prior
     temperature::Float64
+    # The largest tree, in leaves, that a prior-redraw or tree-count-birth
+    # proposal may have (`typemax(Int)`: no bound); design note
+    # specs/soft-bounded-redraw.
+    proposal_max_leaves::Int
 end
 
-# The settings of a sampler without the options of addendum 1.
+# The settings of a sampler without the options of addendum 1, and of one
+# without a bound on the proposals.
 _SoftSettings(ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
     scale, shape, sigma_hat, sigma_mu_0) = _SoftSettings(ntrees, alpha, beta, redraw, bd, step,
     width, rate, ub, us, usm, sparse, start, scale, shape, sigma_hat, sigma_mu_0, false, false,
     false, false, 0.5, 1.0)
+_SoftSettings(ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
+    scale, shape, sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa) = _SoftSettings(
+    ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start, scale, shape,
+    sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa, typemax(Int))
+
+# The kinds of event of the bound on the proposals: a redraw proposal over
+# the bound, a redraw skipped because the current tree is over it, and a
+# tree-count birth or death of a tree over it.
+const _SOFT_CAP_KINDS = (:redraw_proposal, :redraw_current, :ntrees_birth, :ntrees_death)
 
 # The rate of the Exponential hyperprior of the bandwidth rate (specification
 # addendum 1, "Bandwidth-rate update").
@@ -373,6 +392,7 @@ mutable struct _SoftSampler
     iteration::Int
     const accepted::Dict{Symbol,Int}
     const proposed::Dict{Symbol,Int}
+    const cap_events::Dict{Symbol,Int}    # by kind of `_SOFT_CAP_KINDS`
 end
 
 function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration = 1.0,
@@ -392,7 +412,7 @@ function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration
         zeros(n), copy(precision), 0.0, n, fill(-log(G), G), Float64(concentration),
         settings.sigma_hat, settings.sigma_mu_0, settings.sigma_mu_0, settings.alpha,
         settings.beta, settings.bandwidth_rate, 0, Dict(m => 0 for m in moves),
-        Dict(m => 0 for m in moves))
+        Dict(m => 0 for m in moves), Dict(k => 0 for k in _SOFT_CAP_KINDS))
     _soft_set_precision!(s, precision)
     return s
 end
@@ -439,13 +459,22 @@ function _soft_draw_variable(s::_SoftSampler)
     return m[rand(s.rng, 1:length(m))]
 end
 
-# A tree drawn from the tree prior at the current split proportions.
-function _soft_draw_tree(s::_SoftSampler, tau::Float64)
+# A tree drawn from the tree prior at the current split proportions, or
+# `nothing` as soon as it is certain to have more than `N` leaves (design note
+# specs/soft-bounded-redraw, Lemma 2). The tree grows breadth first and each
+# split adds one leaf, so the running count `1 + splits` never decreases; it
+# is checked right after a split's coin succeeds, before the split's column
+# and cutpoint are drawn. The check makes no generator call, so a draw that
+# stays within the bound consumes the generator exactly as an unbounded one.
+function _soft_draw_tree(s::_SoftSampler, tau::Float64, N::Int = typemax(Int))
     t = _soft_stump(tau)
     queue = [1]
+    nleaves = 1
     while !isempty(queue)
         i = popfirst!(queue)
         if rand(s.rng) < _soft_q(s, t.depth[i])
+            nleaves += 1
+            nleaves > N && return nothing
             j = _soft_draw_variable(s)
             lo, hi = _soft_range(t, i, j)
             _soft_split!(t, i, j, lo + (hi - lo) * rand(s.rng))
@@ -454,6 +483,12 @@ function _soft_draw_tree(s::_SoftSampler, tau::Float64)
     end
     return _soft_compact!(t)
 end
+
+# The symmetric factor of the bounded prior redraw, 1{Lcur <= N} 1{Lprop <= N}
+# with Lcur and Lprop the leaf counts of the current and proposed trees
+# (design note specs/soft-bounded-redraw, Lemma 1 and Theorem 1); the
+# tree-count pair applies it to the tree created or removed (Theorem 2).
+_soft_cap_admissible(Lcur::Int, Lprop::Int, N::Int) = Lcur <= N && Lprop <= N
 
 _soft_move_probabilities(st::_SoftSettings, nleaves::Int) = nleaves == 1 ? (1.0, 0.0, 0.0) :
     (st.birth_death_probability / 2, st.birth_death_probability / 2,
@@ -539,7 +574,9 @@ function _soft_accept!(s::_SoftSampler, move::Symbol, log_ratio::Float64)
     return ok
 end
 
-function _soft_update_tree!(s::_SoftSampler, k::Int)
+# `redraw = :one_sided` drops the indicator on the current tree: a wrong
+# variant for the negative controls of the tests, never set by an entry point.
+function _soft_update_tree!(s::_SoftSampler, k::Int; redraw::Symbol = :exact)
     st = s.settings
     rng = s.rng
     r = s.residual
@@ -553,14 +590,32 @@ function _soft_update_tree!(s::_SoftSampler, k::Int)
     # 1. Prior redraw: an independence proposal from the prior (bandwidth
     # included when it is learned), accepted on the likelihood ratio. Drawing
     # the bandwidth from its prior, rather than resetting it to `width` as
-    # SoftBart 1.0.3 does, is what makes the step exact.
+    # SoftBart 1.0.3 does, is what makes the step exact. The acceptance is
+    # multiplied by 1{L(T) <= N} 1{L(T') <= N} (design note
+    # specs/soft-bounded-redraw): with the current tree over the bound the
+    # move is skipped, and a proposal is abandoned as soon as it passes the
+    # bound; either counts as a rejected proposal and as an event.
     if rand(rng) < st.redraw_probability
-        tau = st.update_bandwidth ? randexp(rng) / s.bandwidth_rate : tree.tau
-        proposal = _soft_draw_tree(s, tau)
-        P = _soft_phi(proposal, s.X)
-        m = _soft_kernel(s, P, r)
-        if _soft_accept!(s, :redraw, m.logm - current.m.logm)
-            current = (tree = proposal, Phi = P, m = m)
+        N = st.proposal_max_leaves
+        # A stump (one leaf) is the smallest proposal: if the factor is 0 for
+        # it, it is 0 for every proposal.
+        Lcur = redraw === :one_sided ? 1 : _soft_nleaves(tree)
+        if !_soft_cap_admissible(Lcur, 1, N)
+            s.cap_events[:redraw_current] += 1
+            s.proposed[:redraw] += 1
+        else
+            tau = st.update_bandwidth ? randexp(rng) / s.bandwidth_rate : tree.tau
+            proposal = _soft_draw_tree(s, tau, N)
+            if proposal === nothing
+                s.cap_events[:redraw_proposal] += 1
+                s.proposed[:redraw] += 1
+            else
+                P = _soft_phi(proposal, s.X)
+                m = _soft_kernel(s, P, r)
+                if _soft_accept!(s, :redraw, m.logm - current.m.logm)
+                    current = (tree = proposal, Phi = P, m = m)
+                end
+            end
         end
     end
     # 2. Birth, death or change, with the move-type probabilities in the ratio.
@@ -798,19 +853,33 @@ end
 # rescaling exactly, so no Jacobian is added; the ratio is the chain's own
 # weighted and tempered likelihood ratio times (1 - q) for a birth and
 # 1 / (1 - q) for a death. An accepted move refreshes the running fit.
+# With a bound N on the proposals (design note specs/soft-bounded-redraw,
+# Theorem 2) both acceptances are multiplied by 1{L(t*) <= N}, t* the tree
+# created or removed: a birth whose tree passes N is abandoned as soon as it
+# does, and a death that chooses (uniformly among all trees) a tree over N is
+# rejected; each counts as a rejected proposal and as an event.
 # `jacobian` and `unweighted` give two wrong variants for the negative
 # controls of the tests (a rescaling Jacobian added; SoftBart 1.0.3's
-# unweighted untempered likelihood); they are never set by an entry point.
-function _soft_ntrees_move!(s::_SoftSampler; jacobian::Bool = false, unweighted::Bool = false)
+# unweighted untempered likelihood), and so do `death = :one_sided` (no
+# indicator on the death) and `death = :restricted` (the tree chosen among
+# those within the bound); they are never set by an entry point.
+function _soft_ntrees_move!(s::_SoftSampler; jacobian::Bool = false, unweighted::Bool = false,
+    death::Symbol = :exact)
     st = s.settings
     rng = s.rng
     T = length(s.trees)
     q = st.ntrees_probability
+    N = st.proposal_max_leaves
     birth = T == 1 || rand(rng) < 0.5
     old = _soft_fit_loglik(s, s.total, unweighted)
     if birth
         tau = st.update_bandwidth ? randexp(rng) / s.bandwidth_rate : st.width
-        tree = _soft_draw_tree(s, tau)
+        tree = _soft_draw_tree(s, tau, N)
+        if tree === nothing
+            s.cap_events[:ntrees_birth] += 1
+            s.proposed[:ntrees] += 1
+            return false
+        end
         for l in _soft_leaves(tree)
             tree.mu[l] = s.sigma_mu * randn(rng)
         end
@@ -823,7 +892,22 @@ function _soft_ntrees_move!(s::_SoftSampler; jacobian::Bool = false, unweighted:
             log_ratio += (m + 1) * log(c)
         end
     else
-        k = rand(rng, 1:T)
+        if death === :restricted
+            small = findall(t -> _soft_nleaves(t) <= N, s.trees)
+            if isempty(small)
+                s.cap_events[:ntrees_death] += 1
+                s.proposed[:ntrees] += 1
+                return false
+            end
+            k = small[rand(rng, 1:length(small))]
+        else
+            k = rand(rng, 1:T)
+        end
+        if death === :exact && !_soft_cap_admissible(_soft_nleaves(s.trees[k]), 1, N)
+            s.cap_events[:ntrees_death] += 1
+            s.proposed[:ntrees] += 1
+            return false
+        end
         c = sqrt(T / (T - 1))
         f = c .* (s.total .- s.fits[k])
         log_ratio = _soft_fit_loglik(s, f, unweighted) - old - log1p(-q)
@@ -858,7 +942,9 @@ function _soft_refresh_total!(s::_SoftSampler)
     return s
 end
 
-function _soft_iterate!(s::_SoftSampler)
+# `redraw` reaches the prior redraw of every tree (`:one_sided` only in the
+# negative controls of the tests).
+function _soft_iterate!(s::_SoftSampler; redraw::Symbol = :exact)
     s.iteration += 1
     if s.labels !== nothing
         for i in eachindex(s.y)
@@ -866,7 +952,7 @@ function _soft_iterate!(s::_SoftSampler)
         end
     end
     for k in eachindex(s.trees)
-        _soft_update_tree!(s, k)
+        _soft_update_tree!(s, k; redraw)
     end
     _soft_global_update!(s)
     s.settings.update_ntrees && _soft_ntrees_move!(s)
@@ -887,7 +973,11 @@ end
 # - `tree_alpha`, `tree_beta`, `bandwidth_rate`, `ntrees`: the draws of the
 #   tree-prior parameters, the bandwidth rate and the number of trees, or
 #   `nothing` where they are fixed;
-# - `acceptance`: proposals and acceptances per move, summed over chains.
+# - `acceptance`: proposals and acceptances per move, summed over chains (a
+#   proposal rejected by the bound `proposal_max_leaves` counts as rejected);
+# - `proposal_cap_events`: the events of that bound by kind
+#   (`:redraw_proposal`, `:redraw_current`, `:ntrees_birth`, `:ntrees_death`),
+#   one count per chain (fit format 13).
 struct _SoftEnsembleDraws
     forests::Matrix{Vector{_SoftTree}}
     sigma_mu::Matrix{Float64}
@@ -901,6 +991,7 @@ struct _SoftEnsembleDraws
     bandwidth_rate::Union{Nothing,Matrix{Float64}}
     ntrees::Union{Nothing,Matrix{Int}}
     acceptance::Dict{Symbol,NTuple{2,Int}}
+    proposal_cap_events::Dict{Symbol,Vector{Int}}
 end
 
 struct _SoftTrace
@@ -952,11 +1043,49 @@ function _soft_finish(tr::_SoftTrace, samplers::Vector{_SoftSampler}, st::_SoftS
     end
     acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
         sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
+    events = Dict(k => [s.cap_events[k] for s in samplers] for k in _SOFT_CAP_KINDS)
     return _SoftEnsembleDraws(tr.forests, tr.sigma_mu, tau, tr.props, tr.conc, tr.counts,
         tr.nleaves, st.update_alpha ? tr.alpha : nothing, st.update_beta ? tr.beta : nothing,
         st.update_bandwidth_rate ? tr.rate : nothing, st.update_ntrees ? tr.ntrees : nothing,
-        acceptance)
+        acceptance, events)
 end
+
+# Every event count zero, for `nchains` chains (a fit in which the bound never
+# acted, or a record older than format 13).
+_soft_zero_cap_events(nchains::Int) = Dict(k => zeros(Int, nchains) for k in _SOFT_CAP_KINDS)
+
+# The one warning of a fit whose bound on the proposals acted, after every
+# chain has finished: `ensembles` pairs a name ("" for a fit of one ensemble)
+# with its per-chain events. Silent when every count is zero.
+function _soft_cap_warning(ensembles, N::Int, st::_SoftSettings)
+    any(e -> any(v -> any(>(0), v), values(last(e))), ensembles) || return nothing
+    lines = String[]
+    for (name, events) in ensembles
+        for k in _SOFT_CAP_KINDS
+            counts = events[k]
+            any(>(0), counts) || continue
+            push!(lines, (isempty(name) ? "" : "$name ensemble, ") * "$k: " *
+                join(("chain $c: $n" for (c, n) in enumerate(counts)), ", "))
+        end
+    end
+    learned = st.update_beta || st.update_alpha
+    @warn "proposal_max_leaves = $N rejected prior-redraw or tree-count proposals of trees " *
+          "with more than $N leaves (counts by kind and chain below). The bound changes " *
+          "only the proposals: the posterior is unchanged and the chain is exact, though " *
+          "the affected trees may mix more slowly. " *
+          (learned ? "With update_beta or update_alpha this is expected: the learned " *
+                     "tree-prior parameters visited a region where trees drawn from the " *
+                     "prior can be very large. " : "") *
+          "A larger proposal_max_leaves widens the bound.\n" * join(lines, "\n")
+    return nothing
+end
+
+# The bound of the keyword `proposal_max_leaves` (`nothing`: none).
+_soft_proposal_bound(v) = v === nothing ? typemax(Int) :
+                          _check_integer("proposal_max_leaves", v; min = 1)
+
+# The bound as a fit records it.
+_soft_recorded_bound(N::Int) = N == typemax(Int) ? nothing : N
 
 # Run `run_chain(c)` for chains 1..C, on threads when there are several.
 function _soft_run_chains(run_chain, C::Int)
@@ -1135,19 +1264,29 @@ end
 function _soft_settings(T::Int, sparse_start::Int, sigma_hat::Float64, sigma_mu_0::Float64,
     update_sigma::Bool, q::Float64, kappa::Float64; alpha, beta, width, bandwidth_rate,
     update_bandwidth, update_sigma_mu, sparse, A, concentration_shape, update_alpha,
-    update_beta, update_bandwidth_rate, update_ntrees)
+    update_beta, update_bandwidth_rate, update_ntrees, proposal_max_leaves = typemax(Int))
     a1, a2 = concentration_shape
     return _SoftSettings(T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0), Float64(width),
         Float64(bandwidth_rate), update_bandwidth, update_sigma, update_sigma_mu, sparse,
         sparse_start, A, (a1, a2), sigma_hat, sigma_mu_0, update_alpha, update_beta,
-        update_bandwidth_rate, update_ntrees, q, kappa)
+        update_bandwidth_rate, update_ntrees, q, kappa, proposal_max_leaves)
 end
 
 # The checks of the base options that every soft-tree entry point shares.
+# `beta = 0` is refused when `alpha > 1/2` or `alpha` is learned (its prior
+# is on (0.5, 1)): the tree prior is then a supercritical branching process
+# that gives positive probability to infinite trees (design note
+# specs/soft-bounded-redraw, "The model rule"). Under `update_beta` the given
+# `beta` is the starting value, which the first sweep's redraws use.
 function _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
-    concentration_shape)
+    concentration_shape, update_alpha = false)
     (0 < alpha < 1) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
     _check_nonnegative("beta", beta)
+    (iszero(beta) && (alpha > 0.5 || update_alpha === true)) && throw(ArgumentError(
+        "beta = $beta with alpha = $alpha and update_alpha = $(repr(update_alpha)): with " *
+        "beta = 0 and alpha > 1/2 (with update_alpha = true, alpha ranges over (0.5, 1)) " *
+        "the tree prior gives positive probability to infinite trees, so it is not a " *
+        "proper prior on finite trees; use beta > 0"))
     _check_positive("width", width)
     _check_positive("bandwidth_rate", bandwidth_rate)
     _check_positive("concentration", concentration)
@@ -1187,7 +1326,12 @@ with learned bandwidths, of size `(nsave, nchains)` in every per-draw field.
   `weight_convention` (`:none` without weights).
 - `groups`, `response_offset`, `response_scale`, `probit_offset`, `seed`,
   `nburn`, `nsave`, `nthin`, `nchains`, and `acceptance` (proposals and
-  acceptances per move type, summed over chains).
+  acceptances per move type, summed over chains; a proposal rejected by the
+  bound `proposal_max_leaves` counts as rejected).
+- `proposal_max_leaves`: the bound on the proposals (`nothing`: none), and
+  `proposal_cap_events`: its events by kind (`:redraw_proposal`,
+  `:redraw_current`, `:ntrees_birth`, `:ntrees_death`), one count per chain;
+  see [`proposal_cap_events`](@ref).
 
 # Example
 
@@ -1234,11 +1378,19 @@ struct SoftFit
     temperature::Float64
     weights::Union{Nothing,Vector{Float64}}
     weight_convention::Symbol
+    # Fit format 13 (design note specs/soft-bounded-redraw).
+    proposal_max_leaves::Union{Nothing,Int}
+    proposal_cap_events::Dict{Symbol,Vector{Int}}
 end
+
+# ", n proposal-bound events" when the bound acted, for `show`.
+_soft_cap_suffix(total::Int) = total == 0 ? "" : ", $total proposal-bound events"
+_soft_cap_total(events::Dict{Symbol,Vector{Int}}) = sum(sum, values(events); init = 0)
 
 function Base.show(io::IO, fit::SoftFit)
     print(io, "SoftFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
-        " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees)")
+        " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees",
+        _soft_cap_suffix(_soft_cap_total(fit.proposal_cap_events)), ")")
     return nothing
 end
 
@@ -1254,8 +1406,8 @@ end
               update_bandwidth_rate = false, update_ntrees = false,
               ntrees_probability = nothing, temperature = 1.0,
               weights = nothing, weight_convention = :precision,
-              predictors = :ecdf, standardize = true, seed = nothing,
-              rng = nothing) -> SoftFit
+              proposal_max_leaves = 256, predictors = :ecdf,
+              standardize = true, seed = nothing, rng = nothing) -> SoftFit
 
 Fit a sum of soft decision trees with learned bandwidths (Linero and Yang
 2018), the model of SoftBart. A soft tree sends `x` left at a branch on
@@ -1293,6 +1445,19 @@ Gaussian conditional; then `sigma` and `sigma_mu` by independence steps, and
 conditional and the concentration by slice sampling. Where SoftBart 1.0.3
 departs from these, the package does not copy it (see the manual page).
 
+`beta >= 0`; `beta = 0` is refused when `alpha > 1/2` (or `alpha` is
+learned), where the tree prior gives positive probability to infinite trees
+and is not a proper prior. `proposal_max_leaves` is the largest tree, in
+leaves, that a prior-redraw or tree-count-birth proposal may have: a larger
+proposal is rejected (abandoned as soon as it passes the bound), and a
+redraw of a tree already larger is skipped. The acceptance is multiplied by
+an indicator on both the current and the proposed tree, so the chain stays
+exact and the posterior is unchanged; trees larger than the bound remain
+possible, reached by births. At the default prior the bound does not act in
+practice. `nothing` removes it; the sampler may then not terminate when
+`update_beta` is on. Its events are recorded per chain
+([`proposal_cap_events`](@ref)), and a fit in which it acted warns once.
+
 Options of SoftBart's addendum (each off by default; Gaussian and probit
 unless stated):
 
@@ -1300,9 +1465,11 @@ unless stated):
   priors `beta ~ N+(0, 2^2)` and `alpha ~ Uniform(0.5, 1)` (then `alpha`
   is the initial value and must lie in `(0.5, 1)`), by ten independence
   steps each per iteration, exact given the trees. This prior gives mass to
-  `beta` near zero, where a tree drawn from the tree prior (by the prior
-  redraw or a birth of the count move) can be very deep; the data usually
-  keep `beta` away from there, but a chain with little data may slow down.
+  `beta` near zero, where with `alpha > 1/2` the prior's expected tree size
+  grows without bound (it is infinite averaged over the prior of `beta`).
+  The prior-redraw and tree-count-birth proposals are therefore bounded by
+  `proposal_max_leaves`, which then acts routinely and is expected to: the
+  posterior is unchanged, and the affected trees mix more slowly.
 - `update_bandwidth_rate`: learn the rate `lambda` of the bandwidth prior,
   `lambda ~ Exponential(rate 0.1)`, by its Gamma conditional; needs
   `update_bandwidth`.
@@ -1357,7 +1524,7 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     update_beta = false, update_bandwidth_rate = false, update_ntrees = false,
     ntrees_probability = nothing, temperature::Real = 1.0, predictors::Symbol = :ecdf,
     standardize::Bool = true, seed = nothing, rng = nothing, weights = nothing,
-    weight_convention = :precision)
+    weight_convention = :precision, proposal_max_leaves = 256)
     (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(ArgumentError(
         "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"))
     kind = outcome isa GaussianOutcome ? :gaussian : :probit
@@ -1366,8 +1533,9 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     draws = _check_integer("nsave", nsave; min = 1)
     step = _check_integer("nthin", nthin; min = 1)
     C = _check_integer("nchains", nchains; min = 1)
+    bound = _soft_proposal_bound(proposal_max_leaves)
     shape = _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
-        concentration_shape)
+        concentration_shape, update_alpha)
     q, kappa = _soft_extension_options(T; alpha, update_alpha, update_beta, update_bandwidth,
         update_bandwidth_rate, update_ntrees, ntrees_probability, temperature)
     pre = _soft_predictors(X, groups, predictors, concentration_scale)
@@ -1411,7 +1579,7 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     settings = _soft_settings(T, warmup ÷ 2 + 1, Float64(sh), Float64(smu0), upd_sigma, q,
         kappa; alpha, beta, width, bandwidth_rate, update_bandwidth, update_sigma_mu, sparse,
         A = pre.A, concentration_shape = shape, update_alpha, update_beta,
-        update_bandwidth_rate, update_ntrees)
+        update_bandwidth_rate, update_ntrees, proposal_max_leaves = bound)
     precision = _soft_row_precision(omega, kappa, n)
     realized_seed = _resolve_seed(seed, rng)
     G = maximum(group)
@@ -1436,13 +1604,51 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     end
     _soft_run_chains(run_chain, C)
     e = _soft_finish(trace, samplers, settings)
+    _soft_cap_warning(("" => e.proposal_cap_events,), bound, settings)
     yout = kind === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
     return SoftFit(kind, maps, e.forests, sig, e.sigma_mu, e.bandwidths, e.split_proportions,
         e.concentration, e.varcounts, e.nleaves, group, center, scale, offset, Xs, yout,
         realized_seed, warmup, draws, step, C, e.acceptance, e.tree_alpha, e.tree_beta,
         e.bandwidth_rate, e.ntrees, update_ntrees ? q : nothing, kappa, raw_weights,
-        convention)
+        convention, _soft_recorded_bound(bound), e.proposal_cap_events)
 end
+
+"""
+    proposal_cap_events(x)
+
+The events of the bound `proposal_max_leaves` on the prior-redraw and
+tree-count-birth proposals of a soft-tree ensemble, by kind:
+`:redraw_proposal` (a redraw proposal over the bound, rejected),
+`:redraw_current` (a redraw skipped because the current tree is over the
+bound), `:ntrees_birth` and `:ntrees_death` (a tree-count birth or death of
+a tree over the bound, rejected). Each such proposal also counts as a
+rejected one in the fit's `acceptance`.
+
+- For a [`SoftFit`](@ref): a dictionary of one count per chain.
+- For a [`SoftVaryingFit`](@ref): `(intercept = ..., slope = ...)`, one such
+  dictionary per ensemble; for a [`SoftPartialLinearFit`](@ref), that of its
+  forest.
+- For a [`SoftSampler`](@ref): the current totals of the sampler.
+
+All counts are zero when the bound never acted, which at the default tree
+prior is the rule; with `update_beta` they are expected to be positive.
+
+# Example
+
+```jldoctest
+julia> using BayesianAdditiveRegressionTrees
+
+julia> X = reshape(collect(0.01:0.02:0.99), 50, 1);
+
+julia> fit = bart_soft(X, sin.(4 .* vec(X)); ntrees = 5, nburn = 20, nsave = 10, seed = 1);
+
+julia> proposal_cap_events(fit)[:redraw_proposal]
+1-element Vector{Int64}:
+ 0
+```
+"""
+proposal_cap_events(fit::SoftFit) = deepcopy(fit.proposal_cap_events)
+proposal_cap_events(e::_SoftEnsembleDraws) = deepcopy(e.proposal_cap_events)
 
 # The draws of f (normalised scale) at the transformed rows Z: (nsave, nchains, nrows).
 _soft_latent_draws(fit::SoftFit, Z::Matrix{Float64}) = _soft_forest_draws(fit.forests, Z)

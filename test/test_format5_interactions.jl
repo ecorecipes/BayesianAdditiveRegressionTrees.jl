@@ -54,10 +54,11 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # six branches of wave 4), version 10 (gap 24, DART's augment) and
         # version 11 (decision 0021: the rest of BCF, linear leaves in particle
         # Gibbs, nosplit_penalty in the gap 11 models, the multivariate
-        # model's device, the heteroskedastic XBCF) and version 12 (the
-        # translation move of bcf's treatment intercept) one more each.
-        @test BART._FIT_FORMAT_VERSION == 12
-        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12)
+        # model's device, the heteroskedastic XBCF), version 12 (the
+        # translation move of bcf's treatment intercept) and version 13 (the
+        # bound on the soft-tree proposals) one more each.
+        @test BART._FIT_FORMAT_VERSION == 13
+        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
         # Version 11 is one format for every item of decision 0021: the union
         # of the fields and of the types each item added, pinned here once.
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
@@ -83,6 +84,18 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
               Dict("BCFFit" => ["tau0_update"])
         @test all(name -> Symbol(first(name)) in fieldnames(BCFFit),
             BART._FIELDS_ADDED_V12["BCFFit"])
+        # Version 13 adds the bound on the soft-tree proposals and its events,
+        # and no type; the default of the events depends on the record (the
+        # number of chains of the struct's node).
+        @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V13) == Dict(
+            "SoftFit" => ["proposal_max_leaves", "proposal_cap_events"],
+            "SoftVaryingFit" => ["proposal_max_leaves"],
+            "SoftPartialLinearFit" => ["proposal_max_leaves"],
+            "_SoftEnsembleDraws" => ["proposal_cap_events"])
+        for (type, list) in BART._FIELDS_ADDED_V13
+            T = getfield(BART, Symbol(type))
+            @test all(name -> Symbol(first(name)) in fieldnames(T), list)
+        end
     end
 
     # A fit of each type with the new options set where it has them; each is

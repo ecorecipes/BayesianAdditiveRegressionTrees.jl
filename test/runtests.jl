@@ -282,6 +282,11 @@ reference_transition(; kwargs...) =
     # Backlog gap 8: SoftBart's addendum (weights, tempering, the tree-count move,
     # the varying-coefficient and partial-linear models, the embeddable forest).
     _inc("test_softbart_addendum.jl")
+    # The bound on the soft-tree prior-redraw and tree-count-birth proposals
+    # and fit format 13 (exhaustive checks on tree shapes, prior recovery and
+    # the count pair with negative controls, bit-for-bit identity where the
+    # bound does not act, the regression of the beta-near-0 hang, threads).
+    _inc("test_softbart_cap.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")

@@ -197,10 +197,21 @@
 # is `nothing`; the default functions of `_FIELDS_ADDED` may therefore take
 # the struct's node. A loaded `BCFFit` must have `tau0 === nothing` exactly
 # when `tau0_update === :none`. No fingerprint changes: a `BCFFit` has none.
+#
+# Version 13 (unreleased; the bound on the soft-tree prior-redraw and
+# tree-count-birth proposals, design note specs/soft-bounded-redraw) adds the
+# fields of `_FIELDS_ADDED_V13`: the bound `proposal_max_leaves` of a
+# `SoftFit`, `SoftVaryingFit` and `SoftPartialLinearFit`, `nothing` in an
+# older record (those fits ran without a bound), and the per-chain counts of
+# its events, `proposal_cap_events`, of a `SoftFit` and of each
+# `_SoftEnsembleDraws`, zero in an older record. The zero counts have one
+# entry per chain, which depends on the record: a `SoftFit`'s `nchains`, and
+# for a `_SoftEnsembleDraws` (which has no `nchains`) the second dimension
+# of its `sigma_mu`. No fingerprint changes: a soft fit has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 12
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+const _FIT_FORMAT_VERSION = 13
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -404,10 +415,39 @@ const _FIELDS_ADDED_V12 = let
     Dict{String,Vector{Pair{String,Function}}}("BCFFit" => ["tau0_update" => tau0_update])
 end
 
+# Type name => the fields added in version 13, each with a function giving
+# the node of its value in a record of version 1 to 12 (of the struct's node
+# where the value depends on the record). Those fits ran without a bound on
+# the soft-tree proposals, so it is `nothing` and every event count zero,
+# one per chain.
+const _FIELDS_ADDED_V13 = let none = () -> _node("nothing")
+    zero_events(nchains) = _encode_node(_soft_zero_cap_events(nchains))
+    function fit_events(node)
+        n = get(node["fields"], "nchains", nothing)
+        (n isa AbstractDict && get(n, "t", nothing) == "int") ||
+            _throw_corrupt("a SoftFit record has no integer entry \"nchains\"")
+        return zero_events(_int_value(Int, _field(n, "v")))
+    end
+    function ensemble_events(node)
+        smu = get(node["fields"], "sigma_mu", nothing)
+        dims = smu isa AbstractDict ? get(smu, "dims", nothing) : nothing
+        (dims isa AbstractVector && length(dims) == 2) || _throw_corrupt(
+            "a _SoftEnsembleDraws record has no matrix entry \"sigma_mu\"")
+        return zero_events(_int_value(Int, dims[2]))
+    end
+    Dict{String,Vector{Pair{String,Function}}}(
+        "SoftFit" => ["proposal_max_leaves" => none, "proposal_cap_events" => fit_events],
+        "SoftVaryingFit" => ["proposal_max_leaves" => none],
+        "SoftPartialLinearFit" => ["proposal_max_leaves" => none],
+        "_SoftEnsembleDraws" => ["proposal_cap_events" => ensemble_events],
+    )
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
-    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12)
+    10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12,
+    13 => _FIELDS_ADDED_V13)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
