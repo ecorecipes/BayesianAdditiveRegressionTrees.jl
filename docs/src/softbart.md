@@ -220,7 +220,11 @@ fit is the same, bit for bit, as without it; at the default prior
 with probability about ``2 \times 10^{-12}``. With `update_beta` the bound
 acts routinely; this is expected, and it costs mixing of the affected trees,
 not correctness. `proposal_max_leaves = nothing` removes the bound, and the
-sampler may then not terminate under `update_beta`.
+sampler may then not terminate under `update_beta`. Large `redraw_current`
+counts in [`proposal_cap_events`](@ref) mean that current trees exceed the
+bound, so they are redrawn only after pruning has shrunk them; with a prior
+that puts much of its mass on trees larger than the bound (for example a
+fixed small ``\beta``), raise `proposal_max_leaves`.
 
 The integrated likelihood factors the leaf precision matrix with a
 hand-written Cholesky factorization for trees of at most 64 leaves and with
