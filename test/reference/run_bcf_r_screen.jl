@@ -12,8 +12,10 @@
 # default); the work directories with the data and the engine's per-chain
 # output go to test/reference/results/records/bcf-r/ (git-ignored). Every
 # margin, length, seed and rule is the manifest's; nothing here chooses one.
-# The environment variable BCF_SCREEN_WORKLOADS (comma-separated ids) limits
-# a run.
+# Labels: "original" (the declared run, every workload, nsave = 4000) and
+# "amendment1" (the manifest's amendment 1: six workloads with nsave =
+# 16000). The environment variable BCF_SCREEN_WORKLOADS (comma-separated
+# ids) limits a run further.
 
 using BayesianAdditiveRegressionTrees
 using JSON
@@ -25,11 +27,16 @@ const BART = BayesianAdditiveRegressionTrees
 const HERE = @__DIR__
 const MANIFEST = JSON.parsefile(joinpath(HERE, "bcf-r-manifest.json"))
 const LABEL = isempty(ARGS) ? "original" : ARGS[1]
-LABEL in ("original", "smoke") || error("unknown label $LABEL")
+LABEL in ("original", "amendment1", "smoke") || error("unknown label $LABEL")
 const SEEDS = 1:8
 # "smoke" checks the plumbing with 20 + 20 sweeps; its summary is not a
 # result and is written to the records directory only.
-const NBURN, NSAVE, NCHAINS = LABEL == "smoke" ? (20, 20, 8) : (1000, 4000, 8)
+# Amendment 1 of the manifest: nsave 4000 -> 16000 for six workloads.
+const NBURN, NSAVE, NCHAINS = LABEL == "smoke" ? (20, 20, 8) :
+                              LABEL == "amendment1" ? (1000, 16000, 8) : (1000, 4000, 8)
+const LABEL_WORKLOADS = LABEL == "amendment1" ?
+                        ["default", "tauscale_only", "pi_moderate", "pi_both", "pi_none",
+    "x_moderate"] : nothing
 const NTREES_MU, NTREES_TAU = 200, 50
 const NU, Q = 3.0, 0.9
 const BCF_MEDIAN = 0.674   # bcf's constant for the median of |N(0, 1)| (the note)
@@ -264,7 +271,7 @@ end
 function main()
     isdir(reference_library()) || error("no reference R library at $(reference_library())")
     only_ids = haskey(ENV, "BCF_SCREEN_WORKLOADS") ? split(ENV["BCF_SCREEN_WORKLOADS"], ",") :
-               nothing
+               LABEL_WORKLOADS
     records = joinpath(HERE, "results", "records", "bcf-r", LABEL)
     data = screen_data(MANIFEST["data"]["data_seed"])
     workloads = [w for w in MANIFEST["workloads"] if only_ids === nothing || w["id"] in only_ids]
