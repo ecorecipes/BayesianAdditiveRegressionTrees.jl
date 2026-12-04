@@ -1,0 +1,16 @@
+{
+  "manifest": "test/reference/bcf-r-manifest.json",
+  "label": "amendment1",
+  "status": "not completed",
+  "verdicts": "none: no workload of the amendment was compared; the original run's verdicts (summary-bcf-r-original.json) stand",
+  "started": "2026-12-04T08:41 local (runner at 87909ea, julia 1.13.4 -t 3, at most 3 R processes)",
+  "stopped": "2026-12-04T15:38 local, by the session at the coordinator's request (SIGTERM not acted on in uninterruptible wait, then SIGKILL; exit 137)",
+  "progress": "the package fits of the six workloads run first, then the engine chains. Finished package fits: default (inputs written at 09:53, about 70 min) and tauscale_only (13:30, about 3.6 h); none of the 48 engine chains had started. No value was recorded (the summary is written at the end of a run).",
+  "evidence": "after 6 h 56 min of wall time the Julia process had used 61 min of CPU (about 15 percent of one core against three threads), was in state U (uninterruptible wait) with RSS 0.3 to 0.5 GB; machine swap 35549 MB used of 36864 MB, 5757 free pages, load average about 4.3 with other agents' jobs. The original run's package fits of 5000 sweeps took 94 to 131 s each on the same machine earlier the same day. The process was progressing, not deadlocked, but starved by memory pressure; at the observed rate the four remaining package fits and the engine chains would have needed more than ten further hours.",
+  "nburn": 1000,
+  "nsave": 16000,
+  "nchains": 8,
+  "engine_seeds": [1, 2, 3, 4, 5, 6, 7, 8],
+  "workloads_declared": ["default", "tauscale_only", "pi_moderate", "pi_both", "pi_none", "x_moderate"],
+  "rerun": "the amendment stands as declared; a rerun of label amendment1 on a machine without memory pressure uses the same data, seeds, lengths, margins and rule"
+}
