@@ -39,7 +39,7 @@ using LinearAlgebra: I, lu
 using StableRNGs: StableRNG
 using Statistics: mean, std
 using SHA: sha256
-using Logging: Warn
+using Base.CoreLogging: Warn   # Logging is not a test dependency
 
 @testset "soft trees: the bound on the proposals" begin
     S = BART
@@ -691,7 +691,8 @@ using Logging: Warn
 
     @testset "9. a binding two-chain fit does not depend on the threads" begin
         code = """
-        using BayesianAdditiveRegressionTrees, SHA, StableRNGs, Logging
+        using BayesianAdditiveRegressionTrees, SHA, StableRNGs
+        using Base.CoreLogging: with_logger, NullLogger
         X, y = let rng = StableRNG(701)
             X = rand(rng, 100, 5)
             y = 10 .* sin.(pi .* X[:, 1] .* X[:, 2]) .+ 20 .* (X[:, 3] .- 0.5) .^ 2 .+
