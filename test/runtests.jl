@@ -287,6 +287,9 @@ reference_transition(; kwargs...) =
     # the count pair with negative controls, bit-for-bit identity where the
     # bound does not act, the regression of the beta-near-0 hang, threads).
     _inc("test_softbart_cap.jl")
+    # The soft-tree leaf factor dispatched by size (hand-written to 64 leaves,
+    # LAPACK above): agreement, failures, bit identity of small-tree fits.
+    _inc("test_softbart_factor.jl")
     # M9 "bartMachine features": the MIA model (exact posteriors with missing
     # values), permutation variable selection and interaction detection.
     _inc("test_mia.jl")

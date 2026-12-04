@@ -4,6 +4,19 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **Soft trees: the leaf precision of a tree with more than 64 leaves is
+  factored by LAPACK.** The integrated likelihood of a soft tree factors its
+  leaf precision matrix with the hand-written Cholesky factorization for at
+  most 64 leaves, as before, and with LAPACK's `potrf` (lower triangle) above
+  that. The change is for speed only: the model, the sampler and the
+  posterior are unchanged, and the two factors agree to rounding. Fits whose
+  trees and proposals never exceed 64 leaves (every fit at the default prior
+  in practice) are bit for bit as before; fits with larger trees, which
+  occur with `update_beta` or a prior near `beta = 0`, no longer reproduce
+  earlier draws bit for bit. A failed factorization still raises
+  `NumericalStateError`. The package does not change the BLAS thread count.
+  No fingerprint or fit format changes.
+
 - **Soft trees: a bound on the prior-redraw and tree-count-birth proposals;
   `beta = 0` refused with `alpha > 1/2`; new export `proposal_cap_events`;
   fit format 13.** `bart_soft`, `bart_soft_varying`,

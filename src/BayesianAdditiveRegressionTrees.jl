@@ -31,8 +31,9 @@ using EcologicalInterfaces: EcologicalInterfaces
 using LinearAlgebra: ColumnNorm, qr!
 # The Cholesky factors a BART-BMA fit holds, in the fit format (M11).
 using LinearAlgebra: Cholesky
-# The marginal likelihood of the posterior tree deviance (src/tree_deviance.jl).
-using LinearAlgebra: Symmetric, cholesky!, logdet
+# The marginal likelihood of the posterior tree deviance (src/tree_deviance.jl),
+# and the soft-tree leaf factor above 64 leaves (src/softbart.jl).
+using LinearAlgebra: Symmetric, cholesky!, issuccess, logdet
 using Random: AbstractRNG, Xoshiro, default_rng, rand!, randexp
 using SHA: sha256
 # The regularized incomplete gamma function and its inverse give the

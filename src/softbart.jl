@@ -215,6 +215,41 @@ function _soft_cholesky!(A::Matrix{Float64})
     return A
 end
 
+# The factor of the leaf precision, dispatched by size (design note
+# specs/soft-bounded-redraw, "Threads"): the hand-written factor above for at
+# most 64 leaves, so that every fit whose trees never exceed 64 leaves is bit
+# for bit unchanged, and LAPACK's `potrf` above, for speed only (it differs
+# from the hand-written factor in the last bits). Both read the lower triangle
+# of `A` (a weighted Q from `gemm` need not be exactly symmetric) and return
+# `A` holding the lower factor with the strict upper triangle zeroed, so the
+# log-determinant, the forward solve and the leaf draw read the same storage
+# in both branches. `_SOFT_HAND_FACTOR_LIMIT` can only raise the threshold; a
+# test uses it to run the hand-written factor at every size. The BLAS thread
+# count is left as the caller set it.
+const _SOFT_HAND_FACTOR_MAX = 64
+const _SOFT_HAND_FACTOR_LIMIT = Base.ScopedValues.ScopedValue(_SOFT_HAND_FACTOR_MAX)
+
+function _soft_factor!(A::Matrix{Float64})
+    L = size(A, 1)
+    (L <= _SOFT_HAND_FACTOR_MAX || L <= _SOFT_HAND_FACTOR_LIMIT[]) &&
+        return _soft_cholesky!(A)
+    F = cholesky!(Symmetric(A, :L); check = false)
+    # `potrf` stops at the first non-positive pivot; a NaN pivot is caught by
+    # the diagonal check, as `s > 0` catches it in the hand-written factor.
+    ok = issuccess(F)
+    if ok
+        for j in 1:L
+            A[j, j] > 0 || (ok = false; break)
+        end
+    end
+    ok || throw(NumericalStateError(
+        "the leaf precision matrix of a soft tree is not positive definite"))
+    for j in 2:L, i in 1:j-1
+        A[i, j] = 0.0
+    end
+    return A
+end
+
 # The integrated likelihood of tree weights `Phi` for residuals `r`, noise sd
 # `sigma` and leaf sd `sigma_mu` (leaf values integrated out), with the
 # Cholesky factor `C` of the leaf precision Q and the whitened vector `v`
@@ -227,7 +262,7 @@ function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma:
     for l in 1:L
         Q[l, l] += 1 / sigma_mu^2
     end
-    C = _soft_cholesky!(Q)
+    C = _soft_factor!(Q)
     b = (Phi' * r) ./ s2
     v = _soft_forward(C, b)
     rr = sum(abs2, r)
@@ -271,7 +306,7 @@ function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma:
     for l in 1:L
         Q[l, l] += 1 / sigma_mu^2
     end
-    C = _soft_cholesky!(Q)
+    C = _soft_factor!(Q)
     b = (Pw' * r) ./ s2
     v = _soft_forward(C, b)
     rr = 0.0

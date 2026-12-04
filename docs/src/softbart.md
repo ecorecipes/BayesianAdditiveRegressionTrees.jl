@@ -222,6 +222,14 @@ acts routinely; this is expected, and it costs mixing of the affected trees,
 not correctness. `proposal_max_leaves = nothing` removes the bound, and the
 sampler may then not terminate under `update_beta`.
 
+The integrated likelihood factors the leaf precision matrix with a
+hand-written Cholesky factorization for trees of at most 64 leaves and with
+LAPACK for larger trees; the two agree to rounding, and only fits with trees
+of more than 64 leaves use LAPACK. LAPACK runs on the BLAS threads, whose
+number the package leaves as set: with several chains on Julia threads,
+`LinearAlgebra.BLAS.set_num_threads(1)` keeps the two kinds of threads from
+competing for the same cores.
+
 [`proposal_cap_events`](@ref) gives the bound's events per chain (per
 ensemble for the varying-coefficient model), a fit in which the bound acted
 warns once, and a [`SoftSampler`](@ref) warns on the first `sample!` call
