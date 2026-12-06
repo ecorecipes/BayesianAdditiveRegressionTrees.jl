@@ -495,7 +495,8 @@ end
         @test_throws NIE bcf(X, z, y .> 1; base..., outcome = ProbitOutcome(),
             ntrees_variance_tau = 2)
         @test_throws ArgumentError bcf(X, 2 .* z, y; het..., ntrees_variance_tau = 2)
-        @test_throws ArgumentError bcf(X, zeros(30), y; het..., ntrees_variance_tau = 2)
+        # No treated row: refused as a treatment that never varies.
+        @test_throws "never varies" bcf(X, zeros(30), y; het..., ntrees_variance_tau = 2)
         @test_throws ArgumentError bcf(X, z, y; het..., ntrees_variance_tau = -1)
         @test_throws ArgumentError bcf(X, z, y; het..., variance_shape_tau = 2.0)
         @test_throws ArgumentError bcf(X, z, y; het..., variance_scale_tau = 2.0)

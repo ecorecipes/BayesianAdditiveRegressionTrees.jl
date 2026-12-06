@@ -947,8 +947,9 @@ end
         @test prep.rfx_translation === :translation && pairs(prep.rfx_ridge) == [(1, 2)]
         prep = BART._bcf_prepare(RT_X, z .== 1.0, RT_Y; base..., rfx_basis = hcat(one, z))
         @test prep.rfx_translation === :translation && pairs(prep.rfx_ridge) == [(1, 2)]
-        prep = BART._bcf_prepare(RT_X, hcat(one, x), RT_Y; base...)
-        @test prep.rfx_translation === :translation && pairs(prep.rfx_ridge) == [(1, 1)]
+        # bcf refuses a treatment column that never varies, so the all-ones
+        # column found by the detection above is not reached through a fit.
+        @test_throws ArgumentError BART._bcf_prepare(RT_X, hcat(one, x), RT_Y; base...)
         prep = BART._bcf_prepare(RT_X, z, RT_Y; base...)
         @test prep.rfx_translation === :none && prep.rfx_ridge === nothing
         prep = BART._bcf_prepare(RT_X, z, RT_Y; base..., rfx_basis = hcat(one, z),
@@ -1017,9 +1018,8 @@ end
             @test on.rfx_translation === :translation && off.rfx_translation === :none
             @test on.rfx_effects != off.rfx_effects
         end
-        # An all-ones treatment column with the default basis has a direction.
-        f = bcf(X, hcat(ones(40), vec(X)), y; base...)
-        @test f.rfx_translation === :translation
+        # An all-ones treatment column is refused (the treatment never varies).
+        @test_throws ArgumentError bcf(X, hcat(ones(40), vec(X)), y; base...)
         @test bcf(X, z, y; base...).rfx_translation === :none
         @test bcf(X, z, y; base..., groups = nothing).rfx_translation === :none
     end

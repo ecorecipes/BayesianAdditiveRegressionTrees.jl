@@ -41,7 +41,10 @@ true
 `propensity` is a required keyword: pass the estimated propensities (they
 become a predictor of the prognostic forest) or `nothing` to state that none
 is used. The package does not fit a propensity model for you. A logical
-treatment (`false`/`true`) is the 0/1 treatment. [`cate`](@ref)
+treatment (`false`/`true`) is the 0/1 treatment. A treatment that takes one
+value on every training row, or a column of a treatment matrix that does, is
+refused with an `ArgumentError`: the effect of a treatment that never varies
+cannot be estimated from the data. [`cate`](@ref)
 returns the draws of ``\tau(x)`` at given rows (rows by draws); [`ate`](@ref)
 the draws of the average of ``\tau`` over the training rows (or a subset,
 such as the treated rows for the effect on the treated);
