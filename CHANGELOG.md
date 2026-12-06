@@ -4,6 +4,16 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf` refuses a treatment that never varies.** A treatment vector (real,
+  integer or logical, with or without adaptive coding, Gaussian or probit)
+  that takes one value on every training row, or a column of a treatment
+  matrix that does, now raises an `ArgumentError` naming the column and the
+  value, because the treatment effect cannot be estimated from such data;
+  before, the fit was accepted and returned a prior-driven effect. This
+  includes a treatment-matrix column of ones, which the ridge-translation
+  entry below described as a supported fit. Prediction at a constant
+  treatment is unaffected, and every fit with a varying treatment is
+  unchanged (same draws, same fit format).
 - **`bcf`: the ridge translation with random slopes on the treatment; fit
   format 14.** When a column of `rfx_basis` equals a treatment column on
   every training row (for example `rfx_basis = [1 z]`, a random slope on
@@ -17,9 +27,9 @@ Every behaviour change adds an entry here. Released sections are not edited.
   without the intercept. The posterior is unchanged; `ate`, `cate` and
   `random_effects` lie on the ridge, so the move changes how their draws
   explore it. Fits with a matched basis change their draws from the first
-  sweep. This
-  includes a treatment matrix with a column of ones fitted with `groups` and
-  the default basis (a column of ones). Every other fit (no `groups`, or a
+  sweep. (A treatment-matrix column of ones with `groups` and the default
+  basis, first listed here as a matched case, is now refused: see the
+  constant-treatment entry above.) Every other fit (no `groups`, or a
   basis that matches no treatment column) is bit for bit as before
   (fourteen configurations compared at the parent commit). Detection is by
   exact equality of whole columns, without a tolerance. Fit format 14 adds

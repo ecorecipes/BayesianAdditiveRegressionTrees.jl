@@ -244,4 +244,59 @@ end
         @test_throws ArgumentError ate(a; rows = Int[])
         @test sprint(show, a) == "BCFFit(20 draws, 4 prognostic trees, 2 treatment trees)"
     end
+
+    @testset "a treatment that never varies is refused" begin
+        # A constant treatment leaves tau(x) confounded with mu(x): refused
+        # for a vector (real, integer or logical, with or without adaptive
+        # coding, Gaussian or probit) and for each column of a matrix.
+        X = reshape(collect(0.01:0.02:0.99), 50, 1)
+        z = repeat([0.0, 1.0], 25)
+        y = vec(X) .+ 2 .* z
+        kw = (; propensity = nothing, ntrees_mu = 2, ntrees_tau = 2, nsave = 2, nburn = 0,
+            seed = 1)
+        function refusal(f)
+            try
+                f()
+            catch e
+                e isa ArgumentError && return e.msg
+                rethrow()
+            end
+            return nothing
+        end
+        cases = (
+            (() -> bcf(X, ones(50), y; kw...), "the treatment Z", "1.0"),
+            (() -> bcf(X, zeros(50), y; kw...), "the treatment Z", "0.0"),
+            (() -> bcf(X, fill(2.5, 50), y; kw...), "the treatment Z", "2.5"),
+            (() -> bcf(X, fill(1, 50), y; kw...), "the treatment Z", "1"),
+            (() -> bcf(X, trues(50), y; kw...), "the treatment Z", "true"),
+            (() -> bcf(X, falses(50), y; kw...), "the treatment Z", "false"),
+            (() -> bcf(X, ones(50), y; kw..., adaptive_coding = true), "the treatment Z",
+                "1.0"),
+            (() -> bcf(X, zeros(50), y; kw..., sample_leaf_scale_tau = :half_normal),
+                "the treatment Z", "0.0"),
+            (() -> bcf(X, ones(50), y .> 1; kw..., outcome = ProbitOutcome()),
+                "the treatment Z", "1.0"),
+            (() -> bcf(X, hcat(z, ones(50)), y; kw...), "treatment column 2 of Z", "1.0"),
+            (() -> bcf(X, hcat(fill(0.0, 50), z), y; kw...), "treatment column 1 of Z",
+                "0.0"),
+            (() -> bcf(X, hcat(ones(50), vec(X)), y; kw..., groups = repeat(1:2, 25)),
+                "treatment column 1 of Z", "1.0"),
+            (() -> bcf(X, hcat(Int.(z), fill(-3, 50)), y .> 1; kw...,
+                outcome = ProbitOutcome()), "treatment column 2 of Z", "-3"))
+        for (f, what, value) in cases
+            msg = refusal(f)
+            @test msg !== nothing
+            msg === nothing && continue
+            @test startswith(msg, what * " is constant over the 50 training rows")
+            @test occursin("(every row is $value)", msg)
+            @test occursin("cannot be estimated from data in which the treatment never varies",
+                msg)
+        end
+        # A treatment that varies is accepted, and prediction at a constant
+        # treatment (a counterfactual) is not affected.
+        a = bcf(X, z, y; kw...)
+        @test size(predict(a, X, ones(50); propensity = nothing)) == (50,)
+        @test size(predict(a, X, zeros(50); propensity = nothing)) == (50,)
+        @test bcf(X, hcat(z, vec(X)), y; kw...).treatment_columns == 2
+    end
 end

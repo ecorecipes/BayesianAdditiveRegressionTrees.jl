@@ -593,7 +593,10 @@ of the treatment forest (fewer trees, `alpha = 0.25`, `beta = 3`) shrink it
 towards a homogeneous effect, as in the paper and in StochTree's `bcf()`.
 
 `Z` is one treatment column, binary (0/1, or `false`/`true`) or continuous;
-`tau(x)` is then the effect of one unit of treatment. `propensity` is a
+`tau(x)` is then the effect of one unit of treatment. A treatment that takes
+one value on every training row (or a treatment-matrix column that does) is
+refused with an `ArgumentError`: its effect cannot be estimated from data in
+which the treatment never varies. `propensity` is a
 required keyword: a vector of estimated propensities (or, for a continuous
 treatment, of `E[Z | X]`), or `nothing`, which states that none is used. The
 package fits no propensity model.
@@ -726,9 +729,8 @@ of each row's arm.
   `groups` (and `rfx_basis`) for their rows; `random_effects(fit)` returns
   their draws. With random slopes on the treatment (a column of `rfx_basis`
   equal to a treatment column, such as `rfx_basis = [1 z]`; with adaptive
-  coding, two of the columns `1`, `z` and `1 - z`; also a treatment column
-  of ones with the default basis), only the sum of the treatment term and
-  the random effects is identified: every sweep then moves the treatment
+  coding, two of the columns `1`, `z` and `1 - z`), only the sum of the
+  treatment term and the random effects is identified: every sweep then moves the treatment
   intercept, the treatment forest and the group slopes together by an exact
   translation along that ridge (`fit.rfx_translation` records
   `:translation`), and [`cate`](@ref) and [`ate`](@ref) are the effect for a
@@ -842,6 +844,27 @@ function _bcf_treatment_input(Z, n::Int)
     return (W, Float64[], size(W, 2))
 end
 
+# A treatment that never varies over the training rows leaves its effect
+# unidentified: tau(x) z is then confounded with mu(x), and the fit would
+# return a prior-driven effect. Refused for the treatment vector and for each
+# column of a treatment matrix (`basis` as `_bcf_treatment_input` returns it,
+# `Z` the caller's input, whose element is the value reported). Prediction
+# at a constant treatment is not affected.
+function _bcf_check_treatment_varies(Z, basis::AbstractVecOrMat{Float64})
+    size(basis, 1) == 0 && return nothing
+    for j in axes(basis, 2)
+        col = view(basis, :, j)
+        all(==(col[1]), col) || continue
+        value = Z isa AbstractVector ? Z[firstindex(Z)] :
+                Z[firstindex(Z, 1), firstindex(Z, 2) + j - 1]
+        what = Z isa AbstractVector ? "the treatment Z" : "treatment column $j of Z"
+        throw(ArgumentError("$what is constant over the $(size(basis, 1)) training rows " *
+            "(every row is $(repr(value))); the treatment effect cannot be estimated from " *
+            "data in which the treatment never varies"))
+    end
+    return nothing
+end
+
 # Resolve and check every option of `bcf`, and build the first chain's
 # samplers; everything a chain needs, as a named tuple.
 function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
@@ -873,6 +896,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     chains = _check_integer("nchains", nchains; min = 1)
     n = size(X, 1)
     basis_in, z, tcols = _bcf_treatment_input(Z, n)
+    _bcf_check_treatment_varies(Z, basis_in)
     adaptive_coding isa Bool || throw(ArgumentError(
         "adaptive_coding must be true or false, got $(repr(adaptive_coding))"))
     # The outcome (gap 3): Gaussian or probit.
