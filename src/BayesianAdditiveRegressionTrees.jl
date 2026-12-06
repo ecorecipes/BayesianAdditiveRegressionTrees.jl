@@ -177,6 +177,9 @@ include("priors.jl")
 include("leafmodels.jl")
 # Backlog gap 1: a sampled leaf variance (src/leafscale.jl).
 include("leafscale.jl")
+# Exact GIG draws on the log scale (the log-linear multinomial model and bcf's
+# coding scale move).
+include("gig.jl")
 include("trees.jl")
 include("rules.jl")
 include("partitions.jl")

@@ -245,6 +245,9 @@ reference_transition(; kwargs...) =
     _inc("test_categorical_predictive.jl")
     # Decision 0021, item 2: Murray's (2021) log-linear multinomial BART.
     _inc("test_loglinear_multinomial.jl")
+    # The exact GIG sampler on the log scale (src/gig.jl), shared by that
+    # model and bcf's coding scale move.
+    _inc("test_gig.jl")
     # Decision 0021: Murray's (2021) log-linear count regression BART.
     _inc("test_loglinear_count.jl")
     _inc("test_survival.jl")

@@ -78,7 +78,9 @@
 #   exp(eta u - a e^(-u) - b e^u) is strictly log-concave: rejection from
 #   the envelope of three tangents (at the mode and at the mode +- sqrt(2)
 #   times the curvature scale), which bounds a concave function from above,
-#   so the accepted draws are exact.
+#   so the accepted draws are exact. The sampler, written for this model, is
+#   `_rand_log_gig` in src/gig.jl, shared since bcf's coding scale move
+#   (design note specs/bcf-level-and-scale-moves) uses it too.
 # - c from psi1(c) = a0^2 / m by bisection on log c (psi1 is decreasing).
 
 """
@@ -257,45 +259,6 @@ function _llm_leaf_log_marginal(r::Float64, s::Float64, c::Float64, d::Float64)
     return _llm_logaddexp(log_z1, log_z2) - log(2.0) - (loggamma(c) - c * log(d))
 end
 
-# A draw of `u = log(lambda)` for `lambda ~ GIG(eta, 2a, 2b)`, `a, b > 0`: `u` has
-# the strictly log-concave density proportional to `exp(eta u - a e^(-u) - b e^u)`,
-# sampled by rejection from a three-tangent envelope (file header).
-function _llm_rand_log_gig(rng::AbstractRNG, eta::Float64, a::Float64, b::Float64)
-    (a > 0 && b > 0 && isfinite(a) && isfinite(b) && isfinite(eta)) || throw(
-        NumericalStateError("a GIG draw needs a, b > 0, got eta = $eta, a = $a, b = $b"))
-    h(u) = eta * u - a * exp(-u) - b * exp(u)
-    dh(u) = eta + a * exp(-u) - b * exp(u)
-    root = sqrt(eta * eta + 4 * a * b)
-    m = eta >= 0 ? log((eta + root) / (2 * b)) : log(2 * a / (root - eta))
-    sigma = 1 / sqrt(a * exp(-m) + b * exp(m))
-    delta = sqrt(2.0) * sigma
-    u1, u3 = m - delta, m + delta
-    g1, g3 = dh(u1), dh(u3)
-    (g1 > 0 && g3 < 0) || throw(NumericalStateError(
-        "the GIG envelope is degenerate (eta = $eta, a = $a, b = $b)"))
-    hm = h(m)
-    z1 = u1 + (hm - h(u1)) / g1
-    z2 = u3 + (hm - h(u3)) / g3
-    mass_left = 1 / g1
-    mass_mid = z2 - z1
-    mass_right = -1 / g3
-    total = mass_left + mass_mid + mass_right
-    while true
-        p = rand(rng) * total
-        if p < mass_left
-            u = z1 - randexp(rng) / g1
-            envelope = hm + g1 * (u - z1)
-        elseif p < mass_left + mass_mid
-            u = z1 + rand(rng) * mass_mid
-            envelope = hm
-        else
-            u = z2 + randexp(rng) / (-g3)
-            envelope = hm + g3 * (u - z2)
-        end
-        -randexp(rng) <= h(u) - envelope && return u
-    end
-end
-
 # A draw of mu = log(lambda) from the P(c, d) prior.
 _llm_rand_prior_leaf(rng::AbstractRNG, c::Float64, d::Float64) =
     (rand(rng) < 0.5 ? 1.0 : -1.0) * (log(_rand_gamma(rng, c)) - log(d))
@@ -307,7 +270,7 @@ function _llm_draw_leaf(rng::AbstractRNG, r::Float64, s::Float64, c::Float64, d:
     s == 0 && return _llm_rand_prior_leaf(rng, c, d)
     log_z1, log_z2 = _llm_log_z_pair(r, s, c, d)
     log_pi = log_z1 - _llm_logaddexp(log_z1, log_z2)
-    -randexp(rng) < log_pi && return _llm_rand_log_gig(rng, r - c, d, s)
+    -randexp(rng) < log_pi && return _rand_log_gig(rng, r - c, d, s)
     return log(_rand_gamma(rng, c + r)) - log(d + s)
 end
 
