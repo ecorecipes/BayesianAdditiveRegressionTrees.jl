@@ -162,9 +162,10 @@ BART-BMA and the complementary log-log model).
 
 ## Pages
 
-- [Configuration, data and kernels](api_config.md): the model and
-  transition records, fingerprints, training data, response transform,
-  prior calibration and leaf kernels.
+- [Configuration and data](api_config.md): the model and transition
+  records, fingerprints, training data and the response transform.
+- [Prior calibration and leaf kernels](api_kernels.md): prior calibration,
+  the Gaussian leaf kernels and the sampled leaf variance.
 - [Fitting and prediction](api_fit.md): [`bart`](@ref), [`BARTFit`](@ref),
   prediction, intervals, fitted values and outcomes.
 - [The sampler](api_sampler.md): [`BARTSampler`](@ref), embedding it in

@@ -65,6 +65,7 @@ makedocs(;
             "Random Effects" => "random_effects.md",
             "Composite Models" => "composite.md",
             "Bayesian Causal Forests" => "causal_forests.md",
+            "Causal Forest Extensions" => "causal_forests_extensions.md",
             "Soft Trees" => "softbart.md",
             "Categorical Subsets and Varying Coefficients" => "categorical_subsets.md",
             "Missing Data, Variable Selection and Interactions" => "missing_data.md",
@@ -89,7 +90,8 @@ makedocs(;
         "Vignettes" => "vignettes.md",
         "API Reference" => [
             "Overview" => "api.md",
-            "Configuration, Data and Kernels" => "api_config.md",
+            "Configuration and Data" => "api_config.md",
+            "Prior Calibration and Leaf Kernels" => "api_kernels.md",
             "Fitting and Prediction" => "api_fit.md",
             "The Sampler" => "api_sampler.md",
             "Trees and Moves" => "api_trees.md",
