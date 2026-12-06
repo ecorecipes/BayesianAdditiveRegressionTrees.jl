@@ -57,19 +57,26 @@ const RT_ONE_Z = hcat(ones(6), RT_Z1)
 # The median of |N(0, 1)|, Phi^{-1}(3/4), as a literal.
 const RT_HALF_NORMAL_MEDIAN = 0.6744897501960817
 
+# The switches of the moves of design note specs/bcf-level-and-scale-moves
+# (the level translation and the coding moves), off: the checks here are of
+# the ridge translation (test_bcf_level_scale_moves.jl checks those moves).
+const RT_PARENT = (_level_translation = :none, _coding_update = :conditional)
+
 # A chain of `bcf` with three treatment trees.
 function rt_chain(Z, y, rng; kw...)
     opts = merge((propensity = nothing, ntrees_mu = 1, ntrees_tau = 3, max_depth_mu = 2,
-            max_depth_tau = 2, seed = 1, groups = RT_G, rfx_basis = RT_ONE_Z), (; kw...))
+            max_depth_tau = 2, seed = 1, groups = RT_G, rfx_basis = RT_ONE_Z), RT_PARENT,
+        (; kw...))
     prep = BART._bcf_prepare(RT_X, Z, y; opts...)
     mu, tau = prep.make_samplers(rng)
     return prep, BART._bcf_new_chain(prep, mu, tau)
 end
 
 # A whole fit through the internal entry points, so that the internal
-# switches reach it (`bcf` refuses them).
+# switches reach it (`bcf` refuses them); the switches of the level
+# translation and the coding moves off unless given.
 function rt_fit(X, Z, y; kw...)
-    prep = BART._bcf_prepare(X, Z, y; kw...)
+    prep = BART._bcf_prepare(X, Z, y; merge(RT_PARENT, (; kw...))...)
     parts = BART._run_chains(c -> BART._bcf_run_chain(prep, c), prep.nchains)
     return BART._bcf_assemble(prep, parts)
 end
@@ -896,7 +903,7 @@ end
         for icpt in (true, false)
             prep = BART._bcf_prepare(data.X, data.z, data.y; propensity = data.p,
                 ntrees_mu = 50, ntrees_tau = 20, treatment_intercept = icpt, groups = data.g,
-                rfx_basis = hcat(ones(n), data.z), seed = 20261204)
+                rfx_basis = hcat(ones(n), data.z), seed = 20261204, RT_PARENT...)
             @test prep.rfx_translation === :translation
             ch = BART._bcf_new_chain(prep, 1)
             d = icpt ? 2 : 1
@@ -1033,7 +1040,7 @@ end
             opts = (propensity = nothing, ntrees_mu = 4, ntrees_tau = 3, nsave = 5, nburn = 5,
                 ngfr = 3, seed = 3, treatment_intercept = icpt, groups = g,
                 rfx_basis = hcat(ones(40), z))
-            prep = BART._bcf_prepare(X, z, y; opts...)
+            prep = BART._bcf_prepare(X, z, y; opts..., RT_PARENT...)
             ch = BART._bcf_new_chain(prep, 1)
             moves = Ref(0)
             counting(c) = (moves[] += 1; BART._bcf_translate_ridge!(c))
@@ -1129,15 +1136,16 @@ end
         bare = bcf(X, z, y; base..., groups = nothing)
         @test moved.rfx_translation === :translation && coded.rfx_translation === :translation
         @test plain.rfx_translation === :none && bare.rfx_translation === :none
-        @test same(rt_fit(X, z, y; base..., rfx_basis = hcat(ones(40), z)), moved)
+        @test same(rt_fit(X, z, y; base..., rfx_basis = hcat(ones(40), z),
+            _level_translation = :translation, _coding_update = :scale_shift), moved)
         for fit in (moved, coded, plain, bare)
             back = BART._fit_from_document(BART._fit_document(fit))
             @test same(back, fit) && back.rfx_translation === fit.rfx_translation
         end
         document = BART._fit_document(moved)
-        @test document["version"] == 14 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-        @test BART._FIELDS_ADDED[end] == (14 => BART._FIELDS_ADDED_V14)
+        @test document["version"] == 15 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+        @test BART._FIELDS_ADDED[end - 1] == (14 => BART._FIELDS_ADDED_V14)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V14) ==
               Dict("BCFFit" => ["rfx_translation"])
         # A format-13 record (also with [1 z]) loads with :none; nothing else

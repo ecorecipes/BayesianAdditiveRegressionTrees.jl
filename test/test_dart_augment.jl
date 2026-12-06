@@ -231,7 +231,7 @@ end
         # unchanged; a record whose transition disagrees with its prior is
         # damaged.
         document = BART._fit_document(on)
-        @test document["version"] == 14
+        @test document["version"] == 15
         @test BART._FIELDS_ADDED[10 - 3] == (10 => BART._FIELDS_ADDED_V10)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V10) ==
               Dict("DirichletSplitPrior" => ["augment"], "TransitionConfig" => ["sparse_augment"])

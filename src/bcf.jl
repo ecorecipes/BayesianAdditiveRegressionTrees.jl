@@ -146,6 +146,44 @@
 #   in place of it, whenever a direction exists, and the fit records it
 #   (`rfx_translation = :translation`); without a direction the sweep is
 #   unchanged.
+# - The level translation (design note specs/bcf-level-and-scale-moves,
+#   move A). When column j0 of W is one on every training row (the default
+#   basis; the smallest such index, exact equality, `_bcf_level_column`),
+#   the likelihood sees the prognostic forest's level and the random
+#   intercepts' mean only through their sum. With the prognostic weights
+#   w^mu_t = (1/L^mu_t) / H_mu (normative, as w_t), one more column c_L of the
+#   translation above moves every prognostic leaf by + w^mu_t c_L and
+#   xi_{j0 g} by - c_L / alpha_j0; with A_mu the row that selects c_L, the
+#   conditional adds (h_mu / tau2_mu) A_mu'A_mu to P and - A_mu' Lambda_mu /
+#   tau2_mu to r (Lambda_mu = sum_t w^mu_t S^mu_t, tau2_mu the prognostic
+#   leaf variance in its current value; the priors alone), and the draw is
+#   joint with c_1 and the ridge's directions when those run
+#   (`_bcf_translate_joint!`). The prognostic sampler's residual falls by the
+#   level's change (its target changes only at the next `set_offset!`) and
+#   `mu_fit` rises by it, so every later block reads a current state. The fit
+#   records it (`level_translation = :translation`). Without such a column
+#   the sweep is unchanged.
+# - The coding moves under adaptive coding (same note, moves B1 and B2).
+#   With T_i = tau_0 + tau~(x_i), only b_{z_i} T_i is identified, so the
+#   coding's conditional draw is followed by two exact moves. B1, the scale
+#   (b0, b1) -> c (b0, b1), is a generalized Gibbs step over the group
+#   (R_{>0}, x) with the left-Haar measure dc/c: with a fixed treatment leaf
+#   variance s2 (also the half-normal scale and probit), only the part of
+#   theta = (tau_0, leaves) outside V, the between-tree exchanges of level
+#   and the intercept against the level, is divided by c (the projection
+#   orthogonal in the prior metric), and x = c^2 ~ GIG(1 - r/2, chi, 2 Bs),
+#   r = K - m + 1, chi the prior energy of the moved part, Bs = b0^2 + b1^2
+#   (V-F); with a sampled s2, every leaf and tau_0 are divided by c and s2 by
+#   c^2, x ~ GIG(a_s + 1 - i0/2, tau_0^2 / V0, 2 (Bs + b_s / s2)), a gamma
+#   without the intercept (V-S1). The draw is the exact log-GIG sampler of
+#   src/gig.jl (`_bcf_coding_scale!`). B2, the shift (b0, b1) -> (b0 + e,
+#   b1 + e) jointly with the prognostic level (m) and, with a level column,
+#   the intercepts' mean (n), changes row i's mean by e T_i + m + n; its
+#   conditional is normal with the data, precisions and noise variance the
+#   coding block reads (`_bcf_coding_shift!`). B1 moves the scale of the
+#   coding; B2 the split of mu + b0 T between its two terms, which no scale
+#   move reaches. The fit records them (`coding_update = :scale_shift`).
+#   The sign of the coding is never changed.
 # - Probit (Albert and Chib 1993): the latents are drawn from their truncated
 #   normal conditionals at the start of the prognostic block (the
 #   `BARTSampler`'s own step 0, given the offsets b_i'(tau_0 + tau) + u_i),
@@ -287,6 +325,13 @@ treatment-effect forest and of the noise standard deviation.
   two of the columns `1`, `z` and `1 - z`), so that the sampler translated
   the treatment term against the random effects (see [`bcf`](@ref)); `:none`
   otherwise, and in a fit saved in format 13 or earlier.
+- `level_translation`: `:translation` when the random-effects basis has a
+  column of ones, so that the sampler translated the prognostic forest's
+  level against the random intercepts; `:none` otherwise, and in a fit saved
+  in format 14 or earlier. `coding_update`: with adaptive coding,
+  `:scale_shift` (the coding's conditional draw followed by the scale and
+  shift moves, as `bcf` does) or `:conditional` (the conditional draw alone,
+  as in a fit saved in format 14 or earlier); `:none` without it.
 
 # Example
 
@@ -381,6 +426,15 @@ struct BCFFit
     # 14, design note specs/bcf-rfx-slope-translation): `:translation` when
     # it ran (a direction exists), `:none` otherwise.
     rfx_translation::Symbol
+    # The level translation and the coding moves (fit format 15, design note
+    # specs/bcf-level-and-scale-moves): `level_translation` is `:translation`
+    # when the level direction was in the joint translation (an all-ones
+    # column of the random-effects basis), `:none` otherwise; `coding_update`
+    # is `:scale_shift` (the coding's conditional draw followed by the scale
+    # and shift moves), `:conditional` (the conditional draw alone) or `:none`
+    # (no adaptive coding).
+    level_translation::Symbol
+    coding_update::Symbol
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -679,7 +733,16 @@ prior and `b_0`, `b_1` are drawn at every sweep from their normal
 conditionals, an exact Gibbs step; each chain starts from `b_0 = -1/2`,
 `b_1 = 1/2`. The draws are kept in `fit.b0` and `fit.b1`; [`cate`](@ref),
 `predict` and the other verbs include them. With a learned coding the model
-treats the two arms alike: recoding `Z` as `1 - Z` negates the effect.
+treats the two arms alike: recoding `Z` as `1 - Z` negates the effect. Only
+`(b_1 - b_0) tau~(x)` is identified: `b_0`, `b_1` and the treatment leaf
+scale are identified neither in sign nor in scale. After the conditional
+draw, every sweep moves the coding along its scale by an exact generalized
+Gibbs step (the part of `tau~` the data see divided by the same factor; with
+a sampled treatment leaf scale, every leaf and the leaf variance), then
+shifts `b_0` and `b_1` together with the prognostic forest's level (and the
+random intercepts' mean) by an exact Gaussian step; `fit.coding_update`
+records `:scale_shift`. The sign is never changed; read the effect through
+`cate` and `ate`, not through `fit.b0` and `fit.b1`.
 
 `arm_variances = true` (binary treatment only) gives each arm its own noise
 variance, `e_i ~ N(0, sigma_{z_i}^2)`, as XBCF does (Krantsevich, He and Hahn
@@ -727,8 +790,15 @@ of each row's arm.
   the transformed scale). They are part of the mean, not of `tau(x)`:
   [`cate`](@ref) excludes them; `predict` and the other verbs then take
   `groups` (and `rfx_basis`) for their rows; `random_effects(fit)` returns
-  their draws. With random slopes on the treatment (a column of `rfx_basis`
-  equal to a treatment column, such as `rfx_basis = [1 z]`; with adaptive
+  their draws. With random intercepts (a column of `rfx_basis` equal to one
+  on every training row, as in the default basis) only the sum of the
+  prognostic forest's level and the intercepts' mean is identified: every
+  sweep moves the two together by an exact translation whose conditional
+  involves only the priors (`fit.level_translation` records
+  `:translation`), and the group effects `random_effects(fit)` returns share
+  their overall level with the prognostic forest, a level set by the priors;
+  compare centred effects. With random slopes on the treatment (a column of
+  `rfx_basis` equal to a treatment column, such as `rfx_basis = [1 z]`; with adaptive
   coding, two of the columns `1`, `z` and `1 - z`), only the sum of the
   treatment term and the random effects is identified: every sweep then moves the treatment
   intercept, the treatment forest and the group slopes together by an exact
@@ -821,6 +891,14 @@ function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensi
         "_rfx_translation is an internal switch of the tests, not a keyword of bcf, got " *
         "_rfx_translation = $(repr(kwargs[:_rfx_translation])); the ridge translation " *
         "with random slopes on the treatment always runs when a direction exists"))
+    haskey(kwargs, :_level_translation) && throw(ArgumentError(
+        "_level_translation is an internal switch of the tests, not a keyword of bcf, got " *
+        "_level_translation = $(repr(kwargs[:_level_translation])); the level translation " *
+        "always runs when the random-effects basis has an all-ones column"))
+    haskey(kwargs, :_coding_update) && throw(ArgumentError(
+        "_coding_update is an internal switch of the tests, not a keyword of bcf, got " *
+        "_coding_update = $(repr(kwargs[:_coding_update])); with adaptive coding the " *
+        "coding scale and shift moves always follow the coding's conditional draw"))
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -889,7 +967,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
     min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
-    _rfx_translation = :translation)
+    _rfx_translation = :translation, _level_translation = :translation,
+    _coding_update = :scale_shift)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1129,6 +1208,18 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
                 _bcf_rfx_ridge(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in, adaptive_coding) :
                 nothing
     rfx_translation = rfx_ridge === nothing ? :none : :translation
+    # The level translation (design note specs/bcf-level-and-scale-moves,
+    # move A): the smallest all-ones column of the random-effects basis,
+    # found once from the training rows; and the coding scale and shift moves
+    # (moves B1 and B2) after the coding's conditional draw. `:none` and
+    # `:conditional` are internal switches of the tests that `bcf` refuses.
+    level_rule = _check_choice("_level_translation", _level_translation,
+        (:translation, :none))
+    level_column = has_rfx && level_rule === :translation ? _bcf_level_column(rfx_W) :
+                   nothing
+    level_translation = level_column === nothing ? :none : :translation
+    coding_rule = _check_choice("_coding_update", _coding_update, (:scale_shift, :conditional))
+    coding_update = adaptive_coding ? coding_rule : :none
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
@@ -1177,7 +1268,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
         raw_weights, convention, tau0_var, tau0_update, rfx_ridge, rfx_translation,
-        rfx_labels, rfx_group, rfx_W,
+        level_column, level_translation, coding_update, rfx_labels, rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
@@ -1408,7 +1499,8 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         half_cauchy = prep.half_cauchy, hc_rule = prep.hc_rule, mu_ws, tau_ws, var_ws, ones_,
         subsample_mu = prep.subsample_mu, subsample_tau = prep.subsample_tau,
         vsubsample = prep.vsubsample, tau0_update = prep.tau0_update,
-        rfx_ridge = prep.rfx_ridge)
+        rfx_ridge = prep.rfx_ridge, level_column = prep.level_column,
+        level_translation = prep.level_translation, coding_update = prep.coding_update)
     ystar = prep.probit ? zeros(n) : tau.data.y
     return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
@@ -1425,19 +1517,23 @@ end
 # one for probit.
 _bcf_noise(ch::_BCFChain) = ch.probit ? 1.0 : Float64(ch.mu.sigma2)
 
-#     _bcf_sweep!(ch, gfr = false; after_forest = nothing, translate! = nothing)
+#     _bcf_sweep!(ch, gfr = false; after_forest = nothing, translate! = nothing,
+#                 recode! = nothing)
 #
 # One sweep (file header): the prognostic block (latents first for probit),
 # the variances by arm, the variance forest, the treatment forest, the
-# treatment intercept, the translation move (along the random-slope ridge
-# when it has a direction, else of the intercept against the forest), the
-# coding, the half-Cauchy expansion and the random effects; with
-# `gfr = true` the three forests are regrown from the root. For the tests
-# only: `after_forest` is called with the chain after the treatment forest
-# and before the intercept, and `translate!`, when given, replaces whichever
-# translation move would run (with or without the intercept).
+# treatment intercept, the translation move (the joint translation with the
+# level direction when there is one, else along the random-slope ridge when
+# it has a direction, else of the intercept against the forest), the coding
+# with its scale and shift moves, the half-Cauchy expansion and the random
+# effects; with `gfr = true` the three forests are regrown from the root.
+# For the tests only: `after_forest` is called with the chain after the
+# treatment forest and before the intercept, `translate!`, when given,
+# replaces whichever translation move would run (with or without the
+# intercept), and `recode!`, when given, replaces the coding scale and shift
+# moves together when they would run (the tests run each alone through it).
 function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
-    translate! = nothing)
+    translate! = nothing, recode! = nothing)
     mu, tau, o = ch.mu, ch.tau, ch.opts
     n = length(ch.offset)
     for i in 1:n
@@ -1478,7 +1574,11 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
     end
     after_forest === nothing || after_forest(ch)
     isempty(ch.tau0) || _bcf_draw_intercept!(ch)
-    if o.rfx_ridge !== nothing
+    if o.level_translation === :translation
+        # The joint translation with the level direction (it includes the
+        # ridge's directions and the intercept's translation when they run).
+        translate! === nothing ? _bcf_translate_joint!(ch) : translate!(ch)
+    elseif o.rfx_ridge !== nothing
         # The ridge translation (it includes the intercept's translation when
         # that runs).
         translate! === nothing ? _bcf_translate_ridge!(ch) : translate!(ch)
@@ -1488,6 +1588,15 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
     if o.adaptive_coding
         _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
             ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit)
+        if o.coding_update === :scale_shift
+            # The scale move, then the shift move, which reads its unit_fit.
+            if recode! === nothing
+                _bcf_coding_scale!(ch)
+                _bcf_coding_shift!(ch)
+            else
+                recode!(ch)
+            end
+        end
     end
     o.half_cauchy && _bcf_draw_expansion!(ch.expansion, mu, ystar, ch.tau_fit, ch.base_tau2,
         o.hc_rule, ch.rfx === nothing ? Float64[] : ch.rfx_fit)
@@ -1833,6 +1942,188 @@ function _bcf_translate_ridge!(ch::_BCFChain)
     return c
 end
 
+#     _bcf_level_column(W) -> j0 or nothing
+#
+# The level direction of the level translation (file header; design note
+# specs/bcf-level-and-scale-moves, M-1): the smallest index j0 such that
+# column j0 of the random-effects basis `W` is exactly 1.0 on every training
+# row (whole Float64 columns, no tolerance). `nothing` without such a column;
+# a constant reached only as a combination of columns, such as z + (1 - z),
+# is not detected.
+_bcf_level_column(W::AbstractMatrix{Float64}) =
+    findfirst(j -> all(==(1.0), view(W, :, j)), axes(W, 2))
+
+#     _bcf_prognostic_level(mu) -> (wm, hm, level)
+#
+# The weights of the prognostic forest's level, w^mu_t = (1/L^mu_t) / H_mu
+# (L^mu_t the leaves of prognostic tree t, H_mu = sum_u 1/L^mu_u), h_mu =
+# 1/H_mu, and the level Lambda_mu = sum_t w^mu_t S^mu_t (S^mu_t the sum of
+# tree t's leaf values), whose prior variance is h_mu tau2_mu. The weights
+# are normative, for the reason of the treatment forest's: orthogonality, in
+# the prior, to the exchanges of level between trees.
+function _bcf_prognostic_level(mu::BARTSampler)
+    wm, hm = _bcf_translation_weights(Iterators.map(state -> state.tree, mu.trees))
+    level = 0.0
+    for (t, state) in enumerate(mu.trees)
+        tree = state.tree
+        for leaf in leaves(tree)
+            level += wm[t] * Float64(tree.value[leaf])
+        end
+    end
+    return (wm, hm, level)
+end
+
+# Every leaf of prognostic tree t -> + wm[t] dm, so that the prognostic
+# function rises by dm at every row, and its readers kept current (file
+# header, "Readers of the prognostic fit"): the sampler's residual falls by
+# dm (its target is left alone until the next `set_offset!`, so residual =
+# target - fit holds exactly), the magnitude of its periodic residual check
+# covers the new residual, and `ch.mu_fit` rises by dm.
+function _bcf_shift_prognostic!(ch::_BCFChain, wm::Vector{Float64}, dm::Float64)
+    mu = ch.mu
+    T = eltype(mu.residual)
+    for (t, state) in enumerate(mu.trees)
+        tree = state.tree
+        step = wm[t] * dm
+        for leaf in leaves(tree)
+            tree.value[leaf] = T(Float64(tree.value[leaf]) + step)
+        end
+    end
+    largest = mu.magnitude
+    for i in eachindex(mu.residual)
+        mu.residual[i] = T(Float64(mu.residual[i]) - dm)
+        largest = max(largest, abs(mu.residual[i]))
+        ch.mu_fit[i] += dm
+    end
+    mu.magnitude = largest
+    return nothing
+end
+
+#     _bcf_joint_conditional(ch) -> (F, mean, w, wm, A0, Ab, Am, U)
+#
+# The conditional of the step c of the joint translation with the level
+# direction (file header; design note specs/bcf-level-and-scale-moves,
+# section 2.2): the existing directions (the ridge's with random slopes, or
+# the intercept's c_1, or none) with one more column c_L, which moves the
+# prognostic leaves by w^mu_t c_L and the random effects' column j0 by
+# -c_L / alpha_j0. With Am the 1 x d row of the prognostic level (zero but
+# for c_L), the Cholesky factor F of
+#
+#     P = A0'A0 / V0 + h Ab' Sigma^{-1} Ab + (h_mu / tau2_mu) Am'Am
+#         + U' diag(G / (alpha_j^2 s_j)) U
+#
+# and the mean P^{-1} r, r = -A0' tau_0 / V0 + Ab' Sigma^{-1} sum_t w_t S_t
+# - Am' Lambda_mu / tau2_mu + U' (sum_g xi_{jg} / (alpha_j s_j))_j, the priors
+# alone (tau2_mu the prognostic sampler's current leaf variance); the weights
+# of both forests and the directions. A random-effects column the directions
+# move needs alpha_j != 0.
+function _bcf_joint_conditional(ch::_BCFChain)
+    tau, st = ch.tau, ch.rfx
+    q = size(tau.basis, 2)
+    k, G = size(st.xi)
+    intercept = !isempty(ch.tau0)
+    with_c1 = intercept && ch.opts.tau0_update === :translation
+    if ch.opts.rfx_ridge !== nothing
+        A0, Ab, U = _bcf_ridge_directions(ch.opts.rfx_ridge, q, k, ch.coding, intercept,
+            with_c1)
+    elseif with_c1
+        A0, Ab, U = Matrix{Float64}(I, q, q), Matrix{Float64}(I, q, q), zeros(k, q)
+    else
+        A0, Ab, U = zeros(intercept ? q : 0, 0), zeros(q, 0), zeros(k, 0)
+    end
+    d = size(Ab, 2) + 1
+    A0 = hcat(A0, zeros(size(A0, 1), 1))
+    Ab = hcat(Ab, zeros(q, 1))
+    Am = zeros(1, d)
+    Am[1, d] = 1.0
+    UL = zeros(k, 1)
+    UL[ch.opts.level_column, 1] = 1.0
+    U = hcat(U, UL)
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, tau.trees))
+    S = zeros(q)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            S[a] += w[t] * beta[a, leaf]
+        end
+    end
+    wm, hm, level = _bcf_prognostic_level(ch.mu)
+    tau2 = Float64(ch.mu.tau2)
+    Sinv = tau.leaf_precision
+    P = h .* (Ab' * Sinv * Ab) .+ (hm / tau2) .* (Am' * Am)
+    r = Ab' * (Sinv * S) .- (level / tau2) .* vec(Am)
+    if intercept
+        P .+= ch.tau0_precision .* (A0' * A0)
+        r .-= ch.tau0_precision .* (A0' * ch.tau0)
+    end
+    for j in 1:k
+        any(!iszero, view(U, j, :)) || continue
+        a, s = st.alpha[j], st.s[j]
+        a == 0 && throw(NumericalStateError(
+            "the level translation divides by the working parameter alpha[$j] of the " *
+            "random effects, which is zero"))
+        Uj = view(U, j, :)
+        P .+= (G / (a * a * s)) .* (Uj * Uj')
+        r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, w, wm, A0, Ab, Am, U)
+end
+
+# The joint translation with the level direction (file header): tau_0 ->
+# tau_0 + A0 c, every leaf of treatment tree t -> beta - w_t Ab c, every leaf
+# of prognostic tree t -> + w^mu_t Am c, xi_{jg} -> xi_{jg} - (U c)_j /
+# alpha_j for every group, c drawn from its conditional (d normals from the
+# treatment forest's stream), the structures, alpha, s and both leaf
+# variances held fixed. Then `icpt_fit` = b_i' tau_0, `tau_fit` +=
+# b_i'(A0 c - Ab c), `rfx_fit` recomputed, and the prognostic fit's readers
+# moved by Am c (`_bcf_shift_prognostic!`), so that mu_fit + tau_fit +
+# rfx_fit is unchanged and every block after it reads a current state.
+function _bcf_translate_joint!(ch::_BCFChain)
+    tau, st = ch.tau, ch.rfx
+    W = tau.basis
+    q = size(W, 2)
+    F, mean, w, wm, A0, Ab, Am, U = _bcf_joint_conditional(ch)
+    c = mean .+ (F.U \ randn(tau.rng, length(mean)))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the level translation of the prognostic forest and the random effects, $c, is " *
+        "not finite"))
+    intercept = !isempty(ch.tau0)
+    intercept && (ch.tau0 .+= A0 * c)
+    db = Ab * c
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            beta[a, leaf] -= w[t] * db[a]
+        end
+    end
+    du = U * c
+    for j in axes(U, 1)
+        any(!iszero, view(U, j, :)) || continue
+        for g in axes(st.xi, 2)
+            st.xi[j, g] -= du[j] / st.alpha[j]
+        end
+    end
+    dterm = intercept ? A0 * c .- db : -db
+    for i in eachindex(ch.tau_fit)
+        change = 0.0
+        for a in 1:q
+            change += W[i, a] * dterm[a]
+        end
+        ch.tau_fit[i] += change
+        if intercept
+            icpt = 0.0
+            for a in 1:q
+                icpt += W[i, a] * ch.tau0[a]
+            end
+            ch.icpt_fit[i] = icpt
+        end
+    end
+    _rfx_effects!(ch.rfx_fit, st)
+    _bcf_shift_prognostic!(ch, wm, (Am*c)[1])
+    return c
+end
+
 # The random-effects block (file header): the partial residual
 # y* - mu(x) - b'(tau_0 + tau(x)) with the rows' precisions (the prognostic
 # sampler's weights) and the noise variance, then the new effects.
@@ -1962,7 +2253,8 @@ function _bcf_assemble(prep, parts)
         prep.m_var == 0 ? nothing : (prep.vshape, prep.vscale),
         prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
         prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
-        prep.penalty_vtau, prep.arm_n, prep.tau0_update, prep.rfx_translation)
+        prep.penalty_vtau, prep.arm_n, prep.tau0_update, prep.rfx_translation,
+        prep.level_translation, prep.coding_update)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic
@@ -2019,21 +2311,7 @@ function _bcf_draw_coding!(coding::Vector{Float64}, tau::BasisSampler,
     unit_fit::Vector{Float64}, z::Vector{Float64}, ystar::AbstractVector,
     mu_fit::Vector{Float64}, tau_fit::Vector{Float64}, rfx::Vector{Float64} = Float64[],
     tau0::Vector{Float64} = Float64[], icpt_fit::Vector{Float64} = Float64[])
-    fill!(unit_fit, 0.0)
-    for (t, state) in enumerate(tau.trees)
-        beta = tau.coefficients[t]
-        for leaf in leaves(state.tree)
-            value = beta[1, leaf]
-            for i in _node_rows(state, leaf)
-                unit_fit[i] += value
-            end
-        end
-    end
-    if !isempty(tau0)
-        for i in eachindex(unit_fit)
-            unit_fit[i] += tau0[1]
-        end
-    end
+    _bcf_unit_fit!(unit_fit, tau, tau0)
     v = tau.sigma2
     omega = tau.precision
     for (j, arm) in ((1, 0.0), (2, 1.0))
@@ -2061,6 +2339,328 @@ function _bcf_draw_coding!(coding::Vector{Float64}, tau::BasisSampler,
         tau.residual[i] = r - tau_fit[i]
     end
     return coding
+end
+
+# The unit-basis fit of the treatment term with adaptive coding, T_i = tau_0 +
+# tau~(x_i) (tau_0 empty: none), from the treatment forest's leaves.
+function _bcf_unit_fit!(unit_fit::Vector{Float64}, tau::BasisSampler,
+    tau0::Vector{Float64})
+    fill!(unit_fit, 0.0)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree)
+            value = beta[1, leaf]
+            for i in _node_rows(state, leaf)
+                unit_fit[i] += value
+            end
+        end
+    end
+    if !isempty(tau0)
+        for i in eachindex(unit_fit)
+            unit_fit[i] += tau0[1]
+        end
+    end
+    return unit_fit
+end
+
+# ─── The coding moves under adaptive coding (design note
+# specs/bcf-level-and-scale-moves, section 3) ────────────────────────────────
+
+#     _bcf_scale_conditional(coding, tau0, leaves, s2, V0, variant; shape, scale)
+#
+# The conditional of x = c^2 of the coding scale move B1 (file header) from
+# the coding (b_0, b_1), the intercept `tau0` (empty: none), the leaves of
+# the treatment forest by tree (`leaves[t]` the values of tree t's leaves,
+# not of its node slots), the leaf variance `s2`, the intercept's prior
+# variance `V0` and, for `:with_scale`, the inverse-gamma prior (`shape`,
+# `scale`) of the leaf variance. x ~ GIG(lambda, chi, psi), density
+# x^(lambda - 1) exp(-(chi / x + psi x) / 2), with Bs = b_0^2 + b_1^2, K the
+# number of leaves, m of trees and i0 of intercepts:
+#
+# - `:projected` (V-F; V-S2 with the current s2 held): only the part of
+#   (tau_0, beta) outside V, the between-tree exchanges of level and the
+#   intercept against the level, is scaled; lambda = 1 - r/2, r = K - m + 1,
+#   chi = W_s / s2 + (tau_0 + Lbar)^2 / (V0 + H s2) (without the intercept
+#   Lbar^2 / (H s2)), psi = 2 Bs, where W_s is the sum of the squared
+#   deviations of the leaves from their tree's mean, Lbar = sum_t S_t / L_t
+#   and H = sum_t 1 / L_t. Also returns the projection Pi_V theta of the
+#   update: a_t* = (S_t - kappa s2) / L_t and c0* = tau_0 - kappa V0, kappa =
+#   (tau_0 + Lbar) / (V0 + H s2) (Lbar / (H s2) without the intercept).
+# - `:full` (the full-scale form, s2 held; exact, but the sampler does not use
+#   it): lambda = 1 - (K + i0)/2, chi = sum beta^2 / s2 + tau_0^2 / V0,
+#   psi = 2 Bs.
+# - `:with_scale` (V-S1, a sampled leaf variance scaled with the leaves):
+#   lambda = a_s + 1 - i0/2, chi = tau_0^2 / V0 (0 without the intercept),
+#   psi = 2 (Bs + b_s / s2).
+function _bcf_scale_conditional(coding::AbstractVector{Float64},
+    tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
+    s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN)
+    variant in (:projected, :full, :with_scale) || throw(ArgumentError(
+        "the coding scale move's variant must be :projected, :full or :with_scale, got " *
+        "$(repr(variant))"))
+    i0 = length(tau0)
+    b0, b1 = coding[1], coding[2]
+    Bs = b0 * b0 + b1 * b1
+    m = length(leaves)
+    K = sum(length, leaves)
+    t0 = i0 == 1 ? tau0[1] : 0.0
+    if variant === :with_scale
+        (isfinite(shape) && shape > 0 && isfinite(scale) && scale > 0) || throw(ArgumentError(
+            "the coding scale move with a sampled leaf variance needs its inverse-gamma " *
+            "prior, got shape $shape and scale $scale"))
+        return (; variant, lambda = shape + 1 - i0 / 2, chi = i0 == 1 ? t0 * t0 / V0 : 0.0,
+            psi = 2 * (Bs + scale / s2), Bs, r = K + i0, K, m, i0, astar = Float64[],
+            c0 = 0.0)
+    elseif variant === :full
+        sumsq = 0.0
+        for l in leaves, v in l
+            sumsq += v * v
+        end
+        r = K + i0
+        return (; variant, lambda = 1 - r / 2,
+            chi = sumsq / s2 + (i0 == 1 ? t0 * t0 / V0 : 0.0), psi = 2 * Bs, Bs, r, K, m, i0,
+            astar = Float64[], c0 = 0.0)
+    end
+    H = 0.0
+    Lbar = 0.0
+    within = 0.0
+    S = zeros(m)
+    for (t, l) in enumerate(leaves)
+        L = length(l)
+        St = sum(l)
+        S[t] = St
+        H += 1 / L
+        Lbar += St / L
+        mean = St / L
+        for v in l
+            within += (v - mean)^2
+        end
+    end
+    if i0 == 1
+        total = t0 + Lbar
+        denominator = V0 + H * s2
+        kappa = total / denominator
+        chi = within / s2 + total * total / denominator
+        c0 = t0 - kappa * V0
+    else
+        kappa = Lbar / (H * s2)
+        chi = within / s2 + Lbar * Lbar / (H * s2)
+        c0 = 0.0
+    end
+    astar = [(S[t] - kappa * s2) / length(leaves[t]) for t in 1:m]
+    r = K - m + 1
+    return (; variant, lambda = 1 - r / 2, chi, psi = 2 * Bs, Bs, r, K, m, i0, astar, c0)
+end
+
+# A draw of x = c^2 from the conditional `cond` of `_bcf_scale_conditional`:
+# exact, by the log-GIG sampler of src/gig.jl, or from Gamma(a_s + 1, rate
+# psi / 2) for V-S1 without the intercept (chi = 0). b_0 = b_1 = 0, or chi = 0
+# where the GIG needs it positive, has probability zero and is refused.
+function _bcf_scale_draw(rng::AbstractRNG, cond)
+    (isfinite(cond.Bs) && cond.Bs > 0) || throw(NumericalStateError(
+        "the coding scale move needs b0^2 + b1^2 > 0, got $(cond.Bs)"))
+    if cond.variant === :with_scale && cond.i0 == 0
+        return _rand_gamma(rng, cond.lambda) / (cond.psi / 2)
+    end
+    (isfinite(cond.chi) && cond.chi > 0) || throw(NumericalStateError(
+        "the coding scale move's conditional of c^2 needs chi > 0, got chi = $(cond.chi)"))
+    return exp(_rand_log_gig(rng, cond.lambda, cond.chi / 2, cond.psi / 2))
+end
+
+# The update of B1 at x = c^2 (file header): coding -> c coding; with
+# `:projected`, every leaf of tree t -> beta / c + (1 - 1/c) a_t* and tau_0 ->
+# tau_0 / c + (1 - 1/c) c0* (each tree's leaves scaled, then shifted by a
+# constant of the tree, so that the treatment function at every row becomes
+# T / c); otherwise every leaf and tau_0 -> / c. Returns c and the new leaf
+# variance (s2 / x for `:with_scale`, else s2).
+function _bcf_scale_apply!(coding::AbstractVector{Float64}, tau0::AbstractVector{Float64},
+    leaves::AbstractVector{<:AbstractVector{Float64}}, x::Float64, cond, s2::Float64)
+    c = sqrt(x)
+    (isfinite(c) && c > 0) || throw(NumericalStateError(
+        "the coding scale move's draw c = $c is not a positive finite number"))
+    coding[1] *= c
+    coding[2] *= c
+    if cond.variant === :projected
+        f = 1 - 1 / c
+        isempty(tau0) || (tau0[1] = tau0[1] / c + f * cond.c0)
+        for (t, l) in enumerate(leaves), j in eachindex(l)
+            l[j] = l[j] / c + f * cond.astar[t]
+        end
+    else
+        isempty(tau0) || (tau0[1] /= c)
+        for l in leaves, j in eachindex(l)
+            l[j] /= c
+        end
+    end
+    return (c, cond.variant === :with_scale ? s2 / x : s2)
+end
+
+#     _bcf_coding_scale_kernel!(rng, coding, tau0, leaves, s2, V0, variant; shape, scale)
+#         -> (c, s2_new)
+#
+# The kernel of the coding scale move B1 as a pure function of the moved
+# coordinates (the coding, the intercept, the leaves by tree), the leaf
+# variance, the intercept's prior variance and the prior parameters: the
+# conditional, the exact draw of x = c^2 and the update, in place.
+function _bcf_coding_scale_kernel!(rng::AbstractRNG, coding::AbstractVector{Float64},
+    tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
+    s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN)
+    cond = _bcf_scale_conditional(coding, tau0, leaves, s2, V0, variant; shape = shape,
+        scale = scale)
+    x = _bcf_scale_draw(rng, cond)
+    return _bcf_scale_apply!(coding, tau0, leaves, x, cond, s2)
+end
+
+# The variant of B1 that the sampler runs: V-S1 (`:with_scale`) with a
+# sampled treatment leaf variance, else V-F (`:projected`; a fixed leaf
+# variance, the half-normal scale's fixed d^2 and probit).
+_bcf_scale_variant(ch::_BCFChain) =
+    _samples_leaf_variance(ch.tau.model) ? :with_scale : :projected
+
+# The values of the leaves of every treatment tree (not of its node slots), by
+# tree, and their write-back.
+_bcf_leaf_values(tau::BasisSampler) =
+    [Float64[tau.coefficients[t][1, leaf] for leaf in leaves(state.tree)]
+     for (t, state) in enumerate(tau.trees)]
+function _bcf_set_leaf_values!(tau::BasisSampler, values)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for (j, leaf) in enumerate(leaves(state.tree))
+            beta[1, leaf] = values[t][j]
+        end
+    end
+    return tau
+end
+
+# The coding scale move B1 (file header; design note
+# specs/bcf-level-and-scale-moves, section 3.1): the kernel on the chain's
+# coding, intercept and treatment leaves with the current leaf variance
+# (`variant` as `_bcf_scale_variant`; the tests pass others), then its
+# bookkeeping: the basis b_{z_i}, with V-S1 the leaf variance s2 / c^2
+# (covariance, precision, log determinant), `unit_fit` recomputed from the
+# leaves and tau_0, and `icpt_fit` = b_{z_i} tau_0 (the projected form changes
+# b_z tau_0, though not b_z T). `tau_fit` and `tau.residual` are unchanged.
+function _bcf_coding_scale!(ch::_BCFChain; variant::Symbol = _bcf_scale_variant(ch))
+    tau = ch.tau
+    values = _bcf_leaf_values(tau)
+    s2 = tau.leaf_covariance[1, 1]
+    V0 = isempty(ch.tau0) ? NaN : 1 / ch.tau0_precision
+    sampled = _samples_leaf_variance(tau.model)
+    shape = sampled ? Float64(tau.model.leaf_variance_shape) : NaN
+    scale = sampled ? Float64(tau.model.leaf_variance_scale) : NaN
+    c, s2_new = _bcf_coding_scale_kernel!(tau.rng, ch.coding, ch.tau0, values, s2, V0,
+        variant; shape = shape, scale = scale)
+    _bcf_set_leaf_values!(tau, values)
+    variant === :with_scale && _bcf_set_leaf_variance!(tau, s2_new)
+    W = tau.basis
+    for i in eachindex(ch.z)
+        W[i, 1] = ch.z[i] == 1.0 ? ch.coding[2] : ch.coding[1]
+    end
+    _bcf_unit_fit!(ch.unit_fit, tau, ch.tau0)
+    if !isempty(ch.tau0)
+        for i in eachindex(ch.icpt_fit)
+            ch.icpt_fit[i] = W[i, 1] * ch.tau0[1]
+        end
+    end
+    return c
+end
+
+#     _bcf_shift_conditional(ch; with_n = true) -> (F, mean, wm, n_on)
+#
+# The conditional of the step (e, m, n) of the coding shift move B2 (file
+# header; design note specs/bcf-level-and-scale-moves, section 3.2): e moves
+# (b_0, b_1) -> (b_0 + e, b_1 + e), m the prognostic leaves by w^mu_t m and,
+# with a level direction j0 (and `with_n`), n the random effects' column j0
+# by n / alpha_j0; row i's mean changes by e T_i + m + n. With X_i =
+# (T_i, 1, 1), res_i = y*_i - mu(x_i) - u_i - b_{z_i} T_i, the precisions
+# lambda_i and the noise variance v the coding block reads (the treatment
+# sampler's), the Cholesky factor F of
+#
+#     P = diag(4, h_mu / tau2_mu, G / (alpha_j0^2 s_j0)) + sum_i lambda_i X_i X_i' / v
+#
+# and the mean P^{-1} r, r = (-2 (b_0 + b_1), -Lambda_mu / tau2_mu,
+# -sum_g xi_{j0 g} / (alpha_j0 s_j0)) + sum_i lambda_i X_i res_i / v; the
+# prognostic weights and whether n is a coordinate. T_i is `ch.unit_fit`.
+function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true)
+    tau, st = ch.tau, ch.rfx
+    j0 = ch.opts.level_column
+    n_on = with_n && j0 !== nothing
+    d = n_on ? 3 : 2
+    b0, b1 = ch.coding[1], ch.coding[2]
+    wm, hm, level = _bcf_prognostic_level(ch.mu)
+    tau2 = Float64(ch.mu.tau2)
+    P = zeros(d, d)
+    r = zeros(d)
+    P[1, 1] = 4.0
+    r[1] = -2 * (b0 + b1)
+    P[2, 2] = hm / tau2
+    r[2] = -level / tau2
+    if n_on
+        a, s = st.alpha[j0], st.s[j0]
+        a == 0 && throw(NumericalStateError(
+            "the coding shift move divides by the working parameter alpha[$j0] of the " *
+            "random effects, which is zero"))
+        P[3, 3] = size(st.xi, 2) / (a * a * s)
+        r[3] = -sum(view(st.xi, j0, :)) / (a * s)
+    end
+    v = tau.sigma2
+    omega = tau.precision
+    for i in eachindex(ch.tau_fit)
+        wl = (isempty(omega) ? 1.0 : omega[i]) / v
+        res = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+        T = ch.unit_fit[i]
+        P[1, 1] += wl * T * T
+        P[1, 2] += wl * T
+        P[2, 2] += wl
+        r[1] += wl * T * res
+        r[2] += wl * res
+        if n_on
+            P[1, 3] += wl * T
+            P[2, 3] += wl
+            P[3, 3] += wl
+            r[3] += wl * res
+        end
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, wm, n_on)
+end
+
+# The coding shift move B2 (file header): (e, m, n) from its conditional (d
+# normals from the treatment forest's stream), then coding -> coding + e,
+# the basis b_{z_i}, `tau_fit` = b_{z_i} T_i, `icpt_fit` = b_{z_i} tau_0, the
+# prognostic leaves and their readers by m (`_bcf_shift_prognostic!`), xi_{j0
+# g} -> xi_{j0 g} + n / alpha_j0 with `rfx_fit` recomputed, and the treatment
+# sampler's residual y* - mu - u - b_z T to match. `unit_fit` is unchanged.
+function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true)
+    tau, st = ch.tau, ch.rfx
+    F, mean, wm, n_on = _bcf_shift_conditional(ch; with_n = with_n)
+    c = mean .+ (F.U \ randn(tau.rng, length(mean)))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the coding shift move's step $c is not finite"))
+    e = c[1]
+    ch.coding[1] += e
+    ch.coding[2] += e
+    W = tau.basis
+    intercept = !isempty(ch.tau0)
+    for i in eachindex(ch.z)
+        b = ch.z[i] == 1.0 ? ch.coding[2] : ch.coding[1]
+        W[i, 1] = b
+        ch.tau_fit[i] = b * ch.unit_fit[i]
+        intercept && (ch.icpt_fit[i] = b * ch.tau0[1])
+    end
+    _bcf_shift_prognostic!(ch, wm, c[2])
+    if n_on
+        j0 = ch.opts.level_column
+        step = c[3] / st.alpha[j0]
+        for g in axes(st.xi, 2)
+            st.xi[j0, g] += step
+        end
+        _rfx_effects!(ch.rfx_fit, st)
+    end
+    for i in eachindex(ch.tau_fit)
+        tau.residual[i] = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+    end
+    return c
 end
 
 """
