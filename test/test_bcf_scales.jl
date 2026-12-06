@@ -229,12 +229,18 @@ end
             BART._bcf_draw_expansion!(st.expansion, mu, st.ystar, st.tau_fit, st.base, st.rule)
             return nothing
         end
-        # The mirror reproduces bcf bit for bit.
+        # The mirror reproduces bcf bit for bit, with the coding's conditional
+        # alone: the coding scale and shift moves that bcf runs after it (design
+        # note specs/bcf-level-and-scale-moves) are switched off through the
+        # internal entry points; test_bcf_level_scale_moves.jl checks them.
         for rule in (:exact, :bcf)
-            fit = bcf(X, zt, y0; propensity = nothing, ntrees_mu = 1, ntrees_tau = 1,
-                max_depth_mu = 2, max_depth_tau = 2, nsave = 6, nburn = 4, seed = 26,
-                sample_leaf_scale_mu = :half_cauchy, sample_leaf_scale_tau = :half_normal,
-                half_cauchy_update = rule)
+            prep = BART._bcf_prepare(X, zt, y0; propensity = nothing, ntrees_mu = 1,
+                ntrees_tau = 1, max_depth_mu = 2, max_depth_tau = 2, nsave = 6, nburn = 4,
+                seed = 26, sample_leaf_scale_mu = :half_cauchy,
+                sample_leaf_scale_tau = :half_normal, half_cauchy_update = rule,
+                _coding_update = :conditional)
+            fit = BART._bcf_assemble(prep,
+                BART._run_chains(c -> BART._bcf_run_chain(prep, c), prep.nchains))
             streams, _ = BART._chain_streams(26, nothing, 1)
             st = chain(streams[1], rule)
             rows = zeros(10, 5)
@@ -454,7 +460,7 @@ end
             ntrees_mu = 4, ntrees_tau = 2, nsave = 5, nburn = 5, seed = 2)
         @test same(BART._fit_from_document(BART._fit_document(sep)), sep)
         document = BART._fit_document(plain)
-        @test document["version"] == 14
+        @test document["version"] == 15
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test Set(first.(BART._FIELDS_ADDED_V9["BCFFit"])) ==
               Set(["propensity_in_tau", "separate_moderate", "half_cauchy_update",

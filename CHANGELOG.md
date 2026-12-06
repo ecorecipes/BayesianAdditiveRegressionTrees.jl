@@ -4,6 +4,50 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf`: the level translation with random intercepts, and the coding
+  scale and shift moves under adaptive coding; fit format 15.** Three exact
+  moves, always on, with no keyword (design note
+  specs/bcf-level-and-scale-moves). (A) When `rfx_basis` has a column equal
+  to one on every training row (the default basis, `rfx_basis = nothing`,
+  does), only the sum of the prognostic forest's level and the random
+  intercepts' mean is identified; every sweep (the grow-from-root sweeps
+  too) now moves the two in opposite directions by an exact Gibbs step whose
+  conditional involves only the priors, drawn jointly with the treatment
+  intercept's and the random slopes' translations when those run. (B) Under
+  adaptive coding (`adaptive_coding = true`, and so
+  `sample_leaf_scale_tau = :half_normal`), only `(b1 - b0) tau~` is
+  identified. After the coding's conditional draw every sweep now runs a
+  scale move, `(b0, b1) -> c (b0, b1)` with the part of the treatment forest
+  the data see divided by `c` (with a sampled treatment leaf scale, every
+  leaf and the leaf variance scaled with it), `c^2` drawn exactly from its
+  generalized inverse Gaussian (or gamma) conditional, and then a shift
+  move, `(b0, b1) -> (b0 + e, b1 + e)` jointly with the prognostic forest's
+  level and the random intercepts' mean, an exact Gaussian step with the
+  data. The posterior is unchanged; the moves change how the chain explores
+  the directions the data do not identify, so `random_effects(fit)`,
+  `fit.b0`, `fit.b1`, `leaf_scale(fit, :tau)` and the stored prognostic and
+  treatment trees mix along them, and `cate_gp` of an adaptive-coding fit
+  changes draw for draw. **Fits whose draws change, from the first sweep:**
+  every `bcf` fit with `groups` whose `rfx_basis` has an all-ones column
+  (the default basis included), and every fit with adaptive coding
+  (including `sample_leaf_scale_tau = :half_normal`). Every other fit (no
+  `groups`, or a basis without an all-ones column, and no adaptive coding)
+  is bit for bit as before (fourteen configurations compared at the parent
+  commit, all fields). The move does not flip the sign of the coding: the
+  docs now say that `b0`, `b1` and the treatment leaf scale are identified
+  neither in sign nor in scale, that with random intercepts
+  `random_effects(fit)` shares its overall level with the prognostic forest
+  (compare centred effects), and that `cate_gp`'s kernel amplitude is in
+  units of `tau~` under adaptive coding. Fit format 15 adds
+  `BCFFit.level_translation` (`:translation` or `:none`) and
+  `BCFFit.coding_update` (`:scale_shift`, `:conditional` or `:none`)
+  (`_FIELDS_ADDED_V15`); a record of format 14 or earlier loads with
+  `:none` and, with adaptive coding, `:conditional`; a record claiming the
+  level translation without an all-ones column, or a coding update that
+  does not match its `adaptive_coding`, is refused. The package's exact GIG
+  sampler moved, unchanged, from src/loglinear_multinomial.jl to
+  src/gig.jl (the log-linear multinomial model's draws are unchanged). No
+  fingerprint changes.
 - **`bcf` refuses a treatment that never varies.** A treatment vector (real,
   integer or logical, with or without adaptive coding, Gaussian or probit)
   that takes one value on every training row, or a column of a treatment

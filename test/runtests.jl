@@ -245,6 +245,9 @@ reference_transition(; kwargs...) =
     _inc("test_categorical_predictive.jl")
     # Decision 0021, item 2: Murray's (2021) log-linear multinomial BART.
     _inc("test_loglinear_multinomial.jl")
+    # The exact GIG sampler on the log scale (src/gig.jl), shared by that
+    # model and bcf's coding scale move.
+    _inc("test_gig.jl")
     # Decision 0021: Murray's (2021) log-linear count regression BART.
     _inc("test_loglinear_count.jl")
     _inc("test_survival.jl")
@@ -344,6 +347,12 @@ reference_transition(; kwargs...) =
     # small structure triple, Geweke tests with negative controls, the pivot
     # on the note's workload, detection, functionals, threads).
     _inc("test_bcf_rfx_translation.jl")
+    # The level translation and the coding scale and shift moves of bcf, and
+    # fit format 15 (closed forms per move and variant, iid prior checks
+    # through the package's kernel, kernel identities on every small
+    # structure, Geweke tests with negative controls, pivots, detection,
+    # functionals, threads).
+    _inc("test_bcf_level_scale_moves.jl")
     # Backlog gap 22 item 4 (decision 0021): the heteroskedastic XBCF, a
     # treated variance forest in bcf (closed-form conditionals, exact
     # posteriors over the trees, Geweke test, recovery; uses the helpers of

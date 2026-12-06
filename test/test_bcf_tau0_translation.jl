@@ -67,9 +67,13 @@ const TT_RFX = hcat(ones(6), TT_Z1)
 tt_quantile(p) = sqrt(2) * erfinv(2p - 1)
 
 # A chain of `bcf` with three treatment trees and the intercept.
+# The switches of the level translation and the coding moves (design note
+# specs/bcf-level-and-scale-moves) are off: these chains test the intercept's
+# own move (test_bcf_level_scale_moves.jl checks those moves).
 function tt_chain(Z, y, rng; kw...)
     opts = merge((propensity = nothing, ntrees_mu = 1, ntrees_tau = 3, max_depth_mu = 2,
-            max_depth_tau = 2, seed = 1, treatment_intercept = true), (; kw...))
+            max_depth_tau = 2, seed = 1, treatment_intercept = true,
+            _level_translation = :none, _coding_update = :conditional), (; kw...))
     prep = BART._bcf_prepare(TT_X, Z, y; opts...)
     mu, tau = prep.make_samplers(rng)
     return prep, BART._bcf_new_chain(prep, mu, tau)
@@ -793,9 +797,9 @@ end
             @test same(back, fit) && back.tau0_update === fit.tau0_update
         end
         document = BART._fit_document(moved)
-        @test document["version"] == 14 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
-        @test BART._FIELDS_ADDED[end - 2] == (12 => BART._FIELDS_ADDED_V12)
+        @test document["version"] == 15 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+        @test BART._FIELDS_ADDED[end - 3] == (12 => BART._FIELDS_ADDED_V12)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V12) ==
               Dict("BCFFit" => ["tau0_update"])
         # A format-11 record: with an intercept it loads as :conditional,

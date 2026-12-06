@@ -194,7 +194,7 @@ end
         @test loaded.weights == fw.weights && loaded.leaf == fw.leaf && loaded.device == "host"
         # Fit format 11: a record of format 10 reads with device "host".
         old = BART._fit_document(f0)
-        @test old["version"] == BART._FIT_FORMAT_VERSION == 14
+        @test old["version"] == BART._FIT_FORMAT_VERSION == 15
         @test Dict(BART._FIELDS_ADDED)[11] == BART._FIELDS_ADDED_V11
         @test first.(BART._FIELDS_ADDED_V11["MultivariateFit"]) == ["device"]
         old["version"] = 10

@@ -677,7 +677,7 @@ end
             end
         end
         document = BART._fit_document(fit)
-        @test document["version"] == 14
+        @test document["version"] == 15
         document["version"] = 10
         @test occursin("record of version 10 holds a LogLinearCountFit, added in version 11",
             llc_message(() -> BART._fit_from_document(document)))

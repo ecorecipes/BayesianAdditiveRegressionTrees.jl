@@ -407,7 +407,10 @@ the leaf). The draws use `rng`.
 The defaults are the paper's: `theta = 0.1` and `tau = sigma²/L_tau` on the
 transformed scale, `sigma²` the posterior mean noise variance and `L_tau`
 the number of treatment trees (a fit with `arm_variances` has two noise
-variances, and `tau` must then be given). Fit the model with `min_arm_n`
+variances, and `tau` must then be given). With adaptive coding `tau` is in
+units of `tau~`, which, like `b_0` and `b_1`, is identified only up to scale
+(see [`bcf`](@ref)): the draws of `cate_gp` depend on that scale, which the
+sampler explores. Fit the model with `min_arm_n`
 (XBCF-GP's `Nmin`, see [`bcf`](@ref)) so that the treatment trees keep both
 arms in every leaf.
 

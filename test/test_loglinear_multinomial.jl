@@ -184,33 +184,6 @@ llm_progress(args...) =
         end
     end
 
-    @testset "GIG draws on the log scale" begin
-        rng = StableRNG(22)
-        N = 40_000
-        for (eta, a, b) in ((-3.2, 1.5, 0.7), (0.0, 2.0, 2.0), (25.0, 16.0, 30.0),
-            (-16.8, 16.8, 0.05), (0.4, 1e-3, 5.0))
-            draws = [BART._llm_rand_log_gig(rng, eta, a, b) for _ in 1:N]
-            logp(u) = eta * u - a * exp(-u) - b * exp(u)
-            centre = log((eta + sqrt(eta^2 + 4a * b)) / (2b))
-            grid = range(centre - 40, centre + 40; step = 1e-3)
-            lp = logp.(grid)
-            w = exp.(lp .- llm_logsumexp(lp))
-            mu = sum(w .* grid)
-            sd = sqrt(sum(w .* (grid .- mu) .^ 2))
-            @test abs(mean(draws) - mu) / (sd / sqrt(N)) < LLM_Z
-            cdf = cumsum(w)
-            for p in (0.05, 0.25, 0.5, 0.75, 0.95)
-                k = searchsortedfirst(cdf, p)
-                @test abs(mean(draws .<= grid[k]) - cdf[k]) / sqrt(cdf[k] * (1 - cdf[k]) / N) <
-                      LLM_Z
-            end
-            # Negative control: the density with eta + 1.
-            lw = [(eta + 1) * u - a * exp(-u) - b * exp(u) for u in grid]
-            ww = exp.(lw .- llm_logsumexp(lw))
-            @test abs(mean(draws) - sum(ww .* grid)) / (sd / sqrt(N)) > LLM_Z
-        end
-    end
-
     @testset "data augmentation" begin
         # Equation (8): int_0^inf phi^(n - 1) / Gamma(n) prod_j f_j^y_j
         # exp(-phi f_j) dphi = prod_j f_j^y_j / (sum_j f_j)^n, the multinomial
@@ -505,7 +478,7 @@ llm_progress(args...) =
             @test loaded.categories == two.categories && loaded.acceptance == two.acceptance
         end
         document = BART._fit_document(fit)
-        @test document["version"] == 14
+        @test document["version"] == 15
         document["version"] = 10
         message = try
             BART._fit_from_document(document)

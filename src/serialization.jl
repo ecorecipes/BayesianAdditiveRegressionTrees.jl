@@ -216,10 +216,24 @@
 # `:translation` must have random effects whose stored basis, treatment and
 # coding flag give a direction when the detection is rerun. No fingerprint
 # changes: a `BCFFit` has none.
+#
+# Version 15 (unreleased; the level translation and the coding scale and
+# shift moves of `bcf`, design note specs/bcf-level-and-scale-moves) adds the
+# fields of `_FIELDS_ADDED_V15`: a `BCFFit`'s `level_translation`, `:none`
+# in an older record (those fits never ran the move), and `coding_update`,
+# whose value in an older record depends on the record: `:conditional` (the
+# coding's conditional draw alone, the only update those versions had) when
+# its `adaptive_coding` is true, `:none` otherwise. A loaded `BCFFit` with
+# `level_translation === :translation` must have random effects whose stored
+# basis has an all-ones column when the detection is rerun, and its
+# `coding_update` must be `:none` exactly without adaptive coding. A record
+# with `:conditional` under adaptive coding, or `:none` next to an all-ones
+# column, comes only from the internal switches of the tests and is
+# accepted. No fingerprint changes: a `BCFFit` has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 14
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
+const _FIT_FORMAT_VERSION = 15
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -457,11 +471,28 @@ end
 const _FIELDS_ADDED_V14 = Dict{String,Vector{Pair{String,Function}}}(
     "BCFFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")])
 
+# Type name => the fields added in version 15, each with a function giving
+# the node of its value in a record of version 1 to 14 (of the struct's node
+# where the value depends on the record). Those fits never ran the level
+# translation (`:none`) and drew the coding by its conditional alone
+# (`:conditional` with adaptive coding, `:none` without).
+const _FIELDS_ADDED_V15 = let
+    function coding_update(node)
+        flag = get(node["fields"], "adaptive_coding", nothing)
+        (flag isa AbstractDict && get(flag, "t", nothing) == "bool") ||
+            _throw_corrupt("a BCFFit record has no Boolean entry \"adaptive_coding\"")
+        return _node("symbol", "v" => _field(flag, "v")::Bool ? "conditional" : "none")
+    end
+    Dict{String,Vector{Pair{String,Function}}}("BCFFit" => [
+        "level_translation" => () -> _node("symbol", "v" => "none"),
+        "coding_update" => coding_update])
+end
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
     10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12,
-    13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14)
+    13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14, 15 => _FIELDS_ADDED_V15)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -841,8 +872,10 @@ function _check_loaded(fit::ParticleGibbsFit)
 end
 
 # A `BCFFit` records an intercept update exactly when it holds an intercept
-# (fit format 12), and the ridge translation with random slopes only with
-# random effects that have a direction (fit format 14).
+# (fit format 12), the ridge translation with random slopes only with
+# random effects that have a direction (fit format 14), the level translation
+# only with random effects whose basis has an all-ones column and a coding
+# update exactly with adaptive coding (fit format 15).
 function _check_loaded(fit::BCFFit)
     fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
         "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
@@ -867,6 +900,23 @@ function _check_loaded(fit::BCFFit)
             "a BCFFit's rfx_translation is :translation but no column of its random-effects " *
             "basis gives a direction")
     end
+    # The level translation (fit format 15) ran only with random effects and
+    # an all-ones column of their basis, which the detection rerun on the
+    # stored basis must find; the coding moves only with adaptive coding.
+    fit.level_translation in (:translation, :none) || _throw_corrupt(
+        "a BCFFit's level_translation is $(repr(fit.level_translation))")
+    if fit.level_translation === :translation
+        (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
+            "a BCFFit's level_translation is :translation but it has no random effects")
+        _bcf_level_column(fit.rfx_basis) === nothing && _throw_corrupt(
+            "a BCFFit's level_translation is :translation but its random-effects basis has " *
+            "no all-ones column")
+    end
+    fit.coding_update in (:scale_shift, :conditional, :none) || _throw_corrupt(
+        "a BCFFit's coding_update is $(repr(fit.coding_update))")
+    (fit.coding_update === :none) == !fit.adaptive_coding || _throw_corrupt(
+        "a BCFFit's coding_update $(repr(fit.coding_update)) does not match its " *
+        (fit.adaptive_coding ? "adaptive" : "fixed") * " coding")
     return nothing
 end
 
