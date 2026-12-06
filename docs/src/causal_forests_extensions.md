@@ -67,7 +67,16 @@ Every block is an exact conditional update, and the sweep is the one of
   [`bart_random_effects`](@ref) on the partial residual. They are part of
   the mean, not of ``\tau(x)``; [`random_effects`](@ref
   random_effects(::BCFFit)) returns their draws, and `predict` and the other
-  verbs take `groups` for their rows. With random slopes on the treatment (a
+  verbs take `groups` for their rows. With random intercepts (a column of
+  `rfx_basis` equal to one on every training row; the default basis is one),
+  only the sum of the prognostic forest's level and the intercepts' mean is
+  identified, and each sweep moves the two in opposite directions by an
+  exact Gibbs step whose conditional involves only the priors
+  (`fit.level_translation` records `:translation`). The group effects that
+  `random_effects` returns then share their overall level with the
+  prognostic forest, and that level is set by the priors: compare centred
+  effects, each group's effect less the mean over the groups. With random
+  slopes on the treatment (a
   column of `rfx_basis` equal to a treatment column, such as `[1 z]`; with
   adaptive coding, two of the columns `1`, `z` and `1 - z`), only the sum of
   the treatment term and the random effects is identified, and each sweep moves ``\tau_0``, the

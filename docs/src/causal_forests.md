@@ -79,6 +79,21 @@ their normal conditionals given both forests and ``\sigma^2``, an exact
 Gibbs step; their draws are `fit.b0` and `fit.b1`, and [`cate`](@ref),
 `predict` and the other verbs include them.
 
+Only the effect ``(b_1 - b_0)\,\tilde\tau(x)`` is identified: ``b_0``,
+``b_1`` and the treatment forest's leaf scale are identified neither in sign
+nor in scale (the data cannot tell the coding ``c\,b`` with the forest
+``\tilde\tau / c`` from ``b`` with ``\tilde\tau``, for any ``c \ne 0``).
+After the conditional draw, every sweep therefore moves the coding along
+that scale by an exact generalized Gibbs step, rescaling the part of the
+treatment forest that the data see (and, with a sampled treatment leaf
+scale, every leaf and the leaf variance), and then shifts ``b_0`` and
+``b_1`` together with the prognostic forest's level, and with the random
+intercepts' mean when there are any, by an exact Gaussian step
+(`fit.coding_update` records `:scale_shift`). The sign is never changed.
+Read `fit.b0` and `fit.b1` as the coding of each draw, not as estimates of
+an identified quantity; the effect is read through [`cate`](@ref) and
+[`ate`](@ref).
+
 `arm_variances = true` gives each arm its own noise variance,
 ``\varepsilon_i \sim N(0, \sigma_{z_i}^2)``, both with the noise prior of
 the common one and drawn from their inverse-gamma conditionals. `fit.sigma`
