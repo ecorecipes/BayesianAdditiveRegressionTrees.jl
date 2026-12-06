@@ -27,9 +27,9 @@ Every behaviour change adds an entry here. Released sections are not edited.
   without the intercept. The posterior is unchanged; `ate`, `cate` and
   `random_effects` lie on the ridge, so the move changes how their draws
   explore it. Fits with a matched basis change their draws from the first
-  sweep. This
-  includes a treatment matrix with a column of ones fitted with `groups` and
-  the default basis (a column of ones). Every other fit (no `groups`, or a
+  sweep. (A treatment-matrix column of ones with `groups` and the default
+  basis, first listed here as a matched case, is now refused: see the
+  constant-treatment entry above.) Every other fit (no `groups`, or a
   basis that matches no treatment column) is bit for bit as before
   (fourteen configurations compared at the parent commit). Detection is by
   exact equality of whole columns, without a tolerance. Fit format 14 adds
