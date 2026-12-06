@@ -250,15 +250,41 @@ soft=()
 if [[ "$OPTIONAL_SOFT_FAIL" == "1" ]]; then soft=(--soft); fi
 install_r() { Rscript --vanilla "$here/install-r-engines.R" "$@"; }
 
+# bcf (core group) and bartBMA link R's Fortran runtime (FLIBS). On macOS,
+# R's Makeconf may name a gfortran version that is not the one installed (R
+# 4.6 names 14.2.0, the CRAN gfortran installer for it may have left 12.2.0),
+# and the runtime libraries R ships lack emutls_w. Then, and only for the
+# core group and bartBMA, a copy of the project Makevars points FLIBS at the
+# installed runtime; elsewhere nothing changes.
+fortran_makevars="$R_MAKEVARS_USER"
+if [[ "$os_name" == "Darwin" ]]; then
+    flibs="$(R CMD config FLIBS 2> /dev/null || true)"
+    first_dir="$(sed -n 's/^ *-L\([^ ]*\).*/\1/p' <<< "$flibs")"
+    if [[ -n "$first_dir" && ! -d "$first_dir" ]]; then
+        found="$(find "$(dirname "$first_dir")" -maxdepth 2 -name libgfortran.dylib 2> /dev/null |
+            sort | tail -n 1)"
+        if [[ -n "$found" ]]; then
+            fdir="$(dirname "$found")"
+            flags="-L$fdir"
+            for lib in emutls_w heapt_w gfortran quadmath; do
+                if ls "$fdir/lib$lib".* > /dev/null 2>&1; then flags+=" -l$lib"; fi
+            done
+            fortran_makevars="$REFERENCE_DIR/Makevars-fortran"
+            { cat "$R_MAKEVARS_USER"; echo "FLIBS = $flags"; } > "$fortran_makevars"
+            echo "FLIBS for bcf and bartBMA: $flags (R's Makeconf names the missing $first_dir)"
+        fi
+    fi
+fi
+
 # BART 2.9.10, dbarts 0.9-34, BayesTree 0.3-1.5, bcf 2.0.2,
 # stochtree 0.4.5 (R). Strict: any mismatch stops the setup.
 # Under --lenient a failure is recorded instead, so that the rest of the
 # script can still be exercised on a machine that cannot build everything.
 log "R engines: core (strict)"
 if [[ "$lenient" == "1" ]]; then
-    install_r --group core --soft
+    R_MAKEVARS_USER="$fortran_makevars" install_r --group core --soft
 else
-    install_r --group core
+    R_MAKEVARS_USER="$fortran_makevars" install_r --group core
 fi
 
 if [[ "$WITH_FLEXBART" == "1" ]]; then
@@ -338,31 +364,7 @@ fi
 
 if [[ "$WITH_BARTBMA" == "1" ]]; then
     log "R engines: bartBMA (optional)"
-    # bartBMA links R's Fortran runtime (FLIBS). On macOS, R's Makeconf may
-    # name a gfortran version that is not the one installed (R 4.6 names
-    # 14.2.0, the CRAN gfortran installer for it may have left 12.2.0). Then,
-    # and only for this package, a copy of the project Makevars points FLIBS
-    # at the installed runtime; elsewhere nothing changes.
-    bartbma_makevars="$R_MAKEVARS_USER"
-    if [[ "$os_name" == "Darwin" ]]; then
-        flibs="$(R CMD config FLIBS 2> /dev/null || true)"
-        first_dir="$(sed -n 's/^ *-L\([^ ]*\).*/\1/p' <<< "$flibs")"
-        if [[ -n "$first_dir" && ! -d "$first_dir" ]]; then
-            found="$(find "$(dirname "$first_dir")" -maxdepth 2 -name libgfortran.dylib 2> /dev/null |
-                sort | tail -n 1)"
-            if [[ -n "$found" ]]; then
-                fdir="$(dirname "$found")"
-                flags="-L$fdir"
-                for lib in emutls_w heapt_w gfortran quadmath; do
-                    if ls "$fdir/lib$lib".* > /dev/null 2>&1; then flags+=" -l$lib"; fi
-                done
-                bartbma_makevars="$REFERENCE_DIR/Makevars-bartbma"
-                { cat "$R_MAKEVARS_USER"; echo "FLIBS = $flags"; } > "$bartbma_makevars"
-                echo "FLIBS for bartBMA: $flags (R's Makeconf names the missing $first_dir)"
-            fi
-        fi
-    fi
-    R_MAKEVARS_USER="$bartbma_makevars" install_r --group bartbma ${soft[@]+"${soft[@]}"}
+    R_MAKEVARS_USER="$fortran_makevars" install_r --group bartbma ${soft[@]+"${soft[@]}"}
 fi
 
 if [[ "$WITH_SOFTBART" == "1" ]]; then
