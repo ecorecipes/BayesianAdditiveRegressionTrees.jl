@@ -1323,7 +1323,7 @@ basis is the caller's and the same for every tree; nothing is added to it,
 so an intercept is a column of ones. A new node's coefficients are proposed
 from the prior (`leaf_proposal = :prior`) or, by default, from the prior
 times a Gaussian fitted to the log likelihood around the parent's
-coefficients by finite differences (`2d + d(d - 1)/2` evaluations per node);
+coefficients by central finite differences (`2d + 2d(d - 1)` evaluations per node);
 for a Gaussian likelihood that proposal is the conjugate update of
 `bart_basis`. Either way the proposal's density enters the particle weights,
 and the elliptical slice refresh acts on all the coefficients of the chosen

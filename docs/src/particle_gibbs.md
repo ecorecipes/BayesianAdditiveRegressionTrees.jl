@@ -290,7 +290,7 @@ true
 
 A new node's coefficients are proposed from the prior or, by default, from
 the prior times a Gaussian fitted to the log likelihood around the parent's
-coefficients by finite differences (`2d + d(d - 1)/2` evaluations of the
+coefficients by central finite differences (`2d + 2d(d - 1)` evaluations of the
 likelihood per node for `d` basis columns). A quadratic log likelihood is
 fitted exactly, so for a Gaussian likelihood the proposal is the conjugate
 update of `bart_basis`. Where the fitted curvature is not concave in every

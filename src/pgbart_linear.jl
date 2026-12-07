@@ -38,18 +38,21 @@
 # - `:local_gaussian` (default): the prior times the Gaussian whose log
 #   density matches a quadratic fitted to the log likelihood as a function of
 #   the node's coefficients beta around their current value beta0 (the
-#   parent's): the gradient and Hessian by central and mixed finite
-#   differences with steps h_k = sqrt(Sigma0[k, k]) along each coordinate
-#   (2d + d(d - 1)/2 evaluations besides the known one at beta0). With
+#   parent's): the gradient and Hessian by central finite differences with
+#   steps h_k = sqrt(Sigma0[k, k]) along each coordinate, the mixed partials
+#   by the four-point rule (f(+h_k, +h_l) - f(+h_k, -h_l) - f(-h_k, +h_l)
+#   + f(-h_k, -h_l)) / (4 h_k h_l), so every entry has error O(h^2)
+#   (2d + 2d(d - 1) evaluations besides the known one at beta0). With
 #   C = -Hessian, the proposal is N(m, P^-1), P = C + Sigma0^-1,
 #   m = P^-1 (C beta0 + gradient). A quadratic log likelihood is fitted
 #   exactly, so for a Gaussian likelihood this is the conjugate update of
 #   `bart_basis` above (up to rounding). If C is not positive semidefinite
 #   (up to sqrt(eps) of Sigma0^-1) or a value is not finite, the proposal is
 #   the prior. Any proposal is exact: its density is in the weights, but an
-#   indefinite C (the mixed differences are one-sided, so a concave log
-#   likelihood can give one) once made P nearly singular, with a mean so far
-#   out that every particle's log likelihood was -Inf. (With d = 1 and W = 1
+#   indefinite C (until 2026-12, when the mixed partials were one-sided, with
+#   error O(h), a concave log likelihood gave one) once made P nearly
+#   singular, with a mean so far out that every particle's log likelihood
+#   was -Inf. (With d = 1 and W = 1
 #   the fit is the three-point one of src/pgbart.jl, whose fallback is taken
 #   when C <= 0, here when C < -sqrt(eps) Sigma0^-1.)
 #
@@ -346,13 +349,20 @@ function _pgl_proposal(s::_PGLinearSampler, g::Vector{Float64}, rows,
         gradient[k] = (fp[k] - fm[k]) / (2 * h[k])
         H[k, k] = (fp[k] - 2 * l0 + fm[k]) / h[k]^2
     end
+    # Mixed partials by the four-point central rule.
     for k in 1:d, l in k+1:d
         delta[k] = h[k]
         delta[l] = h[l]
-        fkl = at(delta)
+        fpp = at(delta)
+        delta[l] = -h[l]
+        fpm = at(delta)
+        delta[k] = -h[k]
+        fmm = at(delta)
+        delta[l] = h[l]
+        fmp = at(delta)
         delta[k] = 0.0
         delta[l] = 0.0
-        H[k, l] = (fkl - fp[k] - fp[l] + l0) / (h[k] * h[l])
+        H[k, l] = (fpp - fpm - fmp + fmm) / (4 * h[k] * h[l])
         H[l, k] = H[k, l]
     end
     (all(isfinite, H) && all(isfinite, gradient)) || return prior

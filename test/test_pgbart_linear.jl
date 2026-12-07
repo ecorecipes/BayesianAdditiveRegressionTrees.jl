@@ -250,6 +250,62 @@ end
         @test a.probe_second ≈ b.probe_second rtol = 1e-10
     end
 
+    @testset "the fitted curvature: central differences" begin
+        # The proposal's precision is U'U = C + Sigma0^-1, so the fitted
+        # curvature is C = U'U - Sigma0^-1, with steps h_k = sqrt(Sigma0[k, k]).
+        n = 12
+        Xc = reshape(collect(1.0:n), n, 1)
+        rows = 1:7
+        function fitted_C(W, Sigma, loglik, beta0)
+            ens, _ = BART._pgl_ensemble(Xc, W; leaf_covariance = Sigma, ntrees = 2)
+            s = BART._pgl_sampler(ens, loglik; seed = 1)
+            copyto!(s.base, 0.05 .* sin.(1:n))
+            g = zeros(n)
+            for i in rows
+                g[i] = dot(W[i, :], beta0)
+            end
+            _, U = BART._pgl_proposal(s, g, rows, beta0, BART._pg_loglik_at!(s, g))
+            @test U !== s.prior_factor           # the fitted proposal, not the prior
+            return Matrix(U' * U) - s.prior_precision
+        end
+        # Quadratic log likelihoods with a dense precision across the node's
+        # rows: the fit is exact up to rounding (d = 2 and 3, steps of
+        # unequal scale, from 0.2 to 3).
+        rng = Xoshiro(20261206)
+        for (d, Sigma) in ((2, [0.04 0.0; 0.0 2.25]),
+            (3, [0.04 0.01 0.0; 0.01 1.0 0.2; 0.0 0.2 9.0]))
+            W = hcat(ones(n), randn(rng, n, d - 1) .* [0.5 2.0][:, 1:d-1])
+            A = randn(rng, length(rows), length(rows))
+            Q = A' * A + I
+            c = randn(rng, length(rows))
+            quad(mu) = -dot(mu[rows] .- c, Q * (mu[rows] .- c)) / 2
+            C = fitted_C(W, Sigma, quad, randn(rng, d) .* 0.3)
+            Ws = W[rows, :]
+            exact = Ws' * Q * Ws
+            @test maximum(abs, C .- exact) <= 1e-9 * maximum(abs, exact)
+        end
+        # A Poisson log likelihood (not quadratic): every entry's error falls
+        # as h^2, a factor of 4 per halving of the steps (one-sided mixed
+        # partials fall as h, a factor of 2).
+        W = hcat(ones(n), [((i - 1) % 3 - 1) / 2 for i in 1:n], cos.(1:n))
+        y = [1, 0, 3, 2, 1, 4, 2, 0, 1, 2, 3, 1]
+        pois(mu) = sum(y[i] * mu[i] - exp(mu[i]) for i in eachindex(mu))
+        beta0 = [0.2, -0.3, 0.1]
+        base = 0.05 .* sin.(1:n)
+        Ws = W[rows, :]
+        rate = exp.(base[rows] .+ Ws * beta0)
+        exact = Ws' * (rate .* Ws)
+        errors = map((0.2, 0.1, 0.05)) do scale
+            Sigma = scale^2 .* [1.0 0.0 0.0; 0.0 4.0 0.0; 0.0 0.0 2.0]
+            E = fitted_C(W, Sigma, pois, beta0) .- exact
+            [abs(E[k, l]) for k in 1:3 for l in k:3]
+        end
+        for (a, b) in ((errors[1], errors[2]), (errors[2], errors[3]))
+            @test all(3.5 .<= a ./ b .<= 4.5)
+        end
+        @test maximum(errors[3]) < 1e-3 * maximum(abs, exact)
+    end
+
     @testset "the prior: a flat likelihood" begin
         m = 2
         reference = PGReference.gaussian_fixed_v_basis(support1, y1, W1, m, Sigma1, Inf,
