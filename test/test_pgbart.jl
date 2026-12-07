@@ -278,6 +278,26 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         @test se[end] <= 0.1
     end
 
+    @testset "particle weights: the draw of an index" begin
+        # Ordinary weights: every index is in 1:N, and -Inf has probability 0.
+        logw = [-Inf, 0.3, -1.0, -Inf, 2.0]
+        top, total = BART._pg_weight_total(logw)
+        @test top == 2.0
+        @test total ≈ exp(0.3 - 2) + exp(-3) + 1 rtol = 1e-15
+        rng = Xoshiro(20261206)
+        draws = [BART._pg_draw_index(rng, logw, top, total) for _ in 1:2_000]
+        @test all(in((2, 3, 5)), draws)
+        # Undefined weights are refused. A reference particle whose log
+        # likelihood went from -Inf to a finite value has the increment +Inf;
+        # with it the draw once returned the index 0 (a BoundsError on the
+        # particles, docs CI 2026-12-06). NaN likewise.
+        for bad in ([Inf, 0.0, 0.0, -2.0], [0.0, NaN, -1.0], [-Inf, NaN],
+            [Inf, -Inf, -Inf], [Inf, Inf])
+            @test_throws BART.NumericalStateError BART._pg_weight_total(bad)
+        end
+        @test_throws ArgumentError BART._pg_weight_total([-Inf, -Inf])
+    end
+
     @testset "interface" begin
         X = reshape(collect(1.0:12.0), 12, 1)
         ll(mu) = -sum(abs2, mu .- 1)

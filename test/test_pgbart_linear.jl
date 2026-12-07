@@ -203,6 +203,33 @@ end
             mc, Uc = BART._pgl_proposal(convex, g, rows, beta0, convex.loglik(g))
             @test mc == zeros(d) && Uc === convex.prior_factor
         end
+        # A curvature that is concave in one direction and convex in another
+        # (C = -H with eigenvalues 15 and -5) while P = C + Sigma0^-1 is
+        # positive definite (Sigma0^-1 = I / 0.09): the prior, as for a convex
+        # likelihood. The one-sided mixed differences give such a C for a
+        # concave Poisson log likelihood; P was then nearly singular, and the
+        # proposal's mean so far out that every particle had log likelihood
+        # -Inf (docs CI 2026-12-06).
+        let W = zeros(n1, 2)
+            W[1, 1] = 1.0
+            W[2, 2] = 1.0
+            ens, _ = BART._pgl_ensemble(X1, W; leaf_sd = 0.3, ntrees = 2)
+            saddle(mu) = -(5 * mu[1]^2 + 20 * mu[1] * mu[2] + 5 * mu[2]^2) / 2
+            s = BART._pgl_sampler(ens, saddle; seed = 1)
+            g = zeros(n1)
+            m, U = BART._pgl_proposal(s, g, 1:2, [0.1, -0.2], BART._pg_loglik_at!(s, g))
+            @test m == zeros(2) && U === s.prior_factor
+            # Concave with the same diagonal: the fitted Gaussian, which is
+            # the conjugate update (the quadratic is fitted exactly).
+            bowl(mu) = -(5 * mu[1]^2 + 2 * mu[1] * mu[2] + 5 * mu[2]^2) / 2
+            s = BART._pgl_sampler(ens, bowl; seed = 1)
+            beta0 = [0.1, -0.2]
+            g[1:2] = beta0
+            m, U = BART._pgl_proposal(s, g, 1:2, beta0, BART._pg_loglik_at!(s, g))
+            P = [5.0 1.0; 1.0 5.0] + I / 0.09
+            @test Matrix(U' * U) ≈ P rtol = 1e-6
+            @test m ≈ zeros(2) atol = 1e-6
+        end
         # With a basis of ones and Sigma0 = tau^2, the constant-leaf proposal.
         tau = 0.4
         ens, _ = BART._pgl_ensemble(X1, ones(n1); leaf_sd = tau, ntrees = 2)
@@ -311,6 +338,26 @@ end
         pgl_report("Poisson, 1 tree, 2 basis columns", result)
         @test result.worst_z <= PGL_Z
         @test result.worst_se <= 1
+    end
+
+    @testset "Poisson likelihood, ten trees: the chain stays defined" begin
+        # The example of docs/src/particle_gibbs.md. Before the proposal
+        # required a concave fitted curvature, about half of the seeds 1:100
+        # stopped within 400 sweeps on the development machine (an
+        # ArgumentError, every particle at log likelihood -Inf; or a weight of
+        # +Inf and the index 0, a BoundsError), among them seeds 2 and 7; the
+        # docs build failed on CI with seed 1. Which seeds fail depends on the
+        # floating-point platform; these are a regression check, not a proof.
+        Xl = reshape(collect(range(0, 1; length = 60)), 60, 1)
+        dose = repeat([0.0, 0.5, 1.0], 20)
+        yl = [round(Int, exp(0.3 + (x < 0.5 ? 0.2 : 1.0) * d)) for (x, d) in zip(Xl, dose)]
+        Wl = [ones(60) dose]
+        for seed in (1, 2, 7)
+            fit = bart_particle_gibbs(Xl, mu -> sum(yl .* mu .- exp.(mu)); basis = Wl,
+                leaf_sd = 0.3, ntrees = 10, nburn = 200, nsave = 200, seed = seed)
+            @test all(isfinite, fit.draws)
+            @test maximum(abs, fit.draws) < 5
+        end
     end
 
     @testset "negative control: half the prior covariance" begin
