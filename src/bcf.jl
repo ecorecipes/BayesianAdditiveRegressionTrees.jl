@@ -175,14 +175,19 @@
 #   r = K - m + 1, chi the prior energy of the moved part, Bs = b0^2 + b1^2
 #   (V-F); with a sampled s2, every leaf and tau_0 are divided by c and s2 by
 #   c^2, x ~ GIG(a_s + 1 - i0/2, tau_0^2 / V0, 2 (Bs + b_s / s2)), a gamma
-#   without the intercept (V-S1). The draw is the exact log-GIG sampler of
-#   src/gig.jl (`_bcf_coding_scale!`). B2, the shift (b0, b1) -> (b0 + e,
+#   without the intercept (V-S1). With a sampled s2 the sampler runs V-S1
+#   and then V-F with the new s2 held (V-S2), each re-reading the state the
+#   last left (amendment 1 of the note: V-S1 moves the overall scale, V-S2
+#   the split between the identified part and the exchanges; the record is
+#   `coding_update = :scale_shift_composed`). The draw is the exact log-GIG
+#   sampler of src/gig.jl (`_bcf_coding_scale!`). B2, the shift (b0, b1) -> (b0 + e,
 #   b1 + e) jointly with the prognostic level (m) and, with a level column,
 #   the intercepts' mean (n), changes row i's mean by e T_i + m + n; its
 #   conditional is normal with the data, precisions and noise variance the
 #   coding block reads (`_bcf_coding_shift!`). B1 moves the scale of the
 #   coding; B2 the split of mu + b0 T between its two terms, which no scale
-#   move reaches. The fit records them (`coding_update = :scale_shift`).
+#   move reaches. The fit records them (`coding_update = :scale_shift`, or
+#   `:scale_shift_composed` with a sampled s2).
 #   The sign of the coding is never changed.
 # - Probit (Albert and Chib 1993): the latents are drawn from their truncated
 #   normal conditionals at the start of the prognostic block (the
@@ -329,9 +334,13 @@ treatment-effect forest and of the noise standard deviation.
   column of ones, so that the sampler translated the prognostic forest's
   level against the random intercepts; `:none` otherwise, and in a fit saved
   in format 14 or earlier. `coding_update`: with adaptive coding,
-  `:scale_shift` (the coding's conditional draw followed by the scale and
-  shift moves, as `bcf` does) or `:conditional` (the conditional draw alone,
-  as in a fit saved in format 14 or earlier); `:none` without it.
+  `:scale_shift_composed` (with a sampled treatment leaf scale, as `bcf`
+  does: the coding's conditional draw, then the scale move with the leaf
+  variance, the scale move with it held, and the shift move),
+  `:scale_shift` (the conditional draw, one scale move and the shift move;
+  as `bcf` does with a fixed or half-normal treatment scale) or
+  `:conditional` (the conditional draw alone, as in a fit saved in format 14
+  or earlier); `:none` without it.
 
 # Example
 
@@ -737,11 +746,12 @@ treats the two arms alike: recoding `Z` as `1 - Z` negates the effect. Only
 `(b_1 - b_0) tau~(x)` is identified: `b_0`, `b_1` and the treatment leaf
 scale are identified neither in sign nor in scale. After the conditional
 draw, every sweep moves the coding along its scale by an exact generalized
-Gibbs step (the part of `tau~` the data see divided by the same factor; with
-a sampled treatment leaf scale, every leaf and the leaf variance), then
-shifts `b_0` and `b_1` together with the prognostic forest's level (and the
-random intercepts' mean) by an exact Gaussian step; `fit.coding_update`
-records `:scale_shift`. The sign is never changed; read the effect through
+Gibbs step (the part of `tau~` the data see divided by the same factor),
+then shifts `b_0` and `b_1` together with the prognostic forest's level (and
+the random intercepts' mean) by an exact Gaussian step; `fit.coding_update`
+records `:scale_shift`. With a sampled treatment leaf scale the scale move is
+made twice, first with every leaf and the leaf variance, then on the part
+the data see with the new leaf variance held (`:scale_shift_composed`). The sign is never changed; read the effect through
 `cate` and `ate`, not through `fit.b0` and `fit.b1`.
 
 `arm_variances = true` (binary treatment only) gives each arm its own noise
@@ -968,7 +978,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
     min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
     _rfx_translation = :translation, _level_translation = :translation,
-    _coding_update = :scale_shift)
+    _coding_update = nothing)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1211,15 +1221,16 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # The level translation (design note specs/bcf-level-and-scale-moves,
     # move A): the smallest all-ones column of the random-effects basis,
     # found once from the training rows; and the coding scale and shift moves
-    # (moves B1 and B2) after the coding's conditional draw. `:none` and
-    # `:conditional` are internal switches of the tests that `bcf` refuses.
+    # (moves B1 and B2) after the coding's conditional draw, resolved below
+    # once the treatment scale is known. `:none` and the explicit values of
+    # `_coding_update` are internal switches of the tests that `bcf` refuses.
     level_rule = _check_choice("_level_translation", _level_translation,
         (:translation, :none))
     level_column = has_rfx && level_rule === :translation ? _bcf_level_column(rfx_W) :
                    nothing
     level_translation = level_column === nothing ? :none : :translation
-    coding_rule = _check_choice("_coding_update", _coding_update, (:scale_shift, :conditional))
-    coding_update = adaptive_coding ? coding_rule : :none
+    coding_rule = _check_choice("_coding_update", _coding_update,
+        (nothing, :scale_shift_composed, :scale_shift, :conditional))
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
@@ -1263,6 +1274,21 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     end
     mu_sampled = _samples_leaf_variance(mu1.model)
     tau_sampled = _samples_leaf_variance(tau1.model)
+    # The coding moves (design note specs/bcf-level-and-scale-moves, section 3
+    # and amendment 1): by default, with adaptive coding, the composition
+    # V-S1, V-S2, B2 with a sampled treatment leaf scale
+    # (`:scale_shift_composed`) and B1 (V-F), B2 with a fixed one
+    # (`:scale_shift`, which with a sampled scale is V-S1, B2 when given
+    # explicitly); `:none` without adaptive coding.
+    if coding_rule === :scale_shift_composed && !(adaptive_coding && tau_sampled)
+        throw(ArgumentError("_coding_update = :scale_shift_composed needs adaptive coding " *
+            "with a sampled treatment leaf scale, got adaptive_coding = " *
+            "$(repr(adaptive_coding)) and sample_leaf_scale_tau = " *
+            "$(repr(sample_leaf_scale_tau))"))
+    end
+    coding_update = !adaptive_coding ? :none :
+                    coding_rule === nothing ?
+                    (tau_sampled ? :scale_shift_composed : :scale_shift) : coding_rule
     return (; n, z, tcols, q, probit, streams, realized_seed, first_pair, make_samplers,
         draws, warmup, step, nchains = chains, warm, subsample_mu, subsample_tau, vsubsample,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
@@ -1588,13 +1614,20 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
     if o.adaptive_coding
         _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
             ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit)
-        if o.coding_update === :scale_shift
-            # The scale move, then the shift move, which reads its unit_fit.
-            if recode! === nothing
-                _bcf_coding_scale!(ch)
+        if o.coding_update === :scale_shift || o.coding_update === :scale_shift_composed
+            # The scale move (with a sampled leaf scale and the composition,
+            # V-S1 then V-S2, which re-reads the leaf variance, leaves, tau_0
+            # and coding V-S1 left), then the shift move, which reads the
+            # final unit_fit and coding.
+            if recode! !== nothing
+                recode!(ch)
+            elseif o.coding_update === :scale_shift_composed
+                _bcf_coding_scale!(ch; variant = :with_scale)
+                _bcf_coding_scale!(ch; variant = :projected)
                 _bcf_coding_shift!(ch)
             else
-                recode!(ch)
+                _bcf_coding_scale!(ch)
+                _bcf_coding_shift!(ch)
             end
         end
     end

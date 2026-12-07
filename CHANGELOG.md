@@ -29,6 +29,22 @@ Every behaviour change adds an entry here. Released sections are not edited.
   `NumericalStateError` naming the weights, and the draw of a particle
   index can no longer return 0; ordinary weights draw as before.
 
+- **`bcf`: with adaptive coding and a sampled treatment leaf scale, the
+  coding scale move is made twice (amendment 1 of design note
+  specs/bcf-level-and-scale-moves).** After the coding's conditional draw,
+  every sweep now runs the scale move with every treatment leaf and the leaf
+  variance (as before), then the scale move on the part of the treatment
+  forest the data see with the new leaf variance held, then the shift move.
+  Each step is exact, so the posterior is unchanged; the two scale moves
+  move different coordinates, and on the recorded workloads `b1 - b0` mixed
+  more than ten times better than with the first alone. **Adaptive-coding
+  fits with `sample_leaf_scale_tau = true` or an `InverseGammaLeafScale`
+  change their draws** relative to the previous entry's implementation and
+  record `BCFFit.coding_update = :scale_shift_composed`, a new value of the
+  format-15 field (the format stays 15); a record with `:scale_shift` and a
+  sampled scale still loads, and one claiming `:scale_shift_composed`
+  without a sampled treatment scale is refused. Every other fit is bit for
+  bit as before (twenty-one configurations compared).
 - **`bcf`: the level translation with random intercepts, and the coding
   scale and shift moves under adaptive coding; fit format 15.** Three exact
   moves, always on, with no keyword (design note
