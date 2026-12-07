@@ -4,12 +4,13 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
-- **`bart_particle_gibbs` with linear leaves: the local Gaussian proposal
-  requires a concave fitted curvature, and undefined particle weights are
-  refused.** The proposal of a node's coefficients (`leaf_proposal =
-  :local_gaussian`, the default) fits the log likelihood's Hessian by
-  central differences on the diagonal and one-sided ones off it, so a
-  concave likelihood can give an indefinite `C = -H`. The proposal was used
+- **`bart_particle_gibbs` with linear leaves: central mixed differences in
+  the local Gaussian proposal, which requires a concave fitted curvature,
+  and undefined particle weights are refused.** The proposal of a node's
+  coefficients (`leaf_proposal = :local_gaussian`, the default) fitted the
+  log likelihood's Hessian by central differences on the diagonal and
+  one-sided ones off it (error O(h) off the diagonal), so a concave
+  likelihood could give an indefinite `C = -H`. The proposal was used
   whenever `P = C + Sigma0^-1` was positive definite, and with `P` nearly
   singular its mean was far out (coefficients near 1,400 for the Poisson
   example of the docs), so every particle's log likelihood was -Inf and the
@@ -17,14 +18,20 @@ Every behaviour change adds an entry here. Released sections are not edited.
   likelihood went from -Inf to a finite value, its log weight was +Inf, and
   the draw of an index among the particles returned 0, a `BoundsError` (the
   docs build on CI, 2026-12-06). On the development machine 51 of the
-  seeds 1:100 of that example stopped within 400 sweeps; now none do. The
-  proposal is now the prior when `C` is not positive semidefinite (up to
-  `sqrt(eps)` of the prior precision), the rule of constant leaves. Any
-  proposal is exact, so the posterior is unchanged. **Draws change** for a
-  linear-leaf fit only from the first update at which the fitted `C` is
-  indefinite; fits that never meet one are draw for draw the same (checked
-  for a ten-tree Gaussian-likelihood fit; the docs' Poisson example with
-  seed 1 changes). Separately, for constant leaves,
+  seeds 1:100 of that example stopped within 400 sweeps; now none do. Two
+  changes: (1) the proposal is the prior when `C` is not positive
+  semidefinite (up to `sqrt(eps)` of the prior precision), the rule of
+  constant leaves; (2) the mixed partials are now the four-point central
+  rule `(f(+h_k, +h_l) - f(+h_k, -h_l) - f(-h_k, +h_l) + f(-h_k, -h_l)) /
+  (4 h_k h_l)` with the diagonal's steps, so every entry of the fitted
+  Hessian has error O(h^2) (still exact on a quadratic log likelihood); a
+  node's fit costs `2d + 2d(d - 1)` likelihood evaluations instead of
+  `2d + d(d - 1)/2` (the same for one basis column). Any proposal is exact,
+  so the posterior is unchanged, and the fit format is unchanged. **Draws
+  change**, in general, for a linear-leaf fit with two or more basis
+  columns and the local Gaussian proposal; with one basis column or
+  `leaf_proposal = :prior` change (2) does nothing, and draws change only
+  from the first update that meets change (1). Separately, for constant leaves,
   subset rules and linear leaves, a log weight of NaN or +Inf is now a
   `NumericalStateError` naming the weights, and the draw of a particle
   index can no longer return 0; ordinary weights draw as before.
