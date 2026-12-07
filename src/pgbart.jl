@@ -965,11 +965,25 @@ function _pg_draw_index(rng::AbstractRNG, logw::Vector{Float64}, top::Float64,
         last = i
         cumulative > target && return i
     end
+    # Unreachable after `_pg_weight_total`: the largest weight is exp(0) = 1.
+    last == 0 && throw(NumericalStateError(
+        "no particle has a positive weight (log weights $(repr(logw)))"))
     return last
 end
 
+# The largest log weight and the total of exp(logw - top). A log weight is a
+# number or -Inf: NaN, or +Inf (the increment of a particle whose log
+# likelihood was -Inf at the previous stage and is now finite, which only the
+# reference particle can carry forward), leaves the weights undefined, and is
+# refused rather than resolved by a convention.
 function _pg_weight_total(logw::Vector{Float64})
     top = maximum(logw)
+    (isnan(top) || top == Inf) && throw(NumericalStateError(
+        "a particle's log weight is $top (log weights $(repr(logw))): the conditional " *
+        "SMC weights are undefined. +Inf is the weight of a particle whose log " *
+        "likelihood was -Inf at the previous stage and is finite now (the reference " *
+        "particle, whose intermediate nodes have fresh auxiliary values); the " *
+        "likelihood must be positive wherever the proposals put mass"))
     top == -Inf && throw(ArgumentError(
         "every particle has log likelihood -Inf; the likelihood gives probability zero " *
         "to every tree proposed, including the current one"))

@@ -4,6 +4,31 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart_particle_gibbs` with linear leaves: the local Gaussian proposal
+  requires a concave fitted curvature, and undefined particle weights are
+  refused.** The proposal of a node's coefficients (`leaf_proposal =
+  :local_gaussian`, the default) fits the log likelihood's Hessian by
+  central differences on the diagonal and one-sided ones off it, so a
+  concave likelihood can give an indefinite `C = -H`. The proposal was used
+  whenever `P = C + Sigma0^-1` was positive definite, and with `P` nearly
+  singular its mean was far out (coefficients near 1,400 for the Poisson
+  example of the docs), so every particle's log likelihood was -Inf and the
+  update stopped with an `ArgumentError`; or the reference particle's log
+  likelihood went from -Inf to a finite value, its log weight was +Inf, and
+  the draw of an index among the particles returned 0, a `BoundsError` (the
+  docs build on CI, 2026-12-06). On the development machine 51 of the
+  seeds 1:100 of that example stopped within 400 sweeps; now none do. The
+  proposal is now the prior when `C` is not positive semidefinite (up to
+  `sqrt(eps)` of the prior precision), the rule of constant leaves. Any
+  proposal is exact, so the posterior is unchanged. **Draws change** for a
+  linear-leaf fit only from the first update at which the fitted `C` is
+  indefinite; fits that never meet one are draw for draw the same (checked
+  for a ten-tree Gaussian-likelihood fit; the docs' Poisson example with
+  seed 1 changes). Separately, for constant leaves,
+  subset rules and linear leaves, a log weight of NaN or +Inf is now a
+  `NumericalStateError` naming the weights, and the draw of a particle
+  index can no longer return 0; ordinary weights draw as before.
+
 - **`bcf`: the level translation with random intercepts, and the coding
   scale and shift moves under adaptive coding; fit format 15.** Three exact
   moves, always on, with no keyword (design note

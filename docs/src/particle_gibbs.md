@@ -293,7 +293,9 @@ the prior times a Gaussian fitted to the log likelihood around the parent's
 coefficients by finite differences (`2d + d(d - 1)/2` evaluations of the
 likelihood per node for `d` basis columns). A quadratic log likelihood is
 fitted exactly, so for a Gaussian likelihood the proposal is the conjugate
-update of `bart_basis`. The proposal's density is in the particle weights
+update of `bart_basis`. Where the fitted curvature is not concave in every
+direction, or a value is not finite, the node's proposal is the prior, as
+for constant leaves. The proposal's density is in the particle weights
 and the elliptical slice refresh acts on all the coefficients of the chosen
 tree, so the chain leaves the posterior invariant. The tests compare the
 proposal with the conjugate update in closed form, and the chain with exact

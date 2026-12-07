@@ -44,11 +44,14 @@
 #   C = -Hessian, the proposal is N(m, P^-1), P = C + Sigma0^-1,
 #   m = P^-1 (C beta0 + gradient). A quadratic log likelihood is fitted
 #   exactly, so for a Gaussian likelihood this is the conjugate update of
-#   `bart_basis` above (up to rounding). If P is not positive definite or a
-#   value is not finite, the proposal is the prior. Any proposal is exact:
-#   its density is in the weights. (With d = 1 and W = 1 the fit is the
-#   three-point one of src/pgbart.jl, but the fallback there is taken when
-#   C <= 0, here only when P <= 0.)
+#   `bart_basis` above (up to rounding). If C is not positive semidefinite
+#   (up to sqrt(eps) of Sigma0^-1) or a value is not finite, the proposal is
+#   the prior. Any proposal is exact: its density is in the weights, but an
+#   indefinite C (the mixed differences are one-sided, so a concave log
+#   likelihood can give one) once made P nearly singular, with a mean so far
+#   out that every particle's log likelihood was -Inf. (With d = 1 and W = 1
+#   the fit is the three-point one of src/pgbart.jl, whose fallback is taken
+#   when C <= 0, here when C < -sqrt(eps) Sigma0^-1.)
 #
 # After the CSMC choice the coefficients of the chosen tree are refreshed by
 # one elliptical slice step (Murray, Adams and MacKay 2010) under their
@@ -354,6 +357,12 @@ function _pgl_proposal(s::_PGLinearSampler, g::Vector{Float64}, rows,
     end
     (all(isfinite, H) && all(isfinite, gradient)) || return prior
     C = -H
+    # The fitted curvature must be concave (C positive semidefinite, up to
+    # sqrt(eps) of the prior precision for rounding in a direction the rows
+    # do not identify); otherwise P = C + Sigma0^-1 can be positive definite
+    # but nearly singular, and its mean far outside the likelihood's support.
+    cholesky(Symmetric(C + sqrt(eps()) * s.prior_precision); check = false).info == 0 ||
+        return prior
     P = C + s.prior_precision
     factor = cholesky(Symmetric(P); check = false)
     factor.info == 0 || return prior
