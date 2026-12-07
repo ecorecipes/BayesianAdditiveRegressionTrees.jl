@@ -85,11 +85,13 @@ nor in scale (the data cannot tell the coding ``c\,b`` with the forest
 ``\tilde\tau / c`` from ``b`` with ``\tilde\tau``, for any ``c \ne 0``).
 After the conditional draw, every sweep therefore moves the coding along
 that scale by an exact generalized Gibbs step, rescaling the part of the
-treatment forest that the data see (and, with a sampled treatment leaf
-scale, every leaf and the leaf variance), and then shifts ``b_0`` and
-``b_1`` together with the prognostic forest's level, and with the random
+treatment forest that the data see, and then shifts ``b_0`` and ``b_1``
+together with the prognostic forest's level, and with the random
 intercepts' mean when there are any, by an exact Gaussian step
-(`fit.coding_update` records `:scale_shift`). The sign is never changed.
+(`fit.coding_update` records `:scale_shift`). With a sampled treatment leaf
+scale the scale move is made twice: first with every leaf and the leaf
+variance, then on the part the data see with the new leaf variance held
+(`:scale_shift_composed`). The sign is never changed.
 Read `fit.b0` and `fit.b1` as the coding of each draw, not as estimates of
 an identified quantity; the effect is read through [`cate`](@ref) and
 [`ate`](@ref).
