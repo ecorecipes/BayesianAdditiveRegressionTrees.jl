@@ -26,10 +26,10 @@ object.
 | [`bart_multinomial`](@ref) | [`MultinomialFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_loglinear_multinomial`](@ref) | [`LogLinearMultinomialFit`](@ref) | | [Log-Linear Multinomial Outcomes](loglinear_multinomial.md) |
 | [`bart_loglinear_count`](@ref) | [`LogLinearCountFit`](@ref) | | [Log-Linear Count Outcomes](loglinear_count.md) |
-| [`bart_survival`](@ref) | [`SurvivalFit`](@ref) | | [Outcomes](outcomes.md) |
-| [`bart_competing_risks`](@ref) | [`CompetingRisksFit`](@ref) | | [Outcomes](outcomes.md) |
-| [`bart_recurrent`](@ref) | [`RecurrentFit`](@ref) | | [Outcomes](outcomes.md) |
-| [`bart_aft`](@ref) | [`AFTFit`](@ref) | | [Outcomes](outcomes.md) |
+| [`bart_survival`](@ref) | [`SurvivalFit`](@ref) | | [Time-to-Event Outcomes](time_to_event.md) |
+| [`bart_competing_risks`](@ref) | [`CompetingRisksFit`](@ref) | | [Time-to-Event Outcomes](time_to_event.md) |
+| [`bart_recurrent`](@ref) | [`RecurrentFit`](@ref) | | [Time-to-Event Outcomes](time_to_event.md) |
+| [`bart_aft`](@ref) | [`AFTFit`](@ref) | | [Time-to-Event Outcomes](time_to_event.md) |
 | [`bart_sharded`](@ref) | [`ShardedFit`](@ref) | | [Outcomes](outcomes.md) |
 | [`bart_fixed_depth`](@ref) | [`FixedDepthFit`](@ref) | [`FixedDepthSampler`](@ref) | [Fixed-Depth Trees](fixed_depth.md) |
 | [`bart_multivariate`](@ref) | [`MultivariateFit`](@ref) | [`MultivariateSampler`](@ref) | [Multivariate Outcomes](multivariate.md) |
@@ -167,11 +167,16 @@ BART-BMA and the complementary log-log model).
 - [Prior calibration and leaf kernels](api_kernels.md): prior calibration,
   the Gaussian leaf kernels and the sampled leaf variance.
 - [Fitting and prediction](api_fit.md): [`bart`](@ref), [`BARTFit`](@ref),
-  prediction, intervals, fitted values and outcomes.
+  prediction, intervals, extrapolation and fitted values.
+- [Outcome types and split priors](api_outcomes.md): the outcome objects,
+  latent predictions, class probabilities and the split probabilities of a
+  fit.
 - [The sampler](api_sampler.md): [`BARTSampler`](@ref), embedding it in
   another sampler, and chain diagnostics.
-- [Trees and moves](api_trees.md): trees, partitions, the tree prior and
-  the proposals.
+- [Trees and the tree prior](api_trees.md): trees and routing, the
+  observation partitions and legal rules, and the tree prior.
+- [Tree proposals](api_moves.md): the grow, prune, change and swap
+  proposals.
 
 ## Exceptions
 

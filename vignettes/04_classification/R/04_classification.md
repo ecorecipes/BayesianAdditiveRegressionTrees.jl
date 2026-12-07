@@ -21,8 +21,8 @@ The two packages do not fit identical models. BART’s defaults differ
 predictor, and `lbart`’s leaf scale), and the Julia package’s
 comparisons found that BART 2.9.10’s logit sampler and its tree moves do
 not sample exactly the posteriors its documentation states (see the
-Julia package’s manual pages “Binary, Categorical and Time-to-Event
-Outcomes” and “Comparison with Other Engines”). The numbers here are
+Julia package’s manual pages “Binary and Categorical Outcomes”
+and “Comparison with Other Engines”). The numbers here are
 therefore not expected to match the Julia vignette’s, and no equivalence
 is claimed.
 

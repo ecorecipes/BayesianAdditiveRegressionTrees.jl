@@ -28,7 +28,7 @@ McCulloch 2021):
   as latent variables.
 
 The data are simulated, so each estimate is compared with the truth. The
-package’s manual page “Binary, Categorical and Time-to-Event Outcomes”
+package’s manual page “Time-to-Event Outcomes”
 lists where its samplers differ from BART 2.9.10’s.
 
 ## Setup
