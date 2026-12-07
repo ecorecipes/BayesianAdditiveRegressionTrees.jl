@@ -941,12 +941,13 @@ function lm_geweke_make(; seed, Z = LM_Z1, y = LM_Y, probit = false, kw...)
 end
 
 # B1 replicated in the test with the package's pieces, the conditional passed
-# through `transform` (the identity: the package's move, draw for draw).
-function lm_scale!(ch, transform = identity)
+# through `transform` (the identity: the package's move, draw for draw);
+# `variant` and the leaf variance `s2` the conditional reads may be given
+# (amendment 1's control: V-S2 reading the s2 from before V-S1).
+function lm_scale!(ch, transform = identity; variant = BART._bcf_scale_variant(ch),
+    s2 = ch.tau.leaf_covariance[1, 1])
     tau = ch.tau
-    variant = BART._bcf_scale_variant(ch)
     values = BART._bcf_leaf_values(tau)
-    s2 = tau.leaf_covariance[1, 1]
     V0 = isempty(ch.tau0) ? NaN : 1 / ch.tau0_precision
     sampled = BART._samples_leaf_variance(tau.model)
     shape = sampled ? Float64(tau.model.leaf_variance_shape) : NaN
@@ -1006,13 +1007,28 @@ function lm_stale_residual!(ch)
 end
 
 # The hooks (translate!, recode!) of a variant; `mode` the configuration's
-# coding moves: :none (no adaptive coding), :all, :b1 (B1 alone) or :no_n (B2
-# without the random intercepts).
+# coding moves: :none (no adaptive coding), :all (the package's default
+# path), :composed (the default path with a sampled scale: V-S1, V-S2, B2;
+# amendment 1), :b1 (B1 alone) or :no_n (B2 without the random intercepts).
 function lm_hooks(variant::Symbol, mode::Symbol)
-    b2!(c) = mode === :all ? BART._bcf_coding_shift!(c) :
+    b2!(c) = mode in (:all, :composed) ? BART._bcf_coding_shift!(c) :
              mode === :no_n ? BART._bcf_coding_shift!(c; with_n = false) : nothing
-    correct = mode in (:none, :all) ? nothing : (c -> (BART._bcf_coding_scale!(c); b2!(c)))
+    correct = mode in (:none, :all, :composed) ? nothing :
+              (c -> (BART._bcf_coding_scale!(c); b2!(c)))
     variant === :correct && return (nothing, correct)
+    if mode === :composed
+        # The composition replicated (V-S1, then V-S2 re-reading the state),
+        # and its two controls: V-S2 reading the s2 from before V-S1, and
+        # the Haar factor omitted in V-S2.
+        variant === :replica && return (nothing, c -> (lm_scale!(c; variant = :with_scale);
+            lm_scale!(c; variant = :projected); b2!(c)))
+        variant === :stale_s2_vs2 && return (nothing, c -> (s2 = c.tau.leaf_covariance[1, 1];
+            lm_scale!(c; variant = :with_scale); lm_scale!(c; variant = :projected, s2 = s2);
+            b2!(c)))
+        variant === :haar_vs2 && return (nothing, c -> (lm_scale!(c; variant = :with_scale);
+            lm_scale!(c, lm_haar; variant = :projected); b2!(c)))
+        error("unknown variant $variant of the composed path")
+    end
     variant === :replica && return (nothing, c -> (lm_scale!(c); b2!(c)))
     variant === :xi_units && return (lm_xi_units!, correct)
     variant === :stale_residual && return (lm_stale_residual!, correct)
@@ -1204,7 +1220,8 @@ end
                 beta_tau = 1.0, max_depth_tau = 3), :projected)]
         for (n, (label, y, kw, variant)) in enumerate(cases)
             prep, ch = lm_chain(LM_Z1, y, StableRNG(100 + n); k_tau = k, kw...)
-            @test prep.coding_update === :scale_shift
+            @test prep.coding_update ===
+                  (prep.tau_sampled ? :scale_shift_composed : :scale_shift)
             @test lm_unequal!(ch)
             if label == "deeper trees"
                 # A tree with at least three leaves, and fewer leaves than
@@ -1395,15 +1412,26 @@ end
             mode = :b1, controls = [:full_rank], reported = [:stale_icpt])
     end
 
-    @testset "5(c). Geweke: inverse-gamma treatment scale, no intercept (V-S1, gamma)" begin
+    # (c) and (c2): the default path with a sampled scale, the composition
+    # V-S1, V-S2, B2 (amendment 1), with its two controls; and the 5fb1954
+    # kernel (V-S1, B2) through the explicit switch, with the Haar control
+    # of V-S1.
+    @testset "5(c). Geweke: inverse-gamma treatment scale, no intercept (composed; V-S1 gamma path)" begin
         lm_run_config("(c)", lm_geweke_make(; seed = 51, ntrees_mu = 1, adaptive_coding = true,
-                sample_leaf_scale_tau = true); controls = [:haar], replicate = true)
+                sample_leaf_scale_tau = true); mode = :composed,
+            controls = [:stale_s2_vs2, :haar_vs2], replicate = true)
+        lm_run_config("(c), V-S1 then B2", lm_geweke_make(; seed = 51, ntrees_mu = 1,
+                adaptive_coding = true, sample_leaf_scale_tau = true,
+                _coding_update = :scale_shift); controls = [:haar], replicate = true)
     end
 
-    @testset "5(c2). Geweke: inverse-gamma treatment scale, intercept (V-S1, GIG)" begin
+    @testset "5(c2). Geweke: inverse-gamma treatment scale, intercept (composed; V-S1 GIG path)" begin
         lm_run_config("(c2)", lm_geweke_make(; seed = 55, ntrees_mu = 1, adaptive_coding = true,
-                sample_leaf_scale_tau = true, treatment_intercept = true); controls = [:haar],
-            replicate = true)
+                sample_leaf_scale_tau = true, treatment_intercept = true); mode = :composed,
+            controls = [:stale_s2_vs2, :haar_vs2], replicate = true)
+        lm_run_config("(c2), V-S1 then B2", lm_geweke_make(; seed = 55, ntrees_mu = 1,
+                adaptive_coding = true, sample_leaf_scale_tau = true, treatment_intercept = true,
+                _coding_update = :scale_shift); controls = [:haar], replicate = true)
     end
 
     @testset "5(d). Geweke: half-Cauchy prognostic scale, adaptive, two prognostic trees" begin
@@ -1724,6 +1752,123 @@ end
         @test_throws ArgumentError BART._bcf_prepare(X, z, y; base..., _coding_update = :scale)
     end
 
+    @testset "13. amendment 1: the composed path's bookkeeping, V-S2 after V-S1" begin
+        # Sampled-scale states, intercept on and off, every treatment tree
+        # with more than one leaf at the check: V-S1 then V-S2 through
+        # `recode!`, the bookkeeping, the log likelihood, and item 1's closed
+        # form for V-S2 at the post-V-S1 state (s2 held).
+        spreads = Float64[]
+        for icpt in (true, false)
+            kw = icpt ? (; treatment_intercept = true, tau0_prior_variance = V) : (;)
+            prep, ch = lm_chain(LM_Z1, LM_Y, StableRNG(icpt ? 501 : 502); k_tau = k,
+                adaptive_coding = true, sample_leaf_scale_tau = true, alpha_tau = 0.95,
+                beta_tau = 1.0, kw...)
+            @test prep.coding_update === :scale_shift_composed
+            V0 = icpt ? V / Float64(ch.mu.data.transform.scale)^2 : NaN
+            checked = Ref(0)
+            function hook(c)
+                tau = c.tau
+                lam = lm_lambda(c)
+                v = tau.sigma2
+                base = c.ystar .- c.mu_fit .- c.rfx_fit
+                function loglik()
+                    T = lm_unit_forest(c, BART._bcf_leaf_values(tau)) .+
+                        (isempty(c.tau0) ? 0.0 : c.tau0[1])
+                    return -sum(lam .* (base .- lm_bz(c) .* T) .^ 2) / (2v)
+                end
+                multi = all(>(1), lm_counts(tau))
+                ll0 = loglik()
+                s2 = tau.leaf_covariance[1, 1]
+                BART._bcf_coding_scale!(c; variant = :with_scale)
+                @test tau.leaf_covariance[1, 1] != s2
+                lm_B1_check!(c, :projected, V0, spreads)
+                @test tau.leaf_precision[1, 1] == 1 / tau.leaf_covariance[1, 1]
+                @test tau.logdet_covariance == log(tau.leaf_covariance[1, 1])
+                @test abs(loglik() - ll0) <= 1e-12 * max(1.0, abs(ll0))
+                BART._bcf_coding_shift!(c)
+                multi && (checked[] += 1)
+                return nothing
+            end
+            for _ in 1:2_000
+                checked[] >= 3 && break
+                BART._bcf_sweep!(ch; recode! = hook)
+            end
+            @test checked[] >= 3
+        end
+        lm_report("amendment 1, closed form V-S2 after V-S1, spreads",
+            round.(spreads; sigdigits = 2))
+    end
+
+    @testset "14. amendment 1: records, the switch and unchanged configurations" begin
+        X = reshape(collect(range(0.0, 1.0; length = 40)), 40, 1)
+        z = repeat([0.0, 1.0], 20)
+        y = vec(X) .+ z .+ 0.1 .* cos.(1:40)
+        g = repeat([1, 2, 3, 4], 10)
+        base = (propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 6, nburn = 4,
+            nchains = 2, seed = 9)
+        same(a, b) = isequal(BART._fit_document(a)["fit"], BART._fit_document(b)["fit"])
+        sampled = (; adaptive_coding = true, sample_leaf_scale_tau = true, groups = g)
+        composed = bcf(X, z, y; base..., sampled...)
+        explicit = lm_fit(X, z, y; base..., sampled..., _coding_update = :scale_shift)
+        fixed = bcf(X, z, y; base..., adaptive_coding = true)
+        halfn = bcf(X, z, y; base..., sample_leaf_scale_tau = :half_normal)
+        plain = bcf(X, z, y; base..., sample_leaf_scale_tau = true)
+        @test composed.coding_update === :scale_shift_composed
+        @test explicit.coding_update === :scale_shift && composed.b0 != explicit.b0
+        @test same(lm_fit(X, z, y; base..., sampled..., _coding_update = :scale_shift_composed),
+            composed)
+        @test fixed.coding_update === :scale_shift && halfn.coding_update === :scale_shift
+        @test same(lm_fit(X, z, y; base..., adaptive_coding = true,
+            _coding_update = :scale_shift), fixed)
+        @test plain.coding_update === :none
+        # The default's resolution, and the refusal of the composition
+        # without a sampled scale.
+        prepkw = (propensity = nothing, ntrees_mu = 1, ntrees_tau = 1, seed = 1)
+        @test BART._bcf_prepare(X, z, y; prepkw..., adaptive_coding = true,
+            sample_leaf_scale_tau = InverseGammaLeafScale()).coding_update === :scale_shift_composed
+        @test BART._bcf_prepare(X, z, y; prepkw..., adaptive_coding = true).coding_update ===
+              :scale_shift
+        @test BART._bcf_prepare(X, z, y; prepkw...,
+            sample_leaf_scale_tau = true).coding_update === :none
+        message(f) = try
+            f()
+            ""
+        catch e
+            e isa ArgumentError ? e.msg : sprint(showerror, e)
+        end
+        for kw in ((; adaptive_coding = true), (; sample_leaf_scale_tau = :half_normal),
+            (; sample_leaf_scale_tau = true), (;))
+            msg = message(() -> BART._bcf_prepare(X, z, y; prepkw..., kw...,
+                _coding_update = :scale_shift_composed))
+            @test occursin("_coding_update = :scale_shift_composed", msg) &&
+                  occursin("sample_leaf_scale_tau", msg)
+        end
+        @test occursin("_coding_update", message(() -> bcf(X, z, y; base..., sampled...,
+            _coding_update = :scale_shift_composed)))
+        # Records: round trips; the composition claimed without a sampled
+        # treatment scale is refused; :scale_shift with a sampled scale loads.
+        for fit in (composed, explicit)
+            back = BART._fit_from_document(BART._fit_document(fit))
+            @test same(back, fit) && back.coding_update === fit.coding_update
+        end
+        function recoded(fit, value)
+            d = deepcopy(BART._fit_document(fit))
+            d["fit"]["fields"]["coding_update"]["v"] = value
+            return d
+        end
+        for fit in (fixed, halfn, plain)
+            msg = message(() -> BART._fit_from_document(recoded(fit, "scale_shift_composed")))
+            @test occursin("corrupt fit record", msg) && occursin("coding_update", msg)
+        end
+        @test BART._fit_from_document(recoded(composed, "scale_shift")).coding_update ===
+              :scale_shift
+        # A format-14 sampled-scale record loads as :conditional.
+        old = deepcopy(BART._fit_document(composed))
+        old["version"] = 14
+        BART._strip_added_fields!(old["fit"], 14)
+        @test BART._fit_from_document(old).coding_update === :conditional
+    end
+
     @testset "12. threads" begin
         # A seeded two-chain fit with random intercepts and adaptive coding
         # does not depend on the number of threads (every move draws from its
@@ -1736,7 +1881,8 @@ end
         f = bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 3, nsave = 8,
             nburn = 4, nchains = 2, seed = 11, treatment_intercept = true, groups = g,
             adaptive_coding = true, sample_leaf_scale_tau = true)
-        (f.level_translation, f.coding_update) === (:translation, :scale_shift) || error("record")
+        (f.level_translation, f.coding_update) === (:translation, :scale_shift_composed) ||
+            error("record")
         print(Threads.nthreads(), " ", join(string.(vcat(vec(f.tau0), vec(f.sigma), vec(f.b0),
             vec(f.b1), vec(f.rfx_effects), ate(f))), ","))
         """

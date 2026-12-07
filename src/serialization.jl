@@ -229,7 +229,12 @@
 # `coding_update` must be `:none` exactly without adaptive coding. A record
 # with `:conditional` under adaptive coding, or `:none` next to an all-ones
 # column, comes only from the internal switches of the tests and is
-# accepted. No fingerprint changes: a `BCFFit` has none.
+# accepted. Amendment 1 of that note (before any release; the format stays
+# 15) adds the value `:scale_shift_composed` (V-S1, V-S2, then B2, the
+# default with a sampled treatment leaf scale), valid only with adaptive
+# coding and a sampled, not half-normal, treatment leaf scale; a record with
+# `:scale_shift` and a sampled scale (made at 5fb1954, or with the explicit
+# switch) stays valid. No fingerprint changes: a `BCFFit` has none.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 15
@@ -912,11 +917,20 @@ function _check_loaded(fit::BCFFit)
             "a BCFFit's level_translation is :translation but its random-effects basis has " *
             "no all-ones column")
     end
-    fit.coding_update in (:scale_shift, :conditional, :none) || _throw_corrupt(
-        "a BCFFit's coding_update is $(repr(fit.coding_update))")
+    fit.coding_update in (:scale_shift_composed, :scale_shift, :conditional, :none) ||
+        _throw_corrupt("a BCFFit's coding_update is $(repr(fit.coding_update))")
     (fit.coding_update === :none) == !fit.adaptive_coding || _throw_corrupt(
         "a BCFFit's coding_update $(repr(fit.coding_update)) does not match its " *
         (fit.adaptive_coding ? "adaptive" : "fixed") * " coding")
+    # The composed coding moves (amendment 1) run only with a sampled
+    # treatment leaf scale.
+    if fit.coding_update === :scale_shift_composed
+        scale = fit.half_normal_tau ? "a half-normal" :
+                fit.tau_leaf_variance === nothing ? "a fixed" : "a sampled"
+        (fit.tau_leaf_variance !== nothing && !fit.half_normal_tau) || _throw_corrupt(
+            "a BCFFit's coding_update is :scale_shift_composed but its treatment leaf " *
+            "scale is $scale one, not sampled")
+    end
     return nothing
 end
 
