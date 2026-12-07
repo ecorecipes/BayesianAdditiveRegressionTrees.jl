@@ -24,7 +24,7 @@ with the truth.
 The binary samplers are exact: probit through the normal latent
 variables of Albert and Chib (1993), logit through the Pólya-Gamma
 variables of Polson, Scott and Windle (2013). The package’s manual page
-“Binary, Categorical and Time-to-Event Outcomes” lists where it differs
+“Binary and Categorical Outcomes” lists where it differs
 from BART 2.9.10.
 
 ## Setup

@@ -1,7 +1,9 @@
 # API Reference: fitting and prediction
 
-The rest of the API is listed on the [API overview](api.md). The mathematics of the
-model is on [The BART Model](model.md).
+The outcome objects and the split probabilities of a fit are on
+[Outcome Types and Split Priors](api_outcomes.md); the rest of the API is
+listed on the [API overview](api.md). The mathematics of the model is on
+[The BART Model](model.md).
 
 ## Fitting
 
@@ -82,16 +84,4 @@ fitted(::BARTFit)
 residuals(::BARTFit)
 response(::BARTFit)
 nobs(::BARTFit)
-```
-
-## Outcomes and split priors in a fit
-
-```@docs
-AbstractOutcome
-GaussianOutcome
-ProbitOutcome
-predict_latent
-class_probabilities
-split_probabilities
-posterior_inclusion_probabilities
 ```

@@ -23,8 +23,8 @@ The two packages do not fit identical models. BART's defaults differ (for
 example its cutpoint grid of 100 equally spaced points per predictor), its
 tree moves and its `abart` noise-variance update do not sample exactly the
 posteriors its documentation states, and `crisk.bart` overwrites the time
-cutpoints of its second model (see the Julia package's manual page "Binary,
-Categorical and Time-to-Event Outcomes" and its equivalence report for BART
+cutpoints of its second model (see the Julia package's manual page "Time-to-Event
+Outcomes" and its equivalence report for BART
 2.9.10). The numbers here are therefore not expected to match the Julia
 vignette's, and no equivalence is claimed.
 
