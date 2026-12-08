@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Tree Proposals · BayesianAdditiveRegressionTrees.jl</title><meta name="title" content="Tree Proposals · BayesianAdditiveRegressionTrees.jl"/><meta property="og:title" content="Tree Proposals · BayesianAdditiveRegressionTrees.jl"/><meta property="twitter:title" content="Tree Proposals · BayesianAdditiveRegressionTrees.jl"/><meta name="description" content="Documentation for BayesianAdditiveRegressionTrees.jl."/><meta property="og:description" content="Documentation for BayesianAdditiveRegressionTrees.jl."/><meta property="twitter:description" content="Documentation for BayesianAdditiveRegressionTrees.jl."/><meta property="og:url" content="https://ecorecipes.github.io/BayesianAdditiveRegressionTrees.jl/api_moves/"/><meta property="twitter:url" content="https://ecorecipes.github.io/BayesianAdditiveRegressionTrees.jl/api_moves/"/><link rel="canonical" href="https://ecorecipes.github.io/BayesianAdditiveRegressionTrees.jl/api_moves/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">BayesianAdditiveRegressionTrees.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../getting_started/">Getting Started</a></li><li><a class="tocitem" href="../model/">The BART Model</a></li><li><a class="tocitem" href="../predictors/">Predictors</a></li><li><span class="tocitem">Outcome Models</span><ul><li><a class="tocitem" href="../outcomes/">Binary and Categorical Outcomes</a></li><li><a class="tocitem" href="../time_to_event/">Time-to-Event Outcomes</a></li><li><a class="tocitem" href="../cloglog/">Complementary Log-Log Outcomes</a></li><li><a class="tocitem" href="../loglinear_multinomial/">Log-Linear Multinomial Outcomes</a></li><li><a class="tocitem" href="../loglinear_count/">Log-Linear Count Outcomes</a></li><li><a class="tocitem" href="../heteroskedastic/">Heteroskedastic Regression</a></li><li><a class="tocitem" href="../multivariate/">Multivariate and Mixed Outcomes</a></li></ul></li><li><span class="tocitem">Model Extensions</span><ul><li><a class="tocitem" href="../leaf_regression/">Leaf Regression on a Basis</a></li><li><a class="tocitem" href="../random_effects/">Random Effects</a></li><li><a class="tocitem" href="../composite/">Composite Models</a></li><li><a class="tocitem" href="../causal_forests/">Bayesian Causal Forests</a></li><li><a class="tocitem" href="../causal_forests_extensions/">Causal Forest Extensions</a></li><li><a class="tocitem" href="../softbart/">Soft Trees</a></li><li><a class="tocitem" href="../categorical_subsets/">Categorical Subsets and Varying Coefficients</a></li><li><a class="tocitem" href="../missing_data/">Missing Data, Variable Selection and Interactions</a></li><li><a class="tocitem" href="../bart_bma/">BART-BMA (Approximate)</a></li></ul></li><li><span class="tocitem">Samplers</span><ul><li><a class="tocitem" href="../gfr/">Grow-from-Root Warm Starts</a></li><li><a class="tocitem" href="../fixed_depth/">Fixed-Depth Trees and GPU Sampling</a></li><li><a class="tocitem" href="../particle_gibbs/">Particle Gibbs and Turing</a></li><li><a class="tocitem" href="../threading/">Threads Within a Chain</a></li></ul></li><li><a class="tocitem" href="../diagnostics/">Diagnostics</a></li><li><a class="tocitem" href="../integrations/">Integrations</a></li><li><a class="tocitem" href="../comparison/">Comparison with Other Engines</a></li><li><span class="tocitem">Compatibility Mode</span><ul><li><a class="tocitem" href="../compat/">Overview</a></li><li><a class="tocitem" href="../compat_api/">Variate Sources, Arithmetic and Profiles</a></li><li><a class="tocitem" href="../compat_stochtree/">The StochTree 0.4.5 Profile</a></li><li><a class="tocitem" href="../compat_stochtree_models/">StochTree 0.4.5: Grow-from-Root and Model Extensions</a></li></ul></li><li><a class="tocitem" href="../vignettes/">Vignettes</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../api/">Overview</a></li><li><a class="tocitem" href="../api_config/">Configuration and Data</a></li><li><a class="tocitem" href="../api_kernels/">Prior Calibration and Leaf Kernels</a></li><li><a class="tocitem" href="../api_fit/">Fitting and Prediction</a></li><li><a class="tocitem" href="../api_outcomes/">Outcome Types and Split Priors</a></li><li><a class="tocitem" href="../api_sampler/">The Sampler</a></li><li><a class="tocitem" href="../api_trees/">Trees and the Tree Prior</a></li><li class="is-active"><a class="tocitem" href>Tree Proposals</a><ul class="internal"><li><a class="tocitem" href="#Grow-and-prune-proposals"><span>Grow and prune proposals</span></a></li><li><a class="tocitem" href="#Change-and-swap-proposals"><span>Change and swap proposals</span></a></li></ul></li><li><a class="tocitem" href="../api_inspection/">Inspecting Trees</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">API Reference</a></li><li class="is-active"><a href>Tree Proposals</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Tree Proposals</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/main/docs/src/api_moves.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="API-Reference:-tree-proposals"><a class="docs-heading-anchor" href="#API-Reference:-tree-proposals">API Reference: tree proposals</a><a id="API-Reference:-tree-proposals-1"></a><a class="docs-heading-anchor-permalink" href="#API-Reference:-tree-proposals" title="Permalink"></a></h1><p>The Metropolis-Hastings proposals that change the structure of one tree. Trees, partitions and the tree prior are on <a href="../api_trees/">Trees and the Tree Prior</a>; the other API pages are listed on the <a href="../api/">API overview</a>.</p><h2 id="Grow-and-prune-proposals"><a class="docs-heading-anchor" href="#Grow-and-prune-proposals">Grow and prune proposals</a><a id="Grow-and-prune-proposals-1"></a><a class="docs-heading-anchor-permalink" href="#Grow-and-prune-proposals" title="Permalink"></a></h2><p>One Metropolis-Hastings update of the structure of a single tree at fixed variances, with the leaf values integrated out. Every term of the acceptance ratio is returned in a <code>ProposalTrace</code>. These functions do not draw leaf values, do not sweep over an ensemble and do not update the noise variance: there is no sampler yet.</p><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.GrowPruneProposal"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.GrowPruneProposal"><code>BayesianAdditiveRegressionTrees.GrowPruneProposal</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">GrowPruneProposal(; grow_weight = 0.5, prune_weight = 0.5)
+GrowPruneProposal(config::TransitionConfig)</code></pre><p>The weights <code>a_g</code> and <code>a_p</code> of the grow and prune move types, both positive. They are renormalized over the move types available in the current tree (<a href="#BayesianAdditiveRegressionTrees.move_probabilities"><code>move_probabilities</code></a>), so only their ratio matters, and only in a tree where both moves are available. The rule of a grow is proposed from the prior rule measure of the node (see <a href="../api_trees/#BayesianAdditiveRegressionTrees.TreePrior"><code>TreePrior</code></a>), normalized over the variables eligible at the node.</p><p>The weights change the transition kernel, not the posterior target. The second method takes them from a <a href="../api_config/#BayesianAdditiveRegressionTrees.TransitionConfig"><code>TransitionConfig</code></a>. A kernel with change and swap moves as well is a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a>; a <code>GrowPruneProposal</code> behaves exactly as a <code>MoveProposal</code> with zero change and swap weights.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; proposal = GrowPruneProposal(; grow_weight = 0.75, prune_weight = 0.25);
+
+julia&gt; proposal.grow_weight, proposal.prune_weight
+(0.75, 0.25)
+
+julia&gt; GrowPruneProposal(; grow_weight = 0.0)
+ERROR: ArgumentError: grow_weight must be positive, got 0.0
+[...]</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L60-L91">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.move_probabilities"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.move_probabilities"><code>BayesianAdditiveRegressionTrees.move_probabilities</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">move_probabilities(state::TreeState, proposal::GrowPruneProposal)
+move_probabilities(state::TreeState, proposal::MoveProposal)</code></pre><p>Return the probabilities with which each move type is attempted from the tree of <code>state</code>: <code>(grow = m_g, prune = m_p)</code> for a <code>GrowPruneProposal</code>, and <code>(grow, prune, change, swap)</code> for a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a>. A move type is available when it has somewhere to act: grow when <code>state.ngrowable &gt; 0</code>, prune when <code>state.tree.ncherries &gt; 0</code>, change when the tree has an internal node and swap when it has two. The weights of <code>proposal</code> are renormalized over the available types, so a tree where only one type is available attempts it with probability one, and a root that has a legal rule has <code>m_g = 1</code>. When none is available every probability is zero and the step is a self-loop.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; proposal = GrowPruneProposal(; grow_weight = 0.75, prune_weight = 0.25);
+
+julia&gt; move_probabilities(TreeState(data, TreePrior()), proposal)
+(grow = 1.0, prune = 0.0)
+
+julia&gt; tree = Tree();
+
+julia&gt; grow!(tree, 1, 1, 2);
+
+julia&gt; move_probabilities(TreeState(tree, data, TreePrior()), proposal)
+(grow = 0.75, prune = 0.25)
+
+julia&gt; move_probabilities(TreeState(tree, data, TreePrior(; max_depth = 1)), proposal)
+(grow = 0.0, prune = 1.0)
+
+julia&gt; move_probabilities(TreeState(tree, data, TreePrior()),
+           MoveProposal(; grow_weight = 0.25, prune_weight = 0.25, change_weight = 0.5,
+           swap_weight = 0.5))     # one internal node: no swap
+(grow = 0.25, prune = 0.25, change = 0.5, swap = 0.0)</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L210-L252">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.ProposalWorkspace"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.ProposalWorkspace"><code>BayesianAdditiveRegressionTrees.ProposalWorkspace</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">ProposalWorkspace(data::BARTData; weights = nothing)</code></pre><p>The scratch buffers a proposal writes to, and the record of the proposal that is pending. One workspace serves every tree of a chain in turn; use one per chain, since it is not safe to share between threads.</p><p>It holds two index buffers of one entry per training row, three small buffers for the enumeration of legal rules, per-node buffers for the proposed rules, ranges and statistics of a change or a swap, and, between a proposal and its <a href="#BayesianAdditiveRegressionTrees.commit!"><code>commit!</code></a> or <a href="#BayesianAdditiveRegressionTrees.rollback!"><code>rollback!</code></a>, the record of the proposed move. Creating it is the only allocation the proposal functions need, apart from enlarging the per-node buffers the first time a tree has more than 63 nodes.</p><p><code>weights</code> are known precision weights of the training rows (observation <code>i</code> has noise variance <code>v / weights[i]</code>); every leaf statistic a proposal computes then uses them. The default is unit weights. The weights are copied; the vector <code>workspace.weights</code> may be overwritten in place (all positive and finite, one per row) to change them, and an empty vector means unit weights.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; workspace = ProposalWorkspace(data)
+ProposalWorkspace{Float64}(4 observations, 1 predictors, no proposal pending)</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L436-L468">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.ProposalTrace"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>BayesianAdditiveRegressionTrees.ProposalTrace</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">ProposalTrace</code></pre><p>Every term of one proposed move, as returned by <a href="#BayesianAdditiveRegressionTrees.propose!"><code>propose!</code></a>, <a href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>propose_grow!</code></a>, <a href="#BayesianAdditiveRegressionTrees.propose_prune!"><code>propose_prune!</code></a>, <a href="#BayesianAdditiveRegressionTrees.propose_change!"><code>propose_change!</code></a>, <a href="#BayesianAdditiveRegressionTrees.propose_swap!"><code>propose_swap!</code></a> and <a href="#BayesianAdditiveRegressionTrees.structure_step!"><code>structure_step!</code></a>. <code>T</code> is the current tree and <code>T&#39;</code> the proposed one. All logarithms are natural and all fields are plain numbers.</p><p><strong>Fields</strong></p><ul><li><code>move</code>: <code>:grow</code>, <code>:prune</code>, <code>:change</code>, <code>:swap</code>, or <code>:none</code> when no move is available (a self-loop; every other field is then zero, the counts excepted).</li><li><code>node</code>: the leaf that is grown, the cherry that is pruned, the node whose rule is changed, or the parent of a swap; called <code>u</code>. <code>partner</code>: for a swap, the child that was drawn; otherwise 0.</li><li><code>variable</code>, <code>cutpoint</code>: the rule added to or removed from <code>u</code> for a grow or a prune, and the rule of <code>u</code> in <code>T</code> for a change or a swap. <code>variable_to</code>, <code>cutpoint_to</code>: the rule of <code>u</code> in <code>T&#39;</code> (the added rule for a grow, zero for a prune).</li><li><code>n_grow_from</code>, <code>n_prune_from</code>, <code>n_change_from</code>, <code>n_swap_from</code>: <code>|G(T)|</code>, <code>|P(T)|</code>, the number of internal nodes and the number of internal nodes other than the root, the candidates of the four move types in <code>T</code>. The <code>_to</code> fields are the same counts in <code>T&#39;</code>, each counted in its own tree.</li><li><code>log_move_forward</code>: log probability of the move type in <code>T</code>. <code>log_node_forward</code>: log probability of choosing <code>u</code> (for a swap, of choosing any candidate that leads to <code>T&#39;</code>). <code>log_rule_forward</code>: log proposal mass of the new rule for a grow or a change, zero for a prune or a swap. <code>log_q_forward</code>: their sum, <code>log q(T&#39; | T)</code>.</li><li><code>log_move_reverse</code>, <code>log_node_reverse</code>, <code>log_rule_reverse</code>, <code>log_q_reverse</code>: the same for the reverse move from <code>T&#39;</code>, <code>log q(T | T&#39;)</code>. For a prune the rule mass is in <code>log_rule_reverse</code>, and for a change it is the mass of the old rule.</li><li>For a grow or a prune, the factors of the prior, always for <code>u</code> and its two children in the larger of the two trees: <code>log_split = log p_u</code>, <code>log_rule_prior = log π_u(rule)</code>, <code>log_left_terminal = log(1 - p_L)</code>, <code>log_right_terminal = log(1 - p_R)</code> (zero for a child that is forced terminal) and <code>log_node_terminal = log(1 - p_u)</code>. Zero for a change or a swap.</li><li><code>log_subtree_prior_from</code>, <code>log_subtree_prior_to</code>: the sum of the log prior factors of the nodes of the subtree of <code>u</code>, in <code>T</code> and in <code>T&#39;</code>; the factors of every other node are the same in both trees. For a change or a swap this is the whole prior term: every rule mass, split probability and forced-terminal status below <code>u</code> is recomputed in <code>T&#39;</code>. It is <code>-Inf</code> in <code>T&#39;</code> when <code>T&#39;</code> is outside the support of the prior (a rule below <code>u</code> no longer legal, or, under the globally conditioned prior, a leaf with too few training rows).</li><li><code>log_prior_ratio = log p(T&#39;) - log p(T)</code>: for a grow, <code>log_split + log_rule_prior + log_left_terminal + log_right_terminal - log_node_terminal</code>; for a prune, the negative of that; for a change or a swap, <code>log_subtree_prior_to - log_subtree_prior_from</code>. Under <code>constraint_policy = :globally_conditioned_prior</code> (<a href="../api_trees/#BayesianAdditiveRegressionTrees.TreePrior"><code>TreePrior</code></a>) it is <code>-Inf</code> for a proposed tree with a leaf of fewer than <code>min_leaf_n</code> training rows: the proposed tree is outside the support, <code>log_accept</code> is <code>-Inf</code> and the move is always rejected.</li><li><code>loglik_from</code>, <code>loglik_to</code>: the integrated log likelihood of the leaves the move replaces and of those it creates. <code>loglik_delta</code> is their difference.</li><li><code>log_accept = loglik_delta + log_prior_ratio + log_q_reverse - log_q_forward</code>, the log Metropolis-Hastings ratio <code>log A</code>. The move is accepted with probability <code>min(1, A)</code>.</li></ul><p>The rule mass under the prior (<code>log_rule_prior</code>) and under the proposal (<code>log_rule_forward</code> or <code>log_rule_reverse</code>) are separate fields. They are equal while the rule is proposed from the prior, and then cancel in <code>log_accept</code>. They differ under <code>variable_mass = :uniform_all_variables</code>: the proposal draws the variable among those eligible at the node, the prior gives it its share of all variables, and the difference stays in <code>log_accept</code>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; trace = propose_grow!(state, ProposalWorkspace(data), data, prior,
+           GrowPruneProposal(), r, 0.5, 0.25, 1, 1, 2);
+
+julia&gt; trace.move, trace.n_grow_from, trace.n_prune_to
+(:grow, 1, 1)
+
+julia&gt; exp(trace.log_q_forward) ≈ 1 / 3, exp(trace.log_q_reverse) ≈ 1.0
+(true, true)
+
+julia&gt; exp(trace.log_prior_ratio) ≈ (0.8 / 3) / (1 - 0.8)
+true
+
+julia&gt; round(trace.log_accept; digits = 6)
+2.367453</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L277-L377">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.propose_grow!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>BayesianAdditiveRegressionTrees.propose_grow!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">propose_grow!(state, workspace, data, prior, proposal, r, v, tau2,
+              node, variable, cutpoint) -&gt; ProposalTrace</code></pre><p>Propose growing the leaf <code>node</code> of <code>state</code> with the rule <code>(variable, cutpoint)</code>, and return the <a href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>ProposalTrace</code></a> of that move: the probability with which <a href="#BayesianAdditiveRegressionTrees.propose!"><code>propose!</code></a> would have proposed it, the probability of the reverse prune, the prior ratio, the change in integrated log likelihood at noise variance <code>v</code> and leaf variance <code>tau2</code>, and the log acceptance ratio. Nothing is drawn; the move is given.</p><p><code>node</code> must be a leaf with a legal rule and the rule must be legal there (<a href="../api_trees/#BayesianAdditiveRegressionTrees.legal_rules"><code>legal_rules</code></a>); anything else is an <code>ArgumentError</code>. <code>r</code> is the residual vector the cached statistics of <code>state</code> were computed from (<a href="../api_trees/#BayesianAdditiveRegressionTrees.refresh_leaf_stats!"><code>refresh_leaf_stats!</code></a>). <code>proposal</code> is a <a href="#BayesianAdditiveRegressionTrees.GrowPruneProposal"><code>GrowPruneProposal</code></a> or a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a>.</p><p>The tree and the partition are not changed. The proposal is left pending in <code>workspace</code>: <a href="#BayesianAdditiveRegressionTrees.commit!"><code>commit!</code></a> applies it and <a href="#BayesianAdditiveRegressionTrees.rollback!"><code>rollback!</code></a> discards it. A new proposal replaces a pending one.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; trace = propose_grow!(state, workspace, data, prior, GrowPruneProposal(), r,
+           0.5, 0.25, 1, 1, 1);
+
+julia&gt; round(trace.loglik_delta; digits = 6), round(trace.log_accept; digits = 6)
+(0.421762, 1.808056)
+
+julia&gt; tree_key(state.tree)     # still the root: the proposal is pending
+&quot;.&quot;
+
+julia&gt; commit!(state, workspace);
+
+julia&gt; tree_key(state.tree)
+&quot;(1:1 . .)&quot;</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1029-L1081">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.propose_prune!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.propose_prune!"><code>BayesianAdditiveRegressionTrees.propose_prune!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">propose_prune!(state, workspace, data, prior, proposal, r, v, tau2, node)
+    -&gt; ProposalTrace</code></pre><p>Propose pruning <code>node</code> of <code>state</code>, an internal node whose two children are leaves, and return the <a href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>ProposalTrace</code></a> of that move. It is the exact reverse of the grow that would recreate the node: the forward probability is that of choosing the prune move and this node, the reverse probability is that of choosing the grow move, this leaf and the rule being removed in the pruned tree, and the prior ratio is the reciprocal of the grow&#39;s. Every count is taken in the tree it belongs to.</p><p>The arguments are those of <a href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>propose_grow!</code></a>. The tree is not changed; the proposal is left pending in <code>workspace</code>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia&gt; tree = Tree();
+
+julia&gt; grow!(tree, 1, 1, 1);
+
+julia&gt; state = TreeState(tree, data, prior);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; trace = propose_prune!(state, ProposalWorkspace(data), data, prior,
+           GrowPruneProposal(), r, 0.5, 0.25, 1);
+
+julia&gt; exp(trace.log_q_forward) ≈ 1.0, exp(trace.log_q_reverse) ≈ 1 / 3
+(true, true)
+
+julia&gt; round(trace.log_accept; digits = 6)     # the negative of the grow&#39;s
+-1.808056</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1105-L1148">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.propose!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.propose!"><code>BayesianAdditiveRegressionTrees.propose!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">propose!(rng, state, workspace, data, prior, proposal, r, v, tau2) -&gt; ProposalTrace</code></pre><p>Draw one proposal for the tree of <code>state</code> and return its <a href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>ProposalTrace</code></a>. The move type is drawn with <a href="#BayesianAdditiveRegressionTrees.move_probabilities"><code>move_probabilities</code></a>. A grow picks one of the <code>state.ngrowable</code> leaves that have a legal rule uniformly, then a rule from the rule measure of that leaf: a variable among those with a legal rule in proportion to its weight, then one of its legal cutpoints uniformly. A prune picks one of the <code>state.tree.ncherries</code> prunable nodes uniformly. With a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a>, a change picks an internal node uniformly and a rule from its rule measure, and a swap picks an internal node other than the root uniformly (<a href="#BayesianAdditiveRegressionTrees.propose_change!"><code>propose_change!</code></a>, <a href="#BayesianAdditiveRegressionTrees.propose_swap!"><code>propose_swap!</code></a>).</p><p>Nothing is redrawn until valid. A grow or a prune is always a legal move; a change or a swap whose proposed tree is outside the support has <code>log_accept == -Inf</code>. When no move is available (the root has no legal rule) the trace has <code>move == :none</code>, no random number is used and nothing is left pending.</p><p>The tree is not changed: the proposal is pending in <code>workspace</code> until <a href="#BayesianAdditiveRegressionTrees.commit!"><code>commit!</code></a> or <a href="#BayesianAdditiveRegressionTrees.rollback!"><code>rollback!</code></a>. After the workspace has been created the call allocates nothing. <code>r</code>, <code>v</code> and <code>tau2</code> are as in <a href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>propose_grow!</code></a>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees, Random
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior();
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; trace = propose!(Xoshiro(1), state, workspace, data, prior, GrowPruneProposal(),
+           r, 0.5, 0.25);
+
+julia&gt; trace.move, trace.node, exp(trace.log_q_forward) ≈ 1 / 3
+(:grow, 1, true)
+
+julia&gt; constant = BARTData(ones(4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; trace = propose!(Xoshiro(1), TreeState(constant, prior), ProposalWorkspace(constant),
+           constant, prior, GrowPruneProposal(), r, 0.5, 0.25);
+
+julia&gt; trace.move
+:none</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1377-L1433">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.commit!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.commit!"><code>BayesianAdditiveRegressionTrees.commit!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">commit!(state::TreeState, workspace::ProposalWorkspace) -&gt; state</code></pre><p>Apply the proposal pending in <code>workspace</code> to <code>state</code>: copy the rearranged rows into the index buffer, edit the tree, and store the range, the statistics and the legal-rule flag of every new or changed node and the updated count of growable leaves. New leaves have value zero; a change or a swap leaves the leaf values as they were (the sampler redraws them). Afterwards nothing is pending.</p><p>It is an <code>ArgumentError</code> to call it with no proposal pending, or with a proposal that was made for a different state. Nothing is allocated while the tree has spare capacity (see <a href="../api_trees/#BayesianAdditiveRegressionTrees.TreeState"><code>TreeState</code></a>).</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior();
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; propose_grow!(state, workspace, data, prior, GrowPruneProposal(), r, 0.5, 0.25,
+           1, 1, 2);
+
+julia&gt; commit!(state, workspace);
+
+julia&gt; tree_key(state.tree), state.stats[2].sum, state.stats[3].sum
+(&quot;(1:2 . .)&quot;, -1.5, 1.5)
+
+julia&gt; commit!(state, workspace)
+ERROR: ArgumentError: a proposal must be pending in the workspace, got a workspace with none
+[...]</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1502-L1545">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.rollback!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.rollback!"><code>BayesianAdditiveRegressionTrees.rollback!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">rollback!(state::TreeState, workspace::ProposalWorkspace) -&gt; state</code></pre><p>Discard the proposal pending in <code>workspace</code>. A proposal writes only to the workspace, so there is nothing to undo: the tree, the index buffer and the cached statistics of <code>state</code> are exactly as they were before the proposal, bit for bit. Calling it with nothing pending is allowed and does nothing; a proposal made for a different state is an <code>ArgumentError</code>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior();
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; propose_grow!(state, workspace, data, prior, GrowPruneProposal(), r, 0.5, 0.25,
+           1, 1, 2);
+
+julia&gt; workspace
+ProposalWorkspace{Float64}(4 observations, 1 predictors, a grow pending)
+
+julia&gt; rollback!(state, workspace);
+
+julia&gt; tree_key(state.tree), workspace
+(&quot;.&quot;, ProposalWorkspace{Float64}(4 observations, 1 predictors, no proposal pending))</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1562-L1599">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.structure_step!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.structure_step!"><code>BayesianAdditiveRegressionTrees.structure_step!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">structure_step!(rng, state, workspace, data, prior, proposal, r, v, tau2)
+    -&gt; (trace::ProposalTrace, accepted::Bool)</code></pre><p>Perform one Metropolis-Hastings update of the structure of one tree at fixed noise variance <code>v</code> and leaf variance <code>tau2</code>, with the leaf values integrated out: draw a proposal with <a href="#BayesianAdditiveRegressionTrees.propose!"><code>propose!</code></a>, accept it when <code>log(U) &lt; min(0, trace.log_accept)</code> for a uniform <code>U</code>, and <a href="#BayesianAdditiveRegressionTrees.commit!"><code>commit!</code></a> or <a href="#BayesianAdditiveRegressionTrees.rollback!"><code>rollback!</code></a> accordingly. The kernel leaves the posterior of the tree given <code>r</code>, <code>v</code> and <code>tau2</code> invariant and satisfies detailed balance with respect to it, for a <a href="#BayesianAdditiveRegressionTrees.GrowPruneProposal"><code>GrowPruneProposal</code></a> and a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a> alike.</p><p>When no move is available the step is a self-loop: the trace has <code>move == :none</code>, <code>accepted</code> is <code>false</code> and no random number is used. The uniform <code>U</code> is drawn for every real proposal, including those with <code>log_accept &gt;= 0</code>.</p><p><code>r</code> holds the residuals the tree is fitted to, one per training row, and <code>state</code> must hold their statistics (<a href="../api_trees/#BayesianAdditiveRegressionTrees.refresh_leaf_stats!"><code>refresh_leaf_stats!</code></a>). Leaf values are not drawn here; after the step the statistics of every leaf are in <code>state.stats</code>, current for <code>r</code>, ready for <a href="../api_kernels/#BayesianAdditiveRegressionTrees.draw_leaf_mean"><code>draw_leaf_mean</code></a>. After warm-up, and while the tree has spare capacity, the call allocates nothing.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees, Random
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia&gt; state = TreeState(data, prior);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; trace, accepted = structure_step!(Xoshiro(1), state, workspace, data, prior,
+           GrowPruneProposal(), r, 0.5, 0.25);
+
+julia&gt; trace.move, accepted, trace.log_accept &gt; 0     # every grow from this root is accepted
+(:grow, true, true)
+
+julia&gt; state.tree.nleaves, validate_state(state, data, prior, r)
+(2, true)</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1606-L1656">source</a></section></details></article><h2 id="Change-and-swap-proposals"><a class="docs-heading-anchor" href="#Change-and-swap-proposals">Change and swap proposals</a><a id="Change-and-swap-proposals-1"></a><a class="docs-heading-anchor-permalink" href="#Change-and-swap-proposals" title="Permalink"></a></h2><p>Listed here so that the manual includes every exported docstring; the moves are the milestone M5 sampler work and their docstrings describe them.</p><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.MoveProposal"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>BayesianAdditiveRegressionTrees.MoveProposal</code></a> — <span class="docstring-category">Type</span></summary><section><div><pre><code class="language-julia hljs">MoveProposal(; grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0,
+             swap_weight = 0.0)
+MoveProposal(config::TransitionConfig)
+MoveProposal(proposal::GrowPruneProposal)</code></pre><p>The weights of the four move types of the local Metropolis-Hastings tree kernel: grow and prune, which must be positive, and change and swap, which may be zero (that type is then never proposed). In each tree the weights are renormalized over the types available there (<a href="#BayesianAdditiveRegressionTrees.move_probabilities"><code>move_probabilities</code></a>): grow when a leaf has a legal rule, prune when a node has two leaf children, change when the tree has an internal node and swap when it has two.</p><ul><li><em>Change</em>: an internal node is chosen uniformly and given a new rule drawn from its rule measure (which may return its current rule).</li><li><em>Swap</em>: an internal node other than the root is chosen uniformly and exchanges its rule with its parent&#39;s; when its sibling is internal with the same rule, both children take the parent&#39;s rule.</li></ul><p>Both keep the shape of the tree and move training rows between the leaves below the changed node. Their acceptance ratios include the full change of the prior over that subtree, so they are exact for every tree prior of <a href="../api_trees/#BayesianAdditiveRegressionTrees.TreePrior"><code>TreePrior</code></a>, including rules that the cutpoint grid allows but that would leave a leaf with too few rows (such a proposal is rejected). The weights change the transition kernel, not the posterior target.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; proposal = MoveProposal(; change_weight = 0.4, swap_weight = 0.1);
+
+julia&gt; proposal.grow_weight, proposal.change_weight, proposal.swap_weight
+(0.5, 0.4, 0.1)
+
+julia&gt; MoveProposal(GrowPruneProposal()).change_weight
+0.0
+
+julia&gt; MoveProposal(; change_weight = -1.0)
+ERROR: ArgumentError: change_weight must be nonnegative, got -1.0
+[...]</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L105-L148">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.propose_change!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.propose_change!"><code>BayesianAdditiveRegressionTrees.propose_change!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">propose_change!(state, workspace, data, prior, proposal, r, v, tau2,
+                node, variable, cutpoint) -&gt; ProposalTrace</code></pre><p>Propose changing the rule of the internal node <code>node</code> of <code>state</code> to <code>(variable, cutpoint)</code>, and return the <a href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>ProposalTrace</code></a> of that move. The new rule must be one of the node&#39;s rule measure (<a href="../api_trees/#BayesianAdditiveRegressionTrees.legal_rules"><code>legal_rules</code></a> of the node); it may be the current rule, which proposes the current tree. <code>proposal</code> must be a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a> with a positive change weight; the other arguments are those of <a href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>propose_grow!</code></a>.</p><p>The rows of <code>node</code> are repartitioned below it under the new rule. The prior ratio is the ratio of the prior factors of every node of the subtree, each recomputed in the proposed tree, and is <code>-Inf</code> when a rule below <code>node</code> is no longer legal there (or, under the globally conditioned prior, when a leaf is left with fewer than <code>min_leaf_n</code> training rows): such a proposal is always rejected. The proposal is left pending in <code>workspace</code>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior(; alpha = 0.8, max_depth = 1);
+
+julia&gt; tree = Tree();
+
+julia&gt; grow!(tree, 1, 1, 1);
+
+julia&gt; state = TreeState(tree, data, prior);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; proposal = MoveProposal(; change_weight = 1.0);
+
+julia&gt; trace = propose_change!(state, ProposalWorkspace(data), data, prior, proposal,
+           r, 0.5, 0.25, 1, 1, 2);
+
+julia&gt; trace.move, trace.cutpoint, trace.cutpoint_to
+(:change, 1, 2)
+
+julia&gt; exp(trace.log_rule_forward) ≈ 1 / 3, trace.log_prior_ratio
+(true, 0.0)</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1161-L1209">source</a></section></details></article><article><details class="docstring" open="true"><summary id="BayesianAdditiveRegressionTrees.propose_swap!"><a class="docstring-binding" href="#BayesianAdditiveRegressionTrees.propose_swap!"><code>BayesianAdditiveRegressionTrees.propose_swap!</code></a> — <span class="docstring-category">Function</span></summary><section><div><pre><code class="language-julia hljs">propose_swap!(state, workspace, data, prior, proposal, r, v, tau2, node)
+    -&gt; ProposalTrace</code></pre><p>Propose the swap drawn at <code>node</code>, an internal node whose parent is internal (any internal node but the root): the parent takes the rule of <code>node</code> and <code>node</code> takes the parent&#39;s. When the sibling of <code>node</code> is internal with the same rule as <code>node</code>, both children take the parent&#39;s rule. Return the <a href="#BayesianAdditiveRegressionTrees.ProposalTrace"><code>ProposalTrace</code></a>; its <code>node</code> is the parent and its <code>partner</code> is <code>node</code>. <code>proposal</code> must be a <a href="#BayesianAdditiveRegressionTrees.MoveProposal"><code>MoveProposal</code></a> with a positive swap weight; the other arguments are those of <a href="#BayesianAdditiveRegressionTrees.propose_grow!"><code>propose_grow!</code></a>.</p><p>The forward and reverse probabilities count every candidate that leads from one tree to the other (two when both children are swapped), and the prior ratio covers the whole subtree of the parent, as for <a href="#BayesianAdditiveRegressionTrees.propose_change!"><code>propose_change!</code></a>. The proposal is left pending in <code>workspace</code>.</p><p><strong>Example</strong></p><pre><code class="language-julia-repl hljs">julia&gt; using BayesianAdditiveRegressionTrees
+
+julia&gt; data = BARTData(hcat([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 0.0, 1.0]), [1.0, 2.0, 4.0, 5.0]);
+
+julia&gt; prior = TreePrior();
+
+julia&gt; tree = Tree();
+
+julia&gt; left, _ = grow!(tree, 1, 1, 2);     # x1 &lt;= 1.5
+
+julia&gt; grow!(tree, left, 2, 1);            # then x2 &lt;= 0.5
+
+julia&gt; state = TreeState(tree, data, prior);
+
+julia&gt; r = [-1.0, -0.5, 0.5, 1.0];
+
+julia&gt; refresh_leaf_stats!(state, r);
+
+julia&gt; workspace = ProposalWorkspace(data);
+
+julia&gt; trace = propose_swap!(state, workspace, data, prior,
+           MoveProposal(; swap_weight = 1.0), r, 0.5, 0.25, left);
+
+julia&gt; trace.move, (trace.variable, trace.cutpoint), (trace.variable_to, trace.cutpoint_to)
+(:swap, (1, 2), (2, 1))
+
+julia&gt; commit!(state, workspace);
+
+julia&gt; tree_key(state.tree)
+&quot;(2:1 (1:2 . .) .)&quot;</code></pre></div><a class="docs-sourcelink" target="_blank" href="https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl/blob/a89db97619545458d55eb1119f2b347b312d0215/src/proposals.jl#L1234-L1285">source</a></section></details></article></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../api_trees/">« Trees and the Tree Prior</a><a class="docs-footer-nextpage" href="../api_inspection/">Inspecting Trees »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Tuesday 8 December 2026 15:50">Tuesday 8 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
