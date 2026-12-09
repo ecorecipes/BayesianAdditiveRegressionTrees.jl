@@ -46,8 +46,8 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         @test added["BCFFit"] == Set(["nosplit_penalty_mu", "nosplit_penalty_tau",
             "adaptive_coding", "b0", "b1", "arm_variances", "sigma1"])
         # Version 7 (gap 10, subset split rules in particle Gibbs) follows.
-        @test BART._FIT_FORMAT_VERSION == 15
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+        @test BART._FIT_FORMAT_VERSION == 16
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
         for (type, list) in BART._FIELDS_ADDED_V6
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)
@@ -85,14 +85,16 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         save_fit(path, fit)
         @test isequal(BART._fit_document(load_fit(path))["fit"], document["fit"])
         rm(path; force = true)
-        # Labelled 5, the first check to fail is that of version 6; an
+        # Labelled 5, the first check to fail is that of version 6 (for the
+        # composite with groups, its field of version 16, checked first); an
         # older label may fail first on a field of version 4 or 5.
         for version in (3, 4, 5)
             older = deepcopy(document)
             older["version"] = version
             message = message_of(() -> BART._fit_from_document(older))
             @test occursin("corrupt fit record", message)
-            version == 5 && @test occursin("version 6", message)
+            version == 5 &&
+                @test occursin(fit isa CompositeFit ? "version 16" : "version 6", message)
         end
     end
 

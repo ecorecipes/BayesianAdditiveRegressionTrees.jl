@@ -381,6 +381,13 @@ reference_transition(; kwargs...) =
     # Backlog gap 4: one model composing a mean forest, a basis, random
     # effects and a variance forest (bart_composite).
     _inc("test_composite.jl")
+    # The level translation of bart_random_effects and bart_composite, the
+    # detection of ridge directions by the column span (also in bcf) and fit
+    # format 16 (exact detection, closed forms along the move, iid exact
+    # posteriors, Geweke tests with data-coupled statistics and controls,
+    # unchanged draws, threads; uses the helpers of test_leaf_scale.jl,
+    # test_bcf_level_scale_moves.jl and test_composite.jl).
+    _inc("test_rfx_level_translation.jl")
     # The four branches merged into fit format 6 (gaps 4, 9, 21/30, 22) with
     # each other.
     _inc("test_format6_interactions.jl")

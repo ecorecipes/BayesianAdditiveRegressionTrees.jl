@@ -1008,14 +1008,22 @@ end
         base = (propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 6, nburn = 4,
             nchains = 2, seed = 9, groups = g)
         same(a, b) = isequal(BART._fit_document(a)["fit"], BART._fit_document(b)["fit"])
-        for (kw, Z) in (((;), z), ((; treatment_intercept = true), z),
-            ((; rfx_basis = hcat(ones(40), vec(X))), z),
-            ((; rfx_basis = hcat(ones(40), 1 .- z), treatment_intercept = true), z),
-            ((; adaptive_coding = true, rfx_basis = reshape(z, 40, 1)), z))
-            on = rt_fit(X, Z, y; base..., kw...)
-            off = rt_fit(X, Z, y; base..., kw..., _rfx_translation = :none)
+        # Without a direction of the exact-column rules (`_ridge_detection =
+        # :columns`; the last two bases have one in their column span, design
+        # note specs/rfx-level-ridge-and-detection, which records `:span`).
+        for (kw, Z, span) in (((;), z, false), ((; treatment_intercept = true), z, false),
+            ((; rfx_basis = hcat(ones(40), vec(X))), z, false),
+            ((; rfx_basis = hcat(ones(40), 1 .- z), treatment_intercept = true), z, true),
+            ((; adaptive_coding = true, rfx_basis = reshape(z, 40, 1)), z, true))
+            on = rt_fit(X, Z, y; base..., kw..., _ridge_detection = :columns)
+            off = rt_fit(X, Z, y; base..., kw..., _ridge_detection = :columns,
+                _rfx_translation = :none)
             @test on.rfx_translation === :none && off.rfx_translation === :none
             @test same(on, off)
+            @test rt_fit(X, Z, y; base..., kw...).rfx_translation === (span ? :span : :none)
+            # The switch suppresses the span's directions with a treatment
+            # part too.
+            span && @test same(rt_fit(X, Z, y; base..., kw..., _rfx_translation = :none), off)
         end
         # A matched basis changes the draws; the record says so.
         for kw in ((;), (; treatment_intercept = true), (; adaptive_coding = true))
@@ -1143,9 +1151,9 @@ end
             @test same(back, fit) && back.rfx_translation === fit.rfx_translation
         end
         document = BART._fit_document(moved)
-        @test document["version"] == 15 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
-        @test BART._FIELDS_ADDED[end - 1] == (14 => BART._FIELDS_ADDED_V14)
+        @test document["version"] == 16 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
+        @test BART._FIELDS_ADDED[end - 2] == (14 => BART._FIELDS_ADDED_V14)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V14) ==
               Dict("BCFFit" => ["rfx_translation"])
         # A format-13 record (also with [1 z]) loads with :none; nothing else

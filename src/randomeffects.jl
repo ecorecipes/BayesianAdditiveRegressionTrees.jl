@@ -20,7 +20,33 @@
 # with `f` the tree ensemble of an ordinary `BARTSampler`. The random effects
 # enter that sampler as known offsets (`set_offset!`), and one Gibbs sweep is
 # a sweep of the sampler (trees and sigma2 given the offsets) followed by the
-# three conditionals below given the partial residual `y* - f`.
+# three conditionals below given the partial residual `y* - f`, and then the
+# level translation.
+#
+# The level translation (design note specs/rfx-level-ridge-and-detection,
+# sections 2 and 4; provenance record
+# design note provenance/rfx-level-ridge-and-detection). When the forest and
+# the random effects share a direction on the training rows, Phi a = W u
+# (Phi = [1] for constant leaves, the leaf basis Z in `bart_composite`; found
+# exactly by src/ridgedetection.jl), the likelihood sees the forest's level
+# and the effects only through their sum. With the structures, alpha, s and
+# the leaf variance held, the weights w_t = (1/L_t)/H (L_t the leaves of tree
+# t, H = sum_t 1/L_t, h = 1/H; normative, design note specs/bcf-tau0-joint-update)
+# and directions A (forest side, a x d) and U (k x d),
+#
+#     theta_{t,l} -> theta_{t,l} + w_t A c,   xi_{jg} -> xi_{jg} - (U c)_j / alpha_j,
+#
+# leaves every training row unchanged, and c ~ N(P^{-1} r, P^{-1}) with
+#
+#     P = h A' Sigma^{-1} A + U' diag(G / (alpha_j^2 s_j)) U,
+#     r = -A' Sigma^{-1} sum_t w_t S_t + U' (sum_g xi_{jg} / (alpha_j s_j))_j
+#
+# (the priors alone; Sigma the current leaf variance, S_t the sum of tree t's
+# leaves) is a Gibbs step along the ridge (`_rfx_level_translate!`). It runs
+# at every sweep, the grow-from-root sweeps included, after the random
+# effects and before their offsets are set, and draws d normals from the
+# sampler's stream. The fit records the rule that found the directions
+# (`level_translation`).
 
 # The random-effects block and its state on the transformed scale.
 mutable struct _RandomEffectsState
@@ -164,6 +190,171 @@ function _rfx_effects!(out::Vector{Float64}, st::_RandomEffectsState)
     return out
 end
 
+# ─── The level translation (file header) ────────────────────────────────────
+
+# The directions of the level translation: the forest side A (a x d; a = 1
+# for constant leaves, the leaf basis's p otherwise) and the random effects'
+# side U (k x d), with Phi A = W U on every training row.
+struct _RfxRidge
+    A::Matrix{Float64}
+    U::Matrix{Float64}
+end
+
+#     _rfx_ridge(Z, W, rule) -> (ridge or nothing, record)
+#
+# The move's directions (`_rfx_ridge_directions`, src/ridgedetection.jl) for
+# constant leaves (`Z === nothing`) or the leaf basis `Z`, and the value the
+# fit records: `:translation` (every direction from the exact-column rule),
+# `:span` (one from M-2's general solution) or `:none`.
+function _rfx_ridge(Z, W::AbstractMatrix{Float64}, rule::Symbol)
+    found = _rfx_ridge_directions(Z, W, rule)
+    ridge = size(found.A, 2) == 0 ? nothing : _RfxRidge(found.A, found.U)
+    return (ridge, found.record)
+end
+
+#     _rfx_ridge_conditional(A, U, Sinv, h, level, st) -> (P, r)
+#
+# The conditional of the step c of the level translation (file header), a
+# pure function of the moved coordinates: the directions A and U, the leaf
+# precision Sigma^{-1} (a x a), h = 1/H, the forest's level sum_t w_t S_t
+# (an a-vector) and the random effects' alpha, s and xi. A random-effects
+# column the directions move needs alpha_j != 0: otherwise
+# `NumericalStateError` naming it, before anything is changed.
+function _rfx_ridge_conditional(A::AbstractMatrix{Float64}, U::AbstractMatrix{Float64},
+    Sinv::AbstractMatrix{Float64}, h::Float64, level::AbstractVector{Float64},
+    st::_RandomEffectsState)
+    k, G = size(st.xi)
+    P = h .* (A' * Sinv * A)
+    r = -(A' * (Sinv * level))
+    for j in 1:k
+        any(!iszero, view(U, j, :)) || continue
+        a, s = st.alpha[j], st.s[j]
+        a == 0 && throw(NumericalStateError(
+            "the level translation of the random effects divides by the working parameter " *
+            "alpha[$j], which is zero"))
+        Uj = view(U, j, :)
+        P .+= (G / (a * a * s)) .* (Uj * Uj')
+        r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
+    end
+    return (P, r)
+end
+
+#     _rfx_forest_level(sampler) -> (w, h, level, Sinv)
+#
+# The weights w_t = (1/L_t)/H and h = 1/H of the forest (`leaves(tree)`
+# counted by the tree's leaf count; `_bcf_translation_weights`), its level
+# sum_t w_t S_t over the leaves (not the node slots) and the current leaf
+# precision: 1/tau2 from the sampler's current tau2 for constant leaves, the
+# `BasisSampler`'s current leaf precision for a leaf basis.
+function _rfx_forest_level(s::BARTSampler)
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, s.trees))
+    level = 0.0
+    for (t, state) in enumerate(s.trees)
+        tree = state.tree
+        for leaf in leaves(tree)
+            level += w[t] * Float64(tree.value[leaf])
+        end
+    end
+    return (w, h, [level], fill(1 / Float64(s.tau2), 1, 1))
+end
+
+function _rfx_forest_level(s::BasisSampler)
+    p = size(s.basis, 2)
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, s.trees))
+    level = zeros(p)
+    for (t, state) in enumerate(s.trees)
+        beta = s.coefficients[t]
+        for leaf in leaves(state.tree), b in 1:p
+            level[b] += w[t] * beta[b, leaf]
+        end
+    end
+    return (w, h, level, s.leaf_precision)
+end
+
+# The forest side of the move (file header). Constant leaves: every leaf of
+# tree t by + w_t a c and the sampler's residual by - a c (a c the change of
+# the forest at every row; its target is left until the sweep's
+# `set_offset!`, whose `_refresh_target!` adds the change of the offsets
+# back, and for probit the next latent draw reads target + offset, which the
+# move leaves alone), with the magnitude of its residual check raised to
+# cover the new residual. Leaf basis: every leaf's coefficients by
+# + w_t A c, and `partial` (y* - f, from which the composite sets the
+# residual y* - u - f) by - W_i' U c, equal to Z_i' A c.
+function _rfx_shift_forest!(s::BARTSampler{T}, w::Vector{Float64}, ridge::_RfxRidge,
+    c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState) where {T}
+    dm = (ridge.A*c)[1]
+    for (t, state) in enumerate(s.trees)
+        tree = state.tree
+        step = w[t] * dm
+        for leaf in leaves(tree)
+            tree.value[leaf] = T(Float64(tree.value[leaf]) + step)
+        end
+    end
+    largest = s.magnitude
+    for i in eachindex(s.residual)
+        s.residual[i] = T(Float64(s.residual[i]) - dm)
+        largest = max(largest, abs(s.residual[i]))
+    end
+    s.magnitude = largest
+    return nothing
+end
+
+function _rfx_shift_forest!(s::BasisSampler, w::Vector{Float64}, ridge::_RfxRidge,
+    c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState)
+    dA = ridge.A * c
+    p = length(dA)
+    for (t, state) in enumerate(s.trees)
+        beta = s.coefficients[t]
+        step = w[t]
+        for leaf in leaves(state.tree), b in 1:p
+            beta[b, leaf] += step * dA[b]
+        end
+    end
+    du = ridge.U * c
+    W = st.basis
+    for i in eachindex(partial)
+        change = 0.0
+        for j in eachindex(du)
+            change += W[i, j] * du[j]
+        end
+        partial[i] -= change
+    end
+    return nothing
+end
+
+#     _rfx_level_translate!(mean, st, effects, partial, ridge) -> c
+#
+# The level translation (file header) after the random-effects block: c
+# from its conditional (d normals from the mean sampler's stream), the forest
+# moved (`_rfx_shift_forest!`), xi_{jg} -> xi_{jg} - (U c)_j / alpha_j for
+# every group, and `effects` recomputed. The caller then sets the offsets.
+function _rfx_level_translate!(mean, st::_RandomEffectsState, effects::Vector{Float64},
+    partial::Vector{Float64}, ridge::_RfxRidge)
+    w, h, level, Sinv = _rfx_forest_level(mean)
+    P, r = _rfx_ridge_conditional(ridge.A, ridge.U, Sinv, h, level, st)
+    F = cholesky(Symmetric(P))
+    c = (F \ r) .+ (F.U \ randn(mean.rng, length(r)))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the level translation of the forest and the random effects, $c, is not finite"))
+    return _rfx_apply_translation!(mean, st, effects, partial, ridge, w, c)
+end
+
+# The state change of the level translation for the step c, with the
+# forest's weights w (`_rfx_forest_level`).
+function _rfx_apply_translation!(mean, st::_RandomEffectsState, effects::Vector{Float64},
+    partial::Vector{Float64}, ridge::_RfxRidge, w::Vector{Float64}, c::Vector{Float64})
+    _rfx_shift_forest!(mean, w, ridge, c, partial, st)
+    du = ridge.U * c
+    for j in axes(ridge.U, 1)
+        any(!iszero, view(ridge.U, j, :)) || continue
+        for g in axes(st.xi, 2)
+            st.xi[j, g] -= du[j] / st.alpha[j]
+        end
+    end
+    _rfx_effects!(effects, st)
+    return c
+end
+
 function _rfx_basis_matrix(basis, n::Int)
     basis === nothing && return ones(n, 1)
     B = basis isa AbstractVector ? reshape(collect(Float64, basis), :, 1) :
@@ -214,6 +405,10 @@ ensemble, of the group random effects and of the noise standard deviation.
   chain and their feature subsample (`0` and `nothing` without them).
 - `nosplit_penalty`: XBART's multiplier of the "no split" weight in those
   sweeps (`1.0` without it).
+- `level_translation`: the rule that found the direction of the level
+  translation (see [`bart_random_effects`](@ref)): `:translation`, an
+  all-ones column of the basis; `:span`, a combination of its columns;
+  `:none`, no direction (the move did not run).
 
 # Example
 
@@ -250,6 +445,8 @@ struct RandomEffectsFit
     num_features_subsample::Union{Nothing,Int}
     # XBART's no-split multiplier of those sweeps (fit format 11).
     nosplit_penalty::Float64
+    # The rule that found the level translation's direction (fit format 16).
+    level_translation::Symbol
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
@@ -287,6 +484,19 @@ transformed scale.
 One sweep is a sweep of a [`BARTSampler`](@ref) with the current random
 effects as offsets (trees and noise variance), then the group parameters,
 the working parameter and the variance components from their conditionals.
+When the basis reaches the constant on the training rows (a column of ones,
+as in the default basis, or a combination such as `[1 .- z  z]` for a binary
+`z`), only the sum of the forest's level and the effects' level is
+identified: every sweep then moves the two together by an exact
+translation whose conditional involves only the priors
+(`fit.level_translation` records `:translation` for an all-ones column,
+`:span` for a combination). The group effects `random_effects(fit)` returns
+share their overall level with the forest, a level set by the priors;
+compare centred effects. The constant is detected exactly, in real
+arithmetic on the stored values, so a complement computed in floating point
+(`1 .- x` for `x` given in decimals) may not qualify even though
+`x + (1 - x) == 1.0` evaluates true; to have the move, include an all-ones
+column or code indicators as integers.
 With `ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps: the
 trees are regrown from the root ([`grow_from_root!`](@ref)) against the
 response with the current random effects removed, then the random effects
@@ -328,10 +538,46 @@ true
 ```
 """
 function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
+    kwargs...)
+    # The rule of the level translation's detection is an internal switch of
+    # the tests (`_rfx_prepare`), refused here before any keyword reaches
+    # `BARTSampler`.
+    haskey(kwargs, :_rfx_level_rule) && throw(ArgumentError(
+        "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
+        "bart_random_effects, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the " *
+        "level translation always runs when the basis reaches the constant"))
+    prep = _rfx_prepare(X, y, groups; kwargs...)
+    parts = _run_chains(c -> _rfx_run_chain(prep, c), prep.nchains)
+    return _rfx_assemble(prep, parts)
+end
+
+# The fit from a prepared model and its chains' draws.
+function _rfx_assemble(prep, parts)
+    s1 = prep.first
+    return RandomEffectsFit(s1.data, _pool_chains([p.trees for p in parts]),
+        _pool_chains_last([p.effects for p in parts]),
+        _pool_chains_last([p.group_variance for p in parts]),
+        _chain_matrix([p.sigma for p in parts]), Vector{Any}(prep.labels), prep.basis,
+        prep.group, Vector{Float64}(s1.raw_weights), s1.weight_convention, prep.realized,
+        prep.draws, prep.warmup, prep.step, prep.nchains, prep.warm, prep.subsample,
+        prep.penalty, prep.level_translation)
+end
+
+#     _rfx_prepare(X, y, groups; ..., _rfx_level_rule = :span, kwargs...) -> NamedTuple
+#
+# Check the arguments of `bart_random_effects` and realize the model: the
+# run length, the chains' streams, the first chain's sampler (which checks
+# the sampler's keywords before any chain starts), the grow-from-root
+# options and the directions of the level translation (file header) with the
+# value the fit records. `_rfx_level_rule` is an internal switch of the tests
+# (design note specs/rfx-level-ridge-and-detection, section 8): `:span` (the
+# default: M-1, the smallest all-ones column, else M-2), `:columns` (M-1
+# only) or `:none` (no move). The tests build chains from it.
+function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
     basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
     num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
     rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
-    working_variance::Real = 1.0, kwargs...)
+    working_variance::Real = 1.0, _rfx_level_rule = :span, kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -353,6 +599,7 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
                             "$rfx_shape and $rfx_scale"))
     (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
         "working_variance must be positive and finite, got $working_variance"))
+    rule = _check_choice("_rfx_level_rule", _rfx_level_rule, (:span, :columns, :none))
     n = length(y)
     length(groups) == n || throw(ArgumentError(
         "groups must have one label per observation ($n), got $(length(groups))"))
@@ -371,65 +618,91 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
         size(first_sampler.data.bins, 2))
     warm > 0 && _check_gfr_sampler(first_sampler)
-    function run_chain(c)
-        sampler = c == 1 ? first_sampler : BARTSampler(X, y; rng = streams[c], kwargs...)
-        precision = copy(sampler.workspace.weights)
-        st = _RandomEffectsState(group, B, length(labels);
-            working_variance = Float64(working_variance), shape = Float64(rfx_shape),
-            scale = Float64(rfx_scale), precision = precision)
-        scale = Float64(sampler.data.transform.scale)
-        effects_t = zeros(n)
-        partial = zeros(n)
-        gfr_workspace = warm > 0 ? _GFRWorkspace(sampler.data; nosplit_penalty = penalty) :
-                        nothing
-        # One sweep: the trees and sigma2 given the random effects (exact, or
-        # grow-from-root with `gfr = true`), then the random-effects block.
-        function sweep!(gfr::Bool = false)
-            gfr ? _gfr_sweep!(sampler, gfr_workspace, subsample) : sample!(sampler, 1)
-            # y* - f = (target + u) - f = residual + u
-            for i in 1:n
-                partial[i] = sampler.residual[i] + effects_t[i]
-            end
-            _rfx_update!(sampler.rng, st, partial, Float64(sampler.sigma2))
-            _rfx_effects!(effects_t, st)
-            set_offset!(sampler, effects_t .* scale)
-            return nothing
-        end
-        for _ in 1:warm
-            sweep!(true)
-        end
-        for _ in 1:warmup
-            sweep!()
-        end
-        k, G = size(st.xi)
-        trees = Vector{Vector{Tree{Float64}}}(undef, draws)
-        effects = zeros(k, G, draws)
-        group_variance = zeros(k, draws)
-        sigmas = Vector{Float64}(undef, draws)
-        for d in 1:draws
-            for _ in 1:step
-                sweep!()
-            end
-            trees[d] = [deepcopy(t.tree) for t in sampler.trees]
-            for g in 1:G, a in 1:k
-                effects[a, g, d] = scale * st.alpha[a] * st.xi[a, g]
-            end
-            for a in 1:k
-                group_variance[a, d] = scale^2 * st.alpha[a]^2 * st.s[a]
-            end
-            sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
-        end
-        return (trees = trees, effects = effects, group_variance = group_variance,
-            sigma = sigmas)
+    ridge, level_translation = _rfx_ridge(nothing, B, rule)
+    return (; X, y, n, draws, warmup, step, nchains = chains, labels, basis = B, group,
+        streams, realized, first = first_sampler, sampler_kwargs = kwargs, warm, subsample,
+        penalty, rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
+        working_variance = Float64(working_variance), ridge, level_translation)
+end
+
+# One chain's state of `bart_random_effects`.
+struct _RfxChain{S<:BARTSampler}
+    sampler::S
+    st::_RandomEffectsState
+    scale::Float64
+    # The random effect of every row on the transformed scale, and scratch.
+    effects::Vector{Float64}
+    partial::Vector{Float64}
+    gfr_workspace::Any
+    subsample::Union{Nothing,Int}
+    ridge::Union{Nothing,_RfxRidge}
+end
+
+function _rfx_new_chain(prep, c::Int)
+    sampler = c == 1 ? prep.first :
+              BARTSampler(prep.X, prep.y; rng = prep.streams[c], prep.sampler_kwargs...)
+    precision = copy(sampler.workspace.weights)
+    st = _RandomEffectsState(prep.group, prep.basis, length(prep.labels);
+        working_variance = prep.working_variance, shape = prep.rfx_shape,
+        scale = prep.rfx_scale, precision = precision)
+    gfr_workspace = prep.warm > 0 ?
+                    _GFRWorkspace(sampler.data; nosplit_penalty = prep.penalty) : nothing
+    return _RfxChain(sampler, st, Float64(sampler.data.transform.scale), zeros(prep.n),
+        zeros(prep.n), gfr_workspace, prep.subsample, prep.ridge)
+end
+
+#     _rfx_sweep!(ch, gfr = false)
+#
+# One sweep: the trees and sigma2 given the random effects (exact, or
+# grow-from-root with `gfr = true`), then the random-effects block, then the
+# level translation when it has a direction, then the offsets.
+function _rfx_sweep!(ch::_RfxChain, gfr::Bool = false)
+    sampler = ch.sampler
+    gfr ? _gfr_sweep!(sampler, ch.gfr_workspace, ch.subsample) : sample!(sampler, 1)
+    # y* - f = (target + u) - f = residual + u
+    for i in eachindex(ch.partial)
+        ch.partial[i] = sampler.residual[i] + ch.effects[i]
     end
-    parts = _run_chains(run_chain, chains)
-    s1 = first_sampler
-    return RandomEffectsFit(s1.data, _pool_chains([p.trees for p in parts]),
-        _pool_chains_last([p.effects for p in parts]),
-        _pool_chains_last([p.group_variance for p in parts]),
-        _chain_matrix([p.sigma for p in parts]), Vector{Any}(labels), B, group,
-        Vector{Float64}(s1.raw_weights), s1.weight_convention, realized, draws, warmup, step,
-        chains, warm, subsample, penalty)
+    _rfx_update!(sampler.rng, ch.st, ch.partial, Float64(sampler.sigma2))
+    _rfx_effects!(ch.effects, ch.st)
+    ch.ridge === nothing ||
+        _rfx_level_translate!(sampler, ch.st, ch.effects, ch.partial, ch.ridge)
+    set_offset!(sampler, ch.effects .* ch.scale)
+    return ch
+end
+
+# One chain of `bart_random_effects`: `warm` grow-from-root sweeps, `warmup`
+# sweeps, then `draws` kept sweeps, one every `step`.
+function _rfx_run_chain(prep, c::Int)
+    ch = _rfx_new_chain(prep, c)
+    sampler, st, scale = ch.sampler, ch.st, ch.scale
+    for _ in 1:prep.warm
+        _rfx_sweep!(ch, true)
+    end
+    for _ in 1:prep.warmup
+        _rfx_sweep!(ch)
+    end
+    draws = prep.draws
+    k, G = size(st.xi)
+    trees = Vector{Vector{Tree{Float64}}}(undef, draws)
+    effects = zeros(k, G, draws)
+    group_variance = zeros(k, draws)
+    sigmas = Vector{Float64}(undef, draws)
+    for d in 1:draws
+        for _ in 1:prep.step
+            _rfx_sweep!(ch)
+        end
+        trees[d] = [deepcopy(t.tree) for t in sampler.trees]
+        for g in 1:G, a in 1:k
+            effects[a, g, d] = scale * st.alpha[a] * st.xi[a, g]
+        end
+        for a in 1:k
+            group_variance[a, d] = scale^2 * st.alpha[a]^2 * st.s[a]
+        end
+        sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
+    end
+    return (trees = trees, effects = effects, group_variance = group_variance,
+        sigma = sigmas)
 end
 
 """

@@ -25,7 +25,10 @@
 #      latents first, given f + u), then sigma2 and a sampled leaf scale;
 #   2. the variance forest given the residual y* - f - u and sigma2;
 #   3. the random effects given the partial residual y* - f (probit: z - o - f)
-#      and the precisions lambda of the new g.
+#      and the precisions lambda of the new g, then the level translation of
+#      the forest against the random effects when the basis gives it a
+#      direction (src/randomeffects.jl; design note
+#      specs/rfx-level-ridge-and-detection, sections 4 and 5).
 #
 # With a component switched off its block is skipped and the sweep is that of
 # the corresponding single-component entry point (`bart`, `bart_basis`,
@@ -57,6 +60,10 @@ struct _CompositeSpec
     ngfr::Int
     subsample::Union{Nothing,Int}
     vsubsample::Union{Nothing,Int}
+    # The directions of the level translation (nothing: none) and the value
+    # the fit records (`rfx_translation`).
+    ridge::Union{Nothing,_RfxRidge}
+    rfx_translation::Symbol
 end
 
 _composite_mean_sampler(spec::_CompositeSpec, stream::AbstractRNG) =
@@ -81,6 +88,7 @@ mutable struct _CompositeChain{S}
     const ones_::Vector{Float64}
     const subsample::Union{Nothing,Int}
     const vsubsample::Union{Nothing,Int}
+    const ridge::Union{Nothing,_RfxRidge}
 end
 
 function _CompositeChain(spec::_CompositeSpec, mean)
@@ -104,7 +112,8 @@ function _CompositeChain(spec::_CompositeSpec, mean)
     var_gfr = warm && variance ? _GFRKernelWorkspace(mean.data, 2) : nothing
     return _CompositeChain(mean, rfx, ve, spec.omega, variance ? ones(n) : Float64[],
         zeros(n), zeros(n), Float64(mean.data.transform.scale), mean_gfr, var_gfr,
-        warm && variance ? ones(n) : Float64[], spec.subsample, spec.vsubsample)
+        warm && variance ? ones(n) : Float64[], spec.subsample, spec.vsubsample,
+        spec.G == 0 ? nothing : spec.ridge)
 end
 
 # ─── The mean forest's interface: offsets, precisions, sweeps ────────────────
@@ -213,6 +222,8 @@ function _composite_sweep!(ch::_CompositeChain, gfr::Bool = false)
         _composite_rfx_inputs!(ch)
         _rfx_update!(mean.rng, ch.rfx, ch.partial, Float64(mean.sigma2))
         _rfx_effects!(ch.effects, ch.rfx)
+        ch.ridge === nothing ||
+            _rfx_level_translate!(mean, ch.rfx, ch.effects, ch.partial, ch.ridge)
         _composite_set_offsets!(ch)
     end
     return ch
@@ -260,6 +271,11 @@ and of a variance forest, each present only when the model has it.
   and `:none` without weights).
 - `seed`, `nsave`, `nburn`, `nthin`, `nchains`, `ngfr`,
   `num_features_subsample`, `variance_num_features_subsample`.
+- `rfx_translation`: the rule that found the directions of the level
+  translation (see [`bart_composite`](@ref)): `:translation`, columns of
+  `rfx_basis` equal to the constant (constant leaves) or to columns of the
+  leaf basis; `:span`, combinations of its columns; `:none`, no direction
+  or no random effects.
 
 # Example
 
@@ -303,6 +319,8 @@ struct CompositeFit
     ngfr::Int
     num_features_subsample::Union{Nothing,Int}
     variance_num_features_subsample::Union{Nothing,Int}
+    # The rule that found the level translation's directions (fit format 16).
+    rfx_translation::Symbol
 end
 
 # The components of a fit, in the order of the model.
@@ -381,7 +399,23 @@ One sweep: the mean forest given the random effects as offsets and the
 variance forest as precision weights (a probit model first draws its
 latents given both), then the noise variance and a sampled leaf scale; then
 every variance tree given the mean residual; then the random effects given
-the partial residual and the new precisions. With a component switched off
+the partial residual and the new precisions. When the forest and the random
+effects share a direction on the training rows (constant leaves and
+`rfx_basis` reaching the constant, as the default random intercepts do; with
+a leaf basis, a combination `basis * a` equal to `rfx_basis * u` on every
+training row), only their sum is identified along it, and every sweep then
+moves the two together by an exact translation whose conditional involves
+only the priors (`fit.rfx_translation` records `:translation` when columns
+of `rfx_basis` equal the constant or columns of `basis`, `:span` for
+combinations). The group effects share their overall level with the
+forest, a level set by the priors; compare centred effects. With a leaf
+basis, `predict` and `posterior_predictive` keep this invariance on new
+rows where `basis * a` equals `rfx_basis * u` for each direction. The
+directions are detected exactly, in real arithmetic on the stored values,
+so a complement computed in floating point (`1 .- x` for `x` given in
+decimals) may not qualify even though `x + (1 - x) == 1.0` evaluates true;
+to have the move, include an all-ones column or code indicators as
+integers. With a component switched off
 its block is skipped, and the sweep is that of `bart`, `bart_basis`,
 `bart_random_effects` or `bart_heteroskedastic`: with the same seed and
 keywords the draws are theirs, bit for bit. With `ngfr > 0` each chain first
@@ -431,6 +465,12 @@ function bart_composite(X::AbstractMatrix, y::AbstractVector; nsave = 1000, nbur
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
+    # The rule of the level translation's detection is an internal switch of
+    # the tests (`_composite_prepare`).
+    haskey(kwargs, :_rfx_level_rule) && throw(ArgumentError(
+        "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
+        "bart_composite, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the level " *
+        "translation always runs when the forest and the random effects share a direction"))
     prep = _composite_prepare(X, y, chains; kwargs...)
     return _composite_run(prep, draws, warmup, step, chains)
 end
@@ -440,7 +480,10 @@ end
 # Check the arguments of `bart_composite` (other than the run length) and
 # realize the model: the shared `_CompositeSpec`, the chains' streams and the
 # first chain's mean sampler, which checks the sampler's keywords before any
-# chain starts. The tests build chains from it.
+# chain starts. The tests build chains from it. `_rfx_level_rule` is an
+# internal switch of the tests (design note specs/rfx-level-ridge-and-detection,
+# section 8): `:span` (the default: the exact-column rule, then M-2 for the
+# rest), `:columns` (the exact-column rule only) or `:none` (no move).
 function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     basis = nothing, groups = nothing, rfx_basis = nothing, ntrees_variance = 0,
     outcome::AbstractOutcome = GaussianOutcome(), ngfr = 0, num_features_subsample = nothing,
@@ -449,8 +492,9 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     rfx_scale::Real = 1.0, working_variance::Real = 1.0, variance_calibration::Real = 1.5,
     variance_shape = nothing, variance_scale = nothing, variance_alpha::Real = 0.95,
     variance_beta::Real = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
-    kwargs...)
+    _rfx_level_rule = :span, kwargs...)
     m = _check_integer("ntrees_variance", ntrees_variance; min = 0)
+    rule = _check_choice("_rfx_level_rule", _rfx_level_rule, (:span, :columns, :none))
     warm = _check_integer("ngfr", ngfr; min = 0)
     for key in _COMPOSITE_REFUSED
         haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
@@ -561,7 +605,7 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     streams, realized = _chain_streams(seed, rng, chains)
     provisional = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, nothing, nothing)
+        Float64(a), Float64(b), omega, warm, nothing, nothing, nothing, :none)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = _composite_mean_sampler(provisional, streams[1])
     p = size(first_sampler.data.bins, 2)
@@ -569,9 +613,12 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     vsubsample = _check_features_subsample("variance_num_features_subsample",
         variance_num_features_subsample, p)
     warm > 0 && _composite_check_gfr(first_sampler)
+    # The level translation's directions, from the training rows.
+    ridge, rfx_translation = B === nothing ? (nothing, :none) :
+                             _rfx_ridge(basis === nothing ? nothing : first_sampler.basis, B, rule)
     spec = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, subsample, vsubsample)
+        Float64(a), Float64(b), omega, warm, subsample, vsubsample, ridge, rfx_translation)
     raw, recorded_convention = if m > 0
         (weights === nothing ? Float64[] : _check_precision_weights(Float64, weights, n),
             weights === nothing ? :none : convention)
@@ -647,7 +694,7 @@ function _composite_run(prep, draws::Int, warmup::Int, step::Int, chains::Int)
         m > 0 ? spec.vshape : nothing, m > 0 ? spec.vscale : nothing,
         probit ? nothing : _chain_matrix([p.sigma for p in parts]), prep.weights,
         prep.weight_convention, prep.realized, draws, warmup, step, chains, warm,
-        spec.subsample, spec.vsubsample)
+        spec.subsample, spec.vsubsample, spec.rfx_translation)
 end
 
 # ─── Prediction ──────────────────────────────────────────────────────────────

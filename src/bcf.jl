@@ -189,6 +189,25 @@
 #   move reaches. The fit records them (`coding_update = :scale_shift`, or
 #   `:scale_shift_composed` with a sampled s2).
 #   The sign of the coding is never changed.
+# - Detection by the column span (design note
+#   specs/rfx-level-ridge-and-detection, sections 3 and 6; provenance
+#   design note provenance/rfx-level-ridge-and-detection). The exact-column
+#   rules above (M-1, D-1, D-2) find a direction only when a whole column of
+#   W equals a column of Phi = [1 B] (fixed coding) or of the coding-free
+#   [1 z] (adaptive coding). The column span finds the rest of
+#   A_S = {a : Phi a in span(W)} exactly (src/ridgedetection.jl,
+#   `_bcf_span_directions`): main's directions are kept as they are, and each
+#   further direction (a_mu, a_net, u) joins the joint translation as one
+#   more column with its own prognostic part a_mu, treatment part a_net (on
+#   tau_0 with an intercept, else on the leaves) and random-effects part u
+#   (`_bcf_translate_span!`; under adaptive coding a direction with a z part
+#   is rebuilt from the current coding at every move). The sweep calls it
+#   only when the span added a column; otherwise main's moves run as they
+#   are, so those fits keep their draws. A level found this way, (a_L, u_L)
+#   with W u_L = a_L, gives B2 its n coordinate along u_L with the data term
+#   a_L (`_bcf_shift_conditional_span`). The fit records `:span` in
+#   `level_translation` (the pure level) and `rfx_translation` (a direction
+#   with a treatment part).
 # - Probit (Albert and Chib 1993): the latents are drawn from their truncated
 #   normal conditionals at the start of the prognostic block (the
 #   `BARTSampler`'s own step 0, given the offsets b_i'(tau_0 + tau) + u_i),
@@ -433,12 +452,16 @@ struct BCFFit
     tau0_update::Symbol
     # The ridge translation with random slopes on the treatment (fit format
     # 14, design note specs/bcf-rfx-slope-translation): `:translation` when
-    # it ran (a direction exists), `:none` otherwise.
+    # it ran (a direction exists), `:none` otherwise; `:span` (fit format 16,
+    # design note specs/rfx-level-ridge-and-detection) when the column span
+    # of the random-effects basis added a direction with a treatment part.
     rfx_translation::Symbol
     # The level translation and the coding moves (fit format 15, design note
     # specs/bcf-level-and-scale-moves): `level_translation` is `:translation`
     # when the level direction was in the joint translation (an all-ones
-    # column of the random-effects basis), `:none` otherwise; `coding_update`
+    # column of the random-effects basis), `:span` (fit format 16) when the
+    # column span found it without an all-ones column, `:none` otherwise;
+    # `coding_update`
     # is `:scale_shift` (the coding's conditional draw followed by the scale
     # and shift moves), `:conditional` (the conditional draw alone) or `:none`
     # (no adaptive coding).
@@ -816,7 +839,16 @@ of each row's arm.
   `:translation`), and [`cate`](@ref) and [`ate`](@ref) are the effect for a
   group at the slopes' prior mean of zero, how the effect is divided between
   them and the slopes being set by the priors; for a counterfactual `Z`,
-  pass the random-effects basis evaluated at that `Z`.
+  pass the random-effects basis evaluated at that `Z`. These directions are
+  also detected when `rfx_basis` reaches the constant or the treatment only
+  through a combination of its columns (its column span on the training
+  rows, such as `[1 .- z  z]` or `1 .+ z`); the same translation then moves
+  along them and the fit records `:span` in `level_translation` (a level
+  direction) or `rfx_translation` (one with a treatment part). The span is
+  computed exactly, in real arithmetic on the stored values, so a complement
+  computed in floating point (`1 .- x` for `x` given in decimals) may not
+  qualify even though `x + (1 - x) == 1.0` evaluates true; to have the
+  moves, include an all-ones column or code indicators as integers.
 - `ntrees_variance > 0` adds a log-linear variance forest,
   `e_i ~ N(0, sigma² exp(g(x_i)))`, with the prior and keywords of
   [`bart_heteroskedastic`](@ref) (`variance_*`; its trees split the
@@ -909,6 +941,10 @@ function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensi
         "_coding_update is an internal switch of the tests, not a keyword of bcf, got " *
         "_coding_update = $(repr(kwargs[:_coding_update])); with adaptive coding the " *
         "coding scale and shift moves always follow the coding's conditional draw"))
+    haskey(kwargs, :_ridge_detection) && throw(ArgumentError(
+        "_ridge_detection is an internal switch of the tests, not a keyword of bcf, got " *
+        "_ridge_detection = $(repr(kwargs[:_ridge_detection])); the ridge directions are " *
+        "always detected by the column span of the random-effects basis"))
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -978,7 +1014,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
     min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
     _rfx_translation = :translation, _level_translation = :translation,
-    _coding_update = nothing)
+    _coding_update = nothing, _ridge_detection = :span)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1228,7 +1264,31 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         (:translation, :none))
     level_column = has_rfx && level_rule === :translation ? _bcf_level_column(rfx_W) :
                    nothing
-    level_translation = level_column === nothing ? :none : :translation
+    # The directions the column span of the random-effects basis adds to the
+    # exact-column rules above (design note specs/rfx-level-ridge-and-detection,
+    # sections 3 and 6; `_bcf_span_directions`), found once from the training
+    # rows. `_ridge_detection` (`:span`, or `:columns` for the exact-column
+    # rules alone) is an internal switch of the tests that `bcf` refuses; it
+    # selects only the rule, and the switches above apply to whatever it
+    # finds: `_level_translation = :none` drops every level direction (no
+    # treatment part) and `_rfx_translation = :none` every direction with a
+    # treatment part.
+    detection = _check_choice("_ridge_detection", _ridge_detection, (:span, :columns))
+    span_found = has_rfx ?
+                 _bcf_span_directions(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in,
+        adaptive_coding, detection) : _RidgeDirection[]
+    span_columns = [(a = d.a, u = d.u) for d in span_found
+                    if (all(iszero, view(d.a, 2:length(d.a))) ? level_rule : rfx_rule) ===
+                       :translation]
+    # The span-found level (a = a_L e_1, W u_L = a_L), which B2 moves along.
+    span_level = nothing
+    for col in span_columns
+        all(iszero, view(col.a, 2:length(col.a))) && (span_level = (a = col.a[1], u = col.u))
+    end
+    level_translation = level_column !== nothing ? :translation :
+                        span_level !== nothing ? :span : :none
+    any(col -> any(!iszero, view(col.a, 2:length(col.a))), span_columns) &&
+        (rfx_translation = :span)
     coding_rule = _check_choice("_coding_update", _coding_update,
         (nothing, :scale_shift_composed, :scale_shift, :conditional))
     warm = _check_integer("ngfr", ngfr; min = 0)
@@ -1294,7 +1354,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
         raw_weights, convention, tau0_var, tau0_update, rfx_ridge, rfx_translation,
-        level_column, level_translation, coding_update, rfx_labels, rfx_group, rfx_W,
+        level_column, level_translation, span_columns, span_level, coding_update, rfx_labels,
+        rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
@@ -1526,7 +1587,8 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         subsample_mu = prep.subsample_mu, subsample_tau = prep.subsample_tau,
         vsubsample = prep.vsubsample, tau0_update = prep.tau0_update,
         rfx_ridge = prep.rfx_ridge, level_column = prep.level_column,
-        level_translation = prep.level_translation, coding_update = prep.coding_update)
+        level_translation = prep.level_translation, span_columns = prep.span_columns,
+        span_level = prep.span_level, coding_update = prep.coding_update)
     ystar = prep.probit ? zeros(n) : tau.data.y
     return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
@@ -1600,7 +1662,11 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
     end
     after_forest === nothing || after_forest(ch)
     isempty(ch.tau0) || _bcf_draw_intercept!(ch)
-    if o.level_translation === :translation
+    if !isempty(o.span_columns)
+        # The joint translation with the directions of the column span added
+        # to main's (design note specs/rfx-level-ridge-and-detection, 6.4).
+        translate! === nothing ? _bcf_translate_span!(ch) : translate!(ch)
+    elseif o.level_translation === :translation
         # The joint translation with the level direction (it includes the
         # ridge's directions and the intercept's translation when they run).
         translate! === nothing ? _bcf_translate_joint!(ch) : translate!(ch)
@@ -2113,14 +2179,21 @@ end
 # moved by Am c (`_bcf_shift_prognostic!`), so that mu_fit + tau_fit +
 # rfx_fit is unchanged and every block after it reads a current state.
 function _bcf_translate_joint!(ch::_BCFChain)
-    tau, st = ch.tau, ch.rfx
-    W = tau.basis
-    q = size(W, 2)
     F, mean, w, wm, A0, Ab, Am, U = _bcf_joint_conditional(ch)
-    c = mean .+ (F.U \ randn(tau.rng, length(mean)))
+    c = mean .+ (F.U \ randn(ch.tau.rng, length(mean)))
     all(isfinite, c) || throw(NumericalStateError(
         "the level translation of the prognostic forest and the random effects, $c, is " *
         "not finite"))
+    return _bcf_apply_joint!(ch, c, w, wm, A0, Ab, Am, U)
+end
+
+# The state change of the joint translation for the step c (as above):
+# tau_0, the treatment leaves, xi, `tau_fit`, `icpt_fit`, `rfx_fit` and the
+# prognostic forest with its readers.
+function _bcf_apply_joint!(ch::_BCFChain, c::Vector{Float64}, w, wm, A0, Ab, Am, U)
+    tau, st = ch.tau, ch.rfx
+    W = tau.basis
+    q = size(W, 2)
     intercept = !isempty(ch.tau0)
     intercept && (ch.tau0 .+= A0 * c)
     db = Ab * c
@@ -2155,6 +2228,137 @@ function _bcf_translate_joint!(ch::_BCFChain)
     _rfx_effects!(ch.rfx_fit, st)
     _bcf_shift_prognostic!(ch, wm, (Am*c)[1])
     return c
+end
+
+#     _bcf_span_columns(ch) -> (A0, Ab, Am, U)
+#
+# The directions of the joint translation with the column span (design note
+# specs/rfx-level-ridge-and-detection, 6.1, 6.2 and 6.4): main's columns
+# first, in main's order (the ridge's with random slopes or the intercept's
+# c_1, then main's level column c_L when M-1 found one), then one column per
+# direction the span rule kept, each with its own prognostic coefficient
+# A_mu, treatment part and random-effects coefficients. A span direction is
+# a = (a_mu, a_net) and u, with Phi a = W u on the training rows:
+#
+# - a fixed coding (Phi = [1 B]): A_mu = a_mu; a_net on tau_0 when the chain
+#   has an intercept (A_0 = a_net, A_b = 0) and otherwise on the leaves
+#   (A_b = -a_net); U = u;
+# - adaptive coding (coding-free Phi = [1 z], a = (p, q) and W u = p + q z):
+#   the level (q = 0) is (A_mu, a_net, U) = (p, 0, u), the stored scalar
+#   carried as it is; q != 0 is a_net = 1, A_mu = (p/q)(b_1 - b_0) - b_0,
+#   U = ((b_1 - b_0)/q) u, rebuilt from the current coding, so that
+#   A_mu + b_z a_net = W U.
+function _bcf_span_columns(ch::_BCFChain)
+    tau, st = ch.tau, ch.rfx
+    q = size(tau.basis, 2)
+    k = size(st.xi, 1)
+    o = ch.opts
+    intercept = !isempty(ch.tau0)
+    with_c1 = intercept && o.tau0_update === :translation
+    if o.rfx_ridge !== nothing
+        A0, Ab, U = _bcf_ridge_directions(o.rfx_ridge, q, k, ch.coding, intercept, with_c1)
+    elseif with_c1
+        A0, Ab, U = Matrix{Float64}(I, q, q), Matrix{Float64}(I, q, q), zeros(k, q)
+    else
+        A0, Ab, U = zeros(intercept ? q : 0, 0), zeros(q, 0), zeros(k, 0)
+    end
+    Am = zeros(1, size(Ab, 2))
+    cols0 = Vector{Float64}[]
+    colsb = Vector{Float64}[]
+    colsm = Float64[]
+    colsu = Vector{Float64}[]
+    if o.level_column !== nothing
+        push!(cols0, zeros(size(A0, 1)))
+        push!(colsb, zeros(q))
+        push!(colsm, 1.0)
+        ul = zeros(k)
+        ul[o.level_column] = 1.0
+        push!(colsu, ul)
+    end
+    b0, b1 = o.adaptive_coding ? (ch.coding[1], ch.coding[2]) : (0.0, 0.0)
+    for col in o.span_columns
+        if o.adaptive_coding
+            p, qz = col.a[1], col.a[2]
+            if qz == 0
+                a_mu, a_net, u = p, [0.0], col.u
+            else
+                a_mu, a_net, u = (p / qz) * (b1 - b0) - b0, [1.0], ((b1 - b0) / qz) .* col.u
+            end
+        else
+            a_mu, a_net, u = col.a[1], col.a[2:end], col.u
+        end
+        push!(cols0, intercept ? a_net : zeros(0))
+        push!(colsb, intercept ? zeros(q) : -a_net)
+        push!(colsm, a_mu)
+        push!(colsu, u)
+    end
+    A0 = hcat(A0, cols0...)
+    Ab = hcat(Ab, colsb...)
+    Am = hcat(Am, reshape(colsm, 1, :))
+    U = hcat(U, colsu...)
+    return (A0, Ab, Am, U)
+end
+
+#     _bcf_span_conditional(ch) -> (F, mean, w, wm, A0, Ab, Am, U)
+#
+# The conditional of the step c of the joint translation with the column
+# span's directions (`_bcf_span_columns`), the prior-only form of
+# `_bcf_joint_conditional` with a general prognostic row Am:
+#
+#     P = A0'A0 / V0 + h Ab' Sigma^{-1} Ab + (h_mu / tau2_mu) Am'Am
+#         + U' diag(G / (alpha_j^2 s_j)) U,
+#     r = -A0' tau_0 / V0 + Ab' Sigma^{-1} sum_t w_t S_t - Am' Lambda_mu / tau2_mu
+#         + U' (sum_g xi_{jg} / (alpha_j s_j))_j.
+#
+# A random-effects column the directions move needs alpha_j != 0. `columns`
+# replaces the directions, for the tests' controls only.
+function _bcf_span_conditional(ch::_BCFChain; columns = _bcf_span_columns(ch))
+    tau, st = ch.tau, ch.rfx
+    q = size(tau.basis, 2)
+    k, G = size(st.xi)
+    intercept = !isempty(ch.tau0)
+    A0, Ab, Am, U = columns
+    w, h = _bcf_translation_weights(Iterators.map(state -> state.tree, tau.trees))
+    S = zeros(q)
+    for (t, state) in enumerate(tau.trees)
+        beta = tau.coefficients[t]
+        for leaf in leaves(state.tree), a in 1:q
+            S[a] += w[t] * beta[a, leaf]
+        end
+    end
+    wm, hm, level = _bcf_prognostic_level(ch.mu)
+    tau2 = Float64(ch.mu.tau2)
+    Sinv = tau.leaf_precision
+    P = h .* (Ab' * Sinv * Ab) .+ (hm / tau2) .* (Am' * Am)
+    r = Ab' * (Sinv * S) .- (level / tau2) .* vec(Am)
+    if intercept
+        P .+= ch.tau0_precision .* (A0' * A0)
+        r .-= ch.tau0_precision .* (A0' * ch.tau0)
+    end
+    for j in 1:k
+        any(!iszero, view(U, j, :)) || continue
+        a, s = st.alpha[j], st.s[j]
+        a == 0 && throw(NumericalStateError(
+            "the ridge translation divides by the working parameter alpha[$j] of the " *
+            "random effects, which is zero"))
+        Uj = view(U, j, :)
+        P .+= (G / (a * a * s)) .* (Uj * Uj')
+        r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, w, wm, A0, Ab, Am, U)
+end
+
+# The joint translation with the column span's directions: c from
+# `_bcf_span_conditional` (d normals from the treatment forest's stream),
+# then the state change of the joint translation (`_bcf_apply_joint!`).
+function _bcf_translate_span!(ch::_BCFChain)
+    F, mean, w, wm, A0, Ab, Am, U = _bcf_span_conditional(ch)
+    c = mean .+ (F.U \ randn(ch.tau.rng, length(mean)))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the ridge translation along the column span of the random-effects basis, $c, " *
+        "is not finite"))
+    return _bcf_apply_joint!(ch, c, w, wm, A0, Ab, Am, U)
 end
 
 # The random-effects block (file header): the partial residual
@@ -2614,9 +2818,15 @@ end
 # and the mean P^{-1} r, r = (-2 (b_0 + b_1), -Lambda_mu / tau2_mu,
 # -sum_g xi_{j0 g} / (alpha_j0 s_j0)) + sum_i lambda_i X_i res_i / v; the
 # prognostic weights and whether n is a coordinate. T_i is `ch.unit_fit`.
-function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true)
+function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true,
+    span_level = ch.opts.span_level)
     tau, st = ch.tau, ch.rfx
     j0 = ch.opts.level_column
+    # A level found by the column span (no all-ones column): n moves along
+    # its u_L, and row i's mean by a_L n (design note
+    # specs/rfx-level-ridge-and-detection, 6.3).
+    j0 === nothing && with_n && span_level !== nothing &&
+        return _bcf_shift_conditional_span(ch, span_level)
     n_on = with_n && j0 !== nothing
     d = n_on ? 3 : 2
     b0, b1 = ch.coding[1], ch.coding[2]
@@ -2658,15 +2868,73 @@ function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true)
     return (F, F \ r, wm, n_on)
 end
 
+#     _bcf_shift_conditional_span(ch, level) -> (F, mean, wm, true)
+#
+# B2 along a level (a_L, u_L) found by the column span, W u_L = a_L on every
+# training row (design note specs/rfx-level-ridge-and-detection, 6.3): n
+# moves xi_{jg} by u_{L,j} n / alpha_j for every j with u_{L,j} != 0, so row
+# i's mean changes by e T_i + m + a_L n. With X_i = (T_i, 1, a_L), the prior
+# block of n is G sum_j u_{L,j}^2 / (alpha_j^2 s_j) and
+# -sum_j u_{L,j} sum_g xi_{jg} / (alpha_j s_j), and the rest is
+# `_bcf_shift_conditional`'s. The first moved column with alpha_j = 0 raises
+# `NumericalStateError` naming it, before anything is changed.
+function _bcf_shift_conditional_span(ch::_BCFChain, level)
+    tau, st = ch.tau, ch.rfx
+    aL, uL = level.a, level.u
+    for j in eachindex(uL)
+        (uL[j] != 0 && st.alpha[j] == 0) && throw(NumericalStateError(
+            "the coding shift move divides by the working parameter alpha[$j] of the " *
+            "random effects, which is zero"))
+    end
+    b0, b1 = ch.coding[1], ch.coding[2]
+    wm, hm, lvl = _bcf_prognostic_level(ch.mu)
+    tau2 = Float64(ch.mu.tau2)
+    P = zeros(3, 3)
+    r = zeros(3)
+    P[1, 1] = 4.0
+    r[1] = -2 * (b0 + b1)
+    P[2, 2] = hm / tau2
+    r[2] = -lvl / tau2
+    G = size(st.xi, 2)
+    for j in eachindex(uL)
+        uL[j] == 0 && continue
+        a, s = st.alpha[j], st.s[j]
+        P[3, 3] += G * uL[j]^2 / (a * a * s)
+        r[3] -= uL[j] * sum(view(st.xi, j, :)) / (a * s)
+    end
+    v = tau.sigma2
+    omega = tau.precision
+    for i in eachindex(ch.tau_fit)
+        wl = (isempty(omega) ? 1.0 : omega[i]) / v
+        res = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+        T = ch.unit_fit[i]
+        P[1, 1] += wl * T * T
+        P[1, 2] += wl * T
+        P[2, 2] += wl
+        r[1] += wl * T * res
+        r[2] += wl * res
+        P[1, 3] += wl * T * aL
+        P[2, 3] += wl * aL
+        P[3, 3] += wl * aL * aL
+        r[3] += wl * aL * res
+    end
+    F = cholesky(Symmetric(P))
+    return (F, F \ r, wm, true)
+end
+
 # The coding shift move B2 (file header): (e, m, n) from its conditional (d
 # normals from the treatment forest's stream), then coding -> coding + e,
 # the basis b_{z_i}, `tau_fit` = b_{z_i} T_i, `icpt_fit` = b_{z_i} tau_0, the
 # prognostic leaves and their readers by m (`_bcf_shift_prognostic!`), xi_{j0
 # g} -> xi_{j0 g} + n / alpha_j0 with `rfx_fit` recomputed, and the treatment
 # sampler's residual y* - mu - u - b_z T to match. `unit_fit` is unchanged.
-function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true)
+# A level found by the column span moves xi along its u_L instead
+# (`_bcf_shift_conditional_span`); `span_level` replaces it, for the tests'
+# controls only.
+function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true,
+    span_level = ch.opts.span_level)
     tau, st = ch.tau, ch.rfx
-    F, mean, wm, n_on = _bcf_shift_conditional(ch; with_n = with_n)
+    F, mean, wm, n_on = _bcf_shift_conditional(ch; with_n = with_n, span_level = span_level)
     c = mean .+ (F.U \ randn(tau.rng, length(mean)))
     all(isfinite, c) || throw(NumericalStateError(
         "the coding shift move's step $c is not finite"))
@@ -2684,9 +2952,21 @@ function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true)
     _bcf_shift_prognostic!(ch, wm, c[2])
     if n_on
         j0 = ch.opts.level_column
-        step = c[3] / st.alpha[j0]
-        for g in axes(st.xi, 2)
-            st.xi[j0, g] += step
+        if j0 !== nothing
+            step = c[3] / st.alpha[j0]
+            for g in axes(st.xi, 2)
+                st.xi[j0, g] += step
+            end
+        else
+            # A span-found level: every column of u_L (6.3).
+            uL = span_level.u
+            for j in eachindex(uL)
+                uL[j] == 0 && continue
+                step = uL[j] * c[3] / st.alpha[j]
+                for g in axes(st.xi, 2)
+                    st.xi[j, g] += step
+                end
+            end
         end
         _rfx_effects!(ch.rfx_fit, st)
     end

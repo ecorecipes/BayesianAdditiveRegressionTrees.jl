@@ -235,10 +235,25 @@
 # coding and a sampled, not half-normal, treatment leaf scale; a record with
 # `:scale_shift` and a sampled scale (made at 5fb1954, or with the explicit
 # switch) stays valid. No fingerprint changes: a `BCFFit` has none.
+#
+# Version 16 (unreleased; the level translation of `bart_random_effects` and
+# `bart_composite`, and the detection of ridge directions by the column
+# span, design note specs/rfx-level-ridge-and-detection) adds the fields of
+# `_FIELDS_ADDED_V16`: a `RandomEffectsFit`'s `level_translation` and a
+# `CompositeFit`'s `rfx_translation`, `:none` in an older record (those fits
+# never ran the move), and the value `:span` of a `BCFFit`'s
+# `level_translation` and `rfx_translation` (a new value, not a wider
+# meaning; a reader of version 15 refuses the record). Each value is a
+# function of the detection rerun on the stored bases: `:translation` needs
+# a direction of the exact-column rules, `:span` a direction of the column
+# span that those rules do not give (`_check_loaded`). `:translation` where
+# the span would add directions, and `:none` next to a direction, come only
+# from the internal switches of the tests and are accepted. No fingerprint
+# changes: none of these fits has one.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
-const _FIT_FORMAT_VERSION = 15
-const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+const _FIT_FORMAT_VERSION = 16
+const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
 
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
@@ -493,11 +508,19 @@ const _FIELDS_ADDED_V15 = let
         "coding_update" => coding_update])
 end
 
+# Type name => the fields added in version 16, each with a function giving
+# the node of its value in a record of version 1 to 15. Those fits never ran
+# the level translation of the random effects: `:none`.
+const _FIELDS_ADDED_V16 = Dict{String,Vector{Pair{String,Function}}}(
+    "RandomEffectsFit" => ["level_translation" => () -> _node("symbol", "v" => "none")],
+    "CompositeFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")])
+
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
     10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12,
-    13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14, 15 => _FIELDS_ADDED_V15)
+    13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14, 15 => _FIELDS_ADDED_V15,
+    16 => _FIELDS_ADDED_V16)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
@@ -876,11 +899,63 @@ function _check_loaded(fit::ParticleGibbsFit)
     return nothing
 end
 
+# A `RandomEffectsFit` records the level translation (fit format 16) as
+# `:translation` only when its basis has an all-ones column, and as `:span`
+# only when it has none and the column span keeps a direction, the detection
+# rerun on the stored basis (design note specs/rfx-level-ridge-and-detection,
+# section 8). `:none` is always accepted (a fit made with the internal
+# switch at `:none` has it next to a direction).
+function _check_loaded(fit::RandomEffectsFit)
+    value = fit.level_translation
+    value in (:translation, :span, :none) || _throw_corrupt(
+        "a RandomEffectsFit's level_translation is $(repr(value))")
+    if value === :translation
+        _bcf_level_column(fit.basis) === nothing && _throw_corrupt(
+            "a RandomEffectsFit's level_translation is :translation but its basis has no " *
+            "all-ones column")
+    elseif value === :span
+        _bcf_level_column(fit.basis) === nothing || _throw_corrupt(
+            "a RandomEffectsFit's level_translation is :span but its basis has an all-ones " *
+            "column")
+        _rfx_ridge_directions(nothing, fit.basis, :span).record === :span || _throw_corrupt(
+            "a RandomEffectsFit's level_translation is :span but the column span of its " *
+            "basis gives no direction")
+    end
+    return nothing
+end
+
+# A `CompositeFit` records the level translation (fit format 16) only with
+# random effects: `:translation` when the exact-column rule (an all-ones
+# column for constant leaves, a column of the leaf basis for leaf
+# regression) gives a direction, `:span` when the column span keeps one that
+# the rule does not give, the detection rerun on the stored bases. A
+# `:translation` where the span would add directions (a fit made with the
+# internal switch at `:columns`) and `:none` next to a direction are
+# accepted.
+function _check_loaded(fit::CompositeFit)
+    value = fit.rfx_translation
+    value in (:translation, :span, :none) || _throw_corrupt(
+        "a CompositeFit's rfx_translation is $(repr(value))")
+    value === :none && return nothing
+    (fit.effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
+        "a CompositeFit's rfx_translation is $(repr(value)) but it has no random effects")
+    rule = value === :translation ? :columns : :span
+    _rfx_ridge_directions(fit.basis, fit.rfx_basis, rule).record === value || _throw_corrupt(
+        "a CompositeFit's rfx_translation is $(repr(value)) but " *
+        (value === :translation ? "no column of its random-effects basis equals " *
+                                  (fit.basis === nothing ? "the constant" :
+                                   "a column of its leaf basis") :
+         "the column span of its bases gives no direction beyond the exact-column rule"))
+    return nothing
+end
+
 # A `BCFFit` records an intercept update exactly when it holds an intercept
 # (fit format 12), the ridge translation with random slopes only with
 # random effects that have a direction (fit format 14), the level translation
 # only with random effects whose basis has an all-ones column and a coding
-# update exactly with adaptive coding (fit format 15).
+# update exactly with adaptive coding (fit format 15), and `:span` in either
+# translation only where the column span of the random-effects basis adds a
+# direction of that kind (fit format 16).
 function _check_loaded(fit::BCFFit)
     fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
         "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
@@ -890,8 +965,27 @@ function _check_loaded(fit::BCFFit)
     # The ridge translation with random slopes on the treatment (fit format
     # 14) ran only with random effects and a direction, which the detection
     # rerun on the stored basis, treatment and coding flag must find.
-    fit.rfx_translation in (:translation, :none) || _throw_corrupt(
+    fit.rfx_translation in (:translation, :span, :none) || _throw_corrupt(
         "a BCFFit's rfx_translation is $(repr(fit.rfx_translation))")
+    # The directions the column span adds (fit format 16), rerun on the
+    # stored basis, treatment and coding flag when a record says `:span`.
+    function span_added()
+        n = size(fit.rfx_basis, 1)
+        q = fit.treatment_columns == 0 ? 1 : fit.treatment_columns
+        length(fit.treatment) == n * q || _throw_corrupt(
+            "a BCFFit's treatment has $(length(fit.treatment)) values for $n rows and " *
+            "$q columns")
+        return _bcf_span_directions(fit.rfx_basis, reshape(fit.treatment, n, q),
+            fit.adaptive_coding, :span)
+    end
+    is_level(d) = all(iszero, view(d.a, 2:length(d.a)))
+    if fit.rfx_translation === :span
+        (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
+            "a BCFFit's rfx_translation is :span but it has no random effects")
+        any(!is_level, span_added()) || _throw_corrupt(
+            "a BCFFit's rfx_translation is :span but the column span of its random-effects " *
+            "basis adds no direction with a treatment part")
+    end
     if fit.rfx_translation === :translation
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
             "a BCFFit's rfx_translation is :translation but it has no random effects")
@@ -908,8 +1002,18 @@ function _check_loaded(fit::BCFFit)
     # The level translation (fit format 15) ran only with random effects and
     # an all-ones column of their basis, which the detection rerun on the
     # stored basis must find; the coding moves only with adaptive coding.
-    fit.level_translation in (:translation, :none) || _throw_corrupt(
+    fit.level_translation in (:translation, :span, :none) || _throw_corrupt(
         "a BCFFit's level_translation is $(repr(fit.level_translation))")
+    if fit.level_translation === :span
+        (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
+            "a BCFFit's level_translation is :span but it has no random effects")
+        _bcf_level_column(fit.rfx_basis) === nothing || _throw_corrupt(
+            "a BCFFit's level_translation is :span but its random-effects basis has an " *
+            "all-ones column")
+        any(is_level, span_added()) || _throw_corrupt(
+            "a BCFFit's level_translation is :span but the column span of its random-effects " *
+            "basis adds no level direction")
+    end
     if fit.level_translation === :translation
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
             "a BCFFit's level_translation is :translation but it has no random effects")
