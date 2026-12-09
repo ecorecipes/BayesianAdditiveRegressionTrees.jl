@@ -93,8 +93,11 @@ fit.labels == truth.school
 
 The forest and the random intercepts share the overall level: adding a
 constant to every intercept and subtracting it from $f$ leaves the model
-unchanged. Intercepts are therefore compared after removing their mean
-across schools; slopes are compared directly.
+unchanged. The sampler moves the two together along this direction at every
+sweep (`fit.level_translation` records how the direction was found), so the
+intercepts' common level mixes, but where it sits is set by the priors.
+Intercepts are therefore compared after removing their mean across schools;
+slopes are compared directly.
 
 ```{julia}
 q(draws, p) = [quantile(view(draws, g, :), p) for g in axes(draws, 1)]

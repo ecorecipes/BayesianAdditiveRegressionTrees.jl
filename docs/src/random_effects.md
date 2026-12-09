@@ -58,6 +58,27 @@ groups are identified by the data; the level of a single ``b_g`` is a
 posterior compromise. Compare groups through differences of their effects,
 as above, or through `predict`.
 
+Along that ridge a sampler that moves one block at a time is slow: the
+forest's level and the effects' mean can only move together by small steps.
+Every sweep therefore ends with an exact translation along it (the level
+translation): every leaf of tree ``t`` moves by ``w_t\,a\,c`` and the
+effects by ``-u\,c`` with ``W u = a`` on every training row, the weights
+``w_t = (1/L_t)/\sum_{t'} 1/L_{t'}`` (``L_t`` the leaves of tree ``t``), and
+``c`` drawn from its conditional, which involves only the priors because
+the likelihood does not change along the line. `fit.level_translation`
+records how the direction was found: `:translation` when a column of the
+basis is one on every training row (the default basis), `:span` when the
+constant is reached only through a combination of its columns (such as
+`[1 .- z  z]` for a binary `z`), and `:none` when the basis does not reach
+it (then there is no ridge of this kind and no move). The detection is
+exact, in real arithmetic on the stored values, with no tolerance: a
+complement computed in floating point from decimals, `1 .- x`, may not
+qualify even though `x .+ (1 .- x) .== 1.0` holds, so include an all-ones
+column, or code indicators as integers, to have the move. It changes the
+draws but not the posterior; what it changes is how well the effects
+themselves mix (see the vignette on random effects). The same move runs in
+[`bart_composite`](@ref) with groups, where it also covers a leaf basis.
+
 ```@docs
 bart_random_effects
 RandomEffectsFit
@@ -90,7 +111,23 @@ and the noise variance, and then, given the partial residual
 conditional (precision ``\operatorname{diag}(1/s) + D W_g^\top W_g D/\sigma^2``,
 ``D = \operatorname{diag}(\alpha)``), then ``\alpha`` from its normal
 conditional given all groups, then each ``s_c`` from
-``\text{InvGamma}(a + G/2,\; b + \sum_g \xi_{cg}^2 / 2)``.
+``\text{InvGamma}(a + G/2,\; b + \sum_g \xi_{cg}^2 / 2)``. When the basis
+reaches the constant, the level translation above follows: with the trees,
+``\alpha``, ``s`` and the leaf variance ``\tau^2`` held, the leaves move by
+``w_t a c`` and ``\xi_{jg}`` by ``-u_j c/\alpha_j``, and ``c`` is normal with
+precision ``h a^2/\tau^2 + G\sum_j u_j^2/(\alpha_j^2 s_j)`` (``h = 1/\sum_t 1/L_t``)
+and mean that precision's inverse times
+``-a\Lambda/\tau^2 + \sum_j (u_j/(\alpha_j s_j)) \sum_g \xi_{jg}``
+(``\Lambda = \sum_t w_t \sum_l \theta_{t,l}``, the forest's level). It is a
+Gibbs step in a reparametrization with unit Jacobian, so the sweep keeps the
+posterior.
+
+The move and its detection are checked in the test suite by closed forms
+along the move, iid draws from exact Gaussian posteriors with controls
+that must fail (a direction along which the likelihood changes, the wrong
+units, the wrong scalar ``a``), Geweke joint-distribution tests whose
+statistics include the residuals of the data each sweep saw, and an exact
+posterior by enumeration with the move in the sweep.
 
 These are checked without the package's code: the two normal conditionals
 against Gaussian conditioning of the dense joint distribution; the
@@ -118,8 +155,9 @@ The [Compatibility Mode](compat.md) profile `Compat.StochTree(v"0.4.5")`
 reproduces StochTree's random effects with one or two basis columns, by MCMC
 and by grow-from-root followed by MCMC (`rfx` argument of `Compat.sample`),
 including Eigen's order of operations, which changes with the size of a
-group. Two of StochTree's choices differ from the model above and are
-reproduced by the profile, not by the native sampler: its update of each
+group. The profile has no level translation: it reproduces StochTree's draws, and
+the move would change them. Two of StochTree's choices differ from the model
+above and are reproduced by the profile, not by the native sampler: its update of each
 variance component draws from shape ``a + G`` and scale
 ``b + \sum_g \xi_{cg}^2``, twice the increments of the conditional of the
 stated prior; and its prior means of ``\alpha`` and ``\xi_g`` are used only
