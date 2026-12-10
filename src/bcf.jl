@@ -189,6 +189,24 @@
 #   move reaches. The fit records them (`coding_update = :scale_shift`, or
 #   `:scale_shift_composed` with a sampled s2).
 #   The sign of the coding is never changed.
+# - The ratio direction (design note specs/bcf-ratio-direction, move B3).
+#   B2 moves the prognostic forest only by its level, so the rest of e T(x)
+#   that the leaves could absorb with their structures held pins e, and b0,
+#   b1 and the forest level mix slowly. B3 is B2 with k = 8 more columns
+#   (prognostic leaves only): the Krylov vectors of the leaves' conditional
+#   precision A = Phi' Lambda Phi + I / tau2_mu seeded by Phi' Lambda T,
+#   orthogonalised against w^mu; the directions are a function of the held
+#   state alone, so the Gaussian draw of the d = 2 + n_on + k' coordinates
+#   is exact (the lemma of design note specs/bcf-rfx-slope-translation;
+#   `_bcf_subspace_directions`, `_bcf_subspace_conditional`,
+#   `_bcf_coding_subspace!`). Its records are `coding_update =
+#   :scale_subspace` (B1, then B3) and `:scale_subspace_composed` (V-S1,
+#   V-S2, then B3), each naming the whole construction. The default is B2
+#   (`_BCF_CODING_DEFAULT`): under the adoption rule of the note's section 8,
+#   B3 cost 0.62 of a sweep but did not double the effective samples per
+#   second of b0 on both of the diagnostic's workloads (benchmark report
+#   bcf-ratio-direction-2026-12-09), so it is reached only through the
+#   internal switch `_coding_update`.
 # - Detection by the column span (design note
 #   specs/rfx-level-ridge-and-detection, sections 3 and 6; provenance
 #   design note provenance/rfx-level-ridge-and-detection). The exact-column
@@ -359,7 +377,10 @@ treatment-effect forest and of the noise standard deviation.
   `:scale_shift` (the conditional draw, one scale move and the shift move;
   as `bcf` does with a fixed or half-normal treatment scale) or
   `:conditional` (the conditional draw alone, as in a fit saved in format 14
-  or earlier); `:none` without it.
+  or earlier); `:none` without it. `:scale_subspace` and
+  `:scale_subspace_composed` (the shift move replaced by a translation that
+  also moves the prognostic leaves along eight directions, fit format 16)
+  come only from an internal switch of the tests, not from `bcf`.
 
 # Example
 
@@ -463,8 +484,11 @@ struct BCFFit
     # column span found it without an all-ones column, `:none` otherwise;
     # `coding_update`
     # is `:scale_shift` (the coding's conditional draw followed by the scale
-    # and shift moves), `:conditional` (the conditional draw alone) or `:none`
-    # (no adaptive coding).
+    # and shift moves), `:scale_shift_composed` (with the composed scale
+    # move), `:scale_subspace` and `:scale_subspace_composed` (fit format 16,
+    # design note specs/bcf-ratio-direction: the shift move replaced by B3),
+    # `:conditional` (the conditional draw alone) or `:none` (no adaptive
+    # coding).
     level_translation::Symbol
     coding_update::Symbol
 end
@@ -1290,7 +1314,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     any(col -> any(!iszero, view(col.a, 2:length(col.a))), span_columns) &&
         (rfx_translation = :span)
     coding_rule = _check_choice("_coding_update", _coding_update,
-        (nothing, :scale_shift_composed, :scale_shift, :conditional))
+        (nothing, :scale_subspace_composed, :scale_subspace, :scale_shift_composed,
+            :scale_shift, :conditional))
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
@@ -1335,20 +1360,25 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     mu_sampled = _samples_leaf_variance(mu1.model)
     tau_sampled = _samples_leaf_variance(tau1.model)
     # The coding moves (design note specs/bcf-level-and-scale-moves, section 3
-    # and amendment 1): by default, with adaptive coding, the composition
-    # V-S1, V-S2, B2 with a sampled treatment leaf scale
-    # (`:scale_shift_composed`) and B1 (V-F), B2 with a fixed one
-    # (`:scale_shift`, which with a sampled scale is V-S1, B2 when given
-    # explicitly); `:none` without adaptive coding.
-    if coding_rule === :scale_shift_composed && !(adaptive_coding && tau_sampled)
-        throw(ArgumentError("_coding_update = :scale_shift_composed needs adaptive coding " *
+    # and amendment 1; design note specs/bcf-ratio-direction for B3): with
+    # adaptive coding, the composition V-S1, V-S2 with a sampled treatment
+    # leaf scale (`_composed`) and B1 (V-F) with a fixed one, followed by the
+    # shift move B2 (`:scale_shift`, `:scale_shift_composed`) or by its
+    # subspace form B3 (`:scale_subspace`, `:scale_subspace_composed`); the
+    # default is `_BCF_CODING_DEFAULT`. `:scale_shift` and `:scale_subspace`
+    # with a sampled scale are V-S1, then B2 or B3, when given explicitly;
+    # `:none` without adaptive coding.
+    if coding_rule in (:scale_shift_composed, :scale_subspace_composed) &&
+       !(adaptive_coding && tau_sampled)
+        throw(ArgumentError("_coding_update = $(repr(coding_rule)) needs adaptive coding " *
             "with a sampled treatment leaf scale, got adaptive_coding = " *
             "$(repr(adaptive_coding)) and sample_leaf_scale_tau = " *
             "$(repr(sample_leaf_scale_tau))"))
     end
     coding_update = !adaptive_coding ? :none :
                     coding_rule === nothing ?
-                    (tau_sampled ? :scale_shift_composed : :scale_shift) : coding_rule
+                    (tau_sampled ? _BCF_CODING_DEFAULT.composed : _BCF_CODING_DEFAULT.single) :
+                    coding_rule
     return (; n, z, tcols, q, probit, streams, realized_seed, first_pair, make_samplers,
         draws, warmup, step, nchains = chains, warm, subsample_mu, subsample_tau, vsubsample,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
@@ -1588,7 +1618,9 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         vsubsample = prep.vsubsample, tau0_update = prep.tau0_update,
         rfx_ridge = prep.rfx_ridge, level_column = prep.level_column,
         level_translation = prep.level_translation, span_columns = prep.span_columns,
-        span_level = prep.span_level, coding_update = prep.coding_update)
+        span_level = prep.span_level, coding_update = prep.coding_update,
+        subspace_table = prep.coding_update in (:scale_subspace, :scale_subspace_composed) ?
+                         Matrix{Int32}(undef, length(mu.trees), n) : nothing)
     ystar = prep.probit ? zeros(n) : tau.data.y
     return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
@@ -1680,20 +1712,26 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
     if o.adaptive_coding
         _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
             ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit)
-        if o.coding_update === :scale_shift || o.coding_update === :scale_shift_composed
+        rule = o.coding_update
+        if rule !== :conditional
             # The scale move (with a sampled leaf scale and the composition,
             # V-S1 then V-S2, which re-reads the leaf variance, leaves, tau_0
-            # and coding V-S1 left), then the shift move, which reads the
-            # final unit_fit and coding.
+            # and coding V-S1 left), then the shift move B2 or its subspace
+            # form B3, which read the final unit_fit and coding.
             if recode! !== nothing
                 recode!(ch)
-            elseif o.coding_update === :scale_shift_composed
-                _bcf_coding_scale!(ch; variant = :with_scale)
-                _bcf_coding_scale!(ch; variant = :projected)
-                _bcf_coding_shift!(ch)
             else
-                _bcf_coding_scale!(ch)
-                _bcf_coding_shift!(ch)
+                if rule === :scale_shift_composed || rule === :scale_subspace_composed
+                    _bcf_coding_scale!(ch; variant = :with_scale)
+                    _bcf_coding_scale!(ch; variant = :projected)
+                else
+                    _bcf_coding_scale!(ch)
+                end
+                if rule === :scale_subspace || rule === :scale_subspace_composed
+                    _bcf_coding_subspace!(ch; table = o.subspace_table)
+                else
+                    _bcf_coding_shift!(ch)
+                end
             end
         end
     end
@@ -2974,6 +3012,406 @@ function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true,
         tau.residual[i] = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
     end
     return c
+end
+
+# ─── The ratio direction: the subspace translation of the coding shift
+# (design note specs/bcf-ratio-direction, move B3) ────────────────────────────
+
+# The number of Krylov vectors of B3 (design note specs/bcf-ratio-direction,
+# 3.7): part of the kernel the values `:scale_subspace` and
+# `:scale_subspace_composed` of `coding_update` name, with the seed
+# Phi' Lambda T, the recursion on the unprojected A, Gram-Schmidt twice at
+# both stages and the cut-off `_BCF_SUBSPACE_CUTOFF`. A change to any of
+# them is a new value of `coding_update`.
+const _BCF_SUBSPACE_K = 8
+const _BCF_SUBSPACE_CUTOFF = 1e-8
+
+# The coding moves `bcf` runs by default with adaptive coding, with a fixed
+# (or half-normal) treatment leaf scale and with a sampled one: B2, not B3
+# (the adoption rule of design note specs/bcf-ratio-direction, section 8,
+# was not met; file header).
+const _BCF_CODING_DEFAULT = (single = :scale_shift, composed = :scale_shift_composed)
+
+# The prognostic forest's leaf design for B3, as one object: `cols[j]` =
+# (tree, leaf) of leaf column j, in the order of the trees and of `leaves`;
+# `table[t, i]` the column of row i's leaf in tree t (Phi g as a gather over
+# the rows); Phi' w is a gather over each leaf's rows (`_node_rows`).
+function _bcf_leaf_design(mu::BARTSampler, table::Matrix{Int32})
+    cols = Tuple{Int,Int}[]
+    for (t, state) in enumerate(mu.trees)
+        for leaf in leaves(state.tree)
+            push!(cols, (t, Int(leaf)))
+            j = Int32(length(cols))
+            for i in _node_rows(state, leaf)
+                table[t, i] = j
+            end
+        end
+    end
+    return cols
+end
+
+# out = Phi g: row i's sum over the trees of g at its leaf. Four partial sums
+# (trees t = 4l + a, a = 1..4) in a fixed order, then ((s1 + s2) + (s3 + s4)).
+function _bcf_phi!(out::AbstractVector{Float64}, table::Matrix{Int32},
+    g::AbstractVector{Float64})
+    m = size(table, 1)
+    m4 = m - m % 4
+    @inbounds for i in axes(table, 2)
+        s1 = s2 = s3 = s4 = 0.0
+        for t in 1:4:m4
+            s1 += g[table[t, i]]
+            s2 += g[table[t+1, i]]
+            s3 += g[table[t+2, i]]
+            s4 += g[table[t+3, i]]
+        end
+        for t in m4+1:m
+            s1 += g[table[t, i]]
+        end
+        out[i] = (s1 + s2) + (s3 + s4)
+    end
+    return out
+end
+
+# out = Phi' w: each leaf column's sum of w over its rows, with the four
+# partial sums of `_bcf_phi!` over the leaf's rows in `_node_rows` order.
+function _bcf_phi_t!(out::AbstractVector{Float64}, mu::BARTSampler,
+    cols::Vector{Tuple{Int,Int}}, w::AbstractVector{Float64})
+    @inbounds for (j, (t, leaf)) in enumerate(cols)
+        rows = _node_rows(mu.trees[t], leaf)
+        c = length(rows)
+        c4 = c - c % 4
+        s1 = s2 = s3 = s4 = 0.0
+        for p in 1:4:c4
+            s1 += w[rows[p]]
+            s2 += w[rows[p+1]]
+            s3 += w[rows[p+2]]
+            s4 += w[rows[p+3]]
+        end
+        for p in c4+1:c
+            s1 += w[rows[p]]
+        end
+        out[j] = (s1 + s2) + (s3 + s4)
+    end
+    return out
+end
+
+# y -> y minus its projections on the columns `1:p` of V, by modified
+# Gram-Schmidt run twice; the same multiples are taken from `py` with the
+# columns of `PV` (the images under Phi), when given.
+function _bcf_orthogonalise!(y::AbstractVector{Float64}, V::AbstractMatrix{Float64}, p::Int,
+    py = nothing, PV = nothing)
+    for _ in 1:2, j in 1:p
+        v = view(V, :, j)
+        a = 0.0
+        @inbounds for l in eachindex(y)
+            a += v[l] * y[l]
+        end
+        @inbounds for l in eachindex(y)
+            y[l] -= a * v[l]
+        end
+        if py !== nothing
+            pv = view(PV, :, j)
+            @inbounds for i in eachindex(py)
+                py[i] -= a * pv[i]
+            end
+        end
+    end
+    return y
+end
+
+#     _bcf_subspace_directions(ch; k = _BCF_SUBSPACE_K, seed = :unit) -> directions
+#
+# The columns of D for B3 (design note specs/bcf-ratio-direction, 3.1), a
+# function of the held state alone (the prognostic structures, T =
+# `ch.unit_fit`, the precisions and noise variance the coding block reads,
+# the prognostic leaf variance, the random effects' working parameters and
+# the level): e (b0 and b1 by 1), m (every prognostic leaf by w^mu_t), n
+# (with a level (a_L, u_L) of the random intercepts: xi_{jg} by u_{L,j} /
+# alpha_j) and the Krylov columns (prognostic leaves only). The Krylov
+# recursion runs on the unprojected A = Phi' Lambda Phi + I / tau2_mu from
+# x_1 = Phi' Lambda T: q_j is x_j orthogonalised against q_1..q_{j-1}
+# (Gram-Schmidt twice), the recursion stops when |q_j| < 1e-8 |x_j|, and
+# x_{j+1} = A q_j. For D alone each q_j is then orthogonalised (twice)
+# against w^mu / |w^mu| and the columns already kept, normalised, and
+# dropped below 1e-8. With Phi' a gather over each leaf's rows, 2k passes
+# over the membership table; Phi of every column is carried along (Phi w^mu
+# = 1 on every row, as sum_t w^mu_t = 1). Returns the leaf columns `cols`,
+# their weights `w` (w^mu_t of the leaf's tree), `hm` and the level
+# Lambda_mu of `_bcf_prognostic_level`, the Krylov columns `Q` (K x k') and
+# their images `PQ` (n x k'), and the level `(a, u)` of the n column
+# (`nothing`: no n column). `seed = :residual` seeds the recursion from the
+# residual y* - mu - u - b_z T instead, a control of the tests (it reads the
+# moved state).
+function _bcf_subspace_directions(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K,
+    seed::Symbol = :unit, table::Matrix{Int32} = _bcf_subspace_table(ch))
+    seed in (:unit, :residual) || throw(ArgumentError(
+        "the seed of B3's directions must be :unit or :residual, got $(repr(seed))"))
+    mu, tau = ch.mu, ch.tau
+    n = length(ch.z)
+    cols = _bcf_leaf_design(mu, table)
+    K = length(cols)
+    wm, hm, level = _bcf_prognostic_level(mu)
+    w = [wm[t] for (t, _) in cols]
+    tau2 = Float64(mu.tau2)
+    v = tau.sigma2
+    omega = tau.precision
+    wl = [(isempty(omega) ? 1.0 : omega[i]) / v for i in 1:n]
+    # The recursion on the unprojected A.
+    q = zeros(K, k)
+    pq = zeros(n, k)
+    x = zeros(K)
+    buf = zeros(n)
+    for i in 1:n
+        s = seed === :unit ? ch.unit_fit[i] :
+            ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+        buf[i] = wl[i] * s
+    end
+    _bcf_phi_t!(x, mu, cols, buf)
+    kept = 0
+    for j in 1:k
+        nx = sqrt(sum(abs2, x))
+        y = view(q, :, j)
+        copyto!(y, x)
+        _bcf_orthogonalise!(y, q, j - 1)
+        ny = sqrt(sum(abs2, y))
+        (nx == 0 || ny < _BCF_SUBSPACE_CUTOFF * nx) && break
+        y ./= ny
+        kept = j
+        _bcf_phi!(view(pq, :, j), table, y)
+        j == k && break
+        for i in 1:n
+            buf[i] = wl[i] * pq[i, j]
+        end
+        _bcf_phi_t!(x, mu, cols, buf)
+        for l in 1:K
+            x[l] += y[l] / tau2
+        end
+    end
+    # The projection against w^mu, for D only.
+    nw = sqrt(sum(abs2, w))
+    Q = zeros(K, kept + 1)
+    PQ = zeros(n, kept + 1)
+    Q[:, 1] .= w ./ nw
+    PQ[:, 1] .= 1 / nw
+    p = 1
+    for j in 1:kept
+        y = view(Q, :, p + 1)
+        py = view(PQ, :, p + 1)
+        copyto!(y, view(q, :, j))
+        copyto!(py, view(pq, :, j))
+        _bcf_orthogonalise!(y, Q, p, py, PQ)
+        ny = sqrt(sum(abs2, y))
+        ny < _BCF_SUBSPACE_CUTOFF && continue
+        y ./= ny
+        py ./= ny
+        p += 1
+    end
+    return (; cols, w, hm, level, Q = Q[:, 2:p], PQ = PQ[:, 2:p], krylov = kept,
+        nlevel = _bcf_subspace_level(ch))
+end
+
+# The membership table B3's directions fill (trees x rows).
+_bcf_subspace_table(ch::_BCFChain) = Matrix{Int32}(undef, length(ch.mu.trees), length(ch.z))
+
+# The level of the random intercepts B3's n column moves along (design note
+# specs/rfx-level-ridge-and-detection, 6.3): an all-ones column j0 (u_L =
+# e_j0, a_L = 1), else the level the column span found, else `nothing`.
+function _bcf_subspace_level(ch::_BCFChain)
+    ch.rfx === nothing && return nothing
+    j0 = ch.opts.level_column
+    if j0 !== nothing
+        u = zeros(size(ch.rfx.xi, 1))
+        u[j0] = 1.0
+        return (a = 1.0, u = u)
+    end
+    return ch.opts.span_level
+end
+
+#     _bcf_subspace_conditional(ch, dirs; unit, leaf_prior, level) -> (P, r, XD)
+#
+# The conditional N(P^{-1} r, P^{-1}) of B3's step c along the columns of
+# `dirs` (design note specs/bcf-ratio-direction, 3.2), in the order e, m, n
+# (with a level), Krylov:
+#
+#     P = (X D)' Lambda (X D) + D' Pi D,   r = (X D)' Lambda res - D' Pi zeta,
+#
+# (X D)_{i.} = (T_i, 1, a_L, (Phi Q)_{i.}), res_i = y*_i - mu_i - u_i -
+# b_{z_i} T_i, Pi the prior precisions (2 for b0 and b1, 1/tau2_mu for the
+# leaves, 1/s_j for xi_{j.}; every prior mean 0). For the tests' controls
+# only: `unit` replaces T in the e column, `leaf_prior` multiplies the
+# leaves' prior terms and `level` replaces the level.
+function _bcf_subspace_conditional(ch::_BCFChain, dirs; unit = ch.unit_fit,
+    leaf_prior::Float64 = 1.0, level = dirs.nlevel)
+    mu, tau, st = ch.mu, ch.tau, ch.rfx
+    n = length(ch.z)
+    Q, PQ, w = dirs.Q, dirs.PQ, dirs.w
+    kq = size(Q, 2)
+    n_on = level !== nothing
+    o = n_on ? 3 : 2
+    d = o + kq
+    tau2 = Float64(mu.tau2)
+    b0, b1 = ch.coding[1], ch.coding[2]
+    P = zeros(d, d)
+    r = zeros(d)
+    # The priors: b, the leaves (m and the Krylov columns), xi.
+    P[1, 1] = 4.0
+    r[1] = -2 * (b0 + b1)
+    theta = [Float64(mu.trees[t].tree.value[l]) for (t, l) in dirs.cols]
+    f = leaf_prior / tau2
+    P[2, 2] = f * dirs.hm
+    r[2] = -f * dirs.level
+    for a in 1:kq
+        qa = view(Q, :, a)
+        P[2, o+a] = f * dot(w, qa)
+        for c in 1:a
+            P[o+c, o+a] = f * dot(view(Q, :, c), qa)
+        end
+        r[o+a] = -f * dot(qa, theta)
+    end
+    if n_on
+        uL = level.u
+        G = size(st.xi, 2)
+        for j in eachindex(uL)
+            uL[j] == 0 && continue
+            al, s = st.alpha[j], st.s[j]
+            P[3, 3] += G * uL[j]^2 / (al * al * s)
+            r[3] -= uL[j] * sum(view(st.xi, j, :)) / (al * s)
+        end
+    end
+    # The data.
+    XD = zeros(n, d)
+    v = tau.sigma2
+    omega = tau.precision
+    x = zeros(d)
+    for i in 1:n
+        x[1] = unit[i]
+        x[2] = 1.0
+        n_on && (x[3] = level.a)
+        for a in 1:kq
+            x[o+a] = PQ[i, a]
+        end
+        for a in 1:d
+            XD[i, a] = x[a]
+        end
+        wl = (isempty(omega) ? 1.0 : omega[i]) / v
+        res = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+        for a in 1:d
+            wa = wl * x[a]
+            r[a] += wa * res
+            for c in 1:a
+                P[c, a] += wa * x[c]
+            end
+        end
+    end
+    for a in 1:d, c in 1:a-1
+        P[a, c] = P[c, a]
+    end
+    return (P, r, XD)
+end
+
+#     _bcf_coding_subspace!(ch; k, seed, unit, leaf_prior, level) -> c
+#
+# Move B3 (design note specs/bcf-ratio-direction): zeta = (b0, b1, the
+# prognostic leaves, xi_{j.} of the level) -> zeta + D c, c drawn from its
+# Gaussian conditional (`_bcf_subspace_conditional`; d normals from the
+# treatment forest's stream), D from the held state alone
+# (`_bcf_subspace_directions`). Then (3.3) coding += e; the basis b_{z_i},
+# `tau_fit` = b_{z_i} T_i and `icpt_fit` = b_{z_i} tau_0; every prognostic
+# leaf by its part dtheta of D c, the sampler's residual down and
+# `ch.mu_fit` up by the rows' change Phi dtheta, the magnitude of the
+# residual check covering it; xi_{jg} by u_{L,j} c_n / alpha_j with `rfx_fit` recomputed;
+# the treatment sampler's residual y* - mu - u - b_z T. `unit_fit` is
+# unchanged. A moved column with alpha_j = 0 raises `NumericalStateError`
+# before anything changes, as does a P that is not positive definite or a
+# step that is not finite. The keywords other than `k` are the tests'
+# controls (`unit` also replaces T in the bookkeeping of `tau_fit`).
+function _bcf_coding_subspace!(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K, seed::Symbol = :unit,
+    unit = ch.unit_fit, leaf_prior::Float64 = 1.0, level = :held,
+    table::Matrix{Int32} = _bcf_subspace_workspace(ch))
+    tau, st, mu = ch.tau, ch.rfx, ch.mu
+    held = _bcf_subspace_level(ch)
+    lv = level === :held ? held : level
+    if lv !== nothing
+        for j in eachindex(lv.u)
+            (lv.u[j] != 0 && st.alpha[j] == 0) && throw(NumericalStateError(
+                "the coding subspace move divides by the working parameter alpha[$j] of " *
+                "the random effects, which is zero"))
+        end
+    end
+    dirs = _bcf_subspace_directions(ch; k = k, seed = seed, table = table)
+    P, r, XD = _bcf_subspace_conditional(ch, dirs; unit = unit, leaf_prior = leaf_prior,
+        level = lv)
+    d = length(r)
+    F = cholesky(Symmetric(P); check = false)
+    issuccess(F) || throw(NumericalStateError(
+        "the coding subspace move's precision matrix (d = $d, with $(size(dirs.Q, 2)) " *
+        "Krylov columns) is not positive definite"))
+    c = (F \ r) .+ (F.U \ randn(tau.rng, d))
+    all(isfinite, c) || throw(NumericalStateError(
+        "the coding subspace move's step $c is not finite"))
+    o = lv === nothing ? 2 : 3
+    kq = size(dirs.Q, 2)
+    # The coding.
+    e = c[1]
+    ch.coding[1] += e
+    ch.coding[2] += e
+    W = tau.basis
+    intercept = !isempty(ch.tau0)
+    for i in eachindex(ch.z)
+        b = ch.z[i] == 1.0 ? ch.coding[2] : ch.coding[1]
+        W[i, 1] = b
+        ch.tau_fit[i] = b * unit[i]
+        intercept && (ch.icpt_fit[i] = b * ch.tau0[1])
+    end
+    # The prognostic leaves and their readers. The rows' change is Phi
+    # dtheta, gathered from the leaves' increments in the order of the trees
+    # (one pass): (X D)_theta c is the same in exact arithmetic, but its
+    # rounding is not that of the trees' sum, which the prognostic sampler's
+    # residual check compares with.
+    T = eltype(mu.residual)
+    dtheta = zeros(length(dirs.cols))
+    for j in eachindex(dtheta)
+        step = dirs.w[j] * c[2]
+        for a in 1:kq
+            step += dirs.Q[j, a] * c[o+a]
+        end
+        dtheta[j] = step
+    end
+    for (j, (t, l)) in enumerate(dirs.cols)
+        tree = mu.trees[t].tree
+        tree.value[l] = T(Float64(tree.value[l]) + dtheta[j])
+    end
+    df = _bcf_phi!(zeros(length(ch.z)), table, dtheta)
+    largest = mu.magnitude
+    for i in eachindex(mu.residual)
+        mu.residual[i] = T(Float64(mu.residual[i]) - df[i])
+        largest = max(largest, abs(mu.residual[i]))
+        ch.mu_fit[i] += df[i]
+    end
+    mu.magnitude = largest
+    # The random intercepts' level.
+    if lv !== nothing
+        uL = lv.u
+        for j in eachindex(uL)
+            uL[j] == 0 && continue
+            step = uL[j] * c[3] / st.alpha[j]
+            for g in axes(st.xi, 2)
+                st.xi[j, g] += step
+            end
+        end
+        _rfx_effects!(ch.rfx_fit, st)
+    end
+    for i in eachindex(ch.tau_fit)
+        tau.residual[i] = ch.ystar[i] - ch.mu_fit[i] - ch.rfx_fit[i] - ch.tau_fit[i]
+    end
+    return c
+end
+
+# The membership table of a chain that runs B3 (allocated once per chain),
+# or a new one.
+function _bcf_subspace_workspace(ch::_BCFChain)
+    ws = get(ch.opts, :subspace_table, nothing)
+    return ws === nothing ? _bcf_subspace_table(ch) : ws
 end
 
 """
