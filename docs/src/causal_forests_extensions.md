@@ -86,7 +86,16 @@ Every block is an exact conditional update, and the sweep is the one of
   [`ate`](@ref) are then the effect for a group at the slopes' prior mean of
   zero, how the effect is divided between them and the slopes being set by
   the priors; for a counterfactual `Z`, pass the random-effects basis
-  evaluated at that `Z`.
+  evaluated at that `Z`. Both directions are also found when `rfx_basis`
+  reaches the constant or a treatment column only through a combination of
+  its columns, its column span on the training rows (such as `[1 .- z  z]`,
+  or `1 .+ z`, which moves the level and the treatment together); the same
+  exact translation then runs along them, and the fit records `:span` in
+  `level_translation` (a direction of the level alone) or in
+  `rfx_translation` (one with a treatment part). The span is computed
+  exactly on the stored values, so a complement computed in floating point
+  from decimals may not qualify; include an all-ones column or integer-coded
+  indicators to have the moves.
 - **Variance forest** (`ntrees_variance > 0`, `variance_*`): the
   log-linear forest ``h`` of [`bart_heteroskedastic`](@ref), drawn after the
   prognostic block from the full residual; its precisions

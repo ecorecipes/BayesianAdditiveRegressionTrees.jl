@@ -92,8 +92,11 @@ fit.labels == truth.school
 
 The forest and the random intercepts share the overall level: adding a
 constant to every intercept and subtracting it from $f$ leaves the model
-unchanged. Intercepts are therefore compared after removing their mean
-across schools; slopes are compared directly.
+unchanged. The sampler moves the two together along this direction at
+every sweep (`fit.level_translation` records how the direction was
+found), so the intercepts’ common level mixes, but where it sits is set
+by the priors. Intercepts are therefore compared after removing their
+mean across schools; slopes are compared directly.
 
 ``` julia
 q(draws, p) = [quantile(view(draws, g, :), p) for g in axes(draws, 1)]
@@ -131,8 +134,8 @@ many of the 90% intervals contain the true value:
     count(q(u1_draws, 0.05) .<= truth.u1 .<= q(u1_draws, 0.95)))
 ```
 
-    intercepts: correlation 0.991, RMSE 0.100, intervals covering 18 of 20
-    slopes:     correlation 0.995, RMSE 0.060, intervals covering 19 of 20
+    intercepts: correlation 0.992, RMSE 0.094, intervals covering 18 of 20
+    slopes:     correlation 0.995, RMSE 0.059, intervals covering 19 of 20
 
 The fit also returns the draws of the variance of each component of the
 school effects; the data were simulated with variances 0.64 and 0.25,
@@ -143,7 +146,7 @@ and twenty schools carry limited information about them.
     mean(fit.group_variance[1, :]), mean(fit.group_variance[2, :]))
 ```
 
-    posterior mean variance: intercepts 0.72, slopes 0.37
+    posterior mean variance: intercepts 0.64, slopes 0.35
 
 ## Against ordinary BART
 
@@ -163,7 +166,7 @@ pred_plain = vec(mean(predict(plain, hcat(Xtest, test.z)); dims = 2))
     sqrt(mean(abs2, pred_plain .- truth_mean)), mean(vec(sigma(plain))))
 ```
 
-    with random effects: test RMSE 0.259, sigma 0.473
+    with random effects: test RMSE 0.246, sigma 0.470
     ordinary BART:       test RMSE 0.982, sigma 0.966
 
 Without the school, the differences between schools end up in the noise:

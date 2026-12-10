@@ -46,6 +46,13 @@ fuses its packet multiply-add (64-bit ARM), which matters with two columns.
 
 Fields read by the sampler: `alpha`, `xi`, `sigma_xi` (diagonal), the
 tracker's current predictions `prediction`, and the starting values.
+
+The profile has no level translation:
+[`bart_random_effects`](@ref BayesianAdditiveRegressionTrees.bart_random_effects)
+and [`bart_composite`](@ref BayesianAdditiveRegressionTrees.bart_composite)
+move the forest's level and the random effects together along their shared
+ridge at every sweep, but this term reproduces the engine's draws, which
+that move would change.
 """
 mutable struct StochTreeRandomEffects
     const basis::Matrix{Float64}

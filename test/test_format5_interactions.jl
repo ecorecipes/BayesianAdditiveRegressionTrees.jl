@@ -57,10 +57,12 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # model's device, the heteroskedastic XBCF), version 12 (the
         # translation move of bcf's treatment intercept), version 13 (the
         # bound on the soft-tree proposals), version 14 (bcf's ridge
-        # translation with random slopes on the treatment) and version 15
-        # (bcf's level translation and coding moves) one more each.
-        @test BART._FIT_FORMAT_VERSION == 15
-        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+        # translation with random slopes on the treatment), version 15
+        # (bcf's level translation and coding moves) and version 16 (the level
+        # translation of bart_random_effects and bart_composite, and detection
+        # by the column span) one more each.
+        @test BART._FIT_FORMAT_VERSION == 16
+        @test first.(BART._FIELDS_ADDED) == (4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
         # Version 11 is one format for every item of decision 0021: the union
         # of the fields and of the types each item added, pinned here once.
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V11) == Dict(
@@ -111,6 +113,16 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
               Dict("BCFFit" => ["level_translation", "coding_update"])
         @test all(name -> Symbol(first(name)) in fieldnames(BCFFit),
             BART._FIELDS_ADDED_V15["BCFFit"])
+        # Version 16 adds one field each of a RandomEffectsFit and a
+        # CompositeFit (the level translation of the random effects) and no
+        # type; their default is :none.
+        @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V16) ==
+              Dict("RandomEffectsFit" => ["level_translation"],
+            "CompositeFit" => ["rfx_translation"])
+        @test all(name -> Symbol(first(name)) in fieldnames(RandomEffectsFit),
+            BART._FIELDS_ADDED_V16["RandomEffectsFit"])
+        @test all(name -> Symbol(first(name)) in fieldnames(CompositeFit),
+            BART._FIELDS_ADDED_V16["CompositeFit"])
     end
 
     # A fit of each type with the new options set where it has them; each is
@@ -190,6 +202,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             expected = BART._fit_document(expected_fit)["fit"]
             version == 3 && fit isa FixedDepthFit &&
                 (expected["fields"]["move_counts"] = BART._node("nothing"))
+            # A record older than version 16 did not run the level
+            # translation of the random effects: `:none`.
+            fit isa RandomEffectsFit &&
+                (expected["fields"]["level_translation"] = BART._node("symbol", "v" => "none"))
             @test isequal(BART._fit_document(previous)["fit"], expected)
             for (type, list) in BART._FIELDS_ADDED_V5
                 nameof(typeof(previous)) == Symbol(type) || continue

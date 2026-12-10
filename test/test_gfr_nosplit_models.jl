@@ -252,6 +252,10 @@ end
                 partial .= sampler.residual .+ effects_t
                 BART._rfx_update!(sampler.rng, st, partial, Float64(sampler.sigma2))
                 BART._rfx_effects!(effects_t, st)
+                # The level translation along the all-ones column (design
+                # note specs/rfx-level-ridge-and-detection), the package's move.
+                BART._rfx_level_translate!(sampler, st, effects_t, partial,
+                    BART._RfxRidge(ones(1, 1), ones(1, 1)))
                 set_offset!(sampler, effects_t .* scale)
             end
             foreach(_ -> sweep!(true), 1:2)
@@ -437,14 +441,19 @@ end
         )
         for fit in cold
             document = BART._fit_document(fit)
-            @test document["version"] == BART._FIT_FORMAT_VERSION == 15
+            @test document["version"] == BART._FIT_FORMAT_VERSION == 16
             old = deepcopy(document)
             old["version"] = 10
             @test occursin("older than version 11 has the field",
                 ns_message(() -> BART._fit_from_document(deepcopy(old))))
             BART._strip_added_fields!(old["fit"], 10)
             @test !haskey(old["fit"]["fields"], "nosplit_penalty")
-            @test same(BART._fit_from_document(old), fit)
+            # A record of version 10 predates the level translation of the
+            # random effects (fit format 16): it loads with `:none`.
+            expected = fit isa RandomEffectsFit ?
+                       RandomEffectsFit((getfield(fit, f) for f in fieldnames(RandomEffectsFit)
+                                         if f !== :level_translation)..., :none) : fit
+            @test same(BART._fit_from_document(old), expected)
             io = IOBuffer()
             save_fit(io, fit)
             @test same(load_fit(seekstart(io)), fit)

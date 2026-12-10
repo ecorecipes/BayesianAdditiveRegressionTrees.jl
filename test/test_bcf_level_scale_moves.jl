@@ -1528,6 +1528,12 @@ end
         @test prep.level_column == 2 && prep.level_translation === :translation
         prep = BART._bcf_prepare(LM_X, z, LM_Y; base..., groups = LM_G,
             rfx_basis = hcat(1 .- z, z))
+        # No all-ones column; the column span finds the level (fit format 16,
+        # design note specs/rfx-level-ridge-and-detection), the exact-column
+        # rule alone does not.
+        @test prep.level_column === nothing && prep.level_translation === :span
+        prep = BART._bcf_prepare(LM_X, z, LM_Y; base..., groups = LM_G,
+            rfx_basis = hcat(1 .- z, z), _ridge_detection = :columns)
         @test prep.level_column === nothing && prep.level_translation === :none
         prep = BART._bcf_prepare(LM_X, z, LM_Y; base...)
         @test prep.level_column === nothing && prep.level_translation === :none
@@ -1681,9 +1687,9 @@ end
                   back.coding_update === fit.coding_update
         end
         document = BART._fit_document(both)
-        @test document["version"] == 15 == BART._FIT_FORMAT_VERSION
-        @test BART._FIT_FORMAT_VERSIONS_READ == Tuple(1:15)
-        @test BART._FIELDS_ADDED[end] == (15 => BART._FIELDS_ADDED_V15)
+        @test document["version"] == 16 == BART._FIT_FORMAT_VERSION
+        @test BART._FIT_FORMAT_VERSIONS_READ == Tuple(1:16)
+        @test BART._FIELDS_ADDED[end - 1] == (15 => BART._FIELDS_ADDED_V15)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V15) ==
               Dict("BCFFit" => ["level_translation", "coding_update"])
         # A format-14 record loads with :none and, with adaptive coding,

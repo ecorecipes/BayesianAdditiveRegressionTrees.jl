@@ -496,6 +496,10 @@ using LinearAlgebra: Diagonal
             partial .= sampler.residual .+ effects_t
             BART._rfx_update!(sampler.rng, st, partial, Float64(sampler.sigma2))
             BART._rfx_effects!(effects_t, st)
+            # The level translation along the all-ones column (design note
+            # specs/rfx-level-ridge-and-detection), the package's own move.
+            BART._rfx_level_translate!(sampler, st, effects_t, partial,
+                BART._RfxRidge(ones(1, 1), ones(1, 1)))
             set_offset!(sampler, effects_t .* scale)
         end
         foreach(_ -> rfx_sweep!(true), 1:2)

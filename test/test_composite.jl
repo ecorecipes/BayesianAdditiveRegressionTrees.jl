@@ -81,6 +81,17 @@ end
 cm_log_variance(ch) = ch.ve === nothing ? zeros(length(ch.effects)) :
                       reduce(+, (cm_tree_fit(t.tree, ch.mean.data.bins) for t in ch.ve.trees))
 
+# The standardized squared residuals lambda_i (y*_i - f_i - u_i)^2 / v of the
+# response the sweep saw, with f recomputed from the trees and u from the
+# effects (not from the residual cache), each of mean one under the joint.
+# Recorded after the sweep and before the data are redrawn: after the redraw
+# no statistic can see a prior-only move along a wrong direction (design
+# note specs/rfx-level-ridge-and-detection, test item 4).
+function cm_residual_stats(ch, ystar, omega, v)
+    lambda = omega .* exp.(-cm_log_variance(ch))
+    return lambda .* (ystar .- cm_mean_fit(ch.mean) .- ch.effects) .^ 2 ./ v
+end
+
 # Gaussian conditioning: x ~ N(0, S), r = Z x + e, e ~ N(0, Sigma).
 function cm_conditioned(S, Z, r, Sigma)
     K = Z * S * Z' + Sigma
@@ -295,7 +306,136 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
         @test bounded
     end
 
+    # The same posterior with the level translation in the sweep (design note
+    # specs/rfx-level-ridge-and-detection, test item 3): the basis above has
+    # no constant column, so the move never runs there. With a constant
+    # column in the leaf basis it runs along (e_1, e_1); with constant leaves
+    # along M-1, and the noise variance is then integrated by quadrature too
+    # (a `BARTSampler` samples it), with the random intercepts' variance
+    # t = alpha^2 s on a grid of log t whose prior density is integrated over
+    # alpha once.
+    @testset "exact posterior with the level translation: $label" for label in
+                                                                       (:basis_with_ones,
+        :constant_leaves)
+        m6 = 6
+        X6 = reshape(collect(0.0:m6-1), m6, 1)
+        cuts6 = [[1.5, 3.5]]
+        g6 = [1, 2, 1, 2, 1, 2]
+        w6 = [0.5, 2.0, 1.0, 3.0, 0.6, 1.4]
+        v6 = [0.6, 1.4, -0.8, 1.0, 0.3, -1.2]
+        y6 = [0.4, -0.6, 0.9, 0.3, -0.5, 1.2]
+        vw, a, b = 1.3, 2.0, 1.0
+        basis = label === :basis_with_ones ? hcat(ones(m6), v6) : nothing
+        sigma2 = 0.4
+        Sigma = [0.5 0.1; 0.1 0.3]
+        prep = label === :basis_with_ones ?
+               BART._composite_prepare(X6, y6, 1; basis, groups = g6, weights = w6, ntrees = 1,
+            cutpoints = cuts6, max_depth = 2, sample_sigma2 = false, initial_sigma2 = sigma2,
+            leaf_covariance = Sigma, rfx_shape = a, rfx_scale = b, working_variance = vw,
+            seed = 13) :
+               BART._composite_prepare(X6, y6, 1; groups = g6, weights = w6, ntrees = 1,
+            cutpoints = cuts6, max_depth = 2, rfx_shape = a, rfx_scale = b,
+            working_variance = vw, seed = 17)
+        @test prep.spec.ridge !== nothing && prep.spec.rfx_translation === :translation
+        ch = BART._CompositeChain(prep.spec, prep.first)
+        mean = ch.mean
+        ystar = Float64.(mean.data.y)
+        support = TreeReference.Support(X6, cuts6, mean.prior.alpha, mean.prior.beta, 2, 1,
+            [1.0])
+        leafsets(tree, rows = collect(1:m6)) = tree === nothing ? [rows] :
+            vcat(leafsets(tree[3], TreeReference.split_rows(support, rows, tree[1], tree[2])[1]),
+            leafsets(tree[4], TreeReference.split_rows(support, rows, tree[1], tree[2])[2]))
+        trees = TreeReference.enumerate_trees(support)
+        partitions = unique([sort(leafsets(t)) for (t, _) in trees])
+        # The prior density of log t, t = alpha^2 s, alpha ~ N(0, vw),
+        # s ~ InverseGamma(a, b): p(log t) = int N(alpha) IG(t / alpha^2) t /
+        # alpha^2 d alpha, by the trapezoidal rule in log |alpha| (both signs).
+        logts = range(log(1e-5), log(400); length = 500)
+        las = range(log(1e-4), log(40); length = 1_500)
+        dla = step(las)
+        logig(s) = a * log(b) - BART.loggamma(a) - (a + 1) * log(s) - b / s
+        prior_logt = map(logts) do lt
+            total = 0.0
+            for la in las
+                al2 = exp(2la)
+                s = exp(lt) / al2
+                # |alpha| e^{la} d la, times 2 for the sign, normal density.
+                total += 2 * exp(-al2 / (2vw) - 0.5 * log(2pi * vw) + logig(s) + lt - 2la + la)
+            end
+            total * dla
+        end
+        same = [Float64(g6[i] == g6[j]) for i in 1:m6, j in 1:m6]
+        post = zeros(length(partitions))
+        eb1 = 0.0
+        total = 0.0
+        if label === :basis_with_ones
+            noise = Diagonal(sigma2 ./ w6)
+            for (tree, prior) in trees, (it, lt) in enumerate(logts)
+                leaves = sort(leafsets(tree))
+                j = findfirst(==(leaves), partitions)
+                C = zeros(m6, m6)
+                for rows in leaves, i in rows, k in rows
+                    C[i, k] = dot(basis[i, :], mean.leaf_covariance * basis[k, :])
+                end
+                t = exp(lt)
+                F = cholesky(Symmetric(noise + C + t .* same))
+                wgt = prior * prior_logt[it] * exp(-0.5 * logdet(F) - 0.5 * dot(ystar, F \ ystar))
+                post[j] += wgt
+                total += wgt
+                eb1 += wgt * t * dot(same[:, 1], F \ ystar)
+            end
+        else
+            tau2 = Float64(mean.tau2)
+            nu, lam = mean.model.nu, mean.model.lambda
+            logvs = range(log(1e-4), log(50); length = 300)
+            for (tree, prior) in trees
+                leaves = sort(leafsets(tree))
+                j = findfirst(==(leaves), partitions)
+                C = zeros(m6, m6)
+                for rows in leaves, i in rows, k in rows
+                    C[i, k] = tau2
+                end
+                for (it, lt) in enumerate(logts), lv in logvs
+                    v = exp(lv)
+                    t = exp(lt)
+                    # InverseGamma(nu/2, nu lam/2) in log v (with its Jacobian).
+                    lpv = -(nu / 2) * lv - nu * lam / (2v)
+                    F = cholesky(Symmetric(Diagonal(v ./ w6) + C + t .* same))
+                    wgt = prior * prior_logt[it] *
+                          exp(lpv - 0.5 * logdet(F) - 0.5 * dot(ystar, F \ ystar))
+                    post[j] += wgt
+                    total += wgt
+                    eb1 += wgt * t * dot(same[:, 1], F \ ystar)
+                end
+            end
+        end
+        post ./= total
+        eb1 /= total
+        exact = vcat(post, eb1)
+        function step!()
+            BART._composite_sweep!(ch)
+            leaves = sort([sort(collect(BART._node_rows(mean.trees[1], l)))
+                           for l in BART.leaves(mean.trees[1].tree)])
+            j = findfirst(==(leaves), partitions)
+            return vcat(cm_indicators(j, length(partitions)), ch.rfx.alpha[1] * ch.rfx.xi[1, 1])
+        end
+        for _ in 1:2_000
+            step!()
+        end
+        estimate, mcse = cm_batch_means(step!, length(exact))
+        z, bounded = cm_worst(estimate, mcse, exact, 0.03 .* max.(1.0, abs.(exact));
+            nprob = length(partitions))
+        cm_report("exact posterior with the level translation, $label", z)
+        @test z < CM_Z
+        @test bounded
+    end
+
     # ── Geweke joint-distribution tests ─────────────────────────────────────
+    # Each records, after the sweep and before the data are redrawn, the
+    # standardized squared residuals (`cm_residual_stats`); with ntrees = 1
+    # the weights of the level translation are one under any rule, and the
+    # configurations of test/test_rfx_level_translation.jl test the move with
+    # several trees.
     n6 = 6
     X6 = reshape(collect(0.0:n6-1), n6, 1)
     cuts6 = [[1.5, 3.5]]
@@ -321,16 +461,20 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
             lp = cm_leaf_count_prior(X6, s.data.cutpoints, s.prior.alpha, s.prior.beta, 2, 4)
             exact = vcat(lp, lp, nu / 2 / (nu * lam / 2),
                 (nu / 2) * (nu / 2 + 1) / (nu * lam / 2)^2, Float64(s.tau2), av / bv, 0.0,
-                wvar, shape / scale, 1.0)
+                wvar, shape / scale, 1.0, ones(n6))
+            ystar = zeros(n6)
             function regenerate!()
-                f = fitted(s)                  # c + s f, without the offsets
+                f = cm_mean_fit(s)             # the trees on the transformed scale
                 gl = cm_log_variance(ch)
-                set_response!(s, [f[i] + c * ((wrong ? 0.0 : ch.effects[i]) +
-                                              sqrt(s.sigma2 * exp(gl[i]) / w6[i]) * randn(rng))
-                                  for i in 1:n6])
+                for i in 1:n6
+                    ystar[i] = f[i] + (wrong ? 0.0 : ch.effects[i]) +
+                               sqrt(s.sigma2 * exp(gl[i]) / w6[i]) * randn(rng)
+                end
+                set_response!(s, Float64(s.data.transform.offset) .+ c .* ystar)
             end
             function step!()
                 BART._composite_sweep!(ch)
+                resid = cm_residual_stats(ch, ystar, w6, Float64(s.sigma2))
                 regenerate!()
                 tree = s.trees[1].tree
                 f1 = tree.value[BART.leaf_node(tree, s.data.bins, 1)]
@@ -338,7 +482,7 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
                 return vcat(cm_indicators(cm_leafcount(tree), 4),
                     cm_indicators(cm_leafcount(ch.ve.trees[1].tree), 4),
                     [1 / s.sigma2, 1 / s.sigma2^2, f1^2, exp(-ch.ve.g[1]), st.alpha[1],
-                        st.alpha[2]^2, 1 / st.s[1], st.xi[2, 3]^2 / st.s[2]])
+                        st.alpha[2]^2, 1 / st.s[1], st.xi[2, 3]^2 / st.s[2]], resid)
             end
             regenerate!()
             for _ in 1:2_000
@@ -378,24 +522,28 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
             lp = cm_leaf_count_prior(X6, s.data.cutpoints, s.prior.alpha, s.prior.beta, 2, 4)
             exact = vcat(lp, lp, nu / 2 / (nu * lam / 2),
                 (nu / 2) * (nu / 2 + 1) / (nu * lam / 2)^2, at / bt, at * (at + 1) / bt^2,
-                av / bv, wvar, shape / scale, 1.0)
+                av / bv, wvar, shape / scale, 1.0, ones(n6))
+            ystar = zeros(n6)
             function regenerate!()
                 gl = cm_log_variance(ch)
+                f = cm_mean_fit(s)
                 # The residual is y* - u - f: draw y* given everything.
                 for i in 1:n6
                     s.residual[i] = (wrong ? -ch.effects[i] : 0.0) +
                                     sqrt(s.sigma2 * exp(gl[i]) / w6[i]) * randn(rng)
+                    ystar[i] = s.residual[i] + ch.effects[i] + f[i]
                 end
             end
             function step!()
                 BART._composite_sweep!(ch)
+                resid = cm_residual_stats(ch, ystar, w6, s.sigma2)
                 regenerate!()
                 st = ch.rfx
                 return vcat(cm_indicators(cm_leafcount(s.trees[1].tree), 4),
                     cm_indicators(cm_leafcount(ch.ve.trees[1].tree), 4),
                     [1 / s.sigma2, 1 / s.sigma2^2, 1 / s.leaf_covariance[1, 1],
                         1 / s.leaf_covariance[1, 1]^2, exp(-ch.ve.g[1]), st.alpha[1]^2,
-                        1 / st.s[1], st.xi[1, 2]^2 / st.s[1]])
+                        1 / st.s[1], st.xi[1, 2]^2 / st.s[1]], resid)
             end
             regenerate!()
             for _ in 1:2_000
@@ -426,7 +574,7 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
             s = ch.mean
             rng = StableRNG(42)
             lp = cm_leaf_count_prior(X6, s.data.cutpoints, s.prior.alpha, s.prior.beta, 2, 4)
-            exact = vcat(lp, Float64(s.tau2), 0.0, wvar, shape / scale, 1.0)
+            exact = vcat(lp, Float64(s.tau2), 0.0, wvar, shape / scale, 1.0, ones(n6))
             function regenerate!()
                 f = cm_mean_fit(s)
                 set_response!(s, [Int(rand(rng) < BART._normal_cdf(0.1 + f[i] +
@@ -434,13 +582,19 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
                                   for i in 1:n6])
             end
             function step!()
+                # The latents are drawn at the start of the sweep with the
+                # offsets of the effects before it: z = target + o + offset.
+                offsets = copy(ch.effects)
                 BART._composite_sweep!(ch)
+                latent = Float64.(s.target) .+ 0.1 .+ offsets
+                resid = (latent .- 0.1 .- cm_mean_fit(s) .- ch.effects) .^ 2
                 regenerate!()
                 tree = s.trees[1].tree
                 f1 = tree.value[BART.leaf_node(tree, s.data.bins, 1)]
                 st = ch.rfx
                 return vcat(cm_indicators(cm_leafcount(tree), 4),
-                    [f1^2, st.alpha[1], st.alpha[1]^2, 1 / st.s[1], st.xi[1, 2]^2 / st.s[1]])
+                    [f1^2, st.alpha[1], st.alpha[1]^2, 1 / st.s[1], st.xi[1, 2]^2 / st.s[1]],
+                    resid)
             end
             regenerate!()
             for _ in 1:2_000

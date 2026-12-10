@@ -4,6 +4,53 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart_random_effects` and `bart_composite`: the level translation of
+  the forest against the random effects; `bcf`: ridge directions detected
+  by the column span of the random-effects basis; fit format 16** (design
+  note specs/rfx-level-ridge-and-detection). When the random-effects basis
+  reaches the constant on the training rows, only the sum of the forest's
+  level and the effects' level is identified, and the two parts mixed
+  slowly, so that `random_effects(fit)` (the effects themselves, not their
+  differences) could be far from converged. Every sweep of `bart_random_effects`, and of `bart_composite`
+  with groups, now ends with an exact Gibbs step along that ridge: every
+  leaf of tree `t` moves by `w_t a c` (`w_t = (1/L_t)/H`), the effects by
+  `-u c` with `W u = a` on every training row, and `c` is drawn from its
+  conditional, which involves only the priors. With a leaf basis `Z` the
+  directions are the combinations `Z a` in the span of `rfx_basis`. The
+  directions are found exactly, in real arithmetic on the stored values,
+  with no tolerance: by a whole column (an all-ones column, or for a leaf
+  basis a column equal to one of `Z`), and otherwise by the column span,
+  computed over the rationals with an error-free verification on every
+  row (a complement computed in floating point from decimals, `1 .- x`,
+  may not qualify). In `bcf` the same span detection adds, to the
+  directions the exact-column rules already find (an all-ones column; a
+  treatment column; under adaptive coding two of `1`, `z`, `1 - z`), the
+  rest: each becomes one more column of the joint translation, and a level
+  found this way gives the coding shift move its random-effects coordinate
+  along it. Always on, no keyword; each move is exact, so the posteriors
+  are unchanged. **Draws change for**: every `bart_random_effects` fit
+  whose basis reaches the constant, **the default basis included** (an
+  all-ones column, or combinations such as `[1 .- z  z]`); every
+  `bart_composite` fit with groups and constant leaves whose `rfx_basis`
+  reaches the constant (**the default random intercepts included**), and
+  with a leaf basis when a combination of its columns is in the span of
+  `rfx_basis`; `bcf` fits with groups whose basis spans more than its
+  exact-column rules find, such as `[1 .- z  z]` (fixed or adaptive coding),
+  `[1  2z]`, `[1  1 .- z]` with a fixed coding, `1 .+ z`, `z` or `1 .- z`
+  under adaptive coding, `[1  z1 .+ z2]`, `[1 .- z1  z1]`. **Draws are
+  unchanged for**: `bart_random_effects` with a basis that does not reach
+  the constant (`[z]`, `[x]`); `bart_composite` without groups or whose
+  bases share no direction; `bcf` without groups and with every basis whose
+  directions the exact-column rules already span (the default, `[1 z]`,
+  `[1 1-z]` adaptive, `[1 z1 z2]`, `[1 z1 z1]`), compared field by field
+  against the previous commit. Fit format 16: `RandomEffectsFit.level_translation` and
+  `CompositeFit.rfx_translation` (`:translation` for a whole-column
+  direction, `:span` for one only the span finds, `:none`; `:none` in an
+  older record), and the new value `:span` of `BCFFit.level_translation`
+  and `BCFFit.rfx_translation`; the loader reruns the detection on the
+  stored bases. StochTree's compatibility profile has no such move (it
+  reproduces the engine's draws). No fingerprint changes.
+
 - **`bart_particle_gibbs` with linear leaves: central mixed differences in
   the local Gaussian proposal, which requires a concave fitted curvature,
   and undefined particle weights are refused.** The proposal of a node's
