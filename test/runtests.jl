@@ -388,6 +388,13 @@ reference_transition(; kwargs...) =
     # unchanged draws, threads; uses the helpers of test_leaf_scale.jl,
     # test_bcf_level_scale_moves.jl and test_composite.jl).
     _inc("test_rfx_level_translation.jl")
+    # The ratio direction of bcf under adaptive coding, move B3, and its
+    # values of coding_update in fit format 16 (closed forms at the move's
+    # site, D unchanged by a step, iid exact posteriors at frozen states,
+    # Geweke tests on 40 rows with residual pivots and controls, switches,
+    # the loader, threads; uses the helpers of test_leaf_scale.jl,
+    # test_bcf_level_scale_moves.jl and test_rfx_level_translation.jl).
+    _inc("test_bcf_ratio_direction.jl")
     # The four branches merged into fit format 6 (gaps 4, 9, 21/30, 22) with
     # each other.
     _inc("test_format6_interactions.jl")
