@@ -1,0 +1,8 @@
+threads: 1; n = 1000, G = 5, 200/50 trees
+repeat 1: sweep B2 1.974 ms, sweep B3 3.221 ms (ratio 1.631); move B3 1.219 ms, move B2 0.030 ms; B3 move / B2 sweep 0.617
+repeat 2: sweep B2 1.965 ms, sweep B3 3.165 ms (ratio 1.610); move B3 1.240 ms, move B2 0.030 ms; B3 move / B2 sweep 0.631
+repeat 3: sweep B2 1.978 ms, sweep B3 3.150 ms (ratio 1.593); move B3 1.215 ms, move B2 0.030 ms; B3 move / B2 sweep 0.614
+repeat 4: sweep B2 1.953 ms, sweep B3 3.183 ms (ratio 1.630); move B3 1.247 ms, move B2 0.029 ms; B3 move / B2 sweep 0.639
+repeat 5: sweep B2 1.957 ms, sweep B3 3.163 ms (ratio 1.616); move B3 1.218 ms, move B2 0.029 ms; B3 move / B2 sweep 0.623
+over repeats (median [min, max]): sweep B2 1.965 [1.953, 1.978]; sweep B3 3.165 [3.150, 3.221]; move B3 1.219 [1.215, 1.247]; move B2 0.0296 [0.0293, 0.0301]
+B3 move / B2 sweep: 0.623 [0.614, 0.639]; B3 sweep / B2 sweep: 1.616 [1.593, 1.631]

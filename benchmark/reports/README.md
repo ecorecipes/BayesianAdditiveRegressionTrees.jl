@@ -18,9 +18,10 @@ none is a ranking of engines beyond what the report itself states.
 | [M9 GPU benchmark](m9-gpu-2026-11-28.md) | 2026-11-28 | The fixed-depth model on the Apple M3 Pro GPU through Metal against its host loops at 10,000 to 1,000,000 rows; transfer and compilation separate. | `results/2026-11-28-m9-gpu/` |
 | [Within-chain threading](row-threads-2026-11-30.md) | 2026-11-30 | `row_block` on 1, 2, 4 and 6 threads, Friedman 1 with 200 trees, n = 10,000 to 1,000,000. | `results/row-threads-2026-11-30.md` |
 | [Split-prior cost](split-prior-2026-11-30.md) | 2026-11-30 | The Dirichlet sparse split prior against the uniform prior at p = 10, 100 and 500 and on vignette 05's data, before and after the lazy legal-rule enumeration. | `results/split-prior-2026-11-30-*.md` |
+| [bcf ratio direction](bcf-ratio-direction-2026-12-09.md) | 2026-12-09 | `bcf` under adaptive coding: the cost of the subspace translation of the coding shift (B3) against the shift move (B2), and the mixing of `b0`, `b1`, the prognostic forest's level and the identified functionals with each, n = 1,000, 5 and 50 groups, 4 x 20,000 draws. | `results/bcf-ratio-direction-2026-12-09/` |
 
 The reports are copies of the project's development notes, made on
-1 December 2026. Their numbers and text are as recorded; links to notes that
+1 December 2026 (later reports in the change that adds them). Their numbers and text are as recorded; links to notes that
 are not in the repository were replaced by plain text or repository paths,
 and each report's header gives the public commit that corresponds to the
 commit identifier it cites.
@@ -30,6 +31,8 @@ Where they are cited:
 - `README.md` (speed against dbarts): the M6 gate benchmark.
 - `docs/src/threading.md` (measured speedups): within-chain threading.
 - `docs/src/fixed_depth.md` (GPU cost): the M9 GPU benchmark.
+- `docs/src/causal_forests.md` (the slow mixing of `b0`, `b1` and the
+  prognostic forest under adaptive coding): bcf ratio direction.
 - Vignette 05 (sparse prior): split-prior cost.
 - Vignette 15 (GPU sampling): the M9 GPU benchmark.
 - Vignette 16 (performance and memory): the M6 gate benchmark.
