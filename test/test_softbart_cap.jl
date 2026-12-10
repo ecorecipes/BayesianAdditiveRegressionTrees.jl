@@ -683,7 +683,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             bad["version"] = 12
             @test_throws ArgumentError S._fit_from_document(bad)
         end
-        @test S._FIT_FORMAT_VERSIONS_READ[end - 2] == 13
+        @test S._FIT_FORMAT_VERSIONS_READ[end - 3] == 13
         @test S._FIELDS_ADDED[end - 3] == (13 => S._FIELDS_ADDED_V13)
     end
 
