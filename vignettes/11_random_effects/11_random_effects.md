@@ -134,8 +134,8 @@ many of the 90% intervals contain the true value:
     count(q(u1_draws, 0.05) .<= truth.u1 .<= q(u1_draws, 0.95)))
 ```
 
-    intercepts: correlation 0.992, RMSE 0.094, intervals covering 18 of 20
-    slopes:     correlation 0.995, RMSE 0.059, intervals covering 19 of 20
+    intercepts: correlation 0.993, RMSE 0.091, intervals covering 18 of 20
+    slopes:     correlation 0.996, RMSE 0.052, intervals covering 20 of 20
 
 The fit also returns the draws of the variance of each component of the
 school effects; the data were simulated with variances 0.64 and 0.25,
@@ -146,7 +146,7 @@ and twenty schools carry limited information about them.
     mean(fit.group_variance[1, :]), mean(fit.group_variance[2, :]))
 ```
 
-    posterior mean variance: intercepts 0.64, slopes 0.35
+    posterior mean variance: intercepts 0.70, slopes 0.38
 
 ## Against ordinary BART
 
@@ -166,7 +166,7 @@ pred_plain = vec(mean(predict(plain, hcat(Xtest, test.z)); dims = 2))
     sqrt(mean(abs2, pred_plain .- truth_mean)), mean(vec(sigma(plain))))
 ```
 
-    with random effects: test RMSE 0.246, sigma 0.470
+    with random effects: test RMSE 0.243, sigma 0.479
     ordinary BART:       test RMSE 0.982, sigma 0.966
 
 Without the school, the differences between schools end up in the noise:
