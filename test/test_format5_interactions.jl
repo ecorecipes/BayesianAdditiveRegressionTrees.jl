@@ -207,9 +207,12 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             version == 3 && fit isa FixedDepthFit &&
                 (expected["fields"]["move_counts"] = BART._node("nothing"))
             # A record older than version 16 did not run the level
-            # translation of the random effects: `:none`.
-            fit isa RandomEffectsFit &&
-                (expected["fields"]["level_translation"] = BART._node("symbol", "v" => "none"))
+            # translation of the random effects nor the scale move of their
+            # working parameter: `:none`.
+            if fit isa RandomEffectsFit
+                expected["fields"]["level_translation"] = BART._node("symbol", "v" => "none")
+                expected["fields"]["rfx_scale_move"] = BART._node("symbol", "v" => "none")
+            end
             @test isequal(BART._fit_document(previous)["fit"], expected)
             for (type, list) in BART._FIELDS_ADDED_V5
                 nameof(typeof(previous)) == Symbol(type) || continue
