@@ -7,7 +7,10 @@
 # test that came with the sampler from test/test_loglinear_multinomial.jl
 # (same seed, same order); the last five are in the regime of the coding scale
 # move: eta about -r/2 with r up to a few hundred, a about r/2 and b about 1
-# (the projected form), and the V-S1 form's eta = a_s + 1/2 with a small a.
+# (the projected form), and the V-S1 form's eta = a_s + 1/2 with a small a;
+# the last three are in the regime of the random effects' scale move R-1
+# (design note specs/rfx-scale-move): eta = (1 - G)/2 for G = 50 and 500,
+# a about G/2 and b from 0.005 to 50.
 # Seeds are fixed and were not selected; thresholds 5 standard errors.
 
 using Statistics: mean
@@ -28,7 +31,11 @@ end
         # The coding scale move: eta = 1 - r/2, a = chi/2 about r/2, b = Bs.
         (-1.5, 2.3, 0.8), (-24.5, 26.0, 1.1), (-149.5, 152.0, 0.9), (-299.0, 290.0, 1.3),
         # V-S1 with the intercept: eta = a_s + 1/2, a = tau_0^2/(2 V0).
-        (2.0, 0.05, 1.7))
+        (2.0, 0.05, 1.7),
+        # R-1 of the random effects' scale move (design note
+        # specs/rfx-scale-move): eta = (1 - G)/2, a = S/(2s) about G/2 and
+        # b = alpha^2/(2v), small in the posterior.
+        (-24.5, 25.0, 0.005), (-24.5, 25.0, 50.0), (-249.5, 250.0, 0.01))
         draws = [BART._rand_log_gig(rng, eta, a, b) for _ in 1:N]
         logp(u) = eta * u - a * exp(-u) - b * exp(u)
         centre = log((eta + sqrt(eta^2 + 4a * b)) / (2b))

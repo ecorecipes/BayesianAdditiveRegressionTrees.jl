@@ -1415,9 +1415,12 @@ end
         end
         @test BART._FIT_FORMAT_VERSIONS_READ == Tuple(1:16)
         @test BART._FIELDS_ADDED[end] == (16 => BART._FIELDS_ADDED_V16)
+        # (The scale move of the working parameter, design note
+        # specs/rfx-scale-move, joined format 16 later with `rfx_scale_move`.)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V16) ==
-              Dict("RandomEffectsFit" => ["level_translation"],
-            "CompositeFit" => ["rfx_translation"])
+              Dict("RandomEffectsFit" => ["level_translation", "rfx_scale_move"],
+            "CompositeFit" => ["rfx_translation", "rfx_scale_move"],
+            "BCFFit" => ["rfx_scale_move"])
         # A format-15 record loads with :none (and a BCFFit's values unchanged).
         for fit in (rfx_fits[:translation], cmp_fits[:translation])
             old = deepcopy(doc(fit))
@@ -1434,8 +1437,10 @@ end
         bcf_default = bcf(Xs, zs, ys; bk...)
         old = deepcopy(doc(bcf_default))
         old["version"] = 15
+        BART._strip_added_fields!(old["fit"], 15)    # a BCFFit's rfx_scale_move
         loaded = BART._fit_from_document(old)
         @test loaded.level_translation === :translation && loaded.rfx_translation === :none
+        @test loaded.rfx_scale_move === :none
         # The loader accepts the fits the internal switches make.
         switched = Any[]
         prep = BART._rfx_prepare(Xs, ys, gs; small..., _rfx_level_rule = :none)

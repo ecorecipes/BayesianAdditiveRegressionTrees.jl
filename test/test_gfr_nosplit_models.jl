@@ -240,8 +240,12 @@ end
         function by_hand(seed, kappa)
             streams, _ = BART._chain_streams(seed, nothing, 1)
             sampler = BARTSampler(X, y .+ g; ntrees = 3, rng = streams[1])
+            # The scale move of the working parameter (`:composed`, design
+            # note specs/rfx-scale-move): a bit-for-bit test of that move
+            # inside the package's fit.
             st = BART._RandomEffectsState(g, ones(100, 1), 4; working_variance = 1.0,
-                shape = 1.0, scale = 1.0, precision = copy(sampler.workspace.weights))
+                shape = 1.0, scale = 1.0, precision = copy(sampler.workspace.weights),
+                scale_move = :composed)
             scale = Float64(sampler.data.transform.scale)
             effects_t = zeros(100)
             partial = zeros(100)
@@ -448,11 +452,13 @@ end
                 ns_message(() -> BART._fit_from_document(deepcopy(old))))
             BART._strip_added_fields!(old["fit"], 10)
             @test !haskey(old["fit"]["fields"], "nosplit_penalty")
-            # A record of version 10 predates the level translation of the
-            # random effects (fit format 16): it loads with `:none`.
+            # A record of version 10 predates the level translation and the
+            # scale move of the random effects (fit format 16; the last two
+            # fields): it loads with `:none` for both.
             expected = fit isa RandomEffectsFit ?
                        RandomEffectsFit((getfield(fit, f) for f in fieldnames(RandomEffectsFit)
-                                         if f !== :level_translation)..., :none) : fit
+                                         if f ∉ (:level_translation, :rfx_scale_move))...,
+                           :none, :none) : fit
             @test same(BART._fit_from_document(old), expected)
             io = IOBuffer()
             save_fit(io, fit)

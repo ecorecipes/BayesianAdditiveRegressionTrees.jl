@@ -381,6 +381,11 @@ treatment-effect forest and of the noise standard deviation.
   `:scale_subspace_composed` (the shift move replaced by a translation that
   also moves the prognostic leaves along eight directions, fit format 16)
   come only from an internal switch of the tests, not from `bcf`.
+- `rfx_scale_move`: the scale move of the random effects' working parameter
+  that every sweep ran (see [`bcf`](@ref)): `:composed` with random effects;
+  `:none` without them, and in a fit saved before the move. `:held`,
+  `:with_variance` and `:none` with random effects also come from an
+  internal switch of the tests, not from `bcf`.
 
 # Example
 
@@ -491,6 +496,10 @@ struct BCFFit
     # coding).
     level_translation::Symbol
     coding_update::Symbol
+    # The scale move of the random effects' working parameter (fit format
+    # 16, design note specs/rfx-scale-move): `:composed`, `:held`,
+    # `:with_variance` or `:none` (also without random effects).
+    rfx_scale_move::Symbol
 end
 
 function Base.show(io::IO, fit::BCFFit)
@@ -872,7 +881,12 @@ of each row's arm.
   computed exactly, in real arithmetic on the stored values, so a complement
   computed in floating point (`1 .- x` for `x` given in decimals) may not
   qualify even though `x + (1 - x) == 1.0` evaluates true; to have the
-  moves, include an all-ones column or code indicators as integers.
+  moves, include an all-ones column or code indicators as integers. Every
+  sweep with groups also rescales the working parameter, the group
+  parameters and the variance components along the direction that leaves
+  every group effect unchanged, by an exact draw whose conditional involves
+  only the priors (`fit.rfx_scale_move` records `:composed`); it changes how
+  fast the group variance mixes, not the posterior.
 - `ntrees_variance > 0` adds a log-linear variance forest,
   `e_i ~ N(0, sigma² exp(g(x_i)))`, with the prior and keywords of
   [`bart_heteroskedastic`](@ref) (`variance_*`; its trees split the
@@ -969,6 +983,10 @@ function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensi
         "_ridge_detection is an internal switch of the tests, not a keyword of bcf, got " *
         "_ridge_detection = $(repr(kwargs[:_ridge_detection])); the ridge directions are " *
         "always detected by the column span of the random-effects basis"))
+    haskey(kwargs, :_rfx_scale_move) && throw(ArgumentError(
+        "_rfx_scale_move is an internal switch of the tests, not a keyword of bcf, got " *
+        "_rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the scale move of the random " *
+        "effects' working parameter always runs with groups"))
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -1038,7 +1056,7 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
     min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
     _rfx_translation = :translation, _level_translation = :translation,
-    _coding_update = nothing, _ridge_detection = :span)
+    _coding_update = nothing, _ridge_detection = :span, _rfx_scale_move = :composed)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1313,6 +1331,12 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
                         span_level !== nothing ? :span : :none
     any(col -> any(!iszero, view(col.a, 2:length(col.a))), span_columns) &&
         (rfx_translation = :span)
+    # The scale move of the random effects' working parameter (design note
+    # specs/rfx-scale-move): `:composed` (the default), `:held`,
+    # `:with_variance` or `:none`, an internal switch of the tests that `bcf`
+    # refuses; the fit records `:none` without random effects.
+    scale_rule = _check_choice("_rfx_scale_move", _rfx_scale_move, _RFX_SCALE_MOVES)
+    rfx_scale_move = has_rfx ? scale_rule : :none
     coding_rule = _check_choice("_coding_update", _coding_update,
         (nothing, :scale_subspace_composed, :scale_subspace, :scale_shift_composed,
             :scale_shift, :conditional))
@@ -1384,7 +1408,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
         raw_weights, convention, tau0_var, tau0_update, rfx_ridge, rfx_translation,
-        level_column, level_translation, span_columns, span_level, coding_update, rfx_labels,
+        level_column, level_translation, span_columns, span_level, coding_update,
+        rfx_scale_move, rfx_labels,
         rfx_group, rfx_W,
         rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
         working_variance = Float64(working_variance), m_var, vprior,
@@ -1606,7 +1631,7 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
     rfx = prep.rfx_labels === nothing ? nothing :
           _RandomEffectsState(prep.rfx_group, prep.rfx_W, length(prep.rfx_labels);
         working_variance = prep.working_variance, shape = prep.rfx_shape,
-        scale = prep.rfx_scale, precision = Float64[])
+        scale = prep.rfx_scale, precision = Float64[], scale_move = prep.rfx_scale_move)
     ve = prep.m_var == 0 ? nothing :
          _VarianceEnsemble(mu.data, prep.vprior, prep.m_var, prep.vshape, prep.vscale)
     var_ws = ve !== nothing && warm > 0 ?
@@ -2401,7 +2426,11 @@ end
 
 # The random-effects block (file header): the partial residual
 # y* - mu(x) - b'(tau_0 + tau(x)) with the rows' precisions (the prognostic
-# sampler's weights) and the noise variance, then the new effects.
+# sampler's weights) and the noise variance, then the new effects. The
+# block's update ends with the scale move of the working parameter
+# (src/randomeffects.jl, design note specs/rfx-scale-move), which leaves
+# every effect unchanged; the translations, B2 and B3 earlier in the next
+# sweep read the state it leaves.
 function _bcf_draw_random_effects!(ch::_BCFChain)
     mu = ch.mu
     st = ch.rfx
@@ -2529,7 +2558,7 @@ function _bcf_assemble(prep, parts)
         prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
         prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
         prep.penalty_vtau, prep.arm_n, prep.tau0_update, prep.rfx_translation,
-        prep.level_translation, prep.coding_update)
+        prep.level_translation, prep.coding_update, prep.rfx_scale_move)
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic

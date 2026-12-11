@@ -111,7 +111,12 @@ and the noise variance, and then, given the partial residual
 conditional (precision ``\operatorname{diag}(1/s) + D W_g^\top W_g D/\sigma^2``,
 ``D = \operatorname{diag}(\alpha)``), then ``\alpha`` from its normal
 conditional given all groups, then each ``s_c`` from
-``\text{InvGamma}(a + G/2,\; b + \sum_g \xi_{cg}^2 / 2)``. When the basis
+``\text{InvGamma}(a + G/2,\; b + \sum_g \xi_{cg}^2 / 2)``. The block
+then rescales the working parameter, the group parameters and the variance
+components along the direction that leaves every group effect unchanged, by
+an exact draw whose conditional involves only the priors (the scale move,
+`fit.rfx_scale_move`); it changes how fast the group variance mixes, not the
+posterior. When the basis
 reaches the constant, the level translation above follows: with the trees,
 ``\alpha``, ``s`` and the leaf variance ``\tau^2`` held, the leaves move by
 ``w_t a c`` and ``\xi_{jg}`` by ``-u_j c/\alpha_j``, and ``c`` is normal with
@@ -155,8 +160,8 @@ The [Compatibility Mode](compat.md) profile `Compat.StochTree(v"0.4.5")`
 reproduces StochTree's random effects with one or two basis columns, by MCMC
 and by grow-from-root followed by MCMC (`rfx` argument of `Compat.sample`),
 including Eigen's order of operations, which changes with the size of a
-group. The profile has no level translation: it reproduces StochTree's draws, and
-the move would change them. Two of StochTree's choices differ from the model
+group. The profile has no level translation and no scale move: it reproduces
+StochTree's draws, and the moves would change them. Two of StochTree's choices differ from the model
 above and are reproduced by the profile, not by the native sampler: its update of each
 variance component draws from shape ``a + G`` and scale
 ``b + \sum_g \xi_{cg}^2``, twice the increments of the conditional of the

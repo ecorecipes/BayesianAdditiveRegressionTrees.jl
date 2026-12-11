@@ -255,7 +255,16 @@
 # (V-S1, V-S2, then B3; valid only with adaptive coding and a sampled, not
 # half-normal, treatment leaf scale) of a `BCFFit`'s `coding_update`; each
 # names the whole construction of B3's directions. The older values keep
-# their meaning. No fingerprint changes: none of these fits has one.
+# their meaning. Also before any release (the format stays 16), the scale
+# move of the random effects' working parameter (design note
+# specs/rfx-scale-move) adds the field `rfx_scale_move` of a
+# `RandomEffectsFit`, a `CompositeFit` and a `BCFFit` to
+# `_FIELDS_ADDED_V16`, `:none` in an older record (those fits never ran the
+# move). A fit without random effects must record `:none`; one with them may
+# record any of `:composed` (the default), `:held`, `:with_variance` and
+# `:none` (the last three only from the internal switch of the tests). A
+# format-16 record saved before this field joined the format lacks it and
+# must be saved again. No fingerprint changes: none of these fits has one.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 16
@@ -516,10 +525,14 @@ end
 
 # Type name => the fields added in version 16, each with a function giving
 # the node of its value in a record of version 1 to 15. Those fits never ran
-# the level translation of the random effects: `:none`.
+# the level translation of the random effects nor the scale move of their
+# working parameter: `:none`.
 const _FIELDS_ADDED_V16 = Dict{String,Vector{Pair{String,Function}}}(
-    "RandomEffectsFit" => ["level_translation" => () -> _node("symbol", "v" => "none")],
-    "CompositeFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")])
+    "RandomEffectsFit" => ["level_translation" => () -> _node("symbol", "v" => "none"),
+        "rfx_scale_move" => () -> _node("symbol", "v" => "none")],
+    "CompositeFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none"),
+        "rfx_scale_move" => () -> _node("symbol", "v" => "none")],
+    "BCFFit" => ["rfx_scale_move" => () -> _node("symbol", "v" => "none")])
 
 # The version that added each list of fields, oldest first.
 const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
@@ -912,6 +925,10 @@ end
 # section 8). `:none` is always accepted (a fit made with the internal
 # switch at `:none` has it next to a direction).
 function _check_loaded(fit::RandomEffectsFit)
+    # The scale move (fit format 16, design note specs/rfx-scale-move): any
+    # of its values, since the fit always has random effects.
+    fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
+        "a RandomEffectsFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
     value = fit.level_translation
     value in (:translation, :span, :none) || _throw_corrupt(
         "a RandomEffectsFit's level_translation is $(repr(value))")
@@ -939,6 +956,13 @@ end
 # internal switch at `:columns`) and `:none` next to a direction are
 # accepted.
 function _check_loaded(fit::CompositeFit)
+    # The scale move (fit format 16, design note specs/rfx-scale-move): any
+    # of its values with random effects, `:none` without them.
+    fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
+        "a CompositeFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
+    (fit.effects === nothing && fit.rfx_scale_move !== :none) && _throw_corrupt(
+        "a CompositeFit's rfx_scale_move is $(repr(fit.rfx_scale_move)) but it has no " *
+        "random effects")
     value = fit.rfx_translation
     value in (:translation, :span, :none) || _throw_corrupt(
         "a CompositeFit's rfx_translation is $(repr(value))")
@@ -963,6 +987,14 @@ end
 # translation only where the column span of the random-effects basis adds a
 # direction of that kind (fit format 16).
 function _check_loaded(fit::BCFFit)
+    # The scale move of the random effects' working parameter (fit format
+    # 16, design note specs/rfx-scale-move): any of its values with random
+    # effects, `:none` without them.
+    fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
+        "a BCFFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
+    (fit.rfx_effects === nothing && fit.rfx_scale_move !== :none) && _throw_corrupt(
+        "a BCFFit's rfx_scale_move is $(repr(fit.rfx_scale_move)) but it has no random " *
+        "effects")
     fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
         "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
     (fit.tau0 === nothing) == (fit.tau0_update === :none) || _throw_corrupt(

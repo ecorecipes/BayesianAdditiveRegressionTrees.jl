@@ -28,7 +28,9 @@
 #      and the precisions lambda of the new g, then the level translation of
 #      the forest against the random effects when the basis gives it a
 #      direction (src/randomeffects.jl; design note
-#      specs/rfx-level-ridge-and-detection, sections 4 and 5).
+#      specs/rfx-level-ridge-and-detection, sections 4 and 5). The block
+#      ends with the scale move of the working parameter (src/randomeffects.jl;
+#      design note specs/rfx-scale-move).
 #
 # With a component switched off its block is skipped and the sweep is that of
 # the corresponding single-component entry point (`bart`, `bart_basis`,
@@ -64,6 +66,9 @@ struct _CompositeSpec
     # the fit records (`rfx_translation`).
     ridge::Union{Nothing,_RfxRidge}
     rfx_translation::Symbol
+    # The scale move of the working parameter (`_rfx_scale_move`; the value
+    # the fit records, `:none` without random effects).
+    rfx_scale_move::Symbol
 end
 
 _composite_mean_sampler(spec::_CompositeSpec, stream::AbstractRNG) =
@@ -103,7 +108,7 @@ function _CompositeChain(spec::_CompositeSpec, mean)
         precision = variance ? ones(n) : copy(_composite_mean_precision(mean))
         _RandomEffectsState(spec.group, spec.rfx_basis, spec.G;
             working_variance = spec.working_variance, shape = spec.rfx_shape,
-            scale = spec.rfx_scale, precision = precision)
+            scale = spec.rfx_scale, precision = precision, scale_move = spec.rfx_scale_move)
     end
     ve = variance ? _VarianceEnsemble(mean.data, spec.vprior, spec.m, spec.vshape,
         spec.vscale) : nothing
@@ -276,6 +281,11 @@ and of a variance forest, each present only when the model has it.
   `rfx_basis` equal to the constant (constant leaves) or to columns of the
   leaf basis; `:span`, combinations of its columns; `:none`, no direction
   or no random effects.
+- `rfx_scale_move`: the scale move of the working parameter that every sweep
+  ran (see [`bart_composite`](@ref)): `:composed` with random effects;
+  `:none` without them, and in a fit saved before the move. `:held`,
+  `:with_variance` and `:none` with random effects also come from an
+  internal switch of the tests, not from `bart_composite`.
 
 # Example
 
@@ -321,6 +331,9 @@ struct CompositeFit
     variance_num_features_subsample::Union{Nothing,Int}
     # The rule that found the level translation's directions (fit format 16).
     rfx_translation::Symbol
+    # The scale move of the working parameter (fit format 16, design note
+    # specs/rfx-scale-move): `:composed`, `:held`, `:with_variance` or `:none`.
+    rfx_scale_move::Symbol
 end
 
 # The components of a fit, in the order of the model.
@@ -415,7 +428,12 @@ directions are detected exactly, in real arithmetic on the stored values,
 so a complement computed in floating point (`1 .- x` for `x` given in
 decimals) may not qualify even though `x + (1 - x) == 1.0` evaluates true;
 to have the move, include an all-ones column or code indicators as
-integers. With a component switched off
+integers. Every sweep with groups also rescales the working parameter, the
+group parameters and the variance components along the direction that
+leaves every group effect unchanged, by an exact draw whose conditional
+involves only the priors (`fit.rfx_scale_move` records `:composed`); it
+changes how fast the group variance mixes, not the posterior. With a
+component switched off
 its block is skipped, and the sweep is that of `bart`, `bart_basis`,
 `bart_random_effects` or `bart_heteroskedastic`: with the same seed and
 keywords the draws are theirs, bit for bit. With `ngfr > 0` each chain first
@@ -471,6 +489,10 @@ function bart_composite(X::AbstractMatrix, y::AbstractVector; nsave = 1000, nbur
         "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
         "bart_composite, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the level " *
         "translation always runs when the forest and the random effects share a direction"))
+    haskey(kwargs, :_rfx_scale_move) && throw(ArgumentError(
+        "_rfx_scale_move is an internal switch of the tests, not a keyword of " *
+        "bart_composite, got _rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the scale " *
+        "move of the working parameter always runs with groups"))
     prep = _composite_prepare(X, y, chains; kwargs...)
     return _composite_run(prep, draws, warmup, step, chains)
 end
@@ -484,6 +506,10 @@ end
 # internal switch of the tests (design note specs/rfx-level-ridge-and-detection,
 # section 8): `:span` (the default: the exact-column rule, then M-2 for the
 # rest), `:columns` (the exact-column rule only) or `:none` (no move).
+# `_rfx_scale_move` is another (design note specs/rfx-scale-move, section 8):
+# the scale move of the working parameter, `:composed` (the default),
+# `:held`, `:with_variance` or `:none`; the fit records `:none` without
+# random effects.
 function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     basis = nothing, groups = nothing, rfx_basis = nothing, ntrees_variance = 0,
     outcome::AbstractOutcome = GaussianOutcome(), ngfr = 0, num_features_subsample = nothing,
@@ -492,9 +518,10 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     rfx_scale::Real = 1.0, working_variance::Real = 1.0, variance_calibration::Real = 1.5,
     variance_shape = nothing, variance_scale = nothing, variance_alpha::Real = 0.95,
     variance_beta::Real = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
-    _rfx_level_rule = :span, kwargs...)
+    _rfx_level_rule = :span, _rfx_scale_move = :composed, kwargs...)
     m = _check_integer("ntrees_variance", ntrees_variance; min = 0)
     rule = _check_choice("_rfx_level_rule", _rfx_level_rule, (:span, :columns, :none))
+    scale_rule = _check_choice("_rfx_scale_move", _rfx_scale_move, _RFX_SCALE_MOVES)
     warm = _check_integer("ngfr", ngfr; min = 0)
     for key in _COMPOSITE_REFUSED
         haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
@@ -605,7 +632,8 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     streams, realized = _chain_streams(seed, rng, chains)
     provisional = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, nothing, nothing, nothing, :none)
+        Float64(a), Float64(b), omega, warm, nothing, nothing, nothing, :none,
+        B === nothing ? :none : scale_rule)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = _composite_mean_sampler(provisional, streams[1])
     p = size(first_sampler.data.bins, 2)
@@ -618,7 +646,8 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
                              _rfx_ridge(basis === nothing ? nothing : first_sampler.basis, B, rule)
     spec = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, subsample, vsubsample, ridge, rfx_translation)
+        Float64(a), Float64(b), omega, warm, subsample, vsubsample, ridge, rfx_translation,
+        B === nothing ? :none : scale_rule)
     raw, recorded_convention = if m > 0
         (weights === nothing ? Float64[] : _check_precision_weights(Float64, weights, n),
             weights === nothing ? :none : convention)
@@ -694,7 +723,7 @@ function _composite_run(prep, draws::Int, warmup::Int, step::Int, chains::Int)
         m > 0 ? spec.vshape : nothing, m > 0 ? spec.vscale : nothing,
         probit ? nothing : _chain_matrix([p.sigma for p in parts]), prep.weights,
         prep.weight_convention, prep.realized, draws, warmup, step, chains, warm,
-        spec.subsample, spec.vsubsample, spec.rfx_translation)
+        spec.subsample, spec.vsubsample, spec.rfx_translation, spec.rfx_scale_move)
 end
 
 # ─── Prediction ──────────────────────────────────────────────────────────────
