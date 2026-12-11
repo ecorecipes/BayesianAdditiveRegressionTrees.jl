@@ -4,6 +4,35 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bcf` under adaptive coding: the slow mixing of `b0`, `b1` and the
+  prognostic forest is documented, and a subspace form of the coding shift
+  move is implemented behind an internal switch; fit format 16 gains two
+  values of `coding_update`** (design note specs/bcf-ratio-direction).
+  Under adaptive coding the data see `mu(x) + b0 tau~(x)` and
+  `(b1 - b0) tau~(x)`, not how the first is split between the prognostic
+  forest and `b0 tau~`, and `b0`, `b1` and the forest's level mix slowly
+  (26 to 39 effective draws per 1,000 against more than 400 for the average
+  treatment effect in benchmark report `bcf-ratio-direction-2026-12-09.md`).
+  The causal forests page now says that these are not identified and why
+  their diagnostics can look poor while those of `cate` and `ate` are good.
+  The move that would cross that direction, B3, is the shift move (B2)
+  with eight more columns that move the prognostic leaves along Krylov
+  vectors of their conditional precision seeded by `Phi' Lambda T`; its
+  directions depend only on the held state, so the Gaussian step is exact.
+  It raised the effective draws per 1,000 of `b0` and the forest's level 3.2
+  to 4.6 times at 0.62 of a sweep's cost, but its adoption rule (effective
+  samples per second of `b0` and the forest's level at least doubled on both
+  workloads) was not met (`b0` gained 1.94 times with 5 groups), so **`bcf`
+  keeps B2 and its draws are unchanged**: every fit was compared field by
+  field against the previous commit. B3 is reached only through the
+  internal switch `_coding_update = :scale_subspace` (B1, then B3) or
+  `:scale_subspace_composed` (V-S1, V-S2, then B3; a sampled treatment leaf
+  scale only), the values a fit made with it records. Fit format 16 is
+  unpublished, so these values join it, with no new format: the loader
+  accepts `:scale_subspace` with adaptive coding and
+  `:scale_subspace_composed` only with a sampled, not half-normal, treatment
+  leaf scale; the other values keep their meaning. No fingerprint changes.
+
 - **`bart_random_effects` and `bart_composite`: the level translation of
   the forest against the random effects; `bcf`: ridge directions detected
   by the column span of the random-effects basis; fit format 16** (design

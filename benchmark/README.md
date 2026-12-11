@@ -11,8 +11,9 @@ Results so far, all on one machine (Apple M3 Pro, macOS): a first
 **baseline** (2026-11-28, `reports/baseline-2026-11-28.md`), the **M6 gate
 report** (2026-11-28, `reports/m6-2026-11-28.md`), the **M9 GPU benchmark**
 (2026-11-28, `reports/m9-gpu-2026-11-28.md`), **within-chain threading**
-(2026-11-30, `reports/row-threads-2026-11-30.md`) and the **split-prior
-cost** (2026-11-30, `reports/split-prior-2026-11-30.md`). Each report says
+(2026-11-30, `reports/row-threads-2026-11-30.md`), the **split-prior
+cost** (2026-11-30, `reports/split-prior-2026-11-30.md`) and the **bcf ratio
+direction** (2026-12-09, `reports/bcf-ratio-direction-2026-12-09.md`). Each report says
 what its numbers do and do not support; `reports/README.md` lists them.
 
 ## Layout
@@ -34,6 +35,8 @@ what its numbers do and do not support; `reports/README.md` lists them.
 | `jet_audit.jl` | JET optimisation audit of the sweep and prediction (JET is not a dependency; see the script) | yes |
 | `split_prior.jl` | Cost of the Dirichlet split prior against the uniform prior: time and allocations per sweep at p = 10, 100, 500, the update's ratio alone, and vignette 05's chain | yes |
 | `results/split-prior-<date>-<label>.md` | Its outputs | yes |
+| `bcf_ratio_direction_mixing.jl`, `bcf_ratio_direction_timing.jl` | `bcf` under adaptive coding: mixing (bulk ESS, lag 1, ESS per second) and cost per sweep of the coding shift move B2 against its subspace form B3 | yes |
+| `results/bcf-ratio-direction-<date>/` | Their outputs | yes |
 | `results/profile-<date>-<label>/`, `results/memory-<date>.md` | Their outputs | yes |
 | `results/micro-<date>.txt` | Text output of the micro-suite | yes |
 | `results/<date>-<plan>/summary.{md,json}` | Summary of a grid run with the hardware and software manifest | yes |

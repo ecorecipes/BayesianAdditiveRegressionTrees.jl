@@ -96,6 +96,24 @@ Read `fit.b0` and `fit.b1` as the coding of each draw, not as estimates of
 an identified quantity; the effect is read through [`cate`](@ref) and
 [`ate`](@ref).
 
+``b_0``, ``b_1`` and the prognostic forest are not individually identified
+under adaptive coding either. The data see the control arm's mean
+``\mu(x) + b_0\,\tilde\tau(x)``, not how it is split between the prognostic
+forest and ``b_0\,\tilde\tau``. Moving ``b_0`` and ``b_1`` together by
+``e`` while the forest absorbs ``-e\,\tilde\tau(x)`` leaves the likelihood
+nearly unchanged, and the sampler crosses that direction slowly: the shift
+move above carries the forest's level along, but not the rest of
+``e\,\tilde\tau(x)``. So `fit.b0`, `fit.b1` and the stored prognostic forest
+(its level, for example) mix more slowly than the identified functionals,
+and their R-hat and effective sample sizes can look poor while those of
+[`cate`](@ref), [`ate`](@ref) and `predict` are good. On simulated data
+(1,000 rows, the default 200 and 50 trees, random intercepts in 5 or 50
+groups), 4 chains of 20,000 draws gave a bulk effective sample size of 26
+to 39 per 1,000 draws for ``b_0``, ``b_1`` and the forest's level (lag-1
+autocorrelations 0.71 to 0.93), against more than 400 for the average
+treatment effect (benchmark report `bcf-ratio-direction-2026-12-09.md` in
+`benchmark/reports/`).
+
 `arm_variances = true` gives each arm its own noise variance,
 ``\varepsilon_i \sim N(0, \sigma_{z_i}^2)``, both with the noise prior of
 the common one and drawn from their inverse-gamma conditionals. `fit.sigma`

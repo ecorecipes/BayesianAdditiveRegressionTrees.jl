@@ -248,8 +248,14 @@
 # a direction of the exact-column rules, `:span` a direction of the column
 # span that those rules do not give (`_check_loaded`). `:translation` where
 # the span would add directions, and `:none` next to a direction, come only
-# from the internal switches of the tests and are accepted. No fingerprint
-# changes: none of these fits has one.
+# from the internal switches of the tests and are accepted. Before any
+# release (the format stays 16) the ratio direction of `bcf` (design note
+# specs/bcf-ratio-direction, move B3) adds the values `:scale_subspace`
+# (B1, then B3; valid with adaptive coding) and `:scale_subspace_composed`
+# (V-S1, V-S2, then B3; valid only with adaptive coding and a sampled, not
+# half-normal, treatment leaf scale) of a `BCFFit`'s `coding_update`; each
+# names the whole construction of B3's directions. The older values keep
+# their meaning. No fingerprint changes: none of these fits has one.
 
 const _FIT_FORMAT = "BayesianAdditiveRegressionTrees.jl fit"
 const _FIT_FORMAT_VERSION = 16
@@ -1021,19 +1027,20 @@ function _check_loaded(fit::BCFFit)
             "a BCFFit's level_translation is :translation but its random-effects basis has " *
             "no all-ones column")
     end
-    fit.coding_update in (:scale_shift_composed, :scale_shift, :conditional, :none) ||
+    fit.coding_update in (:scale_subspace_composed, :scale_subspace, :scale_shift_composed,
+        :scale_shift, :conditional, :none) ||
         _throw_corrupt("a BCFFit's coding_update is $(repr(fit.coding_update))")
     (fit.coding_update === :none) == !fit.adaptive_coding || _throw_corrupt(
         "a BCFFit's coding_update $(repr(fit.coding_update)) does not match its " *
         (fit.adaptive_coding ? "adaptive" : "fixed") * " coding")
-    # The composed coding moves (amendment 1) run only with a sampled
-    # treatment leaf scale.
-    if fit.coding_update === :scale_shift_composed
+    # The composed coding moves (amendment 1, and with B3) run only with a
+    # sampled treatment leaf scale.
+    if fit.coding_update in (:scale_shift_composed, :scale_subspace_composed)
         scale = fit.half_normal_tau ? "a half-normal" :
                 fit.tau_leaf_variance === nothing ? "a fixed" : "a sampled"
         (fit.tau_leaf_variance !== nothing && !fit.half_normal_tau) || _throw_corrupt(
-            "a BCFFit's coding_update is :scale_shift_composed but its treatment leaf " *
-            "scale is $scale one, not sampled")
+            "a BCFFit's coding_update is $(repr(fit.coding_update)) but its treatment " *
+            "leaf scale is $scale one, not sampled")
     end
     return nothing
 end
