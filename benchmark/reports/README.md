@@ -19,6 +19,7 @@ none is a ranking of engines beyond what the report itself states.
 | [Within-chain threading](row-threads-2026-11-30.md) | 2026-11-30 | `row_block` on 1, 2, 4 and 6 threads, Friedman 1 with 200 trees, n = 10,000 to 1,000,000. | `results/row-threads-2026-11-30.md` |
 | [Split-prior cost](split-prior-2026-11-30.md) | 2026-11-30 | The Dirichlet sparse split prior against the uniform prior at p = 10, 100 and 500 and on vignette 05's data, before and after the lazy legal-rule enumeration. | `results/split-prior-2026-11-30-*.md` |
 | [bcf ratio direction](bcf-ratio-direction-2026-12-09.md) | 2026-12-09 | `bcf` under adaptive coding: the cost of the subspace translation of the coding shift (B3) against the shift move (B2), and the mixing of `b0`, `b1`, the prognostic forest's level and the identified functionals with each, n = 1,000, 5 and 50 groups, 4 x 20,000 draws. | `results/bcf-ratio-direction-2026-12-09/` |
+| [Random-effects scale move](rfx-scale-move-2026-12-11.md) | 2026-12-11 | `bart_random_effects` and `bcf`: the mixing of the random effects' working parameter, variance component, group variance and intercepts without the scale move, with each half and with R-1 then R-2, n = 1,000, 5 and 50 groups, 4 x 10,000 draws. | `results/rfx-scale-move-2026-12-11/` |
 
 The reports are copies of the project's development notes, made on
 1 December 2026 (later reports in the change that adds them). Their numbers and text are as recorded; links to notes that

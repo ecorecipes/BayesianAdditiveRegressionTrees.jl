@@ -12,8 +12,9 @@ Results so far, all on one machine (Apple M3 Pro, macOS): a first
 report** (2026-11-28, `reports/m6-2026-11-28.md`), the **M9 GPU benchmark**
 (2026-11-28, `reports/m9-gpu-2026-11-28.md`), **within-chain threading**
 (2026-11-30, `reports/row-threads-2026-11-30.md`), the **split-prior
-cost** (2026-11-30, `reports/split-prior-2026-11-30.md`) and the **bcf ratio
-direction** (2026-12-09, `reports/bcf-ratio-direction-2026-12-09.md`). Each report says
+cost** (2026-11-30, `reports/split-prior-2026-11-30.md`), the **bcf ratio
+direction** (2026-12-09, `reports/bcf-ratio-direction-2026-12-09.md`) and the
+**random-effects scale move** (2026-12-11, `reports/rfx-scale-move-2026-12-11.md`). Each report says
 what its numbers do and do not support; `reports/README.md` lists them.
 
 ## Layout
@@ -37,6 +38,8 @@ what its numbers do and do not support; `reports/README.md` lists them.
 | `results/split-prior-<date>-<label>.md` | Its outputs | yes |
 | `bcf_ratio_direction_mixing.jl`, `bcf_ratio_direction_timing.jl` | `bcf` under adaptive coding: mixing (bulk ESS, lag 1, ESS per second) and cost per sweep of the coding shift move B2 against its subspace form B3 | yes |
 | `results/bcf-ratio-direction-<date>/` | Their outputs | yes |
+| `rfx_scale_move_mixing.jl` | `bart_random_effects` and `bcf`: mixing (bulk and tail ESS, R-hat) of the random effects' working parameter, variance component, group variance and intercepts under each form of the scale move | yes |
+| `results/rfx-scale-move-<date>/` | Its outputs | yes |
 | `results/profile-<date>-<label>/`, `results/memory-<date>.md` | Their outputs | yes |
 | `results/micro-<date>.txt` | Text output of the micro-suite | yes |
 | `results/<date>-<plan>/summary.{md,json}` | Summary of a grid run with the hardware and software manifest | yes |
