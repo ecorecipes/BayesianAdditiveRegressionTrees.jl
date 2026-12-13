@@ -483,10 +483,14 @@ using LinearAlgebra: Diagonal
         fit = bart_random_effects(X, y .+ g, g; ntrees = 3, nsave = 3, nburn = 2, ngfr = 2,
             num_features_subsample = 1, seed = 54)
         @test fit.ngfr == 2 && fit.num_features_subsample == 1
+        # The hand-built state takes the scale move of the working parameter
+        # (`:composed`, design note specs/rfx-scale-move), so this is also a
+        # bit-for-bit test of that move inside the package's fit.
         streams, _ = BART._chain_streams(54, nothing, 1)
         sampler = BARTSampler(X, y .+ g; ntrees = 3, rng = streams[1])
         st = BART._RandomEffectsState(g, ones(100, 1), 4; working_variance = 1.0,
-            shape = 1.0, scale = 1.0, precision = copy(sampler.workspace.weights))
+            shape = 1.0, scale = 1.0, precision = copy(sampler.workspace.weights),
+            scale_move = :composed)
         scale = Float64(sampler.data.transform.scale)
         effects_t = zeros(100)
         partial = zeros(100)

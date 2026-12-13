@@ -466,9 +466,15 @@ end
 # bounds in these runs (at 60,000 still for (r): SE / bound 1.12 and 1.31; 1.01 for k = 8
 # at 120,000),
 # and the a_L control reached 11.0 (13.8 at 80,000).
+# With the scale move of the random effects' working parameter (design note
+# specs/rfx-scale-move) the chains' paths changed, and at the lengths above
+# three standard errors exceeded their bounds: alpha^2 in (c2), k = 3 (1.36
+# at 20,000) and (g2), k = 8 (1.04 at 20,000), the half-Cauchy expansion's
+# square in (d2), k = 3 (1.96 at 60,000); lengthened.
 const RD_GEWEKE_LEN = Dict{Tuple{String,Int},Int}(("(g1)", 3) => 60_000,
-    ("(c4)", 8) => 60_000, ("(d2)", 3) => 60_000, ("(g2)", 3) => 60_000,
-    ("(r)", 3) => 100_000, ("(r)", 8) => 160_000)
+    ("(c2)", 3) => 60_000, ("(c4)", 8) => 60_000, ("(d2)", 3) => 240_000,
+    ("(g2)", 3) => 60_000, ("(g2)", 8) => 60_000, ("(r)", 3) => 100_000,
+    ("(r)", 8) => 160_000)
 const RD_AL_LEN = 200_000
 
 # B1 as the chain's default path runs it, with or without the composition.
@@ -632,7 +638,11 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
         @test fit(; adaptive_coding = false).coding_update === :none
         # The refusals, before anything changes: alpha_j = 0 on a moved column
         # names it; a precision that is not positive definite names d and k'.
-        prep3, ch = rd_config_chain(RD_CONFIGS[end][2]; seed = 61)
+        # The state is the one main's kernel of the random effects reaches
+        # (the scale move off, design note specs/rfx-scale-move): with the
+        # move the precision at tau2 -> -tau2 stayed positive definite there.
+        prep3, ch = rd_config_chain(merge(RD_CONFIGS[end][2], (_rfx_scale_move = :none,));
+            seed = 61)
         for _ in 1:20
             BART._bcf_sweep!(ch; recode! = c -> (rd_b1!(c); BART._bcf_coding_subspace!(c)))
         end

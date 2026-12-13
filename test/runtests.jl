@@ -395,6 +395,16 @@ reference_transition(; kwargs...) =
     # the loader, threads; uses the helpers of test_leaf_scale.jl,
     # test_bcf_level_scale_moves.jl and test_rfx_level_translation.jl).
     _inc("test_bcf_ratio_direction.jl")
+    # The scale move of the random effects' working parameter in
+    # bart_random_effects, bart_composite and bcf, and its record in fit
+    # format 16 (closed forms along the orbits, iid prior invariance per
+    # variant with controls, Geweke tests at working variance 0.3 with
+    # data-coupled statistics and controls, pivots on the diagnostic's
+    # generator with controls, the two-phase refusals, bit for bit against
+    # main's block, the loader, threads; uses the helpers of
+    # test_leaf_scale.jl, test_bcf_level_scale_moves.jl and
+    # test_rfx_level_translation.jl).
+    _inc("test_rfx_scale_move.jl")
     # The four branches merged into fit format 6 (gaps 4, 9, 21/30, 22) with
     # each other.
     _inc("test_format6_interactions.jl")

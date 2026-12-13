@@ -694,8 +694,16 @@ cm_lognormal(r, K) = -0.5 * (length(r) * log(2pi) + logdet(Symmetric(K)) + dot(r
         @test size(conditional_variance(fit, Xr)) == (100, 100)
         @test size(basis_coefficients(fit, Xr)) == (2, 100, 100)
         @test size(sigma(fit)) == (100, 1)
-        ci = credible_interval(fit, Xr; rows...)
-        pi = predictive_interval(fit, Xr; rows..., rng = Xoshiro(1))
+        # The predictive interval contains the credible interval in the limit
+        # of many draws, not draw by draw: with the scale move of the random
+        # effects (design note specs/rfx-scale-move) the 100 draws above put
+        # one row's predictive 2.5% quantile 0.005 inside, so the containment
+        # is checked on a longer run.
+        long = bart_composite(Xr, yr; basis = hcat(ones(100), wr), groups = gr,
+            rfx_basis = hcat(ones(100), wr), ntrees_variance = 3, weights = wr, ntrees = 10,
+            nsave = 1000, nburn = 100, seed = 5)
+        ci = credible_interval(long, Xr; rows...)
+        pi = predictive_interval(long, Xr; rows..., rng = Xoshiro(1))
         @test all(pi.lower .<= ci.lower) && all(ci.upper .<= pi.upper)
         @test fit.weights == wr && fit.weight_convention === :precision
         again = bart_composite(Xr, yr; basis = hcat(ones(100), wr), groups = gr,

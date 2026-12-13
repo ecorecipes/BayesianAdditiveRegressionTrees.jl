@@ -1193,8 +1193,12 @@ end
         ch, model = bcf_case(reshape(LM_Z1, :, 1); seed = 55, adaptive_coding = true,
             treatment_intercept = true)
         no_amu(cols) = (cols[3][1, end] = 0.0; cols)
-        b2 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 56)
-        b2c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = no_amu); seed = 57)
+        # 800,000 draws: at the state the chain reaches with the scale move of
+        # the working parameter (design note specs/rfx-scale-move) the
+        # control reached 12.1 at 200,000; lengthened, not dropped.
+        b2 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 56, N = 800_000)
+        b2c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = no_amu); seed = 57,
+            N = 800_000)
         rl_report("iid (B2) adaptive [z]; control without A_mu", (b2, b2c))
         @test b2 < RL_Z && b2c > 3 * RL_Z
         ch, model = bcf_case(RL_OMZ_Z; seed = 58, adaptive_coding = true,
@@ -1303,8 +1307,11 @@ end
         ys = vec(Xs) .+ [-1.0, -0.2, 0.3, 1.1][gs] .+ 0.1 .* cos.(7 .* (1:40))
         kws = (ntrees = 3, nsave = 4, nburn = 3, nchains = 2, seed = 17,
             basis = hcat(ones(40), Float64.(gs .> 2)))
+        # Main's kernel of the block (the scale move of the working parameter
+        # off, design note specs/rfx-scale-move): the recorded run predates it.
         function short(rule)
-            prep = BART._rfx_prepare(Xs, ys, gs; kws..., _rfx_level_rule = rule)
+            prep = BART._rfx_prepare(Xs, ys, gs; kws..., _rfx_level_rule = rule,
+                _rfx_scale_move = :none)
             parts = [BART._rfx_run_chain(prep, c) for c in 1:2]
             return (effects = vec(cat([p.effects for p in parts]...; dims = 3)),
                 sigma = vcat([p.sigma for p in parts]...),
@@ -1415,9 +1422,12 @@ end
         end
         @test BART._FIT_FORMAT_VERSIONS_READ == Tuple(1:16)
         @test BART._FIELDS_ADDED[end] == (16 => BART._FIELDS_ADDED_V16)
+        # (The scale move of the working parameter, design note
+        # specs/rfx-scale-move, joined format 16 later with `rfx_scale_move`.)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V16) ==
-              Dict("RandomEffectsFit" => ["level_translation"],
-            "CompositeFit" => ["rfx_translation"])
+              Dict("RandomEffectsFit" => ["level_translation", "rfx_scale_move"],
+            "CompositeFit" => ["rfx_translation", "rfx_scale_move"],
+            "BCFFit" => ["rfx_scale_move"])
         # A format-15 record loads with :none (and a BCFFit's values unchanged).
         for fit in (rfx_fits[:translation], cmp_fits[:translation])
             old = deepcopy(doc(fit))
@@ -1434,8 +1444,10 @@ end
         bcf_default = bcf(Xs, zs, ys; bk...)
         old = deepcopy(doc(bcf_default))
         old["version"] = 15
+        BART._strip_added_fields!(old["fit"], 15)    # a BCFFit's rfx_scale_move
         loaded = BART._fit_from_document(old)
         @test loaded.level_translation === :translation && loaded.rfx_translation === :none
+        @test loaded.rfx_scale_move === :none
         # The loader accepts the fits the internal switches make.
         switched = Any[]
         prep = BART._rfx_prepare(Xs, ys, gs; small..., _rfx_level_rule = :none)

@@ -246,8 +246,10 @@ end
             group = repeat(1:G, n ÷ G)
             B = k == 1 ? ones(n, 1) : hcat(ones(n), randn(rng, n))
             omega = 0.3 .+ 2 .* rand(rng, n)
+            # Only the conditionals are read (no update), so the kernel's
+            # scale move does not enter; the package's default is stated.
             st = BART._RandomEffectsState(group, B, G; working_variance = 1.3, shape = 1.0,
-                scale = 1.0, precision = omega)
+                scale = 1.0, precision = omega, scale_move = :composed)
             st.alpha .= 0.5 .+ rand(rng, k)
             st.xi .= randn(rng, k, G)
             st.s .= 0.2 .+ rand(rng, k)

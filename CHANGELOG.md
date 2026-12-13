@@ -4,6 +4,39 @@ Every behaviour change adds an entry here. Released sections are not edited.
 
 ## Unreleased
 
+- **`bart_random_effects`, `bart_composite` and `bcf`: the scale move of the
+  random effects' working parameter; fit format 16 gains the field
+  `rfx_scale_move`** (design note specs/rfx-scale-move). The random effects
+  are parameterized as `b_g = alpha .* xi_g`, and the likelihood sees
+  `alpha` and `xi` only through `b`. With many rows per group the data pin
+  every `b_g`, and the pair could move only slowly along the redundant
+  direction `(kappa alpha_j, xi_j / kappa)`; the variance component `s`
+  inherited that walk through its prior, so `alpha`, `s` and the recorded
+  group variance `alpha^2 s` mixed slowly. Every sweep with groups now ends
+  the random-effects block with two exact generalized Gibbs steps per
+  column, over the scale group with its left-Haar measure: R-1 rescales
+  `alpha_j` and `xi_j` with `s_j` held (`kappa^2` from a generalized
+  inverse Gaussian, the package's exact sampler), then R-2 rescales them
+  and `s_j` together (`kappa^2` from a gamma). Both leave every group
+  effect, and so the likelihood, unchanged, so their conditionals involve
+  only the priors; the target is unchanged. The draws of a column are
+  checked before any column moves, so a refusal (a working parameter or all
+  group parameters of a column at zero, or a draw that is not finite or not
+  positive) raises `NumericalStateError` and leaves the state unchanged.
+  Always on, no keyword (`_rfx_scale_move` is an internal switch of the
+  tests, refused by the exported functions). **Draws change for** every
+  `bart_random_effects` fit, every `bart_composite` fit with groups and
+  every `bcf` fit with groups. **Draws are unchanged for** `bart_composite`
+  and `bcf` without groups, and for StochTree's compatibility profile,
+  which has no such move (it reproduces the engine's draws). Fit format 16
+  is unpublished, so the field joins it, after the bcf ratio direction:
+  `RandomEffectsFit.rfx_scale_move`, `CompositeFit.rfx_scale_move` and
+  `BCFFit.rfx_scale_move` (`:composed`, R-1 then R-2; `:held`,
+  `:with_variance` and `:none` only from the internal switch; `:none` in an
+  older record and in a fit without random effects, which the loader
+  requires). A format-16 record saved before this change lacks the field
+  and must be saved again. No fingerprint changes.
+
 - **`bcf` under adaptive coding: the slow mixing of `b0`, `b1` and the
   prognostic forest is documented, and a subspace form of the coding shift
   move is implemented behind an internal switch; fit format 16 gains two

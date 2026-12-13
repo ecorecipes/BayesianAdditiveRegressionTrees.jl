@@ -132,10 +132,11 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         counts = [2, 1, 3, 1, 1, 2, 4, 1, 2]
         rep = reduce(vcat, [fill(i, counts[i]) for i in 1:n])
         B = hcat(ones(n), randn(rng, n))
+        # The scale move reads no weights; both states take the default.
         sw = BART._RandomEffectsState(group, B, G; working_variance = 1.3, shape = 1.0,
-            scale = 1.0, precision = Float64.(counts))
+            scale = 1.0, precision = Float64.(counts), scale_move = :composed)
         sd = BART._RandomEffectsState(group[rep], B[rep, :], G; working_variance = 1.3,
-            shape = 1.0, scale = 1.0)
+            shape = 1.0, scale = 1.0, scale_move = :composed)
         for st in (sw, sd)
             st.alpha .= [0.7, 1.4]
             st.xi .= [0.3 -0.2 0.5; 1.1 0.4 -0.6]
@@ -536,8 +537,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         sigma2 = 0.5
         shape, scale, wvar = 2.0, 1.0, 1.3
         for wrong in (false, true)
+            # The block with its scale move (`:composed`), which reads no
+            # weights: the control (unweighted data) must still fail.
             st = BART._RandomEffectsState(group, B, 3; working_variance = wvar, shape = shape,
-                scale = scale, precision = w9)
+                scale = scale, precision = w9, scale_move = :composed)
             rng = StableRNG(12)
             effects = zeros(m)
             r = zeros(m)

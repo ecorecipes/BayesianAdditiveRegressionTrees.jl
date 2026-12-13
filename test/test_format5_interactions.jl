@@ -113,16 +113,20 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
               Dict("BCFFit" => ["level_translation", "coding_update"])
         @test all(name -> Symbol(first(name)) in fieldnames(BCFFit),
             BART._FIELDS_ADDED_V15["BCFFit"])
-        # Version 16 adds one field each of a RandomEffectsFit and a
-        # CompositeFit (the level translation of the random effects) and no
-        # type; their default is :none.
+        # Version 16 adds the level translation of the random effects to a
+        # RandomEffectsFit and a CompositeFit, and the scale move of their
+        # working parameter to those and a BCFFit (design note
+        # specs/rfx-scale-move), and no type; every default is :none.
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V16) ==
-              Dict("RandomEffectsFit" => ["level_translation"],
-            "CompositeFit" => ["rfx_translation"])
+              Dict("RandomEffectsFit" => ["level_translation", "rfx_scale_move"],
+            "CompositeFit" => ["rfx_translation", "rfx_scale_move"],
+            "BCFFit" => ["rfx_scale_move"])
         @test all(name -> Symbol(first(name)) in fieldnames(RandomEffectsFit),
             BART._FIELDS_ADDED_V16["RandomEffectsFit"])
         @test all(name -> Symbol(first(name)) in fieldnames(CompositeFit),
             BART._FIELDS_ADDED_V16["CompositeFit"])
+        @test all(name -> Symbol(first(name)) in fieldnames(BCFFit),
+            BART._FIELDS_ADDED_V16["BCFFit"])
     end
 
     # A fit of each type with the new options set where it has them; each is
@@ -203,9 +207,12 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
             version == 3 && fit isa FixedDepthFit &&
                 (expected["fields"]["move_counts"] = BART._node("nothing"))
             # A record older than version 16 did not run the level
-            # translation of the random effects: `:none`.
-            fit isa RandomEffectsFit &&
-                (expected["fields"]["level_translation"] = BART._node("symbol", "v" => "none"))
+            # translation of the random effects nor the scale move of their
+            # working parameter: `:none`.
+            if fit isa RandomEffectsFit
+                expected["fields"]["level_translation"] = BART._node("symbol", "v" => "none")
+                expected["fields"]["rfx_scale_move"] = BART._node("symbol", "v" => "none")
+            end
             @test isequal(BART._fit_document(previous)["fit"], expected)
             for (type, list) in BART._FIELDS_ADDED_V5
                 nameof(typeof(previous)) == Symbol(type) || continue

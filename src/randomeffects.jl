@@ -47,6 +47,28 @@
 # effects and before their offsets are set, and draws d normals from the
 # sampler's stream. The fit records the rule that found the directions
 # (`level_translation`).
+#
+# The scale move of the working parameter (design note specs/rfx-scale-move;
+# provenance record design note provenance/rfx-scale-move). The likelihood
+# sees alpha and xi only through b_g = alpha .* xi_g, so with many rows per
+# group the pair moves only slowly along (kappa alpha_j, xi_j. / kappa), and
+# s inherits alpha's walk through its prior. Two generalized Gibbs steps
+# over the group (R_{>0}, x) with the left-Haar measure dkappa/kappa act on
+# one column j at a time and leave every b_g, and hence the likelihood,
+# unchanged, so their conditionals involve only the priors (S_j = sum_g
+# xi_jg^2, v the working variance, a_s and b_s the shape and scale of s):
+#
+#     R-1 (s held):  alpha_j -> kappa alpha_j, xi_jg -> xi_jg / kappa,
+#                    x = kappa^2 ~ GIG((1 - G)/2, S_j / s_j, alpha_j^2 / v);
+#     R-2 (with s):  as R-1, and s_j -> s_j / kappa^2,
+#                    x = kappa^2 ~ Gamma(a_s + 1/2, rate alpha_j^2 / (2v) + b_s / s_j).
+#
+# Every sweep runs R-1 then R-2 on each column at the end of the block
+# (`_rfx_scale_move!`), in two phases: every column's draws into a buffer,
+# each checked, then applied, so a refusal leaves the whole state unchanged.
+# The state's `scale_move` selects `:composed` (R-1 then R-2, the default),
+# `:held` (R-1), `:with_variance` (R-2) or `:none`; the fits record it
+# (`rfx_scale_move`).
 
 # The random-effects block and its state on the transformed scale.
 mutable struct _RandomEffectsState
@@ -63,18 +85,26 @@ mutable struct _RandomEffectsState
     # observation i has variance sigma2 / omega_i, and every W'W and W'r below
     # is W' Omega W and W' Omega r (design note specs/observation-weights-models).
     const precision::Vector{Float64}
+    # The scale move at the end of every update (file header): `:composed`,
+    # `:held`, `:with_variance` or `:none`.
+    const scale_move::Symbol
 end
 
+const _RFX_SCALE_MOVES = (:composed, :held, :with_variance, :none)
+
+# `scale_move` is required, with no default: whoever builds a state says
+# which kernel its updates run (design note specs/rfx-scale-move, section 3).
 function _RandomEffectsState(group::Vector{Int}, basis::Matrix{Float64}, G::Int;
     working_variance::Float64, shape::Float64, scale::Float64,
-    precision::Vector{Float64} = Float64[])
+    precision::Vector{Float64} = Float64[], scale_move::Symbol)
+    _check_choice("scale_move", scale_move, _RFX_SCALE_MOVES)
     k = size(basis, 2)
     members = [Int[] for _ in 1:G]
     for i in eachindex(group)
         push!(members[group[i]], i)
     end
     return _RandomEffectsState(basis, group, members, ones(k), zeros(k, G),
-        fill(scale / (shape + 1), k), working_variance, shape, scale, precision)
+        fill(scale / (shape + 1), k), working_variance, shape, scale, precision, scale_move)
 end
 
 # W_g' W_g and W_g' r_g of group g (W_g' Omega_g W_g and W_g' Omega_g r_g with
@@ -160,7 +190,9 @@ function _rfx_draw_normal!(rng::AbstractRNG, out::AbstractVector{Float64},
     return out
 end
 
-# One update of the block: every xi_g in turn, then alpha, then s.
+# One update of the block: every xi_g in turn, then alpha, then s, then the
+# scale move of the working parameter (file header) unless the state's
+# `scale_move` is `:none`, which draws no variate.
 function _rfx_update!(rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVector{Float64},
     sigma2::Float64)
     for g in axes(st.xi, 2)
@@ -172,6 +204,99 @@ function _rfx_update!(rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVect
     for c in eachindex(st.s)
         shape, scale = _rfx_variance_parameters(st, c)
         st.s[c] = scale / _rand_gamma(rng, shape)
+    end
+    st.scale_move === :none && return st
+    _rfx_scale_move!(rng, st)
+    return st
+end
+
+# ─── The scale move of the working parameter (file header) ──────────────────
+
+#     _rfx_scale_held_parameters(alpha_j, S_j, s_j, v, G) -> (eta, a, b)
+#
+# R-1's conditional of u = log(kappa^2) in the form of `_rand_log_gig`:
+# x = kappa^2 ~ GIG((1 - G)/2, S_j / s_j, alpha_j^2 / v), so eta = (1 - G)/2,
+# a = S_j / (2 s_j) and b = alpha_j^2 / (2v) (design note specs/rfx-scale-move,
+# section 2.2).
+_rfx_scale_held_parameters(alpha::Float64, S::Float64, s::Float64, v::Float64, G::Int) =
+    ((1 - G) / 2, S / (2 * s), alpha * alpha / (2 * v))
+
+#     _rfx_scale_variance_parameters(alpha_j, s_j, v, a_s, b_s) -> (shape, rate)
+#
+# R-2's conditional of x = kappa^2: Gamma(a_s + 1/2, rate alpha_j^2/(2v) +
+# b_s/s_j) (design note specs/rfx-scale-move, section 2.3).
+_rfx_scale_variance_parameters(alpha::Float64, s::Float64, v::Float64, a_s::Float64,
+    b_s::Float64) = (a_s + 0.5, alpha * alpha / (2 * v) + b_s / s)
+
+#     _rfx_scale_move!(rng, st, variant = st.scale_move;
+#                      held = _rfx_scale_held_parameters,
+#                      with_variance = _rfx_scale_variance_parameters) -> st
+#
+# The scale move (file header) of every column j = 1..k, R-1 then R-2 for
+# `:composed`, in two phases. Phase 1, column by column: R-1 needs
+# alpha_j != 0 and S_j != 0 (`NumericalStateError` naming `alpha[j]` or
+# `xi[j, :]`), and draws x1 (1 without R-1); R-2 draws x2 (1 without it)
+# from its rate at the moved alpha_j^2 = x1 alpha_j^2 (R-1 does not change
+# s_j); kappa = sqrt(x1 x2) must be finite and positive, and the moved
+# kappa alpha_j, xi_jg / kappa and s_j / x2 finite with s_j / x2 > 0.
+# Every refusal, `_rand_log_gig`'s included, is raised in this phase.
+# Phase 2 applies alpha_j *= kappa, xi_jg /= kappa and s_j /= x2 to every
+# column. The parameter functions are arguments so that the tests can feed
+# the same update a perturbed conditional (controls); the sweeps never pass
+# them.
+function _rfx_scale_move!(rng::AbstractRNG, st::_RandomEffectsState,
+    variant::Symbol = st.scale_move; held = _rfx_scale_held_parameters,
+    with_variance = _rfx_scale_variance_parameters)
+    _check_choice("scale_move", variant, _RFX_SCALE_MOVES)
+    variant === :none && return st
+    run_held = variant === :composed || variant === :held
+    run_variance = variant === :composed || variant === :with_variance
+    k, G = size(st.xi)
+    v = st.working_variance
+    kappas = Vector{Float64}(undef, k)
+    factors = Vector{Float64}(undef, k)
+    for j in 1:k
+        a, s = st.alpha[j], st.s[j]
+        x1 = 1.0
+        if run_held
+            a == 0 && throw(NumericalStateError(
+                "the scale move of the random effects needs the working parameter alpha[$j] " *
+                "to be nonzero, got $a; the state is unchanged"))
+            S = sum(abs2, view(st.xi, j, :))
+            S == 0 && throw(NumericalStateError(
+                "the scale move of the random effects needs the group parameters xi[$j, :] " *
+                "not all zero, got all zero; the state is unchanged"))
+            eta, ga, gb = held(a, S, s, v, G)
+            x1 = exp(_rand_log_gig(rng, Float64(eta), Float64(ga), Float64(gb)))
+        end
+        x2 = 1.0
+        if run_variance
+            shape, rate = with_variance(sqrt(x1) * a, s, v, st.shape, st.scale)
+            x2 = _rand_gamma(rng, Float64(shape)) / rate
+        end
+        kappa = sqrt(x1 * x2)
+        moved_s = s / x2
+        ok = isfinite(kappa) && kappa > 0 && isfinite(kappa * a) && isfinite(moved_s) &&
+             moved_s > 0
+        if ok
+            for g in 1:G
+                isfinite(st.xi[j, g] / kappa) || (ok = false; break)
+            end
+        end
+        ok || throw(NumericalStateError(
+            "the scale move of the random effects drew kappa = $kappa (x1 = $x1, x2 = $x2) " *
+            "for column $j with alpha[$j] = $a and s[$j] = $s, which gives a value that is " *
+            "not finite or not positive; the state is unchanged"))
+        kappas[j] = kappa
+        factors[j] = x2
+    end
+    for j in 1:k
+        kappa = kappas[j]
+        st.alpha[j] *= kappa
+        for g in 1:G
+            st.xi[j, g] /= kappa
+        end
+        st.s[j] /= factors[j]
     end
     return st
 end
@@ -409,6 +534,10 @@ ensemble, of the group random effects and of the noise standard deviation.
   translation (see [`bart_random_effects`](@ref)): `:translation`, an
   all-ones column of the basis; `:span`, a combination of its columns;
   `:none`, no direction (the move did not run).
+- `rfx_scale_move`: the scale move of the working parameter that every sweep
+  ran (see [`bart_random_effects`](@ref)): `:composed`; `:none` in a fit
+  saved before the move. `:held`, `:with_variance` and `:none` also come
+  from an internal switch of the tests, not from `bart_random_effects`.
 
 # Example
 
@@ -447,6 +576,9 @@ struct RandomEffectsFit
     nosplit_penalty::Float64
     # The rule that found the level translation's direction (fit format 16).
     level_translation::Symbol
+    # The scale move of the working parameter (fit format 16, design note
+    # specs/rfx-scale-move): `:composed`, `:held`, `:with_variance` or `:none`.
+    rfx_scale_move::Symbol
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
@@ -497,6 +629,11 @@ arithmetic on the stored values, so a complement computed in floating point
 (`1 .- x` for `x` given in decimals) may not qualify even though
 `x + (1 - x) == 1.0` evaluates true; to have the move, include an all-ones
 column or code indicators as integers.
+Every sweep also rescales the working parameter, the group parameters and
+the variance components along the direction that leaves every group effect
+unchanged, by an exact draw whose conditional involves only the priors
+(`fit.rfx_scale_move` records `:composed`); it changes how fast the group
+variance mixes, not the posterior.
 With `ngfr > 0` each chain first runs `ngfr` grow-from-root sweeps: the
 trees are regrown from the root ([`grow_from_root!`](@ref)) against the
 response with the current random effects removed, then the random effects
@@ -546,6 +683,10 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
         "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
         "bart_random_effects, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the " *
         "level translation always runs when the basis reaches the constant"))
+    haskey(kwargs, :_rfx_scale_move) && throw(ArgumentError(
+        "_rfx_scale_move is an internal switch of the tests, not a keyword of " *
+        "bart_random_effects, got _rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the " *
+        "scale move of the working parameter always runs"))
     prep = _rfx_prepare(X, y, groups; kwargs...)
     parts = _run_chains(c -> _rfx_run_chain(prep, c), prep.nchains)
     return _rfx_assemble(prep, parts)
@@ -560,7 +701,7 @@ function _rfx_assemble(prep, parts)
         _chain_matrix([p.sigma for p in parts]), Vector{Any}(prep.labels), prep.basis,
         prep.group, Vector{Float64}(s1.raw_weights), s1.weight_convention, prep.realized,
         prep.draws, prep.warmup, prep.step, prep.nchains, prep.warm, prep.subsample,
-        prep.penalty, prep.level_translation)
+        prep.penalty, prep.level_translation, prep.scale_move)
 end
 
 #     _rfx_prepare(X, y, groups; ..., _rfx_level_rule = :span, kwargs...) -> NamedTuple
@@ -572,12 +713,16 @@ end
 # value the fit records. `_rfx_level_rule` is an internal switch of the tests
 # (design note specs/rfx-level-ridge-and-detection, section 8): `:span` (the
 # default: M-1, the smallest all-ones column, else M-2), `:columns` (M-1
-# only) or `:none` (no move). The tests build chains from it.
+# only) or `:none` (no move). `_rfx_scale_move` is another (design note
+# specs/rfx-scale-move, section 8): the scale move of the working parameter,
+# `:composed` (the default), `:held`, `:with_variance` or `:none`. The tests
+# build chains from it.
 function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
     basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
     num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
     rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
-    working_variance::Real = 1.0, _rfx_level_rule = :span, kwargs...)
+    working_variance::Real = 1.0, _rfx_level_rule = :span, _rfx_scale_move = :composed,
+    kwargs...)
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -600,6 +745,7 @@ function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVect
     (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
         "working_variance must be positive and finite, got $working_variance"))
     rule = _check_choice("_rfx_level_rule", _rfx_level_rule, (:span, :columns, :none))
+    scale_move = _check_choice("_rfx_scale_move", _rfx_scale_move, _RFX_SCALE_MOVES)
     n = length(y)
     length(groups) == n || throw(ArgumentError(
         "groups must have one label per observation ($n), got $(length(groups))"))
@@ -622,7 +768,7 @@ function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVect
     return (; X, y, n, draws, warmup, step, nchains = chains, labels, basis = B, group,
         streams, realized, first = first_sampler, sampler_kwargs = kwargs, warm, subsample,
         penalty, rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
-        working_variance = Float64(working_variance), ridge, level_translation)
+        working_variance = Float64(working_variance), ridge, level_translation, scale_move)
 end
 
 # One chain's state of `bart_random_effects`.
@@ -644,7 +790,7 @@ function _rfx_new_chain(prep, c::Int)
     precision = copy(sampler.workspace.weights)
     st = _RandomEffectsState(prep.group, prep.basis, length(prep.labels);
         working_variance = prep.working_variance, shape = prep.rfx_shape,
-        scale = prep.rfx_scale, precision = precision)
+        scale = prep.rfx_scale, precision = precision, scale_move = prep.scale_move)
     gfr_workspace = prep.warm > 0 ?
                     _GFRWorkspace(sampler.data; nosplit_penalty = prep.penalty) : nothing
     return _RfxChain(sampler, st, Float64(sampler.data.transform.scale), zeros(prep.n),
@@ -654,8 +800,9 @@ end
 #     _rfx_sweep!(ch, gfr = false)
 #
 # One sweep: the trees and sigma2 given the random effects (exact, or
-# grow-from-root with `gfr = true`), then the random-effects block, then the
-# level translation when it has a direction, then the offsets.
+# grow-from-root with `gfr = true`), then the random-effects block (its scale
+# move included), then the level translation when it has a direction, then
+# the offsets.
 function _rfx_sweep!(ch::_RfxChain, gfr::Bool = false)
     sampler = ch.sampler
     gfr ? _gfr_sweep!(sampler, ch.gfr_workspace, ch.subsample) : sample!(sampler, 1)
