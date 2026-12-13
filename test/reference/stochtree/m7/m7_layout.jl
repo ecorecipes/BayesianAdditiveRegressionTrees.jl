@@ -52,9 +52,11 @@ function m7_tree_from_json(tree, leaf_dimension::Integer)
     threshold = Float64.(tree["threshold"])
     values = zeros(leaf_dimension, slots)
     vector = Float64.(tree["leaf_vector"])
-    out = M7Tree(fill(true, slots), fill(-1, slots), fill(-1, slots), fill(-1, slots),
+    out = M7Tree(
+        fill(true, slots), fill(-1, slots), fill(-1, slots), fill(-1, slots),
         fill(-1, slots), zeros(slots), values, Int.(tree["leaves"]),
-        Int.(tree["leaf_parents"]), Int.(tree["deleted_nodes"]))
+        Int.(tree["leaf_parents"]), Int.(tree["deleted_nodes"])
+    )
     for k in 1:slots
         deleted[k] && continue
         out.deleted[k] = false
@@ -64,7 +66,7 @@ function m7_tree_from_json(tree, leaf_dimension::Integer)
                 values[1, k] = Float64(tree["leaf_value"][k])
             else
                 first = Int(tree["leaf_vector_begin"][k])
-                values[:, k] = vector[first+1:first+leaf_dimension]
+                values[:, k] = vector[(first + 1):(first + leaf_dimension)]
             end
         else
             out.left[k] = left[k]

@@ -134,30 +134,57 @@ julia> q[1] ≈ predict(fit, [1.0;;])[1]   # inside the 95% box of every leaf
 true
 ```
 """
-function predict_gp(fit::BARTFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
-    theta = 0.1, tau = nothing, max_leaf_train = 100, hypercube = :range,
-    hypercube_level = nothing, draws::Bool = false, rng::AbstractRNG = default_rng())
-    fit.model isa GaussianModelConfig || throw(NotImplementedError("predict_gp",
-        "a $(_link_name_of(fit.model)) fit", "a Gaussian fit"))
-    fit.weights === nothing || throw(NotImplementedError("predict_gp",
-        "a fit with observation weights", "a fit without weights"))
-    fit.offset === nothing || throw(NotImplementedError("predict_gp",
-        "a fit with per-row offsets", "a fit without offsets"))
-    _is_plain(fit.data.preprocessing) || throw(NotImplementedError("predict_gp",
-        "a fit whose predictors were encoded (categorical columns or missing values)",
-        "a fit on a numeric matrix"))
-    :trees in fit.retain || throw(ArgumentError(
-        "predict_gp needs the retained trees: refit with retain including :trees"))
+function predict_gp(
+        fit::BARTFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
+        theta = 0.1, tau = nothing, max_leaf_train = 100, hypercube = :range,
+        hypercube_level = nothing, draws::Bool = false, rng::AbstractRNG = default_rng()
+    )
+    fit.model isa GaussianModelConfig || throw(
+        NotImplementedError(
+            "predict_gp",
+            "a $(_link_name_of(fit.model)) fit", "a Gaussian fit"
+        )
+    )
+    fit.weights === nothing || throw(
+        NotImplementedError(
+            "predict_gp",
+            "a fit with observation weights", "a fit without weights"
+        )
+    )
+    fit.offset === nothing || throw(
+        NotImplementedError(
+            "predict_gp",
+            "a fit with per-row offsets", "a fit without offsets"
+        )
+    )
+    _is_plain(fit.data.preprocessing) || throw(
+        NotImplementedError(
+            "predict_gp",
+            "a fit whose predictors were encoded (categorical columns or missing values)",
+            "a fit on a numeric matrix"
+        )
+    )
+    :trees in fit.retain || throw(
+        ArgumentError(
+            "predict_gp needs the retained trees: refit with retain including :trees"
+        )
+    )
     theta_value = _check_positive("theta", theta)
     leaf_cap = _check_integer("max_leaf_train", max_leaf_train; min = 1)
     level = _gp_level(hypercube, hypercube_level, :range)
     data = fit.data
     n, p = size(data.bins)
     Xtr = _gp_matrix("Xtrain", Xtrain, p)
-    size(Xtr, 1) == n || throw(ArgumentError(
-        "Xtrain must be the $n training rows of the fit, got $(size(Xtr, 1)) rows"))
-    bin_predictors(data, Xtr) == data.bins || throw(ArgumentError(
-        "Xtrain is not the training data of the fit: its grid codes differ"))
+    size(Xtr, 1) == n || throw(
+        ArgumentError(
+            "Xtrain must be the $n training rows of the fit, got $(size(Xtr, 1)) rows"
+        )
+    )
+    bin_predictors(data, Xtr) == data.bins || throw(
+        ArgumentError(
+            "Xtrain is not the training data of the fit: its grid codes differ"
+        )
+    )
     Xte = _gp_matrix("Xnew", Xnew, p)
     test_bins = bin_predictors(data, Xte)
     ystar = Float64.(data.y)
@@ -173,7 +200,7 @@ function predict_gp(fit::BARTFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
     scale = Float64(transform.scale)
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
     m = size(Xte, 1)
-    out = Array{Float64,3}(undef, nsave, nchains, m)
+    out = Array{Float64, 3}(undef, nsave, nchains, m)
     fit_tr = zeros(n)
     own = zeros(n)
     pred = zeros(m)
@@ -186,8 +213,10 @@ function predict_gp(fit::BARTFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
         end
         fill!(pred, 0.0)
         for tree in trees
-            _gp_tree!(pred, rng, tree, data.bins, test_bins, Xtr, Xte, ystar, fit_tr, own,
-                tau_value, theta_value, noise, leaf_cap, level)
+            _gp_tree!(
+                pred, rng, tree, data.bins, test_bins, Xtr, Xte, ystar, fit_tr, own,
+                tau_value, theta_value, noise, leaf_cap, level
+            )
         end
         for i in 1:m
             out[d, c, i] = Float64(mean_to_original(transform, pred[i]))
@@ -203,9 +232,12 @@ end
 function _gp_level(hypercube, level, default::Symbol)
     box = _check_choice("hypercube", hypercube, (:range, :quantile))
     if box === :range
-        level === nothing || throw(ArgumentError(
-            "hypercube_level applies only with hypercube = :quantile, got hypercube_level = " *
-            "$(repr(level)) with hypercube = :range"))
+        level === nothing || throw(
+            ArgumentError(
+                "hypercube_level applies only with hypercube = :quantile, got hypercube_level = " *
+                    "$(repr(level)) with hypercube = :range"
+            )
+        )
         return 1 // 1
     end
     value = level === nothing ? 0.95 : level
@@ -224,8 +256,10 @@ end
 # The box of predictor `v` over the rows `rows` of `X` at `level`: the order
 # statistics of the box's ranks, and the range of the rows. With level 1 the
 # box is the range, found without sorting.
-function _gp_box(X::Matrix{Float64}, rows::AbstractVector{Int}, v::Int,
-    level::Rational{Int})
+function _gp_box(
+        X::Matrix{Float64}, rows::AbstractVector{Int}, v::Int,
+        level::Rational{Int}
+    )
     lo = minimum(X[i, v] for i in rows)
     hi = maximum(X[i, v] for i in rows)
     level == 1 && return (lo, hi, lo, hi)
@@ -235,16 +269,22 @@ function _gp_box(X::Matrix{Float64}, rows::AbstractVector{Int}, v::Int,
 end
 
 _link_name_of(model) = model isa ProbitModelConfig ? "probit" :
-                       model isa LogitModelConfig ? "logit" : string(nameof(typeof(model)))
+    model isa LogitModelConfig ? "logit" : string(nameof(typeof(model)))
 
 function _gp_matrix(name::AbstractString, X::AbstractMatrix, p::Int)
-    size(X, 2) == p || throw(ArgumentError(
-        "$name must have the $p predictor columns of the fit, got $(size(X, 2))"))
+    size(X, 2) == p || throw(
+        ArgumentError(
+            "$name must have the $p predictor columns of the fit, got $(size(X, 2))"
+        )
+    )
     out = Matrix{Float64}(undef, size(X))
     for j in axes(X, 2), i in axes(X, 1)
         x = X[i, j]
-        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(ArgumentError(
-            "$name must hold finite real numbers, got $(repr(x)) at ($i, $j)"))
+        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(
+            ArgumentError(
+                "$name must hold finite real numbers, got $(repr(x)) at ($i, $j)"
+            )
+        )
         out[i, j] = Float64(x)
     end
     return out
@@ -255,10 +295,12 @@ end
 # draw for the exterior rows of each leaf. Leaves are visited in increasing
 # node id, and within a leaf the rows in increasing order, so the variates
 # are taken from `rng` in a fixed order.
-function _gp_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree, train_bins, test_bins,
-    Xtr::Matrix{Float64}, Xte::Matrix{Float64}, ystar::Vector{Float64},
-    fit_tr::Vector{Float64}, own::Vector{Float64}, tau::Float64, theta::Float64,
-    noise::Float64, leaf_cap::Int, level::Rational{Int} = 1 // 1)
+function _gp_tree!(
+        pred::Vector{Float64}, rng::AbstractRNG, tree::Tree, train_bins, test_bins,
+        Xtr::Matrix{Float64}, Xte::Matrix{Float64}, ystar::Vector{Float64},
+        fit_tr::Vector{Float64}, own::Vector{Float64}, tau::Float64, theta::Float64,
+        noise::Float64, leaf_cap::Int, level::Rational{Int} = 1 // 1
+    )
     n, p = size(Xtr)
     train_leaf = [leaf_node(tree, train_bins, i) for i in 1:n]
     test_leaf = [leaf_node(tree, test_bins, i) for i in axes(Xte, 1)]
@@ -283,8 +325,10 @@ function _gp_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree, train_bi
         end
         isempty(exterior) && continue
         path = _gp_path_variables(tree, leaf)
-        active = [v for v in path
-                  if any(Xte[i, v] < lo[v] || Xte[i, v] > hi[v] for i in exterior)]
+        active = [
+            v for v in path
+                if any(Xte[i, v] < lo[v] || Xte[i, v] > hi[v] for i in exterior)
+        ]
         # The width of the box, or the range of the leaf when it is zero
         # (the same for the range box).
         delta = [hi[v] - lo[v] > 0 ? hi[v] - lo[v] : box[v][4] - box[v][3] for v in active]
@@ -292,8 +336,10 @@ function _gp_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree, train_bi
         # Partial residuals of the leaf's training rows: y* minus the other
         # trees' fit.
         r = [ystar[i] - (fit_tr[i] - mu) for i in sample]
-        mean, cov = _gp_conditional(view(Xtr, sample, :), r, view(Xte, exterior, :), mu,
-            active, delta, tau, theta, noise)
+        mean, cov = _gp_conditional(
+            view(Xtr, sample, :), r, view(Xte, exterior, :), mu,
+            active, delta, tau, theta, noise
+        )
         F = eigen(Symmetric(cov))
         z = randn(rng, length(exterior))
         root = F.vectors * (sqrt.(max.(F.values, 0.0)) .* z)
@@ -330,8 +376,10 @@ end
 # The kernel of equation 11 between two rows over the active variables; a
 # variable whose range in the leaf is zero separates every pair of distinct
 # values completely (the limit of the kernel as the range shrinks).
-function _gp_kernel(a::AbstractVector, b::AbstractVector, active::Vector{Int},
-    delta::Vector{Float64}, tau::Float64, theta::Float64)
+function _gp_kernel(
+        a::AbstractVector, b::AbstractVector, active::Vector{Int},
+        delta::Vector{Float64}, tau::Float64, theta::Float64
+    )
     total = 0.0
     for (k, v) in enumerate(active)
         diff = a[v] - b[v]
@@ -347,22 +395,33 @@ end
 # Equation 12: the mean and covariance of the exterior rows' residuals given
 # the training residuals `r` of the leaf, prior mean `mu`; `noise` is the
 # variance added to the training block, one value or one per training row.
-function _gp_conditional(Xtr::AbstractMatrix, r::Vector{Float64}, Xte::AbstractMatrix,
-    mu::Float64, active::Vector{Int}, delta::Vector{Float64}, tau::Float64, theta::Float64,
-    noise::Union{Float64,Vector{Float64}})
+function _gp_conditional(
+        Xtr::AbstractMatrix, r::Vector{Float64}, Xte::AbstractMatrix,
+        mu::Float64, active::Vector{Int}, delta::Vector{Float64}, tau::Float64, theta::Float64,
+        noise::Union{Float64, Vector{Float64}}
+    )
     ntr, nte = size(Xtr, 1), size(Xte, 1)
-    Ktt = [_gp_kernel(view(Xtr, i, :), view(Xtr, j, :), active, delta, tau, theta)
-           for i in 1:ntr, j in 1:ntr]
+    Ktt = [
+        _gp_kernel(view(Xtr, i, :), view(Xtr, j, :), active, delta, tau, theta)
+            for i in 1:ntr, j in 1:ntr
+    ]
     for i in 1:ntr
         Ktt[i, i] += noise isa Float64 ? noise : noise[i]
     end
-    Kst = [_gp_kernel(view(Xte, i, :), view(Xtr, j, :), active, delta, tau, theta)
-           for i in 1:nte, j in 1:ntr]
-    Kss = [_gp_kernel(view(Xte, i, :), view(Xte, j, :), active, delta, tau, theta)
-           for i in 1:nte, j in 1:nte]
+    Kst = [
+        _gp_kernel(view(Xte, i, :), view(Xtr, j, :), active, delta, tau, theta)
+            for i in 1:nte, j in 1:ntr
+    ]
+    Kss = [
+        _gp_kernel(view(Xte, i, :), view(Xte, j, :), active, delta, tau, theta)
+            for i in 1:nte, j in 1:nte
+    ]
     F = cholesky(Symmetric(Ktt); check = false)
-    issuccess(F) || throw(NumericalStateError(
-        "the training covariance of a leaf is not positive definite in predict_gp"))
+    issuccess(F) || throw(
+        NumericalStateError(
+            "the training covariance of a leaf is not positive definite in predict_gp"
+        )
+    )
     mean = mu .+ Kst * (F \ (r .- mu))
     cov = Kss .- Kst * (F \ Matrix(Kst'))
     return mean, (cov .+ cov') ./ 2
@@ -449,53 +508,97 @@ julia> draws == cate_gp(fit, X, [0.5; 1.4;;]; rng = Xoshiro(1))
 true
 ```
 """
-function cate_gp(fit::BCFFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
-    propensity_train = nothing, propensity = nothing, theta = 0.1, tau = nothing,
-    max_leaf_train = 100, hypercube = :quantile, hypercube_level = nothing,
-    rng::AbstractRNG = default_rng())
-    fit.outcome === :gaussian || throw(NotImplementedError("cate_gp",
-        "a $(fit.outcome) bcf fit", "a Gaussian bcf fit"))
-    fit.treatment_columns == 0 || throw(NotImplementedError("cate_gp",
-        "a fit with a treatment matrix", "one binary treatment vector"))
+function cate_gp(
+        fit::BCFFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
+        propensity_train = nothing, propensity = nothing, theta = 0.1, tau = nothing,
+        max_leaf_train = 100, hypercube = :quantile, hypercube_level = nothing,
+        rng::AbstractRNG = default_rng()
+    )
+    fit.outcome === :gaussian || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a $(fit.outcome) bcf fit", "a Gaussian bcf fit"
+        )
+    )
+    fit.treatment_columns == 0 || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a fit with a treatment matrix", "one binary treatment vector"
+        )
+    )
     z = fit.treatment
     bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-    bad === nothing || throw(NotImplementedError("cate_gp",
-        "a fit with a non-binary treatment (Z[$bad] = $(z[bad]))",
-        "a binary (0/1) treatment, whose arms define the overlap"))
-    isempty(fit.weights) || throw(NotImplementedError("cate_gp",
-        "a fit with observation weights", "a fit without weights"))
-    fit.rfx_effects === nothing || throw(NotImplementedError("cate_gp",
-        "a fit with random effects", "a fit without groups"))
-    fit.variance_trees === nothing || throw(NotImplementedError("cate_gp",
-        "a fit with a variance forest", "a fit with ntrees_variance = 0"))
+    bad === nothing || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a fit with a non-binary treatment (Z[$bad] = $(z[bad]))",
+            "a binary (0/1) treatment, whose arms define the overlap"
+        )
+    )
+    isempty(fit.weights) || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a fit with observation weights", "a fit without weights"
+        )
+    )
+    fit.rfx_effects === nothing || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a fit with random effects", "a fit without groups"
+        )
+    )
+    fit.variance_trees === nothing || throw(
+        NotImplementedError(
+            "cate_gp",
+            "a fit with a variance forest", "a fit with ntrees_variance = 0"
+        )
+    )
     for data in (fit.mu_data, fit.tau_data)
-        _is_plain(data.preprocessing) || throw(NotImplementedError("cate_gp",
-            "a fit whose covariates were encoded (categorical columns or missing values)",
-            "a fit on numeric matrices"))
+        _is_plain(data.preprocessing) || throw(
+            NotImplementedError(
+                "cate_gp",
+                "a fit whose covariates were encoded (categorical columns or missing values)",
+                "a fit on numeric matrices"
+            )
+        )
     end
     theta_value = _check_positive("theta", theta)
     leaf_cap = _check_integer("max_leaf_train", max_leaf_train; min = 1)
     level = _gp_level(hypercube, hypercube_level, :quantile)
     n, p = size(fit.tau_data.bins)
-    _bcf_check_propensity(fit.propensity_in_tau, propensity_train,
-        "the treatment forest of this fit (propensity_train)")
-    _bcf_check_propensity(fit.propensity_in_tau, propensity,
-        "the treatment forest of this fit")
+    _bcf_check_propensity(
+        fit.propensity_in_tau, propensity_train,
+        "the treatment forest of this fit (propensity_train)"
+    )
+    _bcf_check_propensity(
+        fit.propensity_in_tau, propensity,
+        "the treatment forest of this fit"
+    )
     with_pi(X, pi, name) = fit.propensity_in_tau ?
-                           hcat(Matrix{Float64}(X), _bcf_vector(name, pi, size(X, 1))) : X
+        hcat(Matrix{Float64}(X), _bcf_vector(name, pi, size(X, 1))) : X
     Xtr = _gp_matrix("Xtrain", with_pi(Xtrain, propensity_train, "propensity_train"), p)
-    size(Xtr, 1) == n || throw(ArgumentError(
-        "Xtrain must be the $n training rows of the fit, got $(size(Xtr, 1)) rows"))
-    bin_predictors(fit.tau_data, Xtr) == fit.tau_data.bins || throw(ArgumentError(
-        "Xtrain is not the training data of the treatment forest: its grid codes differ"))
+    size(Xtr, 1) == n || throw(
+        ArgumentError(
+            "Xtrain must be the $n training rows of the fit, got $(size(Xtr, 1)) rows"
+        )
+    )
+    bin_predictors(fit.tau_data, Xtr) == fit.tau_data.bins || throw(
+        ArgumentError(
+            "Xtrain is not the training data of the treatment forest: its grid codes differ"
+        )
+    )
     Xte = _gp_matrix("Xnew", with_pi(Xnew, propensity, "propensity"), p)
     test_bins = bin_predictors(fit.tau_data, Xte)
     scale = _bcf_scale(fit)
     ntau = length(first(fit.tau_trees))
     L = length(first(fit.mu_trees)) + ntau
     tau_value = if tau === nothing
-        fit.arm_variances && throw(ArgumentError("a fit with arm_variances has a noise " *
-            "variance per arm, and the default tau = sigma^2 / L_tau names one: give tau"))
+        fit.arm_variances && throw(
+            ArgumentError(
+                "a fit with arm_variances has a noise " *
+                    "variance per arm, and the default tau = sigma^2 / L_tau names one: give tau"
+            )
+        )
         sum(abs2, fit.sigma ./ scale) / length(fit.sigma) / ntau
     else
         _check_positive("tau", tau)
@@ -537,8 +640,10 @@ function cate_gp(fit::BCFFit, Xtrain::AbstractMatrix, Xnew::AbstractMatrix;
                     noise[i] = (treated[i] ? s1 : s0) / (L * b * b)
                 end
             end
-            _gp_overlap_tree!(pred, rng, tree, beta, fit.tau_data.bins, test_bins, Xtr, Xte,
-                treated, resid, noise, tau_value, theta_value, leaf_cap, level)
+            _gp_overlap_tree!(
+                pred, rng, tree, beta, fit.tau_data.bins, test_bins, Xtr, Xte,
+                treated, resid, noise, tau_value, theta_value, leaf_cap, level
+            )
         end
         for i in 1:m
             out[i, d] = scale * ((b1 - b0) * (tau0 + pred[i]))
@@ -550,8 +655,10 @@ end
 # The overlap box of a leaf (`cate_gp`): per predictor, the larger of the
 # two arms' lower ends and the smaller of their upper ends; `nothing` when
 # an arm has no row in the leaf or the boxes are disjoint on some predictor.
-function _gp_overlap_box(X::Matrix{Float64}, rows_treated::Vector{Int},
-    rows_control::Vector{Int}, level::Rational{Int})
+function _gp_overlap_box(
+        X::Matrix{Float64}, rows_treated::Vector{Int},
+        rows_control::Vector{Int}, level::Rational{Int}
+    )
     (isempty(rows_treated) || isempty(rows_control)) && return nothing
     p = size(X, 2)
     lo = Vector{Float64}(undef, p)
@@ -570,19 +677,25 @@ end
 # the rows extrapolated, the active predictors, their length scales and the
 # training rows of the process (before any subsample); `nothing` when every
 # row takes the leaf value.
-function _gp_overlap_leaf(tree::Tree, leaf::Integer, Xtr::Matrix{Float64},
-    Xte::Matrix{Float64}, rows_tr::Vector{Int}, rows_te::Vector{Int},
-    treated::Vector{Bool}, noise::Vector{Float64}, level::Rational{Int})
+function _gp_overlap_leaf(
+        tree::Tree, leaf::Integer, Xtr::Matrix{Float64},
+        Xte::Matrix{Float64}, rows_tr::Vector{Int}, rows_te::Vector{Int},
+        treated::Vector{Bool}, noise::Vector{Float64}, level::Rational{Int}
+    )
     p = size(Xtr, 2)
     range_of(v) = maximum(Xtr[i, v] for i in rows_tr) - minimum(Xtr[i, v] for i in rows_tr)
-    box = _gp_overlap_box(Xtr, filter(i -> treated[i], rows_tr),
-        filter(i -> !treated[i], rows_tr), level)
+    box = _gp_overlap_box(
+        Xtr, filter(i -> treated[i], rows_tr),
+        filter(i -> !treated[i], rows_tr), level
+    )
     path = _gp_path_variables(tree, leaf)
     if box === nothing
         # No overlap: the whole leaf is outside the overlap region; every
         # predictor on its path is active and nothing is conditioned on.
-        return (exterior = copy(rows_te), active = path,
-            delta = Float64[range_of(v) for v in path], train = Int[])
+        return (
+            exterior = copy(rows_te), active = path,
+            delta = Float64[range_of(v) for v in path], train = Int[],
+        )
     end
     lo, hi = box
     outside(x, v) = x < lo[v] || x > hi[v]
@@ -590,19 +703,23 @@ function _gp_overlap_leaf(tree::Tree, leaf::Integer, Xtr::Matrix{Float64},
     isempty(exterior) && return nothing
     active = [v for v in path if any(i -> outside(Xte[i, v], v), exterior)]
     delta = Float64[hi[v] - lo[v] > 0 ? hi[v] - lo[v] : range_of(v) for v in active]
-    train = [i for i in rows_tr
-             if isfinite(noise[i]) && !any(v -> outside(Xtr[i, v], v), 1:p)]
+    train = [
+        i for i in rows_tr
+            if isfinite(noise[i]) && !any(v -> outside(Xtr[i, v], v), 1:p)
+    ]
     return (; exterior, active, delta, train)
 end
 
 # Add one treatment tree's contribution (`beta` the coefficient of every
 # node) to `pred` for every new row; leaves in increasing node id and rows in
 # increasing order, so the variates are taken from `rng` in a fixed order.
-function _gp_overlap_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree,
-    beta::Vector{Float64}, train_bins, test_bins, Xtr::Matrix{Float64},
-    Xte::Matrix{Float64}, treated::Vector{Bool}, resid::Vector{Float64},
-    noise::Vector{Float64}, tau::Float64, theta::Float64, leaf_cap::Int,
-    level::Rational{Int})
+function _gp_overlap_tree!(
+        pred::Vector{Float64}, rng::AbstractRNG, tree::Tree,
+        beta::Vector{Float64}, train_bins, test_bins, Xtr::Matrix{Float64},
+        Xte::Matrix{Float64}, treated::Vector{Bool}, resid::Vector{Float64},
+        noise::Vector{Float64}, tau::Float64, theta::Float64, leaf_cap::Int,
+        level::Rational{Int}
+    )
     n = size(Xtr, 1)
     train_leaf = [leaf_node(tree, train_bins, i) for i in 1:n]
     test_leaf = [leaf_node(tree, test_bins, i) for i in axes(Xte, 1)]
@@ -611,7 +728,7 @@ function _gp_overlap_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree,
         rows_te = findall(==(leaf), test_leaf)
         rows_tr = findall(==(leaf), train_leaf)
         plan = isempty(rows_tr) ? nothing :
-               _gp_overlap_leaf(tree, leaf, Xtr, Xte, rows_tr, rows_te, treated, noise, level)
+            _gp_overlap_leaf(tree, leaf, Xtr, Xte, rows_tr, rows_te, treated, noise, level)
         if plan === nothing
             for i in rows_te
                 pred[i] += mu
@@ -623,9 +740,11 @@ function _gp_overlap_tree!(pred::Vector{Float64}, rng::AbstractRNG, tree::Tree,
             i in exterior || (pred[i] += mu)
         end
         train = length(plan.train) > leaf_cap ? _gp_subsample(rng, plan.train, leaf_cap) :
-                plan.train
-        mean, cov = _gp_overlap_conditional(Xtr, Xte, train, exterior, resid, noise, mu,
-            plan.active, plan.delta, tau, theta)
+            plan.train
+        mean, cov = _gp_overlap_conditional(
+            Xtr, Xte, train, exterior, resid, noise, mu,
+            plan.active, plan.delta, tau, theta
+        )
         F = eigen(Symmetric(cov))
         zdraw = randn(rng, length(exterior))
         root = F.vectors * (sqrt.(max.(F.values, 0.0)) .* zdraw)
@@ -639,15 +758,21 @@ end
 # The conditional of the exterior rows given the training rows `train` of
 # the process: equation 12 with one noise variance per row, or the prior
 # (mean `mu`) when there are none.
-function _gp_overlap_conditional(Xtr::Matrix{Float64}, Xte::Matrix{Float64},
-    train::Vector{Int}, exterior::Vector{Int}, resid::Vector{Float64},
-    noise::Vector{Float64}, mu::Float64, active::Vector{Int}, delta::Vector{Float64},
-    tau::Float64, theta::Float64)
+function _gp_overlap_conditional(
+        Xtr::Matrix{Float64}, Xte::Matrix{Float64},
+        train::Vector{Int}, exterior::Vector{Int}, resid::Vector{Float64},
+        noise::Vector{Float64}, mu::Float64, active::Vector{Int}, delta::Vector{Float64},
+        tau::Float64, theta::Float64
+    )
     if isempty(train)
-        Kss = [_gp_kernel(view(Xte, i, :), view(Xte, j, :), active, delta, tau, theta)
-               for i in exterior, j in exterior]
+        Kss = [
+            _gp_kernel(view(Xte, i, :), view(Xte, j, :), active, delta, tau, theta)
+                for i in exterior, j in exterior
+        ]
         return fill(mu, length(exterior)), Kss
     end
-    return _gp_conditional(view(Xtr, train, :), resid[train], view(Xte, exterior, :), mu,
-        active, delta, tau, theta, noise[train])
+    return _gp_conditional(
+        view(Xtr, train, :), resid[train], view(Xte, exterior, :), mu,
+        active, delta, tau, theta, noise[train]
+    )
 end

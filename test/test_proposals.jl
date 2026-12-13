@@ -18,9 +18,9 @@ using StableRNGs: StableRNG
 # 1.9e-15 relative, stationarity 1.4e-16, on one machine). Each bound is
 # between 45 and 75 times the largest observed, to allow for the exponential
 # and logarithm of another platform's mathematical library.
-const M2_ROW_ATOL = 1e-14
-const M2_FLOW_RTOL = 1e-13
-const M2_STATIONARY_ATOL = 1e-14
+const M2_ROW_ATOL = 1.0e-14
+const M2_FLOW_RTOL = 1.0e-13
+const M2_STATIONARY_ATOL = 1.0e-14
 
 # Every tree reachable from the root by committing grow proposals: the
 # support as the package's own code enumerates it.
@@ -66,8 +66,10 @@ function m2_check_support(support)
     reference = support.reference
     trees = first.(TreeReference.enumerate_trees(reference))
     count = length(trees)
-    expected = TreeReference.kernel(reference, trees, support.r, support.v, support.tau2;
-        grow_weight = support.grow_weight, prune_weight = support.prune_weight)
+    expected = TreeReference.kernel(
+        reference, trees, support.r, support.v, support.tau2;
+        grow_weight = support.grow_weight, prune_weight = support.prune_weight
+    )
     exact = TreeReference.posterior(expected.logprior, expected.loglik)
 
     # The package enumerates the same set of trees.
@@ -83,8 +85,8 @@ function m2_check_support(support)
     package = TreeReference.posterior(logp, ll)
     @test m2_close(package.log_evidence, exact.log_evidence)
     @test all(m2_close.(package.probabilities, exact.probabilities))
-    @test isapprox(sum(package.probabilities), 1.0; atol = 1e-14)
-    @test isapprox(sum(exp.(logp)), 1.0; atol = 1e-13)
+    @test isapprox(sum(package.probabilities), 1.0; atol = 1.0e-14)
+    @test isapprox(sum(exp.(logp)), 1.0; atol = 1.0e-13)
     posterior = package.probabilities
 
     # (c) the transition matrix from the package's traces.
@@ -97,7 +99,7 @@ function m2_check_support(support)
     # of the row sum that the construction of the diagonal does not force.
     proposal_residual = maximum(abs.(kernel.proposed .- 1))
     @test proposal_residual <= M2_ROW_ATOL
-    @test isapprox(P, expected.P; atol = 1e-13, rtol = 0)
+    @test isapprox(P, expected.P; atol = 1.0e-13, rtol = 0)
 
     # Every proposed move, term by term, against values the reference derived
     # from full-tree priors and likelihoods, with its prune side written
@@ -118,19 +120,21 @@ function m2_check_support(support)
         reverse_move = expected.moves[(j, i)]
         @test (trace.n_grow_from, trace.n_prune_from) == (move.ngrow_from, move.nprune_from)
         @test (trace.n_grow_to, trace.n_prune_to) ==
-              (reverse_move.ngrow_from, reverse_move.nprune_from)
+            (reverse_move.ngrow_from, reverse_move.nprune_from)
 
         # The trace is the sum of its own terms.
         @test trace.log_q_forward ==
-              trace.log_move_forward + trace.log_node_forward + trace.log_rule_forward
+            trace.log_move_forward + trace.log_node_forward + trace.log_rule_forward
         @test trace.log_q_reverse ==
-              trace.log_move_reverse + trace.log_node_reverse + trace.log_rule_reverse
+            trace.log_move_reverse + trace.log_node_reverse + trace.log_rule_reverse
         sign = trace.move === :grow ? 1 : -1
-        @test trace.log_prior_ratio == sign * (trace.log_split + trace.log_rule_prior +
-                       trace.log_left_terminal + trace.log_right_terminal - trace.log_node_terminal)
+        @test trace.log_prior_ratio == sign * (
+            trace.log_split + trace.log_rule_prior +
+                trace.log_left_terminal + trace.log_right_terminal - trace.log_node_terminal
+        )
         @test trace.loglik_delta == trace.loglik_to - trace.loglik_from
         @test trace.log_accept == trace.loglik_delta + trace.log_prior_ratio +
-                                  trace.log_q_reverse - trace.log_q_forward
+            trace.log_q_reverse - trace.log_q_forward
         # Target mass and proposal mass of the rule are separate fields that
         # agree while the rule is proposed from the prior.
         rule_proposal = trace.move === :grow ? trace.log_rule_forward : trace.log_rule_reverse
@@ -162,15 +166,19 @@ function m2_check_support(support)
 
     # With BART_TEST_PROGRESS=true the observed residuals are printed, which is
     # how the numbers on the milestone page were obtained.
-    REFERENCE_MODE.progress && println(stderr, "  ", support.name, ": ", count, " states, ",
+    REFERENCE_MODE.progress && println(
+        stderr, "  ", support.name, ": ", count, " states, ",
         length(kernel.traces), " moves; residuals: row ", row_residual, ", proposal ",
         proposal_residual, ", flow (relative) ", flow_residual, ", flow (absolute) ",
         maximum(abs.(posterior .* P .- (posterior .* P)')), ", stationary ",
-        stationary_residual)
+        stationary_residual
+    )
 
-    return (states = count, moves = length(kernel.traces), row = row_residual,
+    return (
+        states = count, moves = length(kernel.traces), row = row_residual,
         proposal = proposal_residual, flow = flow_residual, stationary = stationary_residual,
-        posterior = posterior, trees = trees, P = P)
+        posterior = posterior, trees = trees, P = P,
+    )
 end
 
 @testset "Grow and prune proposals" begin
@@ -189,7 +197,7 @@ end
         @test BART._move_probabilities(3, 0, unequal) == (1.0, 0.0)      # no division by zero
         @test BART._move_probabilities(0, 2, unequal) == (0.0, 1.0)
         @test BART._move_probabilities(0, 0, unequal) == (0.0, 0.0)
-        @test (@inferred BART._move_probabilities(1, 1, unequal)) isa Tuple{Float64,Float64}
+        @test (@inferred BART._move_probabilities(1, 1, unequal)) isa Tuple{Float64, Float64}
 
         data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), collect(1.0:4.0))
         prior = TreePrior()
@@ -202,7 +210,7 @@ end
         @test move_probabilities(TreeState(stump, data, capped), unequal) == (grow = 0.0, prune = 1.0)
         # Neither available.
         @test move_probabilities(TreeState(data, TreePrior(; max_depth = 0)), unequal) ==
-              (grow = 0.0, prune = 0.0)
+            (grow = 0.0, prune = 0.0)
     end
 
     @testset "the supplied bounded one-tree fixture" begin
@@ -215,7 +223,7 @@ end
         cuts = support.data.cutpoints[1]
         @test cuts == [0.5, 1.5, 2.5]
         key_of(state) = state["cutpoint"] === nothing ? "." :
-                        "(1:$(only(findall(==(state["cutpoint"]), cuts))) . .)"
+            "(1:$(only(findall(==(state["cutpoint"]), cuts))) . .)"
         index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(result.trees))
         @test Set(key_of.(fixture["states"])) == Set(keys(found))
 
@@ -244,10 +252,14 @@ end
             from = found["."]
             to = found[key_of(by_name[transition["to"]])]
             k = Int(to.tree.cutpoint[1])
-            grow = propose_grow!(deepcopy(from), workspace, support.data, support.prior,
-                support.proposal, support.r, support.v, support.tau2, 1, 1, k)
-            prune = propose_prune!(deepcopy(to), workspace, support.data, support.prior,
-                support.proposal, support.r, support.v, support.tau2, 1)
+            grow = propose_grow!(
+                deepcopy(from), workspace, support.data, support.prior,
+                support.proposal, support.r, support.v, support.tau2, 1, 1, k
+            )
+            prune = propose_prune!(
+                deepcopy(to), workspace, support.data, support.prior,
+                support.proposal, support.r, support.v, support.tau2, 1
+            )
             @test m2_close(exp(grow.log_q_forward), transition["q_forward"])
             @test m2_close(exp(grow.log_q_reverse), transition["q_reverse"])
             @test m2_close(grow.log_prior_ratio, transition["log_prior_ratio"])
@@ -257,17 +269,19 @@ end
             @test m2_close(exp(prune.log_q_forward), transition["q_reverse"])
             @test m2_close(exp(prune.log_q_reverse), transition["q_forward"])
             @test m2_close(prune.log_accept, -transition["log_mh_ratio"])
-            @test m2_close(exp(min(0.0, prune.log_accept)),
-                transition["reverse_acceptance_probability"])
+            @test m2_close(
+                exp(min(0.0, prune.log_accept)),
+                transition["reverse_acceptance_probability"]
+            )
             # Root always attempts grow; a stump always attempts prune.
             @test grow.log_move_forward == 0.0 && prune.log_move_forward == 0.0
             # The children are forced terminal by max_depth = 1.
             @test grow.log_left_terminal == 0.0 && grow.log_right_terminal == 0.0
 
             fixture_forward = posterior_of["root"] * transition["q_forward"] *
-                              transition["acceptance_probability"]
+                transition["acceptance_probability"]
             fixture_reverse = posterior_of[transition["to"]] * transition["q_reverse"] *
-                              transition["reverse_acceptance_probability"]
+                transition["reverse_acceptance_probability"]
             i, j = index["."], index[tree_key(to.tree)]
             @test m2_close(result.posterior[i] * result.P[i, j], fixture_forward)
             @test m2_close(result.posterior[j] * result.P[j, i], fixture_reverse)
@@ -275,7 +289,7 @@ end
         end
         # The root always moves (every grow is accepted); a stump stays with
         # the probability it rejects its prune.
-        @test isapprox(result.P[index["."], index["."]], 0.0; atol = 1e-15)
+        @test isapprox(result.P[index["."], index["."]], 0.0; atol = 1.0e-15)
     end
 
     @testset "own bounded supports, enumerated completely" begin
@@ -287,7 +301,7 @@ end
                 # A support worth enumerating: several states, and both
                 # accepted and rejected proposals.
                 @test result.states >= 8
-                @test any(result.P[i, i] > 1e-3 for i in 1:result.states)
+                @test any(result.P[i, i] > 1.0e-3 for i in 1:result.states)
             end
         end
         # The sizes are pinned so that a change of the support is noticed.
@@ -313,8 +327,10 @@ end
                 @test trace.move === :none
                 @test trace.log_q_forward == 0.0 && trace.log_accept == 0.0
                 @test (trace.n_grow_from, trace.n_prune_from) == (0, 0)
-                step_trace, accepted = structure_step!(rng, state, workspace, data, prior,
-                    proposal, r, v, tau2)
+                step_trace, accepted = structure_step!(
+                    rng, state, workspace, data, prior,
+                    proposal, r, v, tau2
+                )
                 @test step_trace.move === :none && !accepted
                 @test rng == Xoshiro(1)
                 @test m2_identical_states(state, before)
@@ -325,8 +341,10 @@ end
             data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), collect(1.0:4.0))
             prior = TreePrior(; max_depth = 0)
             state = refresh_leaf_stats!(TreeState(data, prior), r4)
-            @test propose!(Xoshiro(1), state, ProposalWorkspace(data), data, prior, proposal,
-                r4, v, tau2).move === :none
+            @test propose!(
+                Xoshiro(1), state, ProposalWorkspace(data), data, prior, proposal,
+                r4, v, tau2
+            ).move === :none
         end
 
         @testset "exactly one rule" begin
@@ -358,8 +376,10 @@ end
             for (max_depth, expected) in ((nothing, nominal), (2, nominal), (1, 0.0))
                 prior = TreePrior(; max_depth = max_depth)
                 state = refresh_leaf_stats!(TreeState(data, prior), r)
-                trace = propose_grow!(state, ProposalWorkspace(data), data, prior, proposal, r,
-                    v, tau2, 1, 1, 4)
+                trace = propose_grow!(
+                    state, ProposalWorkspace(data), data, prior, proposal, r,
+                    v, tau2, 1, 1, 4
+                )
                 @test trace.log_left_terminal == expected
                 @test trace.log_right_terminal == expected
                 @test trace.log_split == log(0.95)
@@ -370,8 +390,10 @@ end
             # One child forced (a single row), the other not.
             prior = TreePrior()
             state = refresh_leaf_stats!(TreeState(data, prior), r)
-            trace = propose_grow!(state, ProposalWorkspace(data), data, prior, proposal, r,
-                v, tau2, 1, 1, 1)
+            trace = propose_grow!(
+                state, ProposalWorkspace(data), data, prior, proposal, r,
+                v, tau2, 1, 1, 1
+            )
             @test trace.log_left_terminal == 0.0 && trace.log_right_terminal == nominal
             @test trace.n_grow_to == 1
         end
@@ -390,14 +412,19 @@ end
                 @test m2_close(trace.log_rule_prior, -log(5))
             end
             @test_throws ArgumentError(
-                "the rule must be legal at node 1, got variable = 1 and cutpoint = 1") propose_grow!(state, workspace, data, prior, proposal, r, v, tau2, 1, 1, 1)
-            @test_throws ArgumentError propose_grow!(state, workspace, data, prior, proposal, r,
-                v, tau2, 1, 1, 7)
+                "the rule must be legal at node 1, got variable = 1 and cutpoint = 1"
+            ) propose_grow!(state, workspace, data, prior, proposal, r, v, tau2, 1, 1, 1)
+            @test_throws ArgumentError propose_grow!(
+                state, workspace, data, prior, proposal, r,
+                v, tau2, 1, 1, 7
+            )
         end
 
         @testset "duplicate partitions are proposed as distinct rules" begin
-            data = BARTData(reshape([0.0, 1.0, 2.0], 3, 1), collect(1.0:3.0);
-                cutpoints = [[-1.0, 0.5, 0.7, 1.5, 9.0]])
+            data = BARTData(
+                reshape([0.0, 1.0, 2.0], 3, 1), collect(1.0:3.0);
+                cutpoints = [[-1.0, 0.5, 0.7, 1.5, 9.0]]
+            )
             prior = TreePrior()
             r = [0.6, -0.2, -0.5]
             state = refresh_leaf_stats!(TreeState(data, prior), r)
@@ -410,8 +437,10 @@ end
             @test m2_close(a.log_rule_prior, -log(3)) && m2_close(b.log_rule_prior, -log(3))
             @test m2_close(a.log_q_forward, -log(3))
             for k in (1, 5)
-                @test_throws ArgumentError propose_grow!(state, workspace, data, prior, proposal,
-                    r, v, tau2, 1, 1, k)
+                @test_throws ArgumentError propose_grow!(
+                    state, workspace, data, prior, proposal,
+                    r, v, tau2, 1, 1, k
+                )
             end
         end
 
@@ -427,8 +456,10 @@ end
                 @test (trace.variable, trace.cutpoint) == (2, 1)
                 @test trace.log_q_forward == 0.0
             end
-            @test_throws ArgumentError propose_grow!(state, workspace, data, prior, proposal, r4,
-                v, tau2, 1, 1, 2)
+            @test_throws ArgumentError propose_grow!(
+                state, workspace, data, prior, proposal, r4,
+                v, tau2, 1, 1, 2
+            )
         end
 
         @testset "only prune available" begin
@@ -461,16 +492,23 @@ end
         @test_throws ArgumentError propose_grow!(state, workspace, args..., 1, 2, 1)
         @test_throws ArgumentError propose_grow!(state, workspace, args..., 1, 0, 1)
         @test_throws ArgumentError(
-            "node must be an internal node whose two children are leaves, got 1") propose_prune!(state, workspace, args..., 1)
+            "node must be an internal node whose two children are leaves, got 1"
+        ) propose_prune!(state, workspace, args..., 1)
         @test_throws ArgumentError(
-            "the residual vector must have one element per training row (4), got length 3") propose!(Xoshiro(1), state, workspace, data, prior, proposal, zeros(3), 0.5, 0.25)
-        @test_throws ArgumentError propose!(Xoshiro(1), state, workspace, data, prior, proposal,
-            r, 0.0, 0.25)
-        @test_throws ArgumentError propose!(Xoshiro(1), state, workspace, data, prior, proposal,
-            r, 0.5, -1.0)
+            "the residual vector must have one element per training row (4), got length 3"
+        ) propose!(Xoshiro(1), state, workspace, data, prior, proposal, zeros(3), 0.5, 0.25)
+        @test_throws ArgumentError propose!(
+            Xoshiro(1), state, workspace, data, prior, proposal,
+            r, 0.0, 0.25
+        )
+        @test_throws ArgumentError propose!(
+            Xoshiro(1), state, workspace, data, prior, proposal,
+            r, 0.5, -1.0
+        )
         other = BARTData(reshape(collect(0.0:4.0), 5, 1), collect(1.0:5.0))
         @test_throws ArgumentError(
-            "the workspace was created for 5 observations and 1 predictors, but the data have 4 and 1") propose!(Xoshiro(1), state, ProposalWorkspace(other), data, prior, proposal, r, 0.5, 0.25)
+            "the workspace was created for 5 observations and 1 predictors, but the data have 4 and 1"
+        ) propose!(Xoshiro(1), state, ProposalWorkspace(other), data, prior, proposal, r, 0.5, 0.25)
 
         # A leaf with no legal rule cannot be grown.
         propose_grow!(state, workspace, args..., 1, 1, 1)
@@ -479,14 +517,15 @@ end
 
         # Nothing pending after a commit or a failed proposal.
         @test_throws ArgumentError(
-            "a proposal must be pending in the workspace, got a workspace with none") commit!(state, workspace)
+            "a proposal must be pending in the workspace, got a workspace with none"
+        ) commit!(state, workspace)
         @test rollback!(state, workspace) === state          # allowed with nothing pending
 
         # A proposal belongs to the state it was made for.
         twin = deepcopy(state)
         propose_prune!(state, workspace, args..., 1)
         @test sprint(show, workspace) ==
-              "ProposalWorkspace{Float64}(4 observations, 1 predictors, a prune pending)"
+            "ProposalWorkspace{Float64}(4 observations, 1 predictors, a prune pending)"
         @test_throws ArgumentError commit!(twin, workspace)
         @test_throws ArgumentError rollback!(twin, workspace)
         @test m2_identical_states(twin, state)
@@ -497,8 +536,10 @@ end
         @test validate_state(state, data, prior, r)
 
         # A NaN acceptance ratio is reported, not treated as a rejection.
-        @test_throws BART.NumericalStateError propose!(Xoshiro(1), state, workspace, data, prior,
-            proposal, fill(NaN, 4), 0.5, 0.25)
+        @test_throws BART.NumericalStateError propose!(
+            Xoshiro(1), state, workspace, data, prior,
+            proposal, fill(NaN, 4), 0.5, 0.25
+        )
     end
 
     @testset "propose! draws each move with its stated probability" begin
@@ -518,16 +559,16 @@ end
         workspace = ProposalWorkspace(data)
         @test state.ngrowable >= 1 && state.tree.ncherries == 1
 
-        stated = Dict{Any,Float64}()
+        stated = Dict{Any, Float64}()
         for move in m2_available_moves(state, data, prior)
             kind, node, variable, cutpoint = move
             trace = kind === :grow ?
-                    propose_grow!(state, workspace, data, prior, proposal, r, 0.3, 0.5, node, variable, cutpoint) :
-                    propose_prune!(state, workspace, data, prior, proposal, r, 0.3, 0.5, node)
+                propose_grow!(state, workspace, data, prior, proposal, r, 0.3, 0.5, node, variable, cutpoint) :
+                propose_prune!(state, workspace, data, prior, proposal, r, 0.3, 0.5, node)
             stated[(kind, Int(node), variable, cutpoint)] = exp(trace.log_q_forward)
         end
         rollback!(state, workspace)
-        @test isapprox(sum(values(stated)), 1.0; atol = 1e-14)
+        @test isapprox(sum(values(stated)), 1.0; atol = 1.0e-14)
         @test length(stated) == 5
 
         ndraws = 120_000
@@ -556,9 +597,13 @@ end
         X = hcat(base, 2 .* base .- 1, fill(4.0, n), Float64.(rand(rng, 0:2, n)), randn(rng, n))
         data = BARTData(X, randn(rng, n))
         proposal = GrowPruneProposal(; grow_weight = 0.6, prune_weight = 0.4)
-        for prior in (TreePrior(), TreePrior(; min_leaf_n = 4), TreePrior(; max_depth = 3),
-            TreePrior(; alpha = 0.5, beta = 0.5, min_leaf_n = 2,
-                variable_weights = [1.0, 0.5, 2.0, 0.0, 3.0]))
+        for prior in (
+                TreePrior(), TreePrior(; min_leaf_n = 4), TreePrior(; max_depth = 3),
+                TreePrior(;
+                    alpha = 0.5, beta = 0.5, min_leaf_n = 2,
+                    variable_weights = [1.0, 0.5, 2.0, 0.0, 3.0]
+                ),
+            )
             state = TreeState(data, prior; capacity = 2n - 1)
             workspace = ProposalWorkspace(data)
             r = randn(rng, n)
@@ -572,8 +617,10 @@ end
                     refresh_leaf_stats!(state, r)
                 end
                 before = deepcopy(state)
-                trace, accepted = structure_step!(rng, state, workspace, data, prior, proposal,
-                    r, 0.4, 0.3)
+                trace, accepted = structure_step!(
+                    rng, state, workspace, data, prior, proposal,
+                    r, 0.4, 0.3
+                )
                 @test trace.move in (:grow, :prune)
                 @test workspace.pending == 0x00
                 if accepted
@@ -585,12 +632,14 @@ end
                     # the state: tree arrays, free list, indices, statistics.
                     undone = deepcopy(state)
                     reverse_trace = trace.move === :grow ?
-                                    propose_prune!(undone, workspace, data, prior, proposal, r, 0.4, 0.3, trace.node) :
-                                    propose_grow!(undone, workspace, data, prior, proposal, r, 0.4, 0.3,
-                        trace.node, trace.variable, trace.cutpoint)
+                        propose_prune!(undone, workspace, data, prior, proposal, r, 0.4, 0.3, trace.node) :
+                        propose_grow!(
+                            undone, workspace, data, prior, proposal, r, 0.4, 0.3,
+                            trace.node, trace.variable, trace.cutpoint
+                        )
                     commit!(undone, workspace)
                     @test m2_identical_states(undone, before)
-                    @test isapprox(reverse_trace.log_accept, -trace.log_accept; atol = 1e-9, rtol = 1e-9)
+                    @test isapprox(reverse_trace.log_accept, -trace.log_accept; atol = 1.0e-9, rtol = 1.0e-9)
                 else
                     nrejected += 1
                     # Rollback: bit-identical, with nothing to undo.
@@ -605,10 +654,14 @@ end
                 # The efficient enumeration equals the slow one at every node.
                 if step % 50 == 0
                     for node in vcat(collect(leaves(state.tree)), collect(internal_nodes(state.tree)))
-                        @test [(rule.variable, collect(rule.cutpoints))
-                               for rule in legal_rules(state, data, prior, node)] ==
-                              [(rule.variable, rule.cutpoints)
-                               for rule in legal_rules_reference(state.tree, data, prior, node)]
+                        @test [
+                            (rule.variable, collect(rule.cutpoints))
+                                for rule in legal_rules(state, data, prior, node)
+                        ] ==
+                            [
+                            (rule.variable, rule.cutpoints)
+                                for rule in legal_rules_reference(state.tree, data, prior, node)
+                        ]
                     end
                     # Statistics to a float tolerance against sums taken in
                     # another order by another routine.
@@ -616,8 +669,8 @@ end
                     for node in leaves(state.tree)
                         rows = reverse(findall(==(node), routed))
                         @test state.stats[node].n == length(rows)
-                        @test isapprox(state.stats[node].sum, sum(r[rows]); atol = 1e-12)
-                        @test isapprox(state.stats[node].sumsq, sum(abs2, r[rows]); atol = 1e-12)
+                        @test isapprox(state.stats[node].sum, sum(r[rows]); atol = 1.0e-12)
+                        @test isapprox(state.stats[node].sumsq, sum(abs2, r[rows]); atol = 1.0e-12)
                     end
                 end
             end
@@ -631,8 +684,14 @@ end
         rng = StableRNG(8)
         n = 80
         X = hcat(Float64.(rand(rng, 0:9, n)), randn(rng, n), Float64.(rand(rng, 0:3, n)))
-        for (float_type, prior) in ((Float64, TreePrior()), (Float64, TreePrior(; min_leaf_n = 3,
-                variable_weights = [1.0, 2.0, 0.5])), (Float32, TreePrior(; max_depth = 4)))
+        for (float_type, prior) in (
+                (Float64, TreePrior()), (
+                    Float64, TreePrior(;
+                        min_leaf_n = 3,
+                        variable_weights = [1.0, 2.0, 0.5]
+                    ),
+                ), (Float32, TreePrior(; max_depth = 4)),
+            )
             data = BARTData(X, randn(rng, n); float_type = float_type)
             proposal = GrowPruneProposal()
             state = TreeState(data, prior; capacity = 2n - 1)
@@ -644,33 +703,51 @@ end
             trace = @inferred propose!(step_rng, state, workspace, data, prior, proposal, r, 0.4, 0.3)
             @test trace isa ProposalTrace
             @test (@inferred rollback!(state, workspace)) === state
-            @test (@inferred propose_grow!(state, workspace, data, prior, proposal, r, 0.4, 0.3,
-                trace.node, trace.variable, trace.cutpoint)) isa ProposalTrace
+            @test (
+                @inferred propose_grow!(
+                    state, workspace, data, prior, proposal, r, 0.4, 0.3,
+                    trace.node, trace.variable, trace.cutpoint
+                )
+            ) isa ProposalTrace
             @test (@inferred commit!(state, workspace)) === state
-            @test (@inferred propose_prune!(state, workspace, data, prior, proposal, r, 0.4, 0.3,
-                1)) isa ProposalTrace
+            @test (
+                @inferred propose_prune!(
+                    state, workspace, data, prior, proposal, r, 0.4, 0.3,
+                    1
+                )
+            ) isa ProposalTrace
             rollback!(state, workspace)
-            @test (@inferred structure_step!(step_rng, state, workspace, data, prior, proposal, r,
-                0.4, 0.3)) isa Tuple{ProposalTrace,Bool}
+            @test (
+                @inferred structure_step!(
+                    step_rng, state, workspace, data, prior, proposal, r,
+                    0.4, 0.3
+                )
+            ) isa Tuple{ProposalTrace, Bool}
             @test (@inferred move_probabilities(state, proposal)) isa NamedTuple
 
             # After warm-up, with capacity reserved, a step allocates nothing,
             # whether it grows, prunes, is accepted or is rejected.
             function step_allocations(rng, state, workspace, data, prior, proposal, r)
-                return @allocated structure_step!(rng, state, workspace, data, prior, proposal,
-                    r, 0.4, 0.3)
+                return @allocated structure_step!(
+                    rng, state, workspace, data, prior, proposal,
+                    r, 0.4, 0.3
+                )
             end
             for _ in 1:200
                 step_allocations(step_rng, state, workspace, data, prior, proposal, r)
             end
-            outcomes = Set{Tuple{Symbol,Bool}}()
+            outcomes = Set{Tuple{Symbol, Bool}}()
             worst = 0
             for _ in 1:3000
                 before_leaves = state.tree.nleaves
                 worst = max(worst, step_allocations(step_rng, state, workspace, data, prior, proposal, r))
                 after_leaves = state.tree.nleaves
-                push!(outcomes, (after_leaves > before_leaves ? :grow :
-                                 after_leaves < before_leaves ? :prune : :none, after_leaves != before_leaves))
+                push!(
+                    outcomes, (
+                        after_leaves > before_leaves ? :grow :
+                            after_leaves < before_leaves ? :prune : :none, after_leaves != before_leaves,
+                    )
+                )
             end
             @test worst == 0
             @test (:grow, true) in outcomes && (:prune, true) in outcomes && (:none, false) in outcomes

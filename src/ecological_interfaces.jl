@@ -6,7 +6,7 @@
 # without adding any dependency on `DecisionAnalysis.jl`.
 
 function _clean_ei_symbols(raw_names::AbstractVector{<:AbstractString}, prefix::String)
-    seen = Dict{Symbol,Int}()
+    seen = Dict{Symbol, Int}()
     out = Vector{Symbol}(undef, length(raw_names))
     for (i, raw) in enumerate(raw_names)
         s = lowercase(replace(strip(raw), r"[^A-Za-z0-9_]+" => "_"))
@@ -57,7 +57,7 @@ function _mean_fitted_draws(fit::BARTFit{T}) where {T}
     return nothing
 end
 
-function _subsample_draw_table(tbl::NamedTuple, n::Union{Nothing,Integer}, seed::Integer)
+function _subsample_draw_table(tbl::NamedTuple, n::Union{Nothing, Integer}, seed::Integer)
     n === nothing && return tbl
     n >= 1 || throw(ArgumentError("n must be positive, got $n"))
     total = length(first(tbl))
@@ -66,7 +66,7 @@ function _subsample_draw_table(tbl::NamedTuple, n::Union{Nothing,Integer}, seed:
     return map(col -> col[idx], tbl)
 end
 
-function _draw_columns_from_3d(arr::AbstractArray{<:Real,3}, prefix::Symbol, names)
+function _draw_columns_from_3d(arr::AbstractArray{<:Real, 3}, prefix::Symbol, names)
     m = size(arr, 3)
     syms = if names === nothing
         Symbol[Symbol(prefix, :_, j) for j in 1:m]
@@ -101,19 +101,19 @@ draw across all chains in column-major `(draw, chain)` order).
 - When `n !== nothing`, resamples `n` rows reproducibly using `Xoshiro(seed)`.
 """
 function EcologicalInterfaces.parameter_draws(
-    fit::BARTFit;
-    X = nothing,
-    predictive::Bool = false,
-    n::Union{Nothing,Integer} = nothing,
-    seed::Integer = 1,
-    include_sigma::Bool = true,
-    names = nothing,
-)
+        fit::BARTFit;
+        X = nothing,
+        predictive::Bool = false,
+        n::Union{Nothing, Integer} = nothing,
+        seed::Integer = 1,
+        include_sigma::Bool = true,
+        names = nothing,
+    )
     syms = Symbol[]
     cols = Vector{Float64}[]
     if X !== nothing
         arr = predictive ? posterior_predictive(fit, X; rng = Xoshiro(seed)) :
-              predict(fit, X; draws = true)
+            predict(fit, X; draws = true)
         s, c = _draw_columns_from_3d(arr, predictive ? :y : :f, names)
         append!(syms, s)
         append!(cols, c)

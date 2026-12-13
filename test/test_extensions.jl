@@ -21,11 +21,13 @@ using Statistics: median
     end
 
     @test Base.get_extension(BART, :BayesianAdditiveRegressionTreesCategoricalArraysExt) !==
-          nothing
-    for ext in (:JSONExt, :MCMCChainsExt, :MCMCDiagnosticToolsExt, :MLJModelInterfaceExt,
-        :RecipesBaseExt, :StatsModelsExt, :DecisionTreeExt)
+        nothing
+    for ext in (
+            :JSONExt, :MCMCChainsExt, :MCMCDiagnosticToolsExt, :MLJModelInterfaceExt,
+            :RecipesBaseExt, :StatsModelsExt, :DecisionTreeExt,
+        )
         @test Base.get_extension(BART, Symbol(:BayesianAdditiveRegressionTrees, ext)) !==
-              nothing
+            nothing
     end
 
     rng = StableRNG(31)
@@ -52,13 +54,13 @@ using Statistics: median
         # level options.
         strings = PredictorMap((x = x, g = g, s = s); ordered = [:s => ["S", "M", "L"]])
         @test encode_predictors(strings, (x = x, g = g, s = s))[:, [1, 4, 3, 2]] ==
-              encoded[:, 1:4]
+            encoded[:, 1:4]
         @test encode_predictors(strings, (x = x, g = g, s = s))[:, 5] == encoded[:, 6]
         # Prediction accepts plain strings for a categorical-array column and
         # a view of a categorical array.
         @test encode_predictors(map, (x = x[1:3], g = g[1:3], s = s[1:3])) == encoded[1:3, :]
         @test PredictorMap((g = view(unordered, 1:5),)).variables[1].levels ==
-              ["c", "b", "a", "z"]
+            ["c", "b", "a", "z"]
         fit = bart(DataFrame(table), y; ntrees = 5, nburn = 10, nsave = 10, seed = 1)
         @test fit.data.feature_names == map.column_names
         @test length(predict(fit, DataFrame(table)[1:4, :])) == 4
@@ -66,33 +68,53 @@ using Statistics: median
 
     @testset "StatsModels formula" begin
         df = DataFrame(y = y, x = x, g = g, s = s, unused = randn(rng, n))
-        fit = bart(@formula(y ~ x + g + s), df; ordered = [:s => ["S", "M", "L"]],
-            ntrees = 5, nburn = 10, nsave = 10, seed = 2)
-        direct = bart((x = x, g = g, s = s), y; ordered = [:s => ["S", "M", "L"]],
-            ntrees = 5, nburn = 10, nsave = 10, seed = 2)
+        fit = bart(
+            @formula(y ~ x + g + s), df; ordered = [:s => ["S", "M", "L"]],
+            ntrees = 5, nburn = 10, nsave = 10, seed = 2
+        )
+        direct = bart(
+            (x = x, g = g, s = s), y; ordered = [:s => ["S", "M", "L"]],
+            ntrees = 5, nburn = 10, nsave = 10, seed = 2
+        )
         @test fit == direct
         @test predict(fit, df) == predict(direct, df)
-        @test predict(fit, df[1:5, :]) == predict(direct, (x = x[1:5], g = g[1:5],
-            s = s[1:5]))
+        @test predict(fit, df[1:5, :]) == predict(
+            direct, (
+                x = x[1:5], g = g[1:5],
+                s = s[1:5],
+            )
+        )
         # An intercept term is ignored; StatsAPI.fit is the same call.
         @test bart(@formula(y ~ 1 + x), df; ntrees = 5, nburn = 5, nsave = 5, seed = 3) ==
-              bart((x = x,), y; ntrees = 5, nburn = 5, nsave = 5, seed = 3)
-        @test BART.StatsAPI.fit(BARTFit, @formula(y ~ x), df; ntrees = 5, nburn = 5,
-            nsave = 5, seed = 3) == bart((x = x,), y; ntrees = 5, nburn = 5, nsave = 5,
-            seed = 3)
-        @test occursin("column names only",
-            message_of(() -> bart(@formula(y ~ x * g), df; ntrees = 5)))
-        @test occursin("column names only",
-            message_of(() -> bart(@formula(y ~ log(x)), df; ntrees = 5)))
+            bart((x = x,), y; ntrees = 5, nburn = 5, nsave = 5, seed = 3)
+        @test BART.StatsAPI.fit(
+            BARTFit, @formula(y ~ x), df; ntrees = 5, nburn = 5,
+            nsave = 5, seed = 3
+        ) == bart(
+            (x = x,), y; ntrees = 5, nburn = 5, nsave = 5,
+            seed = 3
+        )
+        @test occursin(
+            "column names only",
+            message_of(() -> bart(@formula(y ~ x * g), df; ntrees = 5))
+        )
+        @test occursin(
+            "column names only",
+            message_of(() -> bart(@formula(y ~ log(x)), df; ntrees = 5))
+        )
         @test occursin("has no column q", message_of(() -> bart(@formula(y ~ q), df)))
         @test occursin("at least one predictor", message_of(() -> bart(@formula(y ~ 1), df)))
-        @test occursin("must be a Tables.jl table",
-            message_of(() -> bart(@formula(y ~ x), ones(3, 3))))
+        @test occursin(
+            "must be a Tables.jl table",
+            message_of(() -> bart(@formula(y ~ x), ones(3, 3)))
+        )
     end
 
     X = hcat(x, rand(rng, n))
-    fit2 = bart(X, y; ntrees = 6, nburn = 20, nsave = 25, nchains = 2, seed = 4,
-        retain = (:trees, :probes), probes = X[1:2, :])
+    fit2 = bart(
+        X, y; ntrees = 6, nburn = 20, nsave = 25, nchains = 2, seed = 4,
+        retain = (:trees, :probes), probes = X[1:2, :]
+    )
 
     @testset "MCMCChains" begin
         chains = Chains(fit2)
@@ -118,27 +140,35 @@ using Statistics: median
         @test diagnostics.ess_bulk == only(MCMCDiagnosticTools.ess(samples; kind = :bulk))
         @test diagnostics.ess_tail == only(MCMCDiagnosticTools.ess(samples; kind = :tail))
         # 50 draws in all cannot reach an ESS of 400: a plain warning.
-        @test any(w -> occursin("bulk effective sample size of sigma", w),
-            diagnostics.warnings)
+        @test any(
+            w -> occursin("bulk effective sample size of sigma", w),
+            diagnostics.warnings
+        )
         relaxed = convergence_diagnostics(fit2; ess_threshold = 1, rhat_threshold = 100)
         @test isempty(relaxed.warnings)
-        strict = convergence_diagnostics(fit2; rhat_threshold = 1.0 + 1e-12)
+        strict = convergence_diagnostics(fit2; rhat_threshold = 1.0 + 1.0e-12)
         @test any(w -> occursin("R-hat of sigma is", w), strict.warnings) ==
-              (diagnostics.rhat > 1.0 + 1e-12)
+            (diagnostics.rhat > 1.0 + 1.0e-12)
         shown = sprint(show, MIME"text/plain"(), fit2)
         @test occursin("acceptance: grow", shown)
         @test occursin("sigma: R-hat", shown)
         @test occursin("WARNING: The bulk effective sample size", shown)
         # Too few draws: reported, not thrown.
         tiny = bart(X, y; ntrees = 3, nburn = 2, nsave = 2, seed = 5)
-        @test any(w -> occursin("could not be computed", w) || occursin("below", w),
-            convergence_diagnostics(tiny).warnings)
-        @test occursin("rhat_threshold must be positive",
-            message_of(() -> convergence_diagnostics(fit2; rhat_threshold = 0)))
+        @test any(
+            w -> occursin("could not be computed", w) || occursin("below", w),
+            convergence_diagnostics(tiny).warnings
+        )
+        @test occursin(
+            "rhat_threshold must be positive",
+            message_of(() -> convergence_diagnostics(fit2; rhat_threshold = 0))
+        )
         # A model without a noise standard deviation (probit).
-        probit = bart(X, Float64.(y .> median(y)); outcome = ProbitOutcome(), ntrees = 4,
+        probit = bart(
+            X, Float64.(y .> median(y)); outcome = ProbitOutcome(), ntrees = 4,
             nburn = 5, nsave = 20, nchains = 2, seed = 8, retain = (:trees, :probes),
-            probes = X[1:2, :])
+            probes = X[1:2, :]
+        )
         probit_diagnostics = convergence_diagnostics(probit)
         @test !probit_diagnostics.computed
         @test occursin("no noise standard deviation", only(probit_diagnostics.warnings))
@@ -156,7 +186,7 @@ using Statistics: median
         @test model isa MMI.Deterministic
         @test BART._mlj_model_type(:BARTRegressor) === typeof(model)
         @test MMI.load_path(typeof(model)) ==
-              "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)"
+            "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)"
         table = (x = x, g = categorical(g))
         fitresult, cache, report = MMI.fit(model, 0, table, y)
         @test fitresult == bart(table, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6)
@@ -175,25 +205,31 @@ using Statistics: median
         rows = 1:60
         X_mlj = map(column -> column[rows], X_boston)
         y_mlj = y_boston[rows]
-        failures, summary = MLJTestInterface.test([typeof(model)], X_mlj, y_mlj;
-            mod = @__MODULE__, level = 2, throw = false, verbosity = 0)
+        failures, summary = MLJTestInterface.test(
+            [typeof(model)], X_mlj, y_mlj;
+            mod = @__MODULE__, level = 2, throw = false, verbosity = 0
+        )
         @test isempty(failures)
     end
 
     @testset "MLJ model for bart_mia" begin
         MMI = MLJModelInterface
-        model = MIARegressor(ntrees = 5, nburn = 10, nsave = 10, seed = 6,
-            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]])
+        model = MIARegressor(
+            ntrees = 5, nburn = 10, nsave = 10, seed = 6,
+            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]]
+        )
         @test model isa MMI.Deterministic
         @test BART._mlj_model_type(:MIARegressor) === typeof(model)
         @test MMI.load_path(typeof(model)) ==
-              "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)"
-        x2 = Vector{Union{Missing,Float64}}(rand(StableRNG(8), n))
+            "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)"
+        x2 = Vector{Union{Missing, Float64}}(rand(StableRNG(8), n))
         x2[1:5] .= missing
         table = (x1 = x, x2 = x2)
         fitresult, cache, report = MMI.fit(model, 0, table, y)
-        direct = bart_mia(table, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6,
-            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]])
+        direct = bart_mia(
+            table, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6,
+            missing_indicators = true, interaction_constraints = [[1], ["x2", "M_x2"]]
+        )
         @test MMI.predict(model, fitresult, table) == predict(direct, table)
         @test fitresult.interaction_constraints == [[1], [2, 3]]
         @test MMI.fitted_params(model, fitresult).fit === fitresult
@@ -205,8 +241,10 @@ using Statistics: median
         rows = 1:60
         X_mlj = map(column -> column[rows], X_boston)
         y_mlj = y_boston[rows]
-        failures, summary = MLJTestInterface.test([typeof(model)], X_mlj, y_mlj;
-            mod = @__MODULE__, level = 2, throw = false, verbosity = 0)
+        failures, summary = MLJTestInterface.test(
+            [typeof(model)], X_mlj, y_mlj;
+            mod = @__MODULE__, level = 2, throw = false, verbosity = 0
+        )
         @test isempty(failures)
     end
 
@@ -227,7 +265,7 @@ using Statistics: median
             @test model isa MMI.Probabilistic
             @test BART._mlj_model_type(:BARTClassifier) === typeof(model)
             @test MMI.load_path(typeof(model)) ==
-                  "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)"
+                "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)"
             fitresult, _, report = MMI.fit(model, 0, table, label)
             outcome = link === :probit ? ProbitOutcome() : LogitOutcome()
             reference = bart(encoded, Int.(label .== "high"); outcome = outcome, settings...)
@@ -247,8 +285,10 @@ using Statistics: median
         for construction in (:sequential, :one_vs_rest)
             model = BARTClassifier(; construction = construction, settings...)
             fitresult, _, report = MMI.fit(model, 0, table, three)
-            reference = bart_multinomial(encoded, codes; construction = construction,
-                settings...)
+            reference = bart_multinomial(
+                encoded, codes; construction = construction,
+                settings...
+            )
             @test predict(fitresult.fit, encoded) == predict(reference, encoded)
             @test report.nclasses == 3
             distributions = MMI.predict(model, fitresult, table)
@@ -258,10 +298,12 @@ using Statistics: median
             end
         end
         # A class of the pool without training rows is an error, not a zero.
-        sparse = categorical(g[g.!="c"]; levels = ["a", "b", "c"])
-        sub = (x = x[g.!="c"], g = categorical(g[g.!="c"]))
-        @test occursin("no row has class c",
-            message_of(() -> MMI.fit(BARTClassifier(; settings...), 0, sub, sparse)))
+        sparse = categorical(g[g .!= "c"]; levels = ["a", "b", "c"])
+        sub = (x = x[g .!= "c"], g = categorical(g[g .!= "c"]))
+        @test occursin(
+            "no row has class c",
+            message_of(() -> MMI.fit(BARTClassifier(; settings...), 0, sub, sparse))
+        )
         bad = BARTClassifier(; settings...)
         bad.link = :cloglog
         @test !isempty(MMI.clean!(bad))
@@ -269,8 +311,10 @@ using Statistics: median
         # the model from its type, so they run the default hyperparameters
         # (50 trees, 1000 + 1000 sweeps) on small data sets.
         for (X_mlj, y_mlj) in (MLJTestInterface.make_binary(), MLJTestInterface.make_multiclass())
-            failures, summary = MLJTestInterface.test([BART._mlj_model_type(:BARTClassifier)],
-                X_mlj, y_mlj; mod = @__MODULE__, level = 2, throw = false, verbosity = 0)
+            failures, summary = MLJTestInterface.test(
+                [BART._mlj_model_type(:BARTClassifier)],
+                X_mlj, y_mlj; mod = @__MODULE__, level = 2, throw = false, verbosity = 0
+            )
             @test isempty(failures)
         end
     end
@@ -293,7 +337,7 @@ using Statistics: median
             end
             return out
         end
-        apply(kind; kwargs...) = expand(Dict{Symbol,Any}(:kind => kind, kwargs...), fit2)
+        apply(kind; kwargs...) = expand(Dict{Symbol, Any}(:kind => kind, kwargs...), fit2)
         sigma_series = apply(:sigma)
         @test length(sigma_series) == 2
         @test sigma_series[1].args[2] == fit2.sigma[:, 1]
@@ -308,8 +352,12 @@ using Statistics: median
         @test length(pd) == n + 1
         @test pd[end].args == ([0.2, 0.8], expected.mean)
         table_fit = bart((x = x, g = g), y; ntrees = 5, nburn = 10, nsave = 10, seed = 7)
-        categorical_pd = expand(Dict{Symbol,Any}(:kind => :partial_dependence,
-            :variable => :g), table_fit)
+        categorical_pd = expand(
+            Dict{Symbol, Any}(
+                :kind => :partial_dependence,
+                :variable => :g
+            ), table_fit
+        )
         @test categorical_pd[1].args[2] == partial_dependence(table_fit, :g).mean
         # Two variables: a heatmap of the mean on the product grid (gap 17).
         grids = ([0.2, 0.8], [0.1, 0.5, 0.9])
@@ -318,11 +366,21 @@ using Statistics: median
         @test length(heat) == 1
         @test heat[1].args == (grids[1], grids[2], permutedims(expected2.mean))
         @test heat[1].plotattributes[:seriestype] == :heatmap
-        factor_heat = expand(Dict{Symbol,Any}(:kind => :partial_dependence,
-            :variable => (:x, :g)), table_fit)
+        factor_heat = expand(
+            Dict{Symbol, Any}(
+                :kind => :partial_dependence,
+                :variable => (:x, :g)
+            ), table_fit
+        )
         @test factor_heat[1].args[3] == permutedims(partial_dependence(table_fit, (:x, :g)).mean)
-        @test occursin("one variable only", message_of(() -> apply(:partial_dependence;
-            :variable => (1, 2), :ice => true)))
+        @test occursin(
+            "one variable only", message_of(
+                () -> apply(
+                    :partial_dependence;
+                    :variable => (1, 2), :ice => true
+                )
+            )
+        )
         @test occursin("kind must be one of", message_of(() -> apply(:violin)))
     end
 end

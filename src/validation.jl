@@ -34,8 +34,10 @@ struct NotImplementedError <: Exception
 end
 
 function Base.showerror(io::IO, err::NotImplementedError)
-    print(io, "NotImplementedError: ", err.option, " = ", err.received,
-        " is not implemented; supported: ", err.supported)
+    print(
+        io, "NotImplementedError: ", err.option, " = ", err.received,
+        " is not implemented; supported: ", err.supported
+    )
     return nothing
 end
 
@@ -49,13 +51,19 @@ _list_options(options) = join((repr(o) for o in options), ", ")
 # `ArgumentError` saying it is not an option of the model, as for
 # `bart_multinomial`. Either way the message names the keyword, the value
 # received and the model.
-function _refuse_observation_weights(model::AbstractString, weights, weight_convention;
-                                     planned::Bool, reason::AbstractString)
+function _refuse_observation_weights(
+        model::AbstractString, weights, weight_convention;
+        planned::Bool, reason::AbstractString
+    )
     for (key, value) in ((:weights, weights), (:weight_convention, weight_convention))
         value === nothing && continue
         received = value isa AbstractArray ? summary(value) : repr(value)
-        planned && throw(NotImplementedError(String(key), "$received with $model",
-            "$key = nothing ($reason)"))
+        planned && throw(
+            NotImplementedError(
+                String(key), "$received with $model",
+                "$key = nothing ($reason)"
+            )
+        )
         throw(ArgumentError("$key is not an option of $model, got $key = $received ($reason)"))
     end
     return nothing
@@ -68,9 +76,12 @@ function _check_forwarded_keywords(kwargs, allowed, caller::AbstractString)
     # A caller that takes the sparse prior states why R BART's `omega` is refused.
     :split_prior in allowed && _refuse_dart_omega(kwargs, caller)
     for key in keys(kwargs)
-        key in allowed || throw(ArgumentError(
-            "unsupported keyword $key = $(repr(kwargs[key])) for $caller; the keywords " *
-            "it passes to its sampler are: " * join(allowed, ", ")))
+        key in allowed || throw(
+            ArgumentError(
+                "unsupported keyword $key = $(repr(kwargs[key])) for $caller; the keywords " *
+                    "it passes to its sampler are: " * join(allowed, ", ")
+            )
+        )
     end
     return nothing
 end

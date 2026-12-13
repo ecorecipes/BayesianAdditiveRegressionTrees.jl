@@ -39,15 +39,15 @@ function main(args)
     i = 1
     while i <= length(args)
         if args[i] == "--plan"
-            plan = args[i+1]
+            plan = args[i + 1]
         elseif args[i] == "--only"
-            selected = Set(split(args[i+1], ','))
+            selected = Set(split(args[i + 1], ','))
         elseif args[i] == "--out"
-            out = args[i+1]
+            out = args[i + 1]
         elseif args[i] == "--processes"
-            processes = parse(Int, args[i+1])
+            processes = parse(Int, args[i + 1])
         elseif args[i] == "--label"
-            label = args[i+1]
+            label = args[i + 1]
         else
             error("unknown option $(args[i])")
         end
@@ -63,36 +63,49 @@ function main(args)
     for entry in manifest["workloads"]
         selected === nothing || entry["id"] in selected || continue
         if !haskey(get(entry, "plans", Dict()), plan)
-            println(stderr, "skipping ", entry["id"], ": the manifest declares no plan ", plan,
-                " for it")
+            println(
+                stderr, "skipping ", entry["id"], ": the manifest declares no plan ", plan,
+                " for it"
+            )
             continue
         end
         println(stderr, "running ", entry["id"], " (", plan, ") at ", now(UTC))
-        result = M.compare_workload(entry, plan, seed_label,
-            joinpath(out, "records", "softbart-addendum1"); manifest = manifest, processes)
+        result = M.compare_workload(
+            entry, plan, seed_label,
+            joinpath(out, "records", "softbart-addendum1"); manifest = manifest, processes
+        )
         for (name, comparison) in result["comparisons"]
-            println(stderr, "  ", name, ": ", comparison["verdict"], " ", comparison["counts"],
-                " (", result["seconds"], " s)")
+            println(
+                stderr, "  ", name, ": ", comparison["verdict"], " ", comparison["counts"],
+                " (", result["seconds"], " s)"
+            )
             for row in comparison["functionals"]
-                println(stderr, "    ", rpad(row["functional"], 26), rpad(row["verdict"], 20),
+                println(
+                    stderr, "    ", rpad(row["functional"], 26), rpad(row["verdict"], 20),
                     "package ", round(row["package"]["mean"]; sigdigits = 5), " engine ",
                     round(row["softbart"]["mean"]; sigdigits = 5), " delta ", row["delta"],
                     " se ", row["combined_mcse"], " bound ", row["bound"], " rhat ",
-                    row["package"]["rhat_rank_split"], " / ", row["softbart"]["rhat_rank_split"])
+                    row["package"]["rhat_rank_split"], " / ", row["softbart"]["rhat_rank_split"]
+                )
             end
         end
         push!(results, result)
         mkpath(out)
         path = joinpath(out, "summary-softbart-addendum1-$label.json")
         open(path, "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/softbart-addendum1-manifest.json",
-                "plan" => plan, "seed_label" => seed_label, "written" => string(now(UTC)),
-                "julia" => string(VERSION), "threads" => Threads.nthreads(),
-                "engine_processes" => processes, "engine" => "SoftBart 1.0.3",
-                "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/softbart-addendum1-manifest.json",
+                    "plan" => plan, "seed_label" => seed_label, "written" => string(now(UTC)),
+                    "julia" => string(VERSION), "threads" => Threads.nthreads(),
+                    "engine_processes" => processes, "engine" => "SoftBart 1.0.3",
+                    "results" => results
+                ), 1
+            )
         end
         println(stderr, "wrote ", path)
     end
+    return
 end
 
 main(ARGS)

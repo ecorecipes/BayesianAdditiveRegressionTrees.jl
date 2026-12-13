@@ -19,7 +19,7 @@ using SHA
 
 const FORMAT = "bart-parity-fixture/1"
 
-const ParityFloat = Union{Float64,Float32}
+const ParityFloat = Union{Float64, Float32}
 
 _uint(::Type{Float64}) = UInt64
 _uint(::Type{Float32}) = UInt32
@@ -36,7 +36,7 @@ as lowercase hexadecimal, most significant digit first. This is the
 authoritative encoding of a float in a fixture: it keeps the sign of zero and
 the payload of a NaN.
 """
-float_bits_hex(x::T) where {T<:ParityFloat} =
+float_bits_hex(x::T) where {T <: ParityFloat} =
     string(reinterpret(_uint(T), x); base = 16, pad = 2 * sizeof(T))
 
 """
@@ -45,14 +45,15 @@ float_bits_hex(x::T) where {T<:ParityFloat} =
 Inverse of [`float_bits_hex`](@ref). Throws `ArgumentError` unless `s` is
 exactly `2 * sizeof(T)` lowercase hexadecimal digits.
 """
-function float_from_hex(::Type{T}, s::AbstractString) where {T<:ParityFloat}
+function float_from_hex(::Type{T}, s::AbstractString) where {T <: ParityFloat}
     return reinterpret(T, _uint_from_hex(_uint(T), s))
 end
 
-function _uint_from_hex(::Type{U}, s::AbstractString) where {U<:Unsigned}
+function _uint_from_hex(::Type{U}, s::AbstractString) where {U <: Unsigned}
     n = 2 * sizeof(U)
     (ncodeunits(s) == n && all(c -> c in '0':'9' || c in 'a':'f', s)) || throw(
-        ArgumentError("expected $n lowercase hexadecimal digits, got $(repr(s))"))
+        ArgumentError("expected $n lowercase hexadecimal digits, got $(repr(s))")
+    )
     return parse(U, s; base = 16)
 end
 
@@ -63,7 +64,7 @@ end
 # Position of a finite float on the line of representable values, with the
 # two zeros at the same point. For one sign, consecutive floats have
 # consecutive bit patterns, so the magnitude bits count steps from zero.
-function _ordinal(x::T) where {T<:ParityFloat}
+function _ordinal(x::T) where {T <: ParityFloat}
     U = _uint(T)
     magnitude = Int128(reinterpret(U, x) & (typemax(U) >> 1))
     return signbit(x) ? -magnitude : magnitude
@@ -91,15 +92,18 @@ Number of representable values between two floats of the same type, as a
 
 Arguments of different types are an error; nothing is promoted.
 """
-function ulp_distance(a::T, b::T) where {T<:ParityFloat}
+function ulp_distance(a::T, b::T) where {T <: ParityFloat}
     U = _uint(T)
     reinterpret(U, a) == reinterpret(U, b) && return UInt64(0)
     (isfinite(a) && isfinite(b)) || return nothing
     return UInt64(abs(_ordinal(a) - _ordinal(b)))
 end
 
-ulp_distance(a, b) = throw(ArgumentError(
-    "ulp_distance needs two Float64 or two Float32 values, got $(typeof(a)) and $(typeof(b))"))
+ulp_distance(a, b) = throw(
+    ArgumentError(
+        "ulp_distance needs two Float64 or two Float32 values, got $(typeof(a)) and $(typeof(b))"
+    )
+)
 
 """
     UlpReport
@@ -118,13 +122,13 @@ Result of [`compare_ulp`](@ref).
 struct UlpReport
     n::Int
     max_ulp::UInt64
-    max_index::Union{Nothing,CartesianIndex}
-    actual_at_max::Union{Nothing,Float64,Float32}
-    expected_at_max::Union{Nothing,Float64,Float32}
+    max_index::Union{Nothing, CartesianIndex}
+    actual_at_max::Union{Nothing, Float64, Float32}
+    expected_at_max::Union{Nothing, Float64, Float32}
     n_bit_mismatch::Int
-    first_bit_mismatch::Union{Nothing,CartesianIndex}
+    first_bit_mismatch::Union{Nothing, CartesianIndex}
     n_undefined::Int
-    first_undefined::Union{Nothing,CartesianIndex}
+    first_undefined::Union{Nothing, CartesianIndex}
 end
 
 """
@@ -135,9 +139,12 @@ return an [`UlpReport`](@ref) with the maximum distance and where it occurs.
 Two scalars are compared as zero-dimensional arrays. A difference of element
 type or of size is an `ArgumentError`, not a failed comparison.
 """
-function compare_ulp(actual::AbstractArray{T}, expected::AbstractArray{T}) where {T<:ParityFloat}
-    size(actual) == size(expected) || throw(ArgumentError(
-        "compare_ulp needs equal sizes, got $(size(actual)) and $(size(expected))"))
+function compare_ulp(actual::AbstractArray{T}, expected::AbstractArray{T}) where {T <: ParityFloat}
+    size(actual) == size(expected) || throw(
+        ArgumentError(
+            "compare_ulp needs equal sizes, got $(size(actual)) and $(size(expected))"
+        )
+    )
     max_ulp = UInt64(0)
     max_index = nothing
     n_bit = 0
@@ -161,16 +168,21 @@ function compare_ulp(actual::AbstractArray{T}, expected::AbstractArray{T}) where
         end
     end
     at(x) = max_index === nothing ? nothing : x[max_index]
-    return UlpReport(length(expected), max_ulp, max_index, at(actual), at(expected),
-        n_bit, first_bit, n_undefined, first_undefined)
+    return UlpReport(
+        length(expected), max_ulp, max_index, at(actual), at(expected),
+        n_bit, first_bit, n_undefined, first_undefined
+    )
 end
 
-compare_ulp(actual::T, expected::T) where {T<:ParityFloat} =
+compare_ulp(actual::T, expected::T) where {T <: ParityFloat} =
     compare_ulp(fill(actual), fill(expected))
 
-compare_ulp(actual, expected) = throw(ArgumentError(
-    "compare_ulp needs two Float64 or two Float32 values or arrays of one element type, " *
-    "got $(typeof(actual)) and $(typeof(expected))"))
+compare_ulp(actual, expected) = throw(
+    ArgumentError(
+        "compare_ulp needs two Float64 or two Float32 values or arrays of one element type, " *
+            "got $(typeof(actual)) and $(typeof(expected))"
+    )
+)
 
 # ---------------------------------------------------------------------------
 # Tolerance classes
@@ -202,8 +214,11 @@ At most `budget` ULP, with `budget >= 2` and a nonempty statement of where
 the budget comes from. An undefined distance fails.
 """
 function ulp_budget(budget::Integer; basis::AbstractString)
-    budget >= 2 || throw(ArgumentError(
-        "an ULP budget must be at least 2 (use ulp_1 or exact_bits below that), got $budget"))
+    budget >= 2 || throw(
+        ArgumentError(
+            "an ULP budget must be at least 2 (use ulp_1 or exact_bits below that), got $budget"
+        )
+    )
     isempty(basis) && throw(ArgumentError("an ULP budget needs a nonempty basis"))
     return Tolerance(:ulp_budget, UInt64(budget), String(basis))
 end
@@ -217,21 +232,33 @@ Build a [`Tolerance`](@ref) from its JSON form: `{"class": "exact_bits"}`,
 function parse_tolerance(obj::AbstractDict)
     class = get(obj, "class", nothing)
     extra = setdiff(keys(obj), class == "ulp_budget" ? ("class", "budget", "basis") : ("class",))
-    isempty(extra) || throw(ArgumentError(
-        "tolerance of class $(repr(class)) has unexpected members $(sort!(collect(extra)))"))
+    isempty(extra) || throw(
+        ArgumentError(
+            "tolerance of class $(repr(class)) has unexpected members $(sort!(collect(extra)))"
+        )
+    )
     class == "exact_bits" && return exact_bits()
     class == "ulp_1" && return ulp_1()
     if class == "ulp_budget"
         budget = get(obj, "budget", nothing)
-        (budget isa Integer && !(budget isa Bool)) || throw(ArgumentError(
-            "ulp_budget needs an integer budget, got $(repr(budget))"))
+        (budget isa Integer && !(budget isa Bool)) || throw(
+            ArgumentError(
+                "ulp_budget needs an integer budget, got $(repr(budget))"
+            )
+        )
         basis = get(obj, "basis", nothing)
-        basis isa AbstractString || throw(ArgumentError(
-            "ulp_budget needs a basis string, got $(repr(basis))"))
+        basis isa AbstractString || throw(
+            ArgumentError(
+                "ulp_budget needs a basis string, got $(repr(basis))"
+            )
+        )
         return ulp_budget(budget; basis)
     end
-    throw(ArgumentError(
-        "tolerance class must be \"exact_bits\", \"ulp_1\" or \"ulp_budget\", got $(repr(class))"))
+    throw(
+        ArgumentError(
+            "tolerance class must be \"exact_bits\", \"ulp_1\" or \"ulp_budget\", got $(repr(class))"
+        )
+    )
 end
 
 """
@@ -256,15 +283,17 @@ function check_tolerance(tolerance::Tolerance, actual, expected)
     pass = passes(tolerance, report)
     limit = tolerance.class === :exact_bits ? "exact bits" : "<= $(Int(tolerance.budget)) ULP"
     where_max = report.max_index === nothing ? "" :
-                " at $(Tuple(report.max_index)) (actual $(report.actual_at_max), " *
-                "expected $(report.expected_at_max))"
-    message = string(pass ? "pass" : "FAIL", " [", limit, "]: max ", Int128(report.max_ulp),
+        " at $(Tuple(report.max_index)) (actual $(report.actual_at_max), " *
+        "expected $(report.expected_at_max))"
+    message = string(
+        pass ? "pass" : "FAIL", " [", limit, "]: max ", Int128(report.max_ulp),
         " ULP", where_max, "; ", report.n_bit_mismatch, " of ", report.n,
         " bit patterns differ",
         report.first_bit_mismatch === nothing ? "" :
-        " (first at $(Tuple(report.first_bit_mismatch)))",
+            " (first at $(Tuple(report.first_bit_mismatch)))",
         report.n_undefined == 0 ? "" :
-        "; $(report.n_undefined) undefined distances (first at $(Tuple(report.first_undefined)))")
+            "; $(report.n_undefined) undefined distances (first at $(Tuple(report.first_undefined)))"
+    )
     return (; pass, report, message)
 end
 
@@ -276,12 +305,12 @@ end
 # a JSON library's key order or number formatting. An object is a vector of
 # pairs, written in the order given.
 
-const JSONObject = Vector{Pair{String,Any}}
+const JSONObject = Vector{Pair{String, Any}}
 
 "Build an ordered JSON object from pairs."
-object(pairs::Pair...) = Pair{String,Any}[String(k) => v for (k, v) in pairs]
+object(pairs::Pair...) = Pair{String, Any}[String(k) => v for (k, v) in pairs]
 
-_is_scalar(x) = x === nothing || x isa Union{Bool,Real,AbstractString}
+_is_scalar(x) = x === nothing || x isa Union{Bool, Real, AbstractString}
 
 function _write_string(io::IO, s::AbstractString)
     print(io, '"')
@@ -315,8 +344,11 @@ function _write_json(io::IO, x, depth::Int)
     elseif x isa Integer
         print(io, x)
     elseif x isa AbstractFloat
-        isfinite(x) || throw(ArgumentError(
-            "JSON cannot hold $x; encode floats with encode_value"))
+        isfinite(x) || throw(
+            ArgumentError(
+                "JSON cannot hold $x; encode floats with encode_value"
+            )
+        )
         # Shortest decimal that reads back to the same bits.
         print(io, string(x))
     elseif x isa AbstractString
@@ -395,7 +427,7 @@ end
 
 # Little-endian bytes of an array in column-major order: the content of a
 # blob, and the input of value_sha256.
-function _le_bytes(a::AbstractArray{T}) where {T<:Union{ParityFloat,Int64,UInt64}}
+function _le_bytes(a::AbstractArray{T}) where {T <: Union{ParityFloat, Int64, UInt64}}
     U = T <: ParityFloat ? _uint(T) : T
     words = htol.(reinterpret(U, collect(vec(a))))
     return collect(reinterpret(UInt8, words))
@@ -417,7 +449,7 @@ The ordered JSON object for a typed value: a `Float64`, `Float32`, `Int64`,
 `UInt64`, `Bool` or string, or an array of one of the four numeric types.
 Floats carry `bits` (authoritative) and `decimal` (readable).
 """
-encode_value(x::T) where {T<:ParityFloat} =
+encode_value(x::T) where {T <: ParityFloat} =
     object("type" => _tag(T), "bits" => float_bits_hex(x), "decimal" => _decimal(x))
 encode_value(x::Int64) = object("type" => "i64", "value" => x)
 encode_value(x::UInt64) =
@@ -425,18 +457,25 @@ encode_value(x::UInt64) =
 encode_value(x::Bool) = object("type" => "bool", "value" => x)
 encode_value(x::AbstractString) = object("type" => "str", "value" => String(x))
 
-function encode_value(a::AbstractArray{T}) where {T<:ParityFloat}
-    return object("type" => _tag(T) * "[]", "shape" => collect(size(a)),
+function encode_value(a::AbstractArray{T}) where {T <: ParityFloat}
+    return object(
+        "type" => _tag(T) * "[]", "shape" => collect(size(a)),
         "bits" => Any[float_bits_hex(x) for x in vec(a)],
-        "decimal" => Any[_decimal(x) for x in vec(a)])
+        "decimal" => Any[_decimal(x) for x in vec(a)]
+    )
 end
 encode_value(a::AbstractArray{Int64}) =
     object("type" => "i64[]", "shape" => collect(size(a)), "values" => Any[x for x in vec(a)])
-encode_value(a::AbstractArray{UInt64}) = object("type" => "u64[]", "shape" => collect(size(a)),
-    "bits" => Any[string(x; base = 16, pad = 16) for x in vec(a)])
+encode_value(a::AbstractArray{UInt64}) = object(
+    "type" => "u64[]", "shape" => collect(size(a)),
+    "bits" => Any[string(x; base = 16, pad = 16) for x in vec(a)]
+)
 
-encode_value(x) = throw(ArgumentError(
-    "no fixture encoding for a $(typeof(x)); integers must be Int64 or UInt64"))
+encode_value(x) = throw(
+    ArgumentError(
+        "no fixture encoding for a $(typeof(x)); integers must be Int64 or UInt64"
+    )
+)
 
 """
     encode_blob(root, path, a)
@@ -444,27 +483,34 @@ encode_value(x) = throw(ArgumentError(
 Write the array `a` as a raw little-endian blob at `joinpath(root, path)` and
 return the typed value that refers to it. `path` uses forward slashes.
 """
-function encode_blob(root::AbstractString, path::AbstractString,
-        a::AbstractArray{T}) where {T<:Union{ParityFloat,Int64,UInt64}}
+function encode_blob(
+        root::AbstractString, path::AbstractString,
+        a::AbstractArray{T}
+    ) where {T <: Union{ParityFloat, Int64, UInt64}}
     _check_relative(path)
     target = joinpath(root, split(path, '/')...)
     mkpath(dirname(target))
     bytes = _le_bytes(a)
     write(target, bytes)
-    return object("type" => _tag(T) * "[]", "shape" => collect(size(a)),
-        "blob" => object("path" => String(path), "sha256" => bytes2hex(sha256(bytes))))
+    return object(
+        "type" => _tag(T) * "[]", "shape" => collect(size(a)),
+        "blob" => object("path" => String(path), "sha256" => bytes2hex(sha256(bytes)))
+    )
 end
 
 function _check_relative(path::AbstractString)
     ok = !isempty(path) && !startswith(path, '/') && !occursin('\\', path) &&
-         all(part -> !(part in ("", ".", "..")), split(path, '/'))
-    ok || throw(ArgumentError(
-        "a fixture path must be relative, use forward slashes and stay inside the set, " *
-        "got $(repr(path))"))
+        all(part -> !(part in ("", ".", "..")), split(path, '/'))
+    ok || throw(
+        ArgumentError(
+            "a fixture path must be relative, use forward slashes and stay inside the set, " *
+                "got $(repr(path))"
+        )
+    )
     return path
 end
 
-function _decode_float(::Type{T}, bits, decimal) where {T<:ParityFloat}
+function _decode_float(::Type{T}, bits, decimal) where {T <: ParityFloat}
     bits isa AbstractString || throw(ArgumentError("bits must be a string, got $(repr(bits))"))
     x = float_from_hex(T, bits)
     ok = if decimal isa AbstractString
@@ -475,15 +521,21 @@ function _decode_float(::Type{T}, bits, decimal) where {T<:ParityFloat}
     else
         false
     end
-    ok || throw(ArgumentError(
-        "decimal $(repr(decimal)) does not read back to bits $bits ($(repr(x)))"))
+    ok || throw(
+        ArgumentError(
+            "decimal $(repr(decimal)) does not read back to bits $bits ($(repr(x)))"
+        )
+    )
     return x
 end
 
 function _decode_int(value)
     if value isa Integer && !(value isa Bool)
-        typemin(Int64) <= value <= typemax(Int64) || throw(ArgumentError(
-            "integer $value is outside the Int64 range"))
+        typemin(Int64) <= value <= typemax(Int64) || throw(
+            ArgumentError(
+                "integer $value is outside the Int64 range"
+            )
+        )
         return Int64(value)
     elseif value isa AbstractString && occursin(r"^-?(0|[1-9][0-9]*)$", value)
         parsed = tryparse(Int64, value)
@@ -495,24 +547,38 @@ end
 
 function _shape(obj)
     shape = get(obj, "shape", nothing)
-    (shape isa AbstractVector && !isempty(shape) &&
-     all(d -> d isa Integer && !(d isa Bool) && d >= 0, shape)) || throw(ArgumentError(
-        "shape must be a nonempty array of nonnegative integers, got $(repr(shape))"))
+    (
+        shape isa AbstractVector && !isempty(shape) &&
+            all(d -> d isa Integer && !(d isa Bool) && d >= 0, shape)
+    ) || throw(
+        ArgumentError(
+            "shape must be a nonempty array of nonnegative integers, got $(repr(shape))"
+        )
+    )
     return Tuple(Int(d) for d in shape)
 end
 
-function _blob_words(::Type{U}, blob, count::Int, root) where {U<:Unsigned}
-    root === nothing && throw(ArgumentError(
-        "the value is stored in a blob; pass the fixture set directory as `root`"))
+function _blob_words(::Type{U}, blob, count::Int, root) where {U <: Unsigned}
+    root === nothing && throw(
+        ArgumentError(
+            "the value is stored in a blob; pass the fixture set directory as `root`"
+        )
+    )
     path = _check_relative(String(get(blob, "path", "")))
     file = joinpath(root, split(path, '/')...)
     isfile(file) || throw(ArgumentError("blob $path does not exist"))
     bytes = read(file)
     digest = bytes2hex(sha256(bytes))
-    digest == get(blob, "sha256", nothing) || throw(ArgumentError(
-        "blob $path has SHA-256 $digest, the value records $(repr(get(blob, "sha256", nothing)))"))
-    length(bytes) == count * sizeof(U) || throw(ArgumentError(
-        "blob $path holds $(length(bytes)) bytes, the shape needs $(count * sizeof(U))"))
+    digest == get(blob, "sha256", nothing) || throw(
+        ArgumentError(
+            "blob $path has SHA-256 $digest, the value records $(repr(get(blob, "sha256", nothing)))"
+        )
+    )
+    length(bytes) == count * sizeof(U) || throw(
+        ArgumentError(
+            "blob $path holds $(length(bytes)) bytes, the shape needs $(count * sizeof(U))"
+        )
+    )
     return ltoh.(collect(reinterpret(U, bytes)))
 end
 
@@ -569,14 +635,22 @@ function decode_value(obj; root = nothing)
             else
                 bits = get(obj, "bits", nothing)
                 decimal = get(obj, "decimal", nothing)
-                (bits isa AbstractVector && decimal isa AbstractVector &&
-                 length(bits) == length(decimal)) || throw(ArgumentError(
-                    "$tag needs bits and decimal arrays of one length, or a blob"))
+                (
+                    bits isa AbstractVector && decimal isa AbstractVector &&
+                        length(bits) == length(decimal)
+                ) || throw(
+                    ArgumentError(
+                        "$tag needs bits and decimal arrays of one length, or a blob"
+                    )
+                )
                 T[_decode_float(T, b, d) for (b, d) in zip(bits, decimal)]
             end
         end
-        length(flat) == count || throw(ArgumentError(
-            "$tag has $(length(flat)) elements, shape $(collect(shape)) needs $count"))
+        length(flat) == count || throw(
+            ArgumentError(
+                "$tag has $(length(flat)) elements, shape $(collect(shape)) needs $count"
+            )
+        )
         return reshape(collect(flat), shape)
     end
     throw(ArgumentError("unknown value type $(repr(tag)); known types are $(join(_VALUE_TAGS, ", "))"))
@@ -586,11 +660,11 @@ _is_float_tag(tag) = tag in ("f64", "f32", "f64[]", "f32[]")
 
 function decode_named(obj; root = nothing)
     obj isa AbstractDict || throw(ArgumentError("expected an object of named values"))
-    return Dict{String,Any}(String(k) => decode_value(v; root) for (k, v) in obj)
+    return Dict{String, Any}(String(k) => decode_value(v; root) for (k, v) in obj)
 end
 
 encode_named(values::AbstractDict) =
-    Pair{String,Any}[k => encode_value(values[k]) for k in sort!(collect(keys(values)))]
+    Pair{String, Any}[k => encode_value(values[k]) for k in sort!(collect(keys(values)))]
 
 # ---------------------------------------------------------------------------
 # Generic sampler state
@@ -613,23 +687,23 @@ struct Tree
     split_feature::Vector{Int64}
     split_value::Vector{<:ParityFloat}
     leaf_value::Matrix{<:ParityFloat}
-    payload::Dict{String,Any}
+    payload::Dict{String, Any}
 end
 
 struct Forest
     rule::String
     leaf_dimension::Int
     trees::Vector{Tree}
-    payload::Dict{String,Any}
+    payload::Dict{String, Any}
 end
 
 struct State
-    forests::Dict{String,Forest}
-    residuals::Union{Nothing,Vector{<:ParityFloat}}
-    residual_convention::Union{Nothing,String}
-    noise_parameter::Union{Nothing,String}
-    noise::Union{Nothing,ParityFloat}
-    payload::Dict{String,Any}
+    forests::Dict{String, Forest}
+    residuals::Union{Nothing, Vector{<:ParityFloat}}
+    residual_convention::Union{Nothing, String}
+    noise_parameter::Union{Nothing, String}
+    noise::Union{Nothing, ParityFloat}
+    payload::Dict{String, Any}
 end
 
 """
@@ -642,7 +716,7 @@ struct Tape
     vocabulary::Vector{String}
     kind::Vector{Int64}
     value::Vector{<:ParityFloat}
-    payload::Dict{String,Any}
+    payload::Dict{String, Any}
 end
 
 n_nodes(tree::Tree) = length(tree.parent)
@@ -652,12 +726,16 @@ function _tree_problems(tree::Tree, leaf_dimension::Int)
     problems = String[]
     n = n_nodes(tree)
     n >= 1 || return ["a tree needs at least one node"]
-    for (name, a) in (("left", tree.left), ("right", tree.right),
-        ("split_feature", tree.split_feature), ("split_value", tree.split_value))
+    for (name, a) in (
+            ("left", tree.left), ("right", tree.right),
+            ("split_feature", tree.split_feature), ("split_value", tree.split_value),
+        )
         length(a) == n || push!(problems, "$name has $(length(a)) entries for $n nodes")
     end
-    size(tree.leaf_value) == (leaf_dimension, n) || push!(problems,
-        "leaf_value has shape $(collect(size(tree.leaf_value))), expected [$leaf_dimension, $n]")
+    size(tree.leaf_value) == (leaf_dimension, n) || push!(
+        problems,
+        "leaf_value has shape $(collect(size(tree.leaf_value))), expected [$leaf_dimension, $n]"
+    )
     isempty(problems) || return problems
     tree.parent[1] == -1 || push!(problems, "node 0 must be the root with parent -1")
     reached = 0
@@ -696,23 +774,31 @@ function _tree_problems(tree::Tree, leaf_dimension::Int)
 end
 
 _float_vector(x, what) = x isa Vector{<:ParityFloat} ? x :
-                         throw(ArgumentError("$what must be a one-dimensional f64[] or f32[]"))
+    throw(ArgumentError("$what must be a one-dimensional f64[] or f32[]"))
 _int_vector(x, what) = x isa Vector{Int64} ? x :
-                       throw(ArgumentError("$what must be a one-dimensional i64[]"))
+    throw(ArgumentError("$what must be a one-dimensional i64[]"))
 
 function decode_tree(obj, leaf_dimension::Int; root = nothing)
     field(name) = decode_value(obj[name]; root)
     leaf_value = field("leaf_value")
-    leaf_value isa Matrix{<:ParityFloat} || throw(ArgumentError(
-        "leaf_value must be a two-dimensional f64[] or f32[] of shape [leaf_dimension, n_nodes]"))
-    tree = Tree(_int_vector(field("parent"), "parent"), _int_vector(field("left"), "left"),
+    leaf_value isa Matrix{<:ParityFloat} || throw(
+        ArgumentError(
+            "leaf_value must be a two-dimensional f64[] or f32[] of shape [leaf_dimension, n_nodes]"
+        )
+    )
+    tree = Tree(
+        _int_vector(field("parent"), "parent"), _int_vector(field("left"), "left"),
         _int_vector(field("right"), "right"),
         _int_vector(field("split_feature"), "split_feature"),
         _float_vector(field("split_value"), "split_value"), leaf_value,
-        decode_named(get(obj, "payload", Dict{String,Any}()); root))
+        decode_named(get(obj, "payload", Dict{String, Any}()); root)
+    )
     declared = get(obj, "n_nodes", nothing)
-    declared == n_nodes(tree) || throw(ArgumentError(
-        "n_nodes is $(repr(declared)) but parent has $(n_nodes(tree)) entries"))
+    declared == n_nodes(tree) || throw(
+        ArgumentError(
+            "n_nodes is $(repr(declared)) but parent has $(n_nodes(tree)) entries"
+        )
+    )
     problems = _tree_problems(tree, leaf_dimension)
     isempty(problems) || throw(ArgumentError("invalid tree: " * join(problems, "; ")))
     return tree
@@ -729,12 +815,14 @@ function decode_forest(obj; root = nothing)
             throw(ArgumentError("trees[$(i - 1)]: " * err.msg))
         end
     end
-    return Forest(String(obj["rule"]), leaf_dimension, trees,
-        decode_named(get(obj, "payload", Dict{String,Any}()); root))
+    return Forest(
+        String(obj["rule"]), leaf_dimension, trees,
+        decode_named(get(obj, "payload", Dict{String, Any}()); root)
+    )
 end
 
 function decode_state(obj; root = nothing)
-    forests = Dict{String,Forest}()
+    forests = Dict{String, Forest}()
     for (name, forest) in obj["forests"]
         try
             forests[String(name)] = decode_forest(forest; root)
@@ -746,15 +834,17 @@ function decode_state(obj; root = nothing)
     residuals = obj["residuals"]
     noise = obj["noise"]
     noise_value = noise === nothing ? nothing : decode_value(noise["value"]; root)
-    noise_value isa Union{Nothing,ParityFloat} ||
+    noise_value isa Union{Nothing, ParityFloat} ||
         throw(ArgumentError("noise.value must be an f64 or f32 scalar"))
-    return State(forests,
+    return State(
+        forests,
         residuals === nothing ? nothing :
-        _float_vector(decode_value(residuals["value"]; root), "residuals.value"),
+            _float_vector(decode_value(residuals["value"]; root), "residuals.value"),
         residuals === nothing ? nothing : String(residuals["convention"]),
         noise === nothing ? nothing : String(noise["parameter"]),
         noise_value,
-        decode_named(obj["payload"]; root))
+        decode_named(obj["payload"]; root)
+    )
 end
 
 function decode_tape(obj; root = nothing)
@@ -762,47 +852,66 @@ function decode_tape(obj; root = nothing)
     kind = _int_vector(decode_value(obj["kind"]; root), "tape kind")
     value = _float_vector(decode_value(obj["value"]; root), "tape value")
     declared = obj["length"]
-    (length(kind) == declared && length(value) == declared) || throw(ArgumentError(
-        "tape length is $declared but kind has $(length(kind)) and value has $(length(value)) entries"))
+    (length(kind) == declared && length(value) == declared) || throw(
+        ArgumentError(
+            "tape length is $declared but kind has $(length(kind)) and value has $(length(value)) entries"
+        )
+    )
     allunique(vocabulary) || throw(ArgumentError("tape vocabulary has repeated names"))
-    all(k -> 0 <= k < length(vocabulary), kind) || throw(ArgumentError(
-        "tape kind must index the vocabulary (0 to $(length(vocabulary) - 1))"))
-    return Tape(vocabulary, kind, value,
-        decode_named(get(obj, "payload", Dict{String,Any}()); root))
+    all(k -> 0 <= k < length(vocabulary), kind) || throw(
+        ArgumentError(
+            "tape kind must index the vocabulary (0 to $(length(vocabulary) - 1))"
+        )
+    )
+    return Tape(
+        vocabulary, kind, value,
+        decode_named(get(obj, "payload", Dict{String, Any}()); root)
+    )
 end
 
 function encode_tree(tree::Tree)
-    out = object("n_nodes" => n_nodes(tree), "parent" => encode_value(tree.parent),
+    out = object(
+        "n_nodes" => n_nodes(tree), "parent" => encode_value(tree.parent),
         "left" => encode_value(tree.left), "right" => encode_value(tree.right),
         "split_feature" => encode_value(tree.split_feature),
         "split_value" => encode_value(tree.split_value),
-        "leaf_value" => encode_value(tree.leaf_value))
+        "leaf_value" => encode_value(tree.leaf_value)
+    )
     isempty(tree.payload) || push!(out, "payload" => encode_named(tree.payload))
     return out
 end
 
 function encode_forest(forest::Forest)
-    out = object("rule" => forest.rule, "leaf_dimension" => forest.leaf_dimension,
-        "trees" => Any[encode_tree(t) for t in forest.trees])
+    out = object(
+        "rule" => forest.rule, "leaf_dimension" => forest.leaf_dimension,
+        "trees" => Any[encode_tree(t) for t in forest.trees]
+    )
     isempty(forest.payload) || push!(out, "payload" => encode_named(forest.payload))
     return out
 end
 
 function encode_state(state::State)
-    forests = Pair{String,Any}[
-        name => encode_forest(state.forests[name]) for name in sort!(collect(keys(state.forests)))]
+    forests = Pair{String, Any}[
+        name => encode_forest(state.forests[name]) for name in sort!(collect(keys(state.forests)))
+    ]
     residuals = state.residuals === nothing ? nothing :
-                object("convention" => state.residual_convention,
-        "value" => encode_value(state.residuals))
+        object(
+            "convention" => state.residual_convention,
+            "value" => encode_value(state.residuals)
+        )
     noise = state.noise === nothing ? nothing :
-            object("parameter" => state.noise_parameter, "value" => encode_value(state.noise))
-    return object("forests" => forests, "residuals" => residuals, "noise" => noise,
-        "payload" => encode_named(state.payload))
+        object("parameter" => state.noise_parameter, "value" => encode_value(state.noise))
+    return object(
+        "forests" => forests, "residuals" => residuals, "noise" => noise,
+        "payload" => encode_named(state.payload)
+    )
 end
 
 function encode_tape(tape::Tape)
-    out = object("length" => length(tape.kind), "vocabulary" => Any[v for v in tape.vocabulary],
-        "kind" => encode_value(tape.kind), "value" => encode_value(tape.value))
+    out = object(
+        "length" => length(tape.kind), "vocabulary" => Any[v for v in tape.vocabulary],
+        "kind" => encode_value(tape.kind), "value" => encode_value(tape.value)
+    )
     isempty(tape.payload) || push!(out, "payload" => encode_named(tape.payload))
     return out
 end
@@ -829,8 +938,10 @@ end
 
 function _compare_named!(out, prefix, label, tolerance, actual, expected)
     if Set(keys(actual)) != Set(keys(expected))
-        push!(out, "$label: names $(sort!(collect(keys(actual)))), " *
-                   "expected $(sort!(collect(keys(expected))))")
+        push!(
+            out, "$label: names $(sort!(collect(keys(actual)))), " *
+                "expected $(sort!(collect(keys(expected))))"
+        )
         return out
     end
     for name in sort!(collect(keys(expected)))
@@ -853,16 +964,20 @@ and tree payloads share that last form).
 function compare_state(actual::State, expected::State, tolerance)
     out = String[]
     if Set(keys(actual.forests)) != Set(keys(expected.forests))
-        push!(out, "forests: names $(sort!(collect(keys(actual.forests)))), " *
-                   "expected $(sort!(collect(keys(expected.forests))))")
+        push!(
+            out, "forests: names $(sort!(collect(keys(actual.forests)))), " *
+                "expected $(sort!(collect(keys(expected.forests))))"
+        )
         return out
     end
     for name in sort!(collect(keys(expected.forests)))
         a, e = actual.forests[name], expected.forests[name]
         prefix = "forests.$name"
         a.rule == e.rule || push!(out, "$prefix.rule: $(a.rule), expected $(e.rule)")
-        a.leaf_dimension == e.leaf_dimension || push!(out,
-            "$prefix.leaf_dimension: $(a.leaf_dimension), expected $(e.leaf_dimension)")
+        a.leaf_dimension == e.leaf_dimension || push!(
+            out,
+            "$prefix.leaf_dimension: $(a.leaf_dimension), expected $(e.leaf_dimension)"
+        )
         _compare_named!(out, "$prefix.payload", "$prefix.payload", tolerance, a.payload, e.payload)
         if length(a.trees) != length(e.trees)
             push!(out, "$prefix: $(length(a.trees)) trees, expected $(length(e.trees))")
@@ -874,20 +989,30 @@ function compare_state(actual::State, expected::State, tolerance)
                 getfield(ta, field) == getfield(te, field) ||
                     push!(out, "$label.$field: tree structure or rule differs")
             end
-            _compare_value!(out, "$prefix.split_value", "$label.split_value", tolerance,
-                ta.split_value, te.split_value)
-            _compare_value!(out, "$prefix.leaf_value", "$label.leaf_value", tolerance,
-                ta.leaf_value, te.leaf_value)
-            _compare_named!(out, "$prefix.payload", "$label.payload", tolerance,
-                ta.payload, te.payload)
+            _compare_value!(
+                out, "$prefix.split_value", "$label.split_value", tolerance,
+                ta.split_value, te.split_value
+            )
+            _compare_value!(
+                out, "$prefix.leaf_value", "$label.leaf_value", tolerance,
+                ta.leaf_value, te.leaf_value
+            )
+            _compare_named!(
+                out, "$prefix.payload", "$label.payload", tolerance,
+                ta.payload, te.payload
+            )
         end
     end
-    actual.residual_convention == expected.residual_convention || push!(out,
+    actual.residual_convention == expected.residual_convention || push!(
+        out,
         "residuals.convention: $(repr(actual.residual_convention)), " *
-        "expected $(repr(expected.residual_convention))")
+            "expected $(repr(expected.residual_convention))"
+    )
     _compare_value!(out, "residuals", "residuals", tolerance, actual.residuals, expected.residuals)
-    actual.noise_parameter == expected.noise_parameter || push!(out,
-        "noise.parameter: $(repr(actual.noise_parameter)), expected $(repr(expected.noise_parameter))")
+    actual.noise_parameter == expected.noise_parameter || push!(
+        out,
+        "noise.parameter: $(repr(actual.noise_parameter)), expected $(repr(expected.noise_parameter))"
+    )
     _compare_value!(out, "noise", "noise", tolerance, actual.noise, expected.noise)
     _compare_named!(out, "payload", "payload", tolerance, actual.payload, expected.payload)
     return out
@@ -902,10 +1027,12 @@ end
 # fully enforce must not be reported as satisfied.
 
 const _ANNOTATIONS = ("\$schema", "\$id", "\$defs", "\$comment", "title", "description")
-const _ASSERTIONS = ("\$ref", "type", "const", "enum", "required", "properties",
+const _ASSERTIONS = (
+    "\$ref", "type", "const", "enum", "required", "properties",
     "additionalProperties", "propertyNames", "items", "minItems", "maxItems", "uniqueItems",
     "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "pattern",
-    "allOf", "anyOf", "oneOf", "not", "if", "then", "else")
+    "allOf", "anyOf", "oneOf", "not", "if", "then", "else",
+)
 
 _is_number(x) = x isa Real && !(x isa Bool)
 
@@ -917,7 +1044,7 @@ function _has_type(x, t)
     t == "null" && return x === nothing
     t == "number" && return _is_number(x)
     t == "integer" && return _is_number(x) &&
-                             (x isa Integer || (isfinite(x) && x == trunc(x)))
+        (x isa Integer || (isfinite(x) && x == trunc(x)))
     throw(ArgumentError("unsupported JSON Schema type $(repr(t))"))
 end
 
@@ -932,19 +1059,25 @@ function _json_equal(a, b)
         return length(a) == length(b) && all(_json_equal(x, y) for (x, y) in zip(a, b))
     elseif a isa AbstractDict && b isa AbstractDict
         return length(a) == length(b) &&
-               all(haskey(b, k) && _json_equal(v, b[k]) for (k, v) in a)
+            all(haskey(b, k) && _json_equal(v, b[k]) for (k, v) in a)
     end
     return a === nothing && b === nothing
 end
 
 function _resolve(ref, root)
     prefix = "#/\$defs/"
-    (ref isa AbstractString && startswith(ref, prefix)) || throw(ArgumentError(
-        "only local references of the form #/\$defs/<name> are supported, got $(repr(ref))"))
+    (ref isa AbstractString && startswith(ref, prefix)) || throw(
+        ArgumentError(
+            "only local references of the form #/\$defs/<name> are supported, got $(repr(ref))"
+        )
+    )
     name = chopprefix(ref, prefix)
     defs = get(root, "\$defs", nothing)
-    (defs isa AbstractDict && haskey(defs, name)) || throw(ArgumentError(
-        "unresolved schema reference $(repr(ref))"))
+    (defs isa AbstractDict && haskey(defs, name)) || throw(
+        ArgumentError(
+            "unresolved schema reference $(repr(ref))"
+        )
+    )
     return defs[name]
 end
 
@@ -956,11 +1089,17 @@ function _check_schema!(errors, x, schema, root, path)
         push!(errors, "$path: not allowed here")
         return errors
     end
-    schema isa AbstractDict || throw(ArgumentError(
-        "a schema must be an object or a boolean, got $(typeof(schema))"))
+    schema isa AbstractDict || throw(
+        ArgumentError(
+            "a schema must be an object or a boolean, got $(typeof(schema))"
+        )
+    )
     for key in keys(schema)
-        (key in _ANNOTATIONS || key in _ASSERTIONS) || throw(ArgumentError(
-            "unsupported JSON Schema keyword $(repr(key)) (schema reached at $path)"))
+        (key in _ANNOTATIONS || key in _ASSERTIONS) || throw(
+            ArgumentError(
+                "unsupported JSON Schema keyword $(repr(key)) (schema reached at $path)"
+            )
+        )
     end
     haskey(schema, "\$ref") && _check_schema!(errors, x, _resolve(schema["\$ref"], root), root, path)
     if haskey(schema, "type")
@@ -976,7 +1115,7 @@ function _check_schema!(errors, x, schema, root, path)
         for name in get(schema, "required", ())
             haskey(x, name) || push!(errors, "$path: missing required member $(repr(name))")
         end
-        properties = get(schema, "properties", Dict{String,Any}())
+        properties = get(schema, "properties", Dict{String, Any}())
         for (name, subschema) in properties
             haskey(x, name) && _check_schema!(errors, x[name], subschema, root, "$path.$name")
         end
@@ -1021,11 +1160,15 @@ function _check_schema!(errors, x, schema, root, path)
         haskey(schema, "maximum") && x > schema["maximum"] &&
             push!(errors, "$path: $x is above the maximum $(schema["maximum"])")
         haskey(schema, "exclusiveMinimum") && !(x > schema["exclusiveMinimum"]) &&
-            push!(errors, "$path: $x is not above the exclusive minimum " *
-                          "$(schema["exclusiveMinimum"])")
+            push!(
+            errors, "$path: $x is not above the exclusive minimum " *
+                "$(schema["exclusiveMinimum"])"
+        )
         haskey(schema, "exclusiveMaximum") && !(x < schema["exclusiveMaximum"]) &&
-            push!(errors, "$path: $x is not below the exclusive maximum " *
-                          "$(schema["exclusiveMaximum"])")
+            push!(
+            errors, "$path: $x is not below the exclusive maximum " *
+                "$(schema["exclusiveMaximum"])"
+        )
     end
     if x isa AbstractString
         haskey(schema, "minLength") && length(x) < schema["minLength"] &&
@@ -1088,7 +1231,7 @@ fixture files keyed by their path in the manifest.
 struct FixtureSet
     dir::String
     manifest::Any
-    fixtures::Dict{String,Any}
+    fixtures::Dict{String, Any}
 end
 
 _file_sha256(path) = bytes2hex(open(sha256, path))
@@ -1144,8 +1287,8 @@ function _state_float_quantities(state)
     for (forest_name, forest) in state["forests"]
         prefix = "forests.$forest_name"
         push!(names, "$prefix.split_value", "$prefix.leaf_value")
-        payloads = Any[get(forest, "payload", Dict{String,Any}())]
-        append!(payloads, [get(t, "payload", Dict{String,Any}()) for t in forest["trees"]])
+        payloads = Any[get(forest, "payload", Dict{String, Any}())]
+        append!(payloads, [get(t, "payload", Dict{String, Any}()) for t in forest["trees"]])
         for payload in payloads, (name, value) in payload
             _is_float_tag(value["type"]) && push!(names, "$prefix.payload.$name")
         end
@@ -1159,8 +1302,10 @@ function _state_float_quantities(state)
 end
 
 function _named_float_quantities(prefix, values)
-    return String[isempty(prefix) ? String(name) : "$prefix.$name"
-                  for (name, value) in values if _is_float_tag(value["type"])]
+    return String[
+        isempty(prefix) ? String(name) : "$prefix.$name"
+            for (name, value) in values if _is_float_tag(value["type"])
+    ]
 end
 
 """
@@ -1202,30 +1347,35 @@ function tolerance_for(manifest, fixture, quantity::AbstractString)
     for source in (get(fixture, "tolerances", nothing), manifest["tolerances"])
         source !== nothing && haskey(source, quantity) && return parse_tolerance(source[quantity])
     end
-    throw(ArgumentError(
-        "no tolerance class is declared for $(repr(quantity)) in fixture $(repr(fixture["id"]))"))
+    throw(
+        ArgumentError(
+            "no tolerance class is declared for $(repr(quantity)) in fixture $(repr(fixture["id"]))"
+        )
+    )
 end
 
 function _check_fixture!(errors, where_, fixture, manifest, dir)
     problem(message) = push!(errors, "$where_: $message")
     guarded(f, label) =
-        try
-            f()
-        catch err
-            err isa Union{ArgumentError,KeyError} || rethrow()
-            problem("$label: $(sprint(showerror, err))")
-            nothing
-        end
+    try
+        f()
+    catch err
+        err isa Union{ArgumentError, KeyError} || rethrow()
+        problem("$label: $(sprint(showerror, err))")
+        nothing
+    end
 
-    blobs = Dict(entry["path"] => entry["sha256"]
-                 for entry in manifest["files"] if entry["role"] == "blob")
+    blobs = Dict(
+        entry["path"] => entry["sha256"]
+            for entry in manifest["files"] if entry["role"] == "blob"
+    )
     _walk_values(fixture, "\$") do value, path
         blob = get(value, "blob", nothing)
         if blob !== nothing
             recorded = get(blobs, blob["path"], nothing)
             recorded === nothing ? problem("$path: blob $(blob["path"]) is not listed in the manifest") :
-            recorded == blob["sha256"] ||
-            problem("$path: blob $(blob["path"]) hash differs from the manifest's")
+                recorded == blob["sha256"] ||
+                problem("$path: blob $(blob["path"]) hash differs from the manifest's")
         end
         guarded(() -> decode_value(value; root = dir), path)
     end
@@ -1233,7 +1383,7 @@ function _check_fixture!(errors, where_, fixture, manifest, dir)
     for quantity in expected_float_quantities(fixture)
         guarded(() -> tolerance_for(manifest, fixture, quantity), "tolerance")
     end
-    for quantity in keys(get(fixture, "tolerances", Dict{String,Any}()))
+    for quantity in keys(get(fixture, "tolerances", Dict{String, Any}()))
         guarded(() -> parse_tolerance(fixture["tolerances"][quantity]), "tolerances.$quantity")
     end
 
@@ -1245,12 +1395,15 @@ function _check_fixture!(errors, where_, fixture, manifest, dir)
         for step in fixture["steps"]
             label = "step $(repr(step["name"]))"
             guarded(() -> decode_state(step["state_before"]; root = dir), "$label state_before")
-            guarded(() -> decode_state(step["expected"]["state_after"]; root = dir),
-                "$label state_after")
+            guarded(
+                () -> decode_state(step["expected"]["state_after"]; root = dir),
+                "$label state_after"
+            )
             tape = guarded(() -> decode_tape(step["variates"]; root = dir), "$label variates")
             consumed = step["expected"]["variates_consumed"]
             tape === nothing || consumed <= length(tape.kind) || problem(
-                "$label: variates_consumed is $consumed but the tape holds $(length(tape.kind))")
+                "$label: variates_consumed is $consumed but the tape holds $(length(tape.kind))"
+            )
             for (name, value) in step["expected"]["decisions"]
                 _is_float_tag(value["type"]) &&
                     problem("$label: decision $(repr(name)) is a float; decisions are discrete")
@@ -1261,15 +1414,19 @@ function _check_fixture!(errors, where_, fixture, manifest, dir)
         guarded(() -> decode_state(fixture["initial_state"]; root = dir), "initial_state")
         tape = guarded(() -> decode_tape(fixture["variates"]; root = dir), "variates")
         sweeps = fixture["sweeps"]
-        consumed = guarded(() -> decode_value(sweeps["variates_consumed"]; root = dir),
-            "sweeps.variates_consumed")
+        consumed = guarded(
+            () -> decode_value(sweeps["variates_consumed"]; root = dir),
+            "sweeps.variates_consumed"
+        )
         if consumed !== nothing
             size(consumed) == (n,) || problem("sweeps.variates_consumed must have shape [$n]")
             issorted(consumed) && all(>=(0), consumed) ||
                 problem("sweeps.variates_consumed must be nonnegative and nondecreasing")
             tape === nothing || isempty(consumed) || last(consumed) <= length(tape.kind) ||
-                problem("sweeps.variates_consumed ends at $(last(consumed)) but the tape holds " *
-                        "$(length(tape.kind))")
+                problem(
+                "sweeps.variates_consumed ends at $(last(consumed)) but the tape holds " *
+                    "$(length(tape.kind))"
+            )
         end
         for group in ("discrete", "continuous"), (name, value) in sweeps[group]
             shape = get(value, "shape", Any[])
@@ -1284,8 +1441,10 @@ function _check_fixture!(errors, where_, fixture, manifest, dir)
         (allunique(after) && issorted(after) && all(s -> 1 <= s <= n, after)) ||
             problem("checkpoints must be in increasing order of after_sweep within 1 to $n")
         for checkpoint in fixture["checkpoints"]
-            guarded(() -> decode_state(checkpoint["state"]; root = dir),
-                "checkpoint after sweep $(checkpoint["after_sweep"])")
+            guarded(
+                () -> decode_state(checkpoint["state"]; root = dir),
+                "checkpoint after sweep $(checkpoint["after_sweep"])"
+            )
         end
     end
     return errors
@@ -1303,8 +1462,10 @@ tapes and per-sweep arrays are internally consistent; every expected
 continuous quantity has a tolerance class; and every key under an
 `extensions` member is named in `known_extensions`.
 """
-function validate_fixture_set(dir::AbstractString;
-        schema_path::AbstractString = SCHEMA_PATH, known_extensions = String[])
+function validate_fixture_set(
+        dir::AbstractString;
+        schema_path::AbstractString = SCHEMA_PATH, known_extensions = String[]
+    )
     errors = String[]
     manifest_path = joinpath(dir, "manifest.json")
     isfile(manifest_path) || return ["manifest.json is missing from $dir"]
@@ -1320,8 +1481,10 @@ function validate_fixture_set(dir::AbstractString;
     end
     isempty(schema_errors) || return ["manifest.json: $e" for e in schema_errors]
 
-    (manifest["synthetic"] == (manifest["engine"]["id"] == "synthetic")) || push!(errors,
-        "manifest.json: `synthetic` must be true exactly when engine.id is \"synthetic\"")
+    (manifest["synthetic"] == (manifest["engine"]["id"] == "synthetic")) || push!(
+        errors,
+        "manifest.json: `synthetic` must be true exactly when engine.id is \"synthetic\""
+    )
     for quantity in keys(manifest["tolerances"])
         try
             parse_tolerance(manifest["tolerances"][quantity])
@@ -1339,7 +1502,7 @@ function validate_fixture_set(dir::AbstractString;
         push!(errors, "$path: present in the set but not listed in the manifest")
     end
 
-    fixtures = Dict{String,Any}()
+    fixtures = Dict{String, Any}()
     ids = String[]
     for entry in manifest["files"]
         path = entry["path"]
@@ -1367,8 +1530,10 @@ function validate_fixture_set(dir::AbstractString;
             append!(errors, ["$path: $e" for e in file_errors])
             continue
         end
-        fixture["kind"] == entry["role"] || push!(errors,
-            "$path: kind is $(repr(fixture["kind"])) but the manifest lists role $(repr(entry["role"]))")
+        fixture["kind"] == entry["role"] || push!(
+            errors,
+            "$path: kind is $(repr(fixture["kind"])) but the manifest lists role $(repr(entry["role"]))"
+        )
         push!(ids, fixture["id"])
         _check_fixture!(errors, path, fixture, manifest, dir)
         fixtures[path] = fixture
@@ -1379,9 +1544,11 @@ function validate_fixture_set(dir::AbstractString;
     _walk_extensions(key -> push!(used, String(key)), manifest)
     foreach(f -> _walk_extensions(key -> push!(used, String(key)), f), values(fixtures))
     unknown = sort!(collect(setdiff(used, known_extensions)))
-    isempty(unknown) || push!(errors,
+    isempty(unknown) || push!(
+        errors,
         "extensions $(join(repr.(unknown), ", ")) are not known to this reader; " *
-        "it will not compare a fixture while ignoring part of it")
+            "it will not compare a fixture while ignoring part of it"
+    )
     return errors
 end
 
@@ -1391,15 +1558,21 @@ end
 Validate a fixture set with [`validate_fixture_set`](@ref) and return a
 [`FixtureSet`](@ref). Any problem is an `ArgumentError` listing all of them.
 """
-function load_fixture_set(dir::AbstractString;
-        schema_path::AbstractString = SCHEMA_PATH, known_extensions = String[])
+function load_fixture_set(
+        dir::AbstractString;
+        schema_path::AbstractString = SCHEMA_PATH, known_extensions = String[]
+    )
     errors = validate_fixture_set(dir; schema_path, known_extensions)
-    isempty(errors) || throw(ArgumentError(
-        "invalid parity fixture set at $dir:\n  " * join(errors, "\n  ")))
+    isempty(errors) || throw(
+        ArgumentError(
+            "invalid parity fixture set at $dir:\n  " * join(errors, "\n  ")
+        )
+    )
     manifest = JSON.parsefile(joinpath(dir, "manifest.json"))
-    fixtures = Dict{String,Any}(
+    fixtures = Dict{String, Any}(
         entry["path"] => JSON.parsefile(joinpath(dir, split(entry["path"], '/')...))
-        for entry in manifest["files"] if entry["role"] != "blob")
+            for entry in manifest["files"] if entry["role"] != "blob"
+    )
     return FixtureSet(String(dir), manifest, fixtures)
 end
 

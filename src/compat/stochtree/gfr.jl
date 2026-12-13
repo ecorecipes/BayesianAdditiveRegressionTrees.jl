@@ -57,13 +57,21 @@ error.
 """
 struct StochTreeGFRConfig
     cutpoint_grid_size::Int
-    function StochTreeGFRConfig(; cutpoint_grid_size::Integer = 100,
-        num_features_subsample = nothing)
-        cutpoint_grid_size >= 1 || throw(ArgumentError(
-            "cutpoint_grid_size must be at least 1, got $cutpoint_grid_size"))
-        num_features_subsample === nothing || throw(ArgumentError(
-            "the StochTree profile covers num_features_subsample = NULL (every predictor) " *
-            "only, got $(repr(num_features_subsample))"))
+    function StochTreeGFRConfig(;
+            cutpoint_grid_size::Integer = 100,
+            num_features_subsample = nothing
+        )
+        cutpoint_grid_size >= 1 || throw(
+            ArgumentError(
+                "cutpoint_grid_size must be at least 1, got $cutpoint_grid_size"
+            )
+        )
+        num_features_subsample === nothing || throw(
+            ArgumentError(
+                "the StochTree profile covers num_features_subsample = NULL (every predictor) " *
+                    "only, got $(repr(num_features_subsample))"
+            )
+        )
         return new(Int(cutpoint_grid_size))
     end
 end
@@ -84,8 +92,10 @@ function StochTreePresort(X::AbstractMatrix{Float64})
     order = Matrix{Int32}(undef, n, p)
     for j in 1:p
         column = view(X, :, j)
-        order[:, j] = sortperm(collect(Int32(1):Int32(n)); alg = Base.Sort.MergeSort,
-            by = i -> column[i], lt = <)
+        order[:, j] = sortperm(
+            collect(Int32(1):Int32(n)); alg = Base.Sort.MergeSort,
+            by = i -> column[i], lt = <
+        )
     end
     return StochTreePresort(order)
 end
@@ -108,8 +118,10 @@ that length without such a place it never ends, and the rest of the node is
 one bin (see the divergence register). A node of one observation, or whose
 values span less than `STOCHTREE_KEPSILON`, is one bin.
 """
-function stochtree_cutpoint_strides(X::AbstractMatrix{Float64}, sorted::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer}, variable::Integer, cutpoint_grid_size::Integer)
+function stochtree_cutpoint_strides(
+        X::AbstractMatrix{Float64}, sorted::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}, variable::Integer, cutpoint_grid_size::Integer
+    )
     begins = Int[]
     lengths = Int[]
     values = Float64[]
@@ -136,7 +148,7 @@ function stochtree_cutpoint_strides(X::AbstractMatrix{Float64}, sorted::Abstract
     step_size = Float64(div(node_size, cutpoint_grid_size))
     stride_begin = node_begin
     stride_length = 0
-    for position in node_begin:node_end-1
+    for position in node_begin:(node_end - 1)
         current = value_at(position)
         stride_length += 1
         if position == node_end - 1
@@ -148,7 +160,7 @@ function stochtree_cutpoint_strides(X::AbstractMatrix{Float64}, sorted::Abstract
             complete = abs(next - current) > STOCHTREE_KEPSILON
             if thin
                 complete = (stride_length <= step_size) && (stride_length + 1 > step_size) &&
-                           complete
+                    complete
             end
             if complete
                 push!(begins, stride_begin)
@@ -169,8 +181,10 @@ The engine's draw from unnormalized `weights` by inversion: one uniform `u`,
 then the first zero-based index at which the running sum of the weights
 exceeds `u * total`, or the last index if none does.
 """
-function stochtree_discrete_stateless(source::VariateSource, weights::AbstractVector{Float64},
-    total::Float64 = strict_sum(weights))
+function stochtree_discrete_stateless(
+        source::VariateSource, weights::AbstractVector{Float64},
+        total::Float64 = strict_sum(weights)
+    )
     u = draw_uniform(source) * total
     running = 0.0
     for i in eachindex(weights)
@@ -215,9 +229,11 @@ end
 
 # Stable partition of `sorted[range]` by the rule: the rows that go left, in
 # their order, then the others.
-function _stochtree_partition_sorted!(sorted::AbstractVector{Int32}, scratch::Vector{Int32},
-    range::AbstractUnitRange{<:Integer}, X::AbstractMatrix{Float64}, variable::Integer,
-    threshold::Float64)
+function _stochtree_partition_sorted!(
+        sorted::AbstractVector{Int32}, scratch::Vector{Int32},
+        range::AbstractUnitRange{<:Integer}, X::AbstractMatrix{Float64}, variable::Integer,
+        threshold::Float64
+    )
     filled = 0
     for position in range
         i = sorted[position]
@@ -259,19 +275,23 @@ are put at the front of `queue`, left first.
 
 Returns a [`StochTreeGFRNodeTrace`](@ref).
 """
-function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
-    gfr::StochTreeGFRConfig, t::StochTreeTree, sorted::Matrix{Int32}, X::Matrix{Float64},
-    residual::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64, tau::Float64,
-    source::VariateSource, queue::Vector{Int32}, node::Int32,
-    model::StochTreeLeafModel = StochTreeConstantLeaf())
+function stochtree_gfr_node!(
+        profile::StochTree, config::StochTreeConfig,
+        gfr::StochTreeGFRConfig, t::StochTreeTree, sorted::Matrix{Int32}, X::Matrix{Float64},
+        residual::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64, tau::Float64,
+        source::VariateSource, queue::Vector{Int32}, node::Int32,
+        model::StochTreeLeafModel = StochTreeConstantLeaf()
+    )
     depth = Int(t.tree.depth[node])
     range = _node_range(t, node)
     engine_node = t.engine_id[node]
     node_begin = Int32(first(range) - 1)
     node_end = Int32(last(range))
     if !(config.max_depth == -1 || depth < config.max_depth)
-        return StochTreeGFRNodeTrace(engine_node, depth, 0, -1, NaN, NaN, NaN, -1, -1, NaN, -1,
-            node_begin, node_end)
+        return StochTreeGFRNodeTrace(
+            engine_node, depth, 0, -1, NaN, NaN, NaN, -1, -1, NaN, -1,
+            node_begin, node_end
+        )
     end
     math = profile.math
     p = size(X, 2)
@@ -279,42 +299,48 @@ function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
     no_split_log_ml = stochtree_log_marginal(profile, model, tau, node_stat, sigma2)
     msl = config.min_samples_leaf
 
-    log_evaluations = [Float64[] for _ in 1:p+1]
-    candidate_bins = [Int[] for _ in 1:p+1]
+    log_evaluations = [Float64[] for _ in 1:(p + 1)]
+    candidate_bins = [Int[] for _ in 1:(p + 1)]
     split_values = [Float64[] for _ in 1:p]
     valid = 0
     for j in 1:p
         abs(weights[j]) > STOCHTREE_KEPSILON || continue
         column = view(sorted, :, j)
-        begins, lengths, values = stochtree_cutpoint_strides(X, column, range, j,
-            gfr.cutpoint_grid_size)
+        begins, lengths, values = stochtree_cutpoint_strides(
+            X, column, range, j,
+            gfr.cutpoint_grid_size
+        )
         split_values[j] = values
         left = _stochtree_empty_stat(model)
-        for bin in 1:length(begins)-1
-            for position in begins[bin]:begins[bin+1]-1
+        for bin in 1:(length(begins) - 1)
+            for position in begins[bin]:(begins[bin + 1] - 1)
                 left = _stochtree_accumulate(model, left, residual, column[position])
             end
             right = _stochtree_subtract(node_stat, left)
             if left.n >= msl && right.n >= msl
                 valid += 1
                 push!(candidate_bins[j], bin)
-                push!(log_evaluations[j],
+                push!(
+                    log_evaluations[j],
                     stochtree_log_marginal(profile, model, tau, left, sigma2) +
-                    stochtree_log_marginal(profile, model, tau, right, sigma2))
+                        stochtree_log_marginal(profile, model, tau, right, sigma2)
+                )
             end
         end
     end
 
-    push!(log_evaluations[p+1], no_split_log_ml)
-    prior_adjustment = strict_log(math,
-        (strict_pow(math, Float64(1 + depth), config.beta) / config.alpha) - 1.0)
+    push!(log_evaluations[p + 1], no_split_log_ml)
+    prior_adjustment = strict_log(
+        math,
+        (strict_pow(math, Float64(1 + depth), config.beta) / config.alpha) - 1.0
+    )
     if valid != 0
         prior_adjustment += strict_log(math, Float64(valid))
     end
-    log_evaluations[p+1][1] += prior_adjustment
+    log_evaluations[p + 1][1] += prior_adjustment
 
     largest = -Inf
-    for j in 1:p+1
+    for j in 1:(p + 1)
         values = log_evaluations[j]
         isempty(values) && continue
         feature_max = values[1]
@@ -325,32 +351,38 @@ function stochtree_gfr_node!(profile::StochTree, config::StochTreeConfig,
     end
     evaluations = Vector{Vector{Float64}}(undef, p + 1)
     totals = zeros(p + 1)
-    for j in 1:p+1
+    for j in 1:(p + 1)
         values = log_evaluations[j]
         evaluations[j] = Float64[strict_exp(math, value - largest) for value in values]
         totals[j] = isempty(values) ? 0.0 : strict_sum(evaluations[j])
     end
 
     feature = stochtree_discrete_stateless(source, totals)
-    cutpoint = stochtree_discrete_stateless(source, evaluations[feature+1], totals[feature+1])
+    cutpoint = stochtree_discrete_stateless(source, evaluations[feature + 1], totals[feature + 1])
     if feature == p
-        return StochTreeGFRNodeTrace(engine_node, depth, 1, valid, no_split_log_ml,
-            prior_adjustment, largest, feature, cutpoint, NaN, -1, node_begin, node_end)
+        return StochTreeGFRNodeTrace(
+            engine_node, depth, 1, valid, no_split_log_ml,
+            prior_adjustment, largest, feature, cutpoint, NaN, -1, node_begin, node_end
+        )
     end
 
     variable = feature + 1
-    split_value = split_values[variable][candidate_bins[variable][cutpoint+1]]
+    split_value = split_values[variable][candidate_bins[variable][cutpoint + 1]]
     left_child, right_child = stochtree_expand!(t, node, variable, split_value, X)
     scratch = t.scratch
     left_n = 0
     for j in 1:p
-        left_n = _stochtree_partition_sorted!(view(sorted, :, j), scratch, range, X, variable,
-            split_value)
+        left_n = _stochtree_partition_sorted!(
+            view(sorted, :, j), scratch, range, X, variable,
+            split_value
+        )
     end
     pushfirst!(queue, right_child)
     pushfirst!(queue, left_child)
-    return StochTreeGFRNodeTrace(engine_node, depth, 2, valid, no_split_log_ml,
-        prior_adjustment, largest, feature, cutpoint, split_value, left_n, node_begin, node_end)
+    return StochTreeGFRNodeTrace(
+        engine_node, depth, 2, valid, no_split_log_ml,
+        prior_adjustment, largest, feature, cutpoint, split_value, left_n, node_begin, node_end
+    )
 end
 
 """
@@ -381,11 +413,13 @@ One grow-from-root update of one tree, as the engine performs it:
 
 Returns the new [`StochTreeTree`](@ref) and a [`StochTreeGFRTreeTrace`](@ref).
 """
-function stochtree_gfr_tree_update!(profile::StochTree, config::StochTreeConfig,
-    gfr::StochTreeGFRConfig, X::Matrix{Float64}, presort::StochTreePresort,
-    residual::Vector{Float64}, tree_prediction::AbstractVector{Float64},
-    forest_prediction::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64,
-    tau::Float64, source::VariateSource; model::StochTreeLeafModel = StochTreeConstantLeaf())
+function stochtree_gfr_tree_update!(
+        profile::StochTree, config::StochTreeConfig,
+        gfr::StochTreeGFRConfig, X::Matrix{Float64}, presort::StochTreePresort,
+        residual::Vector{Float64}, tree_prediction::AbstractVector{Float64},
+        forest_prediction::Vector{Float64}, weights::Vector{Float64}, sigma2::Float64,
+        tau::Float64, source::VariateSource; model::StochTreeLeafModel = StochTreeConstantLeaf()
+    )
     for i in eachindex(residual)
         residual[i] = residual[i] + tree_prediction[i]
     end
@@ -397,8 +431,12 @@ function stochtree_gfr_tree_update!(profile::StochTree, config::StochTreeConfig,
     nodes = StochTreeGFRNodeTrace[]
     while !isempty(queue)
         node = popfirst!(queue)
-        push!(nodes, stochtree_gfr_node!(profile, config, gfr, t, sorted, X, residual, weights,
-            sigma2, tau, source, queue, node, model))
+        push!(
+            nodes, stochtree_gfr_node!(
+                profile, config, gfr, t, sorted, X, residual, weights,
+                sigma2, tau, source, queue, node, model
+            )
+        )
     end
 
     # Steps 3 and 4 are those of the MCMC update (stochtree_tree_update!).

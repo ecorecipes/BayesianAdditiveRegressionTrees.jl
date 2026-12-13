@@ -15,15 +15,21 @@ include(joinpath(@__DIR__, "oracle_runner.jl"))
 let target = joinpath(_TESTDIR, "fixtures", "oracle-records")
     mkpath(target)
     quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"]
-    cases = (("dbarts", "grow_prune_only", "exact_target_equivalence", "dbarts__ok.json"),
+    cases = (
+        ("dbarts", "grow_prune_only", "exact_target_equivalence", "dbarts__ok.json"),
         ("bart-r", "grow_prune_only", "exact_predictive", "bart-r__ok.json"),
         ("bayestree", "engine_default", "exact_predictive", "bayestree__ok.json"),
-        ("bayestree", "engine_default", "exact_target_equivalence",
-            "bayestree__model_mismatch.json"))
+        (
+            "bayestree", "engine_default", "exact_target_equivalence",
+            "bayestree__model_mismatch.json",
+        ),
+    )
     for (engine, kernel, regime, name) in cases
-        workload = OracleRunner.prepare_workload(mktempdir(), M4Tiny.P2, engine;
+        workload = OracleRunner.prepare_workload(
+            mktempdir(), M4Tiny.P2, engine;
             kernel = kernel, regime = regime, chains = 2, burn = 10, nsave = 5, thin = 1,
-            seed_label = "2026112703", run_tag = "fixture", quantities = quantities)
+            seed_label = "2026112703", run_tag = "fixture", quantities = quantities
+        )
         result = OracleRunner.run_adapter(workload)
         errors = OracleRunner.validate_record(result.record; workload = workload)
         isempty(errors) || error("$name is not a valid record: $errors")

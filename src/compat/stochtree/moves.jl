@@ -20,8 +20,10 @@
 # tests replay the engine's variates one by one.
 
 "Outcomes of one tree update, as recorded in a [`StochTreeTreeTrace`](@ref)."
-const STOCHTREE_OUTCOMES = (:grow_max_depth, :grow_constant_feature, :grow_min_leaf,
-    :grow_rejected, :grow_accepted, :prune_rejected, :prune_accepted)
+const STOCHTREE_OUTCOMES = (
+    :grow_max_depth, :grow_constant_feature, :grow_min_leaf,
+    :grow_rejected, :grow_accepted, :prune_rejected, :prune_accepted,
+)
 
 """
     StochTreeTreeTrace
@@ -61,23 +63,29 @@ struct StochTreeTreeTrace
     accepted::Bool
 end
 
-@inline _grow_trace(outcome, prob_grow, node, depth; variable = -1, var_min = NaN,
+@inline _grow_trace(
+    outcome, prob_grow, node, depth; variable = -1, var_min = NaN,
     var_max = NaN, split_value = NaN, left_n = -1, right_n = -1, split_log_ml = NaN,
-    no_split_log_ml = NaN, log_mh = NaN, log_u = NaN, accepted = false) =
-    StochTreeTreeTrace(Int8(outcome), prob_grow, Int32(node), Int32(depth), Int32(variable),
-        var_min, var_max, split_value, Int32(left_n), Int32(right_n), split_log_ml,
-        no_split_log_ml, log_mh, log_u, accepted)
+    no_split_log_ml = NaN, log_mh = NaN, log_u = NaN, accepted = false
+) =
+    StochTreeTreeTrace(
+    Int8(outcome), prob_grow, Int32(node), Int32(depth), Int32(variable),
+    var_min, var_max, split_value, Int32(left_n), Int32(right_n), split_log_ml,
+    no_split_log_ml, log_mh, log_u, accepted
+)
 
 # The engine's depth prior: the probability that a node at `depth` splits.
 @inline _split_probability(profile::StochTree, config::StochTreeConfig, depth_plus_one::Int) =
     config.alpha * strict_pow(profile.math, Float64(depth_plus_one), -config.beta)
 
-function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
-    X::Matrix{Float64}, residual::Vector{Float64}, weights::Vector{Float64},
-    sigma2::Float64, tau::Float64, prob_grow_old::Float64, source::VariateSource,
-    model::StochTreeLeafModel)
+function _stochtree_grow!(
+        profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
+        X::Matrix{Float64}, residual::Vector{Float64}, weights::Vector{Float64},
+        sigma2::Float64, tau::Float64, prob_grow_old::Float64, source::VariateSource,
+        model::StochTreeLeafModel
+    )
     num_leaves = length(t.leaves)
-    leaf = t.leaves[_stochtree_discrete(source, fill(1.0 / num_leaves, num_leaves))+1]
+    leaf = t.leaves[_stochtree_discrete(source, fill(1.0 / num_leaves, num_leaves)) + 1]
     leaf_depth = Int(t.tree.depth[leaf])
     engine_leaf = t.engine_id[leaf]
     if leaf_depth >= config.max_depth && config.max_depth != -1
@@ -88,8 +96,10 @@ function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochT
     range = _node_range(t, leaf)
     var_min, var_max = stochtree_split_range(X, t.indices, range, variable)
     if var_max <= var_min
-        return _grow_trace(2, prob_grow_old, engine_leaf, leaf_depth;
-            variable = variable - 1, var_min, var_max)
+        return _grow_trace(
+            2, prob_grow_old, engine_leaf, leaf_depth;
+            variable = variable - 1, var_min, var_max
+        )
     end
     split_value = stochtree_split_point(draw_uniform(source), var_min, var_max)
 
@@ -102,9 +112,11 @@ function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochT
     left_n, right_n = left_stat.n, right_stat.n
 
     if !(left_n >= config.min_samples_leaf && right_n >= config.min_samples_leaf)
-        return _grow_trace(3, prob_grow_old, engine_leaf, leaf_depth;
+        return _grow_trace(
+            3, prob_grow_old, engine_leaf, leaf_depth;
             variable = variable - 1, var_min, var_max, split_value, left_n, right_n,
-            split_log_ml, no_split_log_ml)
+            split_log_ml, no_split_log_ml
+        )
     end
 
     pg = _split_probability(profile, config, 1 + leaf_depth)
@@ -123,26 +135,34 @@ function _stochtree_grow!(profile::StochTree, config::StochTreeConfig, t::StochT
 
     math = profile.math
     log_mh = strict_log(math, pg) + strict_log(math, 1 - pgl) + strict_log(math, 1 - pgr) -
-             strict_log(math, 1 - pg) + strict_log(math, prob_prune_new) +
-             strict_log(math, p_leaf_parent) - strict_log(math, prob_grow_old) -
-             strict_log(math, p_leaf) - no_split_log_ml + split_log_ml
+        strict_log(math, 1 - pg) + strict_log(math, prob_prune_new) +
+        strict_log(math, p_leaf_parent) - strict_log(math, prob_grow_old) -
+        strict_log(math, p_leaf) - no_split_log_ml + split_log_ml
     log_mh > 0 && (log_mh = 0.0)
 
     log_u = strict_log(math, draw_uniform(source))
     accepted = log_u <= log_mh
     accepted && stochtree_expand!(t, leaf, variable, split_value, X)
-    return _grow_trace(accepted ? 5 : 4, prob_grow_old, engine_leaf, leaf_depth;
+    return _grow_trace(
+        accepted ? 5 : 4, prob_grow_old, engine_leaf, leaf_depth;
         variable = variable - 1, var_min, var_max, split_value, left_n, right_n,
-        split_log_ml, no_split_log_ml, log_mh, log_u, accepted)
+        split_log_ml, no_split_log_ml, log_mh, log_u, accepted
+    )
 end
 
-function _stochtree_prune!(profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
-    X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64, tau::Float64,
-    prob_grow_old::Float64, source::VariateSource, model::StochTreeLeafModel)
+function _stochtree_prune!(
+        profile::StochTree, config::StochTreeConfig, t::StochTreeTree,
+        X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64, tau::Float64,
+        prob_grow_old::Float64, source::VariateSource, model::StochTreeLeafModel
+    )
     num_leaves = length(t.leaves)
     num_leaf_parents = length(t.leaf_parents)
-    node = t.leaf_parents[_stochtree_discrete(source,
-        fill(1.0 / num_leaf_parents, num_leaf_parents))+1]
+    node = t.leaf_parents[
+        _stochtree_discrete(
+            source,
+            fill(1.0 / num_leaf_parents, num_leaf_parents)
+        ) + 1,
+    ]
     depth = Int(t.tree.depth[node])
     left, right = t.tree.left[node], t.tree.right[node]
 
@@ -172,17 +192,19 @@ function _stochtree_prune!(profile::StochTree, config::StochTreeConfig, t::Stoch
 
     math = profile.math
     log_mh = strict_log(math, 1 - pg) - strict_log(math, pg) - strict_log(math, 1 - pgl) -
-             strict_log(math, 1 - pgr) + strict_log(math, prob_prune_old) +
-             strict_log(math, p_leaf) - strict_log(math, prob_grow_new) -
-             strict_log(math, p_leaf_parent) + no_split_log_ml - split_log_ml
+        strict_log(math, 1 - pgr) + strict_log(math, prob_prune_old) +
+        strict_log(math, p_leaf) - strict_log(math, prob_grow_new) -
+        strict_log(math, p_leaf_parent) + no_split_log_ml - split_log_ml
     log_mh > 0 && (log_mh = 0.0)
 
     log_u = strict_log(math, draw_uniform(source))
     accepted = log_u <= log_mh
-    trace = StochTreeTreeTrace(Int8(accepted ? 7 : 6), prob_grow_old, t.engine_id[node],
+    trace = StochTreeTreeTrace(
+        Int8(accepted ? 7 : 6), prob_grow_old, t.engine_id[node],
         Int32(depth), Int32(t.tree.variable[node] - 1), NaN, NaN, t.threshold[node],
         Int32(left_stat.n), Int32(right_stat.n), split_log_ml, no_split_log_ml, log_mh, log_u,
-        accepted)
+        accepted
+    )
     accepted && stochtree_collapse!(t, node)
     return trace
 end
@@ -220,11 +242,13 @@ is that tree's prediction per observation. `model` is the
 [`StochTreeLeafModel`](@ref); for multivariate leaf regression `tau` is not
 used (the prior covariance is the model's).
 """
-function stochtree_tree_update!(profile::StochTree, config::StochTreeConfig,
-    t::StochTreeTree, X::Matrix{Float64}, residual::Vector{Float64},
-    tree_prediction::AbstractVector{Float64}, forest_prediction::Vector{Float64},
-    weights::Vector{Float64}, sigma2::Float64, tau::Float64, source::VariateSource;
-    model::StochTreeLeafModel = StochTreeConstantLeaf())
+function stochtree_tree_update!(
+        profile::StochTree, config::StochTreeConfig,
+        t::StochTreeTree, X::Matrix{Float64}, residual::Vector{Float64},
+        tree_prediction::AbstractVector{Float64}, forest_prediction::Vector{Float64},
+        weights::Vector{Float64}, sigma2::Float64, tau::Float64, source::VariateSource;
+        model::StochTreeLeafModel = StochTreeConstantLeaf()
+    )
     for i in eachindex(residual)
         residual[i] = residual[i] + tree_prediction[i]
     end
@@ -237,16 +261,23 @@ function stochtree_tree_update!(profile::StochTree, config::StochTreeConfig,
         end
     end
     prune_possible = length(t.leaves) > 1
-    (grow_possible || prune_possible) || throw(StochTreeInvalidState(
-        "neither grow nor prune is possible: the tree is a single node holding " *
-        "$(t.count[ROOT_NODE]) observations and min_samples_leaf is $(config.min_samples_leaf)"))
+    (grow_possible || prune_possible) || throw(
+        StochTreeInvalidState(
+            "neither grow nor prune is possible: the tree is a single node holding " *
+                "$(t.count[ROOT_NODE]) observations and min_samples_leaf is $(config.min_samples_leaf)"
+        )
+    )
     prob_grow = grow_possible ? (prune_possible ? 0.5 : 1.0) : 0.0
     step = _stochtree_discrete(source, [prob_grow, 1.0 - prob_grow])
     trace = step == 0 ?
-            _stochtree_grow!(profile, config, t, X, residual, weights, sigma2, tau, prob_grow,
-        source, model) :
-            _stochtree_prune!(profile, config, t, X, residual, sigma2, tau, prob_grow, source,
-        model)
+        _stochtree_grow!(
+            profile, config, t, X, residual, weights, sigma2, tau, prob_grow,
+            source, model
+        ) :
+        _stochtree_prune!(
+            profile, config, t, X, residual, sigma2, tau, prob_grow, source,
+            model
+        )
 
     _stochtree_draw_leaves!(t, model, residual, tau, sigma2, source)
     _stochtree_update_predictions!(t, model, residual, tree_prediction, forest_prediction)

@@ -31,10 +31,14 @@ function engine_version()
     executable = OracleRunner.rscript()
     executable === nothing && return nothing
     script = "cat(tryCatch(as.character(utils::packageVersion('SoftBart')), " *
-             "error = function(e) 'NA'))"
+        "error = function(e) 'NA'))"
     out = try
-        read(setenv(`$executable --no-save --no-restore -e $script`,
-                OracleRunner.adapter_environment()), String)
+        read(
+            setenv(
+                `$executable --no-save --no-restore -e $script`,
+                OracleRunner.adapter_environment()
+            ), String
+        )
     catch
         return nothing
     end
@@ -102,11 +106,13 @@ function workload(entry; check::Bool = true)
     seed = Int(entry["generator_seed"])
     kind = entry["kind"]
     X, y, probes = kind == "tiny" ? _tiny_data(seed) :
-                   kind == "regression" ? _friedman_data(seed) :
-                   kind == "probit" ? _probit_data(seed) : error("unknown kind $kind")
+        kind == "regression" ? _friedman_data(seed) :
+        kind == "probit" ? _probit_data(seed) : error("unknown kind $kind")
     d = digest(X, y, probes)
-    check && d != entry["data_sha256"] && error("the generated data of $(entry["id"]) have " *
-        "digest $d, the manifest declares $(entry["data_sha256"])")
+    check && d != entry["data_sha256"] && error(
+        "the generated data of $(entry["id"]) have " *
+            "digest $d, the manifest declares $(entry["data_sha256"])"
+    )
     return (kind = kind, X = X, y = y, probes = probes, digest = d, model = entry["model"])
 end
 
@@ -116,25 +122,31 @@ chains_by_draws(a::AbstractMatrix) = permutedims(a)
 
 function run_package(data, plan, seed_label)
     model = data.model
-    run = (nburn = Int(plan["burn"]), nthin = Int(plan["thin"]), nsave = Int(plan["nsave"]),
-        nchains = Int(plan["chains"]), seed = seed_label)
+    run = (
+        nburn = Int(plan["burn"]), nthin = Int(plan["thin"]), nsave = Int(plan["nsave"]),
+        nchains = Int(plan["chains"]), seed = seed_label,
+    )
     T = Int(model["ntrees"])
-    series = Dict{String,Matrix{Float64}}()
+    series = Dict{String, Matrix{Float64}}()
     if data.kind == "probit"
-        fit = bart_soft(data.X, data.y; outcome = ProbitOutcome(), ntrees = T, k = Float64(model["k"]),
-            predictors = :ecdf, run...)
+        fit = bart_soft(
+            data.X, data.y; outcome = ProbitOutcome(), ntrees = T, k = Float64(model["k"]),
+            predictors = :ecdf, run...
+        )
         p = predict(fit, data.probes; draws = true)
         for q in axes(data.probes, 1)
             series["f(P(y=1), probe $q)"] = chains_by_draws(p[:, :, q])
         end
     else
-        fit = bart_soft(data.X, data.y; ntrees = T, alpha = Float64(model["alpha"]),
+        fit = bart_soft(
+            data.X, data.y; ntrees = T, alpha = Float64(model["alpha"]),
             beta = Float64(model["beta"]), width = Float64(model["width"]),
             bandwidth_rate = Float64(model["tau_rate"]),
             update_bandwidth = model["update_tau"], sparse = model["update_s"],
             update_sigma = model["update_sigma"], update_sigma_mu = model["update_sigma_mu"],
             sigma_hat = Float64(model["sigma_hat"]), sigma_mu = Float64(model["sigma_mu"]),
-            predictors = :identity, standardize = false, run...)
+            predictors = :identity, standardize = false, run...
+        )
         f = predict(fit, data.probes; draws = true)
         for q in axes(data.probes, 1)
             series["f(probe $q)"] = chains_by_draws(f[:, :, q])
@@ -153,7 +165,7 @@ end
 # ─── The engine's side ──────────────────────────────────────────────────────
 
 function _tsv(path, A)
-    open(path, "w") do io
+    return open(path, "w") do io
         for row in eachrow(A)
             println(io, join((repr(Float64(x)) for x in row), '\t'))
         end
@@ -166,9 +178,11 @@ function run_engine(data, plan, seed_label, dir)
     _tsv(joinpath(dir, "X.tsv"), data.X)
     _tsv(joinpath(dir, "y.tsv"), reshape(Float64.(data.y), :, 1))
     _tsv(joinpath(dir, "probes.tsv"), data.probes)
-    settings = Pair{String,Any}["model" => data.kind == "probit" ? "probit" : "forest",
+    settings = Pair{String, Any}[
+        "model" => data.kind == "probit" ? "probit" : "forest",
         "chains" => plan["chains"], "burn" => plan["burn"], "thin" => plan["thin"],
-        "nsave" => plan["nsave"], "seed_label" => seed_label, "ntrees" => model["ntrees"]]
+        "nsave" => plan["nsave"], "seed_label" => seed_label, "ntrees" => model["ntrees"],
+    ]
     if data.kind == "probit"
         push!(settings, "k" => model["k"])
     else
@@ -186,8 +200,10 @@ function run_engine(data, plan, seed_label, dir)
     end
     executable = OracleRunner.rscript()
     log = IOBuffer()
-    command = setenv(`$executable --no-save --no-restore $SCRIPT $dir`,
-        OracleRunner.adapter_environment())
+    command = setenv(
+        `$executable --no-save --no-restore $SCRIPT $dir`,
+        OracleRunner.adapter_environment()
+    )
     process = Base.run(pipeline(ignorestatus(command); stdout = log, stderr = log))
     success(process) || error("softbart.R failed:\n" * String(take!(log)))
     lines = readlines(joinpath(dir, "draws.tsv"))
@@ -196,7 +212,7 @@ function run_engine(data, plan, seed_label, dir)
     length(values) == chains * nsave || error("the engine returned $(length(values)) draws")
     column(c) = permutedims(reshape([row[c] for row in values], nsave, chains))
     nq = size(data.probes, 1)
-    series = Dict{String,Matrix{Float64}}()
+    series = Dict{String, Matrix{Float64}}()
     T = Int(model["ntrees"])
     if data.kind == "probit"
         for q in 1:nq
@@ -214,8 +230,10 @@ function run_engine(data, plan, seed_label, dir)
             end
         end
     end
-    realized = Dict(String(split(line, '\t')[1]) => String(strip(split(line, '\t')[2]))
-                    for line in readlines(joinpath(dir, "realized.tsv")))
+    realized = Dict(
+        String(split(line, '\t')[1]) => String(strip(split(line, '\t')[2]))
+            for line in readlines(joinpath(dir, "realized.tsv"))
+    )
     return series, realized
 end
 
@@ -224,11 +242,13 @@ end
 function exact_values(data)
     model = data.model
     tau = model["update_tau"] ? nothing : Float64(model["width"])
-    ex = M9SoftReference.one_tree_posterior(data.X, data.y, data.probes;
+    ex = M9SoftReference.one_tree_posterior(
+        data.X, data.y, data.probes;
         sigma = Float64(model["sigma_hat"]), sigma_mu = Float64(model["sigma_mu"]),
         alpha = Float64(model["alpha"]), beta = Float64(model["beta"]), tau = tau,
-        rate = Float64(model["tau_rate"]), nc = tau === nothing ? 1000 : 2000, nu = 100)
-    values = Dict{String,Float64}("tree_size" => 1 + ex.p_stump)
+        rate = Float64(model["tau_rate"]), nc = tau === nothing ? 1000 : 2000, nu = 100
+    )
+    values = Dict{String, Float64}("tree_size" => 1 + ex.p_stump)
     for (q, v) in enumerate(ex.f)
         values["f(probe $q)"] = v
     end
@@ -241,29 +261,37 @@ exist, the screens and the realized settings. Returns a Dict for a summary.
 """
 function compare_workload(entry, plan_name, seed_label, dir; manifest = manifest())
     plan = merge(manifest[plan_name], get(get(entry, "plans", Dict()), plan_name, Dict()))
-    margins = Dict{String,Any}(plan["margins"])
+    margins = Dict{String, Any}(plan["margins"])
     haskey(entry, "margins") && haskey(entry["margins"], plan_name) &&
         merge!(margins, entry["margins"][plan_name])
     data = workload(entry)
-    policy = Dict{String,Any}(manifest["policy"])
+    policy = Dict{String, Any}(manifest["policy"])
     package, fit = run_package(data, plan, seed_label)
     engine, realized = run_engine(data, plan, seed_label, joinpath(dir, entry["id"]))
-    comparisons = Dict{String,Any}()
-    comparisons["package_vs_engine"] = OracleRunner.compare(package, collect(engine), margins,
-        policy; label_a = "package", label_b = "softbart")
+    comparisons = Dict{String, Any}()
+    comparisons["package_vs_engine"] = OracleRunner.compare(
+        package, collect(engine), margins,
+        policy; label_a = "package", label_b = "softbart"
+    )
     if data.kind == "tiny"
         exact = exact_values(data)
-        comparisons["package_vs_exact"] = OracleRunner.compare(package, exact, margins, policy;
-            label_a = "package", label_b = "exact")
-        comparisons["engine_vs_exact"] = OracleRunner.compare(engine, exact, margins, policy;
-            label_a = "softbart", label_b = "exact")
+        comparisons["package_vs_exact"] = OracleRunner.compare(
+            package, exact, margins, policy;
+            label_a = "package", label_b = "exact"
+        )
+        comparisons["engine_vs_exact"] = OracleRunner.compare(
+            engine, exact, margins, policy;
+            label_a = "softbart", label_b = "exact"
+        )
     end
     accept = Dict(String(k) => v for (k, v) in fit.acceptance)
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => plan["chains"], "burn" => plan["burn"],
         "thin" => plan["thin"], "nsave" => plan["nsave"], "realized" => realized,
         "package_acceptance" => accept, "comparisons" => comparisons,
-        "expected" => entry["expected"])
+        "expected" => entry["expected"]
+    )
 end
 
 end # module

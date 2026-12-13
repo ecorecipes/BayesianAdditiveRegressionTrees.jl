@@ -34,14 +34,17 @@
 
 abstract type _ForestBackend end
 
-const _FOREST_BACKEND = Ref{Union{Nothing,_ForestBackend}}(nothing)
+const _FOREST_BACKEND = Ref{Union{Nothing, _ForestBackend}}(nothing)
 
 function _forest_backend()
     backend = _FOREST_BACKEND[]
-    backend === nothing && throw(ArgumentError(
-        "forest imputation needs the DecisionTree package (MIT), which grows the trees: " *
-        "run `import DecisionTree` first (`using DecisionTree` would also bring its own " *
-        "`predict` into scope, which clashes with this package's)"))
+    backend === nothing && throw(
+        ArgumentError(
+            "forest imputation needs the DecisionTree package (MIT), which grows the trees: " *
+                "run `import DecisionTree` first (`using DecisionTree` would also bring its own " *
+                "`predict` into scope, which clashes with this package's)"
+        )
+    )
     return backend
 end
 
@@ -68,19 +71,27 @@ function _forest_predict end
 const _MIA_FOREST_DEFAULTS = (iterations = 5, ntree = 300, maxiter = 10, predict_ntree = 100)
 
 function _mia_forest_settings(settings)
-    settings isa NamedTuple || throw(ArgumentError(
-        "forest_options must be a NamedTuple with some of the keys iterations, ntree, " *
-        "maxiter and predict_ntree, got $(repr(settings))"))
+    settings isa NamedTuple || throw(
+        ArgumentError(
+            "forest_options must be a NamedTuple with some of the keys iterations, ntree, " *
+                "maxiter and predict_ntree, got $(repr(settings))"
+        )
+    )
     for key in keys(settings)
-        key in keys(_MIA_FOREST_DEFAULTS) || throw(ArgumentError(
-            "forest_options has the unsupported key $key = $(repr(settings[key])); the keys " *
-            "are iterations, ntree, maxiter and predict_ntree"))
+        key in keys(_MIA_FOREST_DEFAULTS) || throw(
+            ArgumentError(
+                "forest_options has the unsupported key $key = $(repr(settings[key])); the keys " *
+                    "are iterations, ntree, maxiter and predict_ntree"
+            )
+        )
     end
     s = merge(_MIA_FOREST_DEFAULTS, settings)
-    return (iterations = _check_integer("forest_options.iterations", s.iterations; min = 1),
+    return (
+        iterations = _check_integer("forest_options.iterations", s.iterations; min = 1),
         ntree = _check_integer("forest_options.ntree", s.ntree; min = 1),
         maxiter = _check_integer("forest_options.maxiter", s.maxiter; min = 1),
-        predict_ntree = _check_integer("forest_options.predict_ntree", s.predict_ntree; min = 1))
+        predict_ntree = _check_integer("forest_options.predict_ntree", s.predict_ntree; min = 1),
+    )
 end
 
 # The stream of `_chain_rng` that draws the imputation forests of a fit, far
@@ -97,8 +108,10 @@ function _mia_imputation_target(y, outcome, n::Int)
     return Float64[_check_finite("y", v) for v in y], false
 end
 
-_mia_median(v::Vector{Float64}) = (s = sort(v); m = length(s);
-    isodd(m) ? s[(m+1)÷2] : (s[m÷2] + s[m÷2+1]) / 2)
+_mia_median(v::Vector{Float64}) = (
+    s = sort(v); m = length(s);
+    isodd(m) ? s[(m + 1) ÷ 2] : (s[m ÷ 2] + s[m ÷ 2 + 1]) / 2
+)
 
 # ─── Out-of-bag proximities ─────────────────────────────────────────────────
 
@@ -108,8 +121,10 @@ _mia_median(v::Vector{Float64}) = (s = sort(v); m = length(s);
 # the fraction of the trees in which both are out of bag that put them in the
 # same leaf, and 0 when they are never out of bag together. `prox[r, k]` is
 # the proximity of row `targets[r]` to row `k`.
-function _oob_proximity(backend, rng::AbstractRNG, Z::Matrix{Float64}, y::Vector{Float64},
-    classification::Bool, targets::Vector{Int}; ntree::Int, mtry::Int, min_leaf::Int)
+function _oob_proximity(
+        backend, rng::AbstractRNG, Z::Matrix{Float64}, y::Vector{Float64},
+        classification::Bool, targets::Vector{Int}; ntree::Int, mtry::Int, min_leaf::Int
+    )
     n = size(Z, 1)
     same = zeros(length(targets), n)
     both = zeros(Int, length(targets), n)
@@ -157,16 +172,21 @@ end
 # observed row of its column keeps its current value (rfImpute's weighted mean
 # with a `1e-8` guard would give 0; a recorded divergence). Observed values are
 # never changed.
-function _rf_impute(backend, rng::AbstractRNG, X::Matrix{Float64}, y::Vector{Float64},
-    classification::Bool; iterations::Int, ntree::Int)
+function _rf_impute(
+        backend, rng::AbstractRNG, X::Matrix{Float64}, y::Vector{Float64},
+        classification::Bool; iterations::Int, ntree::Int
+    )
     n, d = size(X)
     Z = copy(X)
     missing_cols = [j for j in 1:d if any(isnan, view(X, :, j))]
     isempty(missing_cols) && return Z
     for j in missing_cols
         observed = filter(!isnan, X[:, j])
-        isempty(observed) && throw(ArgumentError(
-            "column $j has no observed value and cannot be imputed"))
+        isempty(observed) && throw(
+            ArgumentError(
+                "column $j has no observed value and cannot be imputed"
+            )
+        )
         med = _mia_median(observed)
         for i in 1:n
             isnan(X[i, j]) && (Z[i, j] = med)
@@ -177,8 +197,10 @@ function _rf_impute(backend, rng::AbstractRNG, X::Matrix{Float64}, y::Vector{Flo
     targets = [i for i in 1:n if any(isnan, view(X, i, :))]
     row_of = Dict(i => r for (r, i) in enumerate(targets))
     for _ in 1:iterations
-        prox = _oob_proximity(backend, rng, Z, y, classification, targets; ntree = ntree,
-            mtry = mtry, min_leaf = min_leaf)
+        prox = _oob_proximity(
+            backend, rng, Z, y, classification, targets; ntree = ntree,
+            mtry = mtry, min_leaf = min_leaf
+        )
         for j in missing_cols
             observed = [k for k in 1:n if !isnan(X[k, j])]
             for i in 1:n
@@ -246,8 +268,10 @@ function _miss_forest(backend, rng::AbstractRNG, Z0::Matrix{Float64}; maxiter::I
             for _ in 1:ntree
                 rand!(rng, boot, 1:m)
                 rows = observed[boot]
-                tree = _forest_grow(backend, rng, features[rows, :], target[boot], false,
-                    min(mtry, length(others)), 5)
+                tree = _forest_grow(
+                    backend, rng, features[rows, :], target[boot], false,
+                    min(mtry, length(others)), 5
+                )
                 prediction .+= _forest_predict(backend, tree, features[missing_rows, :])
             end
             Z[missing_rows, s] .= prediction ./ ntree
@@ -275,10 +299,15 @@ function _mia_new_copies(forest::_MIAForestImputation, raw::Matrix{Float64}, rng
     copies = raw[:, forest.sources]
     any(isnan, copies) || return copies
     generator = rng === nothing ? _chain_rng(forest.seed, _MIA_IMPUTATION_STREAM + 1) : rng
-    generator isa AbstractRNG || throw(ArgumentError(
-        "rng must be an AbstractRNG or nothing, got $(repr(rng))"))
+    generator isa AbstractRNG || throw(
+        ArgumentError(
+            "rng must be an AbstractRNG or nothing, got $(repr(rng))"
+        )
+    )
     stacked = vcat(raw, forest.training)
-    completed = _miss_forest(_forest_backend(), generator, stacked; maxiter = forest.maxiter,
-        ntree = forest.predict_ntree)
+    completed = _miss_forest(
+        _forest_backend(), generator, stacked; maxiter = forest.maxiter,
+        ntree = forest.predict_ntree
+    )
     return completed[1:size(raw, 1), forest.sources]
 end

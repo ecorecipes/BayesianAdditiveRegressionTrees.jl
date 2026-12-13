@@ -43,68 +43,68 @@ const XG_Z = 5.0
 # As test/tree_reference.jl, with the count of each arm in each child.
 module ArmReference
 
-struct Support
-    X::Matrix{Float64}
-    cuts::Vector{Vector{Float64}}
-    alpha::Float64
-    beta::Float64
-    max_depth::Union{Nothing,Int}
-    treated::Vector{Bool}
-    min_arm_n::Int     # 0: no arm-count rule
-end
+    struct Support
+        X::Matrix{Float64}
+        cuts::Vector{Vector{Float64}}
+        alpha::Float64
+        beta::Float64
+        max_depth::Union{Nothing, Int}
+        treated::Vector{Bool}
+        min_arm_n::Int     # 0: no arm-count rule
+    end
 
-goes_left(s::Support, i, v, k) = s.X[i, v] <= s.cuts[v][k]
+    goes_left(s::Support, i, v, k) = s.X[i, v] <= s.cuts[v][k]
 
-function legal(s::Support, rows, depth)
-    rules = Tuple{Int,Int}[]
-    (s.max_depth === nothing || depth < s.max_depth) || return rules
-    for v in axes(s.X, 2), k in eachindex(s.cuts[v])
-        left = [i for i in rows if goes_left(s, i, v, k)]
-        right = [i for i in rows if !goes_left(s, i, v, k)]
-        ok = !isempty(left) && !isempty(right)
-        if s.min_arm_n > 0
-            for arm in (false, true)
-                ok &= count(i -> s.treated[i] == arm, left) >= s.min_arm_n
-                ok &= count(i -> s.treated[i] == arm, right) >= s.min_arm_n
+    function legal(s::Support, rows, depth)
+        rules = Tuple{Int, Int}[]
+        (s.max_depth === nothing || depth < s.max_depth) || return rules
+        for v in axes(s.X, 2), k in eachindex(s.cuts[v])
+            left = [i for i in rows if goes_left(s, i, v, k)]
+            right = [i for i in rows if !goes_left(s, i, v, k)]
+            ok = !isempty(left) && !isempty(right)
+            if s.min_arm_n > 0
+                for arm in (false, true)
+                    ok &= count(i -> s.treated[i] == arm, left) >= s.min_arm_n
+                    ok &= count(i -> s.treated[i] == arm, right) >= s.min_arm_n
+                end
+            end
+            ok && push!(rules, (v, k))
+        end
+        return rules
+    end
+
+    function enumerate_trees(s::Support, rows = collect(axes(s.X, 1)), depth = 0)
+        rules = legal(s, rows, depth)
+        isempty(rules) && return Tuple{Any, Float64}[(nothing, 1.0)]
+        p = s.alpha / (1 + depth)^s.beta
+        out = Tuple{Any, Float64}[(nothing, 1 - p)]
+        variables = unique(first.(rules))
+        for (v, k) in rules
+            mass = p / length(variables) / count(r -> r[1] == v, rules)
+            left = [i for i in rows if goes_left(s, i, v, k)]
+            right = [i for i in rows if !goes_left(s, i, v, k)]
+            for (l, pl) in enumerate_trees(s, left, depth + 1), (r, pr) in
+                    enumerate_trees(s, right, depth + 1)
+                push!(out, ((v, k, l, r), mass * pl * pr))
             end
         end
-        ok && push!(rules, (v, k))
+        return out
     end
-    return rules
-end
 
-function enumerate_trees(s::Support, rows = collect(axes(s.X, 1)), depth = 0)
-    rules = legal(s, rows, depth)
-    isempty(rules) && return Tuple{Any,Float64}[(nothing, 1.0)]
-    p = s.alpha / (1 + depth)^s.beta
-    out = Tuple{Any,Float64}[(nothing, 1 - p)]
-    variables = unique(first.(rules))
-    for (v, k) in rules
-        mass = p / length(variables) / count(r -> r[1] == v, rules)
-        left = [i for i in rows if goes_left(s, i, v, k)]
-        right = [i for i in rows if !goes_left(s, i, v, k)]
-        for (l, pl) in enumerate_trees(s, left, depth + 1), (r, pr) in
-                                                             enumerate_trees(s, right, depth + 1)
-            push!(out, ((v, k, l, r), mass * pl * pr))
+    nleaves(::Nothing) = 1
+    nleaves(tree::Tuple) = nleaves(tree[3]) + nleaves(tree[4])
+
+    key(@nospecialize(tree)) = tree === nothing ? "." :
+        "(" * string(tree[1]) * ":" * string(tree[2]) * " " * key(tree[3]) *
+        " " * key(tree[4]) * ")"
+
+    function leaf_count_prior(s::Support, maxleaves)
+        p = zeros(maxleaves)
+        for (tree, q) in enumerate_trees(s)
+            p[nleaves(tree)] += q
         end
+        return p
     end
-    return out
-end
-
-nleaves(::Nothing) = 1
-nleaves(tree::Tuple) = nleaves(tree[3]) + nleaves(tree[4])
-
-key(@nospecialize(tree)) = tree === nothing ? "." :
-                          "(" * string(tree[1]) * ":" * string(tree[2]) * " " * key(tree[3]) *
-                          " " * key(tree[4]) * ")"
-
-function leaf_count_prior(s::Support, maxleaves)
-    p = zeros(maxleaves)
-    for (tree, q) in enumerate_trees(s)
-        p[nleaves(tree)] += q
-    end
-    return p
-end
 
 end # module ArmReference
 
@@ -134,24 +134,28 @@ function xg_batch_means(step!, nfun; batches = 40, len = 5_000)
 end
 
 xg_report(label, z) = REFERENCE_MODE.progress &&
-                      println(stderr, "  xbcf-gp, ", label, ": worst |z| = ", round(z; digits = 2))
+    println(stderr, "  xbcf-gp, ", label, ": worst |z| = ", round(z; digits = 2))
 
 # The conditional normal of rows `te` given rows `tr` of a process with
 # kernel matrix `K` (over te then tr), prior mean `mu`, noise `noise` on the
 # training rows: by the precision matrix of the joint normal.
 function xg_conditional(K, k, mu, r, noise)
     J = copy(K)
-    J[k+1:end, k+1:end] .+= Matrix(Diagonal(noise))
+    J[(k + 1):end, (k + 1):end] .+= Matrix(Diagonal(noise))
     Q = inv(J)
     C = inv(Q[1:k, 1:k])
-    m = mu .- C * (Q[1:k, k+1:end] * (r .- mu))
+    m = mu .- C * (Q[1:k, (k + 1):end] * (r .- mu))
     return m, C
 end
 using LinearAlgebra: Diagonal
 
 xg_kernel(a, b, active, delta, tau, theta) =
-    tau * exp(-theta * sum(((a[v] - b[v]) / delta[j])^2 / 2 for (j, v) in enumerate(active);
-        init = 0.0))
+    tau * exp(
+    -theta * sum(
+        ((a[v] - b[v]) / delta[j])^2 / 2 for (j, v) in enumerate(active);
+        init = 0.0
+    )
+)
 
 @testset "XBCF-GP and the quantile hypercube (gap 22 item 5)" begin
     @testset "the ranks of the quantile box" begin
@@ -160,10 +164,12 @@ xg_kernel(a, b, active, delta, tau, theta) =
         @test all(N -> BART._gp_box_ranks(N, level) == (N ÷ 40 + 1, N - N ÷ 40), 1:100_000)
         # By hand: the range up to 39 rows, then one row more from each end
         # every 40 rows.
-        table = [1 => (1, 1), 2 => (1, 2), 20 => (1, 20), 39 => (1, 39), 40 => (2, 39),
+        table = [
+            1 => (1, 1), 2 => (1, 2), 20 => (1, 20), 39 => (1, 39), 40 => (2, 39),
             41 => (2, 40), 42 => (2, 41), 79 => (2, 78), 80 => (3, 78), 81 => (3, 79),
             100 => (3, 98), 119 => (3, 117), 120 => (4, 117), 121 => (4, 118),
-            159 => (4, 156), 160 => (5, 156), 161 => (5, 157)]
+            159 => (4, 156), 160 => (5, 156), 161 => (5, 157),
+        ]
         for (N, ranks) in table
             @test BART._gp_box_ranks(N, level) == ranks
         end
@@ -197,8 +203,8 @@ xg_kernel(a, b, active, delta, tau, theta) =
         Xall = vcat(Xte, Xtr)
         K = [xg_kernel(Xall[i, :], Xall[j, :], active, delta, tau, theta) for i in 1:9, j in 1:9]
         m2, C2 = xg_conditional(K, 3, mu, r, noise)
-        @test m ≈ m2 rtol = 1e-10
-        @test C ≈ C2 rtol = 1e-9
+        @test m ≈ m2 rtol = 1.0e-10
+        @test C ≈ C2 rtol = 1.0e-9
         # One value for every row is the vector of that value.
         a = BART._gp_conditional(Xtr, r, Xte, mu, active, delta, tau, theta, 0.2)
         b = BART._gp_conditional(Xtr, r, Xte, mu, active, delta, tau, theta, fill(0.2, 6))
@@ -240,22 +246,28 @@ xg_kernel(a, b, active, delta, tau, theta) =
         @test leaf == leaf_node(tree, data.bins, leaf_rows[1])
         g = StableRNG(3)
         pred = zeros(1)
-        BART._gp_tree!(pred, copy(g), tree, data.bins, tb, Matrix{Float64}(X), Xte, ystar, fit_tr,
-            zeros(n), tau, theta, noise, 100, level)
+        BART._gp_tree!(
+            pred, copy(g), tree, data.bins, tb, Matrix{Float64}(X), Xte, ystar, fit_tr,
+            zeros(n), tau, theta, noise, 100, level
+        )
         mu = Float64(tree.value[leaf])
         res = [ystar[i] - (fit_tr[i] - mu) for i in leaf_rows]
         active = [2]               # x1 inside, x2 outside; both on the path
         delta = [maximum(x2[leaf_rows]) - minimum(x2[leaf_rows])]
         @test delta == [5.0]
         Xall = vcat(Xte, X[leaf_rows, :])
-        K = [xg_kernel(Xall[i, :], Xall[j, :], active, delta, tau, theta)
-             for i in 1:47, j in 1:47]
+        K = [
+            xg_kernel(Xall[i, :], Xall[j, :], active, delta, tau, theta)
+                for i in 1:47, j in 1:47
+        ]
         m, C = xg_conditional(K, 1, mu, res, fill(noise, 46))
-        @test pred[1] ≈ m[1] + sqrt(C[1, 1]) * randn(copy(g)) rtol = 1e-10
+        @test pred[1] ≈ m[1] + sqrt(C[1, 1]) * randn(copy(g)) rtol = 1.0e-10
         # The range box: the row is inside on x2 ([5, 10]), so takes mu.
         pred2 = zeros(1)
-        BART._gp_tree!(pred2, copy(g), tree, data.bins, tb, Matrix{Float64}(X), Xte, ystar,
-            fit_tr, zeros(n), tau, theta, noise, 100, 1 // 1)
+        BART._gp_tree!(
+            pred2, copy(g), tree, data.bins, tb, Matrix{Float64}(X), Xte, ystar,
+            fit_tr, zeros(n), tau, theta, noise, 100, 1 // 1
+        )
         @test pred2[1] == mu
     end
 
@@ -282,8 +294,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
         tb = bin_predictors(data, Xte)
         g = StableRNG(6)
         pred = zeros(3)
-        BART._gp_overlap_tree!(pred, copy(g), tree, beta, data.bins, tb, Matrix{Float64}(X),
-            Xte, treated, resid, noise, tau, theta, 100, level)
+        BART._gp_overlap_tree!(
+            pred, copy(g), tree, beta, data.bins, tb, Matrix{Float64}(X),
+            Xte, treated, resid, noise, tau, theta, 100, level
+        )
         # The control box is [0, 9] and the treated box [4, 9.5], so the
         # overlap is [4, 9]: 2.0 and 9.25 are exterior and drawn jointly.
         train = [i for i in 1:17 if 4.0 <= x[i] <= 9.0]
@@ -291,14 +305,18 @@ xg_kernel(a, b, active, delta, tau, theta) =
         nn = 2 + length(train)
         K = [xg_kernel(Xall[i, :], Xall[j, :], [1], [5.0], tau, theta) for i in 1:nn, j in 1:nn]
         m, C = xg_conditional(K, 2, beta[l], resid[train], noise[train])
-        plan = BART._gp_overlap_leaf(tree, l, Matrix{Float64}(X), Xte, collect(1:17), [1, 2],
-            treated, noise, level)
+        plan = BART._gp_overlap_leaf(
+            tree, l, Matrix{Float64}(X), Xte, collect(1:17), [1, 2],
+            treated, noise, level
+        )
         @test plan.exterior == [1, 2] && plan.active == [1] && plan.delta == [5.0]
         @test plan.train == train
-        mean2, cov2 = BART._gp_overlap_conditional(Matrix{Float64}(X), Xte, train, [1, 2],
-            resid, noise, beta[l], [1], [5.0], tau, theta)
-        @test mean2 ≈ m rtol = 1e-10
-        @test cov2 ≈ C rtol = 1e-9
+        mean2, cov2 = BART._gp_overlap_conditional(
+            Matrix{Float64}(X), Xte, train, [1, 2],
+            resid, noise, beta[l], [1], [5.0], tau, theta
+        )
+        @test mean2 ≈ m rtol = 1.0e-10
+        @test cov2 ≈ C rtol = 1.0e-9
         # The right leaf has no treated row: no overlap, a draw from the
         # prior with mean the leaf value and variance tau (one row). The
         # variates are taken leaf by leaf: the left leaf's two first.
@@ -306,27 +324,31 @@ xg_kernel(a, b, active, delta, tau, theta) =
         F = BART.eigen(Symmetric(cov2))
         zl = randn(g2, 2)
         left = m .+ F.vectors * (sqrt.(max.(F.values, 0.0)) .* zl)
-        @test pred[1:2] ≈ left rtol = 1e-10
-        @test pred[3] ≈ beta[r] + sqrt(tau) * randn(g2) rtol = 1e-12
+        @test pred[1:2] ≈ left rtol = 1.0e-10
+        @test pred[3] ≈ beta[r] + sqrt(tau) * randn(g2) rtol = 1.0e-12
         # A control row without adaptive coding (b = 0, infinite noise) is
         # never a training row.
         noise0 = copy(noise)
         noise0[5] = Inf
-        plan0 = BART._gp_overlap_leaf(tree, l, Matrix{Float64}(X), Xte, collect(1:17), [1, 2],
-            treated, noise0, level)
+        plan0 = BART._gp_overlap_leaf(
+            tree, l, Matrix{Float64}(X), Xte, collect(1:17), [1, 2],
+            treated, noise0, level
+        )
         @test plan0.train == setdiff(train, [5])
         # Disjoint boxes: no overlap, every row extrapolated with the path's
         # predictors active and the leaf's range as length scale.
         treated2 = copy(treated)
         Xd = copy(X)
         Xd[11:17, 1] .= [9.5, 9.6, 9.7, 9.8, 9.85, 9.9, 9.95]
-        plan2 = BART._gp_overlap_leaf(tree, l, Xd, Xte, collect(1:17), [1, 2], treated2,
-            noise, level)
+        plan2 = BART._gp_overlap_leaf(
+            tree, l, Xd, Xte, collect(1:17), [1, 2], treated2,
+            noise, level
+        )
         @test plan2.exterior == [1, 2] && isempty(plan2.train) && plan2.active == [1]
         @test plan2.delta ≈ [9.95]
         # A quantile box at 0.95 is the range for these arm sizes.
         @test BART._gp_overlap_box(Matrix{Float64}(X), collect(11:17), collect(1:10), 19 // 20) ==
-              BART._gp_overlap_box(Matrix{Float64}(X), collect(11:17), collect(1:10), 1 // 1)
+            BART._gp_overlap_box(Matrix{Float64}(X), collect(11:17), collect(1:10), 1 // 1)
     end
 
     @testset "the arm-count rule: legal rules on tied data" begin
@@ -346,7 +368,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
                     @test got == BART.legal_rules_reference(tree, data, prior, node)
                     # Brute force on the raw values of the node's rows.
                     rows = [i for i in 1:n if BART._passes_through(tree, data.bins, i, node)]
-                    want = Dict{Int,Vector{Int}}()
+                    want = Dict{Int, Vector{Int}}()
                     if BART._depth_permits(prior, tree.depth[node])
                         for v in 1:2, (c, cut) in enumerate(data.cutpoints[v])
                             ok = true
@@ -379,9 +401,9 @@ xg_kernel(a, b, active, delta, tau, theta) =
             prior = xg_arm_prior(base, treated, k)
             s = ArmReference.Support(X, data.cutpoints, 0.9, 0.5, depth, treated, k)
             trees = ArmReference.enumerate_trees(s)
-            @test sum(last.(trees)) ≈ 1 rtol = 1e-12
+            @test sum(last.(trees)) ≈ 1 rtol = 1.0e-12
             for (ref, q) in trees
-                @test logprior(xg_tree(ref), data, prior) ≈ log(q) rtol = 1e-12
+                @test logprior(xg_tree(ref), data, prior) ≈ log(q) rtol = 1.0e-12
             end
             @test length(trees) > 2
             # A rule that leaves a child without k rows of an arm is not in
@@ -395,7 +417,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
             end
             # Frequencies of trees drawn from the prior.
             N = 100_000
-            counts = Dict{String,Int}()
+            counts = Dict{String, Int}()
             g = StableRNG(10 + k)
             for _ in 1:N
                 key = tree_key(draw_tree(g, data, prior).tree)
@@ -403,15 +425,19 @@ xg_kernel(a, b, active, delta, tau, theta) =
             end
             exact = Dict(ArmReference.key(t) => q for (t, q) in trees)
             @test all(key -> haskey(exact, key), keys(counts))
-            z = [abs(get(counts, key, 0) - N * q) / sqrt(N * q * (1 - q)) for (key, q) in exact
-                 if 1e-4 < q < 1]
+            z = [
+                abs(get(counts, key, 0) - N * q) / sqrt(N * q * (1 - q)) for (key, q) in exact
+                    if 1.0e-4 < q < 1
+            ]
             xg_report("draw_tree with min_arm_n = $k", maximum(z))
             @test maximum(z) < XG_Z
             # Negative control: the prior without the rule.
             s0 = ArmReference.Support(X, data.cutpoints, 0.9, 0.5, depth, treated, 0)
             exact0 = Dict(ArmReference.key(t) => q for (t, q) in ArmReference.enumerate_trees(s0))
-            z0 = [abs(get(counts, key, 0) - N * q) / sqrt(N * q * (1 - q)) for (key, q) in exact0
-                  if 1e-4 < q < 1]
+            z0 = [
+                abs(get(counts, key, 0) - N * q) / sqrt(N * q * (1 - q)) for (key, q) in exact0
+                    if 1.0e-4 < q < 1
+            ]
             @test maximum(z0) > 3 * XG_Z
         end
         # The rule itself: k >= 1, never with the grid policy, never saved.
@@ -435,12 +461,19 @@ xg_kernel(a, b, active, delta, tau, theta) =
             begin
                 bins = fit.tau_data.bins
                 leaves = [leaf_node(t, bins, i) for i in 1:n]
-                minimum(min(count(i -> leaves[i] == l && z[i] == 1, 1:n),
-                            count(i -> leaves[i] == l && z[i] == 0, 1:n))
-                        for l in unique(leaves))
-            end for d in fit.tau_trees for t in d)
-        kw = (propensity = nothing, ntrees_mu = 5, ntrees_tau = 4, alpha_tau = 0.95,
-            beta_tau = 1.0, nsave = 40, nburn = 20, seed = 3)
+                minimum(
+                    min(
+                        count(i -> leaves[i] == l && z[i] == 1, 1:n),
+                        count(i -> leaves[i] == l && z[i] == 0, 1:n)
+                    )
+                        for l in unique(leaves)
+                )
+            end for d in fit.tau_trees for t in d
+        )
+        kw = (
+            propensity = nothing, ntrees_mu = 5, ntrees_tau = 4, alpha_tau = 0.95,
+            beta_tau = 1.0, nsave = 40, nburn = 20, seed = 3,
+        )
         for (k, extra) in ((4, (;)), (6, (ngfr = 3,)), (2, (adaptive_coding = true, ngfr = 2)))
             fit = bcf(X, z, y; kw..., extra..., min_arm_n = k)
             @test fit.min_arm_n == k
@@ -454,10 +487,12 @@ xg_kernel(a, b, active, delta, tau, theta) =
         # The prognostic trees are not restricted.
         mu_small = bcf(X, z, y; kw..., min_arm_n = 6, alpha_mu = 0.95, beta_mu = 0.5)
         bins = mu_small.mu_data.bins
-        @test any(begin
-            leaves = [leaf_node(t, bins, i) for i in 1:n]
-            any(l -> count(i -> leaves[i] == l && z[i] == 1, 1:n) < 6, unique(leaves))
-        end for d in mu_small.mu_trees for t in d)
+        @test any(
+            begin
+                leaves = [leaf_node(t, bins, i) for i in 1:n]
+                any(l -> count(i -> leaves[i] == l && z[i] == 1, 1:n) < 6, unique(leaves))
+            end for d in mu_small.mu_trees for t in d
+        )
     end
 
     @testset "Geweke: the bcf sweep with min_arm_n" begin
@@ -466,28 +501,36 @@ xg_kernel(a, b, active, delta, tau, theta) =
         Y = [0.3, -0.2, 0.5, 0.1, -0.4, 0.2, 0.0, 0.6]
         treated = Z .== 1.0
         for control in (false, true)
-            prep = BART._bcf_prepare(X, Z, Y; propensity = nothing, ntrees_mu = 1,
+            prep = BART._bcf_prepare(
+                X, Z, Y; propensity = nothing, ntrees_mu = 1,
                 ntrees_tau = 1, max_depth_mu = 2, max_depth_tau = 2, alpha_tau = 0.95,
-                beta_tau = 1.0, seed = 1, min_arm_n = 1)
+                beta_tau = 1.0, seed = 1, min_arm_n = 1
+            )
             mu, tau = prep.make_samplers(StableRNG(21))
             ch = BART._bcf_new_chain(prep, mu, tau)
             rng = StableRNG(22)
             transform = mu.data.transform
             nu, lambda = mu.model.nu, mu.model.lambda
-            s_tau = ArmReference.Support(X, tau.data.cutpoints, 0.95, 1.0, 2, treated,
-                control ? 0 : 1)
+            s_tau = ArmReference.Support(
+                X, tau.data.cutpoints, 0.95, 1.0, 2, treated,
+                control ? 0 : 1
+            )
             s_mu = ArmReference.Support(X, mu.data.cutpoints, 0.95, 2.0, 2, treated, 0)
-            exact = vcat(ArmReference.leaf_count_prior(s_mu, 4),
+            exact = vcat(
+                ArmReference.leaf_count_prior(s_mu, 4),
                 ArmReference.leaf_count_prior(s_tau, 4),
-                [nu / (nu * lambda), (nu / 2) * (nu / 2 + 1) / (nu * lambda / 2)^2, 1.0, 1.0])
+                [nu / (nu * lambda), (nu / 2) * (nu / 2 + 1) / (nu * lambda / 2)^2, 1.0, 1.0]
+            )
             function regenerate!()
                 f = [Float64(mu.target[i] - mu.residual[i]) for i in 1:8]
                 sd = sqrt(Float64(mu.sigma2))
                 for i in 1:8
                     ch.ystar[i] = f[i] + ch.tau_fit[i] + sd * randn(rng)
                 end
-                set_response!(mu, Float64(transform.offset) .+
-                                  Float64(transform.scale) .* ch.ystar)
+                set_response!(
+                    mu, Float64(transform.offset) .+
+                        Float64(transform.scale) .* ch.ystar
+                )
             end
             leafcount(tree) = count(Returns(true), BART.leaves(tree))
             ind(k) = [Float64(k == j) for j in 1:4]
@@ -497,25 +540,29 @@ xg_kernel(a, b, active, delta, tau, theta) =
                 mt, tt = mu.trees[1].tree, tau.trees[1]
                 lt = collect(BART.leaves(tt.tree))
                 lm = collect(BART.leaves(mt))
-                return vcat(ind(leafcount(mt)), ind(leafcount(tt.tree)),
-                    [1 / mu.sigma2, 1 / mu.sigma2^2,
+                return vcat(
+                    ind(leafcount(mt)), ind(leafcount(tt.tree)),
+                    [
+                        1 / mu.sigma2, 1 / mu.sigma2^2,
                         sum(tau.coefficients[1][1, l]^2 for l in lt) / length(lt) /
-                        tau.leaf_covariance[1, 1],
-                        sum(mt.value[l]^2 for l in lm) / length(lm) / mu.tau2])
+                            tau.leaf_covariance[1, 1],
+                        sum(mt.value[l]^2 for l in lm) / length(lm) / mu.tau2,
+                    ]
+                )
             end
             regenerate!()
             for _ in 1:2_000
                 step!()
             end
             estimate, mcse = xg_batch_means(step!, length(exact))
-            zs = abs.(estimate .- exact) ./ max.(mcse, 1e-12)
-            rare = [j <= 8 && exact[j] <= 1e-3 for j in eachindex(exact)]
+            zs = abs.(estimate .- exact) ./ max.(mcse, 1.0e-12)
+            rare = [j <= 8 && exact[j] <= 1.0e-3 for j in eachindex(exact)]
             zmax = maximum(zs[.!rare])
-            bounded = all(mcse .<= 0.05 .* max.(1.0, abs.(exact))) && all(estimate[rare] .< 5e-3)
+            bounded = all(mcse .<= 0.05 .* max.(1.0, abs.(exact))) && all(estimate[rare] .< 5.0e-3)
             if control
                 # Only functionals that vary: the trees the rule forbids are
                 # never visited, which alone would fail without measure.
-                zvar = maximum(zs[mcse .> 1e-9])
+                zvar = maximum(zs[mcse .> 1.0e-9])
                 xg_report("bcf Geweke, prior without the rule (negative control)", zvar)
                 @test zvar > 3 * XG_Z
             else
@@ -530,8 +577,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
         x = collect(1.0:120.0)
         X = reshape(x, 120, 1)
         y = 3 .* (x .> 60) .+ 0.1 .* cos.(1:120)
-        fit = bart(X, y; ntrees = 1, nburn = 50, nsave = 30, seed = 5, alpha = 0.95,
-            beta = 0.5)
+        fit = bart(
+            X, y; ntrees = 1, nburn = 50, nsave = 30, seed = 5, alpha = 0.95,
+            beta = 0.5
+        )
         grid = reshape(collect(-2.0:0.5:123.0), :, 1)
         gp = predict_gp(fit, X, grid; hypercube = :quantile, draws = true, rng = StableRNG(6))
         plain = predict(fit, grid; draws = true)
@@ -545,10 +594,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
                 N = length(rows)
                 s = sort(x[rows])
                 t = N ÷ 40
-                inside = s[t+1] <= g <= s[N-t]
+                inside = s[t + 1] <= g <= s[N - t]
                 if inside
                     nint += 1
-                    @test isapprox(gp[d, 1, j], plain[d, 1, j]; rtol = 1e-11)
+                    @test isapprox(gp[d, 1, j], plain[d, 1, j]; rtol = 1.0e-11)
                 else
                     @test gp[d, 1, j] != plain[d, 1, j]
                 end
@@ -558,7 +607,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
         # The default is the range box, bit for bit the call without it.
         Xn = [-3.0; 50.5; 130.0;;]
         @test predict_gp(fit, X, Xn; draws = true, rng = StableRNG(7)) ==
-              predict_gp(fit, X, Xn; hypercube = :range, draws = true, rng = StableRNG(7))
+            predict_gp(fit, X, Xn; hypercube = :range, draws = true, rng = StableRNG(7))
         @test_throws ArgumentError predict_gp(fit, X, Xn; hypercube_level = 0.9)
         @test_throws ArgumentError predict_gp(fit, X, Xn; hypercube = :box)
     end
@@ -566,22 +615,30 @@ xg_kernel(a, b, active, delta, tau, theta) =
     # A fit with one treatment tree and one draw, its covariates and data.
     xg_x = collect(0.0:0.25:24.75)
     xg_n = length(xg_x)
-    xg_z = Float64.([(x > 8 && isodd(round(Int, 4x))) || (x > 16) || (x < 3 && x % 1 == 0.5)
-                     for x in xg_x])
+    xg_z = Float64.(
+        [
+            (x > 8 && isodd(round(Int, 4x))) || (x > 16) || (x < 3 && x % 1 == 0.5)
+                for x in xg_x
+        ]
+    )
     xg_y = sin.(xg_x ./ 5) .+ (1 .+ xg_x ./ 10) .* xg_z .+ 0.05 .* cos.(1:xg_n)
 
     @testset "cate_gp against the conditional normal (one tree, one draw)" begin
         X = reshape(xg_x, xg_n, 1)
-        fit = bcf(X, xg_z, xg_y; propensity = nothing, ntrees_mu = 2, ntrees_tau = 1,
+        fit = bcf(
+            X, xg_z, xg_y; propensity = nothing, ntrees_mu = 2, ntrees_tau = 1,
             nsave = 1, nburn = 300, seed = 11, adaptive_coding = true, min_arm_n = 3,
-            alpha_tau = 0.95, beta_tau = 1.0)
+            alpha_tau = 0.95, beta_tau = 1.0
+        )
         tree = fit.tau_trees[1][1]
         beta = fit.tau_coefficients[1][1]
         b0, b1 = fit.b0[1], fit.b1[1]
         scale = Float64(fit.mu_data.transform.scale)
         ystar = Float64.(fit.mu_data.y)
-        mu = [sum(t.value[leaf_node(t, fit.mu_data.bins, i)] for t in fit.mu_trees[1])
-              for i in 1:xg_n]
+        mu = [
+            sum(t.value[leaf_node(t, fit.mu_data.bins, i)] for t in fit.mu_trees[1])
+                for i in 1:xg_n
+        ]
         own = [beta[leaf_node(tree, fit.tau_data.bins, i)] for i in 1:xg_n]
         b = [t == 1 ? b1 : b0 for t in xg_z]
         resid = (ystar .- mu) ./ b .- (own .- own)      # one tree: no other trees
@@ -603,7 +660,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
             boxes = map(arms) do rows
                 s = sort(xg_x[rows])
                 t = length(s) ÷ 40
-                (s[t+1], s[end-t])
+                (s[t + 1], s[end - t])
             end
             lo, hi = maximum(first.(boxes)), minimum(last.(boxes))
             overlap = lo <= hi
@@ -618,8 +675,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
             delta = overlap && hi > lo ? hi - lo : maximum(xg_x[tr]) - minimum(xg_x[tr])
             Xall = vcat(Xn[ext, :], X[train, :])
             nn = length(ext) + length(train)
-            K = [xg_kernel(Xall[i, :], Xall[j, :], path, fill(delta, length(path)), tau, 0.1)
-                 for i in 1:nn, j in 1:nn]
+            K = [
+                xg_kernel(Xall[i, :], Xall[j, :], path, fill(delta, length(path)), tau, 0.1)
+                    for i in 1:nn, j in 1:nn
+            ]
             m, C = xg_conditional(K, length(ext), beta[leaf], resid[train], noise[train])
             want_mean[ext] .= scale * (b1 - b0) .* m
             want_var[ext] .= (scale * (b1 - b0))^2 .* diag(C)
@@ -630,7 +689,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
         @test !isempty(inner)
         g = StableRNG(13)
         before = copy(g)
-        @test cate_gp(fit, X, Xn[inner, :]; rng = g) ≈ cate(fit, Xn[inner, :]) rtol = 1e-12
+        @test cate_gp(fit, X, Xn[inner, :]; rng = g) ≈ cate(fit, Xn[inner, :]) rtol = 1.0e-12
         @test rand(g) == rand(before)
         R = 4000
         sims = zeros(R, nr)
@@ -641,7 +700,7 @@ xg_kernel(a, b, active, delta, tau, theta) =
         for i in 1:nr
             if want_var[i] == 0
                 @test all(==(sims[1, i]), sims[:, i])
-                @test sims[1, i] ≈ want_mean[i] rtol = 1e-11
+                @test sims[1, i] ≈ want_mean[i] rtol = 1.0e-11
             else
                 m, v = mean(sims[:, i]), var(sims[:, i])
                 @test abs(m - want_mean[i]) / sqrt(want_var[i] / R) < XG_Z
@@ -652,8 +711,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
 
     @testset "cate_gp: interior rows, determinism, threads" begin
         X = reshape(xg_x, xg_n, 1)
-        fit = bcf(X, xg_z, xg_y; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
-            nsave = 15, nburn = 30, nchains = 2, seed = 13, min_arm_n = 3)
+        fit = bcf(
+            X, xg_z, xg_y; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+            nsave = 15, nburn = 30, nchains = 2, seed = 13, min_arm_n = 3
+        )
         Xn = [-2.0; 10.0; 20.0; 27.0;;]
         a = cate_gp(fit, X, Xn; rng = StableRNG(14))
         @test size(a) == (4, 30)
@@ -677,8 +738,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
         """
         project = Base.active_project()
         digests = map((1, 2)) do threads
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $code`,
-                "JULIA_NUM_THREADS" => string(threads))
+            cmd = addenv(
+                `$(Base.julia_cmd()) --project=$project -e $code`,
+                "JULIA_NUM_THREADS" => string(threads)
+            )
             read(cmd, String)
         end
         @test digests[1] == digests[2] && length(digests[1]) == 64
@@ -687,15 +750,19 @@ xg_kernel(a, b, active, delta, tau, theta) =
     @testset "bcf without min_arm_n is unchanged; fit format 11" begin
         X = reshape(xg_x, xg_n, 1)
         same(a, b) = isequal(BART._fit_document(a)["fit"], BART._fit_document(b)["fit"])
-        run(; kw...) = bcf(X, xg_z, xg_y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2,
-            nsave = 6, nburn = 4, nchains = 2, seed = 9, kw...)
+        run(; kw...) = bcf(
+            X, xg_z, xg_y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2,
+            nsave = 6, nburn = 4, nchains = 2, seed = 9, kw...
+        )
         plain = run()
         @test same(plain, run(; min_arm_n = nothing))
         # A rule that never binds changes nothing: with alternating arms and
         # two rows in every leaf, each child of a rule holds both arms.
         alt = Float64.(isodd.(1:xg_n))
-        fa(; kw...) = bcf(X, alt, xg_y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2,
-            nsave = 6, nburn = 4, seed = 9, min_leaf_n = 2, ngfr = 2, kw...)
+        fa(; kw...) = bcf(
+            X, alt, xg_y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2,
+            nsave = 6, nburn = 4, seed = 9, min_leaf_n = 2, ngfr = 2, kw...
+        )
         @test cate(fa(; min_arm_n = 1)) == cate(fa()) && fitted(fa(; min_arm_n = 1)) == fitted(fa())
         ruled = run(; min_arm_n = 3)
         back = BART._fit_from_document(BART._fit_document(ruled))
@@ -713,8 +780,10 @@ xg_kernel(a, b, active, delta, tau, theta) =
 
     @testset "refusals" begin
         X = reshape(xg_x, xg_n, 1)
-        kw = (propensity = nothing, ntrees_mu = 2, ntrees_tau = 2, nsave = 2, nburn = 2,
-            seed = 1)
+        kw = (
+            propensity = nothing, ntrees_mu = 2, ntrees_tau = 2, nsave = 2, nburn = 2,
+            seed = 1,
+        )
         msg(f) = try
             f()
             ""
@@ -724,35 +793,59 @@ xg_kernel(a, b, active, delta, tau, theta) =
         @test occursin("min_arm_n must be", msg(() -> bcf(X, xg_z, xg_y; kw..., min_arm_n = 0)))
         @test occursin("binary", msg(() -> bcf(X, xg_z .* 2, xg_y; kw..., min_arm_n = 1)))
         @test bcf(X, xg_z, xg_y; kw..., min_arm_n = 1) isa BCFFit
-        @test_throws BART.NotImplementedError bcf(X, hcat(xg_z, 1 .- xg_z), xg_y; kw...,
-            min_arm_n = 1)
+        @test_throws BART.NotImplementedError bcf(
+            X, hcat(xg_z, 1 .- xg_z), xg_y; kw...,
+            min_arm_n = 1
+        )
         @test_throws ArgumentError bcf(X, xg_z, xg_y; kw..., min_arm_n = 1.5)
         fit = bcf(X, xg_z, xg_y; kw...)
-        @test_throws ArgumentError cate_gp(fit, X[1:end-1, :], X)
+        @test_throws ArgumentError cate_gp(fit, X[1:(end - 1), :], X)
         @test_throws ArgumentError cate_gp(fit, reverse(X; dims = 1), X)
         @test_throws ArgumentError cate_gp(fit, X, [NaN;;])
         @test_throws ArgumentError cate_gp(fit, X, X; theta = -1.0)
         @test_throws ArgumentError cate_gp(fit, X, X; max_leaf_train = 0)
         @test_throws ArgumentError cate_gp(fit, X, X; hypercube = :range, hypercube_level = 0.9)
         @test_throws ArgumentError cate_gp(fit, X, X; propensity = fill(0.5, xg_n))
-        @test_throws BART.NotImplementedError cate_gp(bcf(X, xg_z, xg_y .> 1; kw...,
-            outcome = ProbitOutcome()), X, X)
+        @test_throws BART.NotImplementedError cate_gp(
+            bcf(
+                X, xg_z, xg_y .> 1; kw...,
+                outcome = ProbitOutcome()
+            ), X, X
+        )
         @test_throws BART.NotImplementedError cate_gp(bcf(X, xg_z .* 2, xg_y; kw...), X, X)
-        @test_throws BART.NotImplementedError cate_gp(bcf(X, xg_z, xg_y; kw...,
-            weights = fill(2.0, xg_n)), X, X)
-        @test_throws BART.NotImplementedError cate_gp(bcf(X, xg_z, xg_y; kw...,
-            groups = repeat([1, 2], xg_n ÷ 2)), X, X)
-        @test_throws BART.NotImplementedError cate_gp(bcf(X, xg_z, xg_y; kw...,
-            ntrees_variance = 1), X, X)
-        @test_throws BART.NotImplementedError cate_gp(bcf(X, hcat(xg_z, 1 .- xg_z), xg_y; kw...),
-            X, X)
+        @test_throws BART.NotImplementedError cate_gp(
+            bcf(
+                X, xg_z, xg_y; kw...,
+                weights = fill(2.0, xg_n)
+            ), X, X
+        )
+        @test_throws BART.NotImplementedError cate_gp(
+            bcf(
+                X, xg_z, xg_y; kw...,
+                groups = repeat([1, 2], xg_n ÷ 2)
+            ), X, X
+        )
+        @test_throws BART.NotImplementedError cate_gp(
+            bcf(
+                X, xg_z, xg_y; kw...,
+                ntrees_variance = 1
+            ), X, X
+        )
+        @test_throws BART.NotImplementedError cate_gp(
+            bcf(X, hcat(xg_z, 1 .- xg_z), xg_y; kw...),
+            X, X
+        )
         arms = bcf(X, xg_z, xg_y; kw..., arm_variances = true)
         @test occursin("give tau", msg(() -> cate_gp(arms, X, X)))
         @test size(cate_gp(arms, X, X[1:2, :]; tau = 0.01)) == (2, 2)
         # With the propensity in the treatment forest both are needed.
         pm = bcf(X, xg_z, xg_y; kw..., propensity = fill(0.5, xg_n), include_pi = :moderate)
         @test_throws ArgumentError cate_gp(pm, X, X[1:2, :])
-        @test size(cate_gp(pm, X, X[1:2, :]; propensity_train = fill(0.5, xg_n),
-            propensity = [0.5, 0.5])) == (2, 2)
+        @test size(
+            cate_gp(
+                pm, X, X[1:2, :]; propensity_train = fill(0.5, xg_n),
+                propensity = [0.5, 0.5]
+            )
+        ) == (2, 2)
     end
 end

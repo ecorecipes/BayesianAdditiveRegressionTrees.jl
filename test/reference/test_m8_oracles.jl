@@ -27,8 +27,10 @@ m8o_group(name) = startswith(name, "f(") ? "f" : name
         results = Any[]
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                result = M8Equivalence.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "m8"); manifest = manifest)
+                result = M8Equivalence.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "m8"); manifest = manifest
+                )
                 realized = result["realized"]
                 data = M8Equivalence.workload(entry)
                 # The engine reports what was requested.
@@ -53,7 +55,7 @@ m8o_group(name) = startswith(name, "f(") ? "f" : name
                 data.kind === :recurrent && @test realized["tx_test_equal"] == "true"
                 data.kind in (:aft, :weighted) &&
                     @test parse(Int, realized["nsigma"]) ==
-                          result["burn"] + result["thin"] * result["nsave"]
+                    result["burn"] + result["thin"] * result["nsave"]
                 comparison = result["comparison"]
                 expected = entry["expected"]["short"]
                 for row in comparison["functionals"]
@@ -61,17 +63,25 @@ m8o_group(name) = startswith(name, "f(") ? "f" : name
                         @test row["verdict"] != "fail"
                     end
                 end
-                worst = maximum(row -> something(row["statistic"], 0.0),
-                    comparison["functionals"])
-                println(stderr, "  M8 oracle ", entry["id"], ": ", comparison["verdict"],
+                worst = maximum(
+                    row -> something(row["statistic"], 0.0),
+                    comparison["functionals"]
+                )
+                println(
+                    stderr, "  M8 oracle ", entry["id"], ": ", comparison["verdict"],
                     " (worst statistic ", round(worst; digits = 3), ", ",
-                    comparison["counts"], ")")
+                    comparison["counts"], ")"
+                )
                 push!(results, result)
             end
         end
         open(joinpath(output, "m8-oracles-short.json"), "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/m8-equivalence-manifest.json",
-                "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/m8-equivalence-manifest.json",
+                    "plan" => "short", "seed_label" => seed_label, "results" => results
+                ), 1
+            )
         end
     end
 end

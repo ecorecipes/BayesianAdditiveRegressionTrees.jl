@@ -24,12 +24,14 @@
 # this file and routes the bins directly; it is kept unchanged.
 
 # Every fit type, for the explicit refusals below.
-const _AnyFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
-    BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
-    FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit,LogLinearMultinomialFit,LogLinearCountFit}
+const _AnyFit = Union{
+    BARTFit, BasisFit, RandomEffectsFit, HeteroskedasticFit, CompositeFit,
+    BCFFit, CloglogFit, MultinomialFit, SurvivalFit, CompetingRisksFit, RecurrentFit, AFTFit,
+    FixedDepthFit, MultivariateFit, SoftFit, SoftVaryingFit, SoftPartialLinearFit, FlexFit, MIAFit,
+    BMAFit, ParticleGibbsFit, LogLinearMultinomialFit, LogLinearCountFit,
+}
 
-const _TimeToEventFit = Union{SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit}
+const _TimeToEventFit = Union{SurvivalFit, CompetingRisksFit, RecurrentFit, AFTFit}
 
 function _throw_verb_refused(verb::AbstractString, fit, reason::AbstractString)
     throw(ArgumentError("$verb is not defined for a $(nameof(typeof(fit))): $reason"))
@@ -51,7 +53,7 @@ function _binned_rows(data::BARTData{T}) where {T}
         K = length(c)
         for i in 1:n
             b = Int(data.bins[i, j])
-            X[i, j] = K == 0 ? 0.0 : b < K ? Float64(c[b+1]) : Float64(nextfloat(c[K]))
+            X[i, j] = K == 0 ? 0.0 : b < K ? Float64(c[b + 1]) : Float64(nextfloat(c[K]))
         end
     end
     return X
@@ -66,9 +68,9 @@ end
 # the caller.
 struct _PDDesign
     X::Any
-    map::Union{Nothing,PredictorMap}
+    map::Union{Nothing, PredictorMap}
     names::Vector{String}
-    rows::Union{Nothing,Vector{Int}}
+    rows::Union{Nothing, Vector{Int}}
 end
 
 _nrows(d::_PDDesign) = d.X isa AbstractMatrix ? size(d.X, 1) : length(first(d.X))
@@ -79,8 +81,12 @@ function _select_rows(X, rows::Vector{Int})
 end
 
 # The fit's own training rows, or `nothing` when it does not keep them.
-_pd_training(fit::Union{BARTFit,FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    RandomEffectsFit,BasisFit,CompositeFit,LogLinearMultinomialFit,LogLinearCountFit}) =
+_pd_training(
+    fit::Union{
+        BARTFit, FixedDepthFit, MultivariateFit, HeteroskedasticFit, CloglogFit,
+        RandomEffectsFit, BasisFit, CompositeFit, LogLinearMultinomialFit, LogLinearCountFit,
+    }
+) =
     (_binned_rows(fit.data), fit.data.preprocessing)
 # A particle-Gibbs fit with subset split rules keeps its training rows coded
 # only (as a `FlexFit`, whose predictors it shares): the caller passes `X`.
@@ -93,14 +99,14 @@ _pd_training(fit::SoftFit) = (_soft_untransform(fit), nothing)
 function _pd_training(fit::MIAFit)
     raw = _mia_training_raw(fit.design)
     p = size(raw, 2)
-    X = Matrix{Union{Missing,Float64}}(undef, size(raw, 1), p)
+    X = Matrix{Union{Missing, Float64}}(undef, size(raw, 1), p)
     for j in 1:p, i in axes(X, 1)
         x = raw[i, j]
         X[i, j] = isnan(x) ? missing : x
     end
     return X, nothing
 end
-_pd_training(::Union{FlexFit,BMAFit}) = nothing
+_pd_training(::Union{FlexFit, BMAFit}) = nothing
 
 _pd_names(fit::SoftFit) = ["x$j" for j in eachindex(fit.maps)]
 _pd_names(fit::MIAFit) = copy(fit.design.input_names)
@@ -129,7 +135,7 @@ end
 
 # The fit types whose prediction needs per-row inputs besides the predictors
 # (a basis, group labels, a treatment) take the training rows only.
-_pd_takes_new_rows(::Union{BasisFit,RandomEffectsFit,BCFFit}) = false
+_pd_takes_new_rows(::Union{BasisFit, RandomEffectsFit, BCFFit}) = false
 _pd_takes_new_rows(fit::CompositeFit) = fit.basis === nothing && fit.effects === nothing
 _pd_takes_new_rows(fit::ParticleGibbsFit) = !_pg_is_linear(fit)
 _pd_takes_new_rows(fit) = true
@@ -137,55 +143,80 @@ _pd_takes_new_rows(fit) = true
 function _pd_design(fit, X, rows)
     if X === nothing
         training = _pd_training(fit)
-        training === nothing && throw(ArgumentError(
-            "a $(nameof(typeof(fit))) does not keep its training predictors; pass the rows " *
-            "to average over as X (usually the training predictors)"))
+        training === nothing && throw(
+            ArgumentError(
+                "a $(nameof(typeof(fit))) does not keep its training predictors; pass the rows " *
+                    "to average over as X (usually the training predictors)"
+            )
+        )
         Xt, map = training
         names = map === nothing ? _pd_names(fit) : [v.name for v in map.variables]
         selected = _check_rows(rows, size(Xt, 1))
         return _PDDesign(Xt[selected, :], map, names, selected)
     end
-    _pd_takes_new_rows(fit) || throw(ArgumentError(
-        "partial dependence of a $(nameof(typeof(fit))) averages over its training rows, " *
-        "whose other inputs it keeps; X cannot be given (use rows to select training rows)"))
+    _pd_takes_new_rows(fit) || throw(
+        ArgumentError(
+            "partial dependence of a $(nameof(typeof(fit))) averages over its training rows, " *
+                "whose other inputs it keeps; X cannot be given (use rows to select training rows)"
+        )
+    )
     if fit isa BARTFit
         map = fit.data.preprocessing
         Xm = Matrix{Float64}(_model_matrix(fit.data, X))
-        size(Xm, 2) == length(map.column_names) || throw(ArgumentError(
-            "X must have the $(length(map.column_names)) model columns of the fit, got " *
-            "$(size(Xm, 2))"))
+        size(Xm, 2) == length(map.column_names) || throw(
+            ArgumentError(
+                "X must have the $(length(map.column_names)) model columns of the fit, got " *
+                    "$(size(Xm, 2))"
+            )
+        )
         selected = _check_rows(rows, size(Xm, 1))
         return _PDDesign(Xm[selected, :], map, [v.name for v in map.variables], nothing)
     end
     training = _pd_training(fit)
     map = training === nothing ? nothing : training[2]
     if map !== nothing
-        X isa AbstractMatrix || throw(ArgumentError(
-            "X must be a matrix with the $(length(map.column_names)) columns of the training " *
-            "predictors, got $(typeof(X))"))
-        size(X, 2) == length(map.column_names) || throw(ArgumentError(
-            "X must have the $(length(map.column_names)) columns of the training predictors, " *
-            "got $(size(X, 2))"))
+        X isa AbstractMatrix || throw(
+            ArgumentError(
+                "X must be a matrix with the $(length(map.column_names)) columns of the training " *
+                    "predictors, got $(typeof(X))"
+            )
+        )
+        size(X, 2) == length(map.column_names) || throw(
+            ArgumentError(
+                "X must have the $(length(map.column_names)) columns of the training predictors, " *
+                    "got $(size(X, 2))"
+            )
+        )
         selected = _check_rows(rows, size(X, 1))
-        return _PDDesign(Matrix{Float64}(X[selected, :]), map,
-            [v.name for v in map.variables], nothing)
+        return _PDDesign(
+            Matrix{Float64}(X[selected, :]), map,
+            [v.name for v in map.variables], nothing
+        )
     end
     names = _pd_names(fit)
     if X isa AbstractMatrix
-        size(X, 2) == length(names) || throw(ArgumentError(
-            "X must have the $(length(names)) predictors of the fit, got $(size(X, 2)) columns"))
+        size(X, 2) == length(names) || throw(
+            ArgumentError(
+                "X must have the $(length(names)) predictors of the fit, got $(size(X, 2)) columns"
+            )
+        )
         selected = _check_rows(rows, size(X, 1))
         Xs = X[selected, :]
-        Xs = any(ismissing, Xs) ? Matrix{Union{Missing,Float64}}(Xs) :
-             (eltype(Xs) <: Real ? Matrix{Float64}(Xs) : Xs)
+        Xs = any(ismissing, Xs) ? Matrix{Union{Missing, Float64}}(Xs) :
+            (eltype(Xs) <: Real ? Matrix{Float64}(Xs) : Xs)
         return _PDDesign(Xs, nothing, names, nothing)
     end
-    Tables.istable(X) || throw(ArgumentError(
-        "X must be a matrix or a Tables.jl table, got $(typeof(X))"))
+    Tables.istable(X) || throw(
+        ArgumentError(
+            "X must be a matrix or a Tables.jl table, got $(typeof(X))"
+        )
+    )
     table = Tables.columntable(X)
     selected = _check_rows(rows, length(first(table)))
-    return _PDDesign(_select_rows(table, selected), nothing, String.(collect(keys(table))),
-        nothing)
+    return _PDDesign(
+        _select_rows(table, selected), nothing, String.(collect(keys(table))),
+        nothing
+    )
 end
 
 # A variable of the design: its index, its name and its default grid.
@@ -196,18 +227,27 @@ function _pd_variable(design::_PDDesign, variable)
     end
     names = design.names
     index = if variable isa Integer && !(variable isa Bool)
-        1 <= variable <= length(names) || throw(ArgumentError(
-            "variable must be between 1 and $(length(names)), got $variable"))
+        1 <= variable <= length(names) || throw(
+            ArgumentError(
+                "variable must be between 1 and $(length(names)), got $variable"
+            )
+        )
         Int(variable)
-    elseif variable isa Union{AbstractString,Symbol}
+    elseif variable isa Union{AbstractString, Symbol}
         k = findfirst(==(String(variable)), names)
-        k === nothing && throw(ArgumentError(
-            "the fit has no input variable $(repr(String(variable))); its variables are " *
-            "$(repr(names))"))
+        k === nothing && throw(
+            ArgumentError(
+                "the fit has no input variable $(repr(String(variable))); its variables are " *
+                    "$(repr(names))"
+            )
+        )
         k
     else
-        throw(ArgumentError(
-            "variable must be an index or a name of an input variable, got $(repr(variable))"))
+        throw(
+            ArgumentError(
+                "variable must be an index or a name of an input variable, got $(repr(variable))"
+            )
+        )
     end
     column = _design_column(design, index)
     return index, names[index], ngrid -> _plain_default_grid(column, ngrid)
@@ -221,8 +261,11 @@ function _plain_default_grid(column, ngrid::Int)
     present = collect(skipmissing(column))
     if all(x -> x isa Real, present)
         sorted = sort!(filter(!isnan, Float64.(present)))
-        isempty(sorted) && throw(ArgumentError(
-            "the variable has no present value from which to form a grid; pass grid"))
+        isempty(sorted) && throw(
+            ArgumentError(
+                "the variable has no present value from which to form a grid; pass grid"
+            )
+        )
         quantiles = _percentiles(sorted)
         positions = unique(round.(Int, range(1, length(quantiles); length = ngrid)))
         return unique(quantiles[positions])
@@ -250,7 +293,7 @@ function _pd_set(design::_PDDesign, X, index::Int, value)
         return Y
     end
     if X isa AbstractMatrix
-        E = ismissing(value) ? Union{Missing,eltype(X)} : promote_type(eltype(X), typeof(value))
+        E = ismissing(value) ? Union{Missing, eltype(X)} : promote_type(eltype(X), typeof(value))
         Y = Matrix{E}(X)
         Y[:, index] .= Ref(value)
         return Y
@@ -261,8 +304,8 @@ end
 
 # ─── Draws at a set of rows: (nsave, nchains, nrows, K) ─────────────────────
 
-_draws4(a::AbstractArray{<:Real,3}) = reshape(Float64.(a), size(a)..., 1)
-_draws4(a::AbstractArray{<:Real,4}) = Float64.(a)
+_draws4(a::AbstractArray{<:Real, 3}) = reshape(Float64.(a), size(a)..., 1)
+_draws4(a::AbstractArray{<:Real, 4}) = Float64.(a)
 _draws4(a::AbstractArray) = (a = Float64.(a); ndims(a) == 3 ? reshape(a, size(a)..., 1) : a)
 
 # Draws in the units `predict(fit, X; draws = true)` reports. `rows` are the
@@ -272,12 +315,16 @@ _draws4(a::AbstractArray) = (a = Float64.(a); ndims(a) == 3 ? reshape(a, size(a)
 # ensemble `c + s f(x)` alone, as the one-variable method on the training rows
 # is: an offset is a known term of a row, not a function of the predictors.
 function _pd_predict(fit::BARTFit{T}, X, rows) where {T}
-    dest = Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, size(X, 1))
+    dest = Array{T, 3}(undef, fit.transition.nsave, fit.transition.nchains, size(X, 1))
     offset = fit.offset === nothing ? nothing : zeros(T, size(X, 1))
     return _draws4(_predict!(dest, fit, X; offset = offset))
 end
-_pd_predict(fit::Union{FixedDepthFit,MultivariateFit,HeteroskedasticFit,CloglogFit,
-    MultinomialFit,SoftFit,MIAFit,LogLinearMultinomialFit}, X, rows) =
+_pd_predict(
+    fit::Union{
+        FixedDepthFit, MultivariateFit, HeteroskedasticFit, CloglogFit,
+        MultinomialFit, SoftFit, MIAFit, LogLinearMultinomialFit,
+    }, X, rows
+) =
     _draws4(predict(fit, X; draws = true))
 # A particle-Gibbs fit with linear leaves: its own basis at the training rows.
 _pd_predict(fit::ParticleGibbsFit, X, rows) = _pg_is_linear(fit) ?
@@ -290,13 +337,21 @@ _pd_predict(fit::BasisFit, X, rows) =
     _draws4(predict(fit, X, fit.basis[rows, :]; draws = true))
 # A composite fit: its own basis rows and groups at the training rows `rows`
 # (`nothing` for the caller's rows of a fit that needs neither).
-_pd_predict(fit::CompositeFit, X, rows) = _draws4(predict(fit, X;
-    basis = fit.basis === nothing ? nothing : fit.basis[rows, :],
-    groups = fit.effects === nothing ? nothing : fit.labels[fit.groups[rows]],
-    rfx_basis = fit.effects === nothing ? nothing : fit.rfx_basis[rows, :], draws = true))
+_pd_predict(fit::CompositeFit, X, rows) = _draws4(
+    predict(
+        fit, X;
+        basis = fit.basis === nothing ? nothing : fit.basis[rows, :],
+        groups = fit.effects === nothing ? nothing : fit.labels[fit.groups[rows]],
+        rfx_basis = fit.effects === nothing ? nothing : fit.rfx_basis[rows, :], draws = true
+    )
+)
 _pd_predict(fit::RandomEffectsFit, X, rows) =
-    _draws4(predict(fit, X, fit.labels[fit.groups[rows]]; basis = fit.basis[rows, :],
-        draws = true))
+    _draws4(
+    predict(
+        fit, X, fit.labels[fit.groups[rows]]; basis = fit.basis[rows, :],
+        draws = true
+    )
+)
 # The CATE, `tau(x)`, of a causal fit: its draws are `nrows × ndraws`, chain
 # by chain.
 function _pd_predict(fit::BCFFit, X, rows)
@@ -306,9 +361,9 @@ function _pd_predict(fit::BCFFit, X, rows)
     values = _bcf_tau_draws(fit, bin_predictors(fit.tau_data, X))
     q = _bcf_q(fit)
     V = reshape(values, size(values, 1), q, :)
-    out = Array{Float64,4}(undef, fit.nsave, fit.nchains, size(V, 1), q)
+    out = Array{Float64, 4}(undef, fit.nsave, fit.nchains, size(V, 1), q)
     for a in 1:q, i in axes(V, 1), c in 1:fit.nchains, d in 1:fit.nsave
-        out[d, c, i, a] = V[i, a, (c-1)*fit.nsave+d]
+        out[d, c, i, a] = V[i, a, (c - 1) * fit.nsave + d]
     end
     return out
 end
@@ -352,13 +407,18 @@ end
 _drop_k(a::Array{Float64}) = size(a, ndims(a)) == 1 ? dropdims(a; dims = ndims(a)) : a
 
 function _check_grid(values, name)
-    (values isa AbstractVector && !isempty(values)) || throw(ArgumentError(
-        "grid must be a nonempty vector of values of $name, got $(repr(values))"))
+    (values isa AbstractVector && !isempty(values)) || throw(
+        ArgumentError(
+            "grid must be a nonempty vector of values of $name, got $(repr(values))"
+        )
+    )
     return collect(values)
 end
 
-function _partial_dependence(target, fit, design::_PDDesign, variable; grid, ngrid, level,
-    ice)
+function _partial_dependence(
+        target, fit, design::_PDDesign, variable; grid, ngrid, level,
+        ice
+    )
     index, name, default = _pd_variable(design, variable)
     ngrid_checked = _check_integer("ngrid", ngrid; min = 2)
     probability = _check_level(level)
@@ -373,8 +433,8 @@ function _partial_dependence(target, fit, design::_PDDesign, variable; grid, ngr
         D = _pd_predict(target, _pd_set(design, design.X, index, values[g]), design.rows)
         S, C, _, K = size(D)
         if draws === nothing
-            draws = Array{Float64,4}(undef, S, C, G, K)
-            ice && (ice_draws = Array{Float64,5}(undef, S, C, n, G, K))
+            draws = Array{Float64, 4}(undef, S, C, G, K)
+            ice && (ice_draws = Array{Float64, 5}(undef, S, C, n, G, K))
         end
         for k in 1:K, c in 1:C, s in 1:S
             draws[s, c, g, k] = sum(view(D, s, c, :, k)) / n
@@ -383,36 +443,56 @@ function _partial_dependence(target, fit, design::_PDDesign, variable; grid, ngr
     end
     bands = _has_draws(fit)
     mean, lower, upper = _summarise_draws(draws, tail)
-    result = (variable = name, grid = values, draws = bands ? _drop_k(draws) : nothing,
+    result = (
+        variable = name, grid = values, draws = bands ? _drop_k(draws) : nothing,
         mean = _drop_k(mean), lower = bands ? _drop_k(lower) : nothing,
-        upper = bands ? _drop_k(upper) : nothing)
+        upper = bands ? _drop_k(upper) : nothing,
+    )
     ice || return result
     ice_mean, ice_lower, ice_upper = _summarise_draws(ice_draws, tail)
     rows = design.rows === nothing ? collect(1:n) : design.rows
-    return merge(result, (rows = rows, ice_mean = _drop_k(ice_mean),
-        ice_lower = bands ? _drop_k(ice_lower) : nothing,
-        ice_upper = bands ? _drop_k(ice_upper) : nothing))
+    return merge(
+        result, (
+            rows = rows, ice_mean = _drop_k(ice_mean),
+            ice_lower = bands ? _drop_k(ice_lower) : nothing,
+            ice_upper = bands ? _drop_k(ice_upper) : nothing,
+        )
+    )
 end
 
-function _partial_dependence2(target, fit, design::_PDDesign, variables; grid, ngrid, level,
-    ice)
-    (variables isa Tuple && length(variables) == 2) || throw(ArgumentError(
-        "variables must be a tuple of two input variables, got $(repr(variables))"))
-    ice === false || throw(ArgumentError(
-        "ice curves are offered for one variable only; got ice = $(repr(ice)) with the two " *
-        "variables $(repr(variables))"))
+function _partial_dependence2(
+        target, fit, design::_PDDesign, variables; grid, ngrid, level,
+        ice
+    )
+    (variables isa Tuple && length(variables) == 2) || throw(
+        ArgumentError(
+            "variables must be a tuple of two input variables, got $(repr(variables))"
+        )
+    )
+    ice === false || throw(
+        ArgumentError(
+            "ice curves are offered for one variable only; got ice = $(repr(ice)) with the two " *
+                "variables $(repr(variables))"
+        )
+    )
     index1, name1, default1 = _pd_variable(design, variables[1])
     index2, name2, default2 = _pd_variable(design, variables[2])
-    index1 == index2 && throw(ArgumentError(
-        "the two variables must differ, got $(repr(variables)) (both $(repr(name1)))"))
+    index1 == index2 && throw(
+        ArgumentError(
+            "the two variables must differ, got $(repr(variables)) (both $(repr(name1)))"
+        )
+    )
     ngrid_checked = _check_integer("ngrid", ngrid; min = 2)
     probability = _check_level(level)
     grids = if grid === nothing
         (nothing, nothing)
     else
-        (grid isa Tuple && length(grid) == 2) || throw(ArgumentError(
-            "grid must be a tuple of two grids (or nothing in place of either), got " *
-            "$(repr(grid))"))
+        (grid isa Tuple && length(grid) == 2) || throw(
+            ArgumentError(
+                "grid must be a tuple of two grids (or nothing in place of either), got " *
+                    "$(repr(grid))"
+            )
+        )
         grid
     end
     values1 = _check_grid(grids[1] === nothing ? default1(ngrid_checked) : grids[1], name1)
@@ -425,7 +505,7 @@ function _partial_dependence2(target, fit, design::_PDDesign, variables; grid, n
         for g2 in 1:G2
             D = _pd_predict(target, _pd_set(design, X1, index2, values2[g2]), design.rows)
             S, C, _, K = size(D)
-            draws === nothing && (draws = Array{Float64,5}(undef, S, C, G1, G2, K))
+            draws === nothing && (draws = Array{Float64, 5}(undef, S, C, G1, G2, K))
             for k in 1:K, c in 1:C, s in 1:S
                 draws[s, c, g1, g2, k] = sum(view(D, s, c, :, k)) / n
             end
@@ -433,16 +513,20 @@ function _partial_dependence2(target, fit, design::_PDDesign, variables; grid, n
     end
     bands = _has_draws(fit)
     mean, lower, upper = _summarise_draws(draws, (1 - probability) / 2)
-    return (variables = (name1, name2), grids = (values1, values2),
+    return (
+        variables = (name1, name2), grids = (values1, values2),
         draws = bands ? _drop_k(draws) : nothing, mean = _drop_k(mean),
-        lower = bands ? _drop_k(lower) : nothing, upper = bands ? _drop_k(upper) : nothing)
+        lower = bands ? _drop_k(lower) : nothing, upper = bands ? _drop_k(upper) : nothing,
+    )
 end
 
 # The fit types with a generic method (every type with a prediction function
 # except `BARTFit`, whose one-variable method is in summaries.jl).
-const _PDFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
-    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,MIAFit,BMAFit,ParticleGibbsFit,
-    LogLinearMultinomialFit,LogLinearCountFit}
+const _PDFit = Union{
+    BasisFit, RandomEffectsFit, HeteroskedasticFit, CompositeFit, BCFFit,
+    CloglogFit, MultinomialFit, FixedDepthFit, MultivariateFit, SoftFit, MIAFit, BMAFit, ParticleGibbsFit,
+    LogLinearMultinomialFit, LogLinearCountFit,
+}
 
 """
     partial_dependence(fit, variable; grid = nothing, ngrid = 20, level = 0.95,
@@ -519,69 +603,93 @@ julia> size(pd2.draws), size(pd2.mean)
 ((10, 1, 2, 2), (2, 2))
 ```
 """
-function partial_dependence(fit::_PDFit, variable; grid = nothing, ngrid = nothing,
-    level = 0.95, ice = false, rows = nothing, X = nothing)
+function partial_dependence(
+        fit::_PDFit, variable; grid = nothing, ngrid = nothing,
+        level = 0.95, ice = false, rows = nothing, X = nothing
+    )
     design = _pd_design(fit, X, rows)
     if variable isa Tuple
-        return _partial_dependence2(fit, fit, design, variable; grid = grid,
-            ngrid = something(ngrid, 10), level = level, ice = ice)
+        return _partial_dependence2(
+            fit, fit, design, variable; grid = grid,
+            ngrid = something(ngrid, 10), level = level, ice = ice
+        )
     end
-    return _partial_dependence(fit, fit, design, variable; grid = grid,
-        ngrid = something(ngrid, 20), level = level, ice = ice)
+    return _partial_dependence(
+        fit, fit, design, variable; grid = grid,
+        ngrid = something(ngrid, 20), level = level, ice = ice
+    )
 end
 
-function partial_dependence(fit::FlexFit, variable; grid = nothing, ngrid = nothing,
-    level = 0.95, ice = false, rows = nothing, X = nothing, Z = nothing)
+function partial_dependence(
+        fit::FlexFit, variable; grid = nothing, ngrid = nothing,
+        level = 0.95, ice = false, rows = nothing, X = nothing, Z = nothing
+    )
     design = _pd_design(fit, X, rows)
     Zrows = Z === nothing ? nothing : _flex_select_z(Z, rows)
     target = _FlexPD(fit, Zrows)
     if variable isa Tuple
-        return _partial_dependence2(target, fit, design, variable; grid = grid,
-            ngrid = something(ngrid, 10), level = level, ice = ice)
+        return _partial_dependence2(
+            target, fit, design, variable; grid = grid,
+            ngrid = something(ngrid, 10), level = level, ice = ice
+        )
     end
-    return _partial_dependence(target, fit, design, variable; grid = grid,
-        ngrid = something(ngrid, 20), level = level, ice = ice)
+    return _partial_dependence(
+        target, fit, design, variable; grid = grid,
+        ngrid = something(ngrid, 20), level = level, ice = ice
+    )
 end
 
 function _flex_select_z(Z, rows)
     rows === nothing && return Z
     Z isa AbstractVector && return Z[rows]
     Z isa AbstractMatrix && return Z[rows, :]
-    throw(ArgumentError(
-        "with rows, Z must be a vector or a matrix of modifiers, got $(typeof(Z))"))
+    throw(
+        ArgumentError(
+            "with rows, Z must be a vector or a matrix of modifiers, got $(typeof(Z))"
+        )
+    )
 end
 
 # Two variables of a `BARTFit`, through the same generic computation.
 function _bart_partial_dependence2(fit::BARTFit, variables; grid, ngrid, level, ice, rows, X)
     design = _pd_design(fit, X, rows)
     _forests(fit)
-    return _partial_dependence2(fit, fit, design, variables; grid = grid,
-        ngrid = something(ngrid, 10), level = level, ice = ice)
+    return _partial_dependence2(
+        fit, fit, design, variables; grid = grid,
+        ngrid = something(ngrid, 10), level = level, ice = ice
+    )
 end
 
-function _bart_partial_dependence_rows(fit::BARTFit, variable; grid, ngrid, level, ice, rows,
-    X)
+function _bart_partial_dependence_rows(
+        fit::BARTFit, variable; grid, ngrid, level, ice, rows,
+        X
+    )
     design = _pd_design(fit, X, rows)
     _forests(fit)
-    return _partial_dependence(fit, fit, design, variable; grid = grid,
-        ngrid = something(ngrid, 20), level = level, ice = ice)
+    return _partial_dependence(
+        fit, fit, design, variable; grid = grid,
+        ngrid = something(ngrid, 20), level = level, ice = ice
+    )
 end
 
 partial_dependence(fit::_TimeToEventFit, variable; kwargs...) = _throw_verb_refused(
     "partial_dependence", fit,
     "its regression function is that of a binary or Gaussian model on the person-time " *
-    "expansion of the data, with time as a predictor; summarise it with its survival, " *
-    "hazard or incidence functions over a grid of the predictors, or call " *
-    "partial_dependence on the underlying BARTFit (field `fit`, or `fit1` and `fit2`) for " *
-    "the latent function of the expanded design")
+        "expansion of the data, with time as a predictor; summarise it with its survival, " *
+        "hazard or incidence functions over a grid of the predictors, or call " *
+        "partial_dependence on the underlying BARTFit (field `fit`, or `fit1` and `fit2`) for " *
+        "the latent function of the expanded design"
+)
 
 # ─── Split counts and inclusion ─────────────────────────────────────────────
 
 # Rules of a heap-indexed fixed-depth tree: node `k` is internal when its
 # cut is nonzero and its parent is internal (the root has no parent); a
 # nonzero cut below a leaf is not part of the tree.
-function _fd_varcounts(var::Array{Int32,3}, cut::Array{Int32,3}, nsave::Int, nchains::Int,
-    p::Int)
+function _fd_varcounts(
+        var::Array{Int32, 3}, cut::Array{Int32, 3}, nsave::Int, nchains::Int,
+        p::Int
+    )
     ninternal, ntrees, ndraws = size(cut)
     counts = zeros(Int, nsave, nchains, p)
     internal = falses(ninternal)
@@ -589,8 +697,8 @@ function _fd_varcounts(var::Array{Int32,3}, cut::Array{Int32,3}, nsave::Int, nch
         c, d = divrem(slot - 1, nsave)
         for t in 1:ntrees
             for k in 1:ninternal
-                internal[k] = cut[k, t, slot] != 0 && (k == 1 || internal[k>>1])
-                internal[k] && (counts[d+1, c+1, var[k, t, slot]] += 1)
+                internal[k] = cut[k, t, slot] != 0 && (k == 1 || internal[k >> 1])
+                internal[k] && (counts[d + 1, c + 1, var[k, t, slot]] += 1)
             end
         end
     end
@@ -632,7 +740,7 @@ julia> size(counts), sum(counts[:, :, 2])
 ((10, 1, 2), 0)
 ```
 """
-varcount(fit::Union{FixedDepthFit,MultivariateFit}) =
+varcount(fit::Union{FixedDepthFit, MultivariateFit}) =
     _fd_varcounts(fit.var, fit.cut, fit.nsave, fit.nchains, size(fit.data.bins, 2))
 
 function varcount(fit::ParticleGibbsFit)
@@ -645,7 +753,7 @@ function varcount(fit::ParticleGibbsFit)
     for (k, forest) in enumerate(fit.forests)
         c, d = divrem(k - 1, nsave)
         for tree in view(forest, 1:ntrees), node in internal_nodes(tree)
-            counts[d+1, c+1, tree.variable[node]] += 1
+            counts[d + 1, c + 1, tree.variable[node]] += 1
         end
     end
     return counts
@@ -703,8 +811,12 @@ julia> inclusion.names, inclusion.inclusion_probability[2]
 (["x1", "x2"], 0.0)
 ```
 """
-function variable_inclusion(fit::Union{FixedDepthFit,MultivariateFit,ParticleGibbsFit,
-    LogLinearMultinomialFit,LogLinearCountFit}; by = :variable)
+function variable_inclusion(
+        fit::Union{
+            FixedDepthFit, MultivariateFit, ParticleGibbsFit,
+            LogLinearMultinomialFit, LogLinearCountFit,
+        }; by = :variable
+    )
     if fit isa ParticleGibbsFit && _pg_is_subset(fit)
         # Subset split rules: one model column per input variable.
         _check_choice("by", by, _INCLUSION_LEVELS)
@@ -778,22 +890,33 @@ julia> keys(rates), length(rates.overall)
 ```
 """
 function acceptance_rates(fit::FixedDepthFit)
-    fit.move_counts === nothing && throw(ArgumentError(
-        "this FixedDepthFit was saved in fit format 3, which did not record move counts; " *
-        "refit to obtain acceptance rates"))
+    fit.move_counts === nothing && throw(
+        ArgumentError(
+            "this FixedDepthFit was saved in fit format 3, which did not record move counts; " *
+                "refit to obtain acceptance rates"
+        )
+    )
     return _acceptance(fit.move_counts)
 end
 
-acceptance_rates(fit::MultivariateFit) = _acceptance((grow_proposed = fit.grow_proposed,
-    grow_accepted = fit.grow_accepted, prune_proposed = fit.prune_proposed,
-    prune_accepted = fit.prune_accepted))
+acceptance_rates(fit::MultivariateFit) = _acceptance(
+    (
+        grow_proposed = fit.grow_proposed,
+        grow_accepted = fit.grow_accepted, prune_proposed = fit.prune_proposed,
+        prune_accepted = fit.prune_accepted,
+    )
+)
 
 acceptance_rates(fit::ParticleGibbsFit) = (overall = 1 - fit.kept_fraction,)
 
 function acceptance_rates(fit::SoftFit)
     moves = Tuple(sort!(collect(keys(fit.acceptance))))
-    return NamedTuple{moves}(Tuple(_rate(fit.acceptance[m][2], fit.acceptance[m][1])
-                                   for m in moves))
+    return NamedTuple{moves}(
+        Tuple(
+            _rate(fit.acceptance[m][2], fit.acceptance[m][1])
+                for m in moves
+        )
+    )
 end
 
 acceptance_rates(fit::FlexFit) = _acceptance(fit.acceptance)
@@ -816,7 +939,7 @@ _acceptance_reason(fit) =
 # ─── Scalar functionals for convergence diagnostics and Chains ──────────────
 
 # The noise standard deviation draws of a fit (`nsave × nchains`), or nothing.
-_sigma_draws(fit::Union{BasisFit,RandomEffectsFit,FixedDepthFit}) =
+_sigma_draws(fit::Union{BasisFit, RandomEffectsFit, FixedDepthFit}) =
     Matrix{Float64}(fit.sigma)
 _sigma_draws(fit::BCFFit) = fit.outcome === :probit ? nothing : Matrix{Float64}(fit.sigma)
 _sigma_draws(fit::FlexFit) = fit.outcome === :gaussian && !_flex_heteroskedastic(fit) ?
@@ -851,7 +974,7 @@ end
 # output of the regression function (`mean_f`, or `mean_f[k]`), as `predict`
 # reports it; for a causal fit also the average treatment effect.
 function _scalar_functionals(fit)
-    out = Pair{String,Matrix{Float64}}[]
+    out = Pair{String, Matrix{Float64}}[]
     s = _sigma_draws(fit)
     s === nothing || push!(out, "sigma" => s)
     training = _pd_training(fit)
@@ -859,7 +982,7 @@ function _scalar_functionals(fit)
         # Subset split rules: the draws at the training rows are kept.
         S, C = _run_shape(fit)
         n = size(fit.draws, 1)
-        push!(out, "mean_f" => [sum(view(fit.draws, :, (c-1)*S+s)) / n for s in 1:S, c in 1:C])
+        push!(out, "mean_f" => [sum(view(fit.draws, :, (c - 1) * S + s)) / n for s in 1:S, c in 1:C])
     elseif training !== nothing
         X, _ = training
         rows = collect(1:size(X, 1))
@@ -874,7 +997,7 @@ function _scalar_functionals(fit)
     end
     # A sampled leaf scale (backlog gap 1): its standard deviation on the
     # transformed scale, as `leaf_scale` reports it.
-    if fit isa Union{BasisFit,CompositeFit} && fit.leaf_variance !== nothing
+    if fit isa Union{BasisFit, CompositeFit} && fit.leaf_variance !== nothing
         push!(out, "leaf_scale" => sqrt.(fit.leaf_variance))
     elseif fit isa BCFFit
         fit.mu_leaf_variance === nothing ||
@@ -892,8 +1015,10 @@ function _scalar_functionals(fit)
         if fit.tau0 !== nothing
             q = size(fit.tau0, 1)
             for a in 1:q
-                push!(out, (q == 1 ? "tau0" : "tau0[$a]") =>
-                    reshape(fit.tau0[a, :], fit.nsave, fit.nchains))
+                push!(
+                    out, (q == 1 ? "tau0" : "tau0[$a]") =>
+                        reshape(fit.tau0[a, :], fit.nsave, fit.nchains)
+                )
             end
         end
     end
@@ -904,21 +1029,31 @@ function _scalar_functionals(fit)
         values = reshape(cate(fit), size(fit.tau_data.bins, 1), q, :)
         n = size(values, 1)
         for a in 1:q
-            push!(out, (q == 1 ? "ate" : "ate[$a]") =>
-                [sum(view(values, :, a, (c-1)*fit.nsave+d)) / n
-                 for d in 1:fit.nsave, c in 1:fit.nchains])
+            push!(
+                out, (q == 1 ? "ate" : "ate[$a]") =>
+                    [
+                    sum(view(values, :, a, (c - 1) * fit.nsave + d)) / n
+                        for d in 1:fit.nsave, c in 1:fit.nchains
+                ]
+            )
         end
     end
     return out
 end
 
 # The MCMC fit types other than `BARTFit`.
-const _ChainsFit = Union{BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,BCFFit,
-    CloglogFit,MultinomialFit,FixedDepthFit,MultivariateFit,SoftFit,FlexFit,MIAFit,ParticleGibbsFit,
-    LogLinearMultinomialFit,LogLinearCountFit}
+const _ChainsFit = Union{
+    BasisFit, RandomEffectsFit, HeteroskedasticFit, CompositeFit, BCFFit,
+    CloglogFit, MultinomialFit, FixedDepthFit, MultivariateFit, SoftFit, FlexFit, MIAFit, ParticleGibbsFit,
+    LogLinearMultinomialFit, LogLinearCountFit,
+}
 
-_has_acceptance(::Union{MIAFit,MultivariateFit,ParticleGibbsFit,SoftFit,FlexFit,
-    LogLinearMultinomialFit,LogLinearCountFit}) = true
+_has_acceptance(
+    ::Union{
+        MIAFit, MultivariateFit, ParticleGibbsFit, SoftFit, FlexFit,
+        LogLinearMultinomialFit, LogLinearCountFit,
+    }
+) = true
 _has_acceptance(fit::FixedDepthFit) = fit.move_counts !== nothing
 _has_acceptance(fit) = false
 
@@ -968,8 +1103,10 @@ julia> diagnostics.parameters, diagnostics.computed   # MCMCDiagnosticTools is n
 (["sigma", "mean_f"], false)
 ```
 """
-function convergence_diagnostics(fit::_ChainsFit; rhat_threshold = _RHAT_THRESHOLD,
-    ess_threshold = _ESS_THRESHOLD)
+function convergence_diagnostics(
+        fit::_ChainsFit; rhat_threshold = _RHAT_THRESHOLD,
+        ess_threshold = _ESS_THRESHOLD
+    )
     rhat_limit = _check_positive("rhat_threshold", rhat_threshold)
     ess_limit = _check_positive("ess_threshold", ess_threshold)
     acceptance = _has_acceptance(fit) ? acceptance_rates(fit) : nothing
@@ -981,46 +1118,62 @@ function convergence_diagnostics(fit::_ChainsFit; rhat_threshold = _RHAT_THRESHO
     ess_tail = fill(NaN, m)
     warnings = String[]
     if !applicable(_rhat_ess, zeros(2, 1))
-        push!(warnings, "R-hat and effective sample sizes were not computed: load " *
-                        "MCMCDiagnosticTools (`using MCMCDiagnosticTools`) to compute them.")
-        return (computed = false, parameters = names, rhat = rhat, ess_bulk = ess_bulk,
-            ess_tail = ess_tail, acceptance = acceptance, warnings = warnings)
+        push!(
+            warnings, "R-hat and effective sample sizes were not computed: load " *
+                "MCMCDiagnosticTools (`using MCMCDiagnosticTools`) to compute them."
+        )
+        return (
+            computed = false, parameters = names, rhat = rhat, ess_bulk = ess_bulk,
+            ess_tail = ess_tail, acceptance = acceptance, warnings = warnings,
+        )
     end
     for (j, (name, draws)) in enumerate(functionals)
         r, b, t = _rhat_ess(draws)
         rhat[j], ess_bulk[j], ess_tail[j] = r, b, t
         if !(isfinite(r) && isfinite(b) && isfinite(t))
-            push!(warnings, "R-hat or the effective sample sizes of $name could not be " *
-                            "computed from $(size(draws, 1)) draws in $(size(draws, 2)) " *
-                            "chain(s); save more draws.")
+            push!(
+                warnings, "R-hat or the effective sample sizes of $name could not be " *
+                    "computed from $(size(draws, 1)) draws in $(size(draws, 2)) " *
+                    "chain(s); save more draws."
+            )
         end
-        isfinite(r) && r > rhat_limit && push!(warnings,
+        isfinite(r) && r > rhat_limit && push!(
+            warnings,
             "R-hat of $name is $(round(r; digits = 3)), above $rhat_limit: the chains " *
-            "disagree or have not mixed; run longer chains or more of them before using the fit.")
-        isfinite(b) && b < ess_limit && push!(warnings,
+                "disagree or have not mixed; run longer chains or more of them before using the fit."
+        )
+        isfinite(b) && b < ess_limit && push!(
+            warnings,
             "The bulk effective sample size of $name is $(round(b; digits = 1)), below " *
-            "$ess_limit: posterior means and intervals are imprecise; save more draws.")
-        isfinite(t) && t < ess_limit && push!(warnings,
+                "$ess_limit: posterior means and intervals are imprecise; save more draws."
+        )
+        isfinite(t) && t < ess_limit && push!(
+            warnings,
             "The tail effective sample size of $name is $(round(t; digits = 1)), below " *
-            "$ess_limit: interval endpoints are imprecise; save more draws.")
+                "$ess_limit: interval endpoints are imprecise; save more draws."
+        )
     end
-    return (computed = true, parameters = names, rhat = rhat, ess_bulk = ess_bulk,
-        ess_tail = ess_tail, acceptance = acceptance, warnings = warnings)
+    return (
+        computed = true, parameters = names, rhat = rhat, ess_bulk = ess_bulk,
+        ess_tail = ess_tail, acceptance = acceptance, warnings = warnings,
+    )
 end
 
 convergence_diagnostics(fit::BMAFit; kwargs...) = _throw_verb_refused(
     "convergence_diagnostics", fit,
     "BART-BMA searches for models greedily and averages over Occam's window; it has no " *
-    "Markov chain to diagnose")
+        "Markov chain to diagnose"
+)
 convergence_diagnostics(fit::_TimeToEventFit; kwargs...) = _throw_verb_refused(
     "convergence_diagnostics", fit,
     "call it on the underlying BARTFit (field `fit`, or `fit1` and `fit2`), which holds " *
-    "the chains")
+        "the chains"
+)
 
 # SoftBart's two models (backlog gap 8): their regression function needs the
 # modifier z or the linear covariates Z besides X, which the shared summaries
 # do not take; the draws are in the fit.
-const _SoftModelFit = Union{SoftVaryingFit,SoftPartialLinearFit}
+const _SoftModelFit = Union{SoftVaryingFit, SoftPartialLinearFit}
 const _SOFT_MODEL_REASON = "its regression function also depends on z or Z; use " *
     "predict(fit, X, z) with chosen rows, varying_coefficients (SoftVaryingFit), or the " *
     "draws in `fit.sigma` and `fit.coefficients`"
@@ -1028,18 +1181,24 @@ convergence_diagnostics(fit::_SoftModelFit; kwargs...) =
     _throw_verb_refused("convergence_diagnostics", fit, _SOFT_MODEL_REASON)
 partial_dependence(fit::_SoftModelFit, variable; kwargs...) =
     _throw_verb_refused("partial_dependence", fit, _SOFT_MODEL_REASON)
-_chains_functionals(fit::_SoftModelFit) = _throw_verb_refused("Chains", fit,
-    _SOFT_MODEL_REASON)
+_chains_functionals(fit::_SoftModelFit) = _throw_verb_refused(
+    "Chains", fit,
+    _SOFT_MODEL_REASON
+)
 
 # For the MCMCChains extension: the functionals and their iteration numbers,
 # or an explicit refusal.
 function _chains_functionals(fit::_ChainsFit)
     return _scalar_functionals(fit), _saved_iterations(fit)
 end
-_chains_functionals(fit::BMAFit) = _throw_verb_refused("Chains", fit,
-    "BART-BMA has no posterior draws")
-_chains_functionals(fit::_TimeToEventFit) = _throw_verb_refused("Chains", fit,
-    "call Chains on the underlying BARTFit (field `fit`, or `fit1` and `fit2`)")
+_chains_functionals(fit::BMAFit) = _throw_verb_refused(
+    "Chains", fit,
+    "BART-BMA has no posterior draws"
+)
+_chains_functionals(fit::_TimeToEventFit) = _throw_verb_refused(
+    "Chains", fit,
+    "call Chains on the underlying BARTFit (field `fit`, or `fit1` and `fit2`)"
+)
 
 # ─── The sharded probit model (gap 31) ──────────────────────────────────────
 # A `ShardedFit` pools the draws of independent fits to different rows; its
@@ -1048,8 +1207,8 @@ _chains_functionals(fit::_TimeToEventFit) = _throw_verb_refused("Chains", fit,
 # as one posterior refuse it by name.
 
 const _SHARD_VERB_REASON = "its draws pool independent fits to different shards of " *
-                           "the rows, whose chains do not share a target; call it on " *
-                           "each shard's BARTFit in `fit.fits`"
+    "the rows, whose chains do not share a target; call it on " *
+    "each shard's BARTFit in `fit.fits`"
 
 partial_dependence(fit::ShardedFit, variable; kwargs...) =
     _throw_verb_refused("partial_dependence", fit, _SHARD_VERB_REASON)

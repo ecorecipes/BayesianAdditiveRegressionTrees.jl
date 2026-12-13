@@ -25,9 +25,13 @@ end
     configurations = [
         (name = "Float64", kwargs = (ntrees = 25, seed = 1)),
         (name = "Float32", kwargs = (ntrees = 25, seed = 2, float_type = Float32)),
-        (name = "min_leaf_n = 5, max_depth = 3, unequal move weights",
-            kwargs = (ntrees = 10, seed = 3, min_leaf_n = 5, max_depth = 3,
-                grow_weight = 0.3, prune_weight = 0.7)),
+        (
+            name = "min_leaf_n = 5, max_depth = 3, unequal move weights",
+            kwargs = (
+                ntrees = 10, seed = 3, min_leaf_n = 5, max_depth = 3,
+                grow_weight = 0.3, prune_weight = 0.7,
+            ),
+        ),
         (name = "prior only", kwargs = (ntrees = 10, seed = 4, prior_only = true)),
         (name = "caller-supplied generator", kwargs = (ntrees = 10, rng = StableRNG(9))),
         (name = "no periodic check", kwargs = (ntrees = 10, seed = 5, check_every = 0)),
@@ -54,7 +58,7 @@ end
             @test after.grow_accepted > before.grow_accepted
             @test after.prune_accepted > before.prune_accepted
             @test after.grow_proposed - after.grow_accepted >
-                  before.grow_proposed - before.grow_accepted
+                before.grow_proposed - before.grow_accepted
             @test validate_sampler(sampler)
             # No tree outgrew the reserved capacity, which is what the
             # zero-allocation statement is conditional on.
@@ -89,8 +93,8 @@ end
         @test (@inferred fitted(fit)) isa Vector{Float64}
         @test (@inferred credible_interval(fit, X)) isa NamedTuple
         @test (@inferred tree_sizes(fit)) isa Matrix{Float64}
-        @test (@inferred varcount(fit)) isa Array{Int,3}
+        @test (@inferred varcount(fit)) isa Array{Int, 3}
         @test (@inferred acceptance_rates(fit)) isa NamedTuple
-        @test (@inferred posterior_predictive(fit, X; rng = Xoshiro(1))) isa Array{Float64,3}
+        @test (@inferred posterior_predictive(fit, X; rng = Xoshiro(1))) isa Array{Float64, 3}
     end
 end

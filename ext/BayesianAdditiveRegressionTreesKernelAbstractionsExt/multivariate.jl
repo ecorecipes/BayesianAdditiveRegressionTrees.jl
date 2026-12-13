@@ -27,7 +27,7 @@
 # with a dense error precision, `d` the reciprocal error scales).
 _mv_nquantities(mode::Int, K::Int) = mode == 0 ? K : mode == 1 ? 2K : 2K * K
 
-struct _MVKernel{T,I,BK,MT,MI,MB,VI,AT,LT} <: BART._MVEngine
+struct _MVKernel{T, I, BK, MT, MI, MB, VI, AT, LT} <: BART._MVEngine
     backend::BK
     target::MT          # K x n
     residual::MT        # K x n
@@ -43,7 +43,7 @@ struct _MVKernel{T,I,BK,MT,MI,MB,VI,AT,LT} <: BART._MVEngine
     leafbuf::LT         # K x nnodes x ntrees leaf values, for the refresh
     hparams::Vector{Int32}
     htables::Vector{Int32}
-    hpartial::Array{T,3}
+    hpartial::Array{T, 3}
     hcount::Vector{Int32}
     ngroups::Int
     nnodes::Int
@@ -59,7 +59,7 @@ function BART._mv_engine(device::KA.Backend, s::BART.MultivariateSampler{T}) whe
     upload(x) = (a = KA.allocate(device, eltype(x), size(x)); copyto!(a, x); a)
     K, n = size(s.residual)
     mode = s.weight_mode === :het ? 2 :
-           (s.mask_mode === :none && s.weight_mode === :none) ? 0 : 1
+        (s.mask_mode === :none && s.weight_mode === :none) ? 0 : 1
     weight = if mode == 0
         zeros(T, 1, 1)
     elseif mode == 2
@@ -96,21 +96,27 @@ function BART._mv_engine(device::KA.Backend, s::BART.MultivariateSampler{T}) whe
     wdev = upload(weight)
     offset = upload(reshape(copy(s.offset), K, 1))
     KA.synchronize(device)
-    return _MVKernel{T,I,typeof(device),typeof(target),typeof(index),typeof(bins),
-        typeof(params),typeof(partial),typeof(leafbuf)}(device, target, residual, index,
+    return _MVKernel{
+        T, I, typeof(device), typeof(target), typeof(index), typeof(bins),
+        typeof(params), typeof(partial), typeof(leafbuf),
+    }(
+        device, target, residual, index,
         bins, wdev, offset, params, tables, delta, partial, partial_count, leafbuf,
         zeros(Int32, 8), zeros(Int32, 2 * nnodes), zeros(T, nq, maxslots, ngroups),
-        zeros(Int32, ngroups), ngroups, nnodes, mode, nq)
+        zeros(Int32, ngroups), ngroups, nnodes, mode, nq
+    )
 end
 
 # One pass over the rows: apply the decision on the previous tree (if
 # `prev > 0`) to the residuals and its leaf indices, route the current tree
 # through its proposed grow, and sum the quantities of `MODE` by slot,
 # counting the rows of `count_node`.
-@kernel function _mv_pass_kernel!(partial, partial_count, residual, index, @Const(bins),
-    @Const(weight), @Const(params), @Const(tables), @Const(delta), n::Int, G::Int,
-    nnodes::Int, ::Val{K}, ::Val{NQ}, ::Val{S}, ::Val{W},
-    ::Val{MODE}) where {K,NQ,S,W,MODE}
+@kernel function _mv_pass_kernel!(
+        partial, partial_count, residual, index, @Const(bins),
+        @Const(weight), @Const(params), @Const(tables), @Const(delta), n::Int, G::Int,
+        nnodes::Int, ::Val{K}, ::Val{NQ}, ::Val{S}, ::Val{W},
+        ::Val{MODE}
+    ) where {K, NQ, S, W, MODE}
     lid = @index(Local, Linear)
     gid = @index(Group, Linear)
     item = @index(Global, Linear)
@@ -201,8 +207,10 @@ end
 end
 
 # Apply the decision on the last tree of a sweep to every row.
-@kernel function _mv_apply_kernel!(residual, index, @Const(tables), @Const(delta),
-    prev::Int, nnodes::Int, ::Val{K}) where {K}
+@kernel function _mv_apply_kernel!(
+        residual, index, @Const(tables), @Const(delta),
+        prev::Int, nnodes::Int, ::Val{K}
+    ) where {K}
     i = @index(Global, Linear)
     b = Int(index[i, prev])
     for j in 1:K
@@ -213,8 +221,10 @@ end
 
 # Recompute the residuals from the targets and the trees, in the host's order
 # (`src/fixeddepth_mv.jl`, `_mv_refresh!`).
-@kernel function _mv_refresh_kernel!(residual, @Const(target), @Const(offset),
-    @Const(index), @Const(leaf), ntrees::Int, ::Val{K}) where {K}
+@kernel function _mv_refresh_kernel!(
+        residual, @Const(target), @Const(offset),
+        @Const(index), @Const(leaf), ntrees::Int, ::Val{K}
+    ) where {K}
     i = @index(Global, Linear)
     for j in 1:K
         f = zero(eltype(residual))
@@ -225,8 +235,10 @@ end
     end
 end
 
-function _mv_upload_tables!(e::_MVKernel, s, prev::Int, cur::Int, move, nslots::Int,
-    count_node::Int)
+function _mv_upload_tables!(
+        e::_MVKernel, s, prev::Int, cur::Int, move, nslots::Int,
+        count_node::Int
+    )
     hp = e.hparams
     hp[1] = prev
     hp[2] = cur
@@ -245,15 +257,19 @@ function _mv_upload_tables!(e::_MVKernel, s, prev::Int, cur::Int, move, nslots::
     return nothing
 end
 
-function BART._mv_dev_pass!(e::_MVKernel{T}, s::BART.MultivariateSampler, prev::Int,
-    cur::Int, move::BART._FDMove, nslots::Int, count_node::Int) where {T}
+function BART._mv_dev_pass!(
+        e::_MVKernel{T}, s::BART.MultivariateSampler, prev::Int,
+        cur::Int, move::BART._FDMove, nslots::Int, count_node::Int
+    ) where {T}
     _mv_upload_tables!(e, s, prev, cur, move, nslots, count_node)
     K = size(s.residual, 1)
     S = size(e.partial, 2)
     kernel! = _mv_pass_kernel!(e.backend, _WG)
-    kernel!(e.partial, e.partial_count, e.residual, e.index, e.bins, e.weight, e.params,
+    kernel!(
+        e.partial, e.partial_count, e.residual, e.index, e.bins, e.weight, e.params,
         e.tables, e.delta, size(e.residual, 2), e.ngroups * _WG, e.nnodes, Val(K),
-        Val(e.nq), Val(S), Val(_WG), Val(e.mode); ndrange = e.ngroups * _WG)
+        Val(e.nq), Val(S), Val(_WG), Val(e.mode); ndrange = e.ngroups * _WG
+    )
     KA.synchronize(e.backend)
     copyto!(e.hpartial, e.partial)
     copyto!(e.hcount, e.partial_count)
@@ -269,7 +285,11 @@ end
 # sampler's slot sums.
 function _mv_fold!(s::BART.MultivariateSampler, e::_MVKernel, nslots::Int, K::Int)
     hp = e.hpartial
-    total(q, k) = (x = 0.0; for g in 1:e.ngroups; x += Float64(hp[q, k, g]); end; x)
+    total(q, k) = (
+        x = 0.0; for g in 1:e.ngroups
+            x += Float64(hp[q, k, g])
+        end; x
+    )
     for k in 1:nslots
         if e.mode == 2
             for bb in 1:K, a in 1:K
@@ -290,8 +310,10 @@ end
 function BART._mv_dev_finish!(e::_MVKernel, s::BART.MultivariateSampler, prev::Int)
     _mv_upload_tables!(e, s, prev, 0, nothing, 1, 0)
     kernel! = _mv_apply_kernel!(e.backend, _WG)
-    kernel!(e.residual, e.index, e.tables, e.delta, prev, e.nnodes,
-        Val(size(s.residual, 1)); ndrange = size(e.residual, 2))
+    kernel!(
+        e.residual, e.index, e.tables, e.delta, prev, e.nnodes,
+        Val(size(s.residual, 1)); ndrange = size(e.residual, 2)
+    )
     KA.synchronize(e.backend)
     copyto!(s.residual, e.residual)
     return nothing
@@ -300,8 +322,10 @@ end
 function BART._mv_dev_refresh!(e::_MVKernel, s::BART.MultivariateSampler)
     copyto!(e.leafbuf, s.leaf)
     kernel! = _mv_refresh_kernel!(e.backend, _WG)
-    kernel!(e.residual, e.target, e.offset, e.index, e.leafbuf, size(s.leaf, 3),
-        Val(size(s.residual, 1)); ndrange = size(e.residual, 2))
+    kernel!(
+        e.residual, e.target, e.offset, e.index, e.leafbuf, size(s.leaf, 3),
+        Val(size(s.residual, 1)); ndrange = size(e.residual, 2)
+    )
     KA.synchronize(e.backend)
     copyto!(s.residual, e.residual)
     return nothing
@@ -324,8 +348,10 @@ end
 
 # The offset plus the forest of every draw, in the host's order
 # (`_mv_forest_draws`): from zero, tree by tree, then the offset.
-@kernel function _mv_predict_kernel!(out, @Const(bins), @Const(var), @Const(cut),
-    @Const(leaf), @Const(offset), ninternal::Int, ntrees::Int, ::Val{K}) where {K}
+@kernel function _mv_predict_kernel!(
+        out, @Const(bins), @Const(var), @Const(cut),
+        @Const(leaf), @Const(offset), ninternal::Int, ntrees::Int, ::Val{K}
+    ) where {K}
     i, d = @index(Global, NTuple)
     for j in 1:K
         out[j, i, d] = zero(eltype(out))
@@ -344,8 +370,10 @@ end
     end
 end
 
-function BART._mv_dev_forest_draws(device::KA.Backend, fit::BART.MultivariateFit{T},
-    bins::AbstractMatrix) where {T}
+function BART._mv_dev_forest_draws(
+        device::KA.Backend, fit::BART.MultivariateFit{T},
+        bins::AbstractMatrix
+    ) where {T}
     _fd_check_backend(device, T)
     upload(x) = (a = KA.allocate(device, eltype(x), size(x)); copyto!(a, x); a)
     K = length(fit.outcome_types)
@@ -354,9 +382,11 @@ function BART._mv_dev_forest_draws(device::KA.Backend, fit::BART.MultivariateFit
     out = KA.zeros(device, T, K, nrows, ndraws)
     (nrows == 0 || ndraws == 0) && return Array(out)
     kernel! = _mv_predict_kernel!(device)
-    kernel!(out, upload(Matrix(bins)), upload(fit.var), upload(fit.cut), upload(fit.leaf),
+    kernel!(
+        out, upload(Matrix(bins)), upload(fit.var), upload(fit.cut), upload(fit.leaf),
         upload(T.(fit.priors.offset)), BART._fd_ninternal(fit.max_depth),
-        size(fit.cut, 2), Val(K); ndrange = (nrows, ndraws))
+        size(fit.cut, 2), Val(K); ndrange = (nrows, ndraws)
+    )
     KA.synchronize(device)
     return Array(out)
 end

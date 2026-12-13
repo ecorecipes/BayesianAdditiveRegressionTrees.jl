@@ -34,8 +34,10 @@
         set_offset!(sampler, fill(2.0, 6))
         @test fitted(sampler) ≈ before
         @test validate_sampler(sampler)
-        @test sampler.target ≈ BART.transform_response.(Ref(sampler.data.transform),
-            y6 .+ 1.0)
+        @test sampler.target ≈ BART.transform_response.(
+            Ref(sampler.data.transform),
+            y6 .+ 1.0
+        )
         set_offset!(sampler, nothing)
         @test isempty(sampler.offsets) && validate_sampler(sampler)
         set_weights!(sampler, fill(2.0, 6))
@@ -52,8 +54,10 @@
         @test_throws ArgumentError set_offset!(sampler, ones(5))
         @test_throws ArgumentError set_weights!(sampler, -ones(6))
         @test_throws ArgumentError set_weights!(sampler, ones(6); weight_convention = :other)
-        probit = BARTSampler(X6, [0, 1, 1, 0, 1, 0]; outcome = ProbitOutcome(), ntrees = 2,
-            seed = 1)
+        probit = BARTSampler(
+            X6, [0, 1, 1, 0, 1, 0]; outcome = ProbitOutcome(), ntrees = 2,
+            seed = 1
+        )
         @test_throws BART.NotImplementedError set_weights!(probit, ones(6))
         @test_throws ArgumentError set_response!(probit, [0, 1, 2, 0, 1, 0])
         # The sweep after a replacement allocates nothing.
@@ -67,17 +71,23 @@
         m, k, sigest, s0 = 2, 1.5, 0.6, 0.4
         sampler = BARTSampler(X6, y6; ntrees = m, k = k, sigest = sigest, seed = 3)
         transform = sampler.data.transform
-        support = TreeReference.Support(Matrix{Float64}(X6), deepcopy(sampler.data.cutpoints),
-            sampler.prior.alpha, sampler.prior.beta, nothing, 1, [1.0])
+        support = TreeReference.Support(
+            Matrix{Float64}(X6), deepcopy(sampler.data.cutpoints),
+            sampler.prior.alpha, sampler.prior.beta, nothing, 1, [1.0]
+        )
         enumerated = TreeReference.enumerate_trees(support)
         trees = first.(enumerated)
         tau2 = Float64(sampler.tau2)
         n = 6
-        functionals = state -> [(s0^2, fill(s0^2, n)),
-            M5EnsembleReference.probe_functional(support, trees, state, probes6[2, :], tau2, m)]
-        reference = M5EnsembleReference.posterior(support, Float64.(sampler.data.y), m, tau2,
+        functionals = state -> [
+            (s0^2, fill(s0^2, n)),
+            M5EnsembleReference.probe_functional(support, trees, state, probes6[2, :], tau2, m),
+        ]
+        reference = M5EnsembleReference.posterior(
+            support, Float64.(sampler.data.y), m, tau2,
             sampler.model.nu, sampler.model.lambda; extra_cov = fill(s0^2, n, n),
-            functionals = functionals, enumerated = enumerated)
+            functionals = functionals, enumerated = enumerated
+        )
         tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(trees))
         state_index = Dict(state => i for (i, state) in enumerate(reference.states))
         nstates = length(reference.states)
@@ -103,14 +113,18 @@
             outer_step!()
             state = Tuple(tree_index[tree_key(t.tree)] for t in sampler.trees)
             means[batch, state_index[state]] += 1
-            means[batch, nstates+1] += theta
-            means[batch, nstates+2] += theta^2
-            means[batch, nstates+3] += (predict(sampler, probes6[2:2, :])[1] -
-                                        transform.offset) / transform.scale
+            means[batch, nstates + 1] += theta
+            means[batch, nstates + 2] += theta^2
+            means[batch, nstates + 3] += (
+                predict(sampler, probes6[2:2, :])[1] -
+                    transform.offset
+            ) / transform.scale
         end
         means ./= batch_length
-        exact = vcat(reference.probabilities, reference.functional_mean[1],
-            reference.functional_second[1], reference.functional_mean[2])
+        exact = vcat(
+            reference.probabilities, reference.functional_mean[1],
+            reference.functional_second[1], reference.functional_mean[2]
+        )
         estimate, mcse = m3_batch_summary(means)
         worst = 0.0
         for j in eachindex(exact)
@@ -119,8 +133,10 @@
             @test abs(estimate[j] - exact[j]) <= 5 * mcse[j]
         end
         @test validate_sampler(sampler)
-        REFERENCE_MODE.progress && println(stderr, "  outer Gibbs through set_offset!: ",
-            "worst |z| ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  outer Gibbs through set_offset!: ",
+            "worst |z| ", round(worst; digits = 2)
+        )
     end
 
     @testset "set_response! and set_weights! condition on the new data" begin
@@ -131,19 +147,27 @@
             sample!(sampler, 200)
             set_response!(sampler, y_new)
             use_weights && set_weights!(sampler, weights)
-            support = TreeReference.Support(Matrix{Float64}(X6),
+            support = TreeReference.Support(
+                Matrix{Float64}(X6),
                 deepcopy(sampler.data.cutpoints), sampler.prior.alpha, sampler.prior.beta,
-                nothing, 1, [1.0])
+                nothing, 1, [1.0]
+            )
             enumerated = TreeReference.enumerate_trees(support)
             trees = first.(enumerated)
             tau2 = Float64(sampler.tau2)
             ystar = Float64.(BART.transform_response.(Ref(sampler.data.transform), y_new))
-            functionals = state -> [M5EnsembleReference.probe_functional(support, trees,
-                state, probes6[q, :], tau2, 2) for q in 1:3]
-            reference = M5EnsembleReference.posterior(support, ystar, 2, tau2,
+            functionals = state -> [
+                M5EnsembleReference.probe_functional(
+                    support, trees,
+                    state, probes6[q, :], tau2, 2
+                ) for q in 1:3
+            ]
+            reference = M5EnsembleReference.posterior(
+                support, ystar, 2, tau2,
                 sampler.model.nu, sampler.model.lambda;
                 weights = use_weights ? weights : ones(6), functionals = functionals,
-                enumerated = enumerated)
+                enumerated = enumerated
+            )
             case = (reference = reference, probes = probes6)
             means = m5w_chain(case, sampler; batch_length = 4_000)
             m5w_compare(case, means; label = label)
@@ -154,10 +178,14 @@
         X9 = reshape([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0], 9, 1)
         first_labels = [1, 1, 1, 0, 0, 0, 1, 0, 1]
         labels = [0, 0, 1, 0, 1, 1, 1, 1, 0]
-        case = m5p_probit_case("one tree", X9, labels, reshape([-1.0, 1.2, 5.0], 3, 1);
-            m = 1, offset = 0.3, k = 1.0)
-        sampler = BARTSampler(X9, first_labels; outcome = ProbitOutcome(; offset = 0.3),
-            ntrees = 1, k = 1.0, alpha = 0.95, beta = 1.0, seed = 8)
+        case = m5p_probit_case(
+            "one tree", X9, labels, reshape([-1.0, 1.2, 5.0], 3, 1);
+            m = 1, offset = 0.3, k = 1.0
+        )
+        sampler = BARTSampler(
+            X9, first_labels; outcome = ProbitOutcome(; offset = 0.3),
+            ntrees = 1, k = 1.0, alpha = 0.95, beta = 1.0, seed = 8
+        )
         sample!(sampler, 300)
         set_response!(sampler, labels)
         reference = case.reference
@@ -169,7 +197,7 @@
             means[batch, tree_index[tree_key(sampler.trees[1].tree)]] += 1
             f = predict(sampler, case.probes)
             for q in 1:3
-                means[batch, length(reference.trees)+q] += ProbitReference.normal_cdf(0.3 + f[q])
+                means[batch, length(reference.trees) + q] += ProbitReference.normal_cdf(0.3 + f[q])
             end
         end
         means ./= 3_000

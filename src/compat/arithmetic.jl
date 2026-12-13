@@ -72,10 +72,13 @@ system_libm_name() = _SYSTEM_LIBM
 Whether the library named by [`system_libm_name`](@ref) can be loaded here.
 """
 system_libm_available() = !isempty(_SYSTEM_LIBM) &&
-                          Base.Libc.Libdl.dlopen(_SYSTEM_LIBM; throw_error = false) !== nothing
+    Base.Libc.Libdl.dlopen(_SYSTEM_LIBM; throw_error = false) !== nothing
 
-@noinline _no_system_libm() = throw(ArgumentError(
-    "SystemLibm is not available on this system; use JuliaMath"))
+@noinline _no_system_libm() = throw(
+    ArgumentError(
+        "SystemLibm is not available on this system; use JuliaMath"
+    )
+)
 
 """
     ReplayMismatch(message)
@@ -123,15 +126,25 @@ mutable struct ReplayMath <: MathProvider
     const value::Vector{Float64}
     const used::BitVector
     first_unused::Int
-    function ReplayMath(kind::AbstractVector{<:Integer}, x::AbstractVector{<:Real},
-        y::AbstractVector{<:Real}, value::AbstractVector{<:Real})
-        (length(kind) == length(x) == length(y) == length(value)) || throw(ArgumentError(
-            "kind, x, y and value must have one length, got $(length(kind)), $(length(x)), " *
-            "$(length(y)) and $(length(value))"))
-        all(k -> k == MATH_LOG || k == MATH_POW || k == MATH_EXP, kind) || throw(ArgumentError(
-            "kind must hold 0 (log), 1 (pow) or 2 (exp) only"))
-        return new(collect(Int64, kind), collect(Float64, x), collect(Float64, y),
-            collect(Float64, value), falses(length(kind)), 1)
+    function ReplayMath(
+            kind::AbstractVector{<:Integer}, x::AbstractVector{<:Real},
+            y::AbstractVector{<:Real}, value::AbstractVector{<:Real}
+        )
+        (length(kind) == length(x) == length(y) == length(value)) || throw(
+            ArgumentError(
+                "kind, x, y and value must have one length, got $(length(kind)), $(length(x)), " *
+                    "$(length(y)) and $(length(value))"
+            )
+        )
+        all(k -> k == MATH_LOG || k == MATH_POW || k == MATH_EXP, kind) || throw(
+            ArgumentError(
+                "kind must hold 0 (log), 1 (pow) or 2 (exp) only"
+            )
+        )
+        return new(
+            collect(Int64, kind), collect(Float64, x), collect(Float64, y),
+            collect(Float64, value), falses(length(kind)), 1
+        )
     end
 end
 
@@ -147,8 +160,8 @@ function _replay(math::ReplayMath, kind::Int64, x::Float64, y::Float64)
     first = math.first_unused
     for i in first:min(n, first + _REPLAY_WINDOW - 1)
         if !math.used[i] && math.kind[i] == kind &&
-           reinterpret(UInt64, math.x[i]) == reinterpret(UInt64, x) &&
-           reinterpret(UInt64, math.y[i]) == reinterpret(UInt64, y)
+                reinterpret(UInt64, math.x[i]) == reinterpret(UInt64, x) &&
+                reinterpret(UInt64, math.y[i]) == reinterpret(UInt64, y)
             math.used[i] = true
             while math.first_unused <= n && math.used[math.first_unused]
                 math.first_unused += 1
@@ -158,8 +171,8 @@ function _replay(math::ReplayMath, kind::Int64, x::Float64, y::Float64)
     end
     name = _replay_name(kind, x, y)
     next = first > n ? "the tape is exhausted" :
-           "the next unconsumed record (number $first of $n) is " *
-           _replay_name(math.kind[first], math.x[first], math.y[first])
+        "the next unconsumed record (number $first of $n) is " *
+        _replay_name(math.kind[first], math.x[first], math.y[first])
     throw(ReplayMismatch("the kernel asked for $name, which is not recorded here; $next"))
 end
 
@@ -175,8 +188,11 @@ consumed. Returns the number consumed.
 """
 function finish!(math::ReplayMath)
     n = length(math.kind)
-    math.first_unused > n || throw(ReplayMismatch(
-        "the kernel made $(consumed(math)) of the $n recorded function calls"))
+    math.first_unused > n || throw(
+        ReplayMismatch(
+            "the kernel made $(consumed(math)) of the $n recorded function calls"
+        )
+    )
     return n
 end
 
@@ -189,7 +205,7 @@ argument gives `NaN`, as in C, with every provider.
 @inline strict_log(::JuliaMath, x::Float64) = x < 0 ? NaN : log(x)
 @inline strict_log(::SystemLibm, x::Float64) =
     @static isempty(_SYSTEM_LIBM) ? _no_system_libm() :
-            ccall((:log, _SYSTEM_LIBM), Float64, (Float64,), x)
+    ccall((:log, _SYSTEM_LIBM), Float64, (Float64,), x)
 @inline strict_log(math::ReplayMath, x::Float64) = _replay(math, MATH_LOG, x, 0.0)
 
 """
@@ -213,7 +229,7 @@ argument gives `NaN`, as in C, with every provider.
 end
 @inline strict_pow(::SystemLibm, x::Float64, y::Float64) =
     @static isempty(_SYSTEM_LIBM) ? _no_system_libm() :
-            ccall((:pow, _SYSTEM_LIBM), Float64, (Float64, Float64), x, y)
+    ccall((:pow, _SYSTEM_LIBM), Float64, (Float64, Float64), x, y)
 @inline strict_pow(math::ReplayMath, x::Float64, y::Float64) = _replay(math, MATH_POW, x, y)
 
 """
@@ -226,7 +242,7 @@ log weights; [`ReplayMath`](@ref) serves records of kind 2.
 @inline strict_exp(::JuliaMath, x::Float64) = exp(x)
 @inline strict_exp(::SystemLibm, x::Float64) =
     @static isempty(_SYSTEM_LIBM) ? _no_system_libm() :
-            ccall((:exp, _SYSTEM_LIBM), Float64, (Float64,), x)
+    ccall((:exp, _SYSTEM_LIBM), Float64, (Float64,), x)
 @inline strict_exp(math::ReplayMath, x::Float64) = _replay(math, MATH_EXP, x, 0.0)
 
 """

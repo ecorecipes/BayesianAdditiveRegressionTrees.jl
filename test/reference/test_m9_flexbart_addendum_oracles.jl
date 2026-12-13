@@ -15,7 +15,7 @@ isdefined(@__MODULE__, :M9FlexBART) ||
 
 # The functional group of a series name: f(...), variable_count(...) or the name.
 m9a_group(name) = startswith(name, "f(") ? "f" :
-                  startswith(name, "variable_count(") ? "variable_count" : name
+    startswith(name, "variable_count(") ? "variable_count" : name
 
 @testset "Gap 5 oracles: flexBART 2.0.6 sparse, binary, heteroskedastic (short plan)" begin
     if !M9FlexBART.available()
@@ -30,14 +30,18 @@ m9a_group(name) = startswith(name, "f(") ? "f" :
         results = Any[]
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                result = M9FlexBART.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "m9-addendum1"); manifest = manifest)
+                result = M9FlexBART.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "m9-addendum1"); manifest = manifest
+                )
                 realized = result["realized"]
                 model = entry["model"]
                 @test realized["version"] == "2.0.6"
                 @test parse(Int, realized["ndraws"]) == result["nsave"]
-                engine_trees = vcat(Int.(model["ntrees"]),
-                    haskey(model, "variance_ntrees") ? [Int(model["variance_ntrees"])] : Int[])
+                engine_trees = vcat(
+                    Int.(model["ntrees"]),
+                    haskey(model, "variance_ntrees") ? [Int(model["variance_ntrees"])] : Int[]
+                )
                 @test parse.(Int, split(realized["ntrees"], ',')) == engine_trees
                 @test realized["family"] == get(model, "family", "gaussian")
                 @test realized["sparse"] == (get(model, "sparse", false) ? "TRUE" : "FALSE")
@@ -53,17 +57,25 @@ m9a_group(name) = startswith(name, "f(") ? "f" :
                         @test row["verdict"] != "fail"
                     end
                 end
-                worst = maximum(row -> something(row["statistic"], 0.0),
-                    comparison["functionals"])
-                println(stderr, "  gap 5 oracle ", entry["id"], ": ", comparison["verdict"],
+                worst = maximum(
+                    row -> something(row["statistic"], 0.0),
+                    comparison["functionals"]
+                )
+                println(
+                    stderr, "  gap 5 oracle ", entry["id"], ": ", comparison["verdict"],
                     " (worst statistic ", round(worst; digits = 3), ", ",
-                    comparison["counts"], ")")
+                    comparison["counts"], ")"
+                )
                 push!(results, result)
             end
         end
         open(joinpath(output, "m9-flexbart-addendum1-short.json"), "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/m9-flexbart-addendum1-manifest.json",
-                "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/m9-flexbart-addendum1-manifest.json",
+                    "plan" => "short", "seed_label" => seed_label, "results" => results
+                ), 1
+            )
         end
     end
 end

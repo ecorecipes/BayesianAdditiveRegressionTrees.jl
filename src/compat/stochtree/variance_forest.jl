@@ -42,22 +42,27 @@ struct StochTreeVarianceForestConfig
     scale::Float64
 end
 
-function StochTreeVarianceForestConfig(num_trees::Integer; alpha::Real = 0.95,
-    beta::Real = 2.0, min_samples_leaf::Integer = 5, max_depth::Integer = 10,
-    leaf_prior_calibration::Real = 1.5, shape = nothing, scale = nothing)
+function StochTreeVarianceForestConfig(
+        num_trees::Integer; alpha::Real = 0.95,
+        beta::Real = 2.0, min_samples_leaf::Integer = 5, max_depth::Integer = 10,
+        leaf_prior_calibration::Real = 1.5, shape = nothing, scale = nothing
+    )
     num_trees >= 1 || throw(ArgumentError("num_trees must be at least 1, got $num_trees"))
     a0 = Float64(leaf_prior_calibration)
     a = shape === nothing ? num_trees / (a0^2) + 0.5 : Float64(shape)
     b = scale === nothing ? num_trees / (a0^2) : Float64(scale)
     (a > 0 && b > 0) || throw(ArgumentError("the leaf prior's shape and scale must be positive"))
-    return StochTreeVarianceForestConfig(num_trees, alpha, beta, min_samples_leaf, max_depth,
-        a, b)
+    return StochTreeVarianceForestConfig(
+        num_trees, alpha, beta, min_samples_leaf, max_depth,
+        a, b
+    )
 end
 
 _variance_tree_config(c::StochTreeVarianceForestConfig) = StochTreeConfig(
     num_trees = c.num_trees, alpha = c.alpha, beta = c.beta,
     min_samples_leaf = c.min_samples_leaf, max_depth = c.max_depth,
-    sample_sigma2_global = false, sample_sigma2_leaf = false)
+    sample_sigma2_global = false, sample_sigma2_leaf = false
+)
 
 """
     StochTreeWeightedLeaf(var_weights)
@@ -79,9 +84,11 @@ leaf_dimension(::StochTreeWeightedLeaf) = 1
     return (n + 1, w + 1 / v, s + y / v)
 end
 
-function stochtree_node_stats(model::StochTreeWeightedLeaf,
-    residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        model::StochTreeWeightedLeaf,
+        residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}
+    )
     n = 0
     w = 0.0
     s = 0.0
@@ -92,10 +99,12 @@ function stochtree_node_stats(model::StochTreeWeightedLeaf,
     return StochTreeSuffStat(n, w, s)
 end
 
-function stochtree_split_stats(model::StochTreeWeightedLeaf,
-    residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        model::StochTreeWeightedLeaf,
+        residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     n = nl = nr = 0
     w = wl = wr = 0.0
     s = sl = sr = 0.0
@@ -109,16 +118,22 @@ function stochtree_split_stats(model::StochTreeWeightedLeaf,
             nr, wr, sr = _stochtree_add(model, nr, wr, sr, y, i)
         end
     end
-    return (StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
-        StochTreeSuffStat(nr, wr, sr))
+    return (
+        StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
+        StochTreeSuffStat(nr, wr, sr),
+    )
 end
 
-stochtree_log_marginal(profile::StochTree, ::StochTreeWeightedLeaf, tau::Float64,
-    stat::StochTreeSuffStat, sigma2::Float64) =
+stochtree_log_marginal(
+    profile::StochTree, ::StochTreeWeightedLeaf, tau::Float64,
+    stat::StochTreeSuffStat, sigma2::Float64
+) =
     stochtree_log_marginal(profile, tau, stat, sigma2)
 
-function _stochtree_draw_leaves!(t::StochTreeTree, model::StochTreeWeightedLeaf,
-    residual::Vector{Float64}, tau::Float64, sigma2::Float64, source::VariateSource)
+function _stochtree_draw_leaves!(
+        t::StochTreeTree, model::StochTreeWeightedLeaf,
+        residual::Vector{Float64}, tau::Float64, sigma2::Float64, source::VariateSource
+    )
     for leaf in t.leaves
         stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, leaf))
         mean, variance = stochtree_leaf_posterior(tau, stat, sigma2)
@@ -163,12 +178,16 @@ end
 leaf_dimension(::StochTreeVarianceLeaf) = 1
 
 @inline _variance_term(model::StochTreeVarianceLeaf, residual, i) =
-    strict_exp(model.math, strict_log(model.math, residual[i] * residual[i]) -
-                           model.forest_prediction[i] + model.tree_prediction[i, model.tree])
+    strict_exp(
+    model.math, strict_log(model.math, residual[i] * residual[i]) -
+        model.forest_prediction[i] + model.tree_prediction[i, model.tree]
+)
 
-function stochtree_node_stats(model::StochTreeVarianceLeaf,
-    residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        model::StochTreeVarianceLeaf,
+        residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}
+    )
     n = 0
     s = 0.0
     for position in range
@@ -178,10 +197,12 @@ function stochtree_node_stats(model::StochTreeVarianceLeaf,
     return StochTreeVarianceStat(n, s)
 end
 
-function stochtree_split_stats(model::StochTreeVarianceLeaf,
-    residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        model::StochTreeVarianceLeaf,
+        residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     n = nl = nr = 0
     s = sl = sr = 0.0
     for position in range
@@ -197,8 +218,10 @@ function stochtree_split_stats(model::StochTreeVarianceLeaf,
             sr += e
         end
     end
-    return (StochTreeVarianceStat(n, s), StochTreeVarianceStat(nl, sl),
-        StochTreeVarianceStat(nr, sr))
+    return (
+        StochTreeVarianceStat(n, s), StochTreeVarianceStat(nl, sl),
+        StochTreeVarianceStat(nr, sr),
+    )
 end
 
 """
@@ -209,8 +232,10 @@ The engine's log marginal likelihood of a node of the variance forest:
 `lgamma` is Julia's (`SpecialFunctions.loggamma`), not Boost's; it enters
 only the acceptance comparison (divergence `variance_forest_lgamma`).
 """
-function stochtree_log_marginal(profile::StochTree, model::StochTreeVarianceLeaf, ::Float64,
-    stat::StochTreeVarianceStat, sigma2::Float64)
+function stochtree_log_marginal(
+        profile::StochTree, model::StochTreeVarianceLeaf, ::Float64,
+        stat::StochTreeVarianceStat, sigma2::Float64
+    )
     a, b = model.a, model.b
     prior_terms = a * strict_log(profile.math, b) - _parent_loggamma(a)
     a_term = a + 0.5 * stat.n
@@ -223,8 +248,10 @@ end
 
 _parent_loggamma(x::Float64) = Float64(_loggamma(x))
 
-function _stochtree_draw_leaves!(t::StochTreeTree, model::StochTreeVarianceLeaf,
-    residual::Vector{Float64}, ::Float64, sigma2::Float64, source::VariateSource)
+function _stochtree_draw_leaves!(
+        t::StochTreeTree, model::StochTreeVarianceLeaf,
+        residual::Vector{Float64}, ::Float64, sigma2::Float64, source::VariateSource
+    )
     for leaf in t.leaves
         stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, leaf))
         shape = model.a + 0.5 * stat.n
@@ -263,8 +290,10 @@ with value `log(v) / m` (`v = calibration.sigma2_init`, the engine's
 `variance_forest_init`), the tracker's predictions from those roots, and
 every variance weight equal to `v` itself.
 """
-function stochtree_variance_forest(profile::StochTree, vconfig::StochTreeVarianceForestConfig,
-    calibration::StochTreeCalibration, n::Integer, p::Integer)
+function stochtree_variance_forest(
+        profile::StochTree, vconfig::StochTreeVarianceForestConfig,
+        calibration::StochTreeCalibration, n::Integer, p::Integer
+    )
     m = vconfig.num_trees
     init = calibration.sigma2_init
     leaf_value = strict_log(profile.math, init) / Float64(m)
@@ -280,10 +309,14 @@ function stochtree_variance_forest(profile::StochTree, vconfig::StochTreeVarianc
         forest_prediction[i] = total
     end
     var_weights = fill(init, n)
-    model = StochTreeVarianceLeaf(vconfig.shape, vconfig.scale, profile.math,
-        forest_prediction, tree_prediction, 1)
-    return StochTreeVarianceForest(trees, tree_prediction, forest_prediction, var_weights,
-        model, _variance_tree_config(vconfig), fill(1 / p, p), init)
+    model = StochTreeVarianceLeaf(
+        vconfig.shape, vconfig.scale, profile.math,
+        forest_prediction, tree_prediction, 1
+    )
+    return StochTreeVarianceForest(
+        trees, tree_prediction, forest_prediction, var_weights,
+        model, _variance_tree_config(vconfig), fill(1 / p, p), init
+    )
 end
 
 """
@@ -304,8 +337,10 @@ function stochtree_variance_root_reset!(profile::StochTree, forest::StochTreeVar
         for j in 1:m
             old = forest.tree_prediction[i, j]
             new = forest.trees[j].tree.value[ROOT_NODE]
-            forest.var_weights[i] = strict_exp(math,
-                strict_log(math, forest.var_weights[i]) + new - old)
+            forest.var_weights[i] = strict_exp(
+                math,
+                strict_log(math, forest.var_weights[i]) + new - old
+            )
             forest.tree_prediction[i, j] = new
             total += new
         end
@@ -324,9 +359,11 @@ use the node statistics of [`StochTreeVarianceStat`](@ref), and then, in the
 order of the observations, the tracker takes the new prediction and the
 weight becomes `exp(log(w) + g_t)`. The residual is not changed.
 """
-function stochtree_variance_tree_update!(profile::StochTree, forest::StochTreeVarianceForest,
-    j::Integer, X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64,
-    source::VariateSource)
+function stochtree_variance_tree_update!(
+        profile::StochTree, forest::StochTreeVarianceForest,
+        j::Integer, X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64,
+        source::VariateSource
+    )
     math = profile.math
     t = forest.trees[j]
     config = forest.config
@@ -338,15 +375,22 @@ function stochtree_variance_tree_update!(profile::StochTree, forest::StochTreeVa
     end
     grow_possible = any(leaf -> t.count[leaf] > 2 * config.min_samples_leaf, t.leaves)
     prune_possible = length(t.leaves) > 1
-    (grow_possible || prune_possible) || throw(StochTreeInvalidState(
-        "neither grow nor prune is possible in a tree of the variance forest"))
+    (grow_possible || prune_possible) || throw(
+        StochTreeInvalidState(
+            "neither grow nor prune is possible in a tree of the variance forest"
+        )
+    )
     prob_grow = grow_possible ? (prune_possible ? 0.5 : 1.0) : 0.0
     step = _stochtree_discrete(source, [prob_grow, 1.0 - prob_grow])
     trace = step == 0 ?
-            _stochtree_grow!(profile, config, t, X, residual, forest.weights, sigma2, NaN,
-        prob_grow, source, model) :
-            _stochtree_prune!(profile, config, t, X, residual, sigma2, NaN, prob_grow, source,
-        model)
+        _stochtree_grow!(
+            profile, config, t, X, residual, forest.weights, sigma2, NaN,
+            prob_grow, source, model
+        ) :
+        _stochtree_prune!(
+            profile, config, t, X, residual, sigma2, NaN, prob_grow, source,
+            model
+        )
     _stochtree_draw_leaves!(t, model, residual, NaN, sigma2, source)
     leaf_of = Vector{Int}(undef, length(w))
     for leaf in t.leaves, position in _node_range(t, leaf)
@@ -371,9 +415,15 @@ One sweep of the variance forest: a new leaf model (an empty normal cache),
 then [`stochtree_variance_tree_update!`](@ref) for every tree in turn.
 Returns the tree traces.
 """
-function stochtree_variance_sweep!(profile::StochTree, forest::StochTreeVarianceForest,
-    X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64, source::VariateSource)
+function stochtree_variance_sweep!(
+        profile::StochTree, forest::StochTreeVarianceForest,
+        X::Matrix{Float64}, residual::Vector{Float64}, sigma2::Float64, source::VariateSource
+    )
     begin_block!(source)
-    return StochTreeTreeTrace[stochtree_variance_tree_update!(profile, forest, j, X, residual,
-        sigma2, source) for j in eachindex(forest.trees)]
+    return StochTreeTreeTrace[
+        stochtree_variance_tree_update!(
+            profile, forest, j, X, residual,
+            sigma2, source
+        ) for j in eachindex(forest.trees)
+    ]
 end

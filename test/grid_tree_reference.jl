@@ -32,7 +32,7 @@ struct Support
     cuts::Vector{Vector{Float64}}
     alpha::Float64
     beta::Float64
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     min_leaf_n::Int
     weights::Vector{Float64}
     all_variables::Bool
@@ -42,8 +42,10 @@ end
 
 # The same data as a `TreeReference.Support`, for routing, likelihoods and
 # tree surgery. Its prior fields are not used.
-routing(s::Support) = TreeReference.Support(s.X, s.cuts, s.alpha, s.beta, s.max_depth,
-    s.min_leaf_n, s.weights)
+routing(s::Support) = TreeReference.Support(
+    s.X, s.cuts, s.alpha, s.beta, s.max_depth,
+    s.min_leaf_n, s.weights
+)
 
 all_rows(s::Support) = collect(axes(s.X, 1))
 
@@ -55,7 +57,7 @@ available(path, v, k) =
 
 # Every eligible labelled rule at the end of `path`.
 function eligible(s::Support, path)
-    rules = Tuple{Int,Int}[]
+    rules = Tuple{Int, Int}[]
     depth = length(path)
     (s.max_depth === nothing || depth < s.max_depth) || return rules
     for v in eachindex(s.cuts)
@@ -105,8 +107,8 @@ function product_mass(s::Support, @nospecialize(tree), rows = all_rows(s), path 
     v, k, left, right = tree
     left_rows, right_rows = TreeReference.split_rows(routing(s), rows, v, k)
     return p * rule_mass(s, path, v, k) *
-           product_mass(s, left, left_rows, vcat(path, [(v, k, true)])) *
-           product_mass(s, right, right_rows, vcat(path, [(v, k, false)]))
+        product_mass(s, left, left_rows, vcat(path, [(v, k, true)])) *
+        product_mass(s, right, right_rows, vcat(path, [(v, k, false)]))
 end
 
 # The training rows of every leaf, by routing every row from the root.
@@ -140,8 +142,10 @@ end
 
 # The support with its unnormalized masses: (tree, mass) pairs.
 function enumerate_trees(s::Support)
-    return Tuple{Any,Float64}[(tree, tree_mass(s, tree))
-                              for tree in all_grid_trees(s) if in_support(s, tree)]
+    return Tuple{Any, Float64}[
+        (tree, tree_mass(s, tree))
+            for tree in all_grid_trees(s) if in_support(s, tree)
+    ]
 end
 
 # Leaves that have an eligible rule, as paths of `:l` and `:r` with the path
@@ -151,8 +155,10 @@ function grow_sites(s::Support, @nospecialize(tree), path = [], lr = ())
         return isempty(eligible(s, path)) ? Any[] : Any[(lr, path)]
     end
     v, k, left, right = tree
-    return vcat(grow_sites(s, left, vcat(path, [(v, k, true)]), (lr..., :l)),
-        grow_sites(s, right, vcat(path, [(v, k, false)]), (lr..., :r)))
+    return vcat(
+        grow_sites(s, left, vcat(path, [(v, k, true)]), (lr..., :l)),
+        grow_sites(s, right, vcat(path, [(v, k, false)]), (lr..., :r))
+    )
 end
 
 """
@@ -172,12 +178,14 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
     ll = [TreeReference.loglik(rs, tree, r, v, tau2) for tree in trees]
     P = zeros(count, count)
     outside = zeros(count)
-    moves = Dict{Tuple{Int,Int},Any}()
+    moves = Dict{Tuple{Int, Int}, Any}()
     for (i, tree) in enumerate(trees)
         sites = grow_sites(s, tree)
         cherries = TreeReference.cherry_paths(tree)
-        m_grow, m_prune = TreeReference.move_probabilities(length(sites), length(cherries),
-            grow_weight, prune_weight)
+        m_grow, m_prune = TreeReference.move_probabilities(
+            length(sites), length(cherries),
+            grow_weight, prune_weight
+        )
         if m_grow == 0 && m_prune == 0
             P[i, i] = 1.0
             continue
@@ -195,17 +203,20 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
                 cherries_to = TreeReference.cherry_paths(proposed)
                 _, m_prune_to = TreeReference.move_probabilities(
                     length(grow_sites(s, proposed)), length(cherries_to), grow_weight,
-                    prune_weight)
+                    prune_weight
+                )
                 q_reverse = m_prune_to / length(cherries_to)
                 log_accept = ll[j] - ll[i] + logp[j] - logp[i] + log(q_reverse) -
-                             log(q_forward)
+                    log(q_forward)
                 accept = min(1.0, exp(log_accept))
                 P[i, j] += q_forward * accept
                 P[i, i] += q_forward * (1 - accept)
                 haskey(moves, (i, j)) && error("two proposals lead from $i to $j")
-                moves[(i, j)] = (move = :grow, q_forward = q_forward, q_reverse = q_reverse,
+                moves[(i, j)] = (
+                    move = :grow, q_forward = q_forward, q_reverse = q_reverse,
                     log_prior_ratio = logp[j] - logp[i], loglik_delta = ll[j] - ll[i],
-                    log_accept = log_accept)
+                    log_accept = log_accept,
+                )
             end
         end
         for lr in cherries
@@ -214,8 +225,10 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
             j = index[TreeReference.key(proposed)]
             q_forward = m_prune / length(cherries)
             sites_to = grow_sites(s, proposed)
-            m_grow_to, _ = TreeReference.move_probabilities(length(sites_to),
-                length(TreeReference.cherry_paths(proposed)), grow_weight, prune_weight)
+            m_grow_to, _ = TreeReference.move_probabilities(
+                length(sites_to),
+                length(TreeReference.cherry_paths(proposed)), grow_weight, prune_weight
+            )
             _, path = only(filter(site -> site[1] == lr, sites_to))
             q_reverse = m_grow_to / length(sites_to) * rule_proposal(s, path, variable, k)
             log_accept = ll[j] - ll[i] + logp[j] - logp[i] + log(q_reverse) - log(q_forward)
@@ -223,13 +236,17 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
             P[i, j] += q_forward * accept
             P[i, i] += q_forward * (1 - accept)
             haskey(moves, (i, j)) && error("two proposals lead from $i to $j")
-            moves[(i, j)] = (move = :prune, q_forward = q_forward, q_reverse = q_reverse,
+            moves[(i, j)] = (
+                move = :prune, q_forward = q_forward, q_reverse = q_reverse,
                 log_prior_ratio = logp[j] - logp[i], loglik_delta = ll[j] - ll[i],
-                log_accept = log_accept)
+                log_accept = log_accept,
+            )
         end
     end
-    return (P = P, moves = moves, outside = outside, logprior = logp, loglik = ll,
-        index = index)
+    return (
+        P = P, moves = moves, outside = outside, logprior = logp, loglik = ll,
+        index = index,
+    )
 end
 
 end # module

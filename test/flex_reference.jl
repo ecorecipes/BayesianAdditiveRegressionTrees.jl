@@ -20,7 +20,7 @@ Base.@kwdef struct Setting
     ncut::Vector{Int} = zeros(Int, length(kinds))
     K::Vector{Int} = zeros(Int, length(kinds))
     adj::Vector{Any} = Any[nothing for _ in kinds]
-    nest::Vector{Tuple{Int,Int,Vector{Int}}} = Tuple{Int,Int,Vector{Int}}[]
+    nest::Vector{Tuple{Int, Int, Vector{Int}}} = Tuple{Int, Int, Vector{Int}}[]
     vars::Vector{Int} = collect(1:length(kinds))
     alpha::Float64 = 0.95
     beta::Float64 = 2.0
@@ -66,7 +66,7 @@ end
 branch(a) = a[5] ? a[3] : setdiff(a[4], a[3])
 
 function levels_available(S, path, j)
-    A = Set(0:S.K[j]-1)
+    A = Set(0:(S.K[j] - 1))
     for a in reverse(path)
         v = a[1]
         is_cat(S, v) || continue
@@ -75,10 +75,10 @@ function levels_available(S, path, j)
             return intersect(A, b)
         elseif S.nest_c && v in coarser(S, j)
             m = nestmap(S, j, v)
-            return intersect(A, Set(k for k in 0:S.K[j]-1 if m[k+1] in b))
+            return intersect(A, Set(k for k in 0:(S.K[j] - 1) if m[k + 1] in b))
         elseif S.nest_c && v in finer(S, j)
             m = nestmap(S, v, j)
-            A = intersect(A, Set(m[k+1] for k in b))
+            A = intersect(A, Set(m[k + 1] for k in b))
         end
     end
     return A
@@ -107,13 +107,13 @@ function nest_ok(S, path)
         for w in comp
             if idx === nothing
                 ok[w] = S.option == 0 ? true :
-                        S.option == 1 ? isempty(coarser(S, w)) :
-                        S.option == 2 ? isempty(finer(S, w)) :
-                        (!isempty(coarser(S, w)) && !isempty(finer(S, w)))
+                    S.option == 1 ? isempty(coarser(S, w)) :
+                    S.option == 2 ? isempty(finer(S, w)) :
+                    (!isempty(coarser(S, w)) && !isempty(finer(S, w)))
             else
                 v = run[idx]
                 ok[w] = w == v || (S.option in (1, 3) && w in finer(S, v)) ||
-                        (S.option in (2, 3) && w in coarser(S, v))
+                    (S.option in (2, 3) && w in coarser(S, v))
             end
         end
     end
@@ -136,12 +136,12 @@ function eligible(S, path)
 end
 
 split_prob(S, path) = isempty(eligible(S, path)) ? 0.0 :
-                      S.alpha * (1 + length(path))^(-S.beta)
+    S.alpha * (1 + length(path))^(-S.beta)
 
 # All subsets of a vector, as Sets.
 function subsets(v::Vector{Int})
     out = Set{Int}[]
-    for mask in 0:(1<<length(v))-1
+    for mask in 0:((1 << length(v)) - 1)
         push!(out, Set(v[k] for k in eachindex(v) if (mask >> (k - 1)) & 1 == 1))
     end
     return out
@@ -157,7 +157,7 @@ function graph_components(G, A::Set{Int})
         while !isempty(todo)
             u = pop!(todo)
             for w in rest
-                (G[u+1, w+1] && !(w in comp)) && (push!(comp, w); push!(todo, w))
+                (G[u + 1, w + 1] && !(w in comp)) && (push!(comp, w); push!(todo, w))
             end
         end
         push!(comps, comp)
@@ -169,10 +169,10 @@ end
 # All spanning trees of G[A], as edge lists, by enumerating edge subsets.
 function spanning_trees(G, A::Set{Int})
     vs = sort(collect(A))
-    edges = [(a, b) for a in vs for b in vs if a < b && G[a+1, b+1]]
+    edges = [(a, b) for a in vs for b in vs if a < b && G[a + 1, b + 1]]
     k = length(vs)
-    out = Vector{Tuple{Int,Int}}[]
-    for mask in 0:(1<<length(edges))-1
+    out = Vector{Tuple{Int, Int}}[]
+    for mask in 0:((1 << length(edges)) - 1)
         count_ones(mask) == k - 1 || continue
         chosen = [edges[e] for e in eachindex(edges) if (mask >> (e - 1)) & 1 == 1]
         # Connected on vs?
@@ -218,10 +218,10 @@ end
 # its length over 2 pi. Larger eigenspaces are not needed by the tests.
 function fiedler_law(L, vs)
     F = eigen(Symmetric(Matrix(L)))
-    tol = 1e-8 * max(1.0, abs(F.values[end]))
+    tol = 1.0e-8 * max(1.0, abs(F.values[end]))
     idx = [i for i in 2:length(vs) if abs(F.values[i] - F.values[2]) <= tol]
-    law = Dict{Set{Int},Float64}()
-    left(v) = Set(vs[a] for a in eachindex(vs) if v[a] / norm(v) < -1e-9)
+    law = Dict{Set{Int}, Float64}()
+    left(v) = Set(vs[a] for a in eachindex(vs) if v[a] / norm(v) < -1.0e-9)
     add!(s, p) = (law[s] = get(law, s, 0.0) + p)
     if length(idx) == 1
         v = F.vectors[:, idx[1]]
@@ -234,16 +234,16 @@ function fiedler_law(L, vs)
     breaks = Float64[0.0, 2pi]
     for a in eachindex(vs)
         x, y = B[a, 1], B[a, 2]
-        hypot(x, y) < 1e-12 && continue
+        hypot(x, y) < 1.0e-12 && continue
         # x cos t + y sin t = 0 at t = atan(-x, y) and that plus pi.
         t = mod(atan(-x, y), 2pi)
         push!(breaks, t, mod(t + pi, 2pi))
     end
     sort!(breaks)
-    for k in 1:length(breaks)-1
-        w = breaks[k+1] - breaks[k]
-        w > 1e-12 || continue
-        t = (breaks[k] + breaks[k+1]) / 2
+    for k in 1:(length(breaks) - 1)
+        w = breaks[k + 1] - breaks[k]
+        w > 1.0e-12 || continue
+        t = (breaks[k] + breaks[k + 1]) / 2
         add!(left(B * [cos(t), sin(t)]), w / 2pi)
     end
     return law
@@ -251,7 +251,7 @@ end
 
 # The law of the left set of a categorical rule on `A`: Dict(left set => probability).
 function split_law(S, j, A::Set{Int})
-    law = Dict{Set{Int},Float64}()
+    law = Dict{Set{Int}, Float64}()
     G = S.adj[j]
     add!(s, p) = (law[s] = get(law, s, 0.0) + p)
     if G === nothing
@@ -264,7 +264,7 @@ function split_law(S, j, A::Set{Int})
     comps = graph_components(G, A)
     if length(comps) > 1
         unions = Set{Int}[]
-        for mask in 1:(1<<length(comps))-2
+        for mask in 1:((1 << length(comps)) - 2)
             push!(unions, union((comps[c] for c in eachindex(comps) if (mask >> (c - 1)) & 1 == 1)...))
         end
         for s in unions
@@ -274,8 +274,10 @@ function split_law(S, j, A::Set{Int})
     end
     if S.cut === :fiedler
         vs = sort(collect(A))
-        L = [a == b ? Float64(count(w -> w != a && G[a+1, w+1], vs)) :
-             (G[a+1, b+1] ? -1.0 : 0.0) for a in vs, b in vs]
+        L = [
+            a == b ? Float64(count(w -> w != a && G[a + 1, w + 1], vs)) :
+                (G[a + 1, b + 1] ? -1.0 : 0.0) for a in vs, b in vs
+        ]
         for (s, p) in fiedler_law(L, vs)
             add!(s, p)
         end
@@ -314,7 +316,7 @@ end
 
 # The law of the rule at a node: Vector of ((var, cut, set, avail), probability).
 function rule_law(S, path)
-    out = Tuple{Tuple{Int,Int,Set{Int},Set{Int}},Float64}[]
+    out = Tuple{Tuple{Int, Int, Set{Int}, Set{Int}}, Float64}[]
     el = eligible(S, path)
     for j in el
         if is_cat(S, j)
@@ -335,7 +337,7 @@ end
 # Every tree below a node with ancestors `path`, with its prior probability.
 function all_trees(S, path = Any[])
     p = split_prob(S, path)
-    out = Tuple{Any,Float64}[(nothing, 1 - p)]
+    out = Tuple{Any, Float64}[(nothing, 1 - p)]
     p == 0 && return out
     for (rule, q) in rule_law(S, path)
         (j, c, s, A) = rule
@@ -417,7 +419,7 @@ function exact_posterior(Ss::Vector, X, y, Zs, sigma2, tau, mu0, Xq; ref_trees =
         for r in 1:R
             nl = size(blocks[r], 2)
             Dq = design(trees[r], Xq)
-            vals[:, r] = Dq * post[offset+1:offset+nl]
+            vals[:, r] = Dq * post[(offset + 1):(offset + nl)]
             offset += nl
         end
         push!(means, vals)
@@ -425,8 +427,10 @@ function exact_posterior(Ss::Vector, X, y, Zs, sigma2, tau, mu0, Xq; ref_trees =
     end
     w = exp.(logw .- maximum(logw))
     w ./= sum(w)
-    return (weights = w, means = means, keys = keys,
-        mean = sum(w[k] * means[k] for k in eachindex(w)))
+    return (
+        weights = w, means = means, keys = keys,
+        mean = sum(w[k] * means[k] for k in eachindex(w)),
+    )
 end
 
 # The grow-and-prune kernel of one tree with the leaves integrated out, from
@@ -487,7 +491,7 @@ function replace_at(t, path, new)
     isempty(path) && return new
     (j, c, s, A, l, r) = t
     return path[1] == 0 ? (j, c, s, A, replace_at(l, path[2:end], new), r) :
-           (j, c, s, A, l, replace_at(r, path[2:end], new))
+        (j, c, s, A, l, replace_at(r, path[2:end], new))
 end
 
 function ancestors(t, path)
@@ -513,11 +517,13 @@ end
 
 # The internal nodes of a tree with the variables eligible there: (var, eligible).
 function internal_nodes(S, t, path = Any[])
-    t === nothing && return Tuple{Int,Vector{Int}}[]
+    t === nothing && return Tuple{Int, Vector{Int}}[]
     (j, c, s, A, l, r) = t
-    return vcat([(j, eligible(S, path))],
+    return vcat(
+        [(j, eligible(S, path))],
         internal_nodes(S, l, vcat(path, [(j, c, s, A, true)])),
-        internal_nodes(S, r, vcat(path, [(j, c, s, A, false)])))
+        internal_nodes(S, r, vcat(path, [(j, c, s, A, false)]))
+    )
 end
 
 # The rows of `X` in each leaf of `t` (leaves in the order of `leaves(t)`).
@@ -535,8 +541,10 @@ end
 # mu0 +- width tau.
 function leaf_integral(ell, rows, mu0, tau; npts = 40001, width = 14.0)
     grid = range(mu0 - width * tau, mu0 + width * tau; length = npts)
-    h = [sum((ell(i, m) for i in rows); init = 0.0) - 0.5 * log(2pi * tau^2) -
-         (m - mu0)^2 / (2 * tau^2) for m in grid]
+    h = [
+        sum((ell(i, m) for i in rows); init = 0.0) - 0.5 * log(2pi * tau^2) -
+            (m - mu0)^2 / (2 * tau^2) for m in grid
+    ]
     top = maximum(h)
     w = exp.(h .- top)
     w[1] /= 2
@@ -570,8 +578,10 @@ function exact_posterior_leafwise(S, X, ell, mu0, tau, Xq)
     end
     w = exp.(logw .- maximum(logw))
     w ./= sum(w)
-    return (weights = w, mean = sum(w[k] * vals[k] for k in eachindex(w)),
-        nleaves = sum(w .* nl))
+    return (
+        weights = w, mean = sum(w[k] * vals[k] for k in eachindex(w)),
+        nleaves = sum(w .* nl),
+    )
 end
 
 end # module

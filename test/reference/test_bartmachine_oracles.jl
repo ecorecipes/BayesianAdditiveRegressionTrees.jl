@@ -10,17 +10,19 @@
 include(joinpath(_TESTDIR, "reference", "bartmachine_equivalence.jl"))
 
 bmo_group(name) = startswith(name, "f(") ? "f" :
-                  startswith(name, "variable_count") ? "variable_count" : name
+    startswith(name, "variable_count") ? "variable_count" : name
 
 # The interval and rule of amendment 3 (selection frequency), which need no
 # engine: Newcombe's (1998, Table II, method 10) published 95% intervals, and
 # the three verdicts.
 @testset "bartMachine selection frequency: Newcombe interval and rule" begin
     z95 = 1.959963984540054
-    for (xa, na, xb, nb, lo, hi) in ((56, 70, 48, 80, 0.0524, 0.3339),
-                                     (9, 10, 3, 10, 0.1705, 0.8090),
-                                     (5, 56, 0, 29, -0.0381, 0.1926),
-                                     (0, 10, 0, 20, -0.1611, 0.2775))
+    for (xa, na, xb, nb, lo, hi) in (
+            (56, 70, 48, 80, 0.0524, 0.3339),
+            (9, 10, 3, 10, 0.1705, 0.809),
+            (5, 56, 0, 29, -0.0381, 0.1926),
+            (0, 10, 0, 20, -0.1611, 0.2775),
+        )
         l, u = BMEquivalence.newcombe(xa, na, xb, nb, z95)
         @test round(l; digits = 4) == lo
         @test round(u; digits = 4) == hi
@@ -46,8 +48,10 @@ end
         end
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                result = BMEquivalence.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "bartmachine"); manifest = manifest)
+                result = BMEquivalence.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "bartmachine"); manifest = manifest
+                )
                 realized = result["realized"]
                 @test realized["version"] == "1.4.2"
                 @test parse(Int, realized["ndraws"]) == result["nsave"]
@@ -59,8 +63,10 @@ end
                         @test row["verdict"] != "fail"
                     end
                 end
-                println(stderr, "  bartMachine oracle ", entry["id"], ": ",
-                    result["comparison"]["verdict"], " ", result["comparison"]["counts"])
+                println(
+                    stderr, "  bartMachine oracle ", entry["id"], ": ",
+                    result["comparison"]["verdict"], " ", result["comparison"]["counts"]
+                )
             end
         end
     end

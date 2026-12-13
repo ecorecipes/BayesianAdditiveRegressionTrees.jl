@@ -76,10 +76,12 @@ globally conditioned prior of grid_tree_reference.jl are not): only ratios of
 masses enter the posterior, and `log_evidence` is then relative to that
 unnormalized prior.
 """
-function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::Float64,
-    nu::Float64, lambda::Float64, probes::Matrix{Float64};
-    intervals::Int = 1000, lower::Float64 = -30.0, upper::Float64 = 20.0,
-    enumerated = TreeReference.enumerate_trees(s))
+function posterior(
+        s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::Float64,
+        nu::Float64, lambda::Float64, probes::Matrix{Float64};
+        intervals::Int = 1000, lower::Float64 = -30.0, upper::Float64 = 20.0,
+        enumerated = TreeReference.enumerate_trees(s)
+    )
     iseven(intervals) || error("Simpson's rule needs an even number of intervals")
     n = length(y)
     trees = first.(enumerated)
@@ -113,8 +115,12 @@ function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::F
         U = decomposition.vectors
         w = U' * y
         prior = prod(tree_prior[j] for j in state)
-        projections = [U' * [sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state)
-                             for a in 1:n] for q in 1:nprobes]
+        projections = [
+            U' * [
+                sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state)
+                    for a in 1:n
+            ] for q in 1:nprobes
+        ]
         for (g, vg) in enumerate(v)
             total = vg .+ tau2 .* d
             loglik = -sum(log.(2 * pi .* total)) / 2 - sum(w .^ 2 ./ total) / 2
@@ -133,11 +139,15 @@ function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::F
     mean_v = sum(density .* v') / evidence
     mean_precision = sum(density ./ v') / evidence
     probe_mean = [sum(density .* mean_f[:, q, :]) / evidence for q in 1:nprobes]
-    probe_second = [sum(density .* (var_f[:, q, :] .+ mean_f[:, q, :] .^ 2)) / evidence
-                    for q in 1:nprobes]
-    return (trees = trees, states = states, probabilities = probabilities, mean_v = mean_v,
+    probe_second = [
+        sum(density .* (var_f[:, q, :] .+ mean_f[:, q, :] .^ 2)) / evidence
+            for q in 1:nprobes
+    ]
+    return (
+        trees = trees, states = states, probabilities = probabilities, mean_v = mean_v,
         mean_precision = mean_precision, probe_mean = probe_mean,
-        probe_second = probe_second, log_evidence = top + log(evidence))
+        probe_second = probe_second, log_evidence = top + log(evidence),
+    )
 end
 
 # log p(y | T, v) for a single tree by the multivariate-normal route, for a

@@ -25,8 +25,10 @@ end
 # same in every process.
 function m3_thread_problem()
     n = 60
-    X = hcat([sin(0.37 * i) for i in 1:n], [mod(i, 7) / 7 for i in 1:n],
-        [cos(0.11 * i^2) for i in 1:n])
+    X = hcat(
+        [sin(0.37 * i) for i in 1:n], [mod(i, 7) / 7 for i in 1:n],
+        [cos(0.11 * i^2) for i in 1:n]
+    )
     y = 2 .* X[:, 1] .- X[:, 2] .^ 2 .+ [0.25 * sin(1.7 * i) for i in 1:n]
     return X, y
 end

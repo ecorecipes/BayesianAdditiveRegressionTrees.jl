@@ -22,14 +22,18 @@ const FDK_KA = KernelAbstractions
     cpu = FDK_KA.CPU()
 
     @testset "CPU backend: cached state and reproducibility" begin
-        for (D, minleaf, T) in ((0, 1, Float32), (3, 2, Float32), (5, 5, Float64),
-            (8, 1, Float32))
-            keywords = (max_depth = D, ntrees = 12, min_leaf_n = minleaf, float_type = T,
-                refresh_every = 9, seed = 5)
+        for (D, minleaf, T) in (
+                (0, 1, Float32), (3, 2, Float32), (5, 5, Float64),
+                (8, 1, Float32),
+            )
+            keywords = (
+                max_depth = D, ntrees = 12, min_leaf_n = minleaf, float_type = T,
+                refresh_every = 9, seed = 5,
+            )
             a = FixedDepthSampler(X, y; device = cpu, keywords...)
             @test occursin("KernelAbstractions", sprint(show, a))
             sample!(a, 20)
-            @test BART._fd_check(a) < (T === Float64 ? 1e-12 : 1e-5)
+            @test BART._fd_check(a) < (T === Float64 ? 1.0e-12 : 1.0e-5)
             b = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 20)
             @test a.cut == b.cut && a.leaf == b.leaf && a.sigma2 === b.sigma2
             @test BART._fd_residual(a.engine) == BART._fd_residual(b.engine)
@@ -43,8 +47,8 @@ const FDK_KA = KernelAbstractions
         # The two sum the rows in different orders, so the leaves differ in
         # rounding only; over 30 sweeps no decision is that close.
         @test host.cut == kernel.cut && host.var == kernel.var
-        @test maximum(abs, host.leaf .- kernel.leaf) < 1e-10
-        @test isapprox(host.sigma2, kernel.sigma2; rtol = 1e-10)
+        @test maximum(abs, host.leaf .- kernel.leaf) < 1.0e-10
+        @test isapprox(host.sigma2, kernel.sigma2; rtol = 1.0e-10)
         @test fitted(host) ≈ fitted(kernel)
     end
 
@@ -52,41 +56,55 @@ const FDK_KA = KernelAbstractions
         # These options run on the host between the kernels (the proposal,
         # the split-probability and leaf-variance updates), so the backend
         # changes only the order of the row sums.
-        for options in ((; min_leaf_n = 0, split_prior = DirichletSplitPrior()),
-            (; split_prior = FixedSplitPrior([1.0, 2.0, 0.0, 1.0, 3.0]),
-                sample_leaf_scale = true),
-            (; min_leaf_n = 0, split_prior = DirichletSplitPrior(; groups = [1, 1, 2, 2, 3]),
-                sample_leaf_scale = InverseGammaLeafScale(; shape = 2.0)))
+        for options in (
+                (; min_leaf_n = 0, split_prior = DirichletSplitPrior()),
+                (;
+                    split_prior = FixedSplitPrior([1.0, 2.0, 0.0, 1.0, 3.0]),
+                    sample_leaf_scale = true,
+                ),
+                (;
+                    min_leaf_n = 0, split_prior = DirichletSplitPrior(; groups = [1, 1, 2, 2, 3]),
+                    sample_leaf_scale = InverseGammaLeafScale(; shape = 2.0),
+                ),
+            )
             keywords = (max_depth = 4, ntrees = 12, refresh_every = 7, seed = 9, options...)
             a = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 25)
             b = sample!(FixedDepthSampler(X, y; device = cpu, keywords...), 25)
-            @test BART._fd_check(a) < 1e-12
+            @test BART._fd_check(a) < 1.0e-12
             @test a.cut == b.cut && a.leaf == b.leaf && a.sigma2 === b.sigma2
             @test a.leaf_precision === b.leaf_precision
             a.split.kind === :dirichlet && @test a.split.state.log_s == b.split.state.log_s
             host = sample!(FixedDepthSampler(X, y; keywords...), 25)
             @test host.cut == a.cut && host.var == a.var
-            @test maximum(abs, host.leaf .- a.leaf) < 1e-10
+            @test maximum(abs, host.leaf .- a.leaf) < 1.0e-10
         end
-        @test_throws BART.NotImplementedError FixedDepthSampler(X, y; device = cpu,
-            weights = fill(2.0, n), seed = 1)
-        @test_throws BART.NotImplementedError bart_fixed_depth(X, y; device = cpu,
-            weights = fill(2.0, n), nburn = 1, nsave = 1, seed = 1)
+        @test_throws BART.NotImplementedError FixedDepthSampler(
+            X, y; device = cpu,
+            weights = fill(2.0, n), seed = 1
+        )
+        @test_throws BART.NotImplementedError bart_fixed_depth(
+            X, y; device = cpu,
+            weights = fill(2.0, n), nburn = 1, nsave = 1, seed = 1
+        )
     end
 
     @testset "prediction on the CPU backend equals the host's" begin
         Xnew = rand(StableRNG(3), 150, 5)
         for T in (Float32, Float64)
-            fit = bart_fixed_depth(X, y; max_depth = 4, ntrees = 10, nburn = 5, nsave = 7,
-                nchains = 2, float_type = T, seed = 2)
+            fit = bart_fixed_depth(
+                X, y; max_depth = 4, ntrees = 10, nburn = 5, nsave = 7,
+                nchains = 2, float_type = T, seed = 2
+            )
             @test predict(fit, Xnew; draws = true, device = cpu) ==
-                  predict(fit, Xnew; draws = true)
+                predict(fit, Xnew; draws = true)
             @test fitted(fit; device = cpu) == fitted(fit)
         end
-        fit = bart_fixed_depth(X, y; max_depth = 3, ntrees = 5, nburn = 5, nsave = 5,
-            float_type = Float32, device = cpu, seed = 6)
+        fit = bart_fixed_depth(
+            X, y; max_depth = 3, ntrees = 5, nburn = 5, nsave = 5,
+            float_type = Float32, device = cpu, seed = 6
+        )
         @test fit.device == "KernelAbstractions POCLBackend" ||
-              startswith(fit.device, "KernelAbstractions")
+            startswith(fit.device, "KernelAbstractions")
     end
 
     @testset "Apple Metal (test/gpu)" begin
@@ -95,18 +113,26 @@ const FDK_KA = KernelAbstractions
         on_apple_silicon = Sys.isapple() && Sys.ARCH === :aarch64
         if (skipped || !on_apple_silicon) && !required
             @info "Metal tests skipped: " *
-                  (skipped ? "BART_SKIP_METAL=true" : "not Apple Silicon macOS")
+                (skipped ? "BART_SKIP_METAL=true" : "not Apple Silicon macOS")
         else
-            on_apple_silicon || error("BART_REQUIRE_METAL=true, but this is not Apple " *
-                                      "Silicon macOS")
+            on_apple_silicon || error(
+                "BART_REQUIRE_METAL=true, but this is not Apple " *
+                    "Silicon macOS"
+            )
             project = joinpath(_TESTDIR, "gpu")
             julia = Base.julia_cmd()
-            environment = filter(kv -> !(first(kv) in ("JULIA_LOAD_PATH", "JULIA_PROJECT")),
-                ENV)
-            setup = setenv(`$julia --project=$project -e "using Pkg; Pkg.instantiate()"`,
-                environment)
-            run_tests = setenv(`$julia --project=$project $(joinpath(project, "test_metal.jl"))`,
-                environment)
+            environment = filter(
+                kv -> !(first(kv) in ("JULIA_LOAD_PATH", "JULIA_PROJECT")),
+                ENV
+            )
+            setup = setenv(
+                `$julia --project=$project -e "using Pkg; Pkg.instantiate()"`,
+                environment
+            )
+            run_tests = setenv(
+                `$julia --project=$project $(joinpath(project, "test_metal.jl"))`,
+                environment
+            )
             @test success(pipeline(setup; stdout = stderr, stderr = stderr))
             @test success(pipeline(run_tests; stdout = stderr, stderr = stderr))
         end

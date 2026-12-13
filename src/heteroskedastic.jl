@@ -46,14 +46,18 @@ mutable struct _VarianceEnsemble
     const s::Vector{Float64}
 end
 
-function _VarianceEnsemble(data::BARTData{Float64}, prior::TreePrior, ntrees::Int,
-    shape::Float64, scale::Float64)
+function _VarianceEnsemble(
+        data::BARTData{Float64}, prior::TreePrior, ntrees::Int,
+        shape::Float64, scale::Float64
+    )
     n = length(data.y)
     zero_residual = zeros(n)
     trees = [TreeState(data, prior) for _ in 1:ntrees]
     foreach(t -> refresh_leaf_stats!(t, zero_residual), trees)
-    return _VarianceEnsemble(data, prior, GrowPruneProposal(), trees,
-        ProposalWorkspace(data), zero_residual, shape, scale, zeros(n), zeros(n))
+    return _VarianceEnsemble(
+        data, prior, GrowPruneProposal(), trees,
+        ProposalWorkspace(data), zero_residual, shape, scale, zeros(n), zeros(n)
+    )
 end
 
 #     _variance_leaf_log_marginal(ve, rows)
@@ -87,8 +91,10 @@ end
 function _variance_structure_step!(rng::AbstractRNG, ve::_VarianceEnsemble, t::Int)
     state = ve.trees[t]
     ws = ve.workspace
-    trace = propose!(rng, state, ws, ve.data, ve.prior, ve.proposal, ve.zero_residual, 1.0,
-        1.0)
+    trace = propose!(
+        rng, state, ws, ve.data, ve.prior, ve.proposal, ve.zero_residual, 1.0,
+        1.0
+    )
     trace.move === :none && return false
     node = trace.node
     if trace.move === :grow
@@ -96,16 +102,19 @@ function _variance_structure_step!(rng::AbstractRNG, ve::_VarianceEnsemble, t::I
         nleft = ws.nleft
         from = _variance_leaf_log_marginal(ve, _node_rows(state, node))
         to = _variance_leaf_log_marginal(ve, view(ws.scratch, 1:nleft)) +
-             _variance_leaf_log_marginal(ve, view(ws.scratch, nleft+1:count))
+            _variance_leaf_log_marginal(ve, view(ws.scratch, (nleft + 1):count))
     else
         tree = state.tree
         from = _variance_leaf_log_marginal(ve, _node_rows(state, tree.left[node])) +
-               _variance_leaf_log_marginal(ve, _node_rows(state, tree.right[node]))
+            _variance_leaf_log_marginal(ve, _node_rows(state, tree.right[node]))
         to = _variance_leaf_log_marginal(ve, _node_rows(state, node))
     end
     log_accept = (to - from) + trace.log_prior_ratio + trace.log_q_reverse - trace.log_q_forward
-    isnan(log_accept) && throw(NumericalStateError(
-        "the log acceptance ratio of a $(trace.move) of the variance ensemble is NaN"))
+    isnan(log_accept) && throw(
+        NumericalStateError(
+            "the log acceptance ratio of a $(trace.move) of the variance ensemble is NaN"
+        )
+    )
     accepted = log(rand(rng)) < min(0.0, log_accept)
     accepted ? commit!(state, ws) : rollback!(state, ws)
     return accepted
@@ -135,8 +144,10 @@ end
 # With known precisions `omega` (noise variance `sigma2 exp(g_i) / omega_i`),
 # `s_i` is multiplied by `omega_i`; nothing else changes
 # (design note specs/observation-weights-models).
-function _variance_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
-    sigma2::Real, omega::Vector{Float64} = Float64[])
+function _variance_sweep!(
+        rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
+        sigma2::Real, omega::Vector{Float64} = Float64[]
+    )
     for t in eachindex(ve.trees)
         _variance_apply!(ve, t, -1.0)
         if isempty(omega)
@@ -161,9 +172,11 @@ end
 # integrated likelihood of `_variance_leaf_log_marginal` (a `_GFRGammaKernel`
 # with x_i = 1, y_i = s_i and both scales 1/2), then its leaves drawn from
 # their inverse-gamma conditionals.
-function _variance_gfr_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
-    sigma2::Real, omega::Vector{Float64}, workspace::_GFRKernelWorkspace,
-    subsample::Union{Nothing,Int}, ones_::Vector{Float64})
+function _variance_gfr_sweep!(
+        rng::AbstractRNG, ve::_VarianceEnsemble, r::AbstractVector,
+        sigma2::Real, omega::Vector{Float64}, workspace::_GFRKernelWorkspace,
+        subsample::Union{Nothing, Int}, ones_::Vector{Float64}
+    )
     for t in eachindex(ve.trees)
         _variance_apply!(ve, t, -1.0)
         if isempty(omega)
@@ -176,8 +189,10 @@ function _variance_gfr_sweep!(rng::AbstractRNG, ve::_VarianceEnsemble, r::Abstra
             end
         end
         kernel = _GFRGammaKernel(ones_, ve.s, 0.5, 0.5, ve.shape, ve.scale)
-        ve.trees[t] = _gfr_model_tree(rng, ve.data, ve.prior, kernel, workspace, subsample,
-            ve.zero_residual)
+        ve.trees[t] = _gfr_model_tree(
+            rng, ve.data, ve.prior, kernel, workspace, subsample,
+            ve.zero_residual
+        )
         _variance_draw_leaves!(rng, ve, t)
         _variance_apply!(ve, t, 1.0)
     end
@@ -229,7 +244,7 @@ struct HeteroskedasticFit
     scale::Float64
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
@@ -237,17 +252,19 @@ struct HeteroskedasticFit
     # Grow-from-root warm-start sweeps per chain and the feature subsamples
     # of the two ensembles (fit format 5).
     ngfr::Int
-    num_features_subsample::Union{Nothing,Int}
-    variance_num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
+    variance_num_features_subsample::Union{Nothing, Int}
     # XBART's no-split multipliers of those sweeps (fit format 11).
     nosplit_penalty::Float64
     variance_nosplit_penalty::Float64
 end
 
 function Base.show(io::IO, fit::HeteroskedasticFit)
-    print(io, "HeteroskedasticFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+    print(
+        io, "HeteroskedasticFit(", _draws_label(fit.nsave, fit.nchains), ", ",
         length(first(fit.trees)),
-        " mean trees, ", length(first(fit.variance_trees)), " variance trees)")
+        " mean trees, ", length(first(fit.variance_trees)), " variance trees)"
+    )
     return nothing
 end
 
@@ -332,27 +349,38 @@ julia> v[2] > 4 * v[1]
 true
 ```
 """
-function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200,
-    ntrees_variance = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
-    rng = nothing, weights = nothing, weight_convention = :precision,
-    variance_calibration::Real = 1.5, variance_shape = nothing, variance_scale = nothing,
-    variance_alpha::Real = 0.95, variance_beta::Real = 2.0, variance_min_leaf_n = 5,
-    variance_max_depth = nothing, ngfr = 0, num_features_subsample = nothing,
-    variance_num_features_subsample = nothing, nosplit_penalty = 1.0,
-    variance_nosplit_penalty = 1.0, kwargs...)
+function bart_heteroskedastic(
+        X::AbstractMatrix, y::AbstractVector; ntrees = 200,
+        ntrees_variance = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, seed = nothing,
+        rng = nothing, weights = nothing, weight_convention = :precision,
+        variance_calibration::Real = 1.5, variance_shape = nothing, variance_scale = nothing,
+        variance_alpha::Real = 0.95, variance_beta::Real = 2.0, variance_min_leaf_n = 5,
+        variance_max_depth = nothing, ngfr = 0, num_features_subsample = nothing,
+        variance_num_features_subsample = nothing, nosplit_penalty = 1.0,
+        variance_nosplit_penalty = 1.0, kwargs...
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
     m = _check_integer("ntrees_variance", ntrees_variance; min = 1)
     for key in _HETERO_REFUSED
-        haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
-            "no $(key) with a variance ensemble (Gaussian outcome, Float64, one sampler per chain)"))
+        haskey(kwargs, key) && throw(
+            NotImplementedError(
+                String(key), repr(kwargs[key]),
+                "no $(key) with a variance ensemble (Gaussian outcome, Float64, one sampler per chain)"
+            )
+        )
     end
-    _check_forwarded_keywords(kwargs, (:sigest, _DATA_KEYWORDS..., _SAMPLER_KEYWORDS...),
-        "bart_heteroskedastic")
-    (isfinite(variance_calibration) && variance_calibration > 0) || throw(ArgumentError(
-        "variance_calibration must be positive and finite, got $variance_calibration"))
+    _check_forwarded_keywords(
+        kwargs, (:sigest, _DATA_KEYWORDS..., _SAMPLER_KEYWORDS...),
+        "bart_heteroskedastic"
+    )
+    (isfinite(variance_calibration) && variance_calibration > 0) || throw(
+        ArgumentError(
+            "variance_calibration must be positive and finite, got $variance_calibration"
+        )
+    )
     a = variance_shape === nothing ? m / variance_calibration^2 + 0.5 :
         _check_positive("variance_shape", variance_shape)
     b = variance_scale === nothing ? m / variance_calibration^2 :
@@ -365,29 +393,35 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
     all(==(1.0), omega) && empty!(omega)
     streams, realized = _chain_streams(seed, rng, chains)
     first_sampler = BARTSampler(X, y; ntrees = ntrees, rng = streams[1], kwargs...)
-    vprior = TreePrior(; alpha = variance_alpha, beta = variance_beta,
-        min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
+    vprior = TreePrior(;
+        alpha = variance_alpha, beta = variance_beta,
+        min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth
+    )
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
-    _check_subsample_needs_gfr("variance_num_features_subsample",
-        variance_num_features_subsample, warm)
+    _check_subsample_needs_gfr(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, warm
+    )
     penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     vpenalty = _check_nosplit_penalty("variance_nosplit_penalty", variance_nosplit_penalty)
     _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
     _check_penalty_needs_gfr("variance_nosplit_penalty", vpenalty, warm)
     p = size(first_sampler.data.bins, 2)
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample, p)
-    vsubsample = _check_features_subsample("variance_num_features_subsample",
-        variance_num_features_subsample, p)
+    vsubsample = _check_features_subsample(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, p
+    )
     warm > 0 && _check_gfr_sampler(first_sampler)
     function run_chain(c)
         sampler = c == 1 ? first_sampler :
-                  BARTSampler(X, y; ntrees = ntrees, rng = streams[c], kwargs...)
+            BARTSampler(X, y; ntrees = ntrees, rng = streams[c], kwargs...)
         ve = _VarianceEnsemble(sampler.data, vprior, m, Float64(a), Float64(b))
         precision = ones(length(ve.g))
         mean_ws = warm > 0 ? _GFRWorkspace(sampler.data; nosplit_penalty = penalty) : nothing
         var_ws = warm > 0 ? _GFRKernelWorkspace(sampler.data, 2; nosplit_penalty = vpenalty) :
-                 nothing
+            nothing
         ones_ = warm > 0 ? ones(length(ve.g)) : Float64[]
         # One sweep: the mean ensemble and sigma2 given g, then g; exact, or
         # grow-from-root with `gfr = true`.
@@ -404,8 +438,10 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
             set_weights!(sampler, precision; weight_convention = :precision)
             if gfr
                 _gfr_sweep!(sampler, mean_ws, subsample)
-                _variance_gfr_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega,
-                    var_ws, vsubsample, ones_)
+                _variance_gfr_sweep!(
+                    sampler.rng, ve, sampler.residual, sampler.sigma2, omega,
+                    var_ws, vsubsample, ones_
+                )
             else
                 sample!(sampler, 1)
                 _variance_sweep!(sampler.rng, ve, sampler.residual, sampler.sigma2, omega)
@@ -433,10 +469,12 @@ function bart_heteroskedastic(X::AbstractMatrix, y::AbstractVector; ntrees = 200
         return (trees = trees, vtrees = vtrees, sigma2 = sigma2)
     end
     parts = _run_chains(run_chain, chains)
-    return HeteroskedasticFit(first_sampler.data, _pool_chains([p.trees for p in parts]),
+    return HeteroskedasticFit(
+        first_sampler.data, _pool_chains([p.trees for p in parts]),
         _pool_chains([p.vtrees for p in parts]), _chain_matrix([p.sigma2 for p in parts]),
         Float64(a), Float64(b), raw, weights === nothing ? :none : convention, realized,
-        draws, warmup, step, chains, warm, subsample, vsubsample, penalty, vpenalty)
+        draws, warmup, step, chains, warm, subsample, vsubsample, penalty, vpenalty
+    )
 end
 
 function _hetero_sum(trees::Vector{Tree{Float64}}, bins::AbstractMatrix, i::Int)
@@ -510,13 +548,13 @@ function _hetero_mean(fit::HeteroskedasticFit, bins::AbstractMatrix)
     out = zeros(size(bins, 1))
     for d in 1:total, i in axes(bins, 1)
         out[i] += mean_to_original(fit.data.transform, _hetero_sum(fit.trees[d], bins, i)) /
-                  total
+            total
     end
     return out
 end
 
 function _hetero_mean_draws(fit::HeteroskedasticFit, bins::AbstractMatrix)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(bins, 1))
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, size(bins, 1))
     for i in axes(bins, 1), c in 1:fit.nchains, d in 1:fit.nsave
         k = (c - 1) * fit.nsave + d
         out[d, c, i] = mean_to_original(fit.data.transform, _hetero_sum(fit.trees[k], bins, i))
@@ -570,8 +608,10 @@ julia> size(posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1)))
 (3, 10)
 ```
 """
-function posterior_predictive(fit::HeteroskedasticFit, X::AbstractMatrix;
-    rng::AbstractRNG = default_rng())
+function posterior_predictive(
+        fit::HeteroskedasticFit, X::AbstractMatrix;
+        rng::AbstractRNG = default_rng()
+    )
     bins = bin_predictors(fit.data, X)
     out = Matrix{Float64}(undef, size(bins, 1), length(fit.trees))
     transform = fit.data.transform
@@ -631,9 +671,13 @@ julia> all(band.lower .< band.upper)
 true
 ```
 """
-function predictive_interval(fit::HeteroskedasticFit, X::AbstractMatrix; level = 0.95,
-    rng::AbstractRNG = default_rng())
+function predictive_interval(
+        fit::HeteroskedasticFit, X::AbstractMatrix; level = 0.95,
+        rng::AbstractRNG = default_rng()
+    )
     draws = posterior_predictive(fit, X; rng = rng)
-    return _draws_interval(reshape(permutedims(draws), size(draws, 2), 1, size(draws, 1)),
-        level)
+    return _draws_interval(
+        reshape(permutedims(draws), size(draws, 2), 1, size(draws, 1)),
+        level
+    )
 end

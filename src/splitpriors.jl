@@ -89,11 +89,17 @@ struct FixedSplitPrior <: AbstractSplitPrior
     weights::Vector{Float64}
 
     function FixedSplitPrior(weights)
-        weights isa AbstractVector || throw(ArgumentError(
-            "weights must be a vector of nonnegative numbers, got $(typeof(weights))"))
+        weights isa AbstractVector || throw(
+            ArgumentError(
+                "weights must be a vector of nonnegative numbers, got $(typeof(weights))"
+            )
+        )
         w = Float64[_check_nonnegative("weights[$j]", x) for (j, x) in enumerate(weights)]
-        any(>(0), w) || throw(ArgumentError(
-            "weights must have at least one positive entry, got $(repr(w))"))
+        any(>(0), w) || throw(
+            ArgumentError(
+                "weights must have at least one positive entry, got $(repr(w))"
+            )
+        )
         return new(w)
     end
 end
@@ -174,28 +180,39 @@ ERROR: ArgumentError: groups must use every index of 1:G with G the largest inde
 struct DirichletSplitPrior <: AbstractSplitPrior
     a::Float64
     b::Float64
-    rho::Union{Nothing,Float64}
-    concentration::Union{Nothing,Float64}
-    groups::Union{Nothing,Vector{Int}}
+    rho::Union{Nothing, Float64}
+    concentration::Union{Nothing, Float64}
+    groups::Union{Nothing, Vector{Int}}
     # Backlog gap 24: update s by Linero's data augmentation (supplement,
     # Algorithm 1) instead of the independence Metropolis-Hastings step.
     augment::Bool
 
-    function DirichletSplitPrior(; a = 0.5, b = 1.0, rho = nothing, concentration = nothing,
-        groups = nothing, augment = false, kwargs...)
+    function DirichletSplitPrior(;
+            a = 0.5, b = 1.0, rho = nothing, concentration = nothing,
+            groups = nothing, augment = false, kwargs...
+        )
         _refuse_dart_omega(kwargs, "DirichletSplitPrior")
         for key in keys(kwargs)
-            throw(ArgumentError("unsupported keyword $key = $(repr(kwargs[key])) for " *
-                "DirichletSplitPrior; its keywords are a, b, rho, concentration, groups " *
-                "and augment"))
+            throw(
+                ArgumentError(
+                    "unsupported keyword $key = $(repr(kwargs[key])) for " *
+                        "DirichletSplitPrior; its keywords are a, b, rho, concentration, groups " *
+                        "and augment"
+                )
+            )
         end
-        augment isa Bool || throw(ArgumentError(
-            "augment must be true or false, got $(repr(augment))"))
+        augment isa Bool || throw(
+            ArgumentError(
+                "augment must be true or false, got $(repr(augment))"
+            )
+        )
         group_checked = groups === nothing ? nothing : _check_groups(groups)
-        return new(_check_positive("a", a), _check_positive("b", b),
+        return new(
+            _check_positive("a", a), _check_positive("b", b),
             rho === nothing ? nothing : _check_positive("rho", rho),
             concentration === nothing ? nothing : _check_positive("concentration", concentration),
-            group_checked, augment)
+            group_checked, augment
+        )
     end
 end
 
@@ -204,11 +221,15 @@ end
 # take it, and says why wherever the sparse prior can be configured.
 function _refuse_dart_omega(kwargs, caller::AbstractString)
     haskey(kwargs, :omega) || return nothing
-    throw(ArgumentError("omega = $(repr(kwargs[:omega])) is not an option of $caller: " *
-        "R BART 2.9.x accepts omega for its DART sparse prior but it has no effect " *
-        "there, so the package does not take it (decision 0019); the sparse prior is " *
-        "DirichletSplitPrior(; a, b, rho, concentration, groups, augment), passed as " *
-        "split_prior"))
+    throw(
+        ArgumentError(
+            "omega = $(repr(kwargs[:omega])) is not an option of $caller: " *
+                "R BART 2.9.x accepts omega for its DART sparse prior but it has no effect " *
+                "there, so the package does not take it (decision 0019); the sparse prior is " *
+                "DirichletSplitPrior(; a, b, rho, concentration, groups, augment), passed as " *
+                "split_prior"
+        )
+    )
 end
 
 Base.:(==)(a::DirichletSplitPrior, b::DirichletSplitPrior) =
@@ -216,12 +237,20 @@ Base.:(==)(a::DirichletSplitPrior, b::DirichletSplitPrior) =
     a.groups == b.groups && a.augment == b.augment
 
 function _check_groups(groups)
-    (groups isa AbstractVector && !isempty(groups) &&
-     all(g -> g isa Integer && !(g isa Bool) && g >= 1, groups)) || throw(ArgumentError(
-        "groups must be a nonempty vector of positive integers, got $(repr(groups))"))
+    (
+        groups isa AbstractVector && !isempty(groups) &&
+            all(g -> g isa Integer && !(g isa Bool) && g >= 1, groups)
+    ) || throw(
+        ArgumentError(
+            "groups must be a nonempty vector of positive integers, got $(repr(groups))"
+        )
+    )
     g = Int[x for x in groups]
-    Set(g) == Set(1:maximum(g)) || throw(ArgumentError(
-        "groups must use every index of 1:G with G the largest index, got $(repr(g))"))
+    Set(g) == Set(1:maximum(g)) || throw(
+        ArgumentError(
+            "groups must use every index of 1:G with G the largest index, got $(repr(g))"
+        )
+    )
     return g
 end
 
@@ -229,23 +258,34 @@ end
 # filled in: the groups and `rho`.
 _realize_split_prior(prior::UniformSplitPrior, p::Int) = prior
 function _realize_split_prior(prior::FixedSplitPrior, p::Int)
-    length(prior.weights) == p || throw(ArgumentError(
-        "FixedSplitPrior must have one weight per predictor ($p), got " *
-        "$(length(prior.weights))"))
+    length(prior.weights) == p || throw(
+        ArgumentError(
+            "FixedSplitPrior must have one weight per predictor ($p), got " *
+                "$(length(prior.weights))"
+        )
+    )
     return prior
 end
 function _realize_split_prior(prior::DirichletSplitPrior, p::Int)
     p >= 1 || throw(ArgumentError("DirichletSplitPrior needs at least one predictor, got 0"))
     groups = prior.groups === nothing ? collect(1:p) : prior.groups
-    length(groups) == p || throw(ArgumentError(
-        "groups must have one entry per predictor ($p), got $(length(groups))"))
+    length(groups) == p || throw(
+        ArgumentError(
+            "groups must have one entry per predictor ($p), got $(length(groups))"
+        )
+    )
     G = maximum(groups)
     rho = prior.rho === nothing ? Float64(G) : prior.rho
-    return DirichletSplitPrior(; a = prior.a, b = prior.b, rho = rho,
-        concentration = prior.concentration, groups = groups, augment = prior.augment)
+    return DirichletSplitPrior(;
+        a = prior.a, b = prior.b, rho = rho,
+        concentration = prior.concentration, groups = groups, augment = prior.augment
+    )
 end
-_realize_split_prior(prior, p::Int) = throw(ArgumentError(
-    "split_prior must be an AbstractSplitPrior, got $(repr(prior)) of type $(typeof(prior))"))
+_realize_split_prior(prior, p::Int) = throw(
+    ArgumentError(
+        "split_prior must be an AbstractSplitPrior, got $(repr(prior)) of type $(typeof(prior))"
+    )
+)
 
 # Whether a model's split probabilities are updated by data augmentation
 # (recorded in the run's `TransitionConfig`, backlog gap 24).
@@ -254,4 +294,3 @@ _sparse_augment(model) = model.split_prior isa DirichletSplitPrior && model.spli
 _split_prior_kind(::UniformSplitPrior) = :uniform
 _split_prior_kind(::FixedSplitPrior) = :fixed
 _split_prior_kind(::DirichletSplitPrior) = :dirichlet
-

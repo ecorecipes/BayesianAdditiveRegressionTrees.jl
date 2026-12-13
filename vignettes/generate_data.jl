@@ -15,14 +15,14 @@ using Random
 
 const VIGNETTES = @__DIR__
 
-function write_csv(path::String, columns::AbstractVector{<:Pair{String,<:AbstractVector}})
+function write_csv(path::String, columns::AbstractVector{<:Pair{String, <:AbstractVector}})
     open(path, "w") do io
         println(io, join((first(column) for column in columns), ","))
         for i in eachindex(last(first(columns)))
             println(io, join((string(last(column)[i]) for column in columns), ","))
         end
     end
-    println("wrote ", path)
+    return println("wrote ", path)
 end
 
 # Friedman's five-dimensional test function (Friedman 1991, "Multivariate
@@ -44,10 +44,14 @@ function gen_friedman()
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     ftest = friedman.(Xtest[:, 1], Xtest[:, 2], Xtest[:, 3], Xtest[:, 4], Xtest[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "01_introduction", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
-    write_csv(joinpath(VIGNETTES, "01_introduction", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
+    write_csv(
+        joinpath(VIGNETTES, "01_introduction", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f])
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "01_introduction", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest])
+    )
 end
 
 # Missing values are written as empty fields, which CSV.jl reads as
@@ -61,7 +65,7 @@ function write_csv_missing(path::String, columns)
             println(io, join((csv_value(last(column)[i]) for column in columns), ","))
         end
     end
-    println("wrote ", path)
+    return println("wrote ", path)
 end
 
 # ── 02_priors_and_calibration: data.csv ─────────────────────────────────────
@@ -73,8 +77,10 @@ function gen_priors()
     x = rand(rng, n)
     noise = randn(rng, n)
     f = sin.(2pi .* x) .+ 2 .* x .^ 2
-    write_csv(joinpath(VIGNETTES, "02_priors_and_calibration", "data.csv"),
-        ["x" => x, "y" => f .+ 0.3 .* noise, "f" => f])
+    return write_csv(
+        joinpath(VIGNETTES, "02_priors_and_calibration", "data.csv"),
+        ["x" => x, "y" => f .+ 0.3 .* noise, "f" => f]
+    )
 end
 
 # ── 03_convergence_and_diagnostics: data.csv ────────────────────────────────
@@ -87,8 +93,10 @@ function gen_convergence()
     noise = randn(rng, n)
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "03_convergence_and_diagnostics", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+    return write_csv(
+        joinpath(VIGNETTES, "03_convergence_and_diagnostics", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f])
+    )
 end
 
 # ── 06_categorical_and_missing: data.csv, data_test.csv ─────────────────────
@@ -116,18 +124,26 @@ function gen_categorical()
         hide = rand(rng, n)
         f = 2 .* sin.(2pi .* x) .+ 1.5 .* (colour .== "red") .- 1.0 .* (colour .== "blue") .+
             0.75 .* (size_code .- 1) .+ 2 .* w
-        w_observed = Union{Missing,Float64}[hide[i] < (colour[i] == "blue" ? 0.5 : 0.1) ?
-                                            missing : w[i] for i in 1:n]
-        return (x = x, colour = colour, size = sizes[size_code], w = w_observed, z = z,
-            y = f .+ 0.5 .* noise, f = f)
+        w_observed = Union{Missing, Float64}[
+            hide[i] < (colour[i] == "blue" ? 0.5 : 0.1) ?
+                missing : w[i] for i in 1:n
+        ]
+        return (
+            x = x, colour = colour, size = sizes[size_code], w = w_observed, z = z,
+            y = f .+ 0.5 .* noise, f = f,
+        )
     end
     train = draw(400)
     test = draw(200)
     columns(data, keep) = [String(k) => data[k] for k in keep]
-    write_csv_missing(joinpath(VIGNETTES, "06_categorical_and_missing", "data.csv"),
-        columns(train, (:x, :colour, :size, :w, :z, :y, :f)))
-    write_csv_missing(joinpath(VIGNETTES, "06_categorical_and_missing", "data_test.csv"),
-        columns(test, (:x, :colour, :size, :w, :z, :f)))
+    write_csv_missing(
+        joinpath(VIGNETTES, "06_categorical_and_missing", "data.csv"),
+        columns(train, (:x, :colour, :size, :w, :z, :y, :f))
+    )
+    return write_csv_missing(
+        joinpath(VIGNETTES, "06_categorical_and_missing", "data_test.csv"),
+        columns(test, (:x, :colour, :size, :w, :z, :f))
+    )
 end
 
 # ── 07_migrating: data.csv ──────────────────────────────────────────────────
@@ -140,8 +156,10 @@ function gen_migrating()
     noise = randn(rng, n)
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "07_migrating", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
+    return write_csv(
+        joinpath(VIGNETTES, "07_migrating", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f])
+    )
 end
 
 # ── 08_grow_from_root: data.csv, data_test.csv ─────────────────────────────
@@ -157,10 +175,14 @@ function gen_gfr()
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     ftest = friedman.(Xtest[:, 1], Xtest[:, 2], Xtest[:, 3], Xtest[:, 4], Xtest[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "08_grow_from_root", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
-    write_csv(joinpath(VIGNETTES, "08_grow_from_root", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
+    write_csv(
+        joinpath(VIGNETTES, "08_grow_from_root", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f])
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "08_grow_from_root", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest])
+    )
 end
 
 # ── 09_leaf_regression: data.csv, data_test.csv ─────────────────────────────
@@ -181,12 +203,20 @@ function gen_leaf_regression()
     a(X) = [2 * sin(pi * X[i, 1]) for i in axes(X, 1)]
     b(X) = [1 + 2 * (X[i, 2] > 0.5) - X[i, 3] for i in axes(X, 1)]
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "09_leaf_regression", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["z" => z, "y" => a(X) .+ b(X) .* z .+ noise, "a" => a(X), "b" => b(X)]))
-    write_csv(joinpath(VIGNETTES, "09_leaf_regression", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["z" => ztest, "a" => a(Xtest), "b" => b(Xtest)]))
+    write_csv(
+        joinpath(VIGNETTES, "09_leaf_regression", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            ["z" => z, "y" => a(X) .+ b(X) .* z .+ noise, "a" => a(X), "b" => b(X)]
+        )
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "09_leaf_regression", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            ["z" => ztest, "a" => a(Xtest), "b" => b(Xtest)]
+        )
+    )
 end
 
 # The standard normal distribution function, for the true probabilities
@@ -198,7 +228,7 @@ normal_cdf(z) = 0.5 * erfc_approx(-z / sqrt(2))
 function erfc_approx(x::Float64)
     if abs(x) < 3
         term, total, k = x, x, 0
-        while abs(term) > 1e-17 * abs(total)
+        while abs(term) > 1.0e-17 * abs(total)
             k += 1
             term *= -x^2 / k
             total += term / (2k + 1)
@@ -228,18 +258,28 @@ end
 #     the true probabilities).
 function gen_classification()
     rng = Xoshiro(20261204)
-    binary_p(X) = [normal_cdf(1.5 * sin(pi * X[i, 1]) + 2 * (X[i, 2] - 0.5) -
-                              1.5 * (X[i, 3] > 0.7) - 0.5) for i in axes(X, 1)]
+    binary_p(X) = [
+        normal_cdf(
+            1.5 * sin(pi * X[i, 1]) + 2 * (X[i, 2] - 0.5) -
+                1.5 * (X[i, 3] > 0.7) - 0.5
+        ) for i in axes(X, 1)
+    ]
     X = rand(rng, 500, 5)
     Xtest = rand(rng, 500, 5)
     u = rand(rng, 500)
     p = binary_p(X)
     names = ["x$j" for j in 1:5]
-    write_csv(joinpath(VIGNETTES, "04_classification", "binary.csv"),
-        vcat([names[j] => X[:, j] for j in 1:5],
-            Pair{String,AbstractVector}["y" => Int.(u .< p), "p" => p]))
-    write_csv(joinpath(VIGNETTES, "04_classification", "binary_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:5], ["p" => binary_p(Xtest)]))
+    write_csv(
+        joinpath(VIGNETTES, "04_classification", "binary.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:5],
+            Pair{String, AbstractVector}["y" => Int.(u .< p), "p" => p]
+        )
+    )
+    write_csv(
+        joinpath(VIGNETTES, "04_classification", "binary_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:5], ["p" => binary_p(Xtest)])
+    )
     function class_p(X)
         out = zeros(size(X, 1), 3)
         for i in axes(X, 1)
@@ -255,13 +295,23 @@ function gen_classification()
     P = class_p(Z)
     labels = [v[i] < P[i, 1] ? "A" : v[i] < P[i, 1] + P[i, 2] ? "B" : "C" for i in 1:600]
     Ptest = class_p(Ztest)
-    write_csv(joinpath(VIGNETTES, "04_classification", "classes.csv"),
-        vcat([names[j] => Z[:, j] for j in 1:3],
-            Pair{String,AbstractVector}["class" => labels, "pA" => P[:, 1], "pB" => P[:, 2],
-                "pC" => P[:, 3]]))
-    write_csv(joinpath(VIGNETTES, "04_classification", "classes_test.csv"),
-        vcat([names[j] => Ztest[:, j] for j in 1:3],
-            ["pA" => Ptest[:, 1], "pB" => Ptest[:, 2], "pC" => Ptest[:, 3]]))
+    write_csv(
+        joinpath(VIGNETTES, "04_classification", "classes.csv"),
+        vcat(
+            [names[j] => Z[:, j] for j in 1:3],
+            Pair{String, AbstractVector}[
+                "class" => labels, "pA" => P[:, 1], "pB" => P[:, 2],
+                "pC" => P[:, 3],
+            ]
+        )
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "04_classification", "classes_test.csv"),
+        vcat(
+            [names[j] => Ztest[:, j] for j in 1:3],
+            ["pA" => Ptest[:, 1], "pB" => Ptest[:, 2], "pC" => Ptest[:, 3]]
+        )
+    )
 end
 
 # ── 12_survival: data.csv, crisk.csv ────────────────────────────────────────
@@ -283,25 +333,33 @@ function gen_survival()
     e = randn(rng, n)
     c = 8 .* rand(rng, n)
     t = exp.(0.5 .+ sin.(pi .* x1) .- 0.6 .* x2 .+ 0.5 .* e)
-    write_csv(joinpath(VIGNETTES, "12_survival", "data.csv"),
-        Pair{String,AbstractVector}["x1" => x1, "x2" => x2, "x3" => x3, "time" => min.(t, c),
-            "status" => Int.(t .<= c)])
+    write_csv(
+        joinpath(VIGNETTES, "12_survival", "data.csv"),
+        Pair{String, AbstractVector}[
+            "x1" => x1, "x2" => x2, "x3" => x3, "time" => min.(t, c),
+            "status" => Int.(t .<= c),
+        ]
+    )
     x = rand(rng, n)
     t1 = -log.(rand(rng, n)) ./ (0.3 .* exp.(x))
     t2 = -log.(rand(rng, n)) ./ (0.25 .* exp.(1 .- 2 .* x))
     cc = 6 .* rand(rng, n)
     time = min.(t1, t2, cc)
     status = [t1[i] <= min(t2[i], cc[i]) ? 1 : t2[i] <= cc[i] ? 2 : 0 for i in 1:n]
-    write_csv(joinpath(VIGNETTES, "12_survival", "crisk.csv"),
-        Pair{String,AbstractVector}["x" => x, "time" => time, "status" => status])
+    return write_csv(
+        joinpath(VIGNETTES, "12_survival", "crisk.csv"),
+        Pair{String, AbstractVector}["x" => x, "time" => time, "status" => status]
+    )
 end
 
-for (generator, directory) in ((gen_friedman, "01_introduction"),
-    (gen_priors, "02_priors_and_calibration"),
-    (gen_convergence, "03_convergence_and_diagnostics"),
-    (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"),
-    (gen_gfr, "08_grow_from_root"), (gen_leaf_regression, "09_leaf_regression"),
-    (gen_classification, "04_classification"), (gen_survival, "12_survival"))
+for (generator, directory) in (
+        (gen_friedman, "01_introduction"),
+        (gen_priors, "02_priors_and_calibration"),
+        (gen_convergence, "03_convergence_and_diagnostics"),
+        (gen_categorical, "06_categorical_and_missing"), (gen_migrating, "07_migrating"),
+        (gen_gfr, "08_grow_from_root"), (gen_leaf_regression, "09_leaf_regression"),
+        (gen_classification, "04_classification"), (gen_survival, "12_survival"),
+    )
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end
@@ -329,15 +387,27 @@ function gen_random_effects()
     f(X) = [2 * sin(pi * X[i, 1]) + 8 * (X[i, 2] - 0.5)^2 - X[i, 3] for i in axes(X, 1)]
     names = ["x$j" for j in 1:p]
     label(s) = "school$(lpad(s, 2, '0'))"
-    write_csv(joinpath(VIGNETTES, "11_random_effects", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["z" => z, "school" => label.(school),
+    write_csv(
+        joinpath(VIGNETTES, "11_random_effects", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            [
+                "z" => z, "school" => label.(school),
                 "y" => f(X) .+ u0[school] .+ u1[school] .* z .+ noise, "f" => f(X),
-                "u0" => u0[school], "u1" => u1[school]]))
-    write_csv(joinpath(VIGNETTES, "11_random_effects", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["z" => ztest, "school" => label.(school_test), "f" => f(Xtest),
-                "u0" => u0[school_test], "u1" => u1[school_test]]))
+                "u0" => u0[school], "u1" => u1[school],
+            ]
+        )
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "11_random_effects", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            [
+                "z" => ztest, "school" => label.(school_test), "f" => f(Xtest),
+                "u0" => u0[school_test], "u1" => u1[school_test],
+            ]
+        )
+    )
 end
 
 for (generator, directory) in ((gen_random_effects, "11_random_effects"),)
@@ -361,12 +431,20 @@ function gen_heteroskedastic()
     f(X) = [4 * sin(pi * X[i, 1]) + 2 * X[i, 2] for i in axes(X, 1)]
     s(X) = [0.1 + 1.4 * X[i, 3]^2 for i in axes(X, 1)]
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "17_heteroskedastic", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["y" => f(X) .+ s(X) .* e, "f" => f(X), "s" => s(X)]))
-    write_csv(joinpath(VIGNETTES, "17_heteroskedastic", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["y" => f(Xtest) .+ s(Xtest) .* etest, "f" => f(Xtest), "s" => s(Xtest)]))
+    write_csv(
+        joinpath(VIGNETTES, "17_heteroskedastic", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            ["y" => f(X) .+ s(X) .* e, "f" => f(X), "s" => s(X)]
+        )
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "17_heteroskedastic", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            ["y" => f(Xtest) .+ s(Xtest) .* etest, "f" => f(Xtest), "s" => s(Xtest)]
+        )
+    )
 end
 
 for (generator, directory) in ((gen_heteroskedastic, "17_heteroskedastic"),)
@@ -394,13 +472,23 @@ function gen_causal()
     tau(X) = [0.5 + 2 * X[i, 3] for i in axes(X, 1)]
     z = Float64.(u .< prop(X))
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "10_causal_forests", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["z" => z, "pi" => prop(X), "y" => mu(X) .+ tau(X) .* z .+ 0.5 .* e,
-                "mu" => mu(X), "tau" => tau(X)]))
-    write_csv(joinpath(VIGNETTES, "10_causal_forests", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["pi" => prop(Xtest), "mu" => mu(Xtest), "tau" => tau(Xtest)]))
+    write_csv(
+        joinpath(VIGNETTES, "10_causal_forests", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            [
+                "z" => z, "pi" => prop(X), "y" => mu(X) .+ tau(X) .* z .+ 0.5 .* e,
+                "mu" => mu(X), "tau" => tau(X),
+            ]
+        )
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "10_causal_forests", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            ["pi" => prop(Xtest), "mu" => mu(Xtest), "tau" => tau(Xtest)]
+        )
+    )
 end
 
 # ── 18_cloglog: data.csv, data_test.csv ─────────────────────────────────────
@@ -428,11 +516,17 @@ function gen_cloglog()
     y = [something(findfirst(>=(u[i]), cumsum(P[i, :])), 4) for i in 1:n]
     Ptest = reduce(vcat, (probabilities(e)' for e in eta(Xtest)))
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "18_cloglog", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => y, "eta" => eta(X)]))
-    write_csv(joinpath(VIGNETTES, "18_cloglog", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["eta" => eta(Xtest)], ["p$k" => Ptest[:, k] for k in 1:4]))
+    write_csv(
+        joinpath(VIGNETTES, "18_cloglog", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => y, "eta" => eta(X)])
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "18_cloglog", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            ["eta" => eta(Xtest)], ["p$k" => Ptest[:, k] for k in 1:4]
+        )
+    )
 end
 
 for (generator, directory) in ((gen_causal, "10_causal_forests"), (gen_cloglog, "18_cloglog"))
@@ -453,11 +547,17 @@ function gen_soft_trees()
     etest = randn(rng, ntest)
     f(X) = [sin(2pi * X[i, 1]) + 2 * X[i, 2]^2 + X[i, 3] for i in axes(X, 1)]
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "13_soft_trees", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f(X) .+ 0.3 .* e, "f" => f(X)]))
-    write_csv(joinpath(VIGNETTES, "13_soft_trees", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p],
-            ["y" => f(Xtest) .+ 0.3 .* etest, "f" => f(Xtest)]))
+    write_csv(
+        joinpath(VIGNETTES, "13_soft_trees", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f(X) .+ 0.3 .* e, "f" => f(X)])
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "13_soft_trees", "data_test.csv"),
+        vcat(
+            [names[j] => Xtest[:, j] for j in 1:p],
+            ["y" => f(Xtest) .+ 0.3 .* etest, "f" => f(Xtest)]
+        )
+    )
 end
 
 for (generator, directory) in ((gen_soft_trees, "13_soft_trees"),)
@@ -488,14 +588,20 @@ function gen_subsets()
     g = [is_missing[i] ? missing : "g$(level[i])" for i in 1:n]
     tb0 = [is_missing[i] ? 0.5 : b0[level[i]] for i in 1:n]
     tb1 = [is_missing[i] ? 0.0 : b1[level[i]] for i in 1:n]
-    write_csv_missing(joinpath(VIGNETTES, "19_categorical_subsets", "data.csv"),
-        ["g" => g, "z" => z, "y" => tb0 .+ tb1 .* z .+ 0.5 .* e, "b0" => tb0, "b1" => tb1])
+    write_csv_missing(
+        joinpath(VIGNETTES, "19_categorical_subsets", "data.csv"),
+        ["g" => g, "z" => z, "y" => tb0 .+ tb1 .* z .+ 0.5 .* e, "b0" => tb0, "b1" => tb1]
+    )
     cells = repeat(1:12, 20)
     noise = randn(rng, length(cells))
     f = [0.8 * (cld(k, 4) - 2) + 0.6 * sin(k - 4 * (cld(k, 4) - 1)) for k in cells]
-    write_csv(joinpath(VIGNETTES, "19_categorical_subsets", "network.csv"),
-        ["v" => [string("v", lpad(k, 2, '0')) for k in cells], "y" => f .+ 0.5 .* noise,
-            "f" => f])
+    return write_csv(
+        joinpath(VIGNETTES, "19_categorical_subsets", "network.csv"),
+        [
+            "v" => [string("v", lpad(k, 2, '0')) for k in cells], "y" => f .+ 0.5 .* noise,
+            "f" => f,
+        ]
+    )
 end
 
 for (generator, directory) in ((gen_subsets, "19_categorical_subsets"),)
@@ -524,10 +630,10 @@ function gen_missing_data_selection()
         cols = Any[X[:, j] for j in 1:p]
         cols[1] = [m1[i] ? "NA" : string(X[i, 1]) for i in 1:n]
         cols[4] = [m4[i] ? "NA" : string(X[i, 4]) for i in 1:n]
-        return Pair{String,AbstractVector}[vcat(["x$j" => cols[j] for j in 1:p], ["y" => y, "f" => f .+ 3 .* m4])...]
+        return Pair{String, AbstractVector}[vcat(["x$j" => cols[j] for j in 1:p], ["y" => y, "f" => f .+ 3 .* m4])...]
     end
     write_csv(joinpath(VIGNETTES, "20_missing_data_selection", "data.csv"), draw(400))
-    write_csv(joinpath(VIGNETTES, "20_missing_data_selection", "data_test.csv"), draw(400))
+    return write_csv(joinpath(VIGNETTES, "20_missing_data_selection", "data_test.csv"), draw(400))
 end
 
 for (generator, directory) in ((gen_missing_data_selection, "20_missing_data_selection"),)
@@ -549,7 +655,7 @@ function gen_bart_bma()
         return vcat(["x$j" => X[:, j] for j in 1:p], ["y" => f .+ e, "f" => f])
     end
     write_csv(joinpath(VIGNETTES, "21_bart_bma", "data.csv"), draw(300))
-    write_csv(joinpath(VIGNETTES, "21_bart_bma", "data_test.csv"), draw(500))
+    return write_csv(joinpath(VIGNETTES, "21_bart_bma", "data_test.csv"), draw(500))
 end
 
 for (generator, directory) in ((gen_bart_bma, "21_bart_bma"),)
@@ -586,10 +692,14 @@ function gen_bart_in_turing()
     end
     X, y, f = draw(300)
     Xtest, ytest, ftest = draw(200)
-    write_csv(joinpath(VIGNETTES, "14_bart_in_turing", "data.csv"),
-        ["x1" => X[:, 1], "x2" => X[:, 2], "y" => y, "f" => f])
-    write_csv(joinpath(VIGNETTES, "14_bart_in_turing", "data_test.csv"),
-        ["x1" => Xtest[:, 1], "x2" => Xtest[:, 2], "y" => ytest, "f" => ftest])
+    write_csv(
+        joinpath(VIGNETTES, "14_bart_in_turing", "data.csv"),
+        ["x1" => X[:, 1], "x2" => X[:, 2], "y" => y, "f" => f]
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "14_bart_in_turing", "data_test.csv"),
+        ["x1" => Xtest[:, 1], "x2" => Xtest[:, 2], "y" => ytest, "f" => ftest]
+    )
 end
 
 for (generator, directory) in ((gen_bart_in_turing, "14_bart_in_turing"),)
@@ -619,11 +729,13 @@ function gen_multivariate()
         y1 = f1 .+ 0.5 .* z1
         y2 = f2 .+ 0.3 .* z1 .+ sqrt(0.27) .* z2
         y3 = Int.(f3 .+ e3 .> 0)
-        return vcat(["x$j" => X[:, j] for j in 1:p],
-            ["y1" => y1, "y2" => y2, "y3" => y3, "f1" => f1, "f2" => f2, "f3" => f3])
+        return vcat(
+            ["x$j" => X[:, j] for j in 1:p],
+            ["y1" => y1, "y2" => y2, "y3" => y3, "f1" => f1, "f2" => f2, "f3" => f3]
+        )
     end
     write_csv(joinpath(VIGNETTES, "22_multivariate", "data.csv"), draw(300))
-    write_csv(joinpath(VIGNETTES, "22_multivariate", "data_test.csv"), draw(500))
+    return write_csv(joinpath(VIGNETTES, "22_multivariate", "data_test.csv"), draw(500))
 end
 
 for (generator, directory) in ((gen_multivariate, "22_multivariate"),)
@@ -647,10 +759,14 @@ function gen_sparse()
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     ftest = friedman.(Xtest[:, 1], Xtest[:, 2], Xtest[:, 3], Xtest[:, 4], Xtest[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "05_sparse_prior", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f]))
-    write_csv(joinpath(VIGNETTES, "05_sparse_prior", "data_test.csv"),
-        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest]))
+    write_csv(
+        joinpath(VIGNETTES, "05_sparse_prior", "data.csv"),
+        vcat([names[j] => X[:, j] for j in 1:p], ["y" => f .+ noise, "f" => f])
+    )
+    return write_csv(
+        joinpath(VIGNETTES, "05_sparse_prior", "data_test.csv"),
+        vcat([names[j] => Xtest[:, j] for j in 1:p], ["f" => ftest])
+    )
 end
 
 # ── 15_gpu_sampling: data.csv ───────────────────────────────────────────────
@@ -666,9 +782,13 @@ function gen_gpu()
     noise = randn(rng, n)
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "15_gpu_sampling", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]))
+    return write_csv(
+        joinpath(VIGNETTES, "15_gpu_sampling", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]
+        )
+    )
 end
 
 # ── 16_performance_and_memory: data.csv ─────────────────────────────────────
@@ -682,13 +802,19 @@ function gen_performance()
     noise = randn(rng, n)
     f = friedman.(X[:, 1], X[:, 2], X[:, 3], X[:, 4], X[:, 5])
     names = ["x$j" for j in 1:p]
-    write_csv(joinpath(VIGNETTES, "16_performance_and_memory", "data.csv"),
-        vcat([names[j] => X[:, j] for j in 1:p],
-            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]))
+    return write_csv(
+        joinpath(VIGNETTES, "16_performance_and_memory", "data.csv"),
+        vcat(
+            [names[j] => X[:, j] for j in 1:p],
+            ["y" => round.(f .+ noise; digits = 4), "f" => round.(f; digits = 4)]
+        )
+    )
 end
 
-for (generator, directory) in ((gen_sparse, "05_sparse_prior"), (gen_gpu, "15_gpu_sampling"),
-    (gen_performance, "16_performance_and_memory"))
+for (generator, directory) in (
+        (gen_sparse, "05_sparse_prior"), (gen_gpu, "15_gpu_sampling"),
+        (gen_performance, "16_performance_and_memory"),
+    )
     mkpath(joinpath(VIGNETTES, directory))
     generator()
 end

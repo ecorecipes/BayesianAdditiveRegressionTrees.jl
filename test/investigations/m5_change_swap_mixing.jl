@@ -33,21 +33,29 @@ function run_chain(X, y, probe, seed; nburn, nkeep, kernel...)
         sigma2[t] = sampler.sigma2
         f[t] = predict(sampler, probe)[1]
     end
-    return (sigma2 = ess(reshape(sigma2, :, 1, 1))[1] / nkeep,
+    return (
+        sigma2 = ess(reshape(sigma2, :, 1, 1))[1] / nkeep,
         probe = ess(reshape(f, :, 1, 1))[1] / nkeep, seconds = elapsed / nkeep,
-        counts = move_counts(sampler))
+        counts = move_counts(sampler),
+    )
 end
 
 function main(; seeds = 1:4, nburn = 1_000, nkeep = 20_000)
-    kernels = (grow_prune = (;),
-        change_swap = (grow_weight = 0.25, prune_weight = 0.25, change_weight = 0.4,
-            swap_weight = 0.1))
+    kernels = (
+        grow_prune = (;),
+        change_swap = (
+            grow_weight = 0.25, prune_weight = 0.25, change_weight = 0.4,
+            swap_weight = 0.1,
+        ),
+    )
     probe = fill(0.5, 1, 10)
     # Compile both kernels first.
     X0 = rand(Xoshiro(0), 50, 10)
     for kernel in kernels
-        run_chain(X0, [friedman(view(X0, i, :)) for i in 1:50], probe, 0; nburn = 5,
-            nkeep = 50, kernel...)
+        run_chain(
+            X0, [friedman(view(X0, i, :)) for i in 1:50], probe, 0; nburn = 5,
+            nkeep = 50, kernel...
+        )
     end
     results = Dict(name => [] for name in keys(kernels))
     for seed in seeds
@@ -57,19 +65,23 @@ function main(; seeds = 1:4, nburn = 1_000, nkeep = 20_000)
         for (name, kernel) in pairs(kernels)
             r = run_chain(X, y, probe, seed; nburn = nburn, nkeep = nkeep, kernel...)
             push!(results[name], r)
-            println(rpad(string(name), 12), " seed ", seed, ": ESS/sweep sigma2 ",
+            println(
+                rpad(string(name), 12), " seed ", seed, ": ESS/sweep sigma2 ",
                 round(r.sigma2; digits = 4), ", f(centre) ", round(r.probe; digits = 4),
-                ", ms/sweep ", round(1000 * r.seconds; digits = 2))
+                ", ms/sweep ", round(1000 * r.seconds; digits = 2)
+            )
         end
     end
     for name in keys(kernels)
         rs = results[name]
-        println(rpad(string(name), 12), " mean over seeds: ESS/sweep sigma2 ",
+        println(
+            rpad(string(name), 12), " mean over seeds: ESS/sweep sigma2 ",
             round(mean(r.sigma2 for r in rs); digits = 4), ", f(centre) ",
             round(mean(r.probe for r in rs); digits = 4), ", ms/sweep ",
             round(1000 * mean(r.seconds for r in rs); digits = 2), ", ESS/s sigma2 ",
             round(mean(r.sigma2 / r.seconds for r in rs); digits = 1), ", f(centre) ",
-            round(mean(r.probe / r.seconds for r in rs); digits = 1))
+            round(mean(r.probe / r.seconds for r in rs); digits = 1)
+        )
     end
     return results
 end

@@ -69,23 +69,35 @@ ERROR: ArgumentError: the noise scale cannot be estimated from a constant respon
 ```
 """
 function noise_scale_estimate(X, y)
-    (X isa AbstractMatrix && y isa AbstractVector) || throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-        "$(typeof(X)) and $(typeof(y))"))
+    (X isa AbstractMatrix && y isa AbstractVector) || throw(
+        ArgumentError(
+            "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
+                "$(typeof(X)) and $(typeof(y))"
+        )
+    )
     n, p = size(X)
     n >= 1 || throw(ArgumentError("X must have at least one row, got size $(size(X))"))
-    length(y) == n || throw(ArgumentError(
-        "y must have one element per row of X ($n), got length $(length(y))"))
+    length(y) == n || throw(
+        ArgumentError(
+            "y must have one element per row of X ($n), got length $(length(y))"
+        )
+    )
     A = _materialize_matrix(Float64, "X", X)
     yf = _materialize_vector(Float64, "y", y)
     lo, hi = extrema(yf)
-    lo == hi && throw(ArgumentError(
-        "the noise scale cannot be estimated from a constant response (every y equals " *
-        "$lo); supply a positive sigest"))
+    lo == hi && throw(
+        ArgumentError(
+            "the noise scale cannot be estimated from a constant response (every y equals " *
+                "$lo); supply a positive sigest"
+        )
+    )
     range = hi - lo
-    isfinite(range) || throw(ArgumentError(
-        "the range of y overflows Float64 for min(y) = $lo, max(y) = $hi; supply a " *
-        "positive sigest"))
+    isfinite(range) || throw(
+        ArgumentError(
+            "the range of y overflows Float64 for min(y) = $lo, max(y) = $hi; supply a " *
+                "positive sigest"
+        )
+    )
     # Work on (y - lo) / range, which lies in [0, 1], so that no sum of
     # squares can overflow; the estimate is scaled back at the end.
     ys = Vector{Float64}(undef, n)
@@ -131,20 +143,24 @@ function noise_scale_estimate(X, y)
         if r > 0
             rotated = factorization.Q' * ys
             rss = 0.0
-            for i in r+1:n
+            for i in (r + 1):n
                 rss += rotated[i]^2
             end
         end
     end
     df = n - 1 - r
     if df <= 0
-        return (sigest = range * sample_sd, method = :sample_sd_no_residual_df,
-            rank = r + 1, residual_df = df)
+        return (
+            sigest = range * sample_sd, method = :sample_sd_no_residual_df,
+            rank = r + 1, residual_df = df,
+        )
     end
     ols = sqrt(rss / df)
     if !(ols > sqrt(eps(Float64)) * sample_sd)
-        return (sigest = range * sample_sd, method = :sample_sd_zero_residual,
-            rank = r + 1, residual_df = df)
+        return (
+            sigest = range * sample_sd, method = :sample_sd_zero_residual,
+            rank = r + 1, residual_df = df,
+        )
     end
     return (sigest = range * ols, method = :ols, rank = r + 1, residual_df = df)
 end

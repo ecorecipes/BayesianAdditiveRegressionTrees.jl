@@ -57,44 +57,62 @@ const _PG_LEAF_PROPOSAL = (:local_gaussian, :prior)
 
 # The keywords of the subset-rule model (src/pgbart_subset.jl), which only
 # `bart_particle_gibbs` offers.
-const _PG_SUBSET_KEYWORDS = (:categorical, :ordered, :missing_level, :adjacency, :graph_cut,
-    :nest_variables, :nest_option, :nest_levels)
+const _PG_SUBSET_KEYWORDS = (
+    :categorical, :ordered, :missing_level, :adjacency, :graph_cut,
+    :nest_variables, :nest_option, :nest_levels,
+)
 
 function _pg_refuse_subset_keywords(caller::AbstractString, kwargs)
     for key in keys(kwargs)
         key in _PG_SUBSET_KEYWORDS || continue
-        throw(NotImplementedError("$key in $caller", repr(kwargs[key]),
-            "subset split rules for categorical predictors through bart_particle_gibbs " *
-            "only; $caller grows trees with numeric cutpoint rules"))
+        throw(
+            NotImplementedError(
+                "$key in $caller", repr(kwargs[key]),
+                "subset split rules for categorical predictors through bart_particle_gibbs " *
+                    "only; $caller grows trees with numeric cutpoint rules"
+            )
+        )
     end
     return nothing
 end
 
 # The prior of the ensemble: training design, tree prior, number of trees and
 # leaf scale. Shared by the sampler and by the Distributions extension.
-struct _PGEnsemble{T<:AbstractFloat,B<:Unsigned}
-    data::BARTData{T,B}
+struct _PGEnsemble{T <: AbstractFloat, B <: Unsigned}
+    data::BARTData{T, B}
     prior::TreePrior
     ntrees::Int
     leaf_sd::Float64
 end
 
-function _pg_ensemble(X; ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.0,
-    max_depth = nothing, min_leaf_n = 1, variable_weights = nothing, cutpoints = nothing,
-    feature_names = nothing)
-    X isa AbstractMatrix || throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations), got $(typeof(X)); a table " *
-        "with categorical predictors is taken by bart_particle_gibbs, whose subset split " *
-        "rules are selected by the keyword categorical"))
-    leaf_sd === nothing && throw(ArgumentError(
-        "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
-        "sum of trees, must be supplied; there is no response from which to set it"))
+function _pg_ensemble(
+        X; ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.0,
+        max_depth = nothing, min_leaf_n = 1, variable_weights = nothing, cutpoints = nothing,
+        feature_names = nothing
+    )
+    X isa AbstractMatrix || throw(
+        ArgumentError(
+            "X must be an AbstractMatrix (rows are observations), got $(typeof(X)); a table " *
+                "with categorical predictors is taken by bart_particle_gibbs, whose subset split " *
+                "rules are selected by the keyword categorical"
+        )
+    )
+    leaf_sd === nothing && throw(
+        ArgumentError(
+            "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
+                "sum of trees, must be supplied; there is no response from which to set it"
+        )
+    )
     sd = _check_positive("leaf_sd", leaf_sd)
     m = _check_integer("ntrees", ntrees; min = 1)
-    data = BARTData(X, zeros(size(X, 1)); cutpoints = cutpoints,
-        feature_names = feature_names, response_transform = ResponseTransform(0.0, 1.0))
-    prior = TreePrior(; alpha = alpha, beta = beta, max_depth = max_depth,
-        min_leaf_n = min_leaf_n, variable_weights = variable_weights)
+    data = BARTData(
+        X, zeros(size(X, 1)); cutpoints = cutpoints,
+        feature_names = feature_names, response_transform = ResponseTransform(0.0, 1.0)
+    )
+    prior = TreePrior(;
+        alpha = alpha, beta = beta, max_depth = max_depth,
+        min_leaf_n = min_leaf_n, variable_weights = variable_weights
+    )
     return _PGEnsemble(data, prior, m, Float64(sd))
 end
 
@@ -113,8 +131,8 @@ end
 # caller (src/pgbart_linear.jl): training design, tree prior, number of
 # trees, the basis at the training rows (n x d) and the prior covariance
 # `Sigma0` of a leaf's coefficients (d x d).
-struct _PGLinearEnsemble{T<:AbstractFloat,B<:Unsigned}
-    data::BARTData{T,B}
+struct _PGLinearEnsemble{T <: AbstractFloat, B <: Unsigned}
+    data::BARTData{T, B}
     prior::TreePrior
     ntrees::Int
     basis::Matrix{Float64}
@@ -135,22 +153,36 @@ const _PG_MIX_REASON = "PyMC-BART's response = \"mix\" is not offered: its paper
 # exactly when a basis is given) and `basis`.
 function _pg_leaf_model(leaf_model, basis)
     model = leaf_model === nothing ? (basis === nothing ? :constant : :linear_basis) :
-            leaf_model isa AbstractString ? Symbol(leaf_model) : leaf_model
-    model === :mix && throw(ArgumentError(
-        "leaf_model = $(repr(leaf_model)): " * _PG_MIX_REASON * "; use :constant, or " *
-        ":linear_basis with a basis"))
-    (model isa Symbol && model in _PG_LEAF_MODELS) || throw(ArgumentError(
-        "leaf_model must be :constant or :linear_basis (linear leaves on a basis " *
-        "supplied as basis), got $(repr(leaf_model))" * (model === :linear ?
-        "; PyMC-BART's response = \"linear\" does not state its covariates or the " *
-        "prior of its coefficients, and the package's linear leaves are its own model " *
-        "on the basis the caller gives" : "")))
-    model === :linear_basis && basis === nothing && throw(ArgumentError(
-        "leaf_model = :linear_basis needs basis, a vector or a matrix with one row per " *
-        "row of X"))
-    model === :constant && basis !== nothing && throw(ArgumentError(
-        "a basis was given with leaf_model = :constant; linear leaves are " *
-        "leaf_model = :linear_basis (the default when basis is given)"))
+        leaf_model isa AbstractString ? Symbol(leaf_model) : leaf_model
+    model === :mix && throw(
+        ArgumentError(
+            "leaf_model = $(repr(leaf_model)): " * _PG_MIX_REASON * "; use :constant, or " *
+                ":linear_basis with a basis"
+        )
+    )
+    (model isa Symbol && model in _PG_LEAF_MODELS) || throw(
+        ArgumentError(
+            "leaf_model must be :constant or :linear_basis (linear leaves on a basis " *
+                "supplied as basis), got $(repr(leaf_model))" * (
+                model === :linear ?
+                    "; PyMC-BART's response = \"linear\" does not state its covariates or the " *
+                    "prior of its coefficients, and the package's linear leaves are its own model " *
+                    "on the basis the caller gives" : ""
+            )
+        )
+    )
+    model === :linear_basis && basis === nothing && throw(
+        ArgumentError(
+            "leaf_model = :linear_basis needs basis, a vector or a matrix with one row per " *
+                "row of X"
+        )
+    )
+    model === :constant && basis !== nothing && throw(
+        ArgumentError(
+            "a basis was given with leaf_model = :constant; linear leaves are " *
+                "leaf_model = :linear_basis (the default when basis is given)"
+        )
+    )
     return model
 end
 
@@ -159,14 +191,18 @@ end
 function _pg_constant_only(caller::AbstractString, leaf_model, basis, leaf_covariance)
     model = _pg_leaf_model(leaf_model, basis)
     model === :constant && leaf_covariance === nothing && return nothing
-    throw(NotImplementedError("linear leaves in $caller",
-        model === :constant ? "leaf_covariance given" : repr(model),
-        "linear leaves through bart_particle_gibbs only; $caller has constant leaves"))
+    throw(
+        NotImplementedError(
+            "linear leaves in $caller",
+            model === :constant ? "leaf_covariance given" : repr(model),
+            "linear leaves through bart_particle_gibbs only; $caller has constant leaves"
+        )
+    )
 end
 
 # ─── Particles ──────────────────────────────────────────────────────────────
 
-mutable struct _PGParticle{T<:AbstractFloat}
+mutable struct _PGParticle{T <: AbstractFloat}
     state::TreeState{T}
     # Nodes waiting for their decision, first in first out: queue[head:end].
     queue::Vector{Int32}
@@ -316,8 +352,8 @@ julia> f = fitted(s); sum(f[1:20]) < sum(f[21:40])     # one draw of the log rat
 true
 ```
 """
-mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
-    const ensemble::_PGEnsemble{T,B}
+mutable struct ParticleGibbsSampler{T <: AbstractFloat, B <: Unsigned, R <: AbstractRNG}
+    const ensemble::_PGEnsemble{T, B}
     # Any callable; replaced by `set_loglikelihood!`, so not a type parameter.
     loglik::Any
     const nparticles::Int
@@ -348,7 +384,7 @@ mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
     # `1 + rule_counts`, with the prior-to-proposal ratio in the particle
     # weights. `adapting` adds the split variables of every new tree to
     # `rule_counts`.
-    rule_counts::Union{Nothing,Vector{Float64}}
+    rule_counts::Union{Nothing, Vector{Float64}}
     adapting::Bool
     # Always true; false drops the prior-to-proposal ratio of the split
     # variable (PyMC-BART's uncorrected adaptation), for the tests' negative
@@ -356,7 +392,7 @@ mutable struct ParticleGibbsSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG}
     rule_correction::Bool
     loglik_value::Float64
     const rng::R
-    const seed::Union{Nothing,UInt64}
+    const seed::Union{Nothing, UInt64}
     cursor::Int
     nsteps::Int
     # Counters: tree updates, updates that kept the reference tree's
@@ -388,33 +424,44 @@ const _PG_WEIGHTS_REASON = "the likelihood is the caller's; write any weighting 
     "observations into loglik"
 
 function ParticleGibbsSampler(X, loglik; adapt_split_variables = false, kwargs...)
-    adapt_split_variables === false || throw(ArgumentError(
-        "adapt_split_variables = $(repr(adapt_split_variables)) is an option of " *
-        "bart_particle_gibbs, which adapts during burn-in only and then fixes the " *
-        "proposal; a ParticleGibbsSampler has no burn-in to end the adaptation"))
+    adapt_split_variables === false || throw(
+        ArgumentError(
+            "adapt_split_variables = $(repr(adapt_split_variables)) is an option of " *
+                "bart_particle_gibbs, which adapts during burn-in only and then fixes the " *
+                "proposal; a ParticleGibbsSampler has no burn-in to end the adaptation"
+        )
+    )
     return _particle_gibbs_sampler(X, loglik; kwargs...)
 end
 
-function _particle_gibbs_sampler(X, loglik; ntrees = 50, leaf_sd = nothing, alpha = 0.95,
-    beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
-    cutpoints = nothing, feature_names = nothing, weights = nothing,
-    weight_convention = nothing, leaf_model = nothing, basis = nothing,
-    leaf_covariance = nothing, kwargs...)
+function _particle_gibbs_sampler(
+        X, loglik; ntrees = 50, leaf_sd = nothing, alpha = 0.95,
+        beta = 2.0, max_depth = nothing, min_leaf_n = 1, variable_weights = nothing,
+        cutpoints = nothing, feature_names = nothing, weights = nothing,
+        weight_convention = nothing, leaf_model = nothing, basis = nothing,
+        leaf_covariance = nothing, kwargs...
+    )
     _pg_refuse_subset_keywords("ParticleGibbsSampler", kwargs)
     _pg_constant_only("ParticleGibbsSampler", leaf_model, basis, leaf_covariance)
-    _refuse_observation_weights("ParticleGibbsSampler", weights, weight_convention;
-        planned = false, reason = _PG_WEIGHTS_REASON)
-    ens = _pg_ensemble(X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
+    _refuse_observation_weights(
+        "ParticleGibbsSampler", weights, weight_convention;
+        planned = false, reason = _PG_WEIGHTS_REASON
+    )
+    ens = _pg_ensemble(
+        X; ntrees = ntrees, leaf_sd = leaf_sd, alpha = alpha, beta = beta,
         max_depth = max_depth, min_leaf_n = min_leaf_n,
         variable_weights = variable_weights, cutpoints = cutpoints,
-        feature_names = feature_names)
+        feature_names = feature_names
+    )
     return _pg_sampler(ens, loglik; kwargs...)
 end
 
-function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothing,
-    leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian, seed = nothing,
-    rng = nothing, trees = nothing, noutputs = 1, separate_trees::Bool = false,
-    adapt_split_variables::Bool = false) where {T}
+function _pg_sampler(
+        ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothing,
+        leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian, seed = nothing,
+        rng = nothing, trees = nothing, noutputs = 1, separate_trees::Bool = false,
+        adapt_split_variables::Bool = false
+    ) where {T}
     N = _check_integer("nparticles", nparticles; min = 2)
     k = _check_integer("noutputs", noutputs; min = 1)
     separate = separate_trees && k > 1
@@ -422,17 +469,29 @@ function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothi
     M = separate ? m * k : m                # trees in the sampler
     K = separate ? 1 : k                    # outputs carried by a tree
     b = batch === nothing ? M : _check_integer("batch", batch; min = 1)
-    b <= M || throw(ArgumentError(
-        "batch must be at most the number of trees, $M" *
-        (separate ? " (ntrees = $m for each of $k outputs)" : "") * ", got $(repr(batch))"))
-    (trees === nothing || k == 1) || throw(ArgumentError(
-        "starting trees can be supplied only with one output, got noutputs = $k"))
-    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(ArgumentError(
-        "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
-        "$(repr(leaf_refresh))"))
-    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(ArgumentError(
-        "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
-        "$(repr(leaf_proposal))"))
+    b <= M || throw(
+        ArgumentError(
+            "batch must be at most the number of trees, $M" *
+                (separate ? " (ntrees = $m for each of $k outputs)" : "") * ", got $(repr(batch))"
+        )
+    )
+    (trees === nothing || k == 1) || throw(
+        ArgumentError(
+            "starting trees can be supplied only with one output, got noutputs = $k"
+        )
+    )
+    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(
+        ArgumentError(
+            "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
+                "$(repr(leaf_refresh))"
+        )
+    )
+    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(
+        ArgumentError(
+            "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
+                "$(repr(leaf_proposal))"
+        )
+    )
     stream, realized = _resolve_stream(seed, rng, 1)
     data = ens.data
     n, p = size(data.bins)
@@ -440,8 +499,11 @@ function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothi
     states = if trees === nothing
         [_copy_state(root) for _ in 1:M]
     else
-        length(trees) == m || throw(ArgumentError(
-            "trees must hold ntrees = $m tree states, got $(length(trees))"))
+        length(trees) == m || throw(
+            ArgumentError(
+                "trees must hold ntrees = $m tree states, got $(length(trees))"
+            )
+        )
         [_copy_state(t) for t in trees]
     end
     cap0 = length(root.tree.parent)
@@ -453,22 +515,26 @@ function _pg_sampler(ens::_PGEnsemble{T}, loglik; nparticles = 10, batch = nothi
     mu = if separate
         total = zeros(T, n * k)
         for j in 1:M, i in axes(fits, 1)
-            total[((j-1)÷m)*n+i] += fits[i, j]
+            total[((j - 1) ÷ m) * n + i] += fits[i, j]
         end
         total
     else
         vec(sum(fits; dims = 2))
     end
-    newparticle() = _PGParticle{T}(_copy_state(root), Int32[], 1, zeros(T, n * K), 0.0,
-        zeros(cap0), zeros(T, K - 1, cap0))
+    newparticle() = _PGParticle{T}(
+        _copy_state(root), Int32[], 1, zeros(T, n * K), 0.0,
+        zeros(cap0), zeros(T, K - 1, cap0)
+    )
     rule_counts = adapt_split_variables ? zeros(p) : nothing
-    s = ParticleGibbsSampler(ens, loglik, N, b, leaf_refresh, leaf_proposal, k, separate, K,
+    s = ParticleGibbsSampler(
+        ens, loglik, N, b, leaf_refresh, leaf_proposal, k, separate, K,
         states, extras, fits, mu, 0, rule_counts, adapt_split_variables, true, NaN, stream,
         realized, 1, 0, 0, 0, 0, [newparticle() for _ in 1:N],
         [newparticle() for _ in 1:N], root, zeros(T, n * k), zeros(T, n * k),
         zeros(T, n * K), zeros(N), zeros(Int, N), zeros(Int32, 1), zeros(Int32, p),
         zeros(Int32, p), _histogram_scratch(data), Vector{Int32}(undef, n), zeros(4, K),
-        zeros(T, K))
+        zeros(T, K)
+    )
     s.loglik_value = _pg_loglik!(s, s.mu)
     return s
 end
@@ -479,10 +545,14 @@ end
 
 function Base.show(io::IO, s::ParticleGibbsSampler{T}) where {T}
     n, p = size(s.ensemble.data.bins)
-    print(io, "ParticleGibbsSampler{", T, "}(", n, " observations, ", p, " predictors, ",
-        s.ensemble.ntrees, " trees, ")
-    s.noutputs > 1 && print(io, s.noutputs, " outputs (",
-        s.separate_trees ? "separate" : "shared", " trees), ")
+    print(
+        io, "ParticleGibbsSampler{", T, "}(", n, " observations, ", p, " predictors, ",
+        s.ensemble.ntrees, " trees, "
+    )
+    s.noutputs > 1 && print(
+        io, s.noutputs, " outputs (",
+        s.separate_trees ? "separate" : "shared", " trees), "
+    )
     print(io, s.nparticles, " particles, ", s.nsteps, " steps)")
     return nothing
 end
@@ -506,11 +576,17 @@ function _pg_loglik!(s, mu::AbstractVector)
     s.nevaluations += 1
     # Several outputs: the likelihood sees the n x noutputs matrix.
     value = s.noutputs == 1 ? s.loglik(mu) :
-            s.loglik(reshape(mu, size(s.ensemble.data.bins, 1), s.noutputs))
-    value isa Real || throw(ArgumentError(
-        "loglik must return a real number, got $(repr(value)) of type $(typeof(value))"))
-    isnan(value) && throw(ArgumentError(
-        "loglik returned NaN; it must return a number or -Inf"))
+        s.loglik(reshape(mu, size(s.ensemble.data.bins, 1), s.noutputs))
+    value isa Real || throw(
+        ArgumentError(
+            "loglik must return a real number, got $(repr(value)) of type $(typeof(value))"
+        )
+    )
+    isnan(value) && throw(
+        ArgumentError(
+            "loglik returned NaN; it must return a number or -Inf"
+        )
+    )
     return Float64(value)
 end
 
@@ -527,7 +603,7 @@ function _pg_loglik_at!(s, g::AbstractVector)
         copyto!(work, base)
         off = s.offset
         @inbounds for i in eachindex(g)
-            work[off+i] = base[off+i] + g[i]
+            work[off + i] = base[off + i] + g[i]
         end
     end
     return _pg_loglik!(s, work)
@@ -622,8 +698,12 @@ function predict(s::ParticleGibbsSampler{T}, X) where {T}
     s.noutputs == 1 && return _pg_forest_predict(T, [state.tree for state in s.trees], bins)
     forest = _pg_output_forest(s)
     m = s.ensemble.ntrees
-    return reduce(hcat, [_pg_forest_predict(T, view(forest, (o-1)*m+1:o*m), bins)
-                         for o in 1:s.noutputs])
+    return reduce(
+        hcat, [
+            _pg_forest_predict(T, view(forest, ((o - 1) * m + 1):(o * m)), bins)
+                for o in 1:s.noutputs
+        ]
+    )
 end
 
 # The current trees as one scalar-valued tree per tree and output, output
@@ -639,7 +719,7 @@ function _pg_output_forest(s::ParticleGibbsSampler{T}) where {T}
             # Internal nodes hold zero, as in every tree of the package.
             for u in eachindex(tree.value)
                 leaf = tree.used[u] && _is_leaf(tree, u) && u <= size(extra, 2)
-                tree.value[u] = leaf ? extra[o-1, u] : zero(T)
+                tree.value[u] = leaf ? extra[o - 1, u] : zero(T)
             end
         end
         push!(forest, tree)
@@ -669,7 +749,7 @@ function _pg_step!(s::ParticleGibbsSampler{T}, rng::AbstractRNG) where {T}
         for j in 1:M
             off = _pg_offset(s, j)
             for i in axes(s.fits, 1)
-                s.mu[off+i] += s.fits[i, j]
+                s.mu[off + i] += s.fits[i, j]
             end
         end
     else
@@ -695,21 +775,23 @@ end
 # l0 is known). Falls back to the prior where the fitted curvature is not
 # positive. Any proposal is exact here: its density enters the weights.
 # `off` selects the output: rows of output o are at (o - 1) * n + i in `g`.
-function _pg_value_proposal(s, g::AbstractVector{T}, rows, v0::T, l0::Float64,
-    off::Int = 0) where {T}
+function _pg_value_proposal(
+        s, g::AbstractVector{T}, rows, v0::T, l0::Float64,
+        off::Int = 0
+    ) where {T}
     tau = s.ensemble.leaf_sd
     s.leaf_proposal === :prior && return (0.0, tau)
     h = tau
     for i in rows
-        g[off+i] = v0 + h
+        g[off + i] = v0 + h
     end
     lp = _pg_loglik_at!(s, g)
     for i in rows
-        g[off+i] = v0 - h
+        g[off + i] = v0 - h
     end
     lm = _pg_loglik_at!(s, g)
     for i in rows
-        g[off+i] = v0
+        g[off + i] = v0
     end
     c = -(lp - 2 * l0 + lm) / h^2
     b = (lp - lm) / (2h)
@@ -721,18 +803,20 @@ end
 # log prior - log proposal of a value.
 @inline _pg_log_ratio(v, m, sd, tau) = _pg_lognormal(v, 0.0, tau) - _pg_lognormal(v, m, sd)
 
-function _pg_set_value!(particle::_PGParticle{T}, node::Int32, v::T, o::Int = 1,
-    n::Int = 0) where {T}
+function _pg_set_value!(
+        particle::_PGParticle{T}, node::Int32, v::T, o::Int = 1,
+        n::Int = 0
+    ) where {T}
     state = particle.state
     if o == 1
         state.tree.value[node] = v
     else
-        particle.extra[o-1, node] = v
+        particle.extra[o - 1, node] = v
     end
     g = particle.g
     off = (o - 1) * n
     for i in _node_rows(state, node)
-        g[off+i] = v
+        g[off + i] = v
     end
     return particle
 end
@@ -740,8 +824,10 @@ end
 # Start a particle at the root with value `v` (and `s.rootvals[2:end]` for
 # the other outputs of a tree that carries several), whose log prior - log
 # proposal is `lq`.
-function _pg_reset!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, v::T,
-    lq::Float64) where {T}
+function _pg_reset!(
+        s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, v::T,
+        lq::Float64
+    ) where {T}
     _copy_state!(particle.state, s.root)
     particle.state.tree.value[ROOT_NODE] = v
     empty!(particle.queue)
@@ -754,8 +840,8 @@ function _pg_reset!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, v::T,
         particle.extra = _pg_fit_extra(particle.extra, length(particle.state.tree.parent))
         for o in 2:K
             w = s.rootvals[o]
-            particle.extra[o-1, ROOT_NODE] = w
-            fill!(view(particle.g, (o-1)*n+1:o*n), w)
+            particle.extra[o - 1, ROOT_NODE] = w
+            fill!(view(particle.g, ((o - 1) * n + 1):(o * n)), w)
         end
     end
     length(particle.lq) < length(particle.state.tree.parent) &&
@@ -768,8 +854,10 @@ end
 # Split leaf `node` of a particle with the rule (variable, cutpoint): the
 # children hold the parent's value, so `g` and the likelihood are unchanged;
 # they join the queue.
-function _pg_split!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, node::Int32,
-    variable::Integer, cutpoint::Integer) where {T}
+function _pg_split!(
+        s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, node::Int32,
+        variable::Integer, cutpoint::Integer
+    ) where {T}
     state = particle.state
     data = s.ensemble.data
     prior = s.ensemble.prior
@@ -778,15 +866,19 @@ function _pg_split!(s::ParticleGibbsSampler{T}, particle::_PGParticle{T}, node::
     depth = Int(state.tree.depth[node])
     scratch = s.scratch
     v0 = state.tree.value[node]
-    nleft = _split_into!(scratch, state.indices, Int(state.first[node]), count, bins,
-        variable, cutpoint)
+    nleft = _split_into!(
+        scratch, state.indices, Int(state.first[node]), count, bins,
+        variable, cutpoint
+    )
     left_splittable =
         _has_legal_rule(bins, view(scratch, 1:nleft), prior, depth + 1, s.hist)
     right_splittable =
-        _has_legal_rule(bins, view(scratch, nleft+1:count), prior, depth + 1, s.hist)
+        _has_legal_rule(bins, view(scratch, (nleft + 1):count), prior, depth + 1, s.hist)
     empty = _empty_leaf_stats(T)
-    l, r = _apply_grow!(state, node, variable, cutpoint, scratch, nleft, left_splittable,
-        right_splittable, empty, empty)
+    l, r = _apply_grow!(
+        state, node, variable, cutpoint, scratch, nleft, left_splittable,
+        right_splittable, empty, empty
+    )
     state.tree.value[l] = v0
     state.tree.value[r] = v0
     cap = length(state.tree.parent)
@@ -813,9 +905,11 @@ end
 # Returns the change of log prior - log proposal: the two children's terms
 # less the parent's, whose values are no longer used (under the extended
 # target their density is their proposal).
-function _pg_children!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
-    particle::_PGParticle{T}, node::Int32, l::Int32, r::Int32, reference::Tree{T},
-    reference_extra::Matrix{T}, ref_l::Int32, ref_r::Int32) where {T}
+function _pg_children!(
+        s::ParticleGibbsSampler{T}, rng::AbstractRNG,
+        particle::_PGParticle{T}, node::Int32, l::Int32, r::Int32, reference::Tree{T},
+        reference_extra::Matrix{T}, ref_l::Int32, ref_r::Int32
+    ) where {T}
     state = particle.state
     l0 = particle.loglik
     tau = s.ensemble.leaf_sd
@@ -824,7 +918,7 @@ function _pg_children!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     props = s.props
     for o in 1:K
         # The children hold the parent's values.
-        v0 = o == 1 ? state.tree.value[l] : particle.extra[o-1, l]
+        v0 = o == 1 ? state.tree.value[l] : particle.extra[o - 1, l]
         off = (o - 1) * n
         props[1, o], props[2, o] =
             _pg_value_proposal(s, particle.g, _node_rows(state, l), v0, l0, off)
@@ -836,9 +930,9 @@ function _pg_children!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     for o in 1:K
         ml, sl, mr, sr = props[1, o], props[2, o], props[3, o], props[4, o]
         vl = ref_l == 0 ? T(ml + sl * randn(rng)) :
-             (o == 1 ? reference.value[ref_l] : reference_extra[o-1, ref_l])
+            (o == 1 ? reference.value[ref_l] : reference_extra[o - 1, ref_l])
         vr = ref_r == 0 ? T(mr + sr * randn(rng)) :
-             (o == 1 ? reference.value[ref_r] : reference_extra[o-1, ref_r])
+            (o == 1 ? reference.value[ref_r] : reference_extra[o - 1, ref_r])
         ql += _pg_log_ratio(vl, ml, sl, tau)
         qr += _pg_log_ratio(vr, mr, sr, tau)
         _pg_set_value!(particle, l, vl, o, n)
@@ -852,8 +946,10 @@ end
 # The decision of the next node of a free particle: split from the prior,
 # rule from the prior, values from the proposal. Returns the change of log
 # prior - log proposal, or `nothing` if the node stays a leaf.
-function _pg_propose!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
-    particle::_PGParticle{T}) where {T}
+function _pg_propose!(
+        s::ParticleGibbsSampler{T}, rng::AbstractRNG,
+        particle::_PGParticle{T}
+    ) where {T}
     node = particle.queue[particle.head]
     particle.head += 1
     state = particle.state
@@ -861,22 +957,28 @@ function _pg_propose!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     prior = s.ensemble.prior
     depth = Int(state.tree.depth[node])
     rand(rng) < _node_split(prior, depth, state.count[node]) || return nothing
-    nvariables, weight_sum = _enumerate_legal!(s.legal_first, s.legal_count, s.hist,
-        s.ensemble.data.bins, _node_rows(state, node), prior, depth)
+    nvariables, weight_sum = _enumerate_legal!(
+        s.legal_first, s.legal_count, s.hist,
+        s.ensemble.data.bins, _node_rows(state, node), prior, depth
+    )
     if s.rule_counts === nothing
-        variable, cutpoint = _draw_rule(rng, prior, s.legal_first, s.legal_count,
-            nvariables, weight_sum)
+        variable, cutpoint = _draw_rule(
+            rng, prior, s.legal_first, s.legal_count,
+            nvariables, weight_sum
+        )
         dq = 0.0
     else
         variable = _pg_draw_adapted_variable(rng, s)
         cutpoint = _draw_cutpoint(rng, s.legal_first, s.legal_count, variable)
         dq = s.rule_correction ?
-             _pg_rule_log_ratio(s, prior, variable, nvariables, weight_sum) : 0.0
+            _pg_rule_log_ratio(s, prior, variable, nvariables, weight_sum) : 0.0
     end
     l, r = _pg_split!(s, particle, node, variable, cutpoint)
     # No reference values are kept (ids 0), so the tree passed is not read.
-    return dq + _pg_children!(s, rng, particle, node, l, r, s.root.tree, particle.extra,
-        Int32(0), Int32(0))
+    return dq + _pg_children!(
+        s, rng, particle, node, l, r, s.root.tree, particle.extra,
+        Int32(0), Int32(0)
+    )
 end
 
 # Tuning-time adaptation of the split variable (an importance-corrected
@@ -906,8 +1008,10 @@ end
 # log P(variable) - log q(variable) at a node whose legal variables are in
 # `s.legal_count` (P: the prior's variable probability; q: the adapted
 # proposal of `_pg_draw_adapted_variable`).
-function _pg_rule_log_ratio(s::ParticleGibbsSampler, prior::TreePrior, variable::Integer,
-    nvariables::Int, weight_sum::Float64)
+function _pg_rule_log_ratio(
+        s::ParticleGibbsSampler, prior::TreePrior, variable::Integer,
+        nvariables::Int, weight_sum::Float64
+    )
     lw = prior.log_weights
     logp = lw === nothing ? -log(nvariables) : lw[variable] - weight_sum
     counts = s.rule_counts
@@ -924,8 +1028,10 @@ end
 # proposal, which is their conditional under the extended target. With an
 # adapted split-variable proposal the replayed rule carries the same
 # prior-to-proposal ratio as a proposed one.
-function _pg_replay!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
-    particle::_PGParticle{T}, reference::Tree{T}, reference_extra::Matrix{T}) where {T}
+function _pg_replay!(
+        s::ParticleGibbsSampler{T}, rng::AbstractRNG,
+        particle::_PGParticle{T}, reference::Tree{T}, reference_extra::Matrix{T}
+    ) where {T}
     node = particle.queue[particle.head]
     particle.head += 1
     refnode = s.refnode
@@ -936,9 +1042,11 @@ function _pg_replay!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     if s.rule_counts !== nothing && s.rule_correction
         state = particle.state
         prior = s.ensemble.prior
-        nvariables, weight_sum = _enumerate_legal!(s.legal_first, s.legal_count, s.hist,
+        nvariables, weight_sum = _enumerate_legal!(
+            s.legal_first, s.legal_count, s.hist,
             s.ensemble.data.bins, _node_rows(state, node), prior,
-            Int(state.tree.depth[node]))
+            Int(state.tree.depth[node])
+        )
         dq = _pg_rule_log_ratio(s, prior, reference.variable[u], nvariables, weight_sum)
     end
     l, r = _pg_split!(s, particle, node, reference.variable[u], reference.cutpoint[u])
@@ -948,13 +1056,17 @@ function _pg_replay!(s::ParticleGibbsSampler{T}, rng::AbstractRNG,
     refnode[r] = rr
     keep_l = _is_leaf(reference, rl) ? rl : Int32(0)
     keep_r = _is_leaf(reference, rr) ? rr : Int32(0)
-    return dq + _pg_children!(s, rng, particle, node, l, r, reference, reference_extra,
-        keep_l, keep_r)
+    return dq + _pg_children!(
+        s, rng, particle, node, l, r, reference, reference_extra,
+        keep_l, keep_r
+    )
 end
 
 # Draw an index in 1:N in proportion to exp.(logw), by inversion.
-function _pg_draw_index(rng::AbstractRNG, logw::Vector{Float64}, top::Float64,
-    total::Float64)
+function _pg_draw_index(
+        rng::AbstractRNG, logw::Vector{Float64}, top::Float64,
+        total::Float64
+    )
     target = rand(rng) * total
     cumulative = 0.0
     last = 0
@@ -966,8 +1078,11 @@ function _pg_draw_index(rng::AbstractRNG, logw::Vector{Float64}, top::Float64,
         cumulative > target && return i
     end
     # Unreachable after `_pg_weight_total`: the largest weight is exp(0) = 1.
-    last == 0 && throw(NumericalStateError(
-        "no particle has a positive weight (log weights $(repr(logw)))"))
+    last == 0 && throw(
+        NumericalStateError(
+            "no particle has a positive weight (log weights $(repr(logw)))"
+        )
+    )
     return last
 end
 
@@ -978,15 +1093,21 @@ end
 # refused rather than resolved by a convention.
 function _pg_weight_total(logw::Vector{Float64})
     top = maximum(logw)
-    (isnan(top) || top == Inf) && throw(NumericalStateError(
-        "a particle's log weight is $top (log weights $(repr(logw))): the conditional " *
-        "SMC weights are undefined. +Inf is the weight of a particle whose log " *
-        "likelihood was -Inf at the previous stage and is finite now (the reference " *
-        "particle, whose intermediate nodes have fresh auxiliary values); the " *
-        "likelihood must be positive wherever the proposals put mass"))
-    top == -Inf && throw(ArgumentError(
-        "every particle has log likelihood -Inf; the likelihood gives probability zero " *
-        "to every tree proposed, including the current one"))
+    (isnan(top) || top == Inf) && throw(
+        NumericalStateError(
+            "a particle's log weight is $top (log weights $(repr(logw))): the conditional " *
+                "SMC weights are undefined. +Inf is the weight of a particle whose log " *
+                "likelihood was -Inf at the previous stage and is finite now (the reference " *
+                "particle, whose intermediate nodes have fresh auxiliary values); the " *
+                "likelihood must be positive wherever the proposals put mass"
+        )
+    )
+    top == -Inf && throw(
+        ArgumentError(
+            "every particle has log likelihood -Inf; the likelihood gives probability zero " *
+                "to every tree proposed, including the current one"
+        )
+    )
     total = 0.0
     for w in logw
         total += exp(w - top)
@@ -1006,7 +1127,7 @@ function _pg_update_tree!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int) 
     s.offset = off
     G == length(s.mu) || copyto!(base, s.mu)
     for i in 1:G
-        base[off+i] = s.mu[off+i] - s.fits[i, j]
+        base[off + i] = s.mu[off + i] - s.fits[i, j]
     end
     reference = s.trees[j].tree
     reference_extra = s.extras[j]
@@ -1032,7 +1153,7 @@ function _pg_update_tree!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int) 
         for o in 1:K
             m0, sd0 = props[1, o], props[2, o]
             v = (i == 1 && root_leaf) ?
-                (o == 1 ? reference.value[ROOT_NODE] : reference_extra[o-1, ROOT_NODE]) :
+                (o == 1 ? reference.value[ROOT_NODE] : reference_extra[o - 1, ROOT_NODE]) :
                 T(m0 + sd0 * randn(rng))
             rootvals[o] = v
             lq += _pg_log_ratio(v, m0, sd0, tau)
@@ -1064,7 +1185,7 @@ function _pg_update_tree!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int) 
                 continue
             end
             dq = i == 1 ? _pg_replay!(s, rng, particle, reference, reference_extra) :
-                 _pg_propose!(s, rng, particle)
+                _pg_propose!(s, rng, particle)
             if dq === nothing
                 logw[i] = 0.0
             else
@@ -1098,7 +1219,7 @@ function _pg_update_tree!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int) 
         loglik = _pg_elliptical_slice!(s, rng, j, loglik)
     end
     for i in 1:G
-        s.mu[off+i] = base[off+i] + s.fits[i, j]
+        s.mu[off + i] = base[off + i] + s.fits[i, j]
     end
     return s
 end
@@ -1107,19 +1228,23 @@ end
 # leaf values of tree j (of every output it carries) under their
 # N(0, leaf_sd^2) prior, the other trees fixed. `loglik` is the current
 # value of loglik(base + g_j).
-function _pg_elliptical_slice!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int,
-    loglik::Float64) where {T}
+function _pg_elliptical_slice!(
+        s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::Int,
+        loglik::Float64
+    ) where {T}
     state = s.trees[j]
     tree = state.tree
     extra = s.extras[j]
     K = s.tree_outputs
     n = size(s.ensemble.data.bins, 1)
-    leaves_ids = Int32[node for node in _node_ids(tree)
-                       if tree.used[node] && _is_leaf(tree, node)]
+    leaves_ids = Int32[
+        node for node in _node_ids(tree)
+            if tree.used[node] && _is_leaf(tree, node)
+    ]
     L = length(leaves_ids)
     # Values output after output: entry (o - 1) * L + a is leaf a, output o.
-    current = T[o == 1 ? tree.value[u] : extra[o-1, u] for o in 1:K for u in leaves_ids]
-    nu = T[_pg_leaf_draw(rng, s.ensemble.leaf_sd, T) for _ in 1:L*K]
+    current = T[o == 1 ? tree.value[u] : extra[o - 1, u] for o in 1:K for u in leaves_ids]
+    nu = T[_pg_leaf_draw(rng, s.ensemble.leaf_sd, T) for _ in 1:(L * K)]
     threshold = loglik + log(rand(rng))
     theta = 2pi * rand(rng)
     lo, hi = theta - 2pi, theta
@@ -1127,12 +1252,13 @@ function _pg_elliptical_slice!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::
     proposal = similar(current)
     function place!(values)
         for o in 1:K, (a, u) in enumerate(leaves_ids)
-            v = values[(o-1)*L+a]
+            v = values[(o - 1) * L + a]
             off = (o - 1) * n
             for i in _node_rows(state, u)
-                g[off+i] = v
+                g[off + i] = v
             end
         end
+        return
     end
     while true
         c, sn = cos(theta), sin(theta)
@@ -1143,13 +1269,13 @@ function _pg_elliptical_slice!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::
         value = _pg_loglik_at!(s, g)
         if value > threshold
             for o in 1:K, (a, u) in enumerate(leaves_ids)
-                v = proposal[(o-1)*L+a]
-                o == 1 ? (tree.value[u] = v) : (extra[o-1, u] = v)
+                v = proposal[(o - 1) * L + a]
+                o == 1 ? (tree.value[u] = v) : (extra[o - 1, u] = v)
             end
             return value
         end
         theta < 0 ? (lo = theta) : (hi = theta)
-        if hi - lo < 1e-12
+        if hi - lo < 1.0e-12
             # The bracket has shrunk onto the current point (theta = 0),
             # which always satisfies the slice; restore it exactly.
             place!(current)
@@ -1157,6 +1283,7 @@ function _pg_elliptical_slice!(s::ParticleGibbsSampler{T}, rng::AbstractRNG, j::
         end
         theta = lo + (hi - lo) * rand(rng)
     end
+    return
 end
 
 # ─── Fits ───────────────────────────────────────────────────────────────────
@@ -1205,8 +1332,8 @@ julia> size(fit.draws), length(fit.forests)
 ((10, 20), 20)
 ```
 """
-struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
-    ensemble::Union{_PGEnsemble{T,B},_PGSubsetEnsemble,_PGLinearEnsemble{T,B}}
+struct ParticleGibbsFit{T <: AbstractFloat, B <: Unsigned}
+    ensemble::Union{_PGEnsemble{T, B}, _PGSubsetEnsemble, _PGLinearEnsemble{T, B}}
     draws::Matrix{T}
     forests::Vector{Vector{Tree{T}}}
     nparticles::Int
@@ -1214,23 +1341,23 @@ struct ParticleGibbsFit{T<:AbstractFloat,B<:Unsigned}
     leaf_refresh::Symbol
     nburn::Int
     nthin::Int
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     kept_fraction::Float64
     nchains::Int
     # Fit format 5 (backlog gap 10).
     noutputs::Int
     separate_trees::Bool
-    tuning_batch::Union{Nothing,Int}
-    split_proposal::Union{Nothing,Matrix{Float64}}
+    tuning_batch::Union{Nothing, Int}
+    split_proposal::Union{Nothing, Matrix{Float64}}
     # Fit format 7 (backlog gap 10, subset split rules): the saved trees of a
     # fit with subset split rules, whose `ensemble` is then a
     # `_PGSubsetEnsemble`; `nothing` for a fit with cutpoint rules.
-    subset_forests::Union{Nothing,Vector{Vector{_FlexTree}}}
+    subset_forests::Union{Nothing, Vector{Vector{_FlexTree}}}
     # Fit format 11 (backlog gap 10, linear leaves): the coefficients of the
     # nodes of every saved tree (draw by draw, tree by tree, `d × nodes`) of
     # a fit with linear leaves, whose `ensemble` is then a
     # `_PGLinearEnsemble`; `nothing` for constant leaves.
-    leaf_coefficients::Union{Nothing,Vector{Vector{Matrix{Float64}}}}
+    leaf_coefficients::Union{Nothing, Vector{Vector{Matrix{Float64}}}}
 end
 
 # The ensemble of a fit: cutpoint rules on binned predictors, or subset rules
@@ -1239,19 +1366,25 @@ _pg_is_subset(fit::ParticleGibbsFit) = fit.subset_forests !== nothing
 _pg_is_linear(fit::ParticleGibbsFit) = fit.leaf_coefficients !== nothing
 
 # The type parameters of a fit from its ensemble.
-_pg_type_parameters(::Union{_PGEnsemble{T,B},_PGLinearEnsemble{T,B}}) where {T,B} = (T, B)
+_pg_type_parameters(::Union{_PGEnsemble{T, B}, _PGLinearEnsemble{T, B}}) where {T, B} = (T, B)
 
 # The saved forests of either kind, draw by draw.
 _pg_forests(fit::ParticleGibbsFit) = _pg_is_subset(fit) ? fit.subset_forests : fit.forests
 
 function Base.show(io::IO, fit::ParticleGibbsFit{T}) where {T}
-    print(io, "ParticleGibbsFit(", _draws_label(size(fit.draws, 2) ÷ fit.nchains, fit.nchains),
-        ", ", fit.ensemble.ntrees, " trees, ")
-    fit.noutputs > 1 && print(io, fit.noutputs, " outputs (",
-        fit.separate_trees ? "separate" : "shared", " trees), ")
+    print(
+        io, "ParticleGibbsFit(", _draws_label(size(fit.draws, 2) ÷ fit.nchains, fit.nchains),
+        ", ", fit.ensemble.ntrees, " trees, "
+    )
+    fit.noutputs > 1 && print(
+        io, fit.noutputs, " outputs (",
+        fit.separate_trees ? "separate" : "shared", " trees), "
+    )
     _pg_is_subset(fit) && print(io, "subset rules, ")
-    _pg_is_linear(fit) && print(io, "linear leaves on ", size(fit.ensemble.basis, 2),
-        " basis columns, ")
+    _pg_is_linear(fit) && print(
+        io, "linear leaves on ", size(fit.ensemble.basis, 2),
+        " basis columns, "
+    )
     print(io, fit.nparticles, " particles, ", T, ")")
     return nothing
 end
@@ -1381,50 +1514,78 @@ julia> f = predict(fitc, (group = ["a", "b", "c", "d"],)); f[1] > f[2] && f[3] >
 true
 ```
 """
-function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
-    seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing,
-    batch = nothing, adapt_split_variables = false, leaf_model = nothing, basis = nothing,
-    leaf_covariance = nothing, kwargs...)
-    _refuse_observation_weights("bart_particle_gibbs", weights, weight_convention;
-        planned = false, reason = _PG_WEIGHTS_REASON)
+function bart_particle_gibbs(
+        X, loglik; nburn = 200, nsave = 1000, nthin = 1, nchains = 1,
+        seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing,
+        batch = nothing, adapt_split_variables = false, leaf_model = nothing, basis = nothing,
+        leaf_covariance = nothing, kwargs...
+    )
+    _refuse_observation_weights(
+        "bart_particle_gibbs", weights, weight_convention;
+        planned = false, reason = _PG_WEIGHTS_REASON
+    )
     # Linear leaves on a basis (src/pgbart_linear.jl): selected by `basis`.
     linear = _pg_leaf_model(leaf_model, basis) === :linear_basis
-    (linear || leaf_covariance === nothing) || throw(ArgumentError(
-        "leaf_covariance is the prior covariance of the coefficients of linear leaves, " *
-        "which are selected by giving basis; with constant leaves the prior is leaf_sd"))
+    (linear || leaf_covariance === nothing) || throw(
+        ArgumentError(
+            "leaf_covariance is the prior covariance of the coefficients of linear leaves, " *
+                "which are selected by giving basis; with constant leaves the prior is leaf_sd"
+        )
+    )
     # Subset split rules (src/pgbart_subset.jl): selected by `categorical` or
     # by a table `X`.
     subset = !(X isa AbstractMatrix) || get(kwargs, :categorical, nothing) !== nothing
-    (linear && subset) && throw(NotImplementedError(
-        "linear leaves with subset split rules", "a basis with " *
-        (X isa AbstractMatrix ? "categorical" : "a table X"),
-        "linear leaves with cutpoint rules (a matrix X and no categorical)"))
-    (linear && adapt_split_variables === true) && throw(NotImplementedError(
-        "adapt_split_variables with linear leaves", "true",
-        "false (the adapted split-variable proposal is implemented for constant leaves)"))
+    (linear && subset) && throw(
+        NotImplementedError(
+            "linear leaves with subset split rules", "a basis with " *
+                (X isa AbstractMatrix ? "categorical" : "a table X"),
+            "linear leaves with cutpoint rules (a matrix X and no categorical)"
+        )
+    )
+    (linear && adapt_split_variables === true) && throw(
+        NotImplementedError(
+            "adapt_split_variables with linear leaves", "true",
+            "false (the adapted split-variable proposal is implemented for constant leaves)"
+        )
+    )
     if !subset
         for key in keys(kwargs)
-            key in _PG_SUBSET_KEYWORDS && throw(ArgumentError(
-                "$key = $(repr(kwargs[key])) is an option of the subset split rules, " *
-                "which are selected by naming the categorical columns in categorical (or " *
-                "by passing X as a table); X is a matrix and categorical was not given"))
+            key in _PG_SUBSET_KEYWORDS && throw(
+                ArgumentError(
+                    "$key = $(repr(kwargs[key])) is an option of the subset split rules, " *
+                        "which are selected by naming the categorical columns in categorical (or " *
+                        "by passing X as a table); X is a matrix and categorical was not given"
+                )
+            )
         end
     end
     burn = _check_integer("nburn", nburn; min = 0)
     save = _check_integer("nsave", nsave; min = 1)
     thin = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
-    adapt_split_variables isa Bool || throw(ArgumentError(
-        "adapt_split_variables must be true or false, got $(repr(adapt_split_variables))"))
-    (subset && adapt_split_variables) && throw(NotImplementedError(
-        "adapt_split_variables with subset split rules", "true",
-        "false (the adapted split-variable proposal is implemented for cutpoint rules)"))
-    (adapt_split_variables && burn == 0) && throw(ArgumentError(
-        "adapt_split_variables = true adapts during the burn-in, and nburn = 0"))
+    adapt_split_variables isa Bool || throw(
+        ArgumentError(
+            "adapt_split_variables must be true or false, got $(repr(adapt_split_variables))"
+        )
+    )
+    (subset && adapt_split_variables) && throw(
+        NotImplementedError(
+            "adapt_split_variables with subset split rules", "true",
+            "false (the adapted split-variable proposal is implemented for cutpoint rules)"
+        )
+    )
+    (adapt_split_variables && burn == 0) && throw(
+        ArgumentError(
+            "adapt_split_variables = true adapts during the burn-in, and nburn = 0"
+        )
+    )
     batch_burn, batch_save = if batch isa Tuple
-        length(batch) == 2 || throw(ArgumentError(
-            "batch must be nothing, an integer or a tuple (burn-in, sampling), got " *
-            "$(repr(batch))"))
+        length(batch) == 2 || throw(
+            ArgumentError(
+                "batch must be nothing, an integer or a tuple (burn-in, sampling), got " *
+                    "$(repr(batch))"
+            )
+        )
         batch
     else
         (batch, batch)
@@ -1434,20 +1595,27 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
         streams, realized = _chain_streams(seed, rng, chains)
         c -> _pgs_sampler(ensemble, loglik; rng = streams[c], batch = batch_burn, options...)
     elseif linear
-        ensemble, options = _pgl_ensemble(X, basis; leaf_covariance = leaf_covariance,
-            kwargs...)
+        ensemble, options = _pgl_ensemble(
+            X, basis; leaf_covariance = leaf_covariance,
+            kwargs...
+        )
         streams, realized = _chain_streams(seed, rng, chains)
         c -> _pgl_sampler(ensemble, loglik; rng = streams[c], batch = batch_burn, options...)
     else
         streams, realized = _chain_streams(seed, rng, chains)
-        c -> _particle_gibbs_sampler(X, loglik; rng = streams[c], batch = batch_burn,
-            adapt_split_variables = adapt_split_variables, kwargs...)
+        c -> _particle_gibbs_sampler(
+            X, loglik; rng = streams[c], batch = batch_burn,
+            adapt_split_variables = adapt_split_variables, kwargs...
+        )
     end
     first_sampler = make(1)
     M = length(first_sampler.trees)
     b_save = batch_save === nothing ? M : _check_integer("batch", batch_save; min = 1)
-    b_save <= M || throw(ArgumentError(
-        "batch must be at most the number of trees, $M, got $(repr(batch))"))
+    b_save <= M || throw(
+        ArgumentError(
+            "batch must be at most the number of trees, $M, got $(repr(batch))"
+        )
+    )
     function run_chain(c)
         local s = c == 1 ? first_sampler : make(c)
         _pg_advance!(s, burn)
@@ -1465,9 +1633,11 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
         # `local`: `weights` is also a keyword of this function, and without
         # it the chains' tasks would share one variable.
         local weights = (s isa ParticleGibbsSampler && s.rule_counts !== nothing) ?
-                        1 .+ s.rule_counts : nothing
-        return (draws = draws, forests = forests, updates = s.nupdates - updates0,
-            kept = s.nkept - kept0, weights = weights)
+            1 .+ s.rule_counts : nothing
+        return (
+            draws = draws, forests = forests, updates = s.nupdates - updates0,
+            kept = s.nkept - kept0, weights = weights,
+        )
     end
     parts = _run_chains(run_chain, chains)
     s1 = first_sampler
@@ -1479,22 +1649,28 @@ function bart_particle_gibbs(X, loglik; nburn = 200, nsave = 1000, nthin = 1, nc
     pooled_draws = _pool_chains_last([p.draws for p in parts])
     pooled_forests = _pool_chains([p.forests for p in parts])
     if subset
-        return ParticleGibbsFit{Float64,UInt8}(s1.ensemble, pooled_draws,
+        return ParticleGibbsFit{Float64, UInt8}(
+            s1.ensemble, pooled_draws,
             Vector{Tree{Float64}}[], s1.nparticles, b_save, s1.leaf_refresh, burn, thin,
-            realized, kept, chains, 1, false, tuning, nothing, pooled_forests, nothing)
+            realized, kept, chains, 1, false, tuning, nothing, pooled_forests, nothing
+        )
     end
     if linear
         T1, B1 = _pg_type_parameters(s1.ensemble)
-        return ParticleGibbsFit{T1,B1}(s1.ensemble, pooled_draws,
+        return ParticleGibbsFit{T1, B1}(
+            s1.ensemble, pooled_draws,
             Vector{Tree{T1}}[f[1] for f in pooled_forests], s1.nparticles, b_save,
             s1.leaf_refresh, burn, thin, realized, kept, chains, 1, false, tuning, nothing,
-            nothing, Vector{Matrix{Float64}}[f[2] for f in pooled_forests])
+            nothing, Vector{Matrix{Float64}}[f[2] for f in pooled_forests]
+        )
     end
     proposal = adapt_split_variables ? reduce(hcat, [p.weights for p in parts]) : nothing
     T, B = _pg_type_parameters(s1.ensemble)
-    return ParticleGibbsFit{T,B}(s1.ensemble, pooled_draws, pooled_forests, s1.nparticles, b_save,
+    return ParticleGibbsFit{T, B}(
+        s1.ensemble, pooled_draws, pooled_forests, s1.nparticles, b_save,
         s1.leaf_refresh, burn, thin, realized, kept, chains, s1.noutputs, s1.separate_trees,
-        tuning, proposal, nothing, nothing)
+        tuning, proposal, nothing, nothing
+    )
 end
 
 # Run steps of either sampler, and the forest it saves at a draw.
@@ -1534,26 +1710,29 @@ end
 
 function _pg_mean_draws(fit::ParticleGibbsFit{T}, X) where {T}
     _pg_is_subset(fit) && return _pgs_mean_draws(fit, X)
-    _pg_is_linear(fit) && throw(ArgumentError(
-        "this particle-Gibbs fit has linear leaves: its prediction needs the basis at the " *
-        "new rows, predict(fit, X, basis) or credible_interval(fit, X, basis)"))
+    _pg_is_linear(fit) && throw(
+        ArgumentError(
+            "this particle-Gibbs fit has linear leaves: its prediction needs the basis at the " *
+                "new rows, predict(fit, X, basis) or credible_interval(fit, X, basis)"
+        )
+    )
     bins = bin_predictors(fit.ensemble.data, X)
     nsave = length(fit.forests) ÷ fit.nchains
     k = fit.noutputs
     m = fit.ensemble.ntrees
     if k == 1
-        out = Array{T,3}(undef, nsave, fit.nchains, size(bins, 1))
+        out = Array{T, 3}(undef, nsave, fit.nchains, size(bins, 1))
         for (index, forest) in enumerate(fit.forests)
             c, d = divrem(index - 1, nsave)
-            out[d+1, c+1, :] = _pg_forest_predict(T, forest, bins)
+            out[d + 1, c + 1, :] = _pg_forest_predict(T, forest, bins)
         end
         return out
     end
-    out = Array{T,4}(undef, nsave, fit.nchains, size(bins, 1), k)
+    out = Array{T, 4}(undef, nsave, fit.nchains, size(bins, 1), k)
     for (index, forest) in enumerate(fit.forests)
         c, d = divrem(index - 1, nsave)
         for o in 1:k
-            out[d+1, c+1, :, o] = _pg_forest_predict(T, view(forest, (o-1)*m+1:o*m), bins)
+            out[d + 1, c + 1, :, o] = _pg_forest_predict(T, view(forest, ((o - 1) * m + 1):(o * m)), bins)
         end
     end
     return out
@@ -1626,9 +1805,12 @@ credible_interval(fit::ParticleGibbsFit, X, basis; level = 0.95) =
     _draws_interval(_pgl_draws(fit, X, basis), level)
 
 function _pgl_draws(fit::ParticleGibbsFit, X, basis)
-    _pg_is_linear(fit) || throw(ArgumentError(
-        "this particle-Gibbs fit has constant leaves and takes no basis; use " *
-        "predict(fit, X) or credible_interval(fit, X)"))
+    _pg_is_linear(fit) || throw(
+        ArgumentError(
+            "this particle-Gibbs fit has constant leaves and takes no basis; use " *
+                "predict(fit, X) or credible_interval(fit, X)"
+        )
+    )
     return _pgl_mean_draws(fit, X, basis)
 end
 
@@ -1655,12 +1837,15 @@ end
 
 # ─── Entry points of the AbstractMCMC/Distributions extension ───────────────
 
-const _PPL_TYPES = Dict{Symbol,Type}()
+const _PPL_TYPES = Dict{Symbol, Type}()
 
 function _ppl_type(name::Symbol)
-    haskey(_PPL_TYPES, name) || throw(ArgumentError(
-        "$name needs the AbstractMCMC, Distributions and LogDensityProblems packages: " *
-        "run `using Turing` (which loads all three), or load them directly, first"))
+    haskey(_PPL_TYPES, name) || throw(
+        ArgumentError(
+            "$name needs the AbstractMCMC, Distributions and LogDensityProblems packages: " *
+                "run `using Turing` (which loads all three), or load them directly, first"
+        )
+    )
     return _PPL_TYPES[name]
 end
 
@@ -1696,8 +1881,10 @@ prior = bart_prior(X; leaf_sd = 0.3, ntrees = 20)
 chain = sample(poisson_bart(X, y, prior), externalsampler(PGBART(prior)), 1000)
 ```
 """
-function bart_prior(X; leaf_model = nothing, basis = nothing, leaf_covariance = nothing,
-    kwargs...)
+function bart_prior(
+        X; leaf_model = nothing, basis = nothing, leaf_covariance = nothing,
+        kwargs...
+    )
     _pg_refuse_subset_keywords("bart_prior", kwargs)
     _pg_constant_only("bart_prior", leaf_model, basis, leaf_covariance)
     return _ppl_type(:BARTPriorDistribution)(_pg_ensemble(X; kwargs...))

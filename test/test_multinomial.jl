@@ -17,7 +17,7 @@ using StableRNGs: StableRNG
 
 function m8m_batch(x::AbstractVector, nbatches::Int)
     len = length(x) ÷ nbatches
-    means = [sum(view(x, (b-1)*len+1:b*len)) / len for b in 1:nbatches]
+    means = [sum(view(x, ((b - 1) * len + 1):(b * len))) / len for b in 1:nbatches]
     m = sum(means) / nbatches
     se = sqrt(sum(abs2, means .- m) / (nbatches - 1) / nbatches)
     return m, se
@@ -32,7 +32,7 @@ end
         multinomial = 0.0
         for i in 1:n
             remaining = 1.0
-            for j in 1:K-1
+            for j in 1:(K - 1)
                 if y[i] == j
                     multinomial += log(remaining * p[i, j])
                     break
@@ -42,11 +42,11 @@ end
             y[i] == K && (multinomial += log(remaining))
         end
         binary = 0.0
-        for j in 1:K-1, i in 1:n
+        for j in 1:(K - 1), i in 1:n
             y[i] >= j || continue
             binary += y[i] == j ? log(p[i, j]) : log(1 - p[i, j])
         end
-        @test isapprox(multinomial, binary; rtol = 1e-13)
+        @test isapprox(multinomial, binary; rtol = 1.0e-13)
     end
 
     X15 = reshape(repeat([0.0, 1.0, 2.0, 3.0, 4.0]; inner = 3), 15, 1)
@@ -56,8 +56,10 @@ end
     @testset "exact class probabilities: $link" for link in (:probit, :logit)
         k, alpha, beta = 1.0, 0.95, 1.0
         nsave = 120_000
-        fit = bart_multinomial(X15, y15; link = link, ntrees = 1, k = k, alpha = alpha,
-            beta = beta, nburn = 1_000, nsave = nsave, seed = 11)
+        fit = bart_multinomial(
+            X15, y15; link = link, ntrees = 1, k = k, alpha = alpha,
+            beta = beta, nburn = 1_000, nsave = nsave, seed = 11
+        )
         cuts = fit.fits[1].data.cutpoints
         cdf = link === :probit ? BinaryReference.normal_cdf : BinaryReference.logistic_cdf
         tau2 = link === :probit ? (3 / k)^2 : (6 / k)^2
@@ -70,14 +72,16 @@ end
             quantile = link === :probit ? BART._normal_quantile : BART._logistic_quantile
             @test offset ≈ quantile(count(labels) / length(labels))
             support = TreeReference.Support(Xj, cuts, alpha, beta, nothing, 1, ones(1))
-            BinaryReference.posterior(support, labels, offset, tau2, probes; cdf = cdf,
-                nodes = 40).probe_mean
+            BinaryReference.posterior(
+                support, labels, offset, tau2, probes; cdf = cdf,
+                nodes = 40
+            ).probe_mean
         end
         p1, p2 = component
         exact = hcat(p1, p2 .* (1 .- p1), (1 .- p1) .* (1 .- p2))
         draws = predict(fit, probes; draws = true)
         @test size(draws) == (nsave, 1, 3, 3)
-        @test all(x -> isapprox(x, 1; atol = 1e-12), sum(draws; dims = 4))
+        @test all(x -> isapprox(x, 1; atol = 1.0e-12), sum(draws; dims = 4))
         worst = 0.0
         for i in 1:3, j in 1:3
             m, se = m8m_batch(vec(draws[:, 1, i, j]), 60)
@@ -87,8 +91,10 @@ end
             @test z <= 5
         end
         @test predict(fit, probes) ≈ dropdims(sum(draws; dims = (1, 2)); dims = (1, 2)) ./ nsave
-        REFERENCE_MODE.progress && println(stderr, "  multinomial exact, ", link,
-            ": worst |z| ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  multinomial exact, ", link,
+            ": worst |z| ", round(worst; digits = 2)
+        )
     end
 
     @testset "combination, labels, offsets, seeds" begin
@@ -135,17 +141,27 @@ end
         @test occursin("MultinomialFit(sequential", sprint(show, sequential))
         # Refusals.
         @test_throws "at least two distinct labels" bart_multinomial(X, ones(Int, 60); common...)
-        @test_throws "construction must be one of" bart_multinomial(X, codes;
-            construction = :softmax, common...)
+        @test_throws "construction must be one of" bart_multinomial(
+            X, codes;
+            construction = :softmax, common...
+        )
         @test_throws "link must be one of" bart_multinomial(X, codes; link = :cloglog, common...)
-        @test_throws "offsets must have one entry per model" bart_multinomial(X, codes;
-            offsets = [0.0, 0.0, 0.0], common...)
-        @test_throws "tau_numerator belongs to the logit link" bart_multinomial(X, codes;
-            tau_numerator = 3.0, common...)
-        @test_throws "retain must keep :trees" bart_multinomial(X, codes; retain = :fitted,
-            common...)
-        @test_throws "not an option of bart_multinomial" bart_multinomial(X, codes;
-            outcome = ProbitOutcome(), common...)
+        @test_throws "offsets must have one entry per model" bart_multinomial(
+            X, codes;
+            offsets = [0.0, 0.0, 0.0], common...
+        )
+        @test_throws "tau_numerator belongs to the logit link" bart_multinomial(
+            X, codes;
+            tau_numerator = 3.0, common...
+        )
+        @test_throws "retain must keep :trees" bart_multinomial(
+            X, codes; retain = :fitted,
+            common...
+        )
+        @test_throws "not an option of bart_multinomial" bart_multinomial(
+            X, codes;
+            outcome = ProbitOutcome(), common...
+        )
         @test_throws "one row per label" bart_multinomial(X[1:10, :], codes; common...)
     end
 end

@@ -28,8 +28,10 @@ include(joinpath(_TESTDIR, "reference", "bartz_multivariate.jl"))
 
 @testset "M9 oracles: bartz 0.14.0, multivariate and mixed outcomes" begin
     if !BartzMultivariate.available()
-        REFERENCE_MODE.required && error("bartz 0.14.0 is required but not installed " *
-                                         "(test/reference/setup_bartz.sh)")
+        REFERENCE_MODE.required && error(
+            "bartz 0.14.0 is required but not installed " *
+                "(test/reference/setup_bartz.sh)"
+        )
         @info "bartz 0.14.0 is not installed; the M9 multivariate comparisons are skipped"
     else
         output = let dir = get(ENV, "BART_REFERENCE_OUTPUT", "")
@@ -44,20 +46,26 @@ include(joinpath(_TESTDIR, "reference", "bartz_multivariate.jl"))
             end
             @test kernels["chol"]["mismatches"] == 0
             @test kernels["wishart_replica_equal"]["mismatches"] == 0
-            for name in ("leaf_mean_factor", "leaf_logdet", "leaf_centered", "leaf_value",
-                "leaf_value_given_terms", "log_sqrt_term_given_logdets",
-                "log_likelihood_ratio", "log_likelihood_ratio_given_terms",
-                "wishart_given_bartlett")
+            for name in (
+                    "leaf_mean_factor", "leaf_logdet", "leaf_centered", "leaf_value",
+                    "leaf_value_given_terms", "log_sqrt_term_given_logdets",
+                    "log_likelihood_ratio", "log_likelihood_ratio_given_terms",
+                    "wishart_given_bartlett",
+                )
                 @test kernels[name]["max_scaled"] <= 8
             end
-            for name in ("prior_offset", "prior_leaf_precision", "prior_leaf_rate",
-                "prior_error_rate", "prior_error_precision")
+            for name in (
+                    "prior_offset", "prior_leaf_precision", "prior_leaf_rate",
+                    "prior_error_rate", "prior_error_precision",
+                )
                 @test kernels[name]["max_scaled"] <= 400
             end
             for (name, k) in sort(collect(kernels); by = first)
-                println(stderr, "  bartz MV P0 ", rpad(name, 34), k["count"], " compared, ",
+                println(
+                    stderr, "  bartz MV P0 ", rpad(name, 34), k["count"], " compared, ",
                     k["mismatches"], " differ, max ", k["max_ulp"], " ULP, scaled ",
-                    round(k["max_scaled"]; sigdigits = 3))
+                    round(k["max_scaled"]; sigdigits = 3)
+                )
             end
             open(joinpath(output, "bartz-mv-p0.json"), "w") do io
                 JSON.print(io, report, 1)
@@ -69,9 +77,11 @@ include(joinpath(_TESTDIR, "reference", "bartz_multivariate.jl"))
             results = Any[]
             for entry in manifest["workloads"]
                 @testset "$(entry["id"])" begin
-                    result = BartzMultivariate.compare_workload(entry, "short", seed_label;
+                    result = BartzMultivariate.compare_workload(
+                        entry, "short", seed_label;
                         dir = mkpath(joinpath(output, "bartz-mv-p2", entry["id"])),
-                        manifest = manifest)
+                        manifest = manifest
+                    )
                     @test result["data_sha256"] == entry["data_sha256"]
                     @test result["bartz_version"] == "0.14.0"
                     expected = entry["expected"]["short"]
@@ -80,14 +90,20 @@ include(joinpath(_TESTDIR, "reference", "bartz_multivariate.jl"))
                             @test row["verdict"] != "fail"
                         end
                     end
-                    println(stderr, "  bartz MV P2 ", entry["id"], ": ",
-                        result["comparison"]["verdict"], " ", result["comparison"]["counts"])
+                    println(
+                        stderr, "  bartz MV P2 ", entry["id"], ": ",
+                        result["comparison"]["verdict"], " ", result["comparison"]["counts"]
+                    )
                     push!(results, result)
                 end
             end
             open(joinpath(output, "bartz-mv-p2-short.json"), "w") do io
-                JSON.print(io, Dict("manifest" => "test/reference/bartz-multivariate-manifest.json",
-                    "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+                JSON.print(
+                    io, Dict(
+                        "manifest" => "test/reference/bartz-multivariate-manifest.json",
+                        "plan" => "short", "seed_label" => seed_label, "results" => results
+                    ), 1
+                )
             end
         end
     end

@@ -83,9 +83,13 @@ const _LLC_QUANTITIES = (:mean, :count_mean, :excess_zero)
 _llc_has_kappa(family::Symbol) = family === :negbin || family === :zinb
 _llc_zero_inflated(family::Symbol) = family === :zip || family === :zinb
 
-const _LLCAcceptance = NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
+const _LLCAcceptance = NamedTuple{
+    (
+        :grow_proposed, :grow_accepted, :prune_proposed,
         :prune_accepted, :change_proposed, :change_accepted, :swap_proposed,
-        :swap_accepted),NTuple{8,Int}}
+        :swap_accepted,
+    ), NTuple{8, Int},
+}
 
 """
     LogLinearCountFit
@@ -139,7 +143,7 @@ struct LogLinearCountFit
     family::Symbol
     trees::Vector{Vector{Tree{Float64}}}
     zero_trees::Vector{Vector{Vector{Tree{Float64}}}}
-    kappa::Union{Nothing,Matrix{Float64}}
+    kappa::Union{Nothing, Matrix{Float64}}
     exposure::Vector{Float64}
     mu0::Float64
     ntrees::Int
@@ -147,18 +151,18 @@ struct LogLinearCountFit
     leaf_shape::Float64
     leaf_rate::Float64
     ntrees_zero::Int
-    a0_zero::Union{Nothing,Float64}
-    zero_leaf_shape::Union{Nothing,Float64}
-    zero_leaf_rate::Union{Nothing,Float64}
-    kappa_prior::Union{Nothing,NTuple{2,Float64}}
-    kappa_step::Union{Nothing,Vector{Float64}}
-    kappa_acceptance::Union{Nothing,NamedTuple{(:proposed, :accepted),NTuple{2,Int}}}
+    a0_zero::Union{Nothing, Float64}
+    zero_leaf_shape::Union{Nothing, Float64}
+    zero_leaf_rate::Union{Nothing, Float64}
+    kappa_prior::Union{Nothing, NTuple{2, Float64}}
+    kappa_step::Union{Nothing, Vector{Float64}}
+    kappa_acceptance::Union{Nothing, NamedTuple{(:proposed, :accepted), NTuple{2, Int}}}
     alpha::Float64
     beta::Float64
-    move_weights::NTuple{4,Float64}
+    move_weights::NTuple{4, Float64}
     acceptance::_LLCAcceptance
-    zero_acceptance::Union{Nothing,_LLCAcceptance}
-    seed::Union{Nothing,UInt64}
+    zero_acceptance::Union{Nothing, _LLCAcceptance}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
@@ -166,8 +170,10 @@ struct LogLinearCountFit
 end
 
 function Base.show(io::IO, fit::LogLinearCountFit)
-    print(io, "LogLinearCountFit(:", fit.family, ", ", _draws_label(fit.nsave, fit.nchains),
-        ", ", fit.ntrees, " trees")
+    print(
+        io, "LogLinearCountFit(:", fit.family, ", ", _draws_label(fit.nsave, fit.nchains),
+        ", ", fit.ntrees, " trees"
+    )
     _llc_zero_inflated(fit.family) &&
         print(io, ", ", fit.ntrees_zero, " + ", fit.ntrees_zero, " zero-inflation trees")
     print(io, ")")
@@ -201,8 +207,10 @@ end
 
 # The log probability of a count under a family (the likelihood of a row,
 # with Z, xi and phi integrated out; supplement S.1.2).
-function _llc_log_lik(family::Symbol, y::Float64, m::Float64, kappa::Float64,
-    e0::Float64, e1::Float64)
+function _llc_log_lik(
+        family::Symbol, y::Float64, m::Float64, kappa::Float64,
+        e0::Float64, e1::Float64
+    )
     count = _llc_has_kappa(family) ? _llc_log_nb(y, m, kappa) : _llc_log_poisson(y, m)
     _llc_zero_inflated(family) || return count
     log_omega, log_excess = _llc_log_omega(e0, e1)
@@ -217,15 +225,21 @@ end
 # ─── Inputs ─────────────────────────────────────────────────────────────────
 
 function _llc_counts(y)
-    y isa AbstractVector || throw(ArgumentError(
-        "y must be a vector of counts, got $(typeof(y))"))
+    y isa AbstractVector || throw(
+        ArgumentError(
+            "y must be a vector of counts, got $(typeof(y))"
+        )
+    )
     isempty(y) && throw(ArgumentError("y must not be empty"))
     out = Vector{Float64}(undef, length(y))
     for (i, v) in enumerate(y)
         (v isa Real && !(v isa Bool) && isfinite(v) && isinteger(v) && v >= 0) ||
             throw(ArgumentError("the counts must be nonnegative integers, got $(repr(v)) at $i"))
-        Float64(v) <= 2.0^53 || throw(ArgumentError(
-            "the counts must be at most 2^53, got $(repr(v)) at $i"))
+        Float64(v) <= 2.0^53 || throw(
+            ArgumentError(
+                "the counts must be at most 2^53, got $(repr(v)) at $i"
+            )
+        )
         out[i] = Float64(v)
     end
     return out
@@ -234,23 +248,35 @@ end
 # The exposures t_i of `n` rows from `exposure` (t) or `offset` (log t), each
 # a number or a vector of length n; 1 when neither is given.
 function _llc_exposure(exposure, offset, n::Int)
-    exposure === nothing || offset === nothing || throw(ArgumentError(
-        "give exposure or offset (its logarithm), not both; got exposure = " *
-        "$(summary(exposure)) and offset = $(summary(offset))"))
+    exposure === nothing || offset === nothing || throw(
+        ArgumentError(
+            "give exposure or offset (its logarithm), not both; got exposure = " *
+                "$(summary(exposure)) and offset = $(summary(offset))"
+        )
+    )
     exposure === nothing && offset === nothing && return ones(n)
     name, values, transform = exposure === nothing ? ("offset", offset, exp) :
-                              ("exposure", exposure, identity)
+        ("exposure", exposure, identity)
     vector = values isa AbstractVector ? values : values isa Real ? fill(values, n) :
-             throw(ArgumentError("$name must be a number or a vector, got $(typeof(values))"))
-    length(vector) == n || throw(DimensionMismatch(
-        "$name has $(length(vector)) entries and there are $n rows"))
+        throw(ArgumentError("$name must be a number or a vector, got $(typeof(values))"))
+    length(vector) == n || throw(
+        DimensionMismatch(
+            "$name has $(length(vector)) entries and there are $n rows"
+        )
+    )
     out = Vector{Float64}(undef, n)
     for (i, v) in enumerate(vector)
-        (v isa Real && !(v isa Bool) && isfinite(v)) || throw(ArgumentError(
-            "$name must hold finite real numbers, got $(repr(v)) at $i"))
+        (v isa Real && !(v isa Bool) && isfinite(v)) || throw(
+            ArgumentError(
+                "$name must hold finite real numbers, got $(repr(v)) at $i"
+            )
+        )
         t = transform(Float64(v))
-        (isfinite(t) && t > 0) || throw(ArgumentError(
-            "the exposure must be positive and finite, got $t from $name = $(repr(v)) at $i"))
+        (isfinite(t) && t > 0) || throw(
+            ArgumentError(
+                "the exposure must be positive and finite, got $t from $name = $(repr(v)) at $i"
+            )
+        )
         out[i] = t
     end
     return out
@@ -260,8 +286,12 @@ end
 function _llc_refuse_for(name::AbstractString, value, family::Symbol, families, what)
     value === nothing && return nothing
     family in families && return nothing
-    throw(ArgumentError("$name is a parameter of $what ($(join(repr.(families), ", "))), " *
-                        "got $name = $(repr(value)) with family = $(repr(family))"))
+    throw(
+        ArgumentError(
+            "$name is a parameter of $what ($(join(repr.(families), ", "))), " *
+                "got $name = $(repr(value)) with family = $(repr(family))"
+        )
+    )
 end
 
 # ─── The sampler ────────────────────────────────────────────────────────────
@@ -271,14 +301,14 @@ end
 # (`mean.phi`) are Z_i xi_i mu0_i; `zero` is the forest pair (f0, f1) as a
 # two-category log-linear multinomial state with counts (1 - Z_i, Z_i) and
 # n_i = 1, whose latent is phi_i.
-mutable struct _LLCState{R<:AbstractRNG}
+mutable struct _LLCState{R <: AbstractRNG}
     const family::Symbol
     const y::Vector{Float64}
     const mu0::Vector{Float64}
     const mean::_LLMState{R}
-    const zero::Union{Nothing,_LLMState{R}}
+    const zero::Union{Nothing, _LLMState{R}}
     const z::Vector{Bool}
-    const kappa_prior::NTuple{2,Float64}
+    const kappa_prior::NTuple{2, Float64}
     kappa::Float64
     step::Float64
     kappa_proposed::Int
@@ -286,17 +316,21 @@ mutable struct _LLCState{R<:AbstractRNG}
     const rng::R
 end
 
-function _LLCState(family::Symbol, data::BARTData{Float64}, prior::TreePrior,
-    proposal::MoveProposal, y::Vector{Float64}, mu0::Vector{Float64}, m::Int, c::Float64,
-    d::Float64, mz::Int, cz::Float64, dz::Float64, kappa_prior::NTuple{2,Float64},
-    kappa::Float64, step::Float64, rng::AbstractRNG)
+function _LLCState(
+        family::Symbol, data::BARTData{Float64}, prior::TreePrior,
+        proposal::MoveProposal, y::Vector{Float64}, mu0::Vector{Float64}, m::Int, c::Float64,
+        d::Float64, mz::Int, cz::Float64, dz::Float64, kappa_prior::NTuple{2, Float64},
+        kappa::Float64, step::Float64, rng::AbstractRNG
+    )
     n = length(y)
     mean = _LLMState(data, prior, proposal, reshape(copy(y), n, 1), m, c, d, rng)
     mean.phi .= mu0
     zero = _llc_zero_inflated(family) ?
-           _LLMState(data, prior, proposal, [zeros(n) ones(n)], mz, cz, dz, rng) : nothing
-    return _LLCState(family, y, mu0, mean, zero, fill(true, n), kappa_prior, kappa, step, 0, 0,
-        rng)
+        _LLMState(data, prior, proposal, [zeros(n) ones(n)], mz, cz, dz, rng) : nothing
+    return _LLCState(
+        family, y, mu0, mean, zero, fill(true, n), kappa_prior, kappa, step, 0, 0,
+        rng
+    )
 end
 
 # The mean of the count component at row i, mu0_i f(x_i).
@@ -321,11 +355,16 @@ function _llc_kappa_step!(st::_LLCState)
     st.kappa_proposed += 1
     (isfinite(kappa) && kappa > 0) || return false
     log_ratio = (_llc_log_kappa_prior(kappa, a, b) + proposed + _llc_log_lik_kappa(st, kappa)) -
-                (_llc_log_kappa_prior(st.kappa, a, b) + current +
-                 _llc_log_lik_kappa(st, st.kappa))
-    isnan(log_ratio) && throw(NumericalStateError(
-        "the log acceptance ratio of the dispersion step is NaN (kappa = $(st.kappa), " *
-        "proposed $kappa)"))
+        (
+        _llc_log_kappa_prior(st.kappa, a, b) + current +
+            _llc_log_lik_kappa(st, st.kappa)
+    )
+    isnan(log_ratio) && throw(
+        NumericalStateError(
+            "the log acceptance ratio of the dispersion step is NaN (kappa = $(st.kappa), " *
+                "proposed $kappa)"
+        )
+    )
     accepted = -randexp(st.rng) < min(0.0, log_ratio)
     if accepted
         st.kappa = kappa
@@ -362,8 +401,11 @@ function _llc_draw_xi!(st::_LLCState)
             st.mean.phi[i] = 0.0
         elseif nb
             rate = st.kappa + _llc_m(st, i)
-            (isfinite(rate) && rate > 0) || throw(NumericalStateError(
-                "the rate of the latent xi of row $i is $rate"))
+            (isfinite(rate) && rate > 0) || throw(
+                NumericalStateError(
+                    "the rate of the latent xi of row $i is $rate"
+                )
+            )
             st.mean.phi[i] = _rand_gamma(st.rng, st.kappa + st.y[i]) / rate * st.mu0[i]
         else
             st.mean.phi[i] = st.mu0[i]
@@ -491,23 +533,33 @@ julia> 1 < m[1] < 3.5, 9 < m[2] < 15
 (true, true)
 ```
 """
-function bart_loglinear_count(X::AbstractMatrix, y; family::Symbol = :poisson,
-    exposure = nothing, offset = nothing, mu0 = nothing, ntrees = 200, a0::Real = 2.0,
-    ntrees_zero = nothing, a0_zero = nothing, kappa_prior = nothing, kappa_step = nothing,
-    nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0,
-    min_leaf_n = 1, max_depth = nothing, grow_weight = 0.25, prune_weight = 0.25,
-    change_weight = 0.4, swap_weight = 0.1, cutpoints = nothing, seed = nothing,
-    rng = nothing, weights = nothing, weight_convention = nothing)
-    _refuse_observation_weights("bart_loglinear_count", weights, weight_convention;
+function bart_loglinear_count(
+        X::AbstractMatrix, y; family::Symbol = :poisson,
+        exposure = nothing, offset = nothing, mu0 = nothing, ntrees = 200, a0::Real = 2.0,
+        ntrees_zero = nothing, a0_zero = nothing, kappa_prior = nothing, kappa_step = nothing,
+        nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, alpha = 0.95, beta = 2.0,
+        min_leaf_n = 1, max_depth = nothing, grow_weight = 0.25, prune_weight = 0.25,
+        change_weight = 0.4, swap_weight = 0.1, cutpoints = nothing, seed = nothing,
+        rng = nothing, weights = nothing, weight_convention = nothing
+    )
+    _refuse_observation_weights(
+        "bart_loglinear_count", weights, weight_convention;
         planned = false, reason = "a count is its own replication; give rows observed " *
-                                  "over different periods an exposure")
+            "over different periods an exposure"
+    )
     _check_choice("family", family, _LLC_FAMILIES)
-    _llc_refuse_for("kappa_prior", kappa_prior, family, (:negbin, :zinb),
-        "the negative binomial families")
-    _llc_refuse_for("kappa_step", kappa_step, family, (:negbin, :zinb),
-        "the negative binomial families")
-    _llc_refuse_for("ntrees_zero", ntrees_zero, family, (:zip, :zinb),
-        "the zero-inflated families")
+    _llc_refuse_for(
+        "kappa_prior", kappa_prior, family, (:negbin, :zinb),
+        "the negative binomial families"
+    )
+    _llc_refuse_for(
+        "kappa_step", kappa_step, family, (:negbin, :zinb),
+        "the negative binomial families"
+    )
+    _llc_refuse_for(
+        "ntrees_zero", ntrees_zero, family, (:zip, :zinb),
+        "the zero-inflated families"
+    )
     _llc_refuse_for("a0_zero", a0_zero, family, (:zip, :zinb), "the zero-inflated families")
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -520,8 +572,11 @@ function bart_loglinear_count(X::AbstractMatrix, y; family::Symbol = :poisson,
     size(X, 1) == n || throw(DimensionMismatch("X has $(size(X, 1)) rows and y has $n"))
     t = _llc_exposure(exposure, offset, n)
     base = if mu0 === nothing
-        sum(counts) > 0 || throw(ArgumentError(
-            "every count is zero, so the default mu0 = sum(y) / sum(exposure) is 0; give mu0"))
+        sum(counts) > 0 || throw(
+            ArgumentError(
+                "every count is zero, so the default mu0 = sum(y) / sum(exposure) is 0; give mu0"
+            )
+        )
         sum(counts) / sum(t)
     else
         _check_positive("mu0", mu0)
@@ -534,30 +589,43 @@ function bart_loglinear_count(X::AbstractMatrix, y; family::Symbol = :poisson,
     nb = _llc_has_kappa(family)
     prior_kappa = if nb
         pair = something(kappa_prior, (5.0, 3.0))
-        (pair isa Tuple && length(pair) == 2) || throw(ArgumentError(
-            "kappa_prior must be a tuple (a, b), got $(repr(pair))"))
+        (pair isa Tuple && length(pair) == 2) || throw(
+            ArgumentError(
+                "kappa_prior must be a tuple (a, b), got $(repr(pair))"
+            )
+        )
         (_check_positive("kappa_prior[1]", pair[1]), _check_positive("kappa_prior[2]", pair[2]))
     else
         nothing
     end
     adapt = nb && kappa_step === nothing
-    initial_step = nb ? (kappa_step === nothing ? _LLC_INITIAL_STEP :
-                         _check_positive("kappa_step", kappa_step)) : NaN
-    proposal = MoveProposal(; grow_weight = grow_weight, prune_weight = prune_weight,
-        change_weight = change_weight, swap_weight = swap_weight)
+    initial_step = nb ? (
+            kappa_step === nothing ? _LLC_INITIAL_STEP :
+            _check_positive("kappa_step", kappa_step)
+        ) : NaN
+    proposal = MoveProposal(;
+        grow_weight = grow_weight, prune_weight = prune_weight,
+        change_weight = change_weight, swap_weight = swap_weight
+    )
     data = BARTData(X, counts; cutpoints = cutpoints)
-    prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
-        max_depth = max_depth)
+    prior = TreePrior(;
+        alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+        max_depth = max_depth
+    )
     mu0_rows = base .* t
     streams, realized_seed = _chain_streams(seed, rng, chains)
     function run_chain(chain)
-        st = _LLCState(family, data, prior, proposal, counts, mu0_rows, m, c, d, mz, cz, dz,
-            something(prior_kappa, (1.0, 1.0)), 1.0, initial_step, streams[chain])
+        st = _LLCState(
+            family, data, prior, proposal, counts, mu0_rows, m, c, d, mz, cz, dz,
+            something(prior_kappa, (1.0, 1.0)), 1.0, initial_step, streams[chain]
+        )
         for sweep in 1:warmup
             moved = _llc_sweep!(st)
             if adapt
-                st.step = clamp(st.step * exp((moved - _LLC_TARGET_ACCEPTANCE) / sqrt(sweep)),
-                    1e-4, 1e2)
+                st.step = clamp(
+                    st.step * exp((moved - _LLC_TARGET_ACCEPTANCE) / sqrt(sweep)),
+                    1.0e-4, 1.0e2
+                )
             end
         end
         st.kappa_proposed = 0
@@ -574,24 +642,32 @@ function bart_loglinear_count(X::AbstractMatrix, y; family::Symbol = :poisson,
             nb && (kappas[k] = st.kappa)
         end
         zero_moves = zi ? copy(st.zero.moves) : zeros(Int, 8)
-        return (trees = kept, zero_trees = kept_zero, kappa = kappas,
+        return (
+            trees = kept, zero_trees = kept_zero, kappa = kappas,
             moves = copy(st.mean.moves), zero_moves = zero_moves, step = st.step,
-            kappa_moves = (st.kappa_proposed, st.kappa_accepted))
+            kappa_moves = (st.kappa_proposed, st.kappa_accepted),
+        )
     end
     parts = _run_chains(run_chain, chains)
     acceptance(v) = _LLCAcceptance(Tuple(v))
-    return LogLinearCountFit(data, family, _pool_chains([p.trees for p in parts]),
+    return LogLinearCountFit(
+        data, family, _pool_chains([p.trees for p in parts]),
         zi ? _pool_chains([p.zero_trees for p in parts]) : Vector{Vector{Tree{Float64}}}[],
         nb ? _chain_matrix([p.kappa for p in parts]) : nothing, t, base, m, scale, c, d, mz,
         scale_zero, zi ? cz : nothing, zi ? dz : nothing, prior_kappa,
         nb ? [p.step for p in parts] : nothing,
-        nb ? (proposed = sum(p.kappa_moves[1] for p in parts),
-            accepted = sum(p.kappa_moves[2] for p in parts)) : nothing,
+        nb ? (
+                proposed = sum(p.kappa_moves[1] for p in parts),
+                accepted = sum(p.kappa_moves[2] for p in parts),
+            ) : nothing,
         prior.alpha, prior.beta,
-        (proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
-            proposal.swap_weight), acceptance(reduce(+, [p.moves for p in parts])),
+        (
+            proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
+            proposal.swap_weight,
+        ), acceptance(reduce(+, [p.moves for p in parts])),
         zi ? acceptance(reduce(+, [p.zero_moves for p in parts])) : nothing, realized_seed,
-        draws, warmup, step, chains)
+        draws, warmup, step, chains
+    )
 end
 
 # ─── Reading the fit ────────────────────────────────────────────────────────
@@ -606,27 +682,44 @@ end
 
 # Draws of `quantity` at the rows of `bins` with exposures `t`, `nrows ×
 # ndraws` (chain by chain).
-function _llc_values(fit::LogLinearCountFit, bins::AbstractMatrix, t::Vector{Float64},
-    quantity::Symbol)
+function _llc_values(
+        fit::LogLinearCountFit, bins::AbstractMatrix, t::Vector{Float64},
+        quantity::Symbol
+    )
     _check_choice("quantity", quantity, _LLC_QUANTITIES)
     zi = _llc_zero_inflated(fit.family)
-    quantity === :excess_zero && !zi && throw(ArgumentError(
-        "quantity = :excess_zero needs a zero-inflated family (:zip or :zinb), " *
-        "got family = $(repr(fit.family))"))
+    quantity === :excess_zero && !zi && throw(
+        ArgumentError(
+            "quantity = :excess_zero needs a zero-inflated family (:zip or :zinb), " *
+                "got family = $(repr(fit.family))"
+        )
+    )
     nrows = size(bins, 1)
     out = Matrix{Float64}(undef, nrows, length(fit.trees))
     for d in eachindex(fit.trees), i in 1:nrows
         if quantity === :excess_zero
             forests = fit.zero_trees[d]
-            out[i, d] = exp(last(_llc_log_omega(_llc_sum(forests[1], bins, i),
-                _llc_sum(forests[2], bins, i))))
+            out[i, d] = exp(
+                last(
+                    _llc_log_omega(
+                        _llc_sum(forests[1], bins, i),
+                        _llc_sum(forests[2], bins, i)
+                    )
+                )
+            )
             continue
         end
         value = fit.mu0 * t[i] * exp(_llc_sum(fit.trees[d], bins, i))
         if quantity === :mean && zi
             forests = fit.zero_trees[d]
-            value *= exp(first(_llc_log_omega(_llc_sum(forests[1], bins, i),
-                _llc_sum(forests[2], bins, i))))
+            value *= exp(
+                first(
+                    _llc_log_omega(
+                        _llc_sum(forests[1], bins, i),
+                        _llc_sum(forests[2], bins, i)
+                    )
+                )
+            )
         end
         out[i, d] = value
     end
@@ -670,8 +763,10 @@ julia> size(predict(fit, [0.2; 0.8;;]; quantity = :excess_zero, draws = true))
 (20, 1, 2)
 ```
 """
-function predict(fit::LogLinearCountFit, Xnew::AbstractMatrix; exposure = nothing,
-    offset = nothing, quantity::Symbol = :mean, draws::Bool = false)
+function predict(
+        fit::LogLinearCountFit, Xnew::AbstractMatrix; exposure = nothing,
+        offset = nothing, quantity::Symbol = :mean, draws::Bool = false
+    )
     bins = bin_predictors(fit.data, Xnew)
     values = _llc_values(fit, bins, _llc_exposure(exposure, offset, size(bins, 1)), quantity)
     draws && return _llc_draws3(fit, values)
@@ -761,8 +856,10 @@ julia> size(counts), eltype(counts), all(>=(0), counts)
 ((30, 1, 2), Int64, true)
 ```
 """
-function posterior_predictive(fit::LogLinearCountFit, X; exposure = nothing,
-    offset = nothing, rng::AbstractRNG = default_rng())
+function posterior_predictive(
+        fit::LogLinearCountFit, X; exposure = nothing,
+        offset = nothing, rng::AbstractRNG = default_rng()
+    )
     bins = bin_predictors(fit.data, X)
     nrows = size(bins, 1)
     t = _llc_exposure(exposure, offset, nrows)
@@ -770,7 +867,7 @@ function posterior_predictive(fit::LogLinearCountFit, X; exposure = nothing,
     zi = _llc_zero_inflated(fit.family)
     excess = zi ? _llc_draws3(fit, _llc_values(fit, bins, t, :excess_zero)) : nothing
     nb = _llc_has_kappa(fit.family)
-    out = Array{Int,3}(undef, fit.nsave, fit.nchains, nrows)
+    out = Array{Int, 3}(undef, fit.nsave, fit.nchains, nrows)
     for i in 1:nrows, c in 1:fit.nchains, d in 1:fit.nsave
         if zi && rand(rng) < excess[d, c, i]
             out[d, c, i] = 0
@@ -782,8 +879,11 @@ function posterior_predictive(fit::LogLinearCountFit, X; exposure = nothing,
             rate *= _rand_gamma(rng, kappa) / kappa
         end
         draw = _fd_poisson(rng, rate)
-        draw <= 2.0^53 || throw(NumericalStateError(
-            "a predictive count above 2^53 (mean $rate) cannot be drawn exactly"))
+        draw <= 2.0^53 || throw(
+            NumericalStateError(
+                "a predictive count above 2^53 (mean $rate) cannot be drawn exactly"
+            )
+        )
         out[d, c, i] = Int(draw)
     end
     return out
@@ -816,8 +916,10 @@ julia> all(p.upper .- p.lower .> ci.upper .- ci.lower)
 true
 ```
 """
-predictive_interval(fit::LogLinearCountFit, X; level = 0.95,
-    rng::AbstractRNG = default_rng(), kwargs...) =
+predictive_interval(
+    fit::LogLinearCountFit, X; level = 0.95,
+    rng::AbstractRNG = default_rng(), kwargs...
+) =
     _draws_interval(Float64.(posterior_predictive(fit, X; rng = rng, kwargs...)), level)
 
 # Split counts per draw, `nsave × nchains × p`, summed over the trees of f and,
@@ -827,11 +929,11 @@ function _llc_varcounts(fit::LogLinearCountFit)
     for k in eachindex(fit.trees)
         c, d = divrem(k - 1, fit.nsave)
         for tree in fit.trees[k], node in internal_nodes(tree)
-            counts[d+1, c+1, tree.variable[node]] += 1
+            counts[d + 1, c + 1, tree.variable[node]] += 1
         end
         isempty(fit.zero_trees) && continue
         for forest in fit.zero_trees[k], tree in forest, node in internal_nodes(tree)
-            counts[d+1, c+1, tree.variable[node]] += 1
+            counts[d + 1, c + 1, tree.variable[node]] += 1
         end
     end
     return counts
@@ -841,8 +943,8 @@ end
 # burn-in (NaN without a dispersion).
 function _llc_acceptance_rates(fit::LogLinearCountFit)
     moves = fit.zero_acceptance === nothing ? fit.acceptance :
-            _LLCAcceptance(Tuple(collect(fit.acceptance) .+ collect(fit.zero_acceptance)))
+        _LLCAcceptance(Tuple(collect(fit.acceptance) .+ collect(fit.zero_acceptance)))
     kappa = fit.kappa_acceptance === nothing ? NaN :
-            _rate(fit.kappa_acceptance.accepted, fit.kappa_acceptance.proposed)
+        _rate(fit.kappa_acceptance.accepted, fit.kappa_acceptance.proposed)
     return merge(_acceptance(moves), (kappa = kappa,))
 end

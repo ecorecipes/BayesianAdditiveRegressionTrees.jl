@@ -53,7 +53,7 @@ const CONFIGS = [
 ]
 
 policy_keywords(policy) = policy === :grid ?
-                          (; constraint_policy = :globally_conditioned_prior) : (;)
+    (; constraint_policy = :globally_conditioned_prior) : (;)
 
 function state_digest(s)
     io = IOBuffer()
@@ -72,41 +72,55 @@ function worker()
         X, y = friedman(n, p)
         # Compile on a small problem first.
         for block in blocks
-            sample!(BARTSampler(X[1:500, :], y[1:500]; ntrees = 5, seed = 1,
-                row_block = block === nothing ? nothing : 16, policy_keywords(policy)...), 3)
+            sample!(
+                BARTSampler(
+                    X[1:500, :], y[1:500]; ntrees = 5, seed = 1,
+                    row_block = block === nothing ? nothing : 16, policy_keywords(policy)...
+                ), 3
+            )
         end
         for block in blocks
-            s = BARTSampler(X, y; ntrees = 200, seed = 2026113002, row_block = block,
-                policy_keywords(policy)...)
+            s = BARTSampler(
+                X, y; ntrees = 200, seed = 2026113002, row_block = block,
+                policy_keywords(policy)...
+            )
             sample!(s, warm)
             load0 = Sys.loadavg()[1]
             times = Float64[]
             for _ in 1:reps
                 t0 = time_ns()
                 sample!(s, k)
-                push!(times, (time_ns() - t0) / 1e6 / k)
+                push!(times, (time_ns() - t0) / 1.0e6 / k)
             end
             load1 = Sys.loadavg()[1]
-            println("RESULT\t", label, "\t", something(block, 0), "\t", t, "\t",
-                join(times, ","), "\t", load0, "\t", load1, "\t", state_digest(s))
+            println(
+                "RESULT\t", label, "\t", something(block, 0), "\t", t, "\t",
+                join(times, ","), "\t", load0, "\t", load1, "\t", state_digest(s)
+            )
             flush(stdout)
         end
     end
     # Two chains of `bart` at n = 1e5: each chain gets fld(threads, 2) tasks.
-    if t in (1, 6)
+    return if t in (1, 6)
         X, y = friedman(100_000, 10)
         for block in (nothing, 4096)
-            bart(X[1:500, :], y[1:500]; ntrees = 5, nburn = 2, nsave = 2, nchains = 2,
-                seed = 1, row_block = block === nothing ? nothing : 16)
+            bart(
+                X[1:500, :], y[1:500]; ntrees = 5, nburn = 2, nsave = 2, nchains = 2,
+                seed = 1, row_block = block === nothing ? nothing : 16
+            )
             load0 = Sys.loadavg()[1]
             t0 = time_ns()
-            fit = bart(X, y; ntrees = 200, nburn = 10, nsave = 10, nchains = 2,
-                seed = 2026113003, row_block = block)
-            ms = (time_ns() - t0) / 1e6 / 20
+            fit = bart(
+                X, y; ntrees = 200, nburn = 10, nsave = 10, nchains = 2,
+                seed = 2026113003, row_block = block
+            )
+            ms = (time_ns() - t0) / 1.0e6 / 20
             load1 = Sys.loadavg()[1]
             digest = bytes2hex(sha256(reinterpret(UInt8, vec(fit.sigma))))[1:16]
-            println("RESULT\tbart n=1e5 p=10 2 chains\t", something(block, 0), "\t", t, "\t",
-                ms, "\t", load0, "\t", load1, "\t", digest)
+            println(
+                "RESULT\tbart n=1e5 p=10 2 chains\t", something(block, 0), "\t", t, "\t",
+                ms, "\t", load0, "\t", load1, "\t", digest
+            )
             flush(stdout)
         end
     end
@@ -116,8 +130,8 @@ function driver(output)
     hardware = BARTBench.hardware_manifest()
     software = BARTBench.software_manifest()
     project = dirname(Base.active_project())
-    rows = Dict{Tuple{String,Int,Int},Vector{Any}}()
-    order = Tuple{String,Int}[]
+    rows = Dict{Tuple{String, Int, Int}, Vector{Any}}()
+    order = Tuple{String, Int}[]
     log = String[]
     started = now(UTC)
     for (round, counts) in enumerate((THREADS, reverse(THREADS)))
@@ -142,8 +156,10 @@ function driver(output)
     open(output, "w") do io
         println(io, "# Within-chain threading: time per sweep (benchmark/row_threads.jl)")
         println(io)
-        println(io, "Started ", Dates.format(started, "yyyy-mm-ddTHH:MM"), "Z, finished ",
-            Dates.format(now(UTC), "yyyy-mm-ddTHH:MM"), "Z.")
+        println(
+            io, "Started ", Dates.format(started, "yyyy-mm-ddTHH:MM"), "Z, finished ",
+            Dates.format(now(UTC), "yyyy-mm-ddTHH:MM"), "Z."
+        )
         println(io)
         println(io, "## Manifest")
         println(io)
@@ -161,10 +177,12 @@ function driver(output)
         println(io)
         println(io, "## Time per sweep")
         println(io)
-        println(io, "Median, minimum and maximum over all timed calls of both rounds; ",
+        println(
+            io, "Median, minimum and maximum over all timed calls of both rounds; ",
             "speedup = median of the same configuration without the option on one ",
             "thread / this median. Load: range of the one-minute load average ",
-            "before and after the timed calls. Digest: the final state, one per round.")
+            "before and after the timed calls. Digest: the final state, one per round."
+        )
         println(io)
         println(io, "| configuration | row_block | threads | ms/sweep median | min | max | speedup | load | digests |")
         println(io, "| :-- | --: | --: | --: | --: | --: | --: | :-- | :-- |")
@@ -176,10 +194,14 @@ function driver(output)
                 times, loads, digests = entry
                 m = median(times)
                 speed = base === nothing ? "" : @sprintf("%.2f", median(base[1]) / m)
-                println(io, @sprintf("| %s | %s | %d | %.1f | %.1f | %.1f | %s | %.1f-%.1f | %s |",
-                    label, block == 0 ? "nothing" : string(block), t, m, minimum(times),
-                    maximum(times), speed, minimum(loads), maximum(loads),
-                    join(unique(digests), ", ")))
+                println(
+                    io, @sprintf(
+                        "| %s | %s | %d | %.1f | %.1f | %.1f | %s | %.1f-%.1f | %s |",
+                        label, block == 0 ? "nothing" : string(block), t, m, minimum(times),
+                        maximum(times), speed, minimum(loads), maximum(loads),
+                        join(unique(digests), ", ")
+                    )
+                )
             end
         end
     end
@@ -193,7 +215,11 @@ if abspath(PROGRAM_FILE) == abspath(@__FILE__())
     if "--worker" in ARGS
         worker()
     else
-        driver(isempty(ARGS) ? joinpath(@__DIR__, "results",
-            "row-threads-" * Dates.format(now(UTC), "yyyy-mm-dd") * ".md") : ARGS[1])
+        driver(
+            isempty(ARGS) ? joinpath(
+                    @__DIR__, "results",
+                    "row-threads-" * Dates.format(now(UTC), "yyyy-mm-dd") * ".md"
+                ) : ARGS[1]
+        )
     end
 end

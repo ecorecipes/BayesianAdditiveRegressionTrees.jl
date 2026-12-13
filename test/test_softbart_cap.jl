@@ -44,7 +44,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
 @testset "soft trees: the bound on the proposals" begin
     S = BART
     report(label, values...) = REFERENCE_MODE.progress &&
-                               println(stderr, "  soft bound, ", label, ": ", values...)
+        println(stderr, "  soft bound, ", label, ": ", values...)
     round3(x) = round(x; sigdigits = 3)
 
     # The exact law of the leaf count of the branching-process prior with
@@ -55,10 +55,10 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         q(d) = alpha * (1 + d)^(-beta)
         G = zeros(K + 1)
         G[2] = 1 - q(K)
-        for d in K-1:-1:0
+        for d in (K - 1):-1:0
             H = zeros(K + 1)
-            for i in 1:K+1, j in 1:K+2-i
-                H[i+j-1] += G[i] * G[j]
+            for i in 1:(K + 1), j in 1:(K + 2 - i)
+                H[i + j - 1] += G[i] * G[j]
             end
             G = q(d) .* H
             G[2] += 1 - q(d)
@@ -69,17 +69,21 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
     # Batch-means mean and standard error of the rows of `chains x draws`.
     function batch_mean(x::AbstractMatrix; nb = 25)
         len = size(x, 2) ÷ nb
-        means = [mean(x[c, (b-1)*len+1:b*len]) for c in axes(x, 1) for b in 1:nb]
+        means = [mean(x[c, ((b - 1) * len + 1):(b * len)]) for c in axes(x, 1) for b in 1:nb]
         return mean(means), std(means) / sqrt(length(means))
     end
 
     # Settings of a sampler (positional), with the bound `cap`.
-    settings(; T = 3, alpha = 0.95, beta = 0.5, update_bandwidth = true,
+    settings(;
+        T = 3, alpha = 0.95, beta = 0.5, update_bandwidth = true,
         update_sigma_mu = false, sigma = 1.0, sigma_mu = 0.5, P = 2, update_alpha = false,
-        update_beta = false, update_ntrees = false, q = 0.5, cap = typemax(Int)) =
-        S._SoftSettings(T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, 10.0, update_bandwidth,
-            false, update_sigma_mu, false, 1, Float64(P), (0.5, 1.0), sigma, sigma_mu,
-            update_alpha, update_beta, false, update_ntrees, q, 1.0, cap)
+        update_beta = false, update_ntrees = false, q = 0.5, cap = typemax(Int)
+    ) =
+        S._SoftSettings(
+        T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, 10.0, update_bandwidth,
+        false, update_sigma_mu, false, 1, Float64(P), (0.5, 1.0), sigma, sigma_mu,
+        update_alpha, update_beta, false, update_ntrees, q, 1.0, cap
+    )
 
     # ─── 1. Exhaustive checks on tree shapes ───────────────────────────────
 
@@ -106,8 +110,8 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
     # depth D left out: their factor 1 - q(D) is 1 under the truncated prior.
     function depth_counts(t, D)
         branches, leaves = zeros(Int, D + 1), zeros(Int, D + 1)
-        walk(u, d) = u === :leaf ? (d < D && (leaves[d+1] += 1)) :
-                     (branches[d+1] += 1; walk(u[1], d + 1); walk(u[2], d + 1))
+        walk(u, d) = u === :leaf ? (d < D && (leaves[d + 1] += 1)) :
+            (branches[d + 1] += 1; walk(u[1], d + 1); walk(u[2], d + 1))
         walk(t, 0)
         return branches, leaves
     end
@@ -178,16 +182,18 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             R, BD = shape_kernels(S4, lp, lm, N, :exact)
             err = maximum(abs.(stationary(R * BD) .- target))
             balance = maximum(abs.(target .* R .- (target .* R)'))
-            @test err <= 1e-12
-            @test balance <= 1e-15
+            @test err <= 1.0e-12
+            @test balance <= 1.0e-15
             # The bound binds: most of the target is over it.
             @test sum(target[nleaves.(S4) .> N]) > 0.5
             # Negative control: the one-sided rule changes the stationary law.
             R1, _ = shape_kernels(S4, lp, lm, N, :one_sided)
             control = maximum(abs.(stationary(R1 * BD) .- target))
             @test control >= 0.1
-            report("1(a) ($a, $b, $g, N = $N)", "max |stat - pi| ", round3(err),
-                ", redraw balance ", round3(balance), ", one-sided ", round3(control))
+            report(
+                "1(a) ($a, $b, $g, N = $N)", "max |stat - pi| ", round3(err),
+                ", redraw balance ", round3(balance), ", one-sided ", round3(control)
+            )
         end
     end
 
@@ -223,7 +229,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         n = length(states)
         Ptilde(T) = T == 1 ? q / 2 : q * (1 - q)^(T - 1)
         logmultinomial(s) = sum(log, 1:length(s); init = 0.0) -
-                            sum(k -> sum(log, 1:count(==(k), s); init = 0.0), unique(s))
+            sum(k -> sum(log, 1:count(==(k), s); init = 0.0), unique(s))
         target = [Ptilde(length(s)) * exp(logmultinomial(s) + sum(lp[s])) for s in states]
         target ./= sum(target)
         add(s, k) = sort(vcat(s, k))
@@ -248,7 +254,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
                     else
                         for pos in 1:T
                             ok = death === :one_sided ||
-                                 S._soft_cap_admissible(L[s[pos]], 1, N)
+                                S._soft_cap_admissible(L[s[pos]], 1, N)
                             ok && (C[i, index[remove(s, pos)]] += 0.5 / T)
                         end
                     end
@@ -262,20 +268,24 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         for (i, s) in enumerate(states), pos in eachindex(s), k in 1:K
             E[i, index[sort(vcat(remove(s, pos), k))]] += Ktree[s[pos], k] / length(s)
         end
-        Tmarginal(v) = [sum(v[i] for (i, s) in enumerate(states) if length(s) == T)
-                        for T in 1:Tmax]
+        Tmarginal(v) = [
+            sum(v[i] for (i, s) in enumerate(states) if length(s) == T)
+                for T in 1:Tmax
+        ]
         exact = stationary(count_kernel(:exact) * E)
         err = maximum(abs.(exact .- target))
-        @test err <= 1e-12
+        @test err <= 1.0e-12
         @test sum(target[i] for (i, s) in enumerate(states) if any(>(N), L[s])) > 0.5
         controls = map((:one_sided, :restricted)) do death
             wrong = stationary(count_kernel(death) * E)
             maximum(abs.(Tmarginal(wrong) .- Tmarginal(target)))
         end
         @test all(>=(0.05), controls)
-        report("1(b) $n multisets", "max |stat - pi| ", round3(err),
+        report(
+            "1(b) $n multisets", "max |stat - pi| ", round3(err),
             ", count marginal one-sided ", round3(controls[1]), ", restricted ",
-            round3(controls[2]))
+            round3(controls[2])
+        )
     end
 
     @testset "1(c) composition with learned alpha and beta" begin
@@ -295,7 +305,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         lp = [[logprior(s, 0, a, b, D) for s in S4] for (a, b) in grid]
         counts = [depth_counts(s, D) for s in S4]
         for (k, s) in enumerate(S4), (j, (a, b)) in enumerate(grid)
-            @test S._soft_shape_loglik(counts[k]..., a, b) ≈ lp[j][k] atol = 1e-12
+            @test S._soft_shape_loglik(counts[k]..., a, b) ≈ lp[j][k] atol = 1.0e-12
         end
         st = (i, j) -> (j - 1) * K + i      # state (shape i, grid point j)
         n = K * G
@@ -309,11 +319,13 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             for i in 1:K, j in 1:G
                 a, b = grid[j]
                 props = move === :beta ? [findfirst(==((a, b2)), grid) for b2 in betas] :
-                        [findfirst(==((a2, b)), grid) for a2 in alphas]
+                    [findfirst(==((a2, b)), grid) for a2 in alphas]
                 for j2 in props
                     j2 == j && continue
-                    r = exp(S._soft_shape_loglik(counts[i]..., grid[j2]...) -
-                            S._soft_shape_loglik(counts[i]..., a, b))
+                    r = exp(
+                        S._soft_shape_loglik(counts[i]..., grid[j2]...) -
+                            S._soft_shape_loglik(counts[i]..., a, b)
+                    )
                     M[st(i, j), st(i, j2)] += min(1.0, r) / length(props)
                 end
                 M[st(i, j), st(i, j)] = 1 - sum(M[st(i, j), :])
@@ -324,7 +336,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         target = [exp(lp[j][i] + lm[i]) for j in 1:G for i in 1:K]
         target ./= sum(target)
         err = maximum(abs.(stationary(P) .- target))
-        @test err <= 1e-12
+        @test err <= 1.0e-12
         report("1(c) $n states", "max |stat - pi| ", round3(err))
     end
 
@@ -333,18 +345,24 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
     @testset "2. the capped draw against the exact leaf law" begin
         a, b, N, ndraws = 0.95, 0.5, 4, 100_000
         st = settings(; T = 1, alpha = a, beta = b, P = 1)
-        s = S._SoftSampler(rand(StableRNG(201), 5, 1), zeros(5), nothing, 0.0, [1], st,
-            Xoshiro(202))
+        s = S._SoftSampler(
+            rand(StableRNG(201), 5, 1), zeros(5), nothing, 0.0, [1], st,
+            Xoshiro(202)
+        )
         pmf = leaf_pmf(a, b, 64)
         over_exact = 1 - sum(pmf[1:N])
-        @test isapprox(over_exact, 0.687; atol = 5e-4)
+        @test isapprox(over_exact, 0.687; atol = 5.0e-4)
         sizes = zeros(Int, ndraws)
         for d in 1:ndraws
             t = S._soft_draw_tree(s, 0.1, N)
             sizes[d] = t === nothing ? 0 : S._soft_nleaves(t)
         end
-        z = map(((over_exact, mean(sizes .== 0)),
-                 ((pmf[k], mean(sizes .== k)) for k in 1:N)...)) do (p, observed)
+        z = map(
+            (
+                (over_exact, mean(sizes .== 0)),
+                ((pmf[k], mean(sizes .== k)) for k in 1:N)...,
+            )
+        ) do (p, observed)
             (observed - p) / sqrt(p * (1 - p) / ndraws)
         end
         @test all(x -> abs(x) < 5, z)
@@ -372,8 +390,14 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
     # `chains x draws` matrices, from forests (draws x chains).
     function leaf_fractions(forests)
         cat(L) = min(L, 7)
-        return [permutedims([count(t -> cat(S._soft_nleaves(t)) == c, f) / length(f)
-                             for f in forests]) for c in 1:7]
+        return [
+            permutedims(
+                [
+                    count(t -> cat(S._soft_nleaves(t)) == c, f) / length(f)
+                        for f in forests
+                ]
+            ) for c in 1:7
+        ]
     end
     prior_categories(a, b) = (p = leaf_pmf(a, b, 64); vcat(p[1:6], 1 - sum(p[1:6])))
 
@@ -386,9 +410,11 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         y = randn(StableRNG(302), 20)
         # Four chains of 60,000 draws, lengthened from one of 30,000 (the
         # note's run), whose standard errors (to 0.017) exceeded their bound.
-        fit = @test_logs (:warn, r"proposal_max_leaves = 4") bart_soft(X, y; ntrees = 5,
-            sigma_hat = 1e6, update_sigma = false, alpha = a, beta = b, sparse = false,
-            proposal_max_leaves = N, nburn = 1000, nsave = 60_000, nchains = 4, seed = 303)
+        fit = @test_logs (:warn, r"proposal_max_leaves = 4") bart_soft(
+            X, y; ntrees = 5,
+            sigma_hat = 1.0e6, update_sigma = false, alpha = a, beta = b, sparse = false,
+            proposal_max_leaves = N, nburn = 1000, nsave = 60_000, nchains = 4, seed = 303
+        )
         @test fit.proposal_max_leaves == N
         events = proposal_cap_events(fit)
         @test all(>(0), events[:redraw_proposal]) && all(>(0), events[:redraw_current])
@@ -406,17 +432,21 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         @test se < 0.01
         zover = (est - (1 - sum(leaf_pmf(a, b, 64)[1:N]))) / se
         @test abs(zover) < 5
-        report("3 prior recovery", "z (1..6, >= 7) ", round.(z; digits = 2), ", over ",
-            round(zover; digits = 2), " (", round3(est), "), events ", events)
+        report(
+            "3 prior recovery", "z (1..6, >= 7) ", round.(z; digits = 2), ", over ",
+            round(zover; digits = 2), " (", round3(est), "), events ", events
+        )
         # Negative control: the one-sided redraw, the same model, one chain of
         # 30,000 draws.
-        st = settings(; T = 5, alpha = a, beta = b, sigma = 1e6,
-            sigma_mu = 3 / (2 * sqrt(5)), update_sigma_mu = true, cap = N)
+        st = settings(;
+            T = 5, alpha = a, beta = b, sigma = 1.0e6,
+            sigma_mu = 3 / (2 * sqrt(5)), update_sigma_mu = true, cap = N
+        )
         s = S._SoftSampler(fit.X, zeros(20), nothing, 0.0, [1, 2], st, S._chain_rng(UInt64(303), 1))
         forests = Matrix{Vector{S._SoftTree}}(undef, 30_000, 1)
         for d in 1:31_000
             S._soft_iterate!(s; redraw = :one_sided)
-            d > 1000 && (forests[d-1000, 1] = [copy(t) for t in s.trees])
+            d > 1000 && (forests[d - 1000, 1] = [copy(t) for t in s.trees])
         end
         bad = leaf_fractions(forests)
         zbad = map(1:7) do c
@@ -434,8 +464,10 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         exact_leaves = prior_categories(a, b)
         exact_T = [1 / 3, 1 / 3, 1 / 6, 1 / 12, 1 / 24]
         X = rand(StableRNG(401), 10, 2)
-        st = settings(; T = T0, alpha = a, beta = b, sigma = 1e6, sigma_mu = 0.5,
-            update_sigma_mu = true, q = q, cap = N)
+        st = settings(;
+            T = T0, alpha = a, beta = b, sigma = 1.0e6, sigma_mu = 0.5,
+            update_sigma_mu = true, q = q, cap = N
+        )
         # With N = 2 the count mixes slowly (a birth is accepted only for a
         # tree of at most 2 leaves, prior probability 0.15, and a tree over
         # the bound leaves only by shrinking first): 150,000 draws a chain,
@@ -445,16 +477,18 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             Tdraws = zeros(Int, nchains, nsave)
             forests = Matrix{Vector{S._SoftTree}}(undef, nsave, nchains)
             for c in 1:nchains
-                s = S._SoftSampler(X, zeros(10), nothing, 0.0, [1, 2], st,
-                    S._chain_rng(UInt64(402), c))
+                s = S._SoftSampler(
+                    X, zeros(10), nothing, 0.0, [1, 2], st,
+                    S._chain_rng(UInt64(402), c)
+                )
                 s.proposed[:ntrees] = 0
                 s.accepted[:ntrees] = 0
                 for d in 1:(warm + nsave)
                     S._soft_iterate!(s)
                     S._soft_ntrees_move!(s; death)
                     if d > warm
-                        Tdraws[c, d-warm] = length(s.trees)
-                        forests[d-warm, c] = [copy(t) for t in s.trees]
+                        Tdraws[c, d - warm] = length(s.trees)
+                        forests[d - warm, c] = [copy(t) for t in s.trees]
                     end
                 end
                 death === :exact && c == 1 &&
@@ -474,19 +508,25 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         zT, zL = run(:exact)
         @test all(x -> x[2] < 0.01, zT) && all(x -> x[2] < 0.01, zL)
         @test maximum(first, zT) < 5 && maximum(first, zL) < 5
-        report("4 count pair", "max |z| counts ", round(maximum(first, zT); digits = 2),
-            ", leaves ", round(maximum(first, zL); digits = 2))
+        report(
+            "4 count pair", "max |z| counts ", round(maximum(first, zT); digits = 2),
+            ", leaves ", round(maximum(first, zL); digits = 2)
+        )
         # Negative controls: a death without the indicator fails on both
         # functionals; a death restricted to the trees within the bound on
         # the count frequencies (the leaf law does not detect it).
         zT, zL = run(:one_sided)
         @test maximum(first, zT) > 5 && maximum(first, zL) > 5
-        report("4 one-sided death", "max |z| counts ", round(maximum(first, zT); digits = 1),
-            ", leaves ", round(maximum(first, zL); digits = 1))
+        report(
+            "4 one-sided death", "max |z| counts ", round(maximum(first, zT); digits = 1),
+            ", leaves ", round(maximum(first, zL); digits = 1)
+        )
         zT, zL = run(:restricted)
         @test maximum(first, zT) > 5
-        report("4 restricted death", "max |z| counts ", round(maximum(first, zT); digits = 1),
-            ", leaves (not asserted) ", round(maximum(first, zL); digits = 1))
+        report(
+            "4 restricted death", "max |z| counts ", round(maximum(first, zT); digits = 1),
+            ", leaves (not asserted) ", round(maximum(first, zL); digits = 1)
+        )
     end
 
     # ─── 6. Bit-for-bit identity where the bound never acts ────────────────
@@ -495,21 +535,27 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
     # `==`) and the bound itself left out.
     same_tree(t, u) = all(getfield(t, f) == getfield(u, f) for f in fieldnames(S._SoftTree))
     same_forests(A, B) = size(A) == size(B) &&
-                         all(length(x) == length(y) && all(same_tree.(x, y)) for (x, y) in zip(A, B))
+        all(length(x) == length(y) && all(same_tree.(x, y)) for (x, y) in zip(A, B))
     function same_value(x, y)
         x isa Matrix{Vector{S._SoftTree}} && return same_forests(x, y)
-        x isa S._SoftEnsembleDraws && return all(f -> same_value(getfield(x, f), getfield(y, f)),
-            fieldnames(S._SoftEnsembleDraws))
+        x isa S._SoftEnsembleDraws && return all(
+            f -> same_value(getfield(x, f), getfield(y, f)),
+            fieldnames(S._SoftEnsembleDraws)
+        )
         x isa Vector{S._SoftColumnMap} &&
             return all(u.kind == v.kind && u.sorted == v.sorted for (u, v) in zip(x, y))
         return isequal(x, y)
     end
-    same_fit(a, b) = all(f -> f === :proposal_max_leaves || same_value(getfield(a, f), getfield(b, f)),
-        fieldnames(typeof(a)))
-    events_of(fit) = fit isa SoftVaryingFit ? [fit.intercept.proposal_cap_events,
-                                                fit.slope.proposal_cap_events] :
-                     fit isa SoftPartialLinearFit ? [fit.forest.proposal_cap_events] :
-                     [fit.proposal_cap_events]
+    same_fit(a, b) = all(
+        f -> f === :proposal_max_leaves || same_value(getfield(a, f), getfield(b, f)),
+        fieldnames(typeof(a))
+    )
+    events_of(fit) = fit isa SoftVaryingFit ? [
+            fit.intercept.proposal_cap_events,
+            fit.slope.proposal_cap_events,
+        ] :
+        fit isa SoftPartialLinearFit ? [fit.forest.proposal_cap_events] :
+        [fit.proposal_cap_events]
     total_events(fit) = sum(e -> sum(sum, values(e)), events_of(fit))
 
     @testset "6. bit-for-bit identity of fits in which the bound never acts" begin
@@ -522,12 +568,17 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         run = (nburn = 100, nsave = 50, nchains = 2, seed = 7)
         configurations = (
             cap -> bart_soft(X, y; run..., proposal_max_leaves = cap),
-            cap -> bart_soft(X, y; run..., update_ntrees = true, update_alpha = true,
-                proposal_max_leaves = cap),
-            cap -> bart_soft(X, y; run..., update_beta = true, update_alpha = true,
-                update_ntrees = true, proposal_max_leaves = cap),
+            cap -> bart_soft(
+                X, y; run..., update_ntrees = true, update_alpha = true,
+                proposal_max_leaves = cap
+            ),
+            cap -> bart_soft(
+                X, y; run..., update_beta = true, update_alpha = true,
+                update_ntrees = true, proposal_max_leaves = cap
+            ),
             cap -> bart_soft_varying(X, z, y; run..., proposal_max_leaves = cap),
-            cap -> bart_soft_partial_linear(X, Z, y; run..., proposal_max_leaves = cap))
+            cap -> bart_soft_partial_linear(X, Z, y; run..., proposal_max_leaves = cap),
+        )
         for f in configurations
             bounded = f(256)
             free = f(nothing)
@@ -539,8 +590,10 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             tight = @test_logs (:warn, r"proposal_max_leaves = 4") match_mode = :any f(4)
             @test total_events(tight) > 0
             @test !same_fit(tight, free)
-            report("6 identity", typeof(free), ": identical at 256 with 0 events; N = 4: ",
-                total_events(tight), " events, differs")
+            report(
+                "6 identity", typeof(free), ": identical at 256 with 0 events; N = 4: ",
+                total_events(tight), " events, differs"
+            )
         end
     end
 
@@ -553,8 +606,10 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             10 .* X[:, 4] .+ 5 .* X[:, 5] .+ randn(rng, 100)
         (X, y)
     end
-    hang_fit(; kw...) = bart_soft(hang_data()...; ntrees = 20, alpha = 0.58, beta = 0.0215,
-        nburn = 50, nsave = 50, seed = 702, kw...)
+    hang_fit(; kw...) = bart_soft(
+        hang_data()...; ntrees = 20, alpha = 0.58, beta = 0.0215,
+        nburn = 50, nsave = 50, seed = 702, kw...
+    )
 
     @testset "7. regression of the diagnosed hang" begin
         # At (0.58, 0.0215) P(L > 1024) = 0.20 for each redraw: without the
@@ -564,12 +619,16 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         @test 1 - sum(leaf_pmf(0.58, 0.0215, 1024)) > 0.19
         fixed = @test_logs (:warn, r"proposal_max_leaves = 256") hang_fit()
         @test proposal_cap_events(fixed)[:redraw_proposal][1] > 0
-        learned = @test_logs (:warn, r"expected") match_mode = :any hang_fit(update_beta = true,
-            update_alpha = true)
+        learned = @test_logs (:warn, r"expected") match_mode = :any hang_fit(
+            update_beta = true,
+            update_alpha = true
+        )
         @test sum(sum, values(proposal_cap_events(learned))) > 0
         @test size(learned.tree_beta) == (50, 1) && all(learned.tree_beta .>= 0)
-        report("7 hang", "fixed ", proposal_cap_events(fixed), "; learned ",
-            proposal_cap_events(learned), ", beta in ", extrema(learned.tree_beta))
+        report(
+            "7 hang", "fixed ", proposal_cap_events(fixed), "; learned ",
+            proposal_cap_events(learned), ", beta in ", extrema(learned.tree_beta)
+        )
     end
 
     # ─── 8. Counters, warnings, keyword, model rule and format ─────────────
@@ -600,7 +659,7 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
             if total > previous && first_rise === nothing
                 first_rise = call
                 @test length(logger.logs) == 1 &&
-                      occursin("proposal_max_leaves", logger.logs[1].message)
+                    occursin("proposal_max_leaves", logger.logs[1].message)
             else
                 @test isempty(logger.logs)
             end
@@ -608,20 +667,28 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         end
         @test first_rise !== nothing && previous > 0 && s.cap_warned
         @test occursin("proposal-bound events", sprint(show, s))
-        @test proposal_cap_events(s) isa Dict{Symbol,Int}
+        @test proposal_cap_events(s) isa Dict{Symbol, Int}
         @test Set(keys(proposal_cap_events(s))) == Set(S._SOFT_CAP_KINDS)
         # The keyword: refused values name what was received; `nothing` is
         # accepted and recorded.
         for v in (0, -1, 2.5, true, :auto)
-            @test_throws "proposal_max_leaves" bart_soft(X, y; ntrees = 2, nburn = 1, nsave = 1,
-                proposal_max_leaves = v)
-            @test_throws ArgumentError bart_soft(X, y; ntrees = 2, nburn = 1, nsave = 1,
-                proposal_max_leaves = v)
+            @test_throws "proposal_max_leaves" bart_soft(
+                X, y; ntrees = 2, nburn = 1, nsave = 1,
+                proposal_max_leaves = v
+            )
+            @test_throws ArgumentError bart_soft(
+                X, y; ntrees = 2, nburn = 1, nsave = 1,
+                proposal_max_leaves = v
+            )
             @test_throws ArgumentError SoftSampler(X, y; proposal_max_leaves = v)
-            @test_throws ArgumentError bart_soft_varying(X, X[:, 1], y; nburn = 1, nsave = 1,
-                proposal_max_leaves = v)
-            @test_throws ArgumentError bart_soft_partial_linear(X[:, 1:3], X[:, 4], y;
-                nburn = 1, nsave = 1, proposal_max_leaves = v)
+            @test_throws ArgumentError bart_soft_varying(
+                X, X[:, 1], y; nburn = 1, nsave = 1,
+                proposal_max_leaves = v
+            )
+            @test_throws ArgumentError bart_soft_partial_linear(
+                X[:, 1:3], X[:, 4], y;
+                nburn = 1, nsave = 1, proposal_max_leaves = v
+            )
         end
         @test_throws "got 2.5" bart_soft(X, y; nburn = 1, nsave = 1, proposal_max_leaves = 2.5)
         @test_throws "got -1" bart_soft(X, y; nburn = 1, nsave = 1, proposal_max_leaves = -1)
@@ -630,28 +697,42 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         # The model rule: beta = 0 is refused with alpha > 1/2 or a learned
         # alpha (also as the starting value under update_beta), naming the
         # values; beta = 0 with alpha = 1/2 runs under the bound.
-        @test_throws "beta = 0 with alpha = 0.95" bart_soft(X, y; beta = 0, nburn = 1,
-            nsave = 1)
-        @test_throws "update_alpha = true" bart_soft(X, y; beta = 0.0, alpha = 0.7,
-            update_alpha = true, nburn = 1, nsave = 1)
-        @test_throws "beta = 0.0 with alpha = 0.8" bart_soft(X, y; beta = 0.0, alpha = 0.8,
-            update_beta = true, nburn = 1, nsave = 1)
-        for f in (() -> SoftSampler(X, y; beta = 0),
-                  () -> bart_soft_varying(X, X[:, 1], y; beta = 0, nburn = 1, nsave = 1),
-                  () -> bart_soft_partial_linear(X[:, 1:3], X[:, 4], y; beta = 0, nburn = 1,
-                      nsave = 1))
+        @test_throws "beta = 0 with alpha = 0.95" bart_soft(
+            X, y; beta = 0, nburn = 1,
+            nsave = 1
+        )
+        @test_throws "update_alpha = true" bart_soft(
+            X, y; beta = 0.0, alpha = 0.7,
+            update_alpha = true, nburn = 1, nsave = 1
+        )
+        @test_throws "beta = 0.0 with alpha = 0.8" bart_soft(
+            X, y; beta = 0.0, alpha = 0.8,
+            update_beta = true, nburn = 1, nsave = 1
+        )
+        for f in (
+                () -> SoftSampler(X, y; beta = 0),
+                () -> bart_soft_varying(X, X[:, 1], y; beta = 0, nburn = 1, nsave = 1),
+                () -> bart_soft_partial_linear(
+                    X[:, 1:3], X[:, 4], y; beta = 0, nburn = 1,
+                    nsave = 1
+                ),
+            )
             @test_throws ArgumentError f()
         end
-        half = bart_soft(X, y; ntrees = 5, beta = 0, alpha = 0.5, nburn = 20, nsave = 10,
-            seed = 4, proposal_max_leaves = 64)
+        half = bart_soft(
+            X, y; ntrees = 5, beta = 0, alpha = 0.5, nburn = 20, nsave = 10,
+            seed = 4, proposal_max_leaves = 64
+        )
         @test half isa SoftFit
         # Fit format 13: the bound and the per-ensemble counts are kept by a
         # round trip; a record of format 12 loads with no bound and zero
         # counts, one per chain, in every ensemble.
         fixed = hang_fit(nchains = 2)
         Z = hcat(X[:, 5], X[:, 4])
-        run = (ntrees = 20, alpha = 0.58, beta = 0.0215, nburn = 10, nsave = 5, seed = 704,
-            nchains = 2)
+        run = (
+            ntrees = 20, alpha = 0.58, beta = 0.0215, nburn = 10, nsave = 5, seed = 704,
+            nchains = 2,
+        )
         v = bart_soft_varying(X[:, 1:3], X[:, 4], y; run..., proposal_max_leaves = 128)
         pl = bart_soft_partial_linear(X[:, 1:3], Z, y; run...)
         @test sum(sum, values(proposal_cap_events(v).slope)) > 0
@@ -712,8 +793,10 @@ using Base.CoreLogging: Warn   # Logging is not a test dependency
         """
         project = Base.active_project()
         outputs = map((1, 2)) do threads
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $code`,
-                "JULIA_NUM_THREADS" => string(threads))
+            cmd = addenv(
+                `$(Base.julia_cmd()) --project=$project -e $code`,
+                "JULIA_NUM_THREADS" => string(threads)
+            )
             read(cmd, String)
         end
         one, two = split.(outputs)

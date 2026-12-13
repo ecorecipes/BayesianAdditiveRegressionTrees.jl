@@ -12,11 +12,17 @@ function _check_tree_rules(tree::Tree, cutpoints::Vector{<:AbstractVector})
     p = length(cutpoints)
     for node in internal_nodes(tree)
         v, k = tree.variable[node], tree.cutpoint[node]
-        (1 <= v <= p) || throw(ArgumentError(
-            "the rule of node $node names variable $v, but the data have $p predictors"))
-        (1 <= k <= length(cutpoints[v])) || throw(ArgumentError(
-            "the rule of node $node names cutpoint $k of variable $v, which has " *
-            "$(length(cutpoints[v])) cutpoints"))
+        (1 <= v <= p) || throw(
+            ArgumentError(
+                "the rule of node $node names variable $v, but the data have $p predictors"
+            )
+        )
+        (1 <= k <= length(cutpoints[v])) || throw(
+            ArgumentError(
+                "the rule of node $node names cutpoint $k of variable $v, which has " *
+                    "$(length(cutpoints[v])) cutpoints"
+            )
+        )
     end
     return nothing
 end
@@ -53,7 +59,7 @@ julia> leaf_node(tree, data.bins, 2), leaf_node(tree, data.bins, 3)
     node = ROOT_NODE
     while !_is_leaf(tree, node)
         node = _routes_left(bins[i, tree.variable[node]], tree.cutpoint[node]) ?
-               tree.left[node] : tree.right[node]
+            tree.left[node] : tree.right[node]
     end
     return node
 end
@@ -126,8 +132,11 @@ julia> leaf_node_reference(tree, data, [1.5]), leaf_node_reference(tree, data, [
 function leaf_node_reference(tree::Tree, data::BARTData{T}, x::AbstractVector) where {T}
     _check_tree_rules(tree, data.cutpoints)
     p = length(data.cutpoints)
-    length(x) == p || throw(ArgumentError(
-        "x must have one value per predictor ($p), got length $(length(x))"))
+    length(x) == p || throw(
+        ArgumentError(
+            "x must have one value per predictor ($p), got length $(length(x))"
+        )
+    )
     values = _materialize_vector(T, "x", x)
     node = ROOT_NODE
     while !_is_leaf(tree, node)

@@ -72,9 +72,11 @@ end
 nobs(fit::SurvivalRegressionFit) = fit.nobs
 
 function Base.show(io::IO, fit::SurvivalRegressionFit)
-    print(io, "SurvivalRegressionFit(", fit.distribution, ", ", length(fit.coef) - 1,
+    print(
+        io, "SurvivalRegressionFit(", fit.distribution, ", ", length(fit.coef) - 1,
         " covariates, ", fit.nobs, " rows, ", fit.nevents, " events, loglikelihood ",
-        round(fit.loglikelihood; sigdigits = 8), ")")
+        round(fit.loglikelihood; sigdigits = 8), ")"
+    )
     return nothing
 end
 
@@ -111,8 +113,10 @@ end
 
 # Log-likelihood (without the Jacobian of the time transform), gradient and
 # Hessian in θ = (β, log σ) (or β alone with a fixed scale).
-function _survreg_eval(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool},
-    family::Symbol, θ::Vector{Float64}, fixed_log_scale)
+function _survreg_eval(
+        A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool},
+        family::Symbol, θ::Vector{Float64}, fixed_log_scale
+    )
     n, q = size(A)
     estimate = fixed_log_scale === nothing
     s = estimate ? θ[end] : fixed_log_scale
@@ -143,7 +147,7 @@ function _survreg_eval(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Boo
             H[k, k] += hz * z^2 + gz * z
         end
     end
-    for a in 1:k, b in a+1:k
+    for a in 1:k, b in (a + 1):k
         H[a, b] = H[b, a]
     end
     return ll, g, H
@@ -154,13 +158,15 @@ function _design_rank(A::Matrix{Float64})
     F = qr!(copy(A), ColumnNorm())
     d = abs.(diag(F.R))
     isempty(d) && return 0
-    return count(>(1e-7 * d[1]), d)
+    return count(>(1.0e-7 * d[1]), d)
 end
 
 # Newton-Raphson with step halving for the maximum-likelihood estimate;
 # `nothing` when the design is rank deficient.
-function _survreg_ml(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool},
-    family::Symbol, fixed_scale; maxiter::Int = 200)
+function _survreg_ml(
+        A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool},
+        family::Symbol, fixed_scale; maxiter::Int = 200
+    )
     n, q = size(A)
     _design_rank(A) == q || return nothing
     β = A \ y
@@ -180,22 +186,24 @@ function _survreg_ml(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool}
         factor = cholesky(N; check = false)
         shift = 0.0
         while !issuccess(factor)
-            shift = shift == 0 ? 1e-8 * max(1.0, maximum(abs, N)) : 10 * shift
+            shift = shift == 0 ? 1.0e-8 * max(1.0, maximum(abs, N)) : 10 * shift
             factor = cholesky(Symmetric(Matrix(N) + shift * I); check = false)
         end
         step = factor \ g
         decrement = sum(g .* step)
         last_decrement = shift == 0 ? decrement : Inf
-        if shift == 0 && decrement <= 1e-20 * max(1.0, abs(ll))
+        if shift == 0 && decrement <= 1.0e-20 * max(1.0, abs(ll))
             return θ, ll, H, iteration
         end
-        if shift == 0 && decrement <= 1e-6 * max(1.0, abs(ll))
+        if shift == 0 && decrement <= 1.0e-6 * max(1.0, abs(ll))
             # Near the maximum, where Newton's method converges quadratically,
             # the full step is taken: the change of the log-likelihood is then
             # below its rounding and cannot decide a line search.
             candidate = θ .+ step
-            ll_new, g_new, H_new = _survreg_eval(A, y, event, family, candidate,
-                fixed_log_scale)
+            ll_new, g_new, H_new = _survreg_eval(
+                A, y, event, family, candidate,
+                fixed_log_scale
+            )
             if isfinite(ll_new)
                 θ, ll, g, H = candidate, ll_new, g_new, H_new
                 continue
@@ -205,8 +213,10 @@ function _survreg_ml(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool}
         accepted = false
         for _ in 1:60
             candidate = θ .+ t .* step
-            ll_new, g_new, H_new = _survreg_eval(A, y, event, family, candidate,
-                fixed_log_scale)
+            ll_new, g_new, H_new = _survreg_eval(
+                A, y, event, family, candidate,
+                fixed_log_scale
+            )
             if isfinite(ll_new) && ll_new >= ll
                 θ, ll, g, H = candidate, ll_new, g_new, H_new
                 accepted = true
@@ -217,41 +227,61 @@ function _survreg_ml(A::Matrix{Float64}, y::Vector{Float64}, event::Vector{Bool}
         if !accepted
             # No increase in any direction along the step: converged to rounding,
             # provided the step was a Newton step at a negative definite Hessian.
-            shift == 0 && decrement <= 1e-8 * max(1.0, abs(ll)) &&
+            shift == 0 && decrement <= 1.0e-8 * max(1.0, abs(ll)) &&
                 return θ, ll, H, iteration
-            throw(NumericalStateError("the survival regression did not converge: no " *
-                "step increased the log-likelihood (decrement $decrement)"))
+            throw(
+                NumericalStateError(
+                    "the survival regression did not converge: no " *
+                        "step increased the log-likelihood (decrement $decrement)"
+                )
+            )
         end
     end
     # Stalled at the rounding level of the gradient.
-    last_decrement <= 1e-12 * max(1.0, abs(ll)) && return θ, ll, H, maxiter
-    throw(NumericalStateError("the survival regression did not converge in $maxiter " *
-        "Newton iterations; the maximum-likelihood estimate may not exist (for example " *
-        "a covariate that separates the events from the censored rows)"))
+    last_decrement <= 1.0e-12 * max(1.0, abs(ll)) && return θ, ll, H, maxiter
+    throw(
+        NumericalStateError(
+            "the survival regression did not converge in $maxiter " *
+                "Newton iterations; the maximum-likelihood estimate may not exist (for example " *
+                "a covariate that separates the events from the censored rows)"
+        )
+    )
 end
 
 function _survreg_inputs(X, times, status, transform::Symbol)
     t = if transform === :log
         _check_times("times", times)
     else
-        times isa AbstractVector{<:Real} || throw(ArgumentError(
-            "times must be a vector of finite real numbers, got $(typeof(times))"))
+        times isa AbstractVector{<:Real} || throw(
+            ArgumentError(
+                "times must be a vector of finite real numbers, got $(typeof(times))"
+            )
+        )
         _materialize_vector(Float64, "times", times)
     end
     n = length(t)
     codes = _check_status(status, n, (0, 1))
     event = Bool[c == 1 for c in codes]
-    any(event) || throw(ArgumentError(
-        "status must record at least one event; with every row censored the " *
-        "maximum-likelihood estimate does not exist"))
+    any(event) || throw(
+        ArgumentError(
+            "status must record at least one event; with every row censored the " *
+                "maximum-likelihood estimate does not exist"
+        )
+    )
     covariates = if X === nothing
         zeros(n, 0)
     else
         X isa AbstractVector && (X = reshape(X, :, 1))
-        X isa AbstractMatrix || throw(ArgumentError(
-            "X must be a numeric matrix or vector, got $(typeof(X))"))
-        size(X, 1) == n || throw(ArgumentError(
-            "X must have one row per time ($n), got $(size(X, 1))"))
+        X isa AbstractMatrix || throw(
+            ArgumentError(
+                "X must be a numeric matrix or vector, got $(typeof(X))"
+            )
+        )
+        size(X, 1) == n || throw(
+            ArgumentError(
+                "X must have one row per time ($n), got $(size(X, 1))"
+            )
+        )
         _materialize_matrix(Float64, "X", X)
     end
     y = transform === :log ? log.(t) : t
@@ -261,13 +291,19 @@ end
 
 function _survreg_distribution(distribution)
     distribution isa Symbol && haskey(_SURVREG_DISTRIBUTIONS, distribution) ||
-        throw(ArgumentError("distribution must be one of " *
-            "$(_list_options(keys(_SURVREG_DISTRIBUTIONS))), got $(repr(distribution))"))
+        throw(
+        ArgumentError(
+            "distribution must be one of " *
+                "$(_list_options(keys(_SURVREG_DISTRIBUTIONS))), got $(repr(distribution))"
+        )
+    )
     return _SURVREG_DISTRIBUTIONS[distribution]
 end
 
-function _survreg_fit(distribution::Symbol, covariates::Matrix{Float64}, columns,
-    y::Vector{Float64}, event::Vector{Bool}, jacobian::Float64)
+function _survreg_fit(
+        distribution::Symbol, covariates::Matrix{Float64}, columns,
+        y::Vector{Float64}, event::Vector{Bool}, jacobian::Float64
+    )
     family, _, fixed = _SURVREG_DISTRIBUTIONS[distribution]
     n = length(y)
     A = hcat(ones(n), covariates[:, columns])
@@ -282,8 +318,10 @@ function _survreg_fit(distribution::Symbol, covariates::Matrix{Float64}, columns
     z = coef ./ se
     p = [erfc(abs(v) / sqrt(2.0)) for v in z]
     scale = fixed === nothing ? exp(θ[end]) : fixed
-    return SurvivalRegressionFit(distribution, coef, scale, fixed !== nothing, V, se, z, p,
-        ll + jacobian, n, count(event), iterations)
+    return SurvivalRegressionFit(
+        distribution, coef, scale, fixed !== nothing, V, se, z, p,
+        ll + jacobian, n, count(event), iterations
+    )
 end
 
 """
@@ -325,9 +363,12 @@ function survival_regression(X, times, status; distribution::Symbol = :lognormal
     covariates, y, event, jacobian = _survreg_inputs(X, times, status, transform)
     p = size(covariates, 2)
     fit = _survreg_fit(distribution, covariates, 1:p, y, event, jacobian)
-    fit === nothing && throw(ArgumentError(
-        "the design (an intercept and the $p columns of X) is rank deficient or has no " *
-        "more rows than parameters"))
+    fit === nothing && throw(
+        ArgumentError(
+            "the design (an intercept and the $p columns of X) is rank deficient or has no " *
+                "more rows than parameters"
+        )
+    )
     return fit
 end
 
@@ -377,8 +418,10 @@ struct StepwiseSelection
 end
 
 function Base.show(io::IO, s::StepwiseSelection)
-    print(io, "StepwiseSelection(selected ", s.selected, ", ", length(s.steps),
-        " steps, ", s.termination, ")")
+    print(
+        io, "StepwiseSelection(selected ", s.selected, ", ", length(s.steps),
+        " steps, ", s.termination, ")"
+    )
     return nothing
 end
 
@@ -429,8 +472,10 @@ julia> s.selected, s.termination
 ([1], :no_entry)
 ```
 """
-function stepwise_survival(X, times, status; enter = 0.15, stay = 0.15,
-    distribution::Symbol = :lognormal)
+function stepwise_survival(
+        X, times, status; enter = 0.15, stay = 0.15,
+        distribution::Symbol = :lognormal
+    )
     _, transform, _ = _survreg_distribution(distribution)
     sle = _check_open_unit("enter", enter)
     sls = _check_open_unit("stay", stay)
@@ -493,6 +538,8 @@ function stepwise_survival(X, times, status; enter = 0.15, stay = 0.15,
     end
     final = fit_of(selected)
     final === nothing && error("internal: the selected design is rank deficient")
-    return StepwiseSelection(selected, steps, sort!(aliased), termination, final, sle, sls,
-        distribution)
+    return StepwiseSelection(
+        selected, steps, sort!(aliased), termination, final, sle, sls,
+        distribution
+    )
 end

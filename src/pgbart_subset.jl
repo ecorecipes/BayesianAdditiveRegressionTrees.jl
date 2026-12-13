@@ -51,7 +51,7 @@ end
 _pg_active(p::_PGSubsetParticle) = p.head <= length(p.queue)
 
 @inline _pgs_rows(p::_PGSubsetParticle, node::Integer) =
-    view(p.order, Int(p.first[node]):Int(p.first[node])+Int(p.count[node])-1)
+    view(p.order, Int(p.first[node]):(Int(p.first[node]) + Int(p.count[node]) - 1))
 
 function _pgs_copy_tree!(dst::_FlexTree, src::_FlexTree)
     copy!(dst.parent, src.parent)
@@ -84,7 +84,7 @@ end
 # The sampler: the fields that `_pg_loglik!`, `_pg_loglik_at!` and
 # `_pg_value_proposal` (src/pgbart.jl) read have the names of the
 # `ParticleGibbsSampler` fields, and one output.
-mutable struct _PGSubsetSampler{R<:AbstractRNG}
+mutable struct _PGSubsetSampler{R <: AbstractRNG}
     const ensemble::_PGSubsetEnsemble
     loglik::Any
     const nparticles::Int
@@ -99,7 +99,7 @@ mutable struct _PGSubsetSampler{R<:AbstractRNG}
     offset::Int
     loglik_value::Float64
     const rng::R
-    const seed::Union{Nothing,UInt64}
+    const seed::Union{Nothing, UInt64}
     cursor::Int
     nsteps::Int
     nupdates::Int
@@ -120,89 +120,141 @@ end
 
 # The keywords of the cutpoint prior that the subset rule prior does not
 # have; `nothing` (not requested) is accepted.
-const _PGS_CUTPOINT_ONLY = (:max_depth, :min_leaf_n, :variable_weights, :feature_names,
-    :trees)
+const _PGS_CUTPOINT_ONLY = (
+    :max_depth, :min_leaf_n, :variable_weights, :feature_names,
+    :trees,
+)
 
 # The ensemble of a fit with subset split rules from the predictors `X` and
 # the keywords of `bart_particle_gibbs`, and the keywords left for the
 # sampler.
-function _pgs_ensemble(X; categorical = nothing, ordered = nothing,
-    missing_level::Bool = false, adjacency = nothing, graph_cut::Symbol = :uniform_edge,
-    nest_variables::Bool = false, nest_option::Integer = 3, nest_levels::Bool = false,
-    ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.0, cutpoints = nothing,
-    nparticles = 10, leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian,
-    noutputs = 1, separate_trees = false, kwargs...)
+function _pgs_ensemble(
+        X; categorical = nothing, ordered = nothing,
+        missing_level::Bool = false, adjacency = nothing, graph_cut::Symbol = :uniform_edge,
+        nest_variables::Bool = false, nest_option::Integer = 3, nest_levels::Bool = false,
+        ntrees = 50, leaf_sd = nothing, alpha = 0.95, beta = 2.0, cutpoints = nothing,
+        nparticles = 10, leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian,
+        noutputs = 1, separate_trees = false, kwargs...
+    )
     for (key, value) in kwargs
         if key in _PGS_CUTPOINT_ONLY
             (value === nothing && key !== :min_leaf_n) && continue
-            throw(ArgumentError(
-                "$key = $(repr(value)) is an option of the cutpoint rule prior; with subset " *
-                "split rules (categorical, or a table X) the tree prior is the rule prior " *
-                "of bart_flex, which has no $key" *
-                (key === :max_depth ? " (beta limits the depth)" :
-                 key === :min_leaf_n ? " (its rules do not depend on the rows)" : "")))
+            throw(
+                ArgumentError(
+                    "$key = $(repr(value)) is an option of the cutpoint rule prior; with subset " *
+                        "split rules (categorical, or a table X) the tree prior is the rule prior " *
+                        "of bart_flex, which has no $key" *
+                        (
+                        key === :max_depth ? " (beta limits the depth)" :
+                            key === :min_leaf_n ? " (its rules do not depend on the rows)" : ""
+                    )
+                )
+            )
         end
-        throw(ArgumentError("bart_particle_gibbs with subset split rules has no keyword " *
-                            "$key (got $key = $(repr(value)))"))
+        throw(
+            ArgumentError(
+                "bart_particle_gibbs with subset split rules has no keyword " *
+                    "$key (got $key = $(repr(value)))"
+            )
+        )
     end
-    noutputs == 1 || throw(NotImplementedError("noutputs with subset split rules",
-        repr(noutputs), "1 (several outputs are implemented for cutpoint rules)"))
-    separate_trees === false || throw(NotImplementedError(
-        "separate_trees with subset split rules", repr(separate_trees),
-        "false (several outputs are implemented for cutpoint rules)"))
-    leaf_sd === nothing && throw(ArgumentError(
-        "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
-        "sum of trees, must be supplied; there is no response from which to set it"))
+    noutputs == 1 || throw(
+        NotImplementedError(
+            "noutputs with subset split rules",
+            repr(noutputs), "1 (several outputs are implemented for cutpoint rules)"
+        )
+    )
+    separate_trees === false || throw(
+        NotImplementedError(
+            "separate_trees with subset split rules", repr(separate_trees),
+            "false (several outputs are implemented for cutpoint rules)"
+        )
+    )
+    leaf_sd === nothing && throw(
+        ArgumentError(
+            "leaf_sd, the prior standard deviation of a leaf value on the scale of the " *
+                "sum of trees, must be supplied; there is no response from which to set it"
+        )
+    )
     sd = _check_positive("leaf_sd", leaf_sd)
     m = _check_integer("ntrees", ntrees; min = 1)
     names, columns = _flex_columns(X, "X")
     isempty(columns) && throw(ArgumentError("X must have at least one column"))
     n = length(columns[1])
     for (name, column) in zip(names, columns)
-        length(column) == n || throw(ArgumentError("column $name of X has " *
-            "$(length(column)) rows, but column $(names[1]) has $n"))
+        length(column) == n || throw(
+            ArgumentError(
+                "column $name of X has " *
+                    "$(length(column)) rows, but column $(names[1]) has $n"
+            )
+        )
     end
     n >= 1 || throw(ArgumentError("X must have at least one row"))
-    layout = _flex_layout(names, columns, _name_list("categorical", categorical),
-        _ordered_spec(ordered), missing_level, cutpoints, adjacency)
+    layout = _flex_layout(
+        names, columns, _name_list("categorical", categorical),
+        _ordered_spec(ordered), missing_level, cutpoints, adjacency
+    )
     codes = _flex_encode(layout, X, "X")
     if nest_variables || nest_levels
         append!(layout.nesting, _flex_detect_nesting(layout, codes))
-        isempty(layout.nesting) && throw(ArgumentError("nest_variables or nest_levels " *
-            "was requested, but no categorical predictor is nested in another in the " *
-            "training rows"))
+        isempty(layout.nesting) && throw(
+            ArgumentError(
+                "nest_variables or nest_levels " *
+                    "was requested, but no categorical predictor is nested in another in the " *
+                    "training rows"
+            )
+        )
     end
-    prior = _FlexRulePrior(layout, collect(1:length(names)); alpha = alpha, beta = beta,
+    prior = _FlexRulePrior(
+        layout, collect(1:length(names)); alpha = alpha, beta = beta,
         graph_cut = graph_cut, nest_v = nest_variables, nest_option = nest_option,
-        nest_c = nest_levels)
-    options = (nparticles = nparticles, leaf_refresh = leaf_refresh,
-        leaf_proposal = leaf_proposal)
+        nest_c = nest_levels
+    )
+    options = (
+        nparticles = nparticles, leaf_refresh = leaf_refresh,
+        leaf_proposal = leaf_proposal,
+    )
     return _PGSubsetEnsemble(prior, codes, m, Float64(sd)), options
 end
 
-function _pgs_sampler(ens::_PGSubsetEnsemble, loglik; nparticles = 10, batch = nothing,
-    leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian, seed = nothing,
-    rng = nothing)
+function _pgs_sampler(
+        ens::_PGSubsetEnsemble, loglik; nparticles = 10, batch = nothing,
+        leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian, seed = nothing,
+        rng = nothing
+    )
     N = _check_integer("nparticles", nparticles; min = 2)
     M = ens.ntrees
     b = batch === nothing ? M : _check_integer("batch", batch; min = 1)
-    b <= M || throw(ArgumentError(
-        "batch must be at most the number of trees, $M, got $(repr(batch))"))
-    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(ArgumentError(
-        "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
-        "$(repr(leaf_refresh))"))
-    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(ArgumentError(
-        "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
-        "$(repr(leaf_proposal))"))
+    b <= M || throw(
+        ArgumentError(
+            "batch must be at most the number of trees, $M, got $(repr(batch))"
+        )
+    )
+    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(
+        ArgumentError(
+            "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
+                "$(repr(leaf_refresh))"
+        )
+    )
+    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(
+        ArgumentError(
+            "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
+                "$(repr(leaf_proposal))"
+        )
+    )
     stream, realized = _resolve_stream(seed, rng, 1)
     n, p = size(ens.codes)
-    newparticle() = _PGSubsetParticle(_FlexTree(), Int32[], 1, Int32.(1:n), Int32[1],
-        Int32[n], zeros(n), 0.0, zeros(1))
-    s = _PGSubsetSampler(ens, loglik, N, b, leaf_refresh, leaf_proposal, 1,
+    newparticle() = _PGSubsetParticle(
+        _FlexTree(), Int32[], 1, Int32.(1:n), Int32[1],
+        Int32[n], zeros(n), 0.0, zeros(1)
+    )
+    s = _PGSubsetSampler(
+        ens, loglik, N, b, leaf_refresh, leaf_proposal, 1,
         [_FlexTree() for _ in 1:M], zeros(n, M), zeros(n), 0, NaN, stream, realized, 1, 0,
         0, 0, 0, [newparticle() for _ in 1:N], [newparticle() for _ in 1:N], zeros(n),
         zeros(n), zeros(n), zeros(N), zeros(Int, N), zeros(Int32, 1), _FlexContext(p),
-        Vector{Int32}(undef, n))
+        Vector{Int32}(undef, n)
+    )
     s.loglik_value = _pg_loglik!(s, s.mu)
     return s
 end
@@ -237,8 +289,10 @@ end
 
 # Start a particle at the root, every row there, with value `v` whose log
 # prior - log proposal is `lq`.
-function _pgs_reset!(s::_PGSubsetSampler, particle::_PGSubsetParticle, v::Float64,
-    lq::Float64)
+function _pgs_reset!(
+        s::_PGSubsetSampler, particle::_PGSubsetParticle, v::Float64,
+        lq::Float64
+    )
     t = particle.tree
     for a in (t.parent, t.left, t.right, t.var, t.cut, t.depth)
         resize!(a, 1)
@@ -274,8 +328,10 @@ end
 # Split leaf `node` with a rule; the children hold the parent's value (so `g`
 # and the likelihood are unchanged), their rows are partitioned (left rows
 # first, in their order) and they join the queue.
-function _pgs_split!(s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int32,
-    var::Integer, cut::Integer, subset::UInt64, avail::UInt64)
+function _pgs_split!(
+        s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int32,
+        var::Integer, cut::Integer, subset::UInt64, avail::UInt64
+    )
     t = particle.tree
     v0 = t.value[node]
     l, r = _flex_grow!(t, node, var, cut, subset, avail)
@@ -292,7 +348,7 @@ function _pgs_split!(s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int
     codes = s.ensemble.codes
     numeric = s.ensemble.prior.numeric
     nl = 0
-    for k in f:f+c-1
+    for k in f:(f + c - 1)
         i = order[k]
         if _flex_goes_left(t, node, codes, i, numeric)
             nl += 1
@@ -300,7 +356,7 @@ function _pgs_split!(s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int
         end
     end
     nr = nl
-    for k in f:f+c-1
+    for k in f:(f + c - 1)
         i = order[k]
         if !_flex_goes_left(t, node, codes, i, numeric)
             nr += 1
@@ -319,8 +375,10 @@ end
 
 # The proposal of a new node's value: that of src/pgbart.jl, or the prior for
 # a node without training rows.
-function _pgs_proposal(s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int32,
-    v0::Float64, l0::Float64)
+function _pgs_proposal(
+        s::_PGSubsetSampler, particle::_PGSubsetParticle, node::Int32,
+        v0::Float64, l0::Float64
+    )
     particle.count[node] == 0 && return (0.0, s.ensemble.leaf_sd)
     return _pg_value_proposal(s, particle.g, _pgs_rows(particle, node), v0, l0)
 end
@@ -338,9 +396,11 @@ end
 # proposals or kept from the reference tree (`ref_l`, `ref_r`: node ids in
 # `reference`, 0 for a draw). Returns the change of log prior - log proposal
 # (the children's terms less the parent's, whose value is no longer used).
-function _pgs_children!(s::_PGSubsetSampler, rng::AbstractRNG,
-    particle::_PGSubsetParticle, node::Int32, l::Int32, r::Int32, reference::_FlexTree,
-    ref_l::Int32, ref_r::Int32)
+function _pgs_children!(
+        s::_PGSubsetSampler, rng::AbstractRNG,
+        particle::_PGSubsetParticle, node::Int32, l::Int32, r::Int32, reference::_FlexTree,
+        ref_l::Int32, ref_r::Int32
+    )
     t = particle.tree
     l0 = particle.loglik
     tau = s.ensemble.leaf_sd
@@ -376,15 +436,19 @@ end
 # The decision of the next node of the reference particle: replay the
 # reference tree. A child that is a leaf there keeps its value; a child that
 # is internal there gets a fresh auxiliary value from its proposal.
-function _pgs_replay!(s::_PGSubsetSampler, rng::AbstractRNG, particle::_PGSubsetParticle,
-    reference::_FlexTree)
+function _pgs_replay!(
+        s::_PGSubsetSampler, rng::AbstractRNG, particle::_PGSubsetParticle,
+        reference::_FlexTree
+    )
     node = particle.queue[particle.head]
     particle.head += 1
     refnode = s.refnode
     u = refnode[node]
     _flex_isleaf(reference, u) && return nothing
-    l, r = _pgs_split!(s, particle, node, reference.var[u], reference.cut[u],
-        reference.subset[u], reference.avail[u])
+    l, r = _pgs_split!(
+        s, particle, node, reference.var[u], reference.cut[u],
+        reference.subset[u], reference.avail[u]
+    )
     cap = max(Int(l), Int(r))
     length(refnode) < cap && resize!(refnode, max(cap, 2 * length(refnode)))
     rl, rr = reference.left[u], reference.right[u]
@@ -442,7 +506,7 @@ function _pgs_update_tree!(s::_PGSubsetSampler, rng::AbstractRNG, j::Int)
                 continue
             end
             dq = i == 1 ? _pgs_replay!(s, rng, particle, reference) :
-                 _pgs_propose!(s, rng, particle)
+                _pgs_propose!(s, rng, particle)
             if dq === nothing
                 logw[i] = 0.0
             else
@@ -473,8 +537,10 @@ end
 
 # One elliptical slice step (Murray, Adams and MacKay 2010) on the leaf values
 # of tree j, whose rows are those of the chosen particle.
-function _pgs_elliptical_slice!(s::_PGSubsetSampler, rng::AbstractRNG, j::Int,
-    particle::_PGSubsetParticle, loglik::Float64)
+function _pgs_elliptical_slice!(
+        s::_PGSubsetSampler, rng::AbstractRNG, j::Int,
+        particle::_PGSubsetParticle, loglik::Float64
+    )
     tree = s.trees[j]
     leaves = _flex_leaves(tree)
     L = length(leaves)
@@ -492,6 +558,7 @@ function _pgs_elliptical_slice!(s::_PGSubsetSampler, rng::AbstractRNG, j::Int,
                 g[i] = v
             end
         end
+        return
     end
     while true
         c, sn = cos(theta), sin(theta)
@@ -507,12 +574,13 @@ function _pgs_elliptical_slice!(s::_PGSubsetSampler, rng::AbstractRNG, j::Int,
             return value
         end
         theta < 0 ? (lo = theta) : (hi = theta)
-        if hi - lo < 1e-12
+        if hi - lo < 1.0e-12
             place!(current)
             return loglik
         end
         theta = lo + (hi - lo) * rand(rng)
     end
+    return
 end
 
 # ─── Fits with subset rules ─────────────────────────────────────────────────
@@ -525,7 +593,7 @@ function _pgs_mean_draws(fit::ParticleGibbsFit, X)
     numeric = ens.prior.numeric
     forests = fit.subset_forests
     nsave = length(forests) ÷ fit.nchains
-    out = Array{Float64,3}(undef, nsave, fit.nchains, size(codes, 1))
+    out = Array{Float64, 3}(undef, nsave, fit.nchains, size(codes, 1))
     for (index, forest) in enumerate(forests)
         c, d = divrem(index - 1, nsave)
         for i in axes(codes, 1)
@@ -533,7 +601,7 @@ function _pgs_mean_draws(fit::ParticleGibbsFit, X)
             for tree in forest
                 v += tree.value[_flex_leaf(tree, codes, i, numeric)]
             end
-            out[d+1, c+1, i] = v
+            out[d + 1, c + 1, i] = v
         end
     end
     return out
@@ -548,7 +616,7 @@ function _pgs_varcount(fit::ParticleGibbsFit)
         c, d = divrem(k - 1, nsave)
         for tree in forest, node in eachindex(tree.used)
             (tree.used[node] && !_flex_isleaf(tree, node)) || continue
-            counts[d+1, c+1, tree.var[node]] += 1
+            counts[d + 1, c + 1, tree.var[node]] += 1
         end
     end
     return counts

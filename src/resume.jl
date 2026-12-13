@@ -12,17 +12,23 @@
 
 # Keywords of `bart` that define the model, the data or the kernel: the
 # parent's, never changed by `resume`.
-const _RESUME_INHERITED = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta, :min_leaf_n,
+const _RESUME_INHERITED = (
+    :ntrees, :k, :nu, :calibration_q, :alpha, :beta, :min_leaf_n,
     :max_depth, :constraint_policy, :forced_terminal_policy, :variable_mass, :small_node_n,
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
     :sample_leaf_scale, :sigest, :float_type, :cutpoints, :response_transform,
     :feature_names, :preprocessing, :outcome, :offset, :nchains, :grow_weight,
-    :prune_weight, :change_weight, :swap_weight, :initial_sigma2, :row_block, :missing_values)
+    :prune_weight, :change_weight, :swap_weight, :initial_sigma2, :row_block, :missing_values,
+)
 # Keywords of `bart` that would replace the state being resumed.
-const _RESUME_REFUSED = (:ngfr, :keep_gfr, :num_features_subsample, :nosplit_penalty,
-    :initial_trees)
-const _RESUME_KEYWORDS = (:nsave, :nburn, :nthin, :seed, :rng, :retain, :probes,
-    :keep_burnin, :check_every)
+const _RESUME_REFUSED = (
+    :ngfr, :keep_gfr, :num_features_subsample, :nosplit_penalty,
+    :initial_trees,
+)
+const _RESUME_KEYWORDS = (
+    :nsave, :nburn, :nthin, :seed, :rng, :retain, :probes,
+    :keep_burnin, :check_every,
+)
 
 """
     resume(fit::BARTFit; nsave, nburn = 0, nthin, seed = nothing, rng = nothing,
@@ -91,71 +97,114 @@ julia> more.model_fingerprint == fit.model_fingerprint
 true
 ```
 """
-function resume(fit::BARTFit; nsave = fit.transition.nsave, nburn = 0,
-    nthin = fit.transition.nthin, seed = nothing, rng = nothing, retain = fit.retain,
-    probes = missing, keep_burnin = false, check_every = 100, kwargs...)
+function resume(
+        fit::BARTFit; nsave = fit.transition.nsave, nburn = 0,
+        nthin = fit.transition.nthin, seed = nothing, rng = nothing, retain = fit.retain,
+        probes = missing, keep_burnin = false, check_every = 100, kwargs...
+    )
     for key in keys(kwargs)
         value = repr(kwargs[key])
-        key in _RESUME_REFUSED && throw(ArgumentError(
-            "$key cannot be passed to resume, got $key = $value: a resumed chain starts " *
-            "from the final state of its parent's chain, which grow-from-root sweeps or a " *
-            "supplied ensemble would replace"))
-        key in _RESUME_INHERITED && throw(ArgumentError(
-            "$key is fixed by the fit being resumed and cannot be passed to resume, got " *
-            "$key = $value: the model, the data and the transition kernel of a resumed " *
-            "run are its parent's"))
-        throw(ArgumentError("resume does not take the keyword $key, got $key = $value; " *
-                            "it takes $(join(_RESUME_KEYWORDS, ", "))"))
+        key in _RESUME_REFUSED && throw(
+            ArgumentError(
+                "$key cannot be passed to resume, got $key = $value: a resumed chain starts " *
+                    "from the final state of its parent's chain, which grow-from-root sweeps or a " *
+                    "supplied ensemble would replace"
+            )
+        )
+        key in _RESUME_INHERITED && throw(
+            ArgumentError(
+                "$key is fixed by the fit being resumed and cannot be passed to resume, got " *
+                    "$key = $value: the model, the data and the transition kernel of a resumed " *
+                    "run are its parent's"
+            )
+        )
+        throw(
+            ArgumentError(
+                "resume does not take the keyword $key, got $key = $value; " *
+                    "it takes $(join(_RESUME_KEYWORDS, ", "))"
+            )
+        )
     end
     states = fit.final_state
-    states === nothing && throw(ArgumentError(
-        "this fit holds no final chain state, so its chains cannot be resumed: it was " *
-        "loaded from a record older than fit format 5 (refit it with this version of the " *
-        "package), or it is the inner fit of bart_aft, whose chains also impute the " *
-        "censored responses"))
-    keep_burnin isa Bool || throw(ArgumentError(
-        "keep_burnin must be true or false, got $(repr(keep_burnin))"))
+    states === nothing && throw(
+        ArgumentError(
+            "this fit holds no final chain state, so its chains cannot be resumed: it was " *
+                "loaded from a record older than fit format 5 (refit it with this version of the " *
+                "package), or it is the inner fit of bart_aft, whose chains also impute the " *
+                "censored responses"
+        )
+    )
+    keep_burnin isa Bool || throw(
+        ArgumentError(
+            "keep_burnin must be true or false, got $(repr(keep_burnin))"
+        )
+    )
     probe_value = probes === missing ?
-                  ((retain === :probes || (retain isa Union{Tuple,AbstractVector} &&
-                                           :probes in retain)) ? fit.probes : nothing) :
-                  probes
+        (
+            (
+                retain === :probes || (
+                    retain isa Union{Tuple, AbstractVector} &&
+                    :probes in retain
+                )
+            ) ? fit.probes : nothing
+        ) :
+        probes
     retained = _check_retain(retain, probe_value)
-    fit.offset !== nothing && :probes in retained && throw(ArgumentError(
-        "offset cannot be combined with retain = :probes, whose rows have no offset; " *
-        "use predict(fit, probes; offset) instead"))
+    fit.offset !== nothing && :probes in retained && throw(
+        ArgumentError(
+            "offset cannot be combined with retain = :probes, whose rows have no offset; " *
+                "use predict(fit, probes; offset) instead"
+        )
+    )
     parent = fit.transition
     # Validate the schedule before any sampler is built.
-    TransitionConfig(; seed = 0, initial_sigma2 = 1.0, nburn = nburn, nsave = nsave,
-        nthin = nthin)
+    TransitionConfig(;
+        seed = 0, initial_sigma2 = 1.0, nburn = nburn, nsave = nsave,
+        nthin = nthin
+    )
     realized_seed = _resolve_seed(seed, rng)
-    realized_seed == parent.seed && throw(ArgumentError(
-        "the seed of a resumed run must differ from its parent's, got $realized_seed for " *
-        "both: chain c would reuse the random numbers that produced its starting state"))
+    realized_seed == parent.seed && throw(
+        ArgumentError(
+            "the seed of a resumed run must differ from its parent's, got $realized_seed for " *
+                "both: chain c would reuse the random numbers that produced its starting state"
+        )
+    )
     samplers = _resume_samplers(fit, realized_seed, check_every)
-    transition = TransitionConfig(; seed = realized_seed,
+    transition = TransitionConfig(;
+        seed = realized_seed,
         initial_sigma2 = Float64(samplers[1].sigma2), grow_weight = parent.grow_weight,
         prune_weight = parent.prune_weight, change_weight = parent.change_weight,
         swap_weight = parent.swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = parent.nchains, ngfr = 0, initialization = :resumed,
         parent_transition_sha256 = fit.transition_fingerprint,
         initial_state_sha256 = _chain_states_digest(states), row_block = parent.row_block,
-        sparse_augment = parent.sparse_augment)
+        sparse_augment = parent.sparse_augment
+    )
     offsets = fit.offset === nothing ? nothing : copy(fit.offset)
     # A fit with the hot deck (gap 6): each chain keeps its own imputation,
     # of the training rows and of the fit's own probes.
     chain_probes = probes === missing && probe_value !== nothing ? _chain_probes(fit) : nothing
-    return _run_and_assemble(fit.data, fit.model, transition, samplers, retained,
+    return _run_and_assemble(
+        fit.data, fit.model, transition, samplers, retained,
         probe_value, false, keep_burnin, offsets, copy(fit.y), fit.sigest,
         fit.sigest_method, fit.weights !== nothing; imputation = fit.imputation,
-        chain_probes = chain_probes)
+        chain_probes = chain_probes
+    )
 end
 
-resume(fit::_SavableFit; kwargs...) = throw(NotImplementedError("resume",
-    "a $(nameof(typeof(fit)))", "a BARTFit made by bart; the other fit types do not " *
-    "record the final state of their chains"))
+resume(fit::_SavableFit; kwargs...) = throw(
+    NotImplementedError(
+        "resume",
+        "a $(nameof(typeof(fit)))", "a BARTFit made by bart; the other fit types do not " *
+            "record the final state of their chains"
+    )
+)
 
-resume(fit; kwargs...) = throw(ArgumentError(
-    "resume continues the chains of a fit, got a value of type $(typeof(fit))"))
+resume(fit; kwargs...) = throw(
+    ArgumentError(
+        "resume continues the chains of a fit, got a value of type $(typeof(fit))"
+    )
+)
 
 # One sampler per chain of `fit`, each at the final state of that chain, with
 # the random stream of chain `c` of the run with `seed`.
@@ -164,21 +213,28 @@ function _resume_samplers(fit::BARTFit{T}, seed::UInt64, check_every) where {T}
     states = fit.final_state
     parent = fit.transition
     length(states) == parent.nchains || _throw_corrupt(
-        "the fit records $(length(states)) final chain states for $(parent.nchains) chains")
+        "the fit records $(length(states)) final chain states for $(parent.nchains) chains"
+    )
     outcome = model isa GaussianModelConfig ? GaussianOutcome() :
-              model isa ProbitModelConfig ? ProbitOutcome() :
-              model isa LogitModelConfig ? LogitOutcome() :
-              throw(ArgumentError("resume needs a fit of bart, got a model of type " *
-                                  "$(typeof(model))"))
+        model isa ProbitModelConfig ? ProbitOutcome() :
+        model isa LogitModelConfig ? LogitOutcome() :
+        throw(
+            ArgumentError(
+                "resume needs a fit of bart, got a model of type " *
+                "$(typeof(model))"
+            )
+        )
     labels = model isa _BinaryConfig ? Bool[v == one(T) for v in fit.data.y] : nothing
     samplers = map(1:parent.nchains) do chain
-        _sampler(_chain_data(fit, chain), fit.sigest, fit.sigest_method; outcome = outcome,
+        _sampler(
+            _chain_data(fit, chain), fit.sigest, fit.sigest_method; outcome = outcome,
             labels = labels, grow_weight = parent.grow_weight,
             prune_weight = parent.prune_weight, change_weight = parent.change_weight,
             swap_weight = parent.swap_weight, weights = fit.weights,
             weight_convention = fit.weights === nothing ? :precision : fit.weight_convention,
             check_every = check_every, seed = seed, chain = chain, realized_model = model,
-            row_block = parent.row_block)
+            row_block = parent.row_block
+        )
     end
     fit.offset === nothing ||
         foreach(sampler -> _attach_offsets!(sampler, fit.y, fit.offset), samplers)
@@ -199,8 +255,10 @@ function _restore_state!(sampler::BARTSampler{T}, state::_ChainState{T}) where {
         _throw_corrupt("a final leaf variance is $(state.tau2)")
     _samples_leaf_variance(sampler.model) || state.tau2 == sampler.tau2 ||
         _throw_corrupt("a final leaf variance differs from the model's fixed one")
-    _is_probit(sampler) && (state.sigma2 == one(T) ||
-                            _throw_corrupt("a binary model's final noise variance is not one"))
+    _is_probit(sampler) && (
+        state.sigma2 == one(T) ||
+            _throw_corrupt("a binary model's final noise variance is not one")
+    )
     split = sampler.split
     if split.dirichlet
         length(state.log_s) == length(split.log_s) && all(isfinite, state.log_s) &&
@@ -221,8 +279,10 @@ function _restore_state!(sampler::BARTSampler{T}, state::_ChainState{T}) where {
             _throw_corrupt("a final split-prior state is recorded for a fixed split prior")
     end
     forest = state.trees
-    trees = _check_initial_trees([_tree_from_forest(forest, j) for j in 1:forest.ntrees], T,
-        length(sampler.trees))
+    trees = _check_initial_trees(
+        [_tree_from_forest(forest, j) for j in 1:forest.ntrees], T,
+        length(sampler.trees)
+    )
     _set_initial_trees!(sampler, trees)
     sampler.sigma2 = state.sigma2
     sampler.tau2 = state.tau2
@@ -239,9 +299,11 @@ function _chain_states_digest(states::AbstractVector{<:_ChainState})
     io = IOBuffer()
     print(io, "bart-chain-state/1")
     for (chain, state) in enumerate(states)
-        print(io, ";chain ", chain, ":sigma2=", bits(state.sigma2), ",tau2=",
+        print(
+            io, ";chain ", chain, ":sigma2=", bits(state.sigma2), ",tau2=",
             bits(state.tau2), ",log_s=", join((bits(x) for x in state.log_s), ' '),
-            ",concentration=", bits(state.concentration), ",trees")
+            ",concentration=", bits(state.concentration), ",trees"
+        )
         forest = state.trees
         _write_ensemble_text(io, [_tree_from_forest(forest, j) for j in 1:forest.ntrees])
     end

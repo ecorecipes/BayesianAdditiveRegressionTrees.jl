@@ -25,13 +25,15 @@ m9o_group(name) = startswith(name, "f(") ? "f" : name
         results = Any[]
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                result = M9FlexBART.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "m9"); manifest = manifest)
+                result = M9FlexBART.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "m9"); manifest = manifest
+                )
                 realized = result["realized"]
                 @test realized["version"] == "2.0.6"
                 @test parse(Int, realized["ndraws"]) == result["nsave"]
                 @test parse.(Int, split(realized["ntrees"], ',')) ==
-                      Int.(entry["model"]["ntrees"])
+                    Int.(entry["model"]["ntrees"])
                 data = M9FlexBART.workload(entry)
                 @test parse(Float64, realized["y_mean"]) ≈ sum(data.y) / length(data.y)
                 @test parse(Float64, realized["y_sd"]) ≈ BART._flex_sd(data.y)
@@ -42,17 +44,25 @@ m9o_group(name) = startswith(name, "f(") ? "f" : name
                         @test row["verdict"] != "fail"
                     end
                 end
-                worst = maximum(row -> something(row["statistic"], 0.0),
-                    comparison["functionals"])
-                println(stderr, "  M9 oracle ", entry["id"], ": ", comparison["verdict"],
+                worst = maximum(
+                    row -> something(row["statistic"], 0.0),
+                    comparison["functionals"]
+                )
+                println(
+                    stderr, "  M9 oracle ", entry["id"], ": ", comparison["verdict"],
                     " (worst statistic ", round(worst; digits = 3), ", ",
-                    comparison["counts"], ")")
+                    comparison["counts"], ")"
+                )
                 push!(results, result)
             end
         end
         open(joinpath(output, "m9-flexbart-short.json"), "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/m9-flexbart-manifest.json",
-                "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/m9-flexbart-manifest.json",
+                    "plan" => "short", "seed_label" => seed_label, "results" => results
+                ), 1
+            )
         end
     end
 end

@@ -44,8 +44,10 @@ mutable struct StochTreeState
 end
 
 StochTreeState(X, residual, trees, tree_prediction, forest_prediction, weights, sigma2, tau) =
-    StochTreeState(X, residual, trees, tree_prediction, forest_prediction, weights, sigma2,
-        tau, StochTreeConstantLeaf())
+    StochTreeState(
+    X, residual, trees, tree_prediction, forest_prediction, weights, sigma2,
+    tau, StochTreeConstantLeaf()
+)
 
 """
     stochtree_initial_residual!(residual, leaf_value, num_trees)
@@ -59,8 +61,10 @@ sum of `k * leaf_value` for `k` from 1 to `i * num_trees`, built by repeated
 addition. After standardization `leaf_value` is rounding noise and so is the
 error; without standardization it is not. See the divergence register.
 """
-function stochtree_initial_residual!(residual::Vector{Float64}, leaf_value::Float64,
-    num_trees::Integer)
+function stochtree_initial_residual!(
+        residual::Vector{Float64}, leaf_value::Float64,
+        num_trees::Integer
+    )
     tree_sum = 0.0
     total = 0.0
     for i in eachindex(residual)
@@ -76,8 +80,10 @@ end
 # The same adjustment for a leaf model with a basis: what the engine
 # subtracts from observation i is the running sum, never reset, of the
 # running sum of the trees' predictions.
-function _stochtree_initial_residual!(residual::Vector{Float64}, model::StochTreeLeafModel,
-    trees::Vector{StochTreeTree})
+function _stochtree_initial_residual!(
+        residual::Vector{Float64}, model::StochTreeLeafModel,
+        trees::Vector{StochTreeTree}
+    )
     tree_sum = 0.0
     total = 0.0
     for i in eachindex(residual)
@@ -101,17 +107,25 @@ With a basis the engine fits the starting value by least squares when it
 exceeds `1e-5` in magnitude; the profile does not reproduce R's `lm` and
 raises an error then (with `standardize = true` the value is rounding noise).
 """
-function stochtree_initial_state(::StochTree, config::StochTreeConfig,
-    calibration::StochTreeCalibration, X::AbstractMatrix{<:Real};
-    model::StochTreeLeafModel = StochTreeConstantLeaf())
+function stochtree_initial_state(
+        ::StochTree, config::StochTreeConfig,
+        calibration::StochTreeCalibration, X::AbstractMatrix{<:Real};
+        model::StochTreeLeafModel = StochTreeConstantLeaf()
+    )
     n, p = size(X)
-    n == length(calibration.resid) || throw(ArgumentError(
-        "X has $n rows but the response has $(length(calibration.resid)) elements"))
+    n == length(calibration.resid) || throw(
+        ArgumentError(
+            "X has $n rows but the response has $(length(calibration.resid)) elements"
+        )
+    )
     p >= 1 || throw(ArgumentError("X must have at least one column"))
     weights = config.variable_weights === nothing ? fill(1 / p, p) :
-              copy(config.variable_weights)
-    length(weights) == p || throw(ArgumentError(
-        "variable_weights has $(length(weights)) entries for $p predictors"))
+        copy(config.variable_weights)
+    length(weights) == p || throw(
+        ArgumentError(
+            "variable_weights has $(length(weights)) entries for $p predictors"
+        )
+    )
     m = config.num_trees
     leaf_value = calibration.init_value / Float64(m)
     residual = copy(calibration.resid)
@@ -130,14 +144,22 @@ function stochtree_initial_state(::StochTree, config::StochTreeConfig,
             end
             forest_prediction[i] = total
         end
-        return StochTreeState(collect(Float64, X), residual, trees, tree_prediction,
-            forest_prediction, weights, calibration.sigma2_init, calibration.sigma2_leaf_init)
+        return StochTreeState(
+            collect(Float64, X), residual, trees, tree_prediction,
+            forest_prediction, weights, calibration.sigma2_init, calibration.sigma2_leaf_init
+        )
     end
-    size(_stochtree_basis(model), 1) == n || throw(ArgumentError(
-        "the basis has $(size(_stochtree_basis(model), 1)) rows for $n observations"))
-    abs(calibration.init_value) > 0.00001 && throw(ArgumentError(
-        "the starting value of the leaf regression is $(calibration.init_value); the engine " *
-        "then fits it with R's lm, which the profile does not reproduce (use standardize = true)"))
+    size(_stochtree_basis(model), 1) == n || throw(
+        ArgumentError(
+            "the basis has $(size(_stochtree_basis(model), 1)) rows for $n observations"
+        )
+    )
+    abs(calibration.init_value) > 0.00001 && throw(
+        ArgumentError(
+            "the starting value of the leaf regression is $(calibration.init_value); the engine " *
+                "then fits it with R's lm, which the profile does not reproduce (use standardize = true)"
+        )
+    )
     trees = StochTreeTree[StochTreeTree(n; leaf_dimension = leaf_dimension(model)) for _ in 1:m]
     foreach(t -> _stochtree_set_root!(t, model, leaf_value), trees)
     _stochtree_initial_residual!(residual, model, trees)
@@ -152,8 +174,10 @@ function stochtree_initial_state(::StochTree, config::StochTreeConfig,
         forest_prediction[i] = total
     end
     tau = model isa StochTreeMultivariateLeaf ? NaN : calibration.sigma2_leaf_init
-    return StochTreeState(collect(Float64, X), residual, trees, tree_prediction,
-        forest_prediction, weights, calibration.sigma2_init, tau, model)
+    return StochTreeState(
+        collect(Float64, X), residual, trees, tree_prediction,
+        forest_prediction, weights, calibration.sigma2_init, tau, model
+    )
 end
 
 _stochtree_basis(model::StochTreeUnivariateLeaf) = reshape(model.basis, :, 1)
@@ -193,18 +217,26 @@ vector or a one-column matrix, multivariate leaf regression with prior
 covariance `diag(calibration.sigma2_leaf_init, 2)` for two columns. Basis
 values must be finite.
 """
-function stochtree_leaf_model(config::StochTreeConfig, calibration::StochTreeCalibration,
-    basis; eigen_fma::Bool = Sys.ARCH === :aarch64)
+function stochtree_leaf_model(
+        config::StochTreeConfig, calibration::StochTreeCalibration,
+        basis; eigen_fma::Bool = Sys.ARCH === :aarch64
+    )
     basis === nothing && return StochTreeConstantLeaf()
     B = basis isa AbstractVector ? reshape(collect(Float64, basis), :, 1) :
         collect(Float64, basis)
     all(isfinite, B) || throw(ArgumentError("the basis must be finite"))
-    size(B, 1) == length(calibration.resid) || throw(ArgumentError(
-        "the basis has $(size(B, 1)) rows for $(length(calibration.resid)) observations"))
+    size(B, 1) == length(calibration.resid) || throw(
+        ArgumentError(
+            "the basis has $(size(B, 1)) rows for $(length(calibration.resid)) observations"
+        )
+    )
     size(B, 2) == 1 && return StochTreeUnivariateLeaf(vec(B))
-    config.sample_sigma2_leaf && throw(ArgumentError(
-        "the engine does not sample the leaf scale of multivariate leaf regression (it " *
-        "warns and switches it off); set sample_sigma2_leaf = false"))
+    config.sample_sigma2_leaf && throw(
+        ArgumentError(
+            "the engine does not sample the leaf scale of multivariate leaf regression (it " *
+                "warns and switches it off); set sample_sigma2_leaf = false"
+        )
+    )
     k = size(B, 2)
     sigma0 = zeros(k, k)
     for i in 1:k
@@ -235,14 +267,18 @@ The tree part of a sweep: [`stochtree_tree_update!`](@ref) for every tree in
 turn, all under the error variance and leaf scale the state holds. Returns
 the vector of [`StochTreeTreeTrace`](@ref).
 """
-function stochtree_tree_sweep!(profile::StochTree, config::StochTreeConfig,
-    state::StochTreeState, source::VariateSource)
+function stochtree_tree_sweep!(
+        profile::StochTree, config::StochTreeConfig,
+        state::StochTreeState, source::VariateSource
+    )
     sigma2, tau = state.sigma2, state.tau
     traces = Vector{StochTreeTreeTrace}(undef, length(state.trees))
     for j in eachindex(state.trees)
-        traces[j] = stochtree_tree_update!(profile, config, state.trees[j], state.X,
+        traces[j] = stochtree_tree_update!(
+            profile, config, state.trees[j], state.X,
             state.residual, view(state.tree_prediction, :, j), state.forest_prediction,
-            state.weights, sigma2, tau, source; model = state.model)
+            state.weights, sigma2, tau, source; model = state.model
+        )
     end
     return traces
 end
@@ -256,20 +292,28 @@ configuration samples it. Returns the shapes and scales of the two
 conditionals as `(sigma2_shape, sigma2_scale, tau_shape, tau_scale)`, `NaN`
 for one that is not sampled.
 """
-function stochtree_variance_updates!(::StochTree, config::StochTreeConfig,
-    calibration::StochTreeCalibration, state::StochTreeState, source::VariateSource)
+function stochtree_variance_updates!(
+        ::StochTree, config::StochTreeConfig,
+        calibration::StochTreeCalibration, state::StochTreeState, source::VariateSource
+    )
     sigma2_shape = sigma2_scale = tau_shape = tau_scale = NaN
-    config.sample_sigma2_leaf && state.model isa StochTreeMultivariateLeaf && throw(ArgumentError(
-        "the engine does not sample the leaf scale of multivariate leaf regression; " *
-        "set sample_sigma2_leaf = false"))
+    config.sample_sigma2_leaf && state.model isa StochTreeMultivariateLeaf && throw(
+        ArgumentError(
+            "the engine does not sample the leaf scale of multivariate leaf regression; " *
+                "set sample_sigma2_leaf = false"
+        )
+    )
     if config.sample_sigma2_global
-        sigma2_shape, sigma2_scale = stochtree_global_variance_parameters(state.residual,
-            config.sigma2_global_shape, config.sigma2_global_scale)
+        sigma2_shape, sigma2_scale = stochtree_global_variance_parameters(
+            state.residual,
+            config.sigma2_global_shape, config.sigma2_global_scale
+        )
         state.sigma2 = stochtree_inverse_gamma(source, sigma2_shape, sigma2_scale)
     end
     if config.sample_sigma2_leaf
         tau_shape, tau_scale, _, _ = stochtree_leaf_scale_parameters(
-            (_leaf_values(t) for t in state.trees), calibration.a_leaf, calibration.b_leaf)
+            (_leaf_values(t) for t in state.trees), calibration.a_leaf, calibration.b_leaf
+        )
         state.tau = stochtree_inverse_gamma(source, tau_shape, tau_scale)
     end
     return (sigma2_shape, sigma2_scale, tau_shape, tau_scale)
@@ -287,12 +331,16 @@ The engine builds a new leaf model for every sweep, which discards the
 normal variate its polar method had in hand; the sweep says so to the source
 with [`begin_block!`](@ref).
 """
-function stochtree_sweep!(profile::StochTree, config::StochTreeConfig,
-    calibration::StochTreeCalibration, state::StochTreeState, source::VariateSource)
+function stochtree_sweep!(
+        profile::StochTree, config::StochTreeConfig,
+        calibration::StochTreeCalibration, state::StochTreeState, source::VariateSource
+    )
     begin_block!(source)
     traces = stochtree_tree_sweep!(profile, config, state, source)
-    return StochTreeSweepTrace(traces,
-        stochtree_variance_updates!(profile, config, calibration, state, source)...)
+    return StochTreeSweepTrace(
+        traces,
+        stochtree_variance_updates!(profile, config, calibration, state, source)...
+    )
 end
 
 """
@@ -335,20 +383,22 @@ struct StochTreeChain
     traces::Vector{StochTreeSweepTrace}
     num_gfr::Int
     gfr_traces::Vector{StochTreeGFRSweepTrace}
-    rfx::Union{Nothing,StochTreeRandomEffects}
-    rfx_beta::Array{Float64,3}
+    rfx::Union{Nothing, StochTreeRandomEffects}
+    rfx_beta::Array{Float64, 3}
     rfx_alpha::Matrix{Float64}
-    rfx_xi::Array{Float64,3}
+    rfx_xi::Array{Float64, 3}
     rfx_sigma::Matrix{Float64}
-    variance::Union{Nothing,StochTreeVarianceForest}
+    variance::Union{Nothing, StochTreeVarianceForest}
     sigma2_x::Matrix{Float64}
     variance_traces::Vector{Vector{StochTreeTreeTrace}}
 end
 
 StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr, gfr_traces) =
-    StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr, gfr_traces,
-        nothing, zeros(0, 0, 0), zeros(0, 0), zeros(0, 0, 0), zeros(0, 0), nothing,
-        zeros(0, 0), Vector{StochTreeTreeTrace}[])
+    StochTreeChain(
+    calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr, gfr_traces,
+    nothing, zeros(0, 0, 0), zeros(0, 0), zeros(0, 0, 0), zeros(0, 0), nothing,
+    zeros(0, 0), Vector{StochTreeTreeTrace}[]
+)
 
 """
     Compat.sample(profile::StochTree, X, y; num_mcmc, source, config = StochTreeConfig(),
@@ -420,23 +470,34 @@ julia> size(chain.y_hat), length(chain.sigma2)
 ((20, 3), 3)
 ```
 """
-function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
-    num_mcmc::Integer, source::VariateSource, config::StochTreeConfig = StochTreeConfig(),
-    num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), basis = nothing,
-    rfx::Union{Nothing,StochTreeRandomEffects} = nothing,
-    variance::Union{Nothing,StochTreeVarianceForestConfig} = nothing,
-    eigen_fma::Bool = Sys.ARCH === :aarch64, callback = nothing, variance_callback = nothing)
+function sample(
+        profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
+        num_mcmc::Integer, source::VariateSource, config::StochTreeConfig = StochTreeConfig(),
+        num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), basis = nothing,
+        rfx::Union{Nothing, StochTreeRandomEffects} = nothing,
+        variance::Union{Nothing, StochTreeVarianceForestConfig} = nothing,
+        eigen_fma::Bool = Sys.ARCH === :aarch64, callback = nothing, variance_callback = nothing
+    )
     num_mcmc >= 0 || throw(ArgumentError("num_mcmc must be nonnegative, got $num_mcmc"))
     num_gfr >= 0 || throw(ArgumentError("num_gfr must be nonnegative, got $num_gfr"))
     all(isfinite, X) || throw(ArgumentError("X must be finite"))
     if variance !== nothing
-        num_gfr == 0 || throw(ArgumentError(
-            "the profile's variance forest covers pure MCMC (num_gfr = 0), got num_gfr = $num_gfr"))
-        basis === nothing || throw(ArgumentError(
-            "the profile's variance forest covers constant mean leaves (basis = nothing)"))
-        config.sample_sigma2_global && throw(ArgumentError(
-            "the engine does not sample the global error variance with a variance forest (it " *
-            "warns and switches it off); set sample_sigma2_global = false"))
+        num_gfr == 0 || throw(
+            ArgumentError(
+                "the profile's variance forest covers pure MCMC (num_gfr = 0), got num_gfr = $num_gfr"
+            )
+        )
+        basis === nothing || throw(
+            ArgumentError(
+                "the profile's variance forest covers constant mean leaves (basis = nothing)"
+            )
+        )
+        config.sample_sigma2_global && throw(
+            ArgumentError(
+                "the engine does not sample the global error variance with a variance forest (it " *
+                    "warns and switches it off); set sample_sigma2_global = false"
+            )
+        )
     end
     calibration = stochtree_calibrate(profile, config, y)
     model = stochtree_leaf_model(config, calibration, basis; eigen_fma)
@@ -444,9 +505,11 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
     vforest = nothing
     if variance !== nothing
         vforest = stochtree_variance_forest(profile, variance, calibration, size(X)...)
-        state = StochTreeState(state.X, state.residual, state.trees, state.tree_prediction,
+        state = StochTreeState(
+            state.X, state.residual, state.trees, state.tree_prediction,
             state.forest_prediction, state.weights, state.sigma2, state.tau,
-            StochTreeWeightedLeaf(vforest.var_weights))
+            StochTreeWeightedLeaf(vforest.var_weights)
+        )
     end
     n = length(y)
     total = num_gfr + num_mcmc
@@ -457,10 +520,16 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
     gfr_traces = Vector{StochTreeGFRSweepTrace}(undef, num_gfr)
     scale = calibration.outcome_scale
     if rfx !== nothing
-        length(rfx.prediction) == n || throw(ArgumentError(
-            "the random effects have $(length(rfx.prediction)) observations for $n"))
-        all(iszero, rfx.prediction) || throw(ArgumentError(
-            "the random effects must be in their starting state (a new StochTreeRandomEffects)"))
+        length(rfx.prediction) == n || throw(
+            ArgumentError(
+                "the random effects have $(length(rfx.prediction)) observations for $n"
+            )
+        )
+        all(iszero, rfx.prediction) || throw(
+            ArgumentError(
+                "the random effects must be in their starting state (a new StochTreeRandomEffects)"
+            )
+        )
     end
     k, G = rfx === nothing ? (0, 0) : (num_components(rfx), num_groups(rfx))
     rfx_beta = zeros(k, G, rfx === nothing ? 0 : total)
@@ -478,7 +547,7 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
         if vforest !== nothing
             for i in 1:n
                 sigma2_x[i, sweep] = strict_exp(profile.math, vforest.forest_prediction[i]) *
-                                     calibration.sigma2_init * scale * scale
+                    calibration.sigma2_init * scale * scale
             end
         end
         rfx === nothing && return
@@ -492,14 +561,17 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
         for c in 1:k
             rfx_sigma[c, sweep] = rfx.group_cov[c, c]
         end
+        return
     end
     rfx_update!() = rfx === nothing ||
-                    stochtree_rfx_sample!(rfx, state.residual, state.sigma2, source)
+        stochtree_rfx_sample!(rfx, state.residual, state.sigma2, source)
     if num_gfr > 0
         presort = StochTreePresort(state.X)
         for sweep in 1:num_gfr
-            gfr_traces[sweep] = stochtree_gfr_sweep!(profile, config, gfr, calibration, state,
-                presort, source)
+            gfr_traces[sweep] = stochtree_gfr_sweep!(
+                profile, config, gfr, calibration, state,
+                presort, source
+            )
             rfx_update!()
             record!(sweep)
             callback === nothing || callback(sweep, state, gfr_traces[sweep])
@@ -520,10 +592,14 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
             # The mean forest, then the variance forest, then the variance updates.
             begin_block!(source)
             mean_traces = stochtree_tree_sweep!(profile, config, state, source)
-            variance_traces[sweep] = stochtree_variance_sweep!(profile, vforest, state.X,
-                state.residual, state.sigma2, source)
-            traces[sweep] = StochTreeSweepTrace(mean_traces,
-                stochtree_variance_updates!(profile, config, calibration, state, source)...)
+            variance_traces[sweep] = stochtree_variance_sweep!(
+                profile, vforest, state.X,
+                state.residual, state.sigma2, source
+            )
+            traces[sweep] = StochTreeSweepTrace(
+                mean_traces,
+                stochtree_variance_updates!(profile, config, calibration, state, source)...
+            )
         end
         rfx_update!()
         record!(num_gfr + sweep)
@@ -531,7 +607,9 @@ function sample(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector
         variance_callback === nothing || vforest === nothing ||
             variance_callback(num_gfr + sweep, vforest)
     end
-    return StochTreeChain(calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr,
+    return StochTreeChain(
+        calibration, state, sigma2, sigma2_leaf, y_hat, traces, num_gfr,
         gfr_traces, rfx, rfx_beta, rfx_alpha, rfx_xi, rfx_sigma, vforest, sigma2_x,
-        variance_traces)
+        variance_traces
+    )
 end

@@ -40,8 +40,10 @@ wv_nleaves(tree::Tuple) = wv_nleaves(tree[3]) + wv_nleaves(tree[4])
 
 # The prior distribution of the number of leaves of one tree (1..maxleaves).
 function wv_leaf_count_prior(X, cutpoints, alpha, beta, max_depth, maxleaves)
-    support = TreeReference.Support(Matrix{Float64}(X), deepcopy(cutpoints), alpha, beta,
-        max_depth, 1, ones(size(X, 2)))
+    support = TreeReference.Support(
+        Matrix{Float64}(X), deepcopy(cutpoints), alpha, beta,
+        max_depth, 1, ones(size(X, 2))
+    )
     p = zeros(maxleaves)
     for (tree, q) in TreeReference.enumerate_trees(support)
         p[wv_nleaves(tree)] += q
@@ -68,9 +70,9 @@ end
 # reliable, and is held to an absolute bound (frequency below 5e-3) instead
 # of a z-score.
 function wv_worst(estimate, mcse, exact, bound; nprob = 0)
-    z = abs.(estimate .- exact) ./ max.(mcse, 1e-12)
-    rare = [j <= nprob && exact[j] <= 1e-3 for j in eachindex(exact)]
-    rare_ok = all(estimate[rare] .< 5e-3)
+    z = abs.(estimate .- exact) ./ max.(mcse, 1.0e-12)
+    rare = [j <= nprob && exact[j] <= 1.0e-3 for j in eachindex(exact)]
+    rare_ok = all(estimate[rare] .< 5.0e-3)
     return maximum(z[.!rare]), all(mcse .<= bound) && rare_ok
 end
 
@@ -99,8 +101,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             A = randn(rng, d, d)
             Sigma = A * A' + 0.4I
             y = randn(rng, n)
-            common = (ntrees = 1, leaf_covariance = Sigma, sample_sigma2 = false,
-                initial_sigma2 = 0.3, cutpoints = cutpoints, seed = 1)
+            common = (
+                ntrees = 1, leaf_covariance = Sigma, sample_sigma2 = false,
+                initial_sigma2 = 0.3, cutpoints = cutpoints, seed = 1,
+            )
             sw = BasisSampler(X, y, W; weights = Float64.(counts), common...)
             sd = BasisSampler(X[rep, :], y[rep], W[rep, :]; common...)
             @test sw.data.cutpoints == sd.data.cutpoints
@@ -117,9 +121,9 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
                 drows = findall(in(rows), rep)
                 lw, Fw, bw = BART._basis_leaf_terms(sw, rows)
                 ld, Fd, bd = BART._basis_leaf_terms(sd, drows)
-                @test lw ≈ ld rtol = 1e-11
-                @test Matrix(Fw) ≈ Matrix(Fd) rtol = 1e-11
-                @test bw ≈ bd rtol = 1e-11
+                @test lw ≈ ld rtol = 1.0e-11
+                @test Matrix(Fw) ≈ Matrix(Fd) rtol = 1.0e-11
+                @test bw ≈ bd rtol = 1.0e-11
             end
         end
     end
@@ -132,10 +136,14 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         counts = [2, 1, 3, 1, 1, 2, 4, 1, 2]
         rep = reduce(vcat, [fill(i, counts[i]) for i in 1:n])
         B = hcat(ones(n), randn(rng, n))
-        sw = BART._RandomEffectsState(group, B, G; working_variance = 1.3, shape = 1.0,
-            scale = 1.0, precision = Float64.(counts))
-        sd = BART._RandomEffectsState(group[rep], B[rep, :], G; working_variance = 1.3,
-            shape = 1.0, scale = 1.0)
+        sw = BART._RandomEffectsState(
+            group, B, G; working_variance = 1.3, shape = 1.0,
+            scale = 1.0, precision = Float64.(counts)
+        )
+        sd = BART._RandomEffectsState(
+            group[rep], B[rep, :], G; working_variance = 1.3,
+            shape = 1.0, scale = 1.0
+        )
         for st in (sw, sd)
             st.alpha .= [0.7, 1.4]
             st.xi .= [0.3 -0.2 0.5; 1.1 0.4 -0.6]
@@ -145,13 +153,13 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         for gg in 1:G
             mw, Vw = BART._rfx_group_conditional(sw, r, 0.6, gg)
             md, Vd = BART._rfx_group_conditional(sd, r[rep], 0.6, gg)
-            @test mw ≈ md rtol = 1e-11
-            @test Vw ≈ Vd rtol = 1e-11
+            @test mw ≈ md rtol = 1.0e-11
+            @test Vw ≈ Vd rtol = 1.0e-11
         end
         mw, Vw = BART._rfx_working_conditional(sw, r, 0.6)
         md, Vd = BART._rfx_working_conditional(sd, r[rep], 0.6)
-        @test mw ≈ md rtol = 1e-11
-        @test Vw ≈ Vd rtol = 1e-11
+        @test mw ≈ md rtol = 1.0e-11
+        @test Vw ≈ Vd rtol = 1.0e-11
     end
 
     @testset "replication: constant-leaf kernel (block 1) gives the same ratios" begin
@@ -163,18 +171,24 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         counts = [2, 1, 3, 1, 2, 1]
         rep = reduce(vcat, [fill(i, counts[i]) for i in 1:6])
         v, tau2 = 0.45, 0.3
-        lw(rows) = leaf_log_marginal(leaf_sufficient_stats(r, rows;
-                weights = Float64.(counts)), v, tau2)
-        ld(rows) = leaf_log_marginal(leaf_sufficient_stats(r[rep], findall(in(rows), rep)), v,
-            tau2)
+        lw(rows) = leaf_log_marginal(
+            leaf_sufficient_stats(
+                r, rows;
+                weights = Float64.(counts)
+            ), v, tau2
+        )
+        ld(rows) = leaf_log_marginal(
+            leaf_sufficient_stats(r[rep], findall(in(rows), rep)), v,
+            tau2
+        )
         for (left, right) in (([1, 2], [3, 4, 5, 6]), ([1, 3, 5], [2, 4, 6]), ([6], [1, 2, 3, 4, 5]))
             both = sort(vcat(left, right))
-            @test lw(left) + lw(right) - lw(both) ≈ ld(left) + ld(right) - ld(both) rtol = 1e-11
+            @test lw(left) + lw(right) - lw(both) ≈ ld(left) + ld(right) - ld(both) rtol = 1.0e-11
         end
         cw = leaf_conditional(leaf_sufficient_stats(r; weights = Float64.(counts)), v, tau2)
         cd = leaf_conditional(leaf_sufficient_stats(r[rep]), v, tau2)
-        @test cw.mean ≈ cd.mean rtol = 1e-11
-        @test cw.variance ≈ cd.variance rtol = 1e-11
+        @test cw.mean ≈ cd.mean rtol = 1.0e-11
+        @test cw.variance ≈ cd.variance rtol = 1.0e-11
     end
 
     @testset "replication does not hold for the noise variance and the variance forest" begin
@@ -196,29 +210,33 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         a, b = 2.0, 1.0
         S = sum(ve.s)
         @test BART._variance_leaf_log_marginal(ve, 1:3) ≈
-              a * log(b) - _m11_loggamma(a) + _m11_loggamma(a + 3 / 2) -
-              (a + 3 / 2) * log(b + S / 2) rtol = 1e-14
+            a * log(b) - _m11_loggamma(a) + _m11_loggamma(a + 3 / 2) -
+            (a + 3 / 2) * log(b + S / 2) rtol = 1.0e-14
     end
 
     # ── Replication, statistically ──────────────────────────────────────────
     @testset "replication: repeated rows sample the exact weighted posterior" begin
         n = 6
-        X = reshape(collect(0.0:n-1), n, 1)
+        X = reshape(collect(0.0:(n - 1)), n, 1)
         W = hcat(ones(n), collect(range(-1.0, 1.0; length = n)))
         y = [0.4 * (i > n / 2 ? 1 : -1) * W[i, end] for i in 1:n] .+
             [0.2, -0.3, 0.1, 0.25, -0.15, 0.3]
         counts = [1, 2, 1, 3, 1, 2]
         rep = reduce(vcat, [fill(i, counts[i]) for i in 1:n])
         v = 0.15
-        kw = (; cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]], max_depth = 2, sample_sigma2 = false,
-            initial_sigma2 = v)
+        kw = (;
+            cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]], max_depth = 2, sample_sigma2 = false,
+            initial_sigma2 = v,
+        )
         sw = BasisSampler(X, y, W; ntrees = 1, seed = 41, weights = Float64.(counts), kw...)
         sd = BasisSampler(X[rep, :], y[rep], W[rep, :]; ntrees = 1, seed = 42, kw...)
         S0 = sw.leaf_covariance
         @test sd.leaf_covariance == S0
         r = copy(sw.data.y)
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(sw.data.cutpoints),
-            sw.prior.alpha, sw.prior.beta, sw.prior.max_depth, sw.prior.min_leaf_n, ones(1))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(sw.data.cutpoints),
+            sw.prior.alpha, sw.prior.beta, sw.prior.max_depth, sw.prior.min_leaf_n, ones(1)
+        )
         function tree_ll(tree, rows = collect(1:n))
             if tree === nothing
                 Ws = W[rows, :]
@@ -230,8 +248,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             return tree_ll(left, lrows) + tree_ll(right, rrows)
         end
         trees = TreeReference.enumerate_trees(support)
-        exact = TreeReference.posterior([log(p) for (_, p) in trees],
-            [tree_ll(t) for (t, _) in trees]).probabilities
+        exact = TreeReference.posterior(
+            [log(p) for (_, p) in trees],
+            [tree_ll(t) for (t, _) in trees]
+        ).probabilities
         @test count(>(0.02), exact) >= 4
         index = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees))
         sample!(sd, 1_000)
@@ -260,16 +280,24 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         a = bart_random_effects(X, y, g; ntrees = 4, sigest = 0.4, weights = 4 .* w, kw...)
         b = bart_random_effects(X, y, g; ntrees = 4, sigest = 0.2, weights = w, kw...)
         @test a.effects == b.effects && a.sigma == 2 .* b.sigma
-        a = bart_heteroskedastic(X, y; ntrees = 4, ntrees_variance = 2, sigest = 0.4,
-            weights = 4 .* w, kw...)
-        b = bart_heteroskedastic(X, y; ntrees = 4, ntrees_variance = 2, sigest = 0.2,
-            weights = w, kw...)
+        a = bart_heteroskedastic(
+            X, y; ntrees = 4, ntrees_variance = 2, sigest = 0.4,
+            weights = 4 .* w, kw...
+        )
+        b = bart_heteroskedastic(
+            X, y; ntrees = 4, ntrees_variance = 2, sigest = 0.2,
+            weights = w, kw...
+        )
         @test a.sigma2 == 4 .* b.sigma2
         @test conditional_variance(a, X) == 4 .* conditional_variance(b, X)
-        a = bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, sigest = 0.4,
-            weights = 4 .* w, kw...)
-        b = bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, sigest = 0.2,
-            weights = w, kw...)
+        a = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, sigest = 0.4,
+            weights = 4 .* w, kw...
+        )
+        b = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, sigest = 0.2,
+            weights = w, kw...
+        )
         @test cate(a) == cate(b) && a.sigma == 2 .* b.sigma
         # Without the prior rescaled the posterior changes: the weights' scale
         # is not ignored.
@@ -286,23 +314,33 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         y = sin.(3 .* vec(X)) .+ 2 .* z
         w = 0.5 .+ rand(StableRNG(19), 50)
         kw = (nsave = 10, nburn = 10, seed = 7)
-        a = bart_random_effects(X, y, g; ntrees = 4, weights = w,
-            weight_convention = :sd_multiplier, kw...)
+        a = bart_random_effects(
+            X, y, g; ntrees = 4, weights = w,
+            weight_convention = :sd_multiplier, kw...
+        )
         b = bart_random_effects(X, y, g; ntrees = 4, weights = 1 ./ w .^ 2, kw...)
-        @test a.sigma ≈ b.sigma rtol = 1e-10
-        @test a.effects ≈ b.effects rtol = 1e-10
-        a = bart_heteroskedastic(X, y; ntrees = 4, ntrees_variance = 2, weights = w,
-            weight_convention = :sd_multiplier, kw...)
-        b = bart_heteroskedastic(X, y; ntrees = 4, ntrees_variance = 2,
-            weights = 1 ./ w .^ 2, kw...)
-        @test a.sigma2 ≈ b.sigma2 rtol = 1e-10
-        @test conditional_variance(a, X) ≈ conditional_variance(b, X) rtol = 1e-10
-        a = bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, weights = w,
-            weight_convention = :sd_multiplier, kw...)
-        b = bcf(X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2,
-            weights = 1 ./ w .^ 2, kw...)
-        @test a.sigma ≈ b.sigma rtol = 1e-10
-        @test cate(a) ≈ cate(b) rtol = 1e-10
+        @test a.sigma ≈ b.sigma rtol = 1.0e-10
+        @test a.effects ≈ b.effects rtol = 1.0e-10
+        a = bart_heteroskedastic(
+            X, y; ntrees = 4, ntrees_variance = 2, weights = w,
+            weight_convention = :sd_multiplier, kw...
+        )
+        b = bart_heteroskedastic(
+            X, y; ntrees = 4, ntrees_variance = 2,
+            weights = 1 ./ w .^ 2, kw...
+        )
+        @test a.sigma2 ≈ b.sigma2 rtol = 1.0e-10
+        @test conditional_variance(a, X) ≈ conditional_variance(b, X) rtol = 1.0e-10
+        a = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, weights = w,
+            weight_convention = :sd_multiplier, kw...
+        )
+        b = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 4, ntrees_tau = 2,
+            weights = 1 ./ w .^ 2, kw...
+        )
+        @test a.sigma ≈ b.sigma rtol = 1.0e-10
+        @test cate(a) ≈ cate(b) rtol = 1.0e-10
         @test a.weight_convention === :sd_multiplier && a.weights == w
     end
 
@@ -314,35 +352,65 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         NIE = BayesianAdditiveRegressionTrees.NotImplementedError
         # (model, call, error type, a phrase of the message naming the model)
         refused = [
-            ("probit", () -> bart(X, labels; outcome = ProbitOutcome(), nsave = 1, nburn = 0,
-                weights = u), NIE, "probit"),
-            ("logit", () -> bart(X, labels; outcome = LogitOutcome(), nsave = 1, nburn = 0,
-                weights = u), NIE, "logit"),
-            ("cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1, weights = u), NIE,
-                "bart_cloglog"),
-            ("multinomial", () -> bart_multinomial(X, repeat(1:2, 25); nsave = 1, weights = u),
-                ArgumentError, "bart_multinomial"),
-            ("particle Gibbs", () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1,
-                weights = u), ArgumentError, "bart_particle_gibbs"),
-            ("particle Gibbs sampler", () -> ParticleGibbsSampler(X, mu -> 0.0; leaf_sd = 0.5,
-                weights = u), ArgumentError, "ParticleGibbsSampler"),
+            (
+                "probit", () -> bart(
+                    X, labels; outcome = ProbitOutcome(), nsave = 1, nburn = 0,
+                    weights = u
+                ), NIE, "probit",
+            ),
+            (
+                "logit", () -> bart(
+                    X, labels; outcome = LogitOutcome(), nsave = 1, nburn = 0,
+                    weights = u
+                ), NIE, "logit",
+            ),
+            (
+                "cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1, weights = u), NIE,
+                "bart_cloglog",
+            ),
+            (
+                "multinomial", () -> bart_multinomial(X, repeat(1:2, 25); nsave = 1, weights = u),
+                ArgumentError, "bart_multinomial",
+            ),
+            (
+                "particle Gibbs", () -> bart_particle_gibbs(
+                    X, mu -> 0.0; leaf_sd = 0.5, nsave = 1,
+                    weights = u
+                ), ArgumentError, "bart_particle_gibbs",
+            ),
+            (
+                "particle Gibbs sampler", () -> ParticleGibbsSampler(
+                    X, mu -> 0.0; leaf_sd = 0.5,
+                    weights = u
+                ), ArgumentError, "ParticleGibbsSampler",
+            ),
             # Backlog gap 8: bart_soft takes weights for a Gaussian outcome
             # (test/test_softbart_addendum.jl); a probit outcome refuses them.
-            ("soft probit", () -> bart_soft(X, labels; outcome = ProbitOutcome(), nsave = 1,
-                weights = u), NIE, "probit"),
+            (
+                "soft probit", () -> bart_soft(
+                    X, labels; outcome = ProbitOutcome(), nsave = 1,
+                    weights = u
+                ), NIE, "probit",
+            ),
             ("flex", () -> bart_flex(X, y; nsave = 1, weights = u), NIE, "bart_flex"),
             ("MIA", () -> bart_mia(X, y; nsave = 1, weights = u), NIE, "bart_mia"),
             # Backlog gap 7: the fixed-depth and multivariate models take
             # weights (test/test_fixed_depth_options.jl) on the host; a device
             # refuses them for the fixed-depth model.
-            ("fixed depth on a device", () -> bart_fixed_depth(X, y; max_depth = 2, nsave = 1,
-                weights = u, device = :unsupported), NIE, "device"),
+            (
+                "fixed depth on a device", () -> bart_fixed_depth(
+                    X, y; max_depth = 2, nsave = 1,
+                    weights = u, device = :unsupported
+                ), NIE, "device",
+            ),
         ]
         # Decision 0021 item 5a: the multivariate model now takes weights with a
         # binary component too (the latent error scaled, bartz's `step_z`;
         # test/test_fixed_depth_mv_scales.jl), where it refused them before.
-        mvb = bart_multivariate(X, hcat(y, labels); outcome_types = [:continuous, :binary],
-            max_depth = 2, nsave = 1, weights = u, seed = 1)
+        mvb = bart_multivariate(
+            X, hcat(y, labels); outcome_types = [:continuous, :binary],
+            max_depth = 2, nsave = 1, weights = u, seed = 1
+        )
         @test mvb isa MultivariateFit && mvb.weights == u
         for (model, f, kind, name) in refused
             err = try
@@ -362,13 +430,21 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         # Four of the five that used to fail with a MethodError also refuse
         # weight_convention (the fifth, bart_soft, takes weights since gap 8).
         for (name, f, kind) in [
-            ("bart_cloglog", () -> bart_cloglog(X, Int.(labels); nsave = 1,
-                weight_convention = :precision), NIE),
-            ("bart_flex", () -> bart_flex(X, y; nsave = 1, weight_convention = :precision), NIE),
-            ("bart_mia", () -> bart_mia(X, y; nsave = 1, weight_convention = :precision), NIE),
-            ("bart_particle_gibbs", () -> bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5,
-                nsave = 1, weight_convention = :sd_multiplier), ArgumentError),
-        ]
+                (
+                    "bart_cloglog", () -> bart_cloglog(
+                        X, Int.(labels); nsave = 1,
+                        weight_convention = :precision
+                    ), NIE,
+                ),
+                ("bart_flex", () -> bart_flex(X, y; nsave = 1, weight_convention = :precision), NIE),
+                ("bart_mia", () -> bart_mia(X, y; nsave = 1, weight_convention = :precision), NIE),
+                (
+                    "bart_particle_gibbs", () -> bart_particle_gibbs(
+                        X, mu -> 0.0; leaf_sd = 0.5,
+                        nsave = 1, weight_convention = :sd_multiplier
+                    ), ArgumentError,
+                ),
+            ]
             err = try
                 f()
                 nothing
@@ -380,28 +456,32 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             @test occursin("weight_convention", message) && occursin(name, message)
         end
         # The exact wording of the shared refusal.
-        @test sprint(showerror, try
-            bart_mia(X, y; nsave = 1, weights = u)
-        catch e
-            e
-        end) == "NotImplementedError: weights = 50-element Vector{Float64} with bart_mia " *
-                "is not implemented; supported: weights = nothing (the weighted kernel of " *
-                "the missing-direction rules is not implemented)"
-        @test sprint(showerror, try
-            bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1, weights = u)
-        catch e
-            e
-        end) == "ArgumentError: weights is not an option of bart_particle_gibbs, got " *
-                "weights = 50-element Vector{Float64} (the likelihood is the caller's; write " *
-                "any weighting of the observations into loglik)"
+        @test sprint(
+            showerror, try
+                bart_mia(X, y; nsave = 1, weights = u)
+            catch e
+                e
+            end
+        ) == "NotImplementedError: weights = 50-element Vector{Float64} with bart_mia " *
+            "is not implemented; supported: weights = nothing (the weighted kernel of " *
+            "the missing-direction rules is not implemented)"
+        @test sprint(
+            showerror, try
+                bart_particle_gibbs(X, mu -> 0.0; leaf_sd = 0.5, nsave = 1, weights = u)
+            catch e
+                e
+            end
+        ) == "ArgumentError: weights is not an option of bart_particle_gibbs, got " *
+            "weights = 50-element Vector{Float64} (the likelihood is the caller's; write " *
+            "any weighting of the observations into loglik)"
         # weights = nothing is no weights, and is accepted.
         @test bart_mia(X, y; ntrees = 2, nburn = 0, nsave = 1, seed = 1, weights = nothing) isa
-              MIAFit
+            MIAFit
     end
 
     # ── Geweke joint-distribution tests ─────────────────────────────────────
     n = 6
-    X = reshape(collect(0.0:n-1), n, 1)
+    X = reshape(collect(0.0:(n - 1)), n, 1)
     cuts = [[1.5, 3.5]]
     omega = [0.5, 2.0, 1.0, 3.0, 0.6, 1.4]
     y0 = [0.3, -0.2, 0.5, 0.1, -0.4, 0.2]
@@ -409,14 +489,18 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
 
     @testset "Geweke: leaf regression on a basis with weights" begin
         for wrong in (false, true)
-            s = BasisSampler(X, y0, W; ntrees = 1, cutpoints = cuts, max_depth = 2,
-                weights = omega, seed = 7, leaf_covariance = [0.5 0.1; 0.1 0.3])
+            s = BasisSampler(
+                X, y0, W; ntrees = 1, cutpoints = cuts, max_depth = 2,
+                weights = omega, seed = 7, leaf_covariance = [0.5 0.1; 0.1 0.3]
+            )
             rng = StableRNG(8)
             nu, lambda = s.model.nu, s.model.lambda
             S0 = s.leaf_covariance
             prior = wv_leaf_count_prior(X, s.data.cutpoints, s.prior.alpha, s.prior.beta, 2, 4)
-            exact = vcat(prior, wv_precision_moments(nu / 2, nu * lambda / 2), 0.0,
-                dot(W[1, :], S0 * W[1, :]))
+            exact = vcat(
+                prior, wv_precision_moments(nu / 2, nu * lambda / 2), 0.0,
+                dot(W[1, :], S0 * W[1, :])
+            )
             variance = wrong ? ones(n) : 1 ./ omega
             function regenerate!()
                 for i in 1:n
@@ -428,8 +512,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
                 regenerate!()
                 tree = s.trees[1].tree
                 f1 = dot(W[1, :], s.coefficients[1][:, BART.leaf_node(tree, s.data.bins, 1)])
-                return vcat(wv_indicators(wv_leafcount(tree), 4),
-                    [1 / s.sigma2, 1 / s.sigma2^2, f1, f1^2])
+                return vcat(
+                    wv_indicators(wv_leafcount(tree), 4),
+                    [1 / s.sigma2, 1 / s.sigma2^2, f1, f1^2]
+                )
             end
             regenerate!()
             for _ in 1:2_000
@@ -449,28 +535,38 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
 
     @testset "Geweke: constant-leaf sampler (block 1) with weights" begin
         for wrong in (false, true)
-            s = BARTSampler(X, y0; ntrees = 1, cutpoints = cuts, max_depth = 2,
-                weights = omega, seed = 9)
+            s = BARTSampler(
+                X, y0; ntrees = 1, cutpoints = cuts, max_depth = 2,
+                weights = omega, seed = 9
+            )
             rng = StableRNG(10)
             nu, lambda = s.model.nu, s.model.lambda
             transform = s.data.transform
             scale = Float64(transform.scale)
             prior = wv_leaf_count_prior(X, s.data.cutpoints, s.prior.alpha, s.prior.beta, 2, 4)
-            exact = vcat(prior, wv_precision_moments(nu / 2, nu * lambda / 2), 0.0,
-                Float64(s.tau2))
+            exact = vcat(
+                prior, wv_precision_moments(nu / 2, nu * lambda / 2), 0.0,
+                Float64(s.tau2)
+            )
             variance = wrong ? ones(n) : 1 ./ omega
             function regenerate!()
                 fit = fitted(s)
-                set_response!(s, [fit[i] + scale * sqrt(s.sigma2 * variance[i]) * randn(rng)
-                                  for i in 1:n])
+                set_response!(
+                    s, [
+                        fit[i] + scale * sqrt(s.sigma2 * variance[i]) * randn(rng)
+                            for i in 1:n
+                    ]
+                )
             end
             function step!()
                 sample!(s, 1)
                 regenerate!()
                 tree = s.trees[1].tree
                 f1 = tree.value[BART.leaf_node(tree, s.data.bins, 1)]
-                return vcat(wv_indicators(wv_leafcount(tree), 4),
-                    [1 / s.sigma2, 1 / s.sigma2^2, f1, f1^2])
+                return vcat(
+                    wv_indicators(wv_leafcount(tree), 4),
+                    [1 / s.sigma2, 1 / s.sigma2^2, f1, f1^2]
+                )
             end
             regenerate!()
             for _ in 1:2_000
@@ -509,8 +605,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             function step!()
                 BART._variance_sweep!(rng, ve, r, sigma2, omega)
                 regenerate!()
-                return vcat(wv_indicators(wv_leafcount(ve.trees[1].tree), 4),
-                    [exp(-ve.g[1]), exp(-2 * ve.g[1])])
+                return vcat(
+                    wv_indicators(wv_leafcount(ve.trees[1].tree), 4),
+                    [exp(-ve.g[1]), exp(-2 * ve.g[1])]
+                )
             end
             regenerate!()
             for _ in 1:2_000
@@ -536,8 +634,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         sigma2 = 0.5
         shape, scale, wvar = 2.0, 1.0, 1.3
         for wrong in (false, true)
-            st = BART._RandomEffectsState(group, B, 3; working_variance = wvar, shape = shape,
-                scale = scale, precision = w9)
+            st = BART._RandomEffectsState(
+                group, B, 3; working_variance = wvar, shape = shape,
+                scale = scale, precision = w9
+            )
             rng = StableRNG(12)
             effects = zeros(m)
             r = zeros(m)
@@ -551,9 +651,11 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             function step!()
                 BART._rfx_update!(rng, st, r, sigma2)
                 regenerate!()
-                return [st.alpha[1], st.alpha[2]^2, 1 / st.s[1], 1 / st.s[2],
+                return [
+                    st.alpha[1], st.alpha[2]^2, 1 / st.s[1], 1 / st.s[2],
                     st.xi[1, 1]^2 / st.s[1], st.xi[2, 3]^2 / st.s[2],
-                    st.alpha[2] * st.xi[2, 2]]
+                    st.alpha[2] * st.xi[2, 2],
+                ]
             end
             exact = [0.0, wvar, shape / scale, shape / scale, 1.0, 1.0, 0.0]
             regenerate!()
@@ -588,9 +690,11 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
         a, b = 2.5, 1.5
         hkw = (cutpoints = cuts, max_depth = 2)
         # The mirror reproduces bart_heteroskedastic bit for bit.
-        fit = bart_heteroskedastic(X, y0; ntrees = 1, ntrees_variance = 1, nsave = 6,
+        fit = bart_heteroskedastic(
+            X, y0; ntrees = 1, ntrees_variance = 1, nsave = 6,
             nburn = 4, seed = 13, weights = omega, variance_shape = a, variance_scale = b,
-            variance_max_depth = 2, variance_min_leaf_n = 1, hkw...)
+            variance_max_depth = 2, variance_min_leaf_n = 1, hkw...
+        )
         streams, _ = BART._chain_streams(13, nothing, 1)
         sampler = BARTSampler(X, y0; ntrees = 1, rng = streams[1], hkw...)
         ve = BART._VarianceEnsemble(sampler.data, TreePrior(; max_depth = 2), 1, a, b)
@@ -607,23 +711,35 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             rng = StableRNG(15)
             nu, lambda = sampler.model.nu, sampler.model.lambda
             scale = Float64(sampler.data.transform.scale)
-            leafprior = wv_leaf_count_prior(X, sampler.data.cutpoints, sampler.prior.alpha,
-                sampler.prior.beta, 2, 4)
-            exact = vcat(leafprior, leafprior, wv_precision_moments(nu / 2, nu * lambda / 2),
-                Float64(sampler.tau2), a / b)
+            leafprior = wv_leaf_count_prior(
+                X, sampler.data.cutpoints, sampler.prior.alpha,
+                sampler.prior.beta, 2, 4
+            )
+            exact = vcat(
+                leafprior, leafprior, wv_precision_moments(nu / 2, nu * lambda / 2),
+                Float64(sampler.tau2), a / b
+            )
             function regenerate!()
                 fit = fitted(sampler)
-                set_response!(sampler, [fit[i] + scale * sqrt(sampler.sigma2 * exp(ve.g[i]) *
-                                                              (wrong ? 1.0 : 1 / omega[i])) * randn(rng) for i in 1:n])
+                set_response!(
+                    sampler, [
+                        fit[i] + scale * sqrt(
+                            sampler.sigma2 * exp(ve.g[i]) *
+                                (wrong ? 1.0 : 1 / omega[i])
+                        ) * randn(rng) for i in 1:n
+                    ]
+                )
             end
             function step!()
                 wv_hetero_sweep!(sampler, ve, omega, precision)
                 regenerate!()
                 tree = sampler.trees[1].tree
                 f1 = tree.value[BART.leaf_node(tree, sampler.data.bins, 1)]
-                return vcat(wv_indicators(wv_leafcount(tree), 4),
+                return vcat(
+                    wv_indicators(wv_leafcount(tree), 4),
                     wv_indicators(wv_leafcount(ve.trees[1].tree), 4),
-                    [1 / sampler.sigma2, 1 / sampler.sigma2^2, f1^2, exp(-ve.g[1])])
+                    [1 / sampler.sigma2, 1 / sampler.sigma2^2, f1^2, exp(-ve.g[1])]
+                )
             end
             regenerate!()
             for _ in 1:2_000
@@ -661,20 +777,26 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
     end
 
     function wv_bcf_pair(X, z, y, rng)
-        mu = BARTSampler(X, y; ntrees = 1, k = 2.0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
-            max_depth = 2, rng = rng, weights = omega)
-        tau = BasisSampler(X, y, z; ntrees = 1, k = 2.0, alpha = 0.25, beta = 3.0,
+        mu = BARTSampler(
+            X, y; ntrees = 1, k = 2.0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
+            max_depth = 2, rng = rng, weights = omega
+        )
+        tau = BasisSampler(
+            X, y, z; ntrees = 1, k = 2.0, alpha = 0.25, beta = 3.0,
             min_leaf_n = 1, max_depth = 2, sigest = mu.sigest, sample_sigma2 = false,
-            initial_sigma2 = Float64(mu.sigma2), rng = rng, weights = omega)
+            initial_sigma2 = Float64(mu.sigma2), rng = rng, weights = omega
+        )
         return mu, tau
     end
 
     @testset "Geweke: the BCF sweep with weights" begin
         zt = [0.0, 1.0, 1.0, 0.0, 1.0, 0.0]
         # The mirror reproduces bcf bit for bit.
-        fit = bcf(X, zt, y0; propensity = nothing, ntrees_mu = 1, ntrees_tau = 1,
+        fit = bcf(
+            X, zt, y0; propensity = nothing, ntrees_mu = 1, ntrees_tau = 1,
             max_depth_mu = 2, max_depth_tau = 2, nsave = 6, nburn = 4, seed = 16,
-            weights = omega)
+            weights = omega
+        )
         streams, _ = BART._chain_streams(16, nothing, 1)
         mu, tau = wv_bcf_pair(X, zt, y0, streams[1])
         scale = Float64(mu.data.transform.scale)
@@ -696,8 +818,10 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
             nu, lambda = mu.model.nu, mu.model.lambda
             muprior = wv_leaf_count_prior(X, mu.data.cutpoints, 0.95, 2.0, 2, 4)
             tauprior = wv_leaf_count_prior(X, tau.data.cutpoints, 0.25, 3.0, 2, 4)
-            exact = vcat(muprior, tauprior, wv_precision_moments(nu / 2, nu * lambda / 2),
-                Float64(mu.tau2), tau.leaf_covariance[1, 1])
+            exact = vcat(
+                muprior, tauprior, wv_precision_moments(nu / 2, nu * lambda / 2),
+                Float64(mu.tau2), tau.leaf_covariance[1, 1]
+            )
             function regenerate!()
                 for i in 1:n
                     v = wrong ? mu.sigma2 : mu.sigma2 / omega[i]
@@ -712,9 +836,11 @@ wv_precision_moments(a, b) = [a / b, a * (a + 1) / b^2]
                 ttree = tau.trees[1].tree
                 f1 = mtree.value[BART.leaf_node(mtree, mu.data.bins, 1)]
                 t2 = tau.coefficients[1][1, BART.leaf_node(ttree, tau.data.bins, 2)]
-                return vcat(wv_indicators(wv_leafcount(mtree), 4),
+                return vcat(
+                    wv_indicators(wv_leafcount(mtree), 4),
                     wv_indicators(wv_leafcount(ttree), 4),
-                    [1 / mu.sigma2, 1 / mu.sigma2^2, f1^2, t2^2])
+                    [1 / mu.sigma2, 1 / mu.sigma2^2, f1^2, t2^2]
+                )
             end
             regenerate!()
             for _ in 1:2_000

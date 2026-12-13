@@ -64,25 +64,31 @@ function sweeps(X, y, prior)
     for _ in 1:NBLOCKS
         t0 = time_ns()
         a = @allocated sample!(s, BLOCK)
-        push!(sweep_ms, (time_ns() - t0) / BLOCK / 1e6)
+        push!(sweep_ms, (time_ns() - t0) / BLOCK / 1.0e6)
         push!(bytes, a ÷ BLOCK)
         t1 = time_ns()
         if s.split.dirichlet
             for _ in 1:BLOCK
-                BART._log_normalizer_ratio(s.split, s.trees, s.data.bins, s.prior,
-                    ws.legal_first, ws.legal_count, ws.hist)
+                BART._log_normalizer_ratio(
+                    s.split, s.trees, s.data.bins, s.prior,
+                    ws.legal_first, ws.legal_count, ws.hist
+                )
             end
         end
-        push!(ratio_ms, (time_ns() - t1) / BLOCK / 1e6)
+        push!(ratio_ms, (time_ns() - t1) / BLOCK / 1.0e6)
     end
-    return (median(sweep_ms), minimum(sweep_ms), median(bytes), median(ratio_ms),
-        internal_nodes(s))
+    return (
+        median(sweep_ms), minimum(sweep_ms), median(bytes), median(ratio_ms),
+        internal_nodes(s),
+    )
 end
 
 function fits(X, y, prior)
     bart(X, y; nburn = 20, nsave = 20, seed = 5, split_prior = prior)  # warm-up
-    times = [@elapsed(bart(X, y; nburn = 200, nsave = 200, seed = 5, split_prior = prior))
-             for _ in 1:NFIT]
+    times = [
+        @elapsed(bart(X, y; nburn = 200, nsave = 200, seed = 5, split_prior = prior))
+            for _ in 1:NFIT
+    ]
     return median(times), minimum(times)
 end
 
@@ -94,30 +100,38 @@ function main(out)
     end
     dirty = try
         isempty(readchomp(`git -C $(@__DIR__) status --porcelain -- ../src`)) ? "" :
-        " (src/ modified)"
+            " (src/ modified)"
     catch
         ""
     end
     io = IOBuffer()
     println(io, "# Split-prior cost, ", Dates.format(now(UTC), "yyyy-mm-dd HH:MM"), "Z\n")
-    println(io, "Commit ", commit, dirty, "; Julia ", VERSION, "; ",
+    println(
+        io, "Commit ", commit, dirty, "; Julia ", VERSION, "; ",
         Sys.cpu_info()[1].model, ", ", Sys.CPU_THREADS, " logical CPUs, ",
         round(Sys.total_memory() / 2^30; digits = 1), " GiB; ", Sys.KERNEL, " ",
-        Sys.MACHINE, "; Julia threads ", Threads.nthreads(), "\n")
+        Sys.MACHINE, "; Julia threads ", Threads.nthreads(), "\n"
+    )
     println(io, "## Sampler sweeps (n = 1,000, 200 trees, 5 relevant predictors)\n")
-    println(io, "| p | prior | ms/sweep (median) | ms/sweep (min) | bytes/sweep | ",
-        "split-update ratio ms | internal nodes | load before | load after |")
+    println(
+        io, "| p | prior | ms/sweep (median) | ms/sweep (min) | bytes/sweep | ",
+        "split-update ratio ms | internal nodes | load before | load after |"
+    )
     println(io, "| ---: | :---- | ---: | ---: | ---: | ---: | ---: | :---- | :---- |")
     X, y = friedman_sparse(50, 6)
     sweeps(X, y, UniformSplitPrior()); sweeps(X, y, DirichletSplitPrior())  # compile
     for p in (10, 100, 500)
         X, y = friedman_sparse(1000, p)
-        for (label, prior) in ("uniform" => UniformSplitPrior(),
-                               "Dirichlet" => DirichletSplitPrior())
+        for (label, prior) in (
+                "uniform" => UniformSplitPrior(),
+                "Dirichlet" => DirichletSplitPrior(),
+            )
             before = load()
             med, lo, b, r, nint = sweeps(X, y, prior)
-            line = @sprintf("| %d | %s | %.3f | %.3f | %d | %.3f | %d | %s | %s |", p, label,
-                med, lo, b, r, nint, before, load())
+            line = @sprintf(
+                "| %d | %s | %.3f | %.3f | %d | %.3f | %d | %s | %s |", p, label,
+                med, lo, b, r, nint, before, load()
+            )
             println(io, line)
             println(line)
         end
@@ -126,8 +140,10 @@ function main(out)
     println(io, "| prior | seconds (median of $NFIT) | seconds (min) | load before | load after |")
     println(io, "| :---- | ---: | ---: | :---- | :---- |")
     X, y = read_vignette05()
-    for (label, prior) in ("uniform" => UniformSplitPrior(),
-                           "Dirichlet" => DirichletSplitPrior())
+    for (label, prior) in (
+            "uniform" => UniformSplitPrior(),
+            "Dirichlet" => DirichletSplitPrior(),
+        )
         before = load()
         med, lo = fits(X, y, prior)
         line = @sprintf("| %s | %.3f | %.3f | %s | %s |", label, med, lo, before, load())
@@ -136,7 +152,7 @@ function main(out)
     end
     text = String(take!(io))
     out === nothing || write(out, text)
-    print(text)
+    return print(text)
 end
 
 main(isempty(ARGS) ? nothing : ARGS[1])

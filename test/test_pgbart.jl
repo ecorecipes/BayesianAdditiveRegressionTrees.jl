@@ -28,9 +28,11 @@ const PG_Z = 5.0
 # Batch means of the functionals of a particle-Gibbs chain on an enumerated
 # support. `trees` are the enumerated one-tree structures; `outer!` is called
 # after every sweep (the outer Gibbs step, or nothing).
-function pg_chain_batches(s::ParticleGibbsSampler, trees, probes::Matrix{Float64};
-    outer! = identity, burn = 500, batches = PG_BATCHES, length = PG_BATCH_LENGTH,
-    extra = nothing)
+function pg_chain_batches(
+        s::ParticleGibbsSampler, trees, probes::Matrix{Float64};
+        outer! = identity, burn = 500, batches = PG_BATCHES, length = PG_BATCH_LENGTH,
+        extra = nothing
+    )
     tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(trees))
     leaf_count = [count_leaves(tree) for tree in trees]
     m = Base.length(s.trees)
@@ -50,17 +52,17 @@ function pg_chain_batches(s::ParticleGibbsSampler, trees, probes::Matrix{Float64
         outer!(s)
         keys = [tree_index[tree_key(state.tree)] for state in s.trees]
         bm[b, keys[1]] += 1
-        bm[b, ntrees_enumerated+sum(leaf_count[k] for k in keys)] += 1
+        bm[b, ntrees_enumerated + sum(leaf_count[k] for k in keys)] += 1
         for q in 1:nq
             f = 0.0
             for state in s.trees
                 f += state.tree.value[leaf_node(state.tree, bins, q)]
             end
-            bm[b, ntrees_enumerated+maxleaves+q] += f
-            bm[b, ntrees_enumerated+maxleaves+nq+q] += f^2
+            bm[b, ntrees_enumerated + maxleaves + q] += f
+            bm[b, ntrees_enumerated + maxleaves + nq + q] += f^2
         end
         if extra !== nothing
-            bm[b, columns-nextra+1:columns] .+= extra(s)
+            bm[b, (columns - nextra + 1):columns] .+= extra(s)
         end
     end
     bm ./= length
@@ -68,7 +70,7 @@ function pg_chain_batches(s::ParticleGibbsSampler, trees, probes::Matrix{Float64
 end
 
 count_leaves(@nospecialize(tree)) = tree === nothing ? 1 :
-                                    count_leaves(tree[3]) + count_leaves(tree[4])
+    count_leaves(tree[3]) + count_leaves(tree[4])
 
 # Targets in the column order of `pg_chain_batches`, from the state
 # probabilities of the reference (joint states of m trees, or one tree).
@@ -79,7 +81,7 @@ function pg_targets(reference, m::Int; extra = Float64[])
     first_tree = zeros(Base.length(trees))
     leaves = zeros(maxleaves)
     states = hasproperty(reference, :states) ? reference.states :
-             [(i,) for i in eachindex(trees)]
+        [(i,) for i in eachindex(trees)]
     for (state, p) in zip(states, reference.probabilities)
         first_tree[state[1]] += p
         leaves[sum(leaf_count[k] for k in state)] += p
@@ -103,26 +105,34 @@ function pg_compare(bm, target, se_bound)
 end
 
 function pg_report(name, result)
-    if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
-        println(stderr, "  particle Gibbs, ", name, ": worst |z| ",
+    return if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
+        println(
+            stderr, "  particle Gibbs, ", name, ": worst |z| ",
             round(result.worst_z; digits = 2), ", worst se / bound ",
-            round(result.worst_se; digits = 2))
+            round(result.worst_se; digits = 2)
+        )
     end
 end
 
 # Standard-error bounds: 0.01 for a probability, 0.01 for a probe moment of
 # order 0.1 to 1 here, and a bound per extra column.
 pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
-    vcat(fill(0.01, nprob), fill(0.01, Base.length(target) - nprob -
-                                       Base.length(extra_bounds)), extra_bounds)
+    vcat(
+    fill(0.01, nprob), fill(
+        0.01, Base.length(target) - nprob -
+            Base.length(extra_bounds)
+    ), extra_bounds
+)
 
 @testset "particle Gibbs (M9)" begin
     P1 = M4Tiny.P1
     X1 = Matrix{Float64}(P1.X)
     y1 = M4Tiny.transformed(P1.y).ystar
     probes1 = Matrix{Float64}(P1.probes)
-    support1 = TreeReference.Support(X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta, nothing,
-        1, ones(1))
+    support1 = TreeReference.Support(
+        X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta, nothing,
+        1, ones(1)
+    )
 
     @testset "the CSMC kernel alone, Gaussian likelihood with known variance ($proposal)" for (proposal, seed) in ((:prior, 2026112901), (:local_gaussian, 2026112909))
         # Two trees on the 20-row, 15-tree support of tiny_p1; leaves
@@ -136,9 +146,11 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         reference = PGReference.gaussian_fixed_v(support1, y1, m, tau2, v, probes1)
         @test sum(reference.probabilities) ≈ 1
         loglik(mu) = -sum(abs2, y1 .- mu) / (2v)
-        s = ParticleGibbsSampler(X1, loglik; leaf_sd = sqrt(tau2), ntrees = m,
+        s = ParticleGibbsSampler(
+            X1, loglik; leaf_sd = sqrt(tau2), ntrees = m,
             alpha = P1.alpha, beta = P1.beta, leaf_refresh = :none,
-            leaf_proposal = proposal, seed = seed)
+            leaf_proposal = proposal, seed = seed
+        )
         bm = pg_chain_batches(s, reference.trees, probes1)
         target = pg_targets(reference, m)
         nprob = Base.length(target) - 2 * size(probes1, 1)
@@ -156,17 +168,23 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         X2 = Matrix{Float64}(P2.X)
         counts = [0, 1, 0, 2, 1, 0, 3, 2, 1, 4, 2, 3, 6, 4, 7, 5, 3, 6]
         probes2 = Matrix{Float64}(P2.probes)
-        support2 = TreeReference.Support(X2, M4Tiny.midpoints(X2), P2.alpha, P2.beta,
-            nothing, 1, ones(2))
+        support2 = TreeReference.Support(
+            X2, M4Tiny.midpoints(X2), P2.alpha, P2.beta,
+            nothing, 1, ones(2)
+        )
         tau2 = 0.5
         reference = PGReference.poisson_one_tree(support2, counts, tau2, probes2)
-        coarse = PGReference.poisson_one_tree(support2, counts, tau2, probes2;
-            intervals = 2000)
-        @test reference.probabilities ≈ coarse.probabilities rtol = 1e-10
-        @test reference.probe_mean ≈ coarse.probe_mean rtol = 1e-10
+        coarse = PGReference.poisson_one_tree(
+            support2, counts, tau2, probes2;
+            intervals = 2000
+        )
+        @test reference.probabilities ≈ coarse.probabilities rtol = 1.0e-10
+        @test reference.probe_mean ≈ coarse.probe_mean rtol = 1.0e-10
         loglik(mu) = sum(counts[i] * mu[i] - exp(mu[i]) for i in eachindex(mu))
-        s = ParticleGibbsSampler(X2, loglik; leaf_sd = sqrt(tau2), ntrees = 1,
-            alpha = P2.alpha, beta = P2.beta, seed = 2026112902)
+        s = ParticleGibbsSampler(
+            X2, loglik; leaf_sd = sqrt(tau2), ntrees = 1,
+            alpha = P2.alpha, beta = P2.beta, seed = 2026112902
+        )
         # One tree moves between its modes more slowly than two trees of
         # smaller leaves: batches of 4,000 sweeps. (With values proposed
         # from the prior, batches of 2,000 gave standard errors of 0.019 for
@@ -177,7 +195,7 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         nprob = Base.length(target) - 2 * size(probes2, 1)
         # The probe moments are of order 1 here (log rates up to 1.6): their
         # bound is 0.02 times the larger of 1 and the moment.
-        bounds = vcat(fill(0.01, nprob), [0.02 * max(1, abs(t)) for t in target[nprob+1:end]])
+        bounds = vcat(fill(0.01, nprob), [0.02 * max(1, abs(t)) for t in target[(nprob + 1):end]])
         result = pg_compare(bm, target, bounds)
         pg_report("Poisson, 1 tree", result)
         @test result.worst_z <= PG_Z
@@ -191,24 +209,32 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         # likelihood replaced through set_loglikelihood!. The target is the
         # exact posterior with v integrated (ensemble_reference.jl).
         m = 2
-        bs = BARTSampler(X1, P1.y; ntrees = m, k = P1.k, sigest = P1.sigest,
-            alpha = P1.alpha, beta = P1.beta, seed = 0)
+        bs = BARTSampler(
+            X1, P1.y; ntrees = m, k = P1.k, sigest = P1.sigest,
+            alpha = P1.alpha, beta = P1.beta, seed = 0
+        )
         nu, lambda = bs.model.nu, bs.model.lambda
         tau2 = 0.25 / (P1.k^2 * m)
-        reference = EnsembleReference.posterior(support1, y1, m, tau2, nu, lambda,
-            probes1)
+        reference = EnsembleReference.posterior(
+            support1, y1, m, tau2, nu, lambda,
+            probes1
+        )
         n = Base.length(y1)
         state = Ref(lambda)
         gaussian(v) = mu -> -sum(abs2, y1 .- mu) / (2v)
-        s = ParticleGibbsSampler(X1, gaussian(lambda); leaf_sd = sqrt(tau2), ntrees = m,
-            alpha = P1.alpha, beta = P1.beta, seed = 2026112903)
+        s = ParticleGibbsSampler(
+            X1, gaussian(lambda); leaf_sd = sqrt(tau2), ntrees = m,
+            alpha = P1.alpha, beta = P1.beta, seed = 2026112903
+        )
         rng = Xoshiro(2026112904)
         function outer!(s)
             state[] = draw_noise_variance(rng, nu, lambda, n, sum(abs2, y1 .- s.mu))
             set_loglikelihood!(s, gaussian(state[]))
         end
-        bm = pg_chain_batches(s, reference.trees, probes1; outer! = outer!,
-            extra = s -> [1 / state[]])
+        bm = pg_chain_batches(
+            s, reference.trees, probes1; outer! = outer!,
+            extra = s -> [1 / state[]]
+        )
         target = pg_targets(reference, m; extra = [reference.mean_precision])
         nprob = Base.length(target) - 2 * size(probes1, 1) - 1
         bounds = pg_se_bounds(target, nprob, [0.02 * reference.mean_precision])
@@ -237,8 +263,10 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         nbatches, nlength = 40, 2_500
         probe_bins = bin_predictors(bs.data, probes)
         function functionals(trees, v)
-            f = [sum(state.tree.value[leaf_node(state.tree, probe_bins, q)] for state in trees)
-                 for q in 1:size(probes, 1)]
+            f = [
+                sum(state.tree.value[leaf_node(state.tree, probe_bins, q)] for state in trees)
+                    for q in 1:size(probes, 1)
+            ]
             return vcat(f, 1 / v, sum(state.tree.nleaves for state in trees))
         end
         sample!(bs, 1_000)
@@ -250,31 +278,35 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         mh ./= nlength
         v = Ref(lambda)
         gaussian(v) = mu -> -sum(abs2, ystar .- mu) / (2v)
-        s = ParticleGibbsSampler(X, gaussian(lambda); leaf_sd = sqrt(tau2), ntrees = m,
-            seed = 2026112907)
+        s = ParticleGibbsSampler(
+            X, gaussian(lambda); leaf_sd = sqrt(tau2), ntrees = m,
+            seed = 2026112907
+        )
         outer_rng = Xoshiro(2026112908)
         pg = zeros(nbatches, size(probes, 1) + 2)
-        for sweep in 1:(1_000+nbatches*nlength)
+        for sweep in 1:(1_000 + nbatches * nlength)
             sample!(s, 1)
             v[] = draw_noise_variance(outer_rng, nu, lambda, n, sum(abs2, ystar .- s.mu))
             set_loglikelihood!(s, gaussian(v[]))
             sweep > 1_000 || continue
-            pg[(sweep-1_001)÷nlength+1, :] .+= functionals(s.trees, v[])
+            pg[(sweep - 1_001) ÷ nlength + 1, :] .+= functionals(s.trees, v[])
         end
         pg ./= nlength
         a, se_a = m3_batch_summary(mh)
         b, se_b = m3_batch_summary(pg)
         z = abs.(a .- b) ./ sqrt.(se_a .^ 2 .+ se_b .^ 2)
         if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
-            println(stderr, "  particle Gibbs against MH: |z| ", round.(z; digits = 2),
-                ", se ", round.(sqrt.(se_a .^ 2 .+ se_b .^ 2); digits = 4))
+            println(
+                stderr, "  particle Gibbs against MH: |z| ", round.(z; digits = 2),
+                ", se ", round.(sqrt.(se_a .^ 2 .+ se_b .^ 2); digits = 4)
+            )
         end
         @test maximum(z) <= PG_Z
         # Informative: probe means to 0.01 on the transformed scale, the
         # precision to 2 per cent, the number of leaves to 0.1.
         se = sqrt.(se_a .^ 2 .+ se_b .^ 2)
         @test all(se[1:size(probes, 1)] .<= 0.01)
-        @test se[end-1] <= 0.02 * a[end-1]
+        @test se[end - 1] <= 0.02 * a[end - 1]
         @test se[end] <= 0.1
     end
 
@@ -283,7 +315,7 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         logw = [-Inf, 0.3, -1.0, -Inf, 2.0]
         top, total = BART._pg_weight_total(logw)
         @test top == 2.0
-        @test total ≈ exp(0.3 - 2) + exp(-3) + 1 rtol = 1e-15
+        @test total ≈ exp(0.3 - 2) + exp(-3) + 1 rtol = 1.0e-15
         rng = Xoshiro(20261206)
         draws = [BART._pg_draw_index(rng, logw, top, total) for _ in 1:2_000]
         @test all(in((2, 3, 5)), draws)
@@ -291,8 +323,10 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         # likelihood went from -Inf to a finite value has the increment +Inf;
         # with it the draw once returned the index 0 (a BoundsError on the
         # particles, docs CI 2026-12-06). NaN likewise.
-        for bad in ([Inf, 0.0, 0.0, -2.0], [0.0, NaN, -1.0], [-Inf, NaN],
-            [Inf, -Inf, -Inf], [Inf, Inf])
+        for bad in (
+                [Inf, 0.0, 0.0, -2.0], [0.0, NaN, -1.0], [-Inf, NaN],
+                [Inf, -Inf, -Inf], [Inf, Inf],
+            )
             @test_throws BART.NumericalStateError BART._pg_weight_total(bad)
         end
         @test_throws ArgumentError BART._pg_weight_total([-Inf, -Inf])
@@ -303,15 +337,23 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         ll(mu) = -sum(abs2, mu .- 1)
         @test_throws ArgumentError ParticleGibbsSampler(X, ll)               # no leaf_sd
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = -1.0)
-        @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0, ntrees = 2,
-            batch = 3)
-        @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0,
-            leaf_refresh = :gibbs)
-        @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0,
-            leaf_proposal = :residual_mean)
+        @test_throws ArgumentError ParticleGibbsSampler(
+            X, ll; leaf_sd = 1.0, ntrees = 2,
+            batch = 3
+        )
+        @test_throws ArgumentError ParticleGibbsSampler(
+            X, ll; leaf_sd = 1.0,
+            leaf_refresh = :gibbs
+        )
+        @test_throws ArgumentError ParticleGibbsSampler(
+            X, ll; leaf_sd = 1.0,
+            leaf_proposal = :residual_mean
+        )
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0, nparticles = 1)
-        @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 1.0, seed = 1,
-            rng = Xoshiro(1))
+        @test_throws ArgumentError ParticleGibbsSampler(
+            X, ll; leaf_sd = 1.0, seed = 1,
+            rng = Xoshiro(1)
+        )
         @test_throws ArgumentError ParticleGibbsSampler(X, mu -> NaN; leaf_sd = 1.0)
         @test_throws ArgumentError ParticleGibbsSampler(X, mu -> "x"; leaf_sd = 1.0)
         @test_throws ArgumentError ParticleGibbsSampler(randn(3), ll; leaf_sd = 1.0)
@@ -324,8 +366,10 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         @test a.mu == b.mu && a.seed == UInt64(9)
         c = ParticleGibbsSampler(X, ll; leaf_sd = 0.5, ntrees = 3, rng = Xoshiro(9))
         @test c.seed === nothing
-        @test occursin("ParticleGibbsSampler{Float64}(12 observations, 1 predictors, 3 trees",
-            sprint(show, a))
+        @test occursin(
+            "ParticleGibbsSampler{Float64}(12 observations, 1 predictors, 3 trees",
+            sprint(show, a)
+        )
         # The state is consistent: per-tree values, their sum and the trees.
         for (j, state) in enumerate(a.trees)
             @test validate_state(state, a.ensemble.data, a.ensemble.prior)
@@ -347,8 +391,10 @@ pg_se_bounds(target, nprob, extra_bounds = Float64[]) =
         set_loglikelihood!(e, mu -> -Inf)
         @test_throws ArgumentError sample!(e, 1)
 
-        fit = bart_particle_gibbs(X, ll; leaf_sd = 0.5, ntrees = 3, nburn = 5, nsave = 7, nthin = 2,
-            seed = 3)
+        fit = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.5, ntrees = 3, nburn = 5, nsave = 7, nthin = 2,
+            seed = 3
+        )
         @test size(fit.draws) == (12, 7) && length(fit.forests) == 7
         @test fitted(fit) ≈ vec(sum(fit.draws; dims = 2)) ./ 7
         @test predict(fit, X; draws = true)[:, 1, :] ≈ permutedims(fit.draws)

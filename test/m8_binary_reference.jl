@@ -59,8 +59,10 @@ The exact posterior of the binary model with one tree on the support `s`,
 link distribution function `cdf`: the trees, their posterior probabilities
 and the posterior class probability at each probe.
 """
-function posterior(s, labels, offset, tau2, probes; cdf, nodes = 80,
-    enumerated = TreeReference.enumerate_trees(s))
+function posterior(
+        s, labels, offset, tau2, probes; cdf, nodes = 80,
+        enumerated = TreeReference.enumerate_trees(s)
+    )
     trees = first.(enumerated)
     prior = last.(enumerated)
     logpost = Float64[]
@@ -74,8 +76,10 @@ function posterior(s, labels, offset, tau2, probes; cdf, nodes = 80,
     probabilities = exp.(logpost .- top)
     probabilities ./= sum(probabilities)
     probe_mean = sum(probabilities[k] .* probe_given[k] for k in eachindex(trees))
-    return (trees = trees, states = [(i,) for i in eachindex(trees)],
-        probabilities = probabilities, probe_mean = probe_mean)
+    return (
+        trees = trees, states = [(i,) for i in eachindex(trees)],
+        probabilities = probabilities, probe_mean = probe_mean,
+    )
 end
 
 end # module

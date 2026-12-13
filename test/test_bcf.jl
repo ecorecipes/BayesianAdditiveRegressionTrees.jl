@@ -35,7 +35,7 @@ function bcf_design(support, tree)
         variable, k, left, right = t
         l, r = TreeReference.split_rows(support, rows, variable, k)
         walk(left, l)
-        walk(right, r)
+        return walk(right, r)
     end
     walk(tree, collect(1:n))
     D = zeros(n, count[])
@@ -58,8 +58,10 @@ end
         X = reshape(collect(0.0:6.0), 7, 1)
         z = [0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0]
         y = [0.1, 0.9, 0.7, -0.2, 1.6, 0.4, 1.9]
-        kw = (; propensity = nothing, ntrees_mu = 1, ntrees_tau = 1, max_depth_mu = 1,
-            max_depth_tau = 1)
+        kw = (;
+            propensity = nothing, ntrees_mu = 1, ntrees_tau = 1, max_depth_mu = 1,
+            max_depth_tau = 1,
+        )
         # The prior constants: transformed response, leaf variances
         # 0.25 / (k^2 m) and the calibrated noise prior, from the samplers
         # bcf builds.
@@ -69,10 +71,14 @@ end
         nu, lambda = model.nu, model.lambda
         t_mu = 0.25 / (2.0^2 * 1)
         t_tau = 0.25 / (2.0^2 * 1)
-        s_mu = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0, 1,
-            1, ones(1))
-        s_tau = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.25, 3.0, 1,
-            1, ones(1))
+        s_mu = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0, 1,
+            1, ones(1)
+        )
+        s_tau = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.25, 3.0, 1,
+            1, ones(1)
+        )
         trees_mu = TreeReference.enumerate_trees(s_mu)
         trees_tau = TreeReference.enumerate_trees(s_tau)
         @test length(trees_mu) == length(trees_tau) == 7
@@ -80,8 +86,10 @@ end
         intervals = 4000
         u = range(-25.0, 15.0; length = intervals + 1)
         h = step(u)
-        weights = [i == 1 || i == intervals + 1 ? 1.0 : (iseven(i) ? 4.0 : 2.0)
-                   for i in 1:intervals+1] .* (h / 3)
+        weights = [
+            i == 1 || i == intervals + 1 ? 1.0 : (iseven(i) ? 4.0 : 2.0)
+                for i in 1:(intervals + 1)
+        ] .* (h / 3)
         a, b = nu / 2, nu * lambda / 2
         log_prior_v = a * log(b) - BART.loggamma(a) .- a .* u .- b ./ exp.(u)
         nm, nt = length(trees_mu), length(trees_tau)
@@ -112,23 +120,25 @@ end
             for d in 1:fit.nsave
                 i = index_mu[tree_key(fit.mu_trees[d][1])]
                 j = index_tau[tree_key(fit.tau_trees[d][1])]
-                freq[(j-1)*nm+i, c] += 1 / fit.nsave
+                freq[(j - 1) * nm + i, c] += 1 / fit.nsave
             end
             vmean[c] = mean((fit.sigma ./ scale) .^ 2)
         end
         got = vec(mean(freq; dims = 2))
         se = vec(std(freq; dims = 2)) ./ sqrt(chains)
         want = vec(exact)
-        zscores = abs.(got .- want) ./ max.(se, 1e-12)
-        @test maximum(zscores[want .> 1e-3]) < BCF_Z
-        @test all(got[want .<= 1e-3] .< 5e-3)
+        zscores = abs.(got .- want) ./ max.(se, 1.0e-12)
+        @test maximum(zscores[want .> 1.0e-3]) < BCF_Z
+        @test all(got[want .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
         se_v = std(vmean) / sqrt(chains)
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  bcf, exact joint posterior: worst |z| = ",
-                round(maximum(zscores[want .> 1e-3]); digits = 2), ", largest se = ",
-                round(maximum(se); digits = 4), ", |z| of E[v] = ",
-                round(abs(mean(vmean) - mean_v) / se_v; digits = 2))
+            println(
+            "  bcf, exact joint posterior: worst |z| = ",
+            round(maximum(zscores[want .> 1.0e-3]); digits = 2), ", largest se = ",
+            round(maximum(se); digits = 4), ", |z| of E[v] = ",
+            round(abs(mean(vmean) - mean_v) / se_v; digits = 2)
+        )
         @test abs(mean(vmean) - mean_v) / se_v < BCF_Z
         @test se_v < 0.05 * mean_v
         # The same frequencies are far from the posterior without the
@@ -144,7 +154,7 @@ end
         end
         wrong = exp.(wrong .- maximum(wrong))
         wrong ./= sum(wrong)
-        @test maximum(abs.(got .- vec(wrong)) ./ max.(se, 1e-12)) > 20
+        @test maximum(abs.(got .- vec(wrong)) ./ max.(se, 1.0e-12)) > 20
 
         # Backlog gap 11: chains started by five grow-from-root sweeps of
         # both forests and no other burn-in target the same posterior.
@@ -157,23 +167,25 @@ end
             for d in 1:fit.nsave
                 i = index_mu[tree_key(fit.mu_trees[d][1])]
                 j = index_tau[tree_key(fit.tau_trees[d][1])]
-                freq_w[(j-1)*nm+i, c] += 1 / fit.nsave
+                freq_w[(j - 1) * nm + i, c] += 1 / fit.nsave
             end
             vmean_w[c] = mean((fit.sigma ./ scale) .^ 2)
         end
         got_w = vec(mean(freq_w; dims = 2))
         se_w = vec(std(freq_w; dims = 2)) ./ sqrt(chains)
-        z_w = abs.(got_w .- want) ./ max.(se_w, 1e-12)
-        @test maximum(z_w[want .> 1e-3]) < BCF_Z
-        @test all(got_w[want .<= 1e-3] .< 5e-3)
+        z_w = abs.(got_w .- want) ./ max.(se_w, 1.0e-12)
+        @test maximum(z_w[want .> 1.0e-3]) < BCF_Z
+        @test all(got_w[want .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se_w) < 0.01
         se_vw = std(vmean_w) / sqrt(chains)
         @test abs(mean(vmean_w) - mean_v) / se_vw < BCF_Z
         @test se_vw < 0.05 * mean_v
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  bcf after grow-from-root: worst |z| = ",
-                round(maximum(z_w[want .> 1e-3]); digits = 2), ", |z| of E[v] = ",
-                round(abs(mean(vmean_w) - mean_v) / se_vw; digits = 2))
+            println(
+            "  bcf after grow-from-root: worst |z| = ",
+            round(maximum(z_w[want .> 1.0e-3]); digits = 2), ", |z| of E[v] = ",
+            round(abs(mean(vmean_w) - mean_v) / se_vw; digits = 2)
+        )
     end
 
     @testset "recovery of heterogeneous effects" begin
@@ -185,8 +197,10 @@ end
         effect = 1.0 .+ 2.0 .* (X[:, 2] .> 0.5)
         mu = 2.0 .* X[:, 1] .+ sin.(3 .* X[:, 3])
         y = mu .+ effect .* z .+ 0.3 .* randn(rng, n)
-        fit = bcf(X, z, y; propensity, ntrees_mu = 50, ntrees_tau = 20, nsave = 500,
-            nburn = 500, seed = 11)
+        fit = bcf(
+            X, z, y; propensity, ntrees_mu = 50, ntrees_tau = 20, nsave = 500,
+            nburn = 500, seed = 11
+        )
         draws = ate(fit)
         lo, hi = sort(draws)[[13, 488]]
         @test lo < mean(effect) < hi
@@ -209,8 +223,10 @@ end
         z = X[:, 1] .+ randn(rng, n)
         slope = 0.5 .+ X[:, 2]
         y = X[:, 1] .+ slope .* z .+ 0.2 .* randn(rng, n)
-        fit = bcf(X, z, y; propensity = X[:, 1], ntrees_mu = 30, ntrees_tau = 20, nsave = 400,
-            nburn = 400, seed = 12)
+        fit = bcf(
+            X, z, y; propensity = X[:, 1], ntrees_mu = 30, ntrees_tau = 20, nsave = 400,
+            nburn = 400, seed = 12
+        )
         c = vec(mean(cate(fit); dims = 2))
         @test cor(c, slope) > 0.8
         @test abs(mean(ate(fit)) - mean(slope)) < 0.1
@@ -231,8 +247,10 @@ end
         @test size(cate(a)) == (50, 20) && length(ate(a)) == 20
         @test ate(a) ≈ vec(mean(cate(a); dims = 1))
         # The propensity is a required keyword.
-        @test_throws UndefKeywordError bcf(X, z, y; ntrees_mu = 2, ntrees_tau = 2, nsave = 2,
-            nburn = 0)
+        @test_throws UndefKeywordError bcf(
+            X, z, y; ntrees_mu = 2, ntrees_tau = 2, nsave = 2,
+            nburn = 0
+        )
         @test_throws ArgumentError bcf(X, z[1:49], y; kw...)
         @test_throws ArgumentError bcf(X, [NaN; z[2:end]], y; kw...)
         @test_throws ArgumentError bcf(X, z, y; kw..., propensity = fill(0.5, 49))
@@ -252,8 +270,10 @@ end
         X = reshape(collect(0.01:0.02:0.99), 50, 1)
         z = repeat([0.0, 1.0], 25)
         y = vec(X) .+ 2 .* z
-        kw = (; propensity = nothing, ntrees_mu = 2, ntrees_tau = 2, nsave = 2, nburn = 0,
-            seed = 1)
+        kw = (;
+            propensity = nothing, ntrees_mu = 2, ntrees_tau = 2, nsave = 2, nburn = 0,
+            seed = 1,
+        )
         function refusal(f)
             try
                 f()
@@ -270,27 +290,44 @@ end
             (() -> bcf(X, fill(1, 50), y; kw...), "the treatment Z", "1"),
             (() -> bcf(X, trues(50), y; kw...), "the treatment Z", "true"),
             (() -> bcf(X, falses(50), y; kw...), "the treatment Z", "false"),
-            (() -> bcf(X, ones(50), y; kw..., adaptive_coding = true), "the treatment Z",
-                "1.0"),
-            (() -> bcf(X, zeros(50), y; kw..., sample_leaf_scale_tau = :half_normal),
-                "the treatment Z", "0.0"),
-            (() -> bcf(X, ones(50), y .> 1; kw..., outcome = ProbitOutcome()),
-                "the treatment Z", "1.0"),
+            (
+                () -> bcf(X, ones(50), y; kw..., adaptive_coding = true), "the treatment Z",
+                "1.0",
+            ),
+            (
+                () -> bcf(X, zeros(50), y; kw..., sample_leaf_scale_tau = :half_normal),
+                "the treatment Z", "0.0",
+            ),
+            (
+                () -> bcf(X, ones(50), y .> 1; kw..., outcome = ProbitOutcome()),
+                "the treatment Z", "1.0",
+            ),
             (() -> bcf(X, hcat(z, ones(50)), y; kw...), "treatment column 2 of Z", "1.0"),
-            (() -> bcf(X, hcat(fill(0.0, 50), z), y; kw...), "treatment column 1 of Z",
-                "0.0"),
-            (() -> bcf(X, hcat(ones(50), vec(X)), y; kw..., groups = repeat(1:2, 25)),
-                "treatment column 1 of Z", "1.0"),
-            (() -> bcf(X, hcat(Int.(z), fill(-3, 50)), y .> 1; kw...,
-                outcome = ProbitOutcome()), "treatment column 2 of Z", "-3"))
+            (
+                () -> bcf(X, hcat(fill(0.0, 50), z), y; kw...), "treatment column 1 of Z",
+                "0.0",
+            ),
+            (
+                () -> bcf(X, hcat(ones(50), vec(X)), y; kw..., groups = repeat(1:2, 25)),
+                "treatment column 1 of Z", "1.0",
+            ),
+            (
+                () -> bcf(
+                    X, hcat(Int.(z), fill(-3, 50)), y .> 1; kw...,
+                    outcome = ProbitOutcome()
+                ), "treatment column 2 of Z", "-3",
+            ),
+        )
         for (f, what, value) in cases
             msg = refusal(f)
             @test msg !== nothing
             msg === nothing && continue
             @test startswith(msg, what * " is constant over the 50 training rows")
             @test occursin("(every row is $value)", msg)
-            @test occursin("cannot be estimated from data in which the treatment never varies",
-                msg)
+            @test occursin(
+                "cannot be estimated from data in which the treatment never varies",
+                msg
+            )
         end
         # A treatment that varies is accepted, and prediction at a constant
         # treatment (a counterfactual) is not affected.

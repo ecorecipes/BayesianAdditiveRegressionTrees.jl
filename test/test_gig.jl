@@ -23,16 +23,18 @@ end
 @testset "GIG draws on the log scale" begin
     rng = StableRNG(22)
     N = 40_000
-    for (eta, a, b) in ((-3.2, 1.5, 0.7), (0.0, 2.0, 2.0), (25.0, 16.0, 30.0),
-        (-16.8, 16.8, 0.05), (0.4, 1e-3, 5.0),
-        # The coding scale move: eta = 1 - r/2, a = chi/2 about r/2, b = Bs.
-        (-1.5, 2.3, 0.8), (-24.5, 26.0, 1.1), (-149.5, 152.0, 0.9), (-299.0, 290.0, 1.3),
-        # V-S1 with the intercept: eta = a_s + 1/2, a = tau_0^2/(2 V0).
-        (2.0, 0.05, 1.7))
+    for (eta, a, b) in (
+            (-3.2, 1.5, 0.7), (0.0, 2.0, 2.0), (25.0, 16.0, 30.0),
+            (-16.8, 16.8, 0.05), (0.4, 1.0e-3, 5.0),
+            # The coding scale move: eta = 1 - r/2, a = chi/2 about r/2, b = Bs.
+            (-1.5, 2.3, 0.8), (-24.5, 26.0, 1.1), (-149.5, 152.0, 0.9), (-299.0, 290.0, 1.3),
+            # V-S1 with the intercept: eta = a_s + 1/2, a = tau_0^2/(2 V0).
+            (2.0, 0.05, 1.7),
+        )
         draws = [BART._rand_log_gig(rng, eta, a, b) for _ in 1:N]
         logp(u) = eta * u - a * exp(-u) - b * exp(u)
         centre = log((eta + sqrt(eta^2 + 4a * b)) / (2b))
-        grid = range(centre - 40, centre + 40; step = 1e-3)
+        grid = range(centre - 40, centre + 40; step = 1.0e-3)
         lp = logp.(grid)
         w = exp.(lp .- gig_logsumexp(lp))
         mu = sum(w .* grid)
@@ -42,7 +44,7 @@ end
         for p in (0.05, 0.25, 0.5, 0.75, 0.95)
             k = searchsortedfirst(cdf, p)
             @test abs(mean(draws .<= grid[k]) - cdf[k]) / sqrt(cdf[k] * (1 - cdf[k]) / N) <
-                  GIG_Z
+                GIG_Z
         end
         # Negative control: the density with eta + 1.
         lw = [(eta + 1) * u - a * exp(-u) - b * exp(u) for u in grid]

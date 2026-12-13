@@ -79,7 +79,7 @@ struct FlexFit
     levels::Vector{Vector{String}}
     ensembles::Vector{Vector{String}}
     modifier_names::Vector{String}
-    nesting::Vector{Tuple{String,String}}
+    nesting::Vector{Tuple{String, String}}
     ntrees::Vector{Int}
     alpha::Vector{Float64}
     beta::Vector{Float64}
@@ -89,12 +89,14 @@ struct FlexFit
     lambda::Float64
     sigest::Float64
     sigma::Matrix{Float64}
-    varcounts::Array{Int,4}
+    varcounts::Array{Int, 4}
     fitted_mean::Vector{Float64}
-    probe_draws::Array{Float64,3}
-    probe_coefficients::Array{Float64,4}
-    acceptance::NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed, :prune_accepted),
-        NTuple{4,Int}}
+    probe_draws::Array{Float64, 3}
+    probe_coefficients::Array{Float64, 4}
+    acceptance::NamedTuple{
+        (:grow_proposed, :grow_accepted, :prune_proposed, :prune_accepted),
+        NTuple{4, Int},
+    }
     seed::UInt64
     nburn::Int
     nthin::Int
@@ -112,25 +114,31 @@ struct FlexFit
     sparse::Bool
     sparse_a::Float64
     sparse_b::Float64
-    split_probabilities::Array{Float64,4}
-    concentration::Array{Float64,3}
+    split_probabilities::Array{Float64, 4}
+    concentration::Array{Float64, 3}
     sigma_fitted_mean::Vector{Float64}
-    probe_sigma::Array{Float64,3}
+    probe_sigma::Array{Float64, 3}
 end
 
 _flex_heteroskedastic(fit::FlexFit) = !isempty(fit.variance_ensemble)
 
 function Base.show(io::IO, fit::FlexFit)
     nsave, nchains = size(fit.sigma)
-    print(io, "FlexFit(", fit.outcome, _flex_heteroskedastic(fit) ? ", heteroskedastic" : "",
+    return print(
+        io, "FlexFit(", fit.outcome, _flex_heteroskedastic(fit) ? ", heteroskedastic" : "",
         ", ", length(fit.names), " predictors, ", length(fit.ensembles),
-        " ensemble(s), ", nsave, " draws × ", nchains, " chain(s))")
+        " ensemble(s), ", nsave, " draws × ", nchains, " chain(s))"
+    )
 end
 
 function _flex_per_ensemble(name::AbstractString, value, R::Int)
     if value isa AbstractVector
-        length(value) == R || throw(ArgumentError("$name must be a scalar or have one " *
-            "entry per ensemble ($R), got length $(length(value))"))
+        length(value) == R || throw(
+            ArgumentError(
+                "$name must be a scalar or have one " *
+                    "entry per ensemble ($R), got length $(length(value))"
+            )
+        )
         return collect(value)
     end
     return fill(value, R)
@@ -144,10 +152,18 @@ function _flex_modifiers(Z, n::Int)
     names, columns = _flex_columns(Z, "Z")
     out = Vector{Float64}[]
     for (name, column) in zip(names, columns)
-        length(column) == n || throw(ArgumentError("modifier $name has $(length(column)) " *
-            "rows, but X has $n"))
-        push!(out, [_flex_numeric_value("Z column " * name, x, i) for (i, x) in
-                    enumerate(column)])
+        length(column) == n || throw(
+            ArgumentError(
+                "modifier $name has $(length(column)) " *
+                    "rows, but X has $n"
+            )
+        )
+        push!(
+            out, [
+                _flex_numeric_value("Z column " * name, x, i) for (i, x) in
+                    enumerate(column)
+            ]
+        )
     end
     return [Z isa AbstractMatrix ? "z$k" : names[k] for k in eachindex(names)], out
 end
@@ -157,18 +173,26 @@ _flex_sd(x) = (m = sum(x) / length(x); sqrt(sum(abs2, x .- m) / (length(x) - 1))
 # The design of the least-squares noise estimate: numeric predictors (codes
 # of ordered columns), indicators of all but the first level of each
 # categorical predictor, and the modifiers.
-function _flex_sigest_design(layout::_FlexLayout, X, codes::Matrix{Int32},
-    modifiers::Vector{Vector{Float64}})
+function _flex_sigest_design(
+        layout::_FlexLayout, X, codes::Matrix{Int32},
+        modifiers::Vector{Vector{Float64}}
+    )
     names, columns = _flex_columns(X, "X")
     n = size(codes, 1)
     cols = Vector{Float64}[]
     for j in eachindex(layout.names)
         if layout.kind[j] === :numeric
             column = columns[findfirst(==(layout.names[j]), names)]
-            push!(cols, [_flex_ordered_or_numeric(layout.names[j], layout.ordered_levels[j], x,
-                i) for (i, x) in enumerate(column)])
+            push!(
+                cols, [
+                    _flex_ordered_or_numeric(
+                        layout.names[j], layout.ordered_levels[j], x,
+                        i
+                    ) for (i, x) in enumerate(column)
+                ]
+            )
         else
-            for k in 1:_flex_nlevels(layout, j)-1
+            for k in 1:(_flex_nlevels(layout, j) - 1)
                 push!(cols, Float64[codes[i, j] == k for i in 1:n])
             end
         end
@@ -371,36 +395,54 @@ julia> size(probit.split_probabilities), size(probit.concentration)
 ((50, 1, 1, 1), (50, 1, 1))
 ```
 """
-function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
-    categorical = nothing, ordered = nothing, missing_level::Bool = false,
-    adjacency = nothing, graph_cut::Symbol = :uniform_edge, nest_variables::Bool = false,
-    nest_option::Integer = 3, nest_levels::Bool = false,
-    outcome = GaussianOutcome(), variance_ensemble = nothing,
-    sparse::Bool = false, sparse_a::Real = 0.5, sparse_b::Real = 1.0, ntrees = 50,
-    alpha = 0.95, beta = 2.0, leaf_sd = nothing, leaf_mean = nothing, nu = nothing,
-    calibration_q = nothing, sigest = nothing, cutpoints = nothing,
-    standardize_modifiers::Bool = true, nburn = 1000, nsave = 1000, nthin = 1,
-    nchains = 1, keep_trees::Bool = true, probes = nothing, probes_Z = nothing,
-    seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing)
-    _refuse_observation_weights("bart_flex", weights, weight_convention; planned = true,
-        reason = "the weighted kernel of the subset rules is not implemented")
+function bart_flex(
+        X, y::AbstractVector; Z = nothing, ensembles = nothing,
+        categorical = nothing, ordered = nothing, missing_level::Bool = false,
+        adjacency = nothing, graph_cut::Symbol = :uniform_edge, nest_variables::Bool = false,
+        nest_option::Integer = 3, nest_levels::Bool = false,
+        outcome = GaussianOutcome(), variance_ensemble = nothing,
+        sparse::Bool = false, sparse_a::Real = 0.5, sparse_b::Real = 1.0, ntrees = 50,
+        alpha = 0.95, beta = 2.0, leaf_sd = nothing, leaf_mean = nothing, nu = nothing,
+        calibration_q = nothing, sigest = nothing, cutpoints = nothing,
+        standardize_modifiers::Bool = true, nburn = 1000, nsave = 1000, nthin = 1,
+        nchains = 1, keep_trees::Bool = true, probes = nothing, probes_Z = nothing,
+        seed = nothing, rng = nothing, weights = nothing, weight_convention = nothing
+    )
+    _refuse_observation_weights(
+        "bart_flex", weights, weight_convention; planned = true,
+        reason = "the weighted kernel of the subset rules is not implemented"
+    )
     model = _flex_outcome_model(outcome)
     hetero = variance_ensemble !== nothing
-    hetero && model !== :gaussian && throw(ArgumentError("variance_ensemble needs a " *
-        "Gaussian outcome, got outcome = $(repr(outcome))"))
+    hetero && model !== :gaussian && throw(
+        ArgumentError(
+            "variance_ensemble needs a " *
+                "Gaussian outcome, got outcome = $(repr(outcome))"
+        )
+    )
     homoskedastic_gaussian = model === :gaussian && !hetero
     if !homoskedastic_gaussian
         for (name, value) in (("nu", nu), ("calibration_q", calibration_q), ("sigest", sigest))
-            value === nothing || throw(ArgumentError("$name applies to the homoskedastic " *
-                "Gaussian model only (it calibrates the prior of a single noise variance); " *
-                "got $name = $(repr(value)) with " * (hetero ? "variance_ensemble" :
-                "outcome = $(repr(outcome))")))
+            value === nothing || throw(
+                ArgumentError(
+                    "$name applies to the homoskedastic " *
+                        "Gaussian model only (it calibrates the prior of a single noise variance); " *
+                        "got $name = $(repr(value)) with " * (
+                        hetero ? "variance_ensemble" :
+                            "outcome = $(repr(outcome))"
+                    )
+                )
+            )
         end
     end
-    sparse && nest_variables && throw(ArgumentError("sparse = true cannot be combined " *
-        "with nest_variables = true: under the nested variable rule the variable is " *
-        "uniform over a nesting-dependent set and the sparse prior has no effect " *
-        "(flexBART ignores it there); set one of them to false"))
+    sparse && nest_variables && throw(
+        ArgumentError(
+            "sparse = true cannot be combined " *
+                "with nest_variables = true: under the nested variable rule the variable is " *
+                "uniform over a nesting-dependent set and the sparse prior has no effect " *
+                "(flexBART ignores it there); set one of them to false"
+        )
+    )
     a_u = _check_positive("sparse_a", sparse_a)
     b_u = _check_positive("sparse_b", sparse_b)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -411,17 +453,27 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     n = length(y)
     n >= 2 || throw(ArgumentError("y must have at least two observations, got $n"))
     for (name, column) in zip(names, columns)
-        length(column) == n || throw(ArgumentError("column $name of X has " *
-            "$(length(column)) rows, but y has $n"))
+        length(column) == n || throw(
+            ArgumentError(
+                "column $name of X has " *
+                    "$(length(column)) rows, but y has $n"
+            )
+        )
     end
-    layout = _flex_layout(names, columns, _name_list("categorical", categorical),
-        _ordered_spec(ordered), missing_level, cutpoints, adjacency)
+    layout = _flex_layout(
+        names, columns, _name_list("categorical", categorical),
+        _ordered_spec(ordered), missing_level, cutpoints, adjacency
+    )
     codes = _flex_encode(layout, X, "X")
     if nest_variables || nest_levels
         append!(layout.nesting, _flex_detect_nesting(layout, codes))
-        isempty(layout.nesting) && throw(ArgumentError("nest_variables or nest_levels " *
-            "was requested, but no categorical predictor is nested in another in the " *
-            "training rows"))
+        isempty(layout.nesting) && throw(
+            ArgumentError(
+                "nest_variables or nest_levels " *
+                    "was requested, but no categorical predictor is nested in another in the " *
+                    "training rows"
+            )
+        )
     end
     labels = Bool[]
     if model === :gaussian
@@ -445,11 +497,11 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     zs = Vector{Vector{Float64}}(undef, R)
     zs[1] = ones(n)
     for r in 2:R
-        m = modifiers[r-1]
+        m = modifiers[r - 1]
         if standardize_modifiers
             zmean[r] = sum(m) / n
             zsd[r] = _flex_sd(m)
-            zsd[r] > 0 || throw(ArgumentError("modifier $(modifier_names[r-1]) is constant"))
+            zsd[r] > 0 || throw(ArgumentError("modifier $(modifier_names[r - 1]) is constant"))
         end
         zs[r] = (m .- zmean[r]) ./ zsd[r]
     end
@@ -457,33 +509,53 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     predictor_index(name) = begin
         key = name isa Symbol ? String(name) : name
         j = findfirst(==(key), names)
-        j === nothing && throw(ArgumentError("ensembles names $(repr(name)), which " *
-            "is not a column of X"))
+        j === nothing && throw(
+            ArgumentError(
+                "ensembles names $(repr(name)), which " *
+                    "is not a column of X"
+            )
+        )
         j
     end
     sets = if ensembles === nothing
         [collect(1:length(names)) for _ in 1:R]
     else
-        length(ensembles) == R || throw(ArgumentError("ensembles must have one entry per " *
-            "ensemble ($R: the intercept and $(R - 1) modifier(s)), got $(length(ensembles))"))
+        length(ensembles) == R || throw(
+            ArgumentError(
+                "ensembles must have one entry per " *
+                    "ensemble ($R: the intercept and $(R - 1) modifier(s)), got $(length(ensembles))"
+            )
+        )
         map(set -> map(predictor_index, collect(set)), ensembles)
     end
     if hetero
         vset = if variance_ensemble === :all
             collect(1:length(names))
-        elseif variance_ensemble isa Union{AbstractVector,Tuple,AbstractSet}
-            isempty(variance_ensemble) && throw(ArgumentError("variance_ensemble must name " *
-                "at least one predictor"))
+        elseif variance_ensemble isa Union{AbstractVector, Tuple, AbstractSet}
+            isempty(variance_ensemble) && throw(
+                ArgumentError(
+                    "variance_ensemble must name " *
+                        "at least one predictor"
+                )
+            )
             map(predictor_index, collect(variance_ensemble))
         else
-            throw(ArgumentError("variance_ensemble must be a collection of predictor names " *
-                "or :all, got $(repr(variance_ensemble))"))
+            throw(
+                ArgumentError(
+                    "variance_ensemble must be a collection of predictor names " *
+                        "or :all, got $(repr(variance_ensemble))"
+                )
+            )
         end
         push!(sets, vset)
     end
     for set in sets
-        allunique(set) || throw(ArgumentError("an ensemble names a predictor twice: " *
-            "$(names[set])"))
+        allunique(set) || throw(
+            ArgumentError(
+                "an ensemble names a predictor twice: " *
+                    "$(names[set])"
+            )
+        )
     end
     M = [_check_integer("ntrees", m; min = 1) for m in _flex_per_ensemble("ntrees", ntrees, Rtot)]
     alphas = Float64.(_flex_per_ensemble("alpha", alpha, Rtot))
@@ -492,9 +564,13 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
         out = zeros(Rtot)
         if model !== :gaussian
             share = count(labels) / n
-            0 < share < 1 || throw(ArgumentError("the default leaf_mean of a binary model " *
-                "is F^-1(mean(y)) / ntrees, which needs both labels in y; got " *
-                "$(count(labels)) ones out of $n; supply leaf_mean"))
+            0 < share < 1 || throw(
+                ArgumentError(
+                    "the default leaf_mean of a binary model " *
+                        "is F^-1(mean(y)) / ntrees, which needs both labels in y; got " *
+                        "$(count(labels)) ones out of $n; supply leaf_mean"
+                )
+            )
             q = model === :probit ? _normal_quantile(share) : _logistic_quantile(share)
             out[1] = q / M[1]
         end
@@ -505,8 +581,10 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     end
     taus = if leaf_sd === nothing
         out = if R == 1
-            [model === :gaussian ? (maximum(ytil) - minimum(ytil)) / (4 * sqrt(M[1])) :
-             1 / sqrt(M[1])]
+            [
+                model === :gaussian ? (maximum(ytil) - minimum(ytil)) / (4 * sqrt(M[1])) :
+                    1 / sqrt(M[1]),
+            ]
         else
             [0.5 / sqrt(M[r]) for r in 1:R]
         end
@@ -515,9 +593,13 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     else
         [_check_positive("leaf_sd", s) for s in _flex_per_ensemble("leaf_sd", leaf_sd, Rtot)]
     end
-    priors = [_FlexRulePrior(layout, sets[r]; alpha = alphas[r], beta = betas[r],
-        graph_cut = graph_cut, nest_v = nest_variables, nest_option = nest_option,
-        nest_c = nest_levels) for r in 1:Rtot]
+    priors = [
+        _FlexRulePrior(
+            layout, sets[r]; alpha = alphas[r], beta = betas[r],
+            graph_cut = graph_cut, nest_v = nest_variables, nest_option = nest_option,
+            nest_c = nest_levels
+        ) for r in 1:Rtot
+    ]
 
     nu_value, lambda, sigest_value = NaN, NaN, NaN
     if homoskedastic_gaussian
@@ -527,8 +609,10 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
         else
             _check_positive("sigest", sigest)
         end
-        lambda = calibrate_lambda(sigest_value / ysd, nu_value,
-            calibration_q === nothing ? 0.9 : calibration_q)
+        lambda = calibrate_lambda(
+            sigest_value / ysd, nu_value,
+            calibration_q === nothing ? 0.9 : calibration_q
+        )
     end
     realized_seed = _resolve_seed(seed, rng)
     probe_codes, probe_z = if probes === nothing
@@ -537,16 +621,22 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     else
         c = _flex_encode(layout, probes, "probes")
         _, pz = _flex_modifiers(probes_Z, size(c, 1))
-        length(pz) == R - 1 || throw(ArgumentError("the model has $(R - 1) modifier(s); " *
-            "probes_Z has $(length(pz))"))
+        length(pz) == R - 1 || throw(
+            ArgumentError(
+                "the model has $(R - 1) modifier(s); " *
+                    "probes_Z has $(length(pz))"
+            )
+        )
         c, pz
     end
     nprobe = size(probe_codes, 1)
 
     nsave_total = draws
     p = length(names)
-    trees = Matrix{Vector{Vector{_FlexTree}}}(undef, keep_trees ? nsave_total : 0,
-        keep_trees ? chains : 0)
+    trees = Matrix{Vector{Vector{_FlexTree}}}(
+        undef, keep_trees ? nsave_total : 0,
+        keep_trees ? chains : 0
+    )
     probe_draws = zeros(nsave_total, chains, nprobe)
     probe_coefficients = zeros(nsave_total, chains, nprobe, R)
     probe_sigma = hetero ? zeros(nsave_total, chains, nprobe) : zeros(0, 0, 0)
@@ -561,15 +651,25 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
     function run_chain(chain)
         local local_rng = _chain_rng(realized_seed, chain)
         local states = [sparse ? _FlexSparse(sets[r], p, a_u, b_u) : nothing for r in 1:Rtot]
-        local ens = [_flex_ensemble(priors[r], zs[r], M[r], taus[r], mus[r];
-            sparse = states[r]) for r in 1:R]
-        local variance = hetero ? _FlexVariance(_flex_ensemble(priors[Rtot], ones(n), M[Rtot],
-            taus[Rtot], mus[Rtot]; sparse = states[Rtot]), n) : nothing
-        local sampler = _FlexSampler(local_rng, codes, ytil, ens,
+        local ens = [
+            _flex_ensemble(
+                priors[r], zs[r], M[r], taus[r], mus[r];
+                sparse = states[r]
+            ) for r in 1:R
+        ]
+        local variance = hetero ? _FlexVariance(
+                _flex_ensemble(
+                    priors[Rtot], ones(n), M[Rtot],
+                    taus[Rtot], mus[Rtot]; sparse = states[Rtot]
+                ), n
+            ) : nothing
+        local sampler = _FlexSampler(
+            local_rng, codes, ytil, ens,
             homoskedastic_gaussian ? (sigest_value / ysd)^2 : 1.0,
             homoskedastic_gaussian ? nu_value : 3.0, homoskedastic_gaussian ? lambda : 1.0;
             fixed_sigma = !homoskedastic_gaussian, model = model, labels = labels,
-            variance = variance)
+            variance = variance
+        )
         local all_ens = hetero ? vcat(sampler.ensembles, [variance.ens]) : sampler.ensembles
         for _ in 1:warmup
             _flex_iterate!(sampler)
@@ -591,8 +691,10 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
                             raw[r] += tree.value[_flex_leaf(tree, probe_codes, q, e.prior.numeric)]
                         end
                     end
-                    local fq, bq = _flex_original_scale(raw, ymean, ysd, zmean, zsd,
-                        [probe_z[r][q] for r in 1:R-1])
+                    local fq, bq = _flex_original_scale(
+                        raw, ymean, ysd, zmean, zsd,
+                        [probe_z[r][q] for r in 1:(R - 1)]
+                    )
                     probe_draws[d, chain, q] = link(fq)
                     for r in 1:R
                         probe_coefficients[d, chain, q, r] = bq[r]
@@ -600,8 +702,12 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
                     if hetero
                         local lq = 0.0
                         for tree in variance.ens.trees
-                            lq += tree.value[_flex_leaf(tree, probe_codes, q,
-                                variance.ens.prior.numeric)]
+                            lq += tree.value[
+                                _flex_leaf(
+                                    tree, probe_codes, q,
+                                    variance.ens.prior.numeric
+                                ),
+                            ]
                         end
                         probe_sigma[d, chain, q] = ysd * exp(lq / 2)
                     end
@@ -646,48 +752,72 @@ function bart_flex(X, y::AbstractVector; Z = nothing, ensembles = nothing,
         foreach(wait, tasks)
     end
     fitted_mean = model === :gaussian ?
-                  ymean .+ ysd .* vec(sum(fitted_sums; dims = 2)) ./ (nsave_total * chains) :
-                  vec(sum(fitted_sums; dims = 2)) ./ (nsave_total * chains)
+        ymean .+ ysd .* vec(sum(fitted_sums; dims = 2)) ./ (nsave_total * chains) :
+        vec(sum(fitted_sums; dims = 2)) ./ (nsave_total * chains)
     sigma_fitted_mean = vec(sum(sigma_sums; dims = 2)) ./ (nsave_total * chains)
     total = vec(sum(counts; dims = 2))
-    return FlexFit(names, copy(layout.kind), [copy(l) for l in layout.levels],
+    return FlexFit(
+        names, copy(layout.kind), [copy(l) for l in layout.levels],
         [names[s] for s in sets[1:R]], modifier_names,
         [(names[f], names[c]) for (f, c, _) in layout.nesting], M, alphas, betas, taus, mus,
         nu_value, lambda, sigest_value, sig, varcounts, fitted_mean, probe_draws,
         probe_coefficients,
-        (grow_proposed = total[1], grow_accepted = total[2], prune_proposed = total[3],
-            prune_accepted = total[4]), realized_seed, warmup, step, layout, priors, ymean,
+        (
+            grow_proposed = total[1], grow_accepted = total[2], prune_proposed = total[3],
+            prune_accepted = total[4],
+        ), realized_seed, warmup, step, layout, priors, ymean,
         ysd, zmean, zsd, trees, model, hetero ? names[sets[Rtot]] : String[], sparse,
-        Float64(a_u), Float64(b_u), theta_draws, eta_draws, sigma_fitted_mean, probe_sigma)
+        Float64(a_u), Float64(b_u), theta_draws, eta_draws, sigma_fitted_mean, probe_sigma
+    )
 end
 
 # The model of an outcome object; the shift of a binary model is in the leaf
 # prior, so an offset (or LogitOutcome's tau_numerator) is refused.
 _flex_outcome_model(::GaussianOutcome) = :gaussian
 function _flex_outcome_model(outcome::ProbitOutcome)
-    outcome.offset === nothing || throw(ArgumentError("bart_flex puts the shift of a " *
-        "binary model in the leaf prior (leaf_mean), so ProbitOutcome(; offset) is not " *
-        "used; got offset = $(outcome.offset)"))
+    outcome.offset === nothing || throw(
+        ArgumentError(
+            "bart_flex puts the shift of a " *
+                "binary model in the leaf prior (leaf_mean), so ProbitOutcome(; offset) is not " *
+                "used; got offset = $(outcome.offset)"
+        )
+    )
     return :probit
 end
 function _flex_outcome_model(outcome::LogitOutcome)
-    outcome.offset === nothing || throw(ArgumentError("bart_flex puts the shift of a " *
-        "binary model in the leaf prior (leaf_mean), so LogitOutcome(; offset) is not " *
-        "used; got offset = $(outcome.offset)"))
-    outcome.tau_numerator == 6.0 || throw(ArgumentError("bart_flex sets the leaf scale of " *
-        "a binary model by leaf_sd, so LogitOutcome(; tau_numerator) is not used; got " *
-        "tau_numerator = $(outcome.tau_numerator)"))
+    outcome.offset === nothing || throw(
+        ArgumentError(
+            "bart_flex puts the shift of a " *
+                "binary model in the leaf prior (leaf_mean), so LogitOutcome(; offset) is not " *
+                "used; got offset = $(outcome.offset)"
+        )
+    )
+    outcome.tau_numerator == 6.0 || throw(
+        ArgumentError(
+            "bart_flex sets the leaf scale of " *
+                "a binary model by leaf_sd, so LogitOutcome(; tau_numerator) is not used; got " *
+                "tau_numerator = $(outcome.tau_numerator)"
+        )
+    )
     return :logit
 end
-_flex_outcome_model(outcome) = throw(ArgumentError("bart_flex takes outcome = " *
-    "GaussianOutcome(), ProbitOutcome() or LogitOutcome(), got $(repr(outcome))"))
+_flex_outcome_model(outcome) = throw(
+    ArgumentError(
+        "bart_flex takes outcome = " *
+            "GaussianOutcome(), ProbitOutcome() or LogitOutcome(), got $(repr(outcome))"
+    )
+)
 
 function _flex_binary_labels(y::AbstractVector, model::Symbol)
     labels = Vector{Bool}(undef, length(y))
     for (i, value) in enumerate(y)
         ok = value isa Real && !ismissing(value) && (value == 0 || value == 1)
-        ok || throw(ArgumentError("a $model response must hold exactly 0 or 1, got " *
-            "$(repr(value)) at $i"))
+        ok || throw(
+            ArgumentError(
+                "a $model response must hold exactly 0 or 1, got " *
+                    "$(repr(value)) at $i"
+            )
+        )
         labels[i] = value == 1
     end
     return labels
@@ -695,8 +825,10 @@ end
 
 # The regression function and the coefficients in response units from the
 # internal-scale ensemble values `raw` (intercept first) and the modifiers.
-function _flex_original_scale(raw::Vector{Float64}, ymean, ysd, zmean, zsd,
-    z::Vector{Float64})
+function _flex_original_scale(
+        raw::Vector{Float64}, ymean, ysd, zmean, zsd,
+        z::Vector{Float64}
+    )
     R = length(raw)
     beta = zeros(R)
     intercept = raw[1]
@@ -704,15 +836,19 @@ function _flex_original_scale(raw::Vector{Float64}, ymean, ysd, zmean, zsd,
     for r in 2:R
         intercept -= zmean[r] / zsd[r] * raw[r]
         beta[r] = ysd * raw[r] / zsd[r]
-        f += raw[r] * (z[r-1] - zmean[r]) / zsd[r]
+        f += raw[r] * (z[r - 1] - zmean[r]) / zsd[r]
     end
     beta[1] = ymean + ysd * intercept
     return ymean + ysd * f, beta
 end
 
 function _flex_check_trees(fit)
-    isempty(fit.trees) && throw(ArgumentError("the fit was made with keep_trees = false; " *
-        "use fit.probe_draws and fit.probe_coefficients"))
+    isempty(fit.trees) && throw(
+        ArgumentError(
+            "the fit was made with keep_trees = false; " *
+                "use fit.probe_draws and fit.probe_coefficients"
+        )
+    )
     return nothing
 end
 
@@ -813,14 +949,18 @@ function predict(fit::FlexFit, X; Z = nothing, draws::Bool = false)
     n = size(codes, 1)
     R = length(fit.ensembles)
     _, modifiers = _flex_modifiers(Z, n)
-    length(modifiers) == R - 1 || throw(ArgumentError("the fit has $(R - 1) modifier(s); " *
-        "Z has $(length(modifiers))"))
+    length(modifiers) == R - 1 || throw(
+        ArgumentError(
+            "the fit has $(R - 1) modifier(s); " *
+                "Z has $(length(modifiers))"
+        )
+    )
     raw = _flex_raw_coefficients(fit, codes)
     out = zeros(size(raw, 1), n)
     for d in axes(raw, 1), i in 1:n
         value = raw[d, i, 1]
         for r in 2:R
-            value += raw[d, i, r] * (modifiers[r-1][i] - fit.zmean[r]) / fit.zsd[r]
+            value += raw[d, i, r] * (modifiers[r - 1][i] - fit.zmean[r]) / fit.zsd[r]
         end
         out[d, i] = fit.ymean + fit.ysd * value
     end
@@ -864,10 +1004,16 @@ julia> size(v), sum(v[1, :]) < sum(v[2, :])
 ```
 """
 function conditional_variance(fit::FlexFit, X)
-    _flex_heteroskedastic(fit) || throw(ArgumentError("conditional_variance needs a " *
-        "heteroskedastic bart_flex fit (made with variance_ensemble); this fit has a " *
-        (fit.outcome === :gaussian ? "single noise variance, sigma(fit)" :
-         "$(fit.outcome) outcome")))
+    _flex_heteroskedastic(fit) || throw(
+        ArgumentError(
+            "conditional_variance needs a " *
+                "heteroskedastic bart_flex fit (made with variance_ensemble); this fit has a " *
+                (
+                fit.outcome === :gaussian ? "single noise variance, sigma(fit)" :
+                    "$(fit.outcome) outcome"
+            )
+        )
+    )
     _flex_check_trees(fit)
     codes = _flex_encode(fit.layout, X, "X")
     n = size(codes, 1)
@@ -889,11 +1035,16 @@ function conditional_variance(fit::FlexFit, X)
 end
 
 function sigma(fit::FlexFit)
-    (fit.outcome === :gaussian && !_flex_heteroskedastic(fit)) || throw(ArgumentError(
-        "a " * (_flex_heteroskedastic(fit) ? "heteroskedastic" : "$(fit.outcome)") *
-        " bart_flex fit has no single noise scale" * (_flex_heteroskedastic(fit) ?
-        "; use conditional_variance(fit, X) or fit.sigma_fitted_mean" :
-        " (its latent variance is one)")))
+    (fit.outcome === :gaussian && !_flex_heteroskedastic(fit)) || throw(
+        ArgumentError(
+            "a " * (_flex_heteroskedastic(fit) ? "heteroskedastic" : "$(fit.outcome)") *
+                " bart_flex fit has no single noise scale" * (
+                _flex_heteroskedastic(fit) ?
+                    "; use conditional_variance(fit, X) or fit.sigma_fitted_mean" :
+                    " (its latent variance is one)"
+            )
+        )
+    )
     return copy(fit.sigma)
 end
 # M10: the verb every other fit type with a training mean has.
@@ -921,8 +1072,10 @@ function _flex_leaves_dfs(t::_FlexTree)
     return out
 end
 
-function _flex_prior_draws(rng::AbstractRNG, prior::_FlexRulePrior,
-    codes::AbstractMatrix{Int32}, ndraws::Int)
+function _flex_prior_draws(
+        rng::AbstractRNG, prior::_FlexRulePrior,
+        codes::AbstractMatrix{Int32}, ndraws::Int
+    )
     n = size(codes, 1)
     p = _flex_p(prior.layout)
     nleaves = zeros(Int, ndraws)
@@ -954,8 +1107,10 @@ function _flex_prior_draws(rng::AbstractRNG, prior::_FlexRulePrior,
             together[i, j] += 1
         end
     end
-    return (nleaves = nleaves, nsingleton = nsingleton, nempty = nempty,
-        leaf_sizes = leaf_sizes, varcounts = varcounts, coclustering = together ./ ndraws)
+    return (
+        nleaves = nleaves, nsingleton = nsingleton, nempty = nempty,
+        leaf_sizes = leaf_sizes, varcounts = varcounts, coclustering = together ./ ndraws,
+    )
 end
 
 """
@@ -1002,31 +1157,45 @@ julia> all(sum.(draws.leaf_sizes) .== 12), all(draws.coclustering[i, i] == 1 for
 (true, true)
 ```
 """
-function flex_prior_draws(X; ndraws = 1000, categorical = nothing, ordered = nothing,
-    missing_level::Bool = false, adjacency = nothing, graph_cut::Symbol = :uniform_edge,
-    nest_variables::Bool = false, nest_option::Integer = 3, nest_levels::Bool = false,
-    alpha = 0.95, beta = 2.0, cutpoints = nothing, seed = nothing, rng = nothing)
+function flex_prior_draws(
+        X; ndraws = 1000, categorical = nothing, ordered = nothing,
+        missing_level::Bool = false, adjacency = nothing, graph_cut::Symbol = :uniform_edge,
+        nest_variables::Bool = false, nest_option::Integer = 3, nest_levels::Bool = false,
+        alpha = 0.95, beta = 2.0, cutpoints = nothing, seed = nothing, rng = nothing
+    )
     count_draws = _check_integer("ndraws", ndraws; min = 1)
     names, columns = _flex_columns(X, "X")
     isempty(columns) && throw(ArgumentError("X must have at least one column"))
     n = length(columns[1])
     for (name, column) in zip(names, columns)
-        length(column) == n || throw(ArgumentError("column $name of X has " *
-            "$(length(column)) rows, but column $(names[1]) has $n"))
+        length(column) == n || throw(
+            ArgumentError(
+                "column $name of X has " *
+                    "$(length(column)) rows, but column $(names[1]) has $n"
+            )
+        )
     end
     n >= 1 || throw(ArgumentError("X must have at least one row"))
-    layout = _flex_layout(names, columns, _name_list("categorical", categorical),
-        _ordered_spec(ordered), missing_level, cutpoints, adjacency)
+    layout = _flex_layout(
+        names, columns, _name_list("categorical", categorical),
+        _ordered_spec(ordered), missing_level, cutpoints, adjacency
+    )
     codes = _flex_encode(layout, X, "X")
     if nest_variables || nest_levels
         append!(layout.nesting, _flex_detect_nesting(layout, codes))
-        isempty(layout.nesting) && throw(ArgumentError("nest_variables or nest_levels " *
-            "was requested, but no categorical predictor is nested in another in the rows " *
-            "of X"))
+        isempty(layout.nesting) && throw(
+            ArgumentError(
+                "nest_variables or nest_levels " *
+                    "was requested, but no categorical predictor is nested in another in the rows " *
+                    "of X"
+            )
+        )
     end
-    prior = _FlexRulePrior(layout, collect(1:length(names)); alpha = alpha, beta = beta,
+    prior = _FlexRulePrior(
+        layout, collect(1:length(names)); alpha = alpha, beta = beta,
         graph_cut = graph_cut, nest_v = nest_variables, nest_option = nest_option,
-        nest_c = nest_levels)
+        nest_c = nest_levels
+    )
     realized_seed = _resolve_seed(seed, rng)
     out = _flex_prior_draws(_chain_rng(realized_seed, 1), prior, codes, count_draws)
     return (; out..., predictors = names, seed = realized_seed)

@@ -38,8 +38,8 @@ struct _FlexLayout
     levels::Vector{Vector{String}}
     ordered_levels::Vector{Vector{String}}
     missing_code::Vector{Int}
-    adjacency::Vector{Union{Nothing,BitMatrix}}
-    nesting::Vector{Tuple{Int,Int,Vector{Int}}}
+    adjacency::Vector{Union{Nothing, BitMatrix}}
+    nesting::Vector{Tuple{Int, Int, Vector{Int}}}
 end
 
 _flex_p(layout::_FlexLayout) = length(layout.names)
@@ -55,34 +55,54 @@ function _flex_columns(X, what::AbstractString)
     return names, [Tables.getcolumn(columns, Symbol(name)) for name in names]
 end
 
-function _flex_level_code(name::AbstractString, lookup::Dict{String,Int}, missing_code::Int,
-    x, row::Integer)
+function _flex_level_code(
+        name::AbstractString, lookup::Dict{String, Int}, missing_code::Int,
+        x, row::Integer
+    )
     if ismissing(x)
         missing_code >= 0 && return missing_code
-        throw(ArgumentError("categorical column $name has a missing value at row $row; " *
-            "pass missing_level = true to give missing values their own level"))
+        throw(
+            ArgumentError(
+                "categorical column $name has a missing value at row $row; " *
+                    "pass missing_level = true to give missing values their own level"
+            )
+        )
     end
     s = _level_string(x)
     code = get(lookup, s, -1)
-    code >= 0 || throw(ArgumentError("categorical column $name has the value $(repr(s)) at " *
-        "row $row, which is not one of its levels $(sort!(collect(keys(lookup))))"))
+    code >= 0 || throw(
+        ArgumentError(
+            "categorical column $name has the value $(repr(s)) at " *
+                "row $row, which is not one of its levels $(sort!(collect(keys(lookup))))"
+        )
+    )
     return code
 end
 
 function _flex_numeric_value(name::AbstractString, x, row::Integer)
-    ismissing(x) && throw(ArgumentError("numeric column $name has a missing value at row " *
-        "$row; missing numeric predictors are not supported by bart_flex (impute them " *
-        "first, or declare the column categorical)"))
+    ismissing(x) && throw(
+        ArgumentError(
+            "numeric column $name has a missing value at row " *
+                "$row; missing numeric predictors are not supported by bart_flex (impute them " *
+                "first, or declare the column categorical)"
+        )
+    )
     return _numeric_value(name, x, row)
 end
 
 # Fit the layout from training columns.
-function _flex_layout(names::Vector{String}, columns::Vector, categorical::Vector{String},
-    ordered::Dict{String,Vector{String}}, missing_level::Bool, cutpoints, adjacency)
+function _flex_layout(
+        names::Vector{String}, columns::Vector, categorical::Vector{String},
+        ordered::Dict{String, Vector{String}}, missing_level::Bool, cutpoints, adjacency
+    )
     p = length(names)
     for name in vcat(categorical, collect(keys(ordered)))
-        name in names || throw(ArgumentError("column $name named in categorical or ordered " *
-            "is not a column of X; its columns are $names"))
+        name in names || throw(
+            ArgumentError(
+                "column $name named in categorical or ordered " *
+                    "is not a column of X; its columns are $names"
+            )
+        )
     end
     kind = Vector{Symbol}(undef, p)
     levels = [String[] for _ in 1:p]
@@ -96,19 +116,34 @@ function _flex_layout(names::Vector{String}, columns::Vector, categorical::Vecto
             kind[j] = :categorical
             labels = copy(labels)
             if any(ismissing, columns[j])
-                missing_level || throw(ArgumentError("categorical column $name has missing " *
-                    "values; pass missing_level = true to give them their own level"))
-                _FLEX_MISSING_LABEL in labels && throw(ArgumentError("categorical column " *
-                    "$name has a level labelled $(repr(_FLEX_MISSING_LABEL)), which is " *
-                    "reserved for the missing level"))
+                missing_level || throw(
+                    ArgumentError(
+                        "categorical column $name has missing " *
+                            "values; pass missing_level = true to give them their own level"
+                    )
+                )
+                _FLEX_MISSING_LABEL in labels && throw(
+                    ArgumentError(
+                        "categorical column " *
+                            "$name has a level labelled $(repr(_FLEX_MISSING_LABEL)), which is " *
+                            "reserved for the missing level"
+                    )
+                )
                 push!(labels, _FLEX_MISSING_LABEL)
                 missing_code[j] = length(labels) - 1
             end
-            length(labels) >= 2 || throw(ArgumentError("categorical column $name has " *
-                "$(length(labels)) level(s); at least two are needed"))
-            length(labels) <= _FLEX_MAX_LEVELS || throw(NotImplementedError(
-                "levels of categorical column $name", string(length(labels)),
-                "at most $_FLEX_MAX_LEVELS levels per categorical predictor"))
+            length(labels) >= 2 || throw(
+                ArgumentError(
+                    "categorical column $name has " *
+                        "$(length(labels)) level(s); at least two are needed"
+                )
+            )
+            length(labels) <= _FLEX_MAX_LEVELS || throw(
+                NotImplementedError(
+                    "levels of categorical column $name", string(length(labels)),
+                    "at most $_FLEX_MAX_LEVELS levels per categorical predictor"
+                )
+            )
             levels[j] = labels
         else
             kind[j] = :numeric
@@ -126,28 +161,43 @@ function _flex_layout(names::Vector{String}, columns::Vector, categorical::Vecto
             end
         end
         rule = cutpoints === nothing ? MidpointGrid() : cutpoints
-        (rule isa Union{MidpointGrid,QuantileGrid,UniformGrid}) || throw(ArgumentError(
-            "cutpoints must be nothing, MidpointGrid(), QuantileGrid(m) or UniformGrid(m), " *
-            "got $(repr(cutpoints))"))
+        (rule isa Union{MidpointGrid, QuantileGrid, UniformGrid}) || throw(
+            ArgumentError(
+                "cutpoints must be nothing, MidpointGrid(), QuantileGrid(m) or UniformGrid(m), " *
+                    "got $(repr(cutpoints))"
+            )
+        )
         found, _, _ = _training_cutpoints(Xnum, rule)
         for (c, j) in enumerate(numeric_columns)
             grids[j] = found[c]
         end
     end
     graphs = _flex_adjacency(names, kind, levels, missing_code, adjacency)
-    return _FlexLayout(names, kind, grids, levels, ordered_levels, missing_code, graphs,
-        Tuple{Int,Int,Vector{Int}}[])
+    return _FlexLayout(
+        names, kind, grids, levels, ordered_levels, missing_code, graphs,
+        Tuple{Int, Int, Vector{Int}}[]
+    )
 end
 
-function _flex_ordered_or_numeric(name::AbstractString, ordered_levels::Vector{String}, x,
-    row::Integer)
+function _flex_ordered_or_numeric(
+        name::AbstractString, ordered_levels::Vector{String}, x,
+        row::Integer
+    )
     isempty(ordered_levels) && return _flex_numeric_value(name, x, row)
-    ismissing(x) && throw(ArgumentError("ordered column $name has a missing value at row " *
-        "$row; missing values are not supported in ordered columns"))
+    ismissing(x) && throw(
+        ArgumentError(
+            "ordered column $name has a missing value at row " *
+                "$row; missing values are not supported in ordered columns"
+        )
+    )
     position = findfirst(==(_level_string(x)), ordered_levels)
-    position === nothing && throw(ArgumentError("ordered column $name has the value " *
-        "$(repr(_level_string(x))) at row $row, which is not one of its levels " *
-        "$ordered_levels"))
+    position === nothing && throw(
+        ArgumentError(
+            "ordered column $name has the value " *
+                "$(repr(_level_string(x))) at row $row, which is not one of its levels " *
+                "$ordered_levels"
+        )
+    )
     return Float64(position)
 end
 
@@ -155,44 +205,83 @@ end
 # whose rows and columns follow the predictor's levels, or
 # `name => (levels, A)` with the levels naming its rows and columns.
 function _flex_adjacency(names, kind, levels, missing_code, adjacency)
-    graphs = Union{Nothing,BitMatrix}[nothing for _ in names]
+    graphs = Union{Nothing, BitMatrix}[nothing for _ in names]
     adjacency === nothing && return graphs
     entries = adjacency isa AbstractDict ? collect(adjacency) :
-              adjacency isa Pair ? [adjacency] : collect(adjacency)
+        adjacency isa Pair ? [adjacency] : collect(adjacency)
     for entry in entries
-        entry isa Pair || throw(ArgumentError(
-            "adjacency must hold pairs name => matrix, got $(repr(entry))"))
+        entry isa Pair || throw(
+            ArgumentError(
+                "adjacency must hold pairs name => matrix, got $(repr(entry))"
+            )
+        )
         name = first(entry) isa Symbol ? String(first(entry)) : first(entry)
         j = findfirst(==(name), names)
-        j === nothing && throw(ArgumentError("adjacency names column $(repr(name)), which " *
-            "is not a column of X"))
-        kind[j] === :categorical || throw(ArgumentError("adjacency names column $name, " *
-            "which is not an unordered categorical predictor"))
+        j === nothing && throw(
+            ArgumentError(
+                "adjacency names column $(repr(name)), which " *
+                    "is not a column of X"
+            )
+        )
+        kind[j] === :categorical || throw(
+            ArgumentError(
+                "adjacency names column $name, " *
+                    "which is not an unordered categorical predictor"
+            )
+        )
         graphs[j] === nothing || throw(ArgumentError("adjacency names column $name twice"))
-        missing_code[j] >= 0 && throw(ArgumentError("column $name has a missing level; a " *
-            "network predictor cannot have one"))
+        missing_code[j] >= 0 && throw(
+            ArgumentError(
+                "column $name has a missing level; a " *
+                    "network predictor cannot have one"
+            )
+        )
         value = last(entry)
         given_levels, A = value isa Tuple ? (String[string(l) for l in value[1]], value[2]) :
-                          (levels[j], value)
-        A isa AbstractMatrix || throw(ArgumentError("the adjacency of $name must be a " *
-            "matrix, got $(typeof(A))"))
+            (levels[j], value)
+        A isa AbstractMatrix || throw(
+            ArgumentError(
+                "the adjacency of $name must be a " *
+                    "matrix, got $(typeof(A))"
+            )
+        )
         K = length(levels[j])
-        size(A) == (K, K) || throw(ArgumentError("the adjacency of $name must be $K x $K " *
-            "(one row and column per level), got $(size(A))"))
-        sort(given_levels) == sort(levels[j]) || throw(ArgumentError("the adjacency of " *
-            "$name names the levels $given_levels, but the column has $(levels[j])"))
+        size(A) == (K, K) || throw(
+            ArgumentError(
+                "the adjacency of $name must be $K x $K " *
+                    "(one row and column per level), got $(size(A))"
+            )
+        )
+        sort(given_levels) == sort(levels[j]) || throw(
+            ArgumentError(
+                "the adjacency of " *
+                    "$name names the levels $given_levels, but the column has $(levels[j])"
+            )
+        )
         order = [findfirst(==(l), given_levels) for l in levels[j]]
         G = falses(K, K)
         for a in 1:K, b in 1:K
             x = A[order[a], order[b]]
-            (x == 0 || x == 1) || throw(NotImplementedError("adjacency weights of $name",
-                repr(x), "entries 0 or 1 (an unweighted graph)"))
-            a == b && x != 0 && throw(ArgumentError("the adjacency of $name has a nonzero " *
-                "diagonal entry for level $(levels[j][a])"))
+            (x == 0 || x == 1) || throw(
+                NotImplementedError(
+                    "adjacency weights of $name",
+                    repr(x), "entries 0 or 1 (an unweighted graph)"
+                )
+            )
+            a == b && x != 0 && throw(
+                ArgumentError(
+                    "the adjacency of $name has a nonzero " *
+                        "diagonal entry for level $(levels[j][a])"
+                )
+            )
             G[a, b] = x == 1
         end
-        G == permutedims(G) || throw(ArgumentError("the adjacency of $name must be " *
-            "symmetric (an undirected graph)"))
+        G == permutedims(G) || throw(
+            ArgumentError(
+                "the adjacency of $name must be " *
+                    "symmetric (an undirected graph)"
+            )
+        )
         graphs[j] = G
     end
     return graphs
@@ -215,8 +304,10 @@ function _flex_encode(layout::_FlexLayout, X, what::AbstractString)
                 delete!(lookup, _FLEX_MISSING_LABEL)
             end
             for (i, x) in enumerate(column)
-                codes[i, j] = _flex_level_code(layout.names[j], lookup, layout.missing_code[j],
-                    x, i)
+                codes[i, j] = _flex_level_code(
+                    layout.names[j], lookup, layout.missing_code[j],
+                    x, i
+                )
             end
         else
             grid = layout.cutpoints[j]
@@ -236,7 +327,7 @@ end
 # `b`, every level of both occurs, and every level of `a` occurs with exactly
 # one level of `b`. Pairs are examined independently.
 function _flex_detect_nesting(layout::_FlexLayout, codes::Matrix{Int32})
-    pairs = Tuple{Int,Int,Vector{Int}}[]
+    pairs = Tuple{Int, Int, Vector{Int}}[]
     cats = [j for j in eachindex(layout.kind) if layout.kind[j] === :categorical]
     for a in cats, b in cats
         a == b && continue
@@ -247,10 +338,10 @@ function _flex_detect_nesting(layout::_FlexLayout, codes::Matrix{Int32})
         seen_b = falses(Kb)
         for i in axes(codes, 1)
             la, lb = codes[i, a], codes[i, b]
-            seen_b[lb+1] = true
-            if map[la+1] == -1
-                map[la+1] = lb
-            elseif map[la+1] != lb
+            seen_b[lb + 1] = true
+            if map[la + 1] == -1
+                map[la + 1] = lb
+            elseif map[la + 1] != lb
                 nested = false
                 break
             end

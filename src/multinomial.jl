@@ -59,7 +59,7 @@ julia> fit.construction, fit.categories, length(fit.fits)
 (:sequential, [1, 2, 3], 2)
 ```
 """
-struct MultinomialFit{F<:BARTFit}
+struct MultinomialFit{F <: BARTFit}
     construction::Symbol
     link::Symbol
     categories::Vector
@@ -72,17 +72,26 @@ const _MULTINOMIAL_CONSTRUCTIONS = (:sequential, :one_vs_rest)
 const _BINARY_LINKS = (:probit, :logit)
 
 function _check_link(link)
-    link in _BINARY_LINKS || throw(ArgumentError(
-        "link must be one of $(_list_options(_BINARY_LINKS)), got $(repr(link))"))
+    link in _BINARY_LINKS || throw(
+        ArgumentError(
+            "link must be one of $(_list_options(_BINARY_LINKS)), got $(repr(link))"
+        )
+    )
     return link
 end
 
 # The binary outcome of one component model.
 _binary_outcome(link::Symbol, offset, tau_numerator) =
     link === :probit ?
-    (tau_numerator === nothing ? ProbitOutcome(; offset = offset) :
-     throw(ArgumentError("tau_numerator belongs to the logit link; the probit leaf scale " *
-                         "is 3 / (k sqrt(ntrees)), got tau_numerator = $(repr(tau_numerator))"))) :
+    (
+        tau_numerator === nothing ? ProbitOutcome(; offset = offset) :
+        throw(
+            ArgumentError(
+                "tau_numerator belongs to the logit link; the probit leaf scale " *
+                "is 3 / (k sqrt(ntrees)), got tau_numerator = $(repr(tau_numerator))"
+            )
+        )
+    ) :
     LogitOutcome(; offset = offset, tau_numerator = something(tau_numerator, 6.0))
 
 # The seed of component model `j` of a run with seed `seed`: a SplitMix64
@@ -141,34 +150,55 @@ julia> size(probability), all(sum(probability; dims = 2) .≈ 1)
 ((2, 3), true)
 ```
 """
-function bart_multinomial(X::AbstractMatrix, y::AbstractVector; construction = :sequential,
-    link = :probit, offsets = nothing, tau_numerator = nothing, cutpoints = nothing,
-    seed = nothing, rng = nothing, retain = :trees, float_type = Float64, kwargs...)
+function bart_multinomial(
+        X::AbstractMatrix, y::AbstractVector; construction = :sequential,
+        link = :probit, offsets = nothing, tau_numerator = nothing, cutpoints = nothing,
+        seed = nothing, rng = nothing, retain = :trees, float_type = Float64, kwargs...
+    )
     _refuse_dart_omega(kwargs, "bart_multinomial")
     for key in keys(kwargs)
         key in (:outcome, :weights, :weight_convention, :sigest, :response_transform) &&
-            throw(ArgumentError("$key is not an option of bart_multinomial, got $key = " *
-                                "$(repr(kwargs[key]))"))
+            throw(
+            ArgumentError(
+                "$key is not an option of bart_multinomial, got $key = " *
+                    "$(repr(kwargs[key]))"
+            )
+        )
     end
-    construction in _MULTINOMIAL_CONSTRUCTIONS || throw(ArgumentError(
-        "construction must be one of $(_list_options(_MULTINOMIAL_CONSTRUCTIONS)), got " *
-        "$(repr(construction))"))
+    construction in _MULTINOMIAL_CONSTRUCTIONS || throw(
+        ArgumentError(
+            "construction must be one of $(_list_options(_MULTINOMIAL_CONSTRUCTIONS)), got " *
+                "$(repr(construction))"
+        )
+    )
     _check_link(link)
     n = length(y)
-    size(X, 1) == n || throw(ArgumentError(
-        "X must have one row per label ($n), got $(size(X, 1)) rows"))
+    size(X, 1) == n || throw(
+        ArgumentError(
+            "X must have one row per label ($n), got $(size(X, 1)) rows"
+        )
+    )
     any(ismissing, y) && throw(ArgumentError("y must not contain missing labels"))
     categories = sort!(unique(y))
     K = length(categories)
-    K >= 2 || throw(ArgumentError(
-        "a categorical response needs at least two distinct labels, got $(repr(categories))"))
+    K >= 2 || throw(
+        ArgumentError(
+            "a categorical response needs at least two distinct labels, got $(repr(categories))"
+        )
+    )
     nmodels = construction === :sequential ? K - 1 : K
-    offsets === nothing || length(offsets) == nmodels || throw(ArgumentError(
-        "offsets must have one entry per model ($nmodels for construction = " *
-        "$(repr(construction)) and $K categories), got $(length(offsets))"))
+    offsets === nothing || length(offsets) == nmodels || throw(
+        ArgumentError(
+            "offsets must have one entry per model ($nmodels for construction = " *
+                "$(repr(construction)) and $K categories), got $(length(offsets))"
+        )
+    )
     retained = _check_retain(retain, get(kwargs, :probes, nothing))
-    :trees in retained || throw(ArgumentError(
-        "retain must keep :trees, which the class probabilities need, got $(repr(retain))"))
+    :trees in retained || throw(
+        ArgumentError(
+            "retain must keep :trees, which the class probabilities need, got $(repr(retain))"
+        )
+    )
     # One grid from all training rows, used by every model.
     grid = BARTData(X, zeros(n); float_type = float_type, cutpoints = cutpoints).cutpoints
     realized_seed = _resolve_seed(seed, rng)
@@ -181,23 +211,32 @@ function bart_multinomial(X::AbstractMatrix, y::AbstractVector; construction = :
         labels = [Int(code[i] == j) for i in members]
         offset = offsets === nothing ? nothing : Float64(offsets[j])
         outcome = _binary_outcome(link, offset, tau_numerator)
-        fit = bart(X[members, :], labels; outcome = outcome, cutpoints = grid,
+        fit = bart(
+            X[members, :], labels; outcome = outcome, cutpoints = grid,
             float_type = float_type, seed = _component_seed(realized_seed, j),
-            retain = retain, kwargs...)
+            retain = retain, kwargs...
+        )
         push!(fits, fit)
         push!(rows, members)
     end
-    return MultinomialFit(construction, link, categories, [f for f in fits], rows,
-        realized_seed)
+    return MultinomialFit(
+        construction, link, categories, [f for f in fits], rows,
+        realized_seed
+    )
 end
 
-bart_multinomial(X, y; kwargs...) = throw(ArgumentError(
-    "X must be an AbstractMatrix (rows are observations) and y an AbstractVector of " *
-    "labels, got $(typeof(X)) and $(typeof(y))"))
+bart_multinomial(X, y; kwargs...) = throw(
+    ArgumentError(
+        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector of " *
+            "labels, got $(typeof(X)) and $(typeof(y))"
+    )
+)
 
 function Base.show(io::IO, fit::MultinomialFit)
-    print(io, "MultinomialFit(", fit.construction, ", ", fit.link, ", ",
-        length(fit.categories), " categories, ", length(fit.fits), " binary models)")
+    print(
+        io, "MultinomialFit(", fit.construction, ", ", fit.link, ", ",
+        length(fit.categories), " categories, ", length(fit.fits), " binary models)"
+    )
     return nothing
 end
 
@@ -206,12 +245,12 @@ function _multinomial_draws(fit::MultinomialFit, Xnew)
     latents = [predict_latent(f, Xnew; draws = true) for f in fit.fits]
     nsave, nchains, nrows = size(latents[1])
     K = length(fit.categories)
-    out = Array{Float64,4}(undef, nsave, nchains, nrows, K)
+    out = Array{Float64, 4}(undef, nsave, nchains, nrows, K)
     if fit.construction === :sequential
         cdf = fit.link === :probit ? _normal_cdf : _logistic_cdf
         for i in 1:nrows, c in 1:nchains, d in 1:nsave
             remaining = 1.0
-            for j in 1:K-1
+            for j in 1:(K - 1)
                 p = cdf(Float64(latents[j][d, c, i]))
                 out[d, c, i, j] = remaining * p
                 remaining *= 1 - p

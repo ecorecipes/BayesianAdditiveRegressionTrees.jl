@@ -37,31 +37,43 @@ end
 suffix = only === nothing ? plan : "$plan-$only"
 results = Any[]
 for label in manifest[plan]["seed_labels"], entry in entries
-    result = BartzSplitPriors.compare_workload(entry, plan, parse(Int, label);
-        dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
+    result = BartzSplitPriors.compare_workload(
+        entry, plan, parse(Int, label);
+        dir = mkpath(joinpath(output, entry["id"])), manifest = manifest
+    )
     result["data_sha256"] == entry["data_sha256"] ||
         error("data digest of $(entry["id"]) differs from the declared one")
     c = result["comparison"]
-    println(entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
+    println(
+        entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
         " (package ", round(result["package_seconds"]; digits = 1), " s, bartz ",
-        round(result["bartz_seconds"]; digits = 1), " s)")
+        round(result["bartz_seconds"]; digits = 1), " s)"
+    )
     for row in c["functionals"]
-        println("  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
+        println(
+            "  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
             row["delta"], ", bound ", row["bound"], ", rhat ",
             (row["package"]["rhat_rank_split"], row["bartz"]["rhat_rank_split"]), ", ess ",
-            (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"]))
+            (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"])
+        )
     end
     flush(stdout)
     push!(results, result)
 end
-record = Dict("manifest" => "test/reference/bartz-split-priors-manifest.json", "plan" => plan,
-    "workload" => something(only, "all"), "results" => results)
+record = Dict(
+    "manifest" => "test/reference/bartz-split-priors-manifest.json", "plan" => plan,
+    "workload" => something(only, "all"), "results" => results
+)
 open(io -> JSON.print(io, record, 1), joinpath(output, "bartz-split-priors-$suffix.json"), "w")
-summary = Dict("manifest" => record["manifest"], "plan" => plan,
+summary = Dict(
+    "manifest" => record["manifest"], "plan" => plan,
     "workload" => record["workload"], "results" => results,
     "machine" => Sys.MACHINE, "cpu" => Sys.cpu_info()[1].model,
-    "julia" => string(VERSION), "threads" => Threads.nthreads())
+    "julia" => string(VERSION), "threads" => Threads.nthreads()
+)
 results_dir = mkpath(joinpath(_TESTDIR, "reference", "results"))
-open(io -> JSON.print(io, summary, 1),
-    joinpath(results_dir, "summary-bartz-split-priors-$suffix.json"), "w")
+open(
+    io -> JSON.print(io, summary, 1),
+    joinpath(results_dir, "summary-bartz-split-priors-$suffix.json"), "w"
+)
 println("written ", joinpath(results_dir, "summary-bartz-split-priors-$suffix.json"))

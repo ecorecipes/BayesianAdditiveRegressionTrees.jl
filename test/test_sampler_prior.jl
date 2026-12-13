@@ -48,8 +48,10 @@ end
 #   three labelled root rules (3), number of leaves (1)  -> 12
 #   per probe: f, f^2
 #   noise: 1 / v, (1 / v)^2, indicator of sigma < sigest
-function m3_prior_chain!(sampler::BARTSampler, probe_bins::Matrix, rules::NTuple{3,Tuple{Int,Int}},
-    sigest_transformed::Float64)
+function m3_prior_chain!(
+        sampler::BARTSampler, probe_bins::Matrix, rules::NTuple{3, Tuple{Int, Int}},
+        sigest_transformed::Float64
+    )
     m = length(sampler.trees)
     nprobes = size(probe_bins, 1)
     columns = 2 * M3P_PER_TREE + 2 * nprobes + 3
@@ -60,27 +62,27 @@ function m3_prior_chain!(sampler::BARTSampler, probe_bins::Matrix, rules::NTuple
             tree = sampler.trees[j].tree
             base = (slot - 1) * M3P_PER_TREE
             depth = m3_tree_depth(tree)
-            batch_means[batch, base+min(depth, M3P_DEPTH_CAP)+1] += 1
+            batch_means[batch, base + min(depth, M3P_DEPTH_CAP) + 1] += 1
             if tree.nleaves > 1
                 variable, cutpoint = Int(tree.variable[1]), Int(tree.cutpoint[1])
-                batch_means[batch, base+5+variable] += 1
+                batch_means[batch, base + 5 + variable] += 1
                 for (r, rule) in enumerate(rules)
-                    batch_means[batch, base+8+r] += (variable, cutpoint) == rule
+                    batch_means[batch, base + 8 + r] += (variable, cutpoint) == rule
                 end
             end
-            batch_means[batch, base+12] += tree.nleaves
+            batch_means[batch, base + 12] += tree.nleaves
         end
         for probe in 1:nprobes
             f = 0.0
             for state in sampler.trees
                 f += state.tree.value[leaf_node(state.tree, probe_bins, probe)]
             end
-            batch_means[batch, 2*M3P_PER_TREE+2*probe-1] += f
-            batch_means[batch, 2*M3P_PER_TREE+2*probe] += f^2
+            batch_means[batch, 2 * M3P_PER_TREE + 2 * probe - 1] += f
+            batch_means[batch, 2 * M3P_PER_TREE + 2 * probe] += f^2
         end
         precision = 1 / sampler.sigma2
-        batch_means[batch, columns-2] += precision
-        batch_means[batch, columns-1] += precision^2
+        batch_means[batch, columns - 2] += precision
+        batch_means[batch, columns - 1] += precision^2
         batch_means[batch, columns] += sqrt(sampler.sigma2) < sigest_transformed
     end
     batch_means ./= M3P_BATCH_LENGTH
@@ -100,8 +102,10 @@ end
     nu, q = 3.0, 0.9
     probes = [1.0 0.0 7.0; 6.5 1.0 7.0; 100.0 2.0 -3.0]
 
-    make(seed) = BARTSampler(X, y; ntrees = m, k = k, sigest = 0.4, alpha = alpha, beta = beta,
-        nu = nu, calibration_q = q, seed = seed, prior_only = true)
+    make(seed) = BARTSampler(
+        X, y; ntrees = m, k = k, sigest = 0.4, alpha = alpha, beta = beta,
+        nu = nu, calibration_q = q, seed = seed, prior_only = true
+    )
     reference = make(0)
     data, prior = reference.data, reference.prior
     @test length.(data.cutpoints) == [11, 2, 0]
@@ -117,7 +121,7 @@ end
     leaves_sq = 0.0
     for _ in 1:ndraws
         tree = draw_tree(rng, data, prior).tree
-        depth_counts[min(m3_tree_depth(tree), M3P_DEPTH_CAP)+1] += 1
+        depth_counts[min(m3_tree_depth(tree), M3P_DEPTH_CAP) + 1] += 1
         leaves_total += tree.nleaves
         leaves_sq += tree.nleaves^2
     end
@@ -134,8 +138,10 @@ end
     for seed in 1:3
         sampler = make(seed)
         sample!(sampler, 2_000)
-        batch_means = m3_prior_chain!(sampler, probe_bins, rules,
-            reference.model.sigest_transformed)
+        batch_means = m3_prior_chain!(
+            sampler, probe_bins, rules,
+            reference.model.sigest_transformed
+        )
         estimate, mcse = m3_batch_summary(batch_means)
         @test validate_sampler(sampler)
         # Nothing is conditioned on the data: no step was a self-loop, and
@@ -156,14 +162,14 @@ end
             # Split-depth frequencies against `draw_tree`, and depth 0
             # against 1 - alpha.
             for d in 0:M3P_DEPTH_CAP
-                check(base + d + 1, depth_frequency[d+1], depth_se[d+1], 0.01)
+                check(base + d + 1, depth_frequency[d + 1], depth_se[d + 1], 0.01)
             end
             check(base + 1, 1 - alpha, 0.0, 0.01)
             # Root variable: alpha / 2 for the two predictors with a rule;
             # the constant predictor is never used.
             check(base + 6, alpha / 2, 0.0, 0.01)
             check(base + 7, alpha / 2, 0.0, 0.01)
-            @test estimate[base+8] == 0
+            @test estimate[base + 8] == 0
             # Labelled root rules: alpha / 2 / K_v.
             check(base + 9, alpha / 2 / 11, 0.0, 0.005)
             check(base + 10, alpha / 2 / 11, 0.0, 0.005)
@@ -186,8 +192,10 @@ end
     # The direction of the calibration, independently: P(v < sigest^2) from
     # the gamma distribution function of the precision.
     shape, rate = nu / 2, nu * lambda / 2
-    @test isapprox(gamma_inc(shape, rate / reference.model.sigest_transformed^2)[2], q;
-        atol = 1e-10)
+    @test isapprox(
+        gamma_inc(shape, rate / reference.model.sigest_transformed^2)[2], q;
+        atol = 1.0e-10
+    )
 
     @testset "prior-only options" begin
         @test_throws ArgumentError BARTSampler(X, y; prior_only = 1)

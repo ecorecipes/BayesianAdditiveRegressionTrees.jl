@@ -25,7 +25,7 @@ struct Support
     cuts::Vector{Vector{Float64}}
     alpha::Float64
     beta::Float64
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     min_leaf_n::Int
     weights::Vector{Float64}
 end
@@ -37,7 +37,7 @@ goes_left(s::Support, i, v, k) = s.X[i, v] <= s.cuts[v][k]
 # Every labelled (variable, cutpoint) rule that is legal for these rows at
 # this depth, by brute force.
 function legal(s::Support, rows, depth)
-    rules = Tuple{Int,Int}[]
+    rules = Tuple{Int, Int}[]
     (s.max_depth === nothing || depth < s.max_depth) || return rules
     for v in axes(s.X, 2)
         s.weights[v] > 0 || continue
@@ -70,9 +70,9 @@ end
 # probability.
 function enumerate_trees(s::Support, rows = all_rows(s), depth = 0)
     rules = legal(s, rows, depth)
-    isempty(rules) && return Tuple{Any,Float64}[(nothing, 1.0)]
+    isempty(rules) && return Tuple{Any, Float64}[(nothing, 1.0)]
     p = node_split(s, rows, depth)
-    out = Tuple{Any,Float64}[(nothing, 1 - p)]
+    out = Tuple{Any, Float64}[(nothing, 1 - p)]
     for (v, k) in rules
         left_rows, right_rows = split_rows(s, rows, v, k)
         mass = p * rule_mass(s, rows, depth, v, k)
@@ -92,8 +92,8 @@ function tree_prior(s::Support, @nospecialize(tree), rows = all_rows(s), depth =
     v, k, left, right = tree
     left_rows, right_rows = split_rows(s, rows, v, k)
     return p * rule_mass(s, rows, depth, v, k) *
-           tree_prior(s, left, left_rows, depth + 1) *
-           tree_prior(s, right, right_rows, depth + 1)
+        tree_prior(s, left, left_rows, depth + 1) *
+        tree_prior(s, right, right_rows, depth + 1)
 end
 
 # AGENTS.md, "Integrated leaf likelihood": the formula as printed.
@@ -103,7 +103,7 @@ function leaf_loglik(residuals, v, tau2)
     s = sum(residuals)
     q = sum(abs2, residuals)
     return -n / 2 * log(2 * pi * v) - log1p(n * tau2 / v) / 2 -
-           (q - tau2 * s^2 / (v + n * tau2)) / (2 * v)
+        (q - tau2 * s^2 / (v + n * tau2)) / (2 * v)
 end
 
 function loglik(s::Support, @nospecialize(tree), r, v, tau2, rows = all_rows(s))
@@ -115,8 +115,8 @@ end
 
 # Same format as the package's `tree_key`, written independently.
 key(@nospecialize(tree)) = tree === nothing ? "." :
-                          "(" * string(tree[1]) * ":" * string(tree[2]) * " " * key(tree[3]) *
-                          " " * key(tree[4]) * ")"
+    "(" * string(tree[1]) * ":" * string(tree[2]) * " " * key(tree[3]) *
+    " " * key(tree[4]) * ")"
 
 # Leaves that have a legal rule: (path, rows, depth).
 function grow_sites(s::Support, @nospecialize(tree), rows = all_rows(s), depth = 0, path = ())
@@ -125,8 +125,10 @@ function grow_sites(s::Support, @nospecialize(tree), rows = all_rows(s), depth =
     end
     v, k, left, right = tree
     left_rows, right_rows = split_rows(s, rows, v, k)
-    return vcat(grow_sites(s, left, left_rows, depth + 1, (path..., :l)),
-        grow_sites(s, right, right_rows, depth + 1, (path..., :r)))
+    return vcat(
+        grow_sites(s, left, left_rows, depth + 1, (path..., :l)),
+        grow_sites(s, right, right_rows, depth + 1, (path..., :r))
+    )
 end
 
 # Internal nodes whose two children are leaves.
@@ -149,7 +151,7 @@ function replace_at(@nospecialize(tree), path, @nospecialize(replacement))
     v, k, left, right = tree
     rest = path[2:end]
     return path[1] === :l ? (v, k, replace_at(left, rest, replacement), right) :
-           (v, k, left, replace_at(right, rest, replacement))
+        (v, k, left, replace_at(right, rest, replacement))
 end
 
 function move_probabilities(ngrow, nprune, grow_weight, prune_weight)
@@ -173,12 +175,14 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
     logp = [log(tree_prior(s, tree)) for tree in trees]
     ll = [loglik(s, tree, r, v, tau2) for tree in trees]
     P = zeros(count, count)
-    moves = Dict{Tuple{Int,Int},Any}()
+    moves = Dict{Tuple{Int, Int}, Any}()
     for (i, tree) in enumerate(trees)
         sites = grow_sites(s, tree)
         cherries = cherry_paths(tree)
-        m_grow, m_prune = move_probabilities(length(sites), length(cherries),
-            grow_weight, prune_weight)
+        m_grow, m_prune = move_probabilities(
+            length(sites), length(cherries),
+            grow_weight, prune_weight
+        )
         if m_grow == 0 && m_prune == 0
             P[i, i] = 1.0
             continue
@@ -191,20 +195,24 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
                 j = index[key(proposed)]
                 q_forward = m_grow / length(sites) * rule_mass(s, rows, depth, variable, k)
                 cherries_to = cherry_paths(proposed)
-                _, m_prune_to = move_probabilities(length(grow_sites(s, proposed)),
-                    length(cherries_to), grow_weight, prune_weight)
+                _, m_prune_to = move_probabilities(
+                    length(grow_sites(s, proposed)),
+                    length(cherries_to), grow_weight, prune_weight
+                )
                 q_reverse = m_prune_to / length(cherries_to)
                 log_accept = ll[j] - ll[i] + logp[j] - logp[i] + log(q_reverse) -
-                             log(q_forward)
+                    log(q_forward)
                 accept = min(1.0, exp(log_accept))
                 P[i, j] += q_forward * accept
                 P[i, i] += q_forward * (1 - accept)
                 haskey(moves, (i, j)) && error("two proposals lead from $i to $j")
-                moves[(i, j)] = (move = :grow, path = path, variable = variable,
+                moves[(i, j)] = (
+                    move = :grow, path = path, variable = variable,
                     cutpoint = k, q_forward = q_forward, q_reverse = q_reverse,
                     log_prior_ratio = logp[j] - logp[i], loglik_delta = ll[j] - ll[i],
                     log_accept = log_accept, ngrow_from = length(sites),
-                    nprune_from = length(cherries))
+                    nprune_from = length(cherries),
+                )
             end
         end
 
@@ -216,8 +224,10 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
             j = index[key(proposed)]
             q_forward = m_prune / length(cherries)
             sites_to = grow_sites(s, proposed)
-            m_grow_to, _ = move_probabilities(length(sites_to),
-                length(cherry_paths(proposed)), grow_weight, prune_weight)
+            m_grow_to, _ = move_probabilities(
+                length(sites_to),
+                length(cherry_paths(proposed)), grow_weight, prune_weight
+            )
             _, rows, depth = only(filter(site -> site[1] == path, sites_to))
             q_reverse = m_grow_to / length(sites_to) * rule_mass(s, rows, depth, variable, k)
             log_accept = ll[j] - ll[i] + logp[j] - logp[i] + log(q_reverse) - log(q_forward)
@@ -225,11 +235,13 @@ function kernel(s::Support, trees, r, v, tau2; grow_weight = 0.5, prune_weight =
             P[i, j] += q_forward * accept
             P[i, i] += q_forward * (1 - accept)
             haskey(moves, (i, j)) && error("two proposals lead from $i to $j")
-            moves[(i, j)] = (move = :prune, path = path, variable = variable, cutpoint = k,
+            moves[(i, j)] = (
+                move = :prune, path = path, variable = variable, cutpoint = k,
                 q_forward = q_forward, q_reverse = q_reverse,
                 log_prior_ratio = logp[j] - logp[i], loglik_delta = ll[j] - ll[i],
                 log_accept = log_accept, ngrow_from = length(sites),
-                nprune_from = length(cherries))
+                nprune_from = length(cherries),
+            )
         end
     end
     return (P = P, moves = moves, logprior = logp, loglik = ll, index = index)

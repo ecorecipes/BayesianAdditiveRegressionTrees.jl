@@ -38,8 +38,10 @@ const PGL_Z = 5.0
 
 # Batch means of a linear-leaf chain: the first tree's structure, the total
 # number of leaves, and f and f^2 at the probes (basis rows `Wp`).
-function pgl_chain_batches(s, trees, probes::Matrix{Float64}, Wp::Matrix{Float64};
-    burn = 500, batches = PGL_BATCHES, length = PGL_BATCH_LENGTH)
+function pgl_chain_batches(
+        s, trees, probes::Matrix{Float64}, Wp::Matrix{Float64};
+        burn = 500, batches = PGL_BATCHES, length = PGL_BATCH_LENGTH
+    )
     tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(trees))
     leaf_count = [count_leaves_pgl(tree) for tree in trees]
     m = Base.length(s.trees)
@@ -54,15 +56,17 @@ function pgl_chain_batches(s, trees, probes::Matrix{Float64}, Wp::Matrix{Float64
         BART._pg_advance!(s, 1)
         keys = [tree_index[tree_key(state.tree)] for state in s.trees]
         bm[b, keys[1]] += 1
-        bm[b, K+sum(leaf_count[k] for k in keys)] += 1
+        bm[b, K + sum(leaf_count[k] for k in keys)] += 1
         for q in 1:nq
             f = 0.0
             for (j, state) in enumerate(s.trees)
-                f += dot(view(Wp, q, :),
-                    view(s.coefficients[j], :, leaf_node(state.tree, bins, q)))
+                f += dot(
+                    view(Wp, q, :),
+                    view(s.coefficients[j], :, leaf_node(state.tree, bins, q))
+                )
             end
-            bm[b, K+maxleaves+q] += f
-            bm[b, K+maxleaves+nq+q] += f^2
+            bm[b, K + maxleaves + q] += f
+            bm[b, K + maxleaves + nq + q] += f^2
         end
     end
     bm ./= length
@@ -70,7 +74,7 @@ function pgl_chain_batches(s, trees, probes::Matrix{Float64}, Wp::Matrix{Float64
 end
 
 count_leaves_pgl(@nospecialize(tree)) = tree === nothing ? 1 :
-                                        count_leaves_pgl(tree[3]) + count_leaves_pgl(tree[4])
+    count_leaves_pgl(tree[3]) + count_leaves_pgl(tree[4])
 
 # Targets and standard-error bounds, with the column groups of the batch
 # means they compare (pooled as in test_pgbart_subset.jl: a first-tree
@@ -86,7 +90,7 @@ function pgl_targets(reference, m::Int)
     first_tree = zeros(Base.length(trees))
     leaves = zeros(m * maximum(leaf_count))
     states = hasproperty(reference, :states) ? reference.states :
-             [(i,) for i in eachindex(trees)]
+        [(i,) for i in eachindex(trees)]
     for (state, p) in zip(states, reference.probabilities)
         first_tree[state[1]] += p
         leaves[sum(leaf_count[k] for k in state)] += p
@@ -103,7 +107,7 @@ function pgl_targets(reference, m::Int)
     nq = Base.length(reference.probe_mean)
     append!(groups, [[nraw + c] for c in 1:2nq])
     moments = vcat(reference.probe_mean, reference.probe_second)
-    target = vcat([sum(raw[g]) for g in groups[1:end-2nq]], moments)
+    target = vcat([sum(raw[g]) for g in groups[1:(end - 2nq)]], moments)
     nprob = Base.length(groups) - 2nq
     bounds = vcat(fill(0.01, nprob), [0.02 * max(1, abs(t)) for t in moments])
     return (target = target, bounds = bounds, groups = groups)
@@ -122,10 +126,12 @@ function pgl_compare(bm, targets)
 end
 
 function pgl_report(name, result)
-    if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
-        println(stderr, "  particle Gibbs, linear leaves, ", name, ": worst |z| ",
+    return if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
+        println(
+            stderr, "  particle Gibbs, linear leaves, ", name, ": worst |z| ",
             round(result.worst_z; digits = 2), ", worst se / bound ",
-            round(result.worst_se; digits = 2))
+            round(result.worst_se; digits = 2)
+        )
     end
 end
 
@@ -141,8 +147,14 @@ end
 function pgl_tree_values(s, j)
     state = s.trees[j]
     W = s.ensemble.basis
-    return [dot(view(W, i, :), view(s.coefficients[j], :,
-        leaf_node(state.tree, s.ensemble.data.bins, i))) for i in axes(W, 1)]
+    return [
+        dot(
+            view(W, i, :), view(
+                s.coefficients[j], :,
+                leaf_node(state.tree, s.ensemble.data.bins, i)
+            )
+        ) for i in axes(W, 1)
+    ]
 end
 
 @testset "particle Gibbs with linear leaves (gap 10)" begin
@@ -150,8 +162,10 @@ end
     X1 = Matrix{Float64}(P1.X)
     y1 = M4Tiny.transformed(P1.y).ystar
     probes1 = Matrix{Float64}(P1.probes)
-    support1 = TreeReference.Support(X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta, nothing,
-        1, ones(1))
+    support1 = TreeReference.Support(
+        X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta, nothing,
+        1, ones(1)
+    )
     n1 = Base.length(y1)
     # A second basis column that varies inside every cell of X1.
     z1 = [((i - 1) % 5 - 2) / 2 for i in 1:n1]
@@ -163,8 +177,10 @@ end
 
     @testset "closed forms: the proposal is the conjugate update" begin
         rows = 4:17
-        for (d, Sigma) in ((1, fill(0.3, 1, 1)), (2, [0.5 0.1; 0.1 0.3]),
-            (3, [0.4 0.1 0.0; 0.1 0.3 -0.05; 0.0 -0.05 0.2]))
+        for (d, Sigma) in (
+                (1, fill(0.3, 1, 1)), (2, [0.5 0.1; 0.1 0.3]),
+                (3, [0.4 0.1 0.0; 0.1 0.3 -0.05; 0.0 -0.05 0.2]),
+            )
             W = hcat(ones(n1), z1, sin.(1:n1))[:, 1:d]
             ens, _ = BART._pgl_ensemble(X1, W; leaf_covariance = Sigma, ntrees = 2)
             s = BART._pgl_sampler(ens, gaussian1; seed = 1)
@@ -183,23 +199,23 @@ end
             Ws = W[rows, :]
             r = y1[rows] .- other[rows]
             P = inv(Sigma) + Ws' * Ws ./ v1
-            @test Matrix(U' * U) ≈ P rtol = 1e-9
-            @test m ≈ P \ (Ws' * r ./ v1) rtol = 1e-9
+            @test Matrix(U' * U) ≈ P rtol = 1.0e-9
+            @test m ≈ P \ (Ws' * r ./ v1) rtol = 1.0e-9
             # The log prior - log proposal ratio of a value.
             beta = [-0.1, 0.4, 0.2][1:d]
             logN(x, mean, S) = -(x - mean)' * (S \ (x - mean)) / 2 - logdet(S) / 2 -
-                               d * log(2pi) / 2
+                d * log(2pi) / 2
             @test BART._pgl_log_ratio(s, beta, m, U) ≈
-                  logN(beta, zeros(d), Sigma) - logN(beta, P \ (Ws' * r ./ v1), inv(P)) rtol = 1e-9
+                logN(beta, zeros(d), Sigma) - logN(beta, P \ (Ws' * r ./ v1), inv(P)) rtol = 1.0e-9
             # The prior proposal.
             sp = BART._pgl_sampler(ens, gaussian1; seed = 1, leaf_proposal = :prior)
             mp, Up = BART._pgl_proposal(sp, g, rows, beta0, l0)
             @test mp == zeros(d)
-            @test Matrix(Up' * Up) ≈ inv(Sigma) rtol = 1e-12
-            @test BART._pgl_log_ratio(sp, beta, mp, Up) ≈ 0 atol = 1e-12
+            @test Matrix(Up' * Up) ≈ inv(Sigma) rtol = 1.0e-12
+            @test BART._pgl_log_ratio(sp, beta, mp, Up) ≈ 0 atol = 1.0e-12
             # A likelihood whose curvature makes the precision indefinite:
             # the prior.
-            convex = BART._pgl_sampler(ens, mu -> 1e3 * sum(abs2, mu); seed = 1)
+            convex = BART._pgl_sampler(ens, mu -> 1.0e3 * sum(abs2, mu); seed = 1)
             mc, Uc = BART._pgl_proposal(convex, g, rows, beta0, convex.loglik(g))
             @test mc == zeros(d) && Uc === convex.prior_factor
         end
@@ -227,8 +243,8 @@ end
             g[1:2] = beta0
             m, U = BART._pgl_proposal(s, g, 1:2, beta0, BART._pg_loglik_at!(s, g))
             P = [5.0 1.0; 1.0 5.0] + I / 0.09
-            @test Matrix(U' * U) ≈ P rtol = 1e-6
-            @test m ≈ zeros(2) atol = 1e-6
+            @test Matrix(U' * U) ≈ P rtol = 1.0e-6
+            @test m ≈ zeros(2) atol = 1.0e-6
         end
         # With a basis of ones and Sigma0 = tau^2, the constant-leaf proposal.
         tau = 0.4
@@ -238,16 +254,18 @@ end
         g = fill(0.2, n1)
         m, U = BART._pgl_proposal(s, g, rows, [0.2], BART._pg_loglik_at!(s, g))
         mc, sdc = BART._pg_value_proposal(c, g, rows, 0.2, BART._pg_loglik_at!(c, g))
-        @test m[1] ≈ mc rtol = 1e-12
-        @test 1 / U[1, 1] ≈ sdc rtol = 1e-12
+        @test m[1] ≈ mc rtol = 1.0e-12
+        @test 1 / U[1, 1] ≈ sdc rtol = 1.0e-12
         # The reference with a basis of ones is the constant-leaf reference.
         tau2 = 0.05
-        a = PGReference.gaussian_fixed_v_basis(support1, y1, ones(n1, 1), 2, fill(tau2, 1, 1),
-            v1, probes1, ones(3, 1))
+        a = PGReference.gaussian_fixed_v_basis(
+            support1, y1, ones(n1, 1), 2, fill(tau2, 1, 1),
+            v1, probes1, ones(3, 1)
+        )
         b = PGReference.gaussian_fixed_v(support1, y1, 2, tau2, v1, probes1)
-        @test a.probabilities ≈ b.probabilities rtol = 1e-10
-        @test a.probe_mean ≈ b.probe_mean rtol = 1e-10
-        @test a.probe_second ≈ b.probe_second rtol = 1e-10
+        @test a.probabilities ≈ b.probabilities rtol = 1.0e-10
+        @test a.probe_mean ≈ b.probe_mean rtol = 1.0e-10
+        @test a.probe_second ≈ b.probe_second rtol = 1.0e-10
     end
 
     @testset "the fitted curvature: central differences" begin
@@ -272,9 +290,11 @@ end
         # rows: the fit is exact up to rounding (d = 2 and 3, steps of
         # unequal scale, from 0.2 to 3).
         rng = Xoshiro(20261206)
-        for (d, Sigma) in ((2, [0.04 0.0; 0.0 2.25]),
-            (3, [0.04 0.01 0.0; 0.01 1.0 0.2; 0.0 0.2 9.0]))
-            W = hcat(ones(n), randn(rng, n, d - 1) .* [0.5 2.0][:, 1:d-1])
+        for (d, Sigma) in (
+                (2, [0.04 0.0; 0.0 2.25]),
+                (3, [0.04 0.01 0.0; 0.01 1.0 0.2; 0.0 0.2 9.0]),
+            )
+            W = hcat(ones(n), randn(rng, n, d - 1) .* [0.5 2.0][:, 1:(d - 1)])
             A = randn(rng, length(rows), length(rows))
             Q = A' * A + I
             c = randn(rng, length(rows))
@@ -282,7 +302,7 @@ end
             C = fitted_C(W, Sigma, quad, randn(rng, d) .* 0.3)
             Ws = W[rows, :]
             exact = Ws' * Q * Ws
-            @test maximum(abs, C .- exact) <= 1e-9 * maximum(abs, exact)
+            @test maximum(abs, C .- exact) <= 1.0e-9 * maximum(abs, exact)
         end
         # A Poisson log likelihood (not quadratic): every entry's error falls
         # as h^2, a factor of 4 per halving of the steps (one-sided mixed
@@ -303,16 +323,20 @@ end
         for (a, b) in ((errors[1], errors[2]), (errors[2], errors[3]))
             @test all(3.5 .<= a ./ b .<= 4.5)
         end
-        @test maximum(errors[3]) < 1e-3 * maximum(abs, exact)
+        @test maximum(errors[3]) < 1.0e-3 * maximum(abs, exact)
     end
 
     @testset "the prior: a flat likelihood" begin
         m = 2
-        reference = PGReference.gaussian_fixed_v_basis(support1, y1, W1, m, Sigma1, Inf,
-            probes1, Wp1)
+        reference = PGReference.gaussian_fixed_v_basis(
+            support1, y1, W1, m, Sigma1, Inf,
+            probes1, Wp1
+        )
         @test sum(reference.probabilities) ≈ 1
-        ens, options = BART._pgl_ensemble(X1, W1; leaf_covariance = Sigma1, ntrees = m,
-            alpha = P1.alpha, beta = P1.beta)
+        ens, options = BART._pgl_ensemble(
+            X1, W1; leaf_covariance = Sigma1, ntrees = m,
+            alpha = P1.alpha, beta = P1.beta
+        )
         s = BART._pgl_sampler(ens, mu -> 0.0; seed = 2026120201, options...)
         targets = pgl_targets(reference, m)
         result = pgl_compare(pgl_chain_batches(s, reference.trees, probes1, Wp1), targets)
@@ -330,16 +354,26 @@ end
         # 2,000 sweeps its largest standard error was 1.15 times its bound
         # (worst |z| 3.52), and the chain was lengthened to batches of 4,000.
         m = 2
-        reference = PGReference.gaussian_fixed_v_basis(support1, y1, W1, m, Sigma1, v1,
-            probes1, Wp1)
+        reference = PGReference.gaussian_fixed_v_basis(
+            support1, y1, W1, m, Sigma1, v1,
+            probes1, Wp1
+        )
         @test sum(reference.probabilities) ≈ 1
-        ens, _ = BART._pgl_ensemble(X1, W1; leaf_covariance = Sigma1, ntrees = m,
-            alpha = P1.alpha, beta = P1.beta)
-        s = BART._pgl_sampler(ens, gaussian1; seed = seed, leaf_refresh = :none,
-            leaf_proposal = proposal)
+        ens, _ = BART._pgl_ensemble(
+            X1, W1; leaf_covariance = Sigma1, ntrees = m,
+            alpha = P1.alpha, beta = P1.beta
+        )
+        s = BART._pgl_sampler(
+            ens, gaussian1; seed = seed, leaf_refresh = :none,
+            leaf_proposal = proposal
+        )
         targets = pgl_targets(reference, m)
-        result = pgl_compare(pgl_chain_batches(s, reference.trees, probes1, Wp1;
-                length = len), targets)
+        result = pgl_compare(
+            pgl_chain_batches(
+                s, reference.trees, probes1, Wp1;
+                length = len
+            ), targets
+        )
         pgl_report("CSMC kernel, Gaussian, 2 trees, $proposal", result)
         @test result.worst_z <= PGL_Z
         @test result.worst_se <= 1
@@ -347,10 +381,14 @@ end
 
     @testset "the default kernel with the elliptical slice refresh" begin
         m = 2
-        reference = PGReference.gaussian_fixed_v_basis(support1, y1, W1, m, Sigma1, v1,
-            probes1, Wp1)
-        ens, _ = BART._pgl_ensemble(X1, W1; leaf_covariance = Sigma1, ntrees = m,
-            alpha = P1.alpha, beta = P1.beta)
+        reference = PGReference.gaussian_fixed_v_basis(
+            support1, y1, W1, m, Sigma1, v1,
+            probes1, Wp1
+        )
+        ens, _ = BART._pgl_ensemble(
+            X1, W1; leaf_covariance = Sigma1, ntrees = m,
+            alpha = P1.alpha, beta = P1.beta
+        )
         s = BART._pgl_sampler(ens, gaussian1; seed = 2026120204)
         targets = pgl_targets(reference, m)
         result = pgl_compare(pgl_chain_batches(s, reference.trees, probes1, Wp1), targets)
@@ -372,25 +410,37 @@ end
         probes2 = Matrix{Float64}(P2.probes)
         Wp2 = hcat(ones(size(probes2, 1)), [0.5, -0.5, 0.0, 0.5, -0.5])
         Sigma2 = [0.5 0.05; 0.05 0.25]
-        support2 = TreeReference.Support(X2, M4Tiny.midpoints(X2), P2.alpha, P2.beta,
-            nothing, 1, ones(2))
-        reference = PGReference.poisson_one_tree_basis(support2, counts, W2, Sigma2, probes2,
-            Wp2)
-        coarse = PGReference.poisson_one_tree_basis(support2, counts, W2, Sigma2, probes2,
-            Wp2; intervals = 200)
+        support2 = TreeReference.Support(
+            X2, M4Tiny.midpoints(X2), P2.alpha, P2.beta,
+            nothing, 1, ones(2)
+        )
+        reference = PGReference.poisson_one_tree_basis(
+            support2, counts, W2, Sigma2, probes2,
+            Wp2
+        )
+        coarse = PGReference.poisson_one_tree_basis(
+            support2, counts, W2, Sigma2, probes2,
+            Wp2; intervals = 200
+        )
         # The quadrature has converged far below the Monte Carlo errors.
-        @test maximum(abs, reference.probabilities .- coarse.probabilities) < 1e-6
-        @test maximum(abs, reference.probe_mean .- coarse.probe_mean) < 1e-6
-        @test maximum(abs, reference.probe_second .- coarse.probe_second) < 1e-6
+        @test maximum(abs, reference.probabilities .- coarse.probabilities) < 1.0e-6
+        @test maximum(abs, reference.probe_mean .- coarse.probe_mean) < 1.0e-6
+        @test maximum(abs, reference.probe_second .- coarse.probe_second) < 1.0e-6
         loglik(mu) = sum(counts[i] * mu[i] - exp(mu[i]) for i in eachindex(mu))
-        ens, _ = BART._pgl_ensemble(X2, W2; leaf_covariance = Sigma2, ntrees = 1,
-            alpha = P2.alpha, beta = P2.beta)
+        ens, _ = BART._pgl_ensemble(
+            X2, W2; leaf_covariance = Sigma2, ntrees = 1,
+            alpha = P2.alpha, beta = P2.beta
+        )
         s = BART._pgl_sampler(ens, loglik; seed = 2026120205)
         # One tree moves between its modes slowly: batches of 4,000 sweeps,
         # as for the constant-leaf Poisson check of test_pgbart.jl.
         targets = pgl_targets(reference, 1)
-        result = pgl_compare(pgl_chain_batches(s, reference.trees, probes2, Wp2;
-                length = 4_000), targets)
+        result = pgl_compare(
+            pgl_chain_batches(
+                s, reference.trees, probes2, Wp2;
+                length = 4_000
+            ), targets
+        )
         pgl_report("Poisson, 1 tree, 2 basis columns", result)
         @test result.worst_z <= PGL_Z
         @test result.worst_se <= 1
@@ -409,8 +459,10 @@ end
         yl = [round(Int, exp(0.3 + (x < 0.5 ? 0.2 : 1.0) * d)) for (x, d) in zip(Xl, dose)]
         Wl = [ones(60) dose]
         for seed in (1, 2, 7)
-            fit = bart_particle_gibbs(Xl, mu -> sum(yl .* mu .- exp.(mu)); basis = Wl,
-                leaf_sd = 0.3, ntrees = 10, nburn = 200, nsave = 200, seed = seed)
+            fit = bart_particle_gibbs(
+                Xl, mu -> sum(yl .* mu .- exp.(mu)); basis = Wl,
+                leaf_sd = 0.3, ntrees = 10, nburn = 200, nsave = 200, seed = seed
+            )
             @test all(isfinite, fit.draws)
             @test maximum(abs, fit.draws) < 5
         end
@@ -418,10 +470,14 @@ end
 
     @testset "negative control: half the prior covariance" begin
         m = 2
-        reference = PGReference.gaussian_fixed_v_basis(support1, y1, W1, m, Sigma1, v1,
-            probes1, Wp1)
-        ens, _ = BART._pgl_ensemble(X1, W1; leaf_covariance = Sigma1 ./ 2, ntrees = m,
-            alpha = P1.alpha, beta = P1.beta)
+        reference = PGReference.gaussian_fixed_v_basis(
+            support1, y1, W1, m, Sigma1, v1,
+            probes1, Wp1
+        )
+        ens, _ = BART._pgl_ensemble(
+            X1, W1; leaf_covariance = Sigma1 ./ 2, ntrees = m,
+            alpha = P1.alpha, beta = P1.beta
+        )
         s = BART._pgl_sampler(ens, gaussian1; seed = 2026120206)
         targets = pgl_targets(reference, m)
         result = pgl_compare(pgl_chain_batches(s, reference.trees, probes1, Wp1), targets)
@@ -445,7 +501,7 @@ end
         BART._pg_advance!(s, 30)
         @test s.nsteps == 30 && s.nupdates == 120
         for j in 1:4
-            @test s.fits[:, j] ≈ pgl_tree_values(s, j) rtol = 1e-12
+            @test s.fits[:, j] ≈ pgl_tree_values(s, j) rtol = 1.0e-12
             @test size(s.coefficients[j], 1) == 2
         end
         @test s.mu ≈ vec(sum(s.fits; dims = 2))
@@ -457,10 +513,14 @@ end
         BART._pg_advance!(b, 1)
         @test b.cursor == 4 && b.nupdates == 3
         # Both proposals and no refresh keep the bookkeeping.
-        for (proposal, refresh) in ((:prior, :none), (:local_gaussian, :none),
-            (:prior, :elliptical_slice))
-            u = BART._pgl_sampler(ens, ll; seed = 3, leaf_proposal = proposal,
-                leaf_refresh = refresh)
+        for (proposal, refresh) in (
+                (:prior, :none), (:local_gaussian, :none),
+                (:prior, :elliptical_slice),
+            )
+            u = BART._pgl_sampler(
+                ens, ll; seed = 3, leaf_proposal = proposal,
+                leaf_refresh = refresh
+            )
             BART._pg_advance!(u, 5)
             @test all(u.fits[:, j] ≈ pgl_tree_values(u, j) for j in 1:4)
             @test u.loglik_value ≈ ll(u.mu)
@@ -468,18 +528,22 @@ end
     end
 
     @testset "fit, prediction and threads" begin
-        fit = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
-            nsave = 20, nchains = 2, seed = 11)
-        @test fit isa ParticleGibbsFit{Float64,UInt8}
+        fit = bart_particle_gibbs(
+            X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
+            nsave = 20, nchains = 2, seed = 11
+        )
+        @test fit isa ParticleGibbsFit{Float64, UInt8}
         @test BART._pg_is_linear(fit) && !BART._pg_is_subset(fit)
         @test fit.ensemble.leaf_covariance == 0.25 * Matrix(I, 2, 2)
         @test length(fit.forests) == 40 && length(fit.leaf_coefficients) == 40
         @test sprint(show, fit) == "ParticleGibbsFit(20 draws x 2 chains, 6 trees, " *
-                                   "linear leaves on 2 basis columns, 10 particles, Float64)"
+            "linear leaves on 2 basis columns, 10 particles, Float64)"
         D = predict(fit, X, W; draws = true)
         @test size(D) == (20, 2, n)
-        @test all(isapprox(D[d, c, :], fit.draws[:, (c-1)*20+d]; rtol = 1e-12)
-                  for d in 1:20, c in 1:2)
+        @test all(
+            isapprox(D[d, c, :], fit.draws[:, (c - 1) * 20 + d]; rtol = 1.0e-12)
+                for d in 1:20, c in 1:2
+        )
         @test predict(fit, X, W) ≈ fitted(fit)
         ci = credible_interval(fit, X, W)
         @test all(ci.lower .<= ci.upper)
@@ -493,42 +557,56 @@ end
             BART._pg_advance!(s, 40)
             for d in 1:20
                 BART._pg_advance!(s, 1)
-                @test s.mu == fit.draws[:, (c-1)*20+d]
+                @test s.mu == fit.draws[:, (c - 1) * 20 + d]
             end
         end
-        again = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
-            nsave = 20, nchains = 2, seed = 11)
+        again = bart_particle_gibbs(
+            X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
+            nsave = 20, nchains = 2, seed = 11
+        )
         @test again.draws == fit.draws
         # leaf_model and leaf_covariance; a vector basis is one column.
         Sigma = [0.3 0.05; 0.05 0.2]
-        fc = bart_particle_gibbs(X, ll; basis = W, leaf_model = :linear_basis,
-            leaf_covariance = Sigma, ntrees = 3, nburn = 3, nsave = 2, seed = 2)
+        fc = bart_particle_gibbs(
+            X, ll; basis = W, leaf_model = :linear_basis,
+            leaf_covariance = Sigma, ntrees = 3, nburn = 3, nsave = 2, seed = 2
+        )
         @test fc.ensemble.leaf_covariance == Sigma
-        fs = bart_particle_gibbs(X, ll; basis = zb,
+        fs = bart_particle_gibbs(
+            X, ll; basis = zb,
             leaf_model = "linear_basis", leaf_sd = 0.5, ntrees = 3, nburn = 3, nsave = 2,
-            seed = 2)
+            seed = 2
+        )
         @test size(fs.ensemble.basis) == (n, 1)
         @test size(predict(fs, X, zb)) == (n,)
         # The burn-in batch and both leaf options.
-        fb = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 4, nburn = 3,
+        fb = bart_particle_gibbs(
+            X, ll; basis = W, leaf_sd = 0.5, ntrees = 4, nburn = 3,
             nsave = 2, batch = (4, 1), leaf_refresh = :none, leaf_proposal = :prior,
-            seed = 3)
+            seed = 3
+        )
         @test fb.batch == 1 && fb.tuning_batch == 4 && fb.leaf_refresh === :none
         # Constant leaves are unchanged by the new keywords' defaults.
-        c1 = bart_particle_gibbs(X, ll; leaf_sd = 0.5, ntrees = 3, nburn = 5, nsave = 3,
-            seed = 4)
-        c2 = bart_particle_gibbs(X, ll; leaf_model = :constant, leaf_sd = 0.5, ntrees = 3,
-            nburn = 5, nsave = 3, seed = 4)
+        c1 = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.5, ntrees = 3, nburn = 5, nsave = 3,
+            seed = 4
+        )
+        c2 = bart_particle_gibbs(
+            X, ll; leaf_model = :constant, leaf_sd = 0.5, ntrees = 3,
+            nburn = 5, nsave = 3, seed = 4
+        )
         @test c1.draws == c2.draws && c1.leaf_coefficients === nothing
     end
 
     @testset "shared verbs" begin
-        fit = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
-            nsave = 30, nchains = 2, seed = 21)
+        fit = bart_particle_gibbs(
+            X, ll; basis = W, leaf_sd = 0.5, ntrees = 6, nburn = 40,
+            nsave = 30, nchains = 2, seed = 21
+        )
         counts = varcount(fit)
         @test size(counts) == (30, 2, 2)
         for c in 1:2, d in 1:30
-            forest = fit.forests[(c-1)*30+d]
+            forest = fit.forests[(c - 1) * 30 + d]
             @test sum(counts[d, c, :]) == sum(count(_ -> true, internal_nodes(tree)) for tree in forest)
         end
         @test variable_inclusion(fit).counts == counts
@@ -546,8 +624,10 @@ end
     end
 
     @testset "fit format 11" begin
-        fit = bart_particle_gibbs(X, ll; basis = W, leaf_sd = 0.5, ntrees = 3, nburn = 5,
-            nsave = 4, seed = 31)
+        fit = bart_particle_gibbs(
+            X, ll; basis = W, leaf_sd = 0.5, ntrees = 3, nburn = 5,
+            nsave = 4, seed = 31
+        )
         @test BART._FIT_FORMAT_VERSION == 15
         @test Dict(BART._FIELDS_ADDED)[11] == BART._FIELDS_ADDED_V11
         # Version 11 is shared with the other items of decision 0021; the
@@ -570,19 +650,27 @@ end
         # A record older than version 11 cannot hold linear leaves.
         old = deepcopy(document)
         old["version"] = 10
-        @test occursin("_PGLinearEnsemble, added in version 11",
-            pgl_message(() -> BART._fit_from_document(deepcopy(old))))
+        @test occursin(
+            "_PGLinearEnsemble, added in version 11",
+            pgl_message(() -> BART._fit_from_document(deepcopy(old)))
+        )
         BART._strip_added_fields!(old["fit"], 10)
-        @test occursin("_PGLinearEnsemble, added in version 11",
-            pgl_message(() -> BART._fit_from_document(old)))
+        @test occursin(
+            "_PGLinearEnsemble, added in version 11",
+            pgl_message(() -> BART._fit_from_document(old))
+        )
         # A constant-leaf fit of version 10 loads without coefficients; one
         # that holds the new field is damaged.
-        plain = bart_particle_gibbs(X, ll; leaf_sd = 0.5, ntrees = 2, nburn = 2, nsave = 2,
-            seed = 32)
+        plain = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.5, ntrees = 2, nburn = 2, nsave = 2,
+            seed = 32
+        )
         ten = BART._fit_document(plain)
         ten["version"] = 10
-        @test occursin("older than version 11 has the field",
-            pgl_message(() -> BART._fit_from_document(deepcopy(ten))))
+        @test occursin(
+            "older than version 11 has the field",
+            pgl_message(() -> BART._fit_from_document(deepcopy(ten)))
+        )
         BART._strip_added_fields!(ten["fit"], 10)
         loaded = BART._fit_from_document(ten)
         @test loaded.leaf_coefficients === nothing && !BART._pg_is_linear(loaded)
@@ -600,65 +688,143 @@ end
         kw = (leaf_sd = 0.5, ntrees = 2, nburn = 2, nsave = 2, seed = 1)
         # PyMC-BART's "mix" is undefined in its published material.
         for mix in (:mix, "mix")
-            message = pgl_message(() -> bart_particle_gibbs(X, ll; leaf_model = mix,
-                basis = W, kw...))
+            message = pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll; leaf_model = mix,
+                    basis = W, kw...
+                )
+            )
             @test startswith(message, "ArgumentError: leaf_model = $(repr(mix))")
             @test occursin("not defined", message) && occursin("at random", message)
         end
         @test_throws ArgumentError bart_particle_gibbs(X, ll; leaf_model = :mix, kw...)
-        @test occursin("PyMC-BART's response = \"linear\"",
-            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_model = :linear, basis = W,
-                kw...)))
-        @test occursin("needs basis",
-            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_model = :linear_basis, kw...)))
-        @test occursin("with leaf_model = :constant",
-            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_model = :constant, basis = W,
-                kw...)))
-        @test occursin("leaf_covariance is the prior covariance",
-            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_covariance = [1.0;;], kw...)))
+        @test occursin(
+            "PyMC-BART's response = \"linear\"",
+            pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll; leaf_model = :linear, basis = W,
+                    kw...
+                )
+            )
+        )
+        @test occursin(
+            "needs basis",
+            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_model = :linear_basis, kw...))
+        )
+        @test occursin(
+            "with leaf_model = :constant",
+            pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll; leaf_model = :constant, basis = W,
+                    kw...
+                )
+            )
+        )
+        @test occursin(
+            "leaf_covariance is the prior covariance",
+            pgl_message(() -> bart_particle_gibbs(X, ll; leaf_covariance = [1.0;;], kw...))
+        )
         # The coefficient prior.
         base = (ntrees = 2, nburn = 2, nsave = 2, seed = 1)
-        @test occursin("need the prior of a leaf's coefficients",
-            pgl_message(() -> bart_particle_gibbs(X, ll; basis = W, base...)))
-        @test occursin("not both", pgl_message(() -> bart_particle_gibbs(X, ll; basis = W,
-            leaf_sd = 0.5, leaf_covariance = Matrix(1.0I, 2, 2), base...)))
-        @test occursin("must be a 2 x 2 matrix", pgl_message(() -> bart_particle_gibbs(X, ll;
-            basis = W, leaf_covariance = Matrix(1.0I, 3, 3), base...)))
-        @test occursin("positive definite", pgl_message(() -> bart_particle_gibbs(X, ll;
-            basis = W, leaf_covariance = [1.0 2.0; 2.0 1.0], base...)))
-        @test occursin("symmetric", pgl_message(() -> bart_particle_gibbs(X, ll;
-            basis = W, leaf_covariance = [1.0 0.1; 0.2 1.0], base...)))
+        @test occursin(
+            "need the prior of a leaf's coefficients",
+            pgl_message(() -> bart_particle_gibbs(X, ll; basis = W, base...))
+        )
+        @test occursin(
+            "not both", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll; basis = W,
+                    leaf_sd = 0.5, leaf_covariance = Matrix(1.0I, 2, 2), base...
+                )
+            )
+        )
+        @test occursin(
+            "must be a 2 x 2 matrix", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll;
+                    basis = W, leaf_covariance = Matrix(1.0I, 3, 3), base...
+                )
+            )
+        )
+        @test occursin(
+            "positive definite", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll;
+                    basis = W, leaf_covariance = [1.0 2.0; 2.0 1.0], base...
+                )
+            )
+        )
+        @test occursin(
+            "symmetric", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll;
+                    basis = W, leaf_covariance = [1.0 0.1; 0.2 1.0], base...
+                )
+            )
+        )
         # The basis.
-        @test occursin("one row per observation", pgl_message(() -> bart_particle_gibbs(X, ll;
-            basis = W[1:10, :], kw...)))
+        @test occursin(
+            "one row per observation", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll;
+                    basis = W[1:10, :], kw...
+                )
+            )
+        )
         Wn = copy(W)
         Wn[3, 2] = NaN
-        @test occursin("finite", pgl_message(() -> bart_particle_gibbs(X, ll; basis = Wn,
-            kw...)))
+        @test occursin(
+            "finite", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll; basis = Wn,
+                    kw...
+                )
+            )
+        )
         # Options not implemented with linear leaves.
-        for (key, value) in ((:noutputs, 2), (:separate_trees, true),
-            (:adapt_split_variables, true))
-            @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll; basis = W,
-                key => value, kw...)
+        for (key, value) in (
+                (:noutputs, 2), (:separate_trees, true),
+                (:adapt_split_variables, true),
+            )
+            @test_throws BART.NotImplementedError bart_particle_gibbs(
+                X, ll; basis = W,
+                key => value, kw...
+            )
         end
         st = BART._particle_gibbs_sampler(X, ll; leaf_sd = 0.5, ntrees = 2).trees
-        @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll; basis = W,
-            trees = st, kw...)
-        @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll; basis = W,
-            categorical = ["x1"], kw...)
-        @test_throws BART.NotImplementedError bart_particle_gibbs((a = x, b = zb), ll;
-            basis = W, kw...)
-        @test occursin("no keyword sparse", pgl_message(() -> bart_particle_gibbs(X, ll;
-            basis = W, sparse = true, kw...)))
+        @test_throws BART.NotImplementedError bart_particle_gibbs(
+            X, ll; basis = W,
+            trees = st, kw...
+        )
+        @test_throws BART.NotImplementedError bart_particle_gibbs(
+            X, ll; basis = W,
+            categorical = ["x1"], kw...
+        )
+        @test_throws BART.NotImplementedError bart_particle_gibbs(
+            (a = x, b = zb), ll;
+            basis = W, kw...
+        )
+        @test occursin(
+            "no keyword sparse", pgl_message(
+                () -> bart_particle_gibbs(
+                    X, ll;
+                    basis = W, sparse = true, kw...
+                )
+            )
+        )
         # The sampler and Turing's prior have constant leaves.
-        for f in (() -> ParticleGibbsSampler(X, ll; leaf_sd = 0.5, basis = W),
-            () -> ParticleGibbsSampler(X, ll; leaf_sd = 0.5, leaf_covariance = [1.0;;]),
-            () -> bart_prior(X; leaf_sd = 0.5, basis = W))
+        for f in (
+                () -> ParticleGibbsSampler(X, ll; leaf_sd = 0.5, basis = W),
+                () -> ParticleGibbsSampler(X, ll; leaf_sd = 0.5, leaf_covariance = [1.0;;]),
+                () -> bart_prior(X; leaf_sd = 0.5, basis = W),
+            )
             @test_throws BART.NotImplementedError f()
         end
         @test_throws ArgumentError ParticleGibbsSampler(X, ll; leaf_sd = 0.5, leaf_model = :mix)
-        @test ParticleGibbsSampler(X, ll; leaf_sd = 0.5, leaf_model = :constant, ntrees = 2,
-            seed = 1) isa ParticleGibbsSampler
+        @test ParticleGibbsSampler(
+            X, ll; leaf_sd = 0.5, leaf_model = :constant, ntrees = 2,
+            seed = 1
+        ) isa ParticleGibbsSampler
         # Prediction: a linear fit needs the basis, a constant fit takes none.
         fit = bart_particle_gibbs(X, ll; basis = W, kw...)
         @test occursin("needs the basis", pgl_message(() -> predict(fit, X)))

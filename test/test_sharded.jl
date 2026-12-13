@@ -35,7 +35,7 @@ using StableRNGs: StableRNG
             end
             @test stratified_shards(y, C; seed = trial) == shards
             @test stratified_shards(y, C; rng = StableRNG(trial)) ==
-                  stratified_shards(y, C; rng = StableRNG(trial))
+                stratified_shards(y, C; rng = StableRNG(trial))
         end
         # A continuous y with distinct values: balanced, unlike stratrs, which
         # sends every row to shard 2 (a recorded divergence).
@@ -61,7 +61,7 @@ using StableRNGs: StableRNG
         @test nbands == 4 && strata == vcat(fill(1, 5), fill(2, 5), fill(3, 5), fill(4, 5))
         shards = stratified_shards(w, 2; bands = 4, seed = 3)
         for b in 1:4
-            @test count(==(1), shards[strata.==b]) in (2, 3)
+            @test count(==(1), shards[strata .== b]) in (2, 3)
         end
         # One band is one stratum; bands = 0 stratifies by value.
         @test BART._strata(w, 1) == (ones(Int, 20), 1)
@@ -75,8 +75,16 @@ using StableRNGs: StableRNG
         @test_throws ArgumentError stratified_shards(["a", "b"], 2; bands = 2)
         @test_throws ArgumentError stratified_shards(Int[], 2)
         @test_throws ArgumentError stratified_shards([0, 1], 2; seed = 1, rng = StableRNG(1))
-        @test occursin("2.5", sprint(showerror,
-            try stratified_shards([0, 1], 2.5) catch err err end))
+        @test occursin(
+            "2.5", sprint(
+                showerror,
+                try
+                    stratified_shards([0, 1], 2.5)
+                catch err
+                    err
+                end
+            )
+        )
     end
 
     rng = StableRNG(310)
@@ -98,8 +106,10 @@ using StableRNGs: StableRNG
             rows = findall(==(h), fit.shards)
             @test f.data.cutpoints == grid
             @test f.model.offset == fit.offset && f.model.ntrees == 8
-            expected = bart(X[rows, :], y[rows]; outcome = ProbitOutcome(; offset = fit.offset),
-                cutpoints = grid, seed = BART._component_seed(UInt64(77), h), run...)
+            expected = bart(
+                X[rows, :], y[rows]; outcome = ProbitOutcome(; offset = fit.offset),
+                cutpoints = grid, seed = BART._component_seed(UInt64(77), h), run...
+            )
             @test f == expected
         end
         # The pooled draws are the shards' draws side by side, chains of shard 1
@@ -116,14 +126,16 @@ using StableRNGs: StableRNG
         # fitted: each row from its own shard's fit.
         f2 = fitted(fit)
         for (h, f) in enumerate(fit.fits)
-            @test f2[fit.shards.==h] == fitted(f)
+            @test f2[fit.shards .== h] == fitted(f)
         end
         # Reproducible from the seed; another seed gives another assignment.
         @test bart_sharded(X, y; nshards = 3, seed = 77, run...).fits == fit.fits
         @test bart_sharded(X, y; nshards = 3, seed = 78, run...).shards != fit.shards
         # rs.pbart's offset 0, a supplied assignment and a supplied grid.
-        zero_offset = bart_sharded(X, y; shards = fit.shards,
-            outcome = ProbitOutcome(; offset = 0), cutpoints = MidpointGrid(), seed = 77, run...)
+        zero_offset = bart_sharded(
+            X, y; shards = fit.shards,
+            outcome = ProbitOutcome(; offset = 0), cutpoints = MidpointGrid(), seed = 77, run...
+        )
         @test zero_offset.offset == 0.0 && zero_offset.shards == fit.shards
         @test all(f.data.cutpoints == BARTData(X, zeros(n)).cutpoints for f in zero_offset.fits)
         supplied = bart_sharded(X, y; shards = fit.shards, cutpoints = grid, seed = 77, run...)
@@ -133,38 +145,64 @@ using StableRNGs: StableRNG
 
     @testset "refusals" begin
         @test_throws ArgumentError bart_sharded(X, y; run...)      # floor(90/2000) = 0
-        message = sprint(showerror, try bart_sharded(X, y; run...) catch err err end)
+        message = sprint(
+            showerror, try
+                bart_sharded(X, y; run...)
+            catch err
+                err
+            end
+        )
         @test occursin("floor(n / 2000)", message) && occursin("90", message)
         @test_throws ArgumentError bart_sharded(X, y; nshards = 1, run...)
         @test_throws ArgumentError bart_sharded(X, y; nshards = 2.0, run...)
         @test_throws ArgumentError bart_sharded(X, y; nshards = 100, run...)
         @test_throws ArgumentError bart_sharded(X, y .+ 1; nshards = 2, run...)
         @test_throws ArgumentError bart_sharded(X[1:10, :], y; nshards = 2, run...)
-        @test_throws BART.NotImplementedError bart_sharded(X, y; nshards = 2,
-            outcome = GaussianOutcome(), run...)
-        @test_throws BART.NotImplementedError bart_sharded(X, y; nshards = 2,
-            outcome = LogitOutcome(), run...)
-        @test_throws BART.NotImplementedError bart_sharded(X, y; nshards = 2,
-            weights = ones(n), run...)
+        @test_throws BART.NotImplementedError bart_sharded(
+            X, y; nshards = 2,
+            outcome = GaussianOutcome(), run...
+        )
+        @test_throws BART.NotImplementedError bart_sharded(
+            X, y; nshards = 2,
+            outcome = LogitOutcome(), run...
+        )
+        @test_throws BART.NotImplementedError bart_sharded(
+            X, y; nshards = 2,
+            weights = ones(n), run...
+        )
         @test_throws ArgumentError bart_sharded(X, y; nshards = 2, retain = :summary, run...)
         bad = vcat(fill(1, 45), fill(3, 45))
         @test_throws ArgumentError bart_sharded(X, y; shards = bad, run...)
         @test_throws ArgumentError bart_sharded(X, y; shards = fill(1, n), run...)
-        @test_throws ArgumentError bart_sharded(X, y; shards = repeat([1, 2], 45),
-            nshards = 3, run...)
+        @test_throws ArgumentError bart_sharded(
+            X, y; shards = repeat([1, 2], 45),
+            nshards = 3, run...
+        )
         @test_throws ArgumentError bart_sharded(X, y; shards = repeat([1, 2], 44), run...)
         @test_throws ArgumentError bart_sharded(X, y; shards = repeat([0, 1], 45), run...)
-        @test_throws ArgumentError bart_sharded(X, y; nshards = 2, seed = 1,
-            rng = StableRNG(1), run...)
-        @test_throws ArgumentError bart_sharded(X, y; nshards = 2,
-            outcome = ProbitOutcome(), cutpoints = [[0.5]], run...)
+        @test_throws ArgumentError bart_sharded(
+            X, y; nshards = 2, seed = 1,
+            rng = StableRNG(1), run...
+        )
+        @test_throws ArgumentError bart_sharded(
+            X, y; nshards = 2,
+            outcome = ProbitOutcome(), cutpoints = [[0.5]], run...
+        )
         @test_throws ArgumentError bart_sharded("X", y; nshards = 2)
         # The verbs that would treat the pooled draws as one posterior refuse
         # by name and point to the shards.
         fit = bart_sharded(X, y; nshards = 2, seed = 4, run...)
-        for verb in (f -> partial_dependence(f, 1), convergence_diagnostics, varcount,
-            variable_inclusion, acceptance_rates, f -> BART._chains_functionals(f))
-            message = sprint(showerror, try verb(fit) catch err err end)
+        for verb in (
+                f -> partial_dependence(f, 1), convergence_diagnostics, varcount,
+                variable_inclusion, acceptance_rates, f -> BART._chains_functionals(f),
+            )
+            message = sprint(
+                showerror, try
+                    verb(fit)
+                catch err
+                    err
+                end
+            )
             @test occursin("ShardedFit", message) && occursin("fit.fits", message)
         end
     end
@@ -199,31 +237,43 @@ using StableRNGs: StableRNG
         probes = reshape([-0.5, 1.5, 3.5], 3, 1)
         offset, k, alpha, beta = 0.2, 1.0, 0.95, 1.0
         nbatch, batch = 60, 2_000
-        fit = bart_sharded(Xs, labels; shards = shards,
+        fit = bart_sharded(
+            Xs, labels; shards = shards,
             outcome = ProbitOutcome(; offset = offset), cutpoints = MidpointGrid(),
             ntrees = 1, k = k, alpha = alpha, beta = beta, nchains = 1, nburn = 1_000,
-            nsave = nbatch * batch, seed = 2026120131)
+            nsave = nbatch * batch, seed = 2026120131
+        )
         grid = fit.fits[1].data.cutpoints
         @test grid == [[0.5, 1.5, 2.5]]
         tau2 = (3 / k)^2
         exact = zeros(3)
         for h in 1:2
             rows = findall(==(h), shards)
-            support = TreeReference.Support(Xs[rows, :], deepcopy(grid), alpha, beta,
-                nothing, 1, ones(1))
-            reference = ProbitReference.posterior(support, Bool.(labels[rows]), offset, tau2, 1,
-                probes; nodes = 40)
-            fine = ProbitReference.posterior(support, Bool.(labels[rows]), offset, tau2, 1,
-                probes; nodes = 80)
-            @test maximum(abs, reference.probe_mean .- fine.probe_mean) <= 1e-12
+            support = TreeReference.Support(
+                Xs[rows, :], deepcopy(grid), alpha, beta,
+                nothing, 1, ones(1)
+            )
+            reference = ProbitReference.posterior(
+                support, Bool.(labels[rows]), offset, tau2, 1,
+                probes; nodes = 40
+            )
+            fine = ProbitReference.posterior(
+                support, Bool.(labels[rows]), offset, tau2, 1,
+                probes; nodes = 80
+            )
+            @test maximum(abs, reference.probe_mean .- fine.probe_mean) <= 1.0e-12
             exact .+= reference.probe_mean ./ 2
         end
         draws = predict(fit, probes; draws = true)        # nsave × 2 × 3
         estimate = zeros(3)
         mcse = zeros(3)
         for q in 1:3, h in 1:2
-            means = reshape([sum(view(draws, (b-1)*batch+1:b*batch, h, q)) / batch
-                             for b in 1:nbatch], nbatch, 1)
+            means = reshape(
+                [
+                    sum(view(draws, ((b - 1) * batch + 1):(b * batch), h, q)) / batch
+                        for b in 1:nbatch
+                ], nbatch, 1
+            )
             e, s = m3_batch_summary(means)
             estimate[q] += only(e) / 2
             mcse[q] += only(s)^2 / 4
@@ -232,7 +282,9 @@ using StableRNGs: StableRNG
         @test all(<(0.01), mcse) && all(>(0), mcse)
         @test all(abs.(estimate .- exact) .<= 5 .* mcse)
         @test estimate ≈ predict(fit, probes)
-        REFERENCE_MODE.progress && println(stderr, "  sharded exact mixture: worst |z| ",
-            round(maximum(abs.(estimate .- exact) ./ mcse); digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  sharded exact mixture: worst |z| ",
+            round(maximum(abs.(estimate .- exact) ./ mcse); digits = 2)
+        )
     end
 end

@@ -78,7 +78,7 @@ ERROR: ArgumentError: an empty leaf must have sum = 0 and sum of squares = 0, go
 [...]
 ```
 """
-struct LeafSufficientStats{T<:AbstractFloat}
+struct LeafSufficientStats{T <: AbstractFloat}
     n::Int
     sum::T
     sumsq::T
@@ -90,25 +90,34 @@ struct LeafSufficientStats{T<:AbstractFloat}
     # Unchecked: for `leaf_sufficient_stats`, which constructs consistent
     # values.
     global function _leaf_stats_unchecked(
-        n::Int, sum::T, sumsq::T, mean::T, m2::T) where {T<:AbstractFloat}
+            n::Int, sum::T, sumsq::T, mean::T, m2::T
+        ) where {T <: AbstractFloat}
         return new{T}(n, sum, sumsq, mean, m2, T(n), zero(T))
     end
-    global function _leaf_stats_unchecked(n::Int, sum::T, sumsq::T, mean::T, m2::T,
-        wsum::T, logw::T) where {T<:AbstractFloat}
+    global function _leaf_stats_unchecked(
+            n::Int, sum::T, sumsq::T, mean::T, m2::T,
+            wsum::T, logw::T
+        ) where {T <: AbstractFloat}
         return new{T}(n, sum, sumsq, mean, m2, wsum, logw)
     end
 end
 
-function LeafSufficientStats{T}(n::Integer, sum::Real, sumsq::Real) where {T<:AbstractFloat}
+function LeafSufficientStats{T}(n::Integer, sum::Real, sumsq::Real) where {T <: AbstractFloat}
     n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
     s, q = T(sum), T(sumsq)
-    (isfinite(s) && isfinite(q)) || throw(ArgumentError(
-        "sum and sum of squares must be finite, got $(repr(sum)) and $(repr(sumsq))"))
+    (isfinite(s) && isfinite(q)) || throw(
+        ArgumentError(
+            "sum and sum of squares must be finite, got $(repr(sum)) and $(repr(sumsq))"
+        )
+    )
     q >= 0 || throw(ArgumentError("sum of squares must be nonnegative, got $(repr(sumsq))"))
     if n == 0
-        (s == 0 && q == 0) || throw(ArgumentError(
-            "an empty leaf must have sum = 0 and sum of squares = 0, got " *
-            "$(repr(sum)) and $(repr(sumsq))"))
+        (s == 0 && q == 0) || throw(
+            ArgumentError(
+                "an empty leaf must have sum = 0 and sum of squares = 0, got " *
+                    "$(repr(sum)) and $(repr(sumsq))"
+            )
+        )
         return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
     end
     mean = s / n
@@ -131,7 +140,7 @@ LeafSufficientStats(n::Integer, sum::Real, sumsq::Real) =
 # Both made the compiled statistics kernel slower on Apple M3 (1.96 ns per
 # row and pass pair as written, 2.7 with TwoSum, 2.6 with `@inbounds`);
 # design note milestones/m6-performance.
-@inline function _compensated_add(s::T, c::T, x::T) where {T<:AbstractFloat}
+@inline function _compensated_add(s::T, c::T, x::T) where {T <: AbstractFloat}
     t = s + x
     c += ifelse(abs(s) >= abs(x), (s - t) + x, (x - t) + s)
     return t, c
@@ -184,11 +193,13 @@ julia> leaf_sufficient_stats(r; weights = ones(4)) === leaf_sufficient_stats(r)
 true
 ```
 """
-leaf_sufficient_stats(r::AbstractVector{T}; weights = nothing) where {T<:AbstractFloat} =
+leaf_sufficient_stats(r::AbstractVector{T}; weights = nothing) where {T <: AbstractFloat} =
     leaf_sufficient_stats(r, eachindex(r); weights = weights)
 
-function leaf_sufficient_stats(r::AbstractVector{T}, indices::AbstractVector{<:Integer};
-    weights = nothing) where {T<:AbstractFloat}
+function leaf_sufficient_stats(
+        r::AbstractVector{T}, indices::AbstractVector{<:Integer};
+        weights = nothing
+    ) where {T <: AbstractFloat}
     weights === nothing && return _leaf_sufficient_stats(r, indices)
     w = _check_precision_weights(T, weights, length(r))
     return _leaf_sufficient_stats(r, w, indices)
@@ -197,15 +208,24 @@ end
 # Precision weights as a vector of `T`, checked: one per element of `r`,
 # each positive and finite.
 function _check_precision_weights(::Type{T}, weights, n::Int) where {T}
-    weights isa AbstractVector{<:Real} || throw(ArgumentError(
-        "weights must be a vector of positive numbers, got $(typeof(weights))"))
-    length(weights) == n || throw(ArgumentError(
-        "weights must have one element per observation ($n), got length $(length(weights))"))
+    weights isa AbstractVector{<:Real} || throw(
+        ArgumentError(
+            "weights must be a vector of positive numbers, got $(typeof(weights))"
+        )
+    )
+    length(weights) == n || throw(
+        ArgumentError(
+            "weights must have one element per observation ($n), got length $(length(weights))"
+        )
+    )
     w = Vector{T}(undef, n)
     for (i, x) in enumerate(weights)
         value = T(x)
-        (value > 0 && isfinite(value)) || throw(ArgumentError(
-            "weights must be positive and finite, got $(repr(x)) at $i"))
+        (value > 0 && isfinite(value)) || throw(
+            ArgumentError(
+                "weights must be positive and finite, got $(repr(x)) at $i"
+            )
+        )
         w[i] = value
     end
     return w
@@ -222,34 +242,36 @@ end
 # flags and no fused operations, so every lane rounds as the scalar code
 # does and the sums are identical bit for bit (checked in
 # test/test_leafmodels.jl). Other float types use the scalar code.
-const _Pair{T} = NTuple{2,VecElement{T}}
+const _Pair{T} = NTuple{2, VecElement{T}}
 
 @inline _pair(a::T, b::T) where {T} = (VecElement(a), VecElement(b))
 
 for (T, ty, fabs) in ((Float64, "double", "llvm.fabs.v2f64"), (Float32, "float", "llvm.fabs.v2f32"))
     add_ir = """
-        %r = fadd <2 x $ty> %0, %1
-        ret <2 x $ty> %r"""
+    %r = fadd <2 x $ty> %0, %1
+    ret <2 x $ty> %r"""
     err_ir = """
-        declare <2 x $ty> @$fabs(<2 x $ty>)
-        define <2 x $ty> @entry(<2 x $ty> %s, <2 x $ty> %c, <2 x $ty> %x, <2 x $ty> %t) #0 {
-          %as = call <2 x $ty> @$fabs(<2 x $ty> %s)
-          %ax = call <2 x $ty> @$fabs(<2 x $ty> %x)
-          %ge = fcmp oge <2 x $ty> %as, %ax
-          %st = fsub <2 x $ty> %s, %t
-          %e1 = fadd <2 x $ty> %st, %x
-          %xt = fsub <2 x $ty> %x, %t
-          %e2 = fadd <2 x $ty> %xt, %s
-          %e = select <2 x i1> %ge, <2 x $ty> %e1, <2 x $ty> %e2
-          %c2 = fadd <2 x $ty> %c, %e
-          ret <2 x $ty> %c2
-        }
-        attributes #0 = { alwaysinline }
-        """
+    declare <2 x $ty> @$fabs(<2 x $ty>)
+    define <2 x $ty> @entry(<2 x $ty> %s, <2 x $ty> %c, <2 x $ty> %x, <2 x $ty> %t) #0 {
+      %as = call <2 x $ty> @$fabs(<2 x $ty> %s)
+      %ax = call <2 x $ty> @$fabs(<2 x $ty> %x)
+      %ge = fcmp oge <2 x $ty> %as, %ax
+      %st = fsub <2 x $ty> %s, %t
+      %e1 = fadd <2 x $ty> %st, %x
+      %xt = fsub <2 x $ty> %x, %t
+      %e2 = fadd <2 x $ty> %xt, %s
+      %e = select <2 x i1> %ge, <2 x $ty> %e1, <2 x $ty> %e2
+      %c2 = fadd <2 x $ty> %c, %e
+      ret <2 x $ty> %c2
+    }
+    attributes #0 = { alwaysinline }
+    """
     @eval @inline function _compensated_add2(s::_Pair{$T}, c::_Pair{$T}, x::_Pair{$T})
-        t = Base.llvmcall($add_ir, _Pair{$T}, Tuple{_Pair{$T},_Pair{$T}}, s, x)
-        c2 = Base.llvmcall(($err_ir, "entry"), _Pair{$T},
-            Tuple{_Pair{$T},_Pair{$T},_Pair{$T},_Pair{$T}}, s, c, x, t)
+        t = Base.llvmcall($add_ir, _Pair{$T}, Tuple{_Pair{$T}, _Pair{$T}}, s, x)
+        c2 = Base.llvmcall(
+            ($err_ir, "entry"), _Pair{$T},
+            Tuple{_Pair{$T}, _Pair{$T}, _Pair{$T}, _Pair{$T}}, s, c, x, t
+        )
         return t, c2
     end
 end
@@ -270,8 +292,10 @@ end
 # The stored values and the statistics are those of the two separate passes,
 # bit for bit.
 @inline _shifted!(r::AbstractVector, i, ::Nothing) = r[i]
-@inline function _shifted!(r::AbstractVector{T}, i,
-    shift::T) where {T}
+@inline function _shifted!(
+        r::AbstractVector{T}, i,
+        shift::T
+    ) where {T}
     x = r[i] + shift
     r[i] = x
     return x
@@ -282,8 +306,10 @@ end
 # the term unchanged (`(w * x) * x` is `x * x` when `w == 1`), and the
 # weight total and log-weight total of unit weights are `n` and `0` exactly,
 # so unit weights reproduce the unweighted statistics bit for bit.
-@inline function _leaf_sufficient_stats(r::AbstractVector{T}, w::AbstractVector{T},
-    indices, shift::Union{Nothing,T} = nothing) where {T<:AbstractFloat}
+@inline function _leaf_sufficient_stats(
+        r::AbstractVector{T}, w::AbstractVector{T},
+        indices, shift::Union{Nothing, T} = nothing
+    ) where {T <: AbstractFloat}
     n = length(indices)
     n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
     z = _pair(zero(T), zero(T))
@@ -314,8 +340,10 @@ end
     return _leaf_stats_unchecked(n, total, total_sq, mean + dev / wsum, m2, wsum, logw)
 end
 
-@inline function _leaf_sufficient_stats(r::AbstractVector{T}, indices,
-    shift::Union{Nothing,T} = nothing) where {T<:AbstractFloat}
+@inline function _leaf_sufficient_stats(
+        r::AbstractVector{T}, indices,
+        shift::Union{Nothing, T} = nothing
+    ) where {T <: AbstractFloat}
     n = length(indices)
     n == 0 && return _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
     z = _pair(zero(T), zero(T))
@@ -362,25 +390,31 @@ end
 
 # ─── Integrated likelihood ──────────────────────────────────────────────────
 
-@noinline _throw_variances(v, tau2) = throw(ArgumentError(
-    "the noise variance and the leaf variance must be positive and finite, got " *
-    "v = $(repr(v)) and tau2 = $(repr(tau2))"))
+@noinline _throw_variances(v, tau2) = throw(
+    ArgumentError(
+        "the noise variance and the leaf variance must be positive and finite, got " *
+            "v = $(repr(v)) and tau2 = $(repr(tau2))"
+    )
+)
 
-@inline function _check_variances(v::T, tau2::T) where {T<:AbstractFloat}
+@inline function _check_variances(v::T, tau2::T) where {T <: AbstractFloat}
     # A NaN fails both comparisons and is rejected.
     ((v > 0) & (tau2 > 0) & (v < T(Inf)) & (tau2 < T(Inf))) || _throw_variances(v, tau2)
     return nothing
 end
 
-@noinline _throw_negative_bracket(name, value, n, sum, sumsq) = throw(NumericalStateError(
-    "$name is substantially negative: $value with n = $n, sum = $sum, " *
-    "sum of squares = $sumsq"))
+@noinline _throw_negative_bracket(name, value, n, sum, sumsq) = throw(
+    NumericalStateError(
+        "$name is substantially negative: $value with n = $n, sum = $sum, " *
+            "sum of squares = $sumsq"
+    )
+)
 
 # A sum of squares that is negative by more than this is an invalid numerical
 # state. Rounding in a difference of two quantities of size `sumsq` is of
 # order `n * eps * sumsq` even for naively accumulated sums, far below
 # `sqrt(eps) * sumsq`; anything larger cannot be explained by rounding.
-@inline _negative_tolerance(sumsq::T) where {T<:AbstractFloat} = sqrt(eps(T)) * sumsq
+@inline _negative_tolerance(sumsq::T) where {T <: AbstractFloat} = sqrt(eps(T)) * sumsq
 
 # log(2π), to full Float64 precision.
 const _LOG_TWO_PI = 1.8378770664093454835606594728112
@@ -431,14 +465,16 @@ julia> leaf_log_marginal(leaf_sufficient_stats(Float64[]), 0.5, 0.0625)
 ```
 """
 @inline function leaf_log_marginal(
-    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+        stats::LeafSufficientStats{T}, v::T, tau2::T
+    ) where {T <: AbstractFloat}
     _check_variances(v, tau2)
     n = stats.n
     n == 0 && return zero(T)
     m2 = stats.m2
     if m2 < 0
         m2 < -_negative_tolerance(stats.sumsq) && _throw_negative_bracket(
-            "centered sum of squares", "m2 = $m2", n, stats.sum, stats.sumsq)
+            "centered sum of squares", "m2 = $m2", n, stats.sum, stats.sumsq
+        )
         m2 = zero(T)
     end
     count = T(n)
@@ -460,7 +496,7 @@ end
 # the fixtures, which state those three numbers, and to show in the tests what
 # the centered form avoids: the bracket `Q - tau2 S^2 / (v + n tau2)` is a
 # difference of nearly equal numbers when the residuals are nearly constant.
-function _leaf_log_marginal_sums(n::Integer, sum::T, sumsq::T, v::T, tau2::T) where {T<:AbstractFloat}
+function _leaf_log_marginal_sums(n::Integer, sum::T, sumsq::T, v::T, tau2::T) where {T <: AbstractFloat}
     _check_variances(v, tau2)
     n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
     n == 0 && return zero(T)
@@ -468,7 +504,8 @@ function _leaf_log_marginal_sums(n::Integer, sum::T, sumsq::T, v::T, tau2::T) wh
     bracket = sumsq - tau2 * sum * sum / (v + count * tau2)
     if bracket < 0
         bracket < -_negative_tolerance(sumsq) && _throw_negative_bracket(
-            "likelihood bracket", "Q - tau2 S^2 / (v + n tau2) = $bracket", n, sum, sumsq)
+            "likelihood bracket", "Q - tau2 S^2 / (v + n tau2) = $bracket", n, sum, sumsq
+        )
         bracket = zero(T)
     end
     return -(count * log(2 * T(pi) * v) + log1p(count * tau2 / v) + bracket / v) / 2
@@ -566,7 +603,8 @@ julia> leaf_conditional(leaf_sufficient_stats(Float64[]), 1.0, 0.25)
 ```
 """
 @inline function leaf_conditional(
-    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+        stats::LeafSufficientStats{T}, v::T, tau2::T
+    ) where {T <: AbstractFloat}
     _check_variances(v, tau2)
     ratio = stats.wsum * tau2 / v  # n tau2 / v without weights
     shrink = inv(one(T) + ratio)   # v / (v + W tau2)
@@ -632,14 +670,18 @@ julia> draw isa Float64 && isfinite(draw)
 true
 ```
 """
-@inline function draw_leaf_mean(rng::AbstractRNG,
-    stats::LeafSufficientStats{T}, v::T, tau2::T) where {T<:AbstractFloat}
+@inline function draw_leaf_mean(
+        rng::AbstractRNG,
+        stats::LeafSufficientStats{T}, v::T, tau2::T
+    ) where {T <: AbstractFloat}
     conditional = leaf_conditional(stats, v, tau2)
     return conditional.mean + sqrt(conditional.variance) * randn(rng, T)
 end
 
-@inline draw_leaf_mean(rng::AbstractRNG,
-    stats::LeafSufficientStats{T}, v::Real, tau2::Real) where {T} =
+@inline draw_leaf_mean(
+    rng::AbstractRNG,
+    stats::LeafSufficientStats{T}, v::Real, tau2::Real
+) where {T} =
     draw_leaf_mean(rng, stats, T(v), T(tau2))
 
 # ─── Noise variance conditional ─────────────────────────────────────────────
@@ -681,9 +723,12 @@ function noise_variance_conditional(nu::Real, lambda::Real, n::Integer, rss::Rea
         throw(ArgumentError("rss must be nonnegative and finite, got $(repr(rss))"))
     shape = (nu_t + T(n)) / 2
     scale = (nu_t * lambda_t + rss_t) / 2
-    (isfinite(shape) && isfinite(scale) && scale > 0) || throw(ArgumentError(
-        "nu, lambda, n and rss must give a finite shape and a positive finite scale, got " *
-        "nu = $(repr(nu)), lambda = $(repr(lambda)), n = $(repr(n)), rss = $(repr(rss))"))
+    (isfinite(shape) && isfinite(scale) && scale > 0) || throw(
+        ArgumentError(
+            "nu, lambda, n and rss must give a finite shape and a positive finite scale, got " *
+                "nu = $(repr(nu)), lambda = $(repr(lambda)), n = $(repr(n)), rss = $(repr(rss))"
+        )
+    )
     return (shape = shape, scale = scale)
 end
 
@@ -700,7 +745,7 @@ end
 # u ~ Uniform(0, 1) then g u^(1/a) ~ Gamma(a, 1). `u^(1/a)` is computed as
 # exp(-e / a) with e a standard exponential variate, which has the same
 # distribution and cannot be exactly zero from a zero uniform.
-function _rand_gamma(rng::AbstractRNG, shape::T) where {T<:AbstractFloat}
+function _rand_gamma(rng::AbstractRNG, shape::T) where {T <: AbstractFloat}
     if shape < 1
         boost = exp(-randexp(rng, T) / shape)
         return _rand_gamma(rng, shape + one(T)) * boost
@@ -717,6 +762,7 @@ function _rand_gamma(rng::AbstractRNG, shape::T) where {T<:AbstractFloat}
         u < one(T) - T(0.0331) * x2 * x2 && return d * w
         log(u) < x2 / 2 + d * (one(T) - w + log(w)) && return d * w
     end
+    return
 end
 
 """
@@ -748,8 +794,11 @@ function draw_noise_variance(rng::AbstractRNG, nu::Real, lambda::Real, n::Intege
     conditional = noise_variance_conditional(nu, lambda, n, rss)
     precision_unit = _rand_gamma(rng, conditional.shape)
     draw = conditional.scale / precision_unit
-    (isfinite(draw) && draw > 0) || throw(NumericalStateError(
-        "noise variance draw is not a positive finite number: $draw from shape = " *
-        "$(conditional.shape), scale = $(conditional.scale), gamma variate = $precision_unit"))
+    (isfinite(draw) && draw > 0) || throw(
+        NumericalStateError(
+            "noise variance draw is not a positive finite number: $draw from shape = " *
+                "$(conditional.shape), scale = $(conditional.scale), gamma variate = $precision_unit"
+        )
+    )
     return draw
 end

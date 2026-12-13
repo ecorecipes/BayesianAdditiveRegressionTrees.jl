@@ -38,7 +38,7 @@ fdo_node_key!(key, s, t) = begin
     for node in 1:ninternal
         c = s.cut[node, t]
         key[node] = c
-        key[ninternal+node] = c == 0 ? 0 : s.var[node, t]
+        key[ninternal + node] = c == 0 ? 0 : s.var[node, t]
     end
     key
 end
@@ -49,9 +49,9 @@ function fdo_reference_key(tree, ninternal)
         subtree === nothing && return
         v, k, left, right = subtree
         key[node] = k
-        key[ninternal+node] = v
+        key[ninternal + node] = v
         walk(left, 2node)
-        walk(right, 2node + 1)
+        return walk(right, 2node + 1)
     end
     walk(tree, 1)
     return key
@@ -72,8 +72,10 @@ end
 
 # Batch means of the tree indicators (one tree), f at the probes and the
 # columns of `extra(s)`; `before!(s)` runs before every sweep.
-function fdo_batches(s, tree_index, probe_bins; batches = 50, batch_length = 10_000,
-    before! = s -> nothing, extra = s -> Float64[])
+function fdo_batches(
+        s, tree_index, probe_bins; batches = 50, batch_length = 10_000,
+        before! = s -> nothing, extra = s -> Float64[]
+    )
     ninternal = size(s.cut, 1)
     nprobes = size(probe_bins, 1)
     ntrees_enumerated = length(tree_index)
@@ -85,9 +87,9 @@ function fdo_batches(s, tree_index, probe_bins; batches = 50, batch_length = 10_
         sample!(s, 1)
         out[b, tree_index[fdo_node_key!(key, s, 1)]] += 1
         for q in 1:nprobes
-            out[b, ntrees_enumerated+q] += fdo_forest(s, probe_bins, q)
+            out[b, ntrees_enumerated + q] += fdo_forest(s, probe_bins, q)
         end
-        out[b, (ntrees_enumerated+nprobes+1):end] .+= extra(s)
+        out[b, (ntrees_enumerated + nprobes + 1):end] .+= extra(s)
     end
     return out ./ batch_length
 end
@@ -101,13 +103,15 @@ function fdo_check(batches, targets, scales; label = "")
         isnan(targets[j]) && continue
         @test mcse[j] < 0.05 * scales[j]
         if mcse[j] == 0
-            @test abs(targets[j]) < 1e-4
+            @test abs(targets[j]) < 1.0e-4
             continue
         end
         z = abs(estimate[j] - targets[j]) / mcse[j]
         worst = max(worst, z)
-        z <= FDO_Z || println(stderr, "  fixed-depth options $label: column $j estimate ",
-            estimate[j], " target ", targets[j], " mcse ", mcse[j])
+        z <= FDO_Z || println(
+            stderr, "  fixed-depth options $label: column $j estimate ",
+            estimate[j], " target ", targets[j], " mcse ", mcse[j]
+        )
         @test z <= FDO_Z
     end
     return worst
@@ -116,8 +120,10 @@ end
 # The worst |z| against targets that must be rejected (a negative control).
 function fdo_worst_z(batches, targets)
     estimate, mcse = m3_batch_summary(batches)
-    return maximum(abs(estimate[j] - targets[j]) / mcse[j]
-                   for j in eachindex(targets) if !isnan(targets[j]) && mcse[j] > 0)
+    return maximum(
+        abs(estimate[j] - targets[j]) / mcse[j]
+            for j in eachindex(targets) if !isnan(targets[j]) && mcse[j] > 0
+    )
 end
 
 # For a reference tree on the two-predictor support `grid` (uniform weights),
@@ -134,7 +140,7 @@ function fdo_dirichlet_exponents(grid, tree)
         vars = unique(first.(GridTreeReference.eligible(grid, path)))
         length(vars) == 2 && (a[v] += 1)
         walk(left, vcat(path, [(v, k, true)]))
-        walk(right, vcat(path, [(v, k, false)]))
+        return walk(right, vcat(path, [(v, k, false)]))
     end
     walk(tree, [])
     return a
@@ -145,9 +151,9 @@ logbeta(a, b) = BART.loggamma(a) + BART.loggamma(b) - BART.loggamma(a + b)
 # Gauss-Legendre nodes and weights on [-1, 1] (Golub-Welsch).
 function fdo_gauss_legendre(n)
     J = zeros(n, n)
-    for i in 1:(n-1)
+    for i in 1:(n - 1)
         b = i / sqrt(4i^2 - 1)
-        J[i, i+1] = J[i+1, i] = b
+        J[i, i + 1] = J[i + 1, i] = b
     end
     F = LinearAlgebra.eigen(Symmetric(J))
     return F.values, 2 .* F.vectors[1, :] .^ 2
@@ -196,7 +202,7 @@ function fdo_mv_batches(s, tree_index, probe_bins; batches = 50, batch_length = 
         for q in 1:nq
             f = mvfd_forest_at(s, probe_bins, q)
             for j in 1:K
-                out[b, ntrees_enumerated+(q-1)*K+j] += f[j]
+                out[b, ntrees_enumerated + (q - 1) * K + j] += f[j]
             end
         end
     end
@@ -205,10 +211,14 @@ end
 
 # The support of P2 (two predictors) under the grid prior.
 function fdo_support(X, cuts, alpha, beta, max_depth, min_leaf_n; weights = ones(size(X, 2)))
-    grid = GridTreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, max_depth,
-        min_leaf_n, weights, false, 0, 1.0)
-    routing = TreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, max_depth,
-        min_leaf_n, weights)
+    grid = GridTreeReference.Support(
+        Matrix{Float64}(X), cuts, alpha, beta, max_depth,
+        min_leaf_n, weights, false, 0, 1.0
+    )
+    routing = TreeReference.Support(
+        Matrix{Float64}(X), cuts, alpha, beta, max_depth,
+        min_leaf_n, weights
+    )
     return grid, routing, GridTreeReference.enumerate_trees(grid)
 end
 
@@ -216,18 +226,26 @@ end
 # enumerated (tree, mass) pairs, with precision weights.
 function fdo_reference(routing, enumerated, ystar, tau2, nu, lambda, probes; weights)
     trees = first.(enumerated)
-    functionals = state -> [M5EnsembleReference.probe_functional(routing, trees, state,
-        probes[q, :], tau2, 1) for q in axes(probes, 1)]
-    return M5EnsembleReference.posterior(routing, ystar, 1, tau2, nu, lambda;
-        weights = weights, functionals = functionals, enumerated = enumerated)
+    functionals = state -> [
+        M5EnsembleReference.probe_functional(
+            routing, trees, state,
+            probes[q, :], tau2, 1
+        ) for q in axes(probes, 1)
+    ]
+    return M5EnsembleReference.posterior(
+        routing, ystar, 1, tau2, nu, lambda;
+        weights = weights, functionals = functionals, enumerated = enumerated
+    )
 end
 
 # Exact posterior of a one-tree problem with the noise variance fixed at `v`
 # and the leaf variance `tau2 ~ InverseGamma(a, b)` integrated by Simpson's
 # rule in log tau2: tree probabilities, E[f | y] at the probes, E[tau2 | y]
 # and E[1 / tau2 | y].
-function fdo_leaf_scale_reference(routing, enumerated, ystar, v, a, b, probes;
-    intervals = 2000, lower = -25.0, upper = 8.0)
+function fdo_leaf_scale_reference(
+        routing, enumerated, ystar, v, a, b, probes;
+        intervals = 2000, lower = -25.0, upper = 8.0
+    )
     n = length(ystar)
     u = range(lower, upper; length = intervals + 1)
     quadrature = EnsembleReference.simpson_weights(intervals + 1) .* (step(u) / 3)
@@ -242,14 +260,16 @@ function fdo_leaf_scale_reference(routing, enumerated, ystar, v, a, b, probes;
     for (j, tree) in enumerate(trees)
         rows = [EnsembleReference.leaf_path(routing, tree, routing.X[i, :]) for i in 1:n]
         K = [Float64(rows[i] == rows[l]) for i in 1:n, l in 1:n]
-        cq = [Float64(EnsembleReference.leaf_path(routing, tree, probes[q, :]) == rows[i])
-              for q in 1:nq, i in 1:n]
+        cq = [
+            Float64(EnsembleReference.leaf_path(routing, tree, probes[q, :]) == rows[i])
+                for q in 1:nq, i in 1:n
+        ]
         for (g, t2) in enumerate(tau2)
             C = Symmetric(v .* Matrix(Diagonal(ones(n))) .+ t2 .* K)
             F = cholesky(C)
             alpha_vec = F \ ystar
             logw[j, g] = log(masses[j]) + log_prior[g] -
-                         0.5 * (logdet(F) + ystar' * alpha_vec)
+                0.5 * (logdet(F) + ystar' * alpha_vec)
             fmean[j, :, g] = t2 .* (cq * alpha_vec)
         end
     end
@@ -257,8 +277,10 @@ function fdo_leaf_scale_reference(routing, enumerated, ystar, v, a, b, probes;
     Z = sum(density)
     probabilities = vec(sum(density; dims = 2)) ./ Z
     probe_mean = [sum(density .* fmean[:, q, :]) / Z for q in 1:nq]
-    return (probabilities = probabilities, probe_mean = probe_mean,
-        mean_tau2 = sum(density .* tau2') / Z, mean_inv_tau2 = sum(density ./ tau2') / Z)
+    return (
+        probabilities = probabilities, probe_mean = probe_mean,
+        mean_tau2 = sum(density .* tau2') / Z, mean_inv_tau2 = sum(density ./ tau2') / Z,
+    )
 end
 
 const FDO_P2 = M4Tiny.P2
@@ -267,68 +289,98 @@ const FDO_P2 = M4Tiny.P2
     X, y, probes = FDO_P2.X, FDO_P2.y, FDO_P2.probes
     k, sigest = FDO_P2.k, FDO_P2.sigest
     alpha, beta, nu = 0.5, 2.0, 3.0
-    base = (; ntrees = 1, k = k, sigest = sigest, alpha = alpha, beta = beta, nu = nu,
-        max_depth = 2)
+    base = (;
+        ntrees = 1, k = k, sigest = sigest, alpha = alpha, beta = beta, nu = nu,
+        max_depth = 2,
+    )
     tau2 = 0.25 / k^2
 
     @testset "defaults, unit weights and refusals" begin
         Xr = rand(StableRNG(1), 80, 3)
         yr = sin.(3 .* Xr[:, 1]) .+ 0.2 .* randn(StableRNG(2), 80)
-        plain = bart_fixed_depth(Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
-            seed = 3)
+        plain = bart_fixed_depth(
+            Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
+            seed = 3
+        )
         @test plain.split_probabilities === nothing && plain.concentration === nothing
         @test plain.weights === nothing && plain.weight_convention === :none
         @test plain.leaf_variance === nothing
         @test plain.model.split_prior == UniformSplitPrior()
-        unit = bart_fixed_depth(Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
-            seed = 3, weights = ones(80))
+        unit = bart_fixed_depth(
+            Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
+            seed = 3, weights = ones(80)
+        )
         @test unit.leaf == plain.leaf && unit.sigma == plain.sigma && unit.cut == plain.cut
         @test unit.weight_convention === :precision
         @test model_fingerprint(unit.model) != model_fingerprint(plain.model)
         # FixedSplitPrior with equal weights is the uniform prior, through the
         # weighted draw: a different random stream, the same model otherwise.
-        @test_throws BART.NotImplementedError bart_fixed_depth(Xr, yr; nburn = 1, nsave = 1,
-            split_prior = DirichletSplitPrior())
-        @test occursin("min_leaf_n = 0", sprint(showerror, try
-            bart_fixed_depth(Xr, yr; nburn = 1, nsave = 1, split_prior = DirichletSplitPrior())
-        catch err
-            err
-        end))
-        @test_throws BART.NotImplementedError FixedDepthSampler(Xr, yr; min_leaf_n = 0,
-            split_prior = DirichletSplitPrior(), seed = 1, device = :something, weights = ones(80))
+        @test_throws BART.NotImplementedError bart_fixed_depth(
+            Xr, yr; nburn = 1, nsave = 1,
+            split_prior = DirichletSplitPrior()
+        )
+        @test occursin(
+            "min_leaf_n = 0", sprint(
+                showerror, try
+                    bart_fixed_depth(Xr, yr; nburn = 1, nsave = 1, split_prior = DirichletSplitPrior())
+                catch err
+                    err
+                end
+            )
+        )
+        @test_throws BART.NotImplementedError FixedDepthSampler(
+            Xr, yr; min_leaf_n = 0,
+            split_prior = DirichletSplitPrior(), seed = 1, device = :something, weights = ones(80)
+        )
         # The pointer-based sampler keeps refusing an empty-leaf support.
-        @test_throws BART.NotImplementedError bart(Xr, yr; min_leaf_n = 0,
-            constraint_policy = :globally_conditioned_prior, nburn = 1, nsave = 1)
-        @test_throws BART.NotImplementedError bart(Xr, yr; min_leaf_n = 0, nburn = 1,
-            nsave = 1)
-        @test_throws ArgumentError bart_fixed_depth(Xr, yr; weights = ones(79), nburn = 1,
-            nsave = 1)
-        @test_throws ArgumentError bart_fixed_depth(Xr, yr; sample_leaf_scale = 3, nburn = 1,
-            nsave = 1)
-        @test_throws ArgumentError bart_fixed_depth(Xr, yr; split_prior = FixedSplitPrior([1.0]),
-            nburn = 1, nsave = 1)
+        @test_throws BART.NotImplementedError bart(
+            Xr, yr; min_leaf_n = 0,
+            constraint_policy = :globally_conditioned_prior, nburn = 1, nsave = 1
+        )
+        @test_throws BART.NotImplementedError bart(
+            Xr, yr; min_leaf_n = 0, nburn = 1,
+            nsave = 1
+        )
+        @test_throws ArgumentError bart_fixed_depth(
+            Xr, yr; weights = ones(79), nburn = 1,
+            nsave = 1
+        )
+        @test_throws ArgumentError bart_fixed_depth(
+            Xr, yr; sample_leaf_scale = 3, nburn = 1,
+            nsave = 1
+        )
+        @test_throws ArgumentError bart_fixed_depth(
+            Xr, yr; split_prior = FixedSplitPrior([1.0]),
+            nburn = 1, nsave = 1
+        )
         # A predictor of weight zero is never split on.
-        zero = bart_fixed_depth(Xr, yr; max_depth = 3, ntrees = 10, nburn = 20, nsave = 20,
-            seed = 4, split_prior = FixedSplitPrior([1.0, 0.0, 2.0]))
+        zero = bart_fixed_depth(
+            Xr, yr; max_depth = 3, ntrees = 10, nburn = 20, nsave = 20,
+            seed = 4, split_prior = FixedSplitPrior([1.0, 0.0, 2.0])
+        )
         @test !any(zero.var[zero.cut .!= 0] .== 2)
         @test any(zero.var[zero.cut .!= 0] .== 3)
         # Records of the options.
-        sparse = bart_fixed_depth(Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
+        sparse = bart_fixed_depth(
+            Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
             nchains = 2, seed = 5, min_leaf_n = 0,
             split_prior = DirichletSplitPrior(; groups = [1, 1, 2]), sample_leaf_scale = true,
-            weights = fill(2.0, 80), weight_convention = :sd_multiplier)
+            weights = fill(2.0, 80), weight_convention = :sd_multiplier
+        )
         @test size(sparse.split_probabilities) == (10, 2, 2)
-        @test all(x -> isapprox(x, 1.0; atol = 1e-12), sum(sparse.split_probabilities; dims = 3))
+        @test all(x -> isapprox(x, 1.0; atol = 1.0e-12), sum(sparse.split_probabilities; dims = 3))
         @test size(sparse.concentration) == (10, 2) && all(>(0), sparse.concentration)
         @test size(sparse.leaf_variance) == (10, 2) && all(>(0), sparse.leaf_variance)
         @test sparse.weights == fill(2.0, 80) && sparse.weight_convention === :sd_multiplier
         @test sparse.model.leaf_variance_prior === :inverse_gamma
         @test sparse.model.split_prior isa DirichletSplitPrior && sparse.model.min_leaf_n == 0
         # The same seed reproduces the run, and a saved fit loads as itself.
-        again = bart_fixed_depth(Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
+        again = bart_fixed_depth(
+            Xr, yr; max_depth = 3, ntrees = 5, nburn = 10, nsave = 10,
             nchains = 2, seed = 5, min_leaf_n = 0,
             split_prior = DirichletSplitPrior(; groups = [1, 1, 2]), sample_leaf_scale = true,
-            weights = fill(2.0, 80), weight_convention = :sd_multiplier)
+            weights = fill(2.0, 80), weight_convention = :sd_multiplier
+        )
         @test again.leaf == sparse.leaf && again.split_probabilities == sparse.split_probabilities
         @test again.leaf_variance == sparse.leaf_variance
         loaded = BART._fit_from_document(BART._fit_document(sparse))
@@ -350,12 +402,16 @@ const FDO_P2 = M4Tiny.P2
         @test predict(previous, Xr) == predict(plain, Xr)
         damaged = deepcopy(document)
         damaged["version"] = 4
-        @test occursin("older than version 5",
-            sprint(showerror, try
-                BART._fit_from_document(damaged)
-            catch err
-                err
-            end))
+        @test occursin(
+            "older than version 5",
+            sprint(
+                showerror, try
+                    BART._fit_from_document(damaged)
+                catch err
+                    err
+                end
+            )
+        )
     end
 
     @testset "Dirichlet split probabilities given the trees: exact conditional" begin
@@ -365,8 +421,10 @@ const FDO_P2 = M4Tiny.P2
         # child on x1 (first cutpoint). Blocked sets: {3}, {2, 3}, {3}, {3}.
         X3 = hcat(FDO_P2.X, ones(size(FDO_P2.X, 1)))
         function fixed_trees(prior)
-            s = FixedDepthSampler(X3, FDO_P2.y; max_depth = 2, ntrees = 2, min_leaf_n = 0,
-                split_prior = prior, seed = 11)
+            s = FixedDepthSampler(
+                X3, FDO_P2.y; max_depth = 2, ntrees = 2, min_leaf_n = 0,
+                split_prior = prior, seed = 11
+            )
             @test s.ncuts == Int32[2, 1, 0]
             s.var[1, 1] = 2; s.cut[1, 1] = 1; s.var[2, 1] = 1; s.cut[2, 1] = 1
             s.var[1, 2] = 1; s.cut[1, 2] = 2; s.var[2, 2] = 1; s.cut[2, 2] = 1
@@ -402,8 +460,12 @@ const FDO_P2 = M4Tiny.P2
         # Dir(1, 1) (E s1 = 1/2), not the conjugate Dir(5, 1) (E s1 = 5/6).
         g = fixed_trees(DirichletSplitPrior(; concentration = 2.0, groups = [1, 1, 2]))
         gbatches = run_updates(g)
-        worst = max(worst, fdo_check(gbatches, [0.5, 0.5], fill(0.2, 2);
-            label = "grouped split conditional"))
+        worst = max(
+            worst, fdo_check(
+                gbatches, [0.5, 0.5], fill(0.2, 2);
+                label = "grouped split conditional"
+            )
+        )
         @test fdo_worst_z(gbatches, [5 / 6, 1 / 6]) > 20
         REFERENCE_MODE.progress &&
             println(stderr, "  fixed-depth split conditional: worst |z| = ", worst)
@@ -411,7 +473,7 @@ const FDO_P2 = M4Tiny.P2
 
     @testset "Poisson and binomial variates" begin
         rng = StableRNG(13)
-        for mu in (0.3, 7.5, 40.0, 2_500.0, 1e7)
+        for mu in (0.3, 7.5, 40.0, 2_500.0, 1.0e7)
             draws = [BART._fd_poisson(rng, mu) for _ in 1:20_000]
             mo = m3_moments(draws)
             @test abs(mo.mean - mu) <= 5 * mo.mean_se
@@ -436,22 +498,28 @@ const FDO_P2 = M4Tiny.P2
         worst = 0.0
         sigma_extra = s -> [Float64(s.sigma2), 1 / Float64(s.sigma2)]
         function standard_targets(reference)
-            return vcat(reference.probabilities, reference.functional_mean,
-                reference.mean_v, reference.mean_precision)
+            return vcat(
+                reference.probabilities, reference.functional_mean,
+                reference.mean_v, reference.mean_precision
+            )
         end
-        run_case = function (name, options, enumerated, targets; seeds = 1:2,
-            extra = sigma_extra, negative = nothing)
+        run_case = function (
+                name, options, enumerated, targets; seeds = 1:2,
+                extra = sigma_extra, negative = nothing,
+            )
             trees = first.(enumerated)
             index = Dict(fdo_reference_key(tree, ninternal) => i for (i, tree) in enumerate(trees))
             ntrees_enumerated = length(trees)
-            scales = [j <= ntrees_enumerated ? 0.2 : max(abs(targets[j]), sqrt(tau2))
-                      for j in eachindex(targets)]
+            scales = [
+                j <= ntrees_enumerated ? 0.2 : max(abs(targets[j]), sqrt(tau2))
+                    for j in eachindex(targets)
+            ]
             @testset "$name" begin
                 for seed in seeds
                     s = FixedDepthSampler(X, y; base..., options..., seed = seed)
                     sample!(s, 2_000)
                     batches = fdo_batches(s, index, probe_bins; extra = extra)
-                    @test BART._fd_check(s) < 1e-12
+                    @test BART._fd_check(s) < 1.0e-12
                     worst = max(worst, fdo_check(batches, targets, scales; label = name))
                     negative === nothing || @test fdo_worst_z(batches, negative) > 10
                 end
@@ -463,54 +531,80 @@ const FDO_P2 = M4Tiny.P2
         w = [0.4 + 0.15 * (i % 7) for i in eachindex(y)]
         for convention in (:precision, :sd_multiplier)
             precision = convention === :precision ? w : 1 ./ w .^ 2
-            reference = fdo_reference(routing, enumerated, ystar, tau2, nu, lambda, probes;
-                weights = precision)
-            unweighted = fdo_reference(routing, enumerated, ystar, tau2, nu, lambda, probes;
-                weights = ones(length(y)))
-            run_case("weights, $convention", (; weights = w, weight_convention = convention),
+            reference = fdo_reference(
+                routing, enumerated, ystar, tau2, nu, lambda, probes;
+                weights = precision
+            )
+            unweighted = fdo_reference(
+                routing, enumerated, ystar, tau2, nu, lambda, probes;
+                weights = ones(length(y))
+            )
+            run_case(
+                "weights, $convention", (; weights = w, weight_convention = convention),
                 enumerated, standard_targets(reference);
-                negative = standard_targets(unweighted))
+                negative = standard_targets(unweighted)
+            )
         end
 
         # Fixed split weights: x2 three times as likely as x1.
         sw = [1.0, 3.0]
         grid, routing, enumerated = fdo_support(X, cuts, alpha, beta, 2, 1; weights = sw)
-        reference = fdo_reference(routing, enumerated, ystar, tau2, nu, lambda, probes;
-            weights = ones(length(y)))
+        reference = fdo_reference(
+            routing, enumerated, ystar, tau2, nu, lambda, probes;
+            weights = ones(length(y))
+        )
         _, _, uniform_enumerated = fdo_support(X, cuts, alpha, beta, 2, 1)
-        uniform = fdo_reference(routing, uniform_enumerated, ystar, tau2, nu, lambda, probes;
-            weights = ones(length(y)))
-        run_case("fixed split weights [1, 3]", (; split_prior = FixedSplitPrior(sw)),
-            enumerated, standard_targets(reference); negative = standard_targets(uniform))
+        uniform = fdo_reference(
+            routing, uniform_enumerated, ystar, tau2, nu, lambda, probes;
+            weights = ones(length(y))
+        )
+        run_case(
+            "fixed split weights [1, 3]", (; split_prior = FixedSplitPrior(sw)),
+            enumerated, standard_targets(reference); negative = standard_targets(uniform)
+        )
 
         # Empty leaves allowed (min_leaf_n = 0): the grid prior itself.
         grid0, routing0, enumerated0 = fdo_support(X, cuts, alpha, beta, 2, 0)
         @test length(enumerated0) > length(uniform_enumerated)
-        reference0 = fdo_reference(routing0, enumerated0, ystar, tau2, nu, lambda, probes;
-            weights = ones(length(y)))
-        run_case("min_leaf_n = 0", (; min_leaf_n = 0), enumerated0,
-            standard_targets(reference0))
+        reference0 = fdo_reference(
+            routing0, enumerated0, ystar, tau2, nu, lambda, probes;
+            weights = ones(length(y))
+        )
+        run_case(
+            "min_leaf_n = 0", (; min_leaf_n = 0), enumerated0,
+            standard_targets(reference0)
+        )
 
         # The Dirichlet prior, concentration 2 (s ~ Dir(1, 1)), min_leaf_n = 0:
         # every tree's prior mass integrated over s in closed form
         # (fdo_dirichlet_exponents), and E[s1 | y] = sum_T p(T | y) (1 + a1) /
         # (2 + a1 + a2).
         exps = [fdo_dirichlet_exponents(grid0, tree) for tree in first.(enumerated0)]
-        integrated = [(tree, mass * 2.0^(e[1] + e[2]) * exp(logbeta(1 + e[1], 1 + e[2])))
-                      for ((tree, mass), e) in zip(enumerated0, exps)]
-        dreference = fdo_reference(routing0, integrated, ystar, tau2, nu, lambda, probes;
-            weights = ones(length(y)))
-        es1 = sum(p * (1 + e[1]) / (2 + e[1] + e[2])
-                  for (p, e) in zip(dreference.probabilities, exps))
+        integrated = [
+            (tree, mass * 2.0^(e[1] + e[2]) * exp(logbeta(1 + e[1], 1 + e[2])))
+                for ((tree, mass), e) in zip(enumerated0, exps)
+        ]
+        dreference = fdo_reference(
+            routing0, integrated, ystar, tau2, nu, lambda, probes;
+            weights = ones(length(y))
+        )
+        es1 = sum(
+            p * (1 + e[1]) / (2 + e[1] + e[2])
+                for (p, e) in zip(dreference.probabilities, exps)
+        )
         dtargets = vcat(standard_targets(dreference), es1)
         # Negative control: the conjugate update's target replaces the
         # integrated masses by those of a fixed s = (1/2, 1/2); the tree
         # probabilities alone are compared.
-        run_case("Dirichlet split prior (concentration 2), min_leaf_n = 0",
+        run_case(
+            "Dirichlet split prior (concentration 2), min_leaf_n = 0",
             (; min_leaf_n = 0, split_prior = DirichletSplitPrior(; concentration = 2.0)),
             integrated, dtargets;
-            extra = s -> [Float64(s.sigma2), 1 / Float64(s.sigma2),
-                exp(s.split.state.log_s[1])])
+            extra = s -> [
+                Float64(s.sigma2), 1 / Float64(s.sigma2),
+                exp(s.split.state.log_s[1]),
+            ]
+        )
         @test 0.3 < es1 < 0.7
 
         # A sampled leaf variance, the noise variance fixed: tau2 integrated.
@@ -520,24 +614,34 @@ const FDO_P2 = M4Tiny.P2
         grid, routing, enumerated = fdo_support(X, cuts, alpha, beta, 2, 1)
         lref = fdo_leaf_scale_reference(routing, enumerated, ystar, v0, a_leaf, b_leaf, probes)
         # StochTree's halved hyperparameters, IG(a/2, b/2): a negative control.
-        halved = fdo_leaf_scale_reference(routing, enumerated, ystar, v0, a_leaf / 2,
-            b_leaf / 2, probes)
+        halved = fdo_leaf_scale_reference(
+            routing, enumerated, ystar, v0, a_leaf / 2,
+            b_leaf / 2, probes
+        )
         ltargets = vcat(lref.probabilities, lref.probe_mean, lref.mean_tau2, lref.mean_inv_tau2)
-        lnegative = vcat(fill(NaN, length(enumerated) + nq), halved.mean_tau2,
-            halved.mean_inv_tau2)
+        lnegative = vcat(
+            fill(NaN, length(enumerated) + nq), halved.mean_tau2,
+            halved.mean_inv_tau2
+        )
         @test sum(lref.probabilities) ≈ 1
         trees = first.(enumerated)
         index = Dict(fdo_reference_key(tree, ninternal) => i for (i, tree) in enumerate(trees))
-        lscales = vcat(fill(0.2, length(trees)), fill(sqrt(tau2) + maximum(abs, ystar), nq),
-            lref.mean_tau2, lref.mean_inv_tau2)
+        lscales = vcat(
+            fill(0.2, length(trees)), fill(sqrt(tau2) + maximum(abs, ystar), nq),
+            lref.mean_tau2, lref.mean_inv_tau2
+        )
         @testset "sampled leaf variance (noise variance fixed)" begin
             for seed in 1:2
-                s = FixedDepthSampler(X, y; base..., sample_sigma2 = false, initial_sigma2 = v0,
-                    sample_leaf_scale = InverseGammaLeafScale(; shape = a_leaf), seed = seed)
+                s = FixedDepthSampler(
+                    X, y; base..., sample_sigma2 = false, initial_sigma2 = v0,
+                    sample_leaf_scale = InverseGammaLeafScale(; shape = a_leaf), seed = seed
+                )
                 @test s.leaf_prior == (a_leaf, b_leaf)
                 sample!(s, 2_000)
-                batches = fdo_batches(s, index, probe_bins;
-                    extra = s -> [s.leaf_variance, 1 / s.leaf_variance])
+                batches = fdo_batches(
+                    s, index, probe_bins;
+                    extra = s -> [s.leaf_variance, 1 / s.leaf_variance]
+                )
                 worst = max(worst, fdo_check(batches, ltargets, lscales; label = "leaf scale"))
                 @test fdo_worst_z(batches, lnegative) > 10
             end
@@ -553,9 +657,11 @@ const FDO_P2 = M4Tiny.P2
         # noise variance sampled, min_leaf_n = 0, two predictors.
         w = [0.4 + 0.15 * (i % 7) for i in eachindex(y)]
         a_leaf = 4.0
-        options = (; base..., max_depth = 2, min_leaf_n = 0, weights = w,
+        options = (;
+            base..., max_depth = 2, min_leaf_n = 0, weights = w,
             split_prior = DirichletSplitPrior(), sample_leaf_scale =
-                InverseGammaLeafScale(; shape = a_leaf))
+                InverseGammaLeafScale(; shape = a_leaf),
+        )
         s0 = FixedDepthSampler(X, y; options..., seed = 0)
         cuts = deepcopy(s0.data.cutpoints)
         grid0, routing0, enumerated0 = fdo_support(X, cuts, alpha, beta, 2, 0)
@@ -574,23 +680,29 @@ const FDO_P2 = M4Tiny.P2
             c = alpha_d / 2
             for (j, ((tree, mass), e)) in enumerate(zip(enumerated0, exps))
                 prior_tree[j] += wq * mass * 2.0^(e[1] + e[2]) *
-                                 exp(logbeta(c + e[1], c + e[2]) - logbeta(c, c))
+                    exp(logbeta(c + e[1], c + e[2]) - logbeta(c, c))
             end
         end
-        @test isapprox(sum(prior_tree), 1.0; atol = 1e-6)
+        @test isapprox(sum(prior_tree), 1.0; atol = 1.0e-6)
         b_leaf = s0.leaf_prior[2]
         prior_tau2 = b_leaf / (a_leaf - 1)
         prior_precision = 1 / s0.model.lambda   # E[1 / sigma2]
         ninternal = size(s0.cut, 1)
         index = Dict(fdo_reference_key(tree, ninternal) => i for (i, tree) in enumerate(trees))
         probe_bins = bin_predictors(s0.data, probes[1:2, :])
-        targets = vcat(prior_tree, zeros(2), prior_tau2, a_leaf / b_leaf, prior_precision,
-            0.5, 1 / 3)
-        scales = vcat(fill(0.2, length(trees)), fill(sqrt(prior_tau2), 2), prior_tau2,
-            a_leaf / b_leaf, prior_precision, 0.5, 1 / 3)
-        extra = s -> [s.leaf_variance, 1 / s.leaf_variance, 1 / Float64(s.sigma2),
+        targets = vcat(
+            prior_tree, zeros(2), prior_tau2, a_leaf / b_leaf, prior_precision,
+            0.5, 1 / 3
+        )
+        scales = vcat(
+            fill(0.2, length(trees)), fill(sqrt(prior_tau2), 2), prior_tau2,
+            a_leaf / b_leaf, prior_precision, 0.5, 1 / 3
+        )
+        extra = s -> [
+            s.leaf_variance, 1 / s.leaf_variance, 1 / Float64(s.sigma2),
             exp(s.split.state.log_s[1]),
-            s.split.state.concentration / (s.split.state.concentration + 2)]
+            s.split.state.concentration / (s.split.state.concentration + 2),
+        ]
         worst = 0.0
         for (seed, use_weights) in ((1, true), (2, true), (3, false))
             s = FixedDepthSampler(X, y; options..., seed = seed)
@@ -611,9 +723,11 @@ const FDO_P2 = M4Tiny.P2
                 draw_data!(s)
                 sample!(s, 1)
             end
-            batches = fdo_batches(s, index, probe_bins; batch_length = 4_000,
-                before! = draw_data!, extra = extra)
-            @test BART._fd_check(s) < 1e-10
+            batches = fdo_batches(
+                s, index, probe_bins; batch_length = 4_000,
+                before! = draw_data!, extra = extra
+            )
+            @test BART._fd_check(s) < 1.0e-10
             if use_weights
                 worst = max(worst, fdo_check(batches, targets, scales; label = "Geweke"))
             else
@@ -637,19 +751,25 @@ end
     @testset "defaults, unit weights, refusals and records" begin
         Y = permutedims(R)
         f0 = bart_multivariate(X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1)
-        f1 = bart_multivariate(X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1,
-            weights = ones(6))
+        f1 = bart_multivariate(
+            X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1,
+            weights = ones(6)
+        )
         @test f1.leaf == f0.leaf && f1.error_precision == f0.error_precision
         @test f0.weights === nothing && f0.weight_convention === :none
         @test f1.weight_convention === :precision
         # A binary component with weights (decision 0021 item 5a; bartz's
         # probit with error scales) is test/test_fixed_depth_mv_scales.jl.
-        @test bart_multivariate(X, hcat(Y[:, 1], [0, 1, 0, 1, 1, 0]);
+        @test bart_multivariate(
+            X, hcat(Y[:, 1], [0, 1, 0, 1, 1, 0]);
             outcome_types = [:continuous, :binary], weights = w, nburn = 1, nsave = 1,
-            seed = 1).weights == w
+            seed = 1
+        ).weights == w
         @test_throws ArgumentError bart_multivariate(X, Y; weights = w[1:5], nburn = 1, nsave = 1)
-        fw = bart_multivariate(X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1,
-            weights = w, weight_convention = :sd_multiplier)
+        fw = bart_multivariate(
+            X, Y; max_depth = 2, ntrees = 3, nburn = 10, nsave = 10, seed = 1,
+            weights = w, weight_convention = :sd_multiplier
+        )
         @test fw.weights == w && fw.weight_convention === :sd_multiplier
         loaded = BART._fit_from_document(BART._fit_document(fw))
         @test loaded.weights == fw.weights && loaded.leaf == fw.leaf
@@ -670,20 +790,24 @@ end
         # chain's generator with the parameters computed here from the
         # residuals, so the comparison is exact.
         Y = permutedims(R)
-        for (name, mask, convention) in (("dense, no mask", nothing, :precision),
-            ("dense, whole rows masked", Bool[0, 1, 0, 0, 1, 0], :sd_multiplier),
-            ("diagonal, entries masked", Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], :precision))
+        for (name, mask, convention) in (
+                ("dense, no mask", nothing, :precision),
+                ("dense, whole rows masked", Bool[0, 1, 0, 0, 1, 0], :sd_multiplier),
+                ("diagonal, entries masked", Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], :precision),
+            )
             @testset "$name" begin
-                s = MultivariateSampler(X, Y; seed = 7, ntrees = 2, max_depth = 2,
+                s = MultivariateSampler(
+                    X, Y; seed = 7, ntrees = 2, max_depth = 2,
                     sigma_scale = [0.8, 1.2], sigma_df = 4.0, missing = mask, weights = w,
-                    weight_convention = convention)
+                    weight_convention = convention
+                )
                 sample!(s, 5)
-                @test BART._mv_check(s) < 1e-12
+                @test BART._mv_check(s) < 1.0e-12
                 omega = convention === :precision ? w : 1 ./ w .^ 2
                 @test Float64.(s.precision) == omega
                 observed = mask === nothing ? trues(2, 6) :
-                           mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
-                           permutedims(.!mask)
+                    mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
+                    permutedims(.!mask)
                 r = Float64.(s.residual)
                 pr = s.priors
                 rng = copy(s.rng)
@@ -697,18 +821,24 @@ end
                         expected[j] = BART._rand_gamma(rng, shape) / rate
                     end
                     BART._mv_step_error_precision!(s)
-                    @test isapprox(diag(Float64.(s.error_precision)), expected;
-                        atol = 1e-11, rtol = 1e-11)
+                    @test isapprox(
+                        diag(Float64.(s.error_precision)), expected;
+                        atol = 1.0e-11, rtol = 1.0e-11
+                    )
                     @test Float64(s.error_precision[1, 2]) == 0.0
                 else
                     @test pr.error_mode === :dense
                     rows = findall(observed[1, :])
                     S = sum(omega[i] .* (r[:, i] * r[:, i]') for i in rows)
-                    expected = BART._mv_rand_wishart(rng, pr.error_df + length(rows),
-                        pr.error_rate + S)
+                    expected = BART._mv_rand_wishart(
+                        rng, pr.error_df + length(rows),
+                        pr.error_rate + S
+                    )
                     BART._mv_step_error_precision!(s)
-                    @test isapprox(Float64.(s.error_precision), expected; atol = 1e-11,
-                        rtol = 1e-11)
+                    @test isapprox(
+                        Float64.(s.error_precision), expected; atol = 1.0e-11,
+                        rtol = 1.0e-11
+                    )
                 end
                 # Negative control: the unweighted scatter gives another draw.
                 rng = copy(s.rng)
@@ -717,16 +847,18 @@ end
                     shape = pr.error_marginal_df / 2 + length(obs) / 2
                     s2 = copy(s.residual)
                     plain = BART._rand_gamma(copy(rng), shape) /
-                            (pr.error_rate[1, 1] / 2 + sum(Float64.(s2[1, obs]) .^ 2) / 2)
+                        (pr.error_rate[1, 1] / 2 + sum(Float64.(s2[1, obs]) .^ 2) / 2)
                     BART._mv_step_error_precision!(s)
-                    @test !isapprox(Float64(s.error_precision[1, 1]), plain; rtol = 1e-6)
+                    @test !isapprox(Float64(s.error_precision[1, 1]), plain; rtol = 1.0e-6)
                 else
                     rows = findall(observed[1, :])
                     S = sum(r[:, i] * r[:, i]' for i in rows)
-                    plain = BART._mv_rand_wishart(rng, pr.error_df + length(rows),
-                        pr.error_rate + S)
+                    plain = BART._mv_rand_wishart(
+                        rng, pr.error_df + length(rows),
+                        pr.error_rate + S
+                    )
                     BART._mv_step_error_precision!(s)
-                    @test !isapprox(Float64.(s.error_precision), plain; rtol = 1e-6)
+                    @test !isapprox(Float64.(s.error_precision), plain; rtol = 1.0e-6)
                 end
             end
         end
@@ -737,27 +869,39 @@ end
         # mvfd_exact with the rows scaled: row i of R / sqrt(omega_i) under
         # P omega_i is not the same model, so the reference is written here.
         worst = 0.0
-        for (name, D, mask, Pm) in (("one tree, max_depth = 2, weights", 2, nothing, P),
-            ("one tree, max_depth = 2, weights and entries masked", 2,
-                Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], Matrix(Diagonal(diag(P)))),
-            ("one tree, max_depth = 2, weights and whole rows masked", 2,
-                Bool[0, 0, 1, 0, 0, 1], P))
+        for (name, D, mask, Pm) in (
+                ("one tree, max_depth = 2, weights", 2, nothing, P),
+                (
+                    "one tree, max_depth = 2, weights and entries masked", 2,
+                    Bool[0 0; 1 0; 0 0; 0 0; 0 1; 1 0], Matrix(Diagonal(diag(P))),
+                ),
+                (
+                    "one tree, max_depth = 2, weights and whole rows masked", 2,
+                    Bool[0, 0, 1, 0, 0, 1], P,
+                ),
+            )
             @testset "$name" begin
                 observed = mask === nothing ? trues(2, 6) :
-                           mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
-                           permutedims(.!mask)
+                    mask isa AbstractVector ? repeat(permutedims(.!mask), 2, 1) :
+                    permutedims(.!mask)
                 Y = permutedims(R)
                 mask === nothing || (Y[permutedims(.!observed)] .= NaN)
-                options = (; ntrees = 1, max_depth = D, alpha = 0.6, beta = 1.0,
+                options = (;
+                    ntrees = 1, max_depth = D, alpha = 0.6, beta = 1.0,
                     offset = 0.0, leaf_precision = Lambda, error_precision = Pm,
-                    sample_error_precision = false, missing = mask, weights = w)
+                    sample_error_precision = false, missing = mask, weights = w,
+                )
                 s0 = MultivariateSampler(X, Y; seed = 0, options...)
                 cuts = deepcopy(s0.data.cutpoints)
                 trees, masses = mvfd_support(X, cuts, 0.6, 1.0, D)
-                exact = fdo_mv_exact(trees, masses, cuts, x, probes, R, Pm, Lambda, w;
-                    observed = observed)
-                unweighted = fdo_mv_exact(trees, masses, cuts, x, probes, R, Pm, Lambda,
-                    ones(6); observed = observed)
+                exact = fdo_mv_exact(
+                    trees, masses, cuts, x, probes, R, Pm, Lambda, w;
+                    observed = observed
+                )
+                unweighted = fdo_mv_exact(
+                    trees, masses, cuts, x, probes, R, Pm, Lambda,
+                    ones(6); observed = observed
+                )
                 targets = vcat(exact.probabilities, vec(exact.mean))
                 negative = vcat(unweighted.probabilities, vec(unweighted.mean))
                 scales = vcat(fill(0.2, length(trees)), fill(1.0, length(exact.mean)))
@@ -767,7 +911,7 @@ end
                     s = MultivariateSampler(X, Y; seed = seed, options...)
                     sample!(s, 1_000)
                     batches = fdo_mv_batches(s, index, probe_bins)
-                    @test BART._mv_check(s) < 1e-12
+                    @test BART._mv_check(s) < 1.0e-12
                     worst = max(worst, fdo_check(batches, targets, scales; label = name))
                     @test fdo_worst_z(batches, negative) > 10
                 end
@@ -780,17 +924,21 @@ end
     @testset "Geweke joint-distribution test (Wishart error and leaf precisions)" begin
         K = 2
         Y0 = hcat([0.0, 1, 0, 1, 1, 0], [1.0, 0, 0, 1, 0, 1])
-        options = (; ntrees = 2, max_depth = 1, alpha = 0.6, beta = 1.0, offset = [0.3, -0.2],
+        options = (;
+            ntrees = 2, max_depth = 1, alpha = 0.6, beta = 1.0, offset = [0.3, -0.2],
             tau_num = [1.0, 1.5], k = 1.0, sigma_mu_df = 9.0, sigma_scale = [0.8, 1.2],
-            sigma_df = 4.0, weights = w)
+            sigma_df = 4.0, weights = w,
+        )
         s0 = MultivariateSampler(X, Y0; seed = 0, options...)
         pr = s0.priors
         cuts = deepcopy(s0.data.cutpoints)
         trees, masses = mvfd_support(X, cuts, 0.6, 1.0, 1)
         single = masses ./ sum(masses)
         states = vec(collect(Iterators.product(eachindex(trees), eachindex(trees))))
-        stateprob = mvfd_state_probabilities(states, [prod(single[collect(st)]) for st in states],
-            length(trees))
+        stateprob = mvfd_state_probabilities(
+            states, [prod(single[collect(st)]) for st in states],
+            length(trees)
+        )
         EP = pr.error_df .* inv(pr.error_rate)
         EL = pr.leaf_df .* inv(pr.leaf_rate)
         targets = vcat(stateprob, [EP[1, 1], EP[1, 2], EP[2, 2], EL[1, 1]])
@@ -825,14 +973,14 @@ end
                 for t in 2:-1:1
                     state = state * length(trees) + (index[mvfd_sampler_key!(key, s, t)] - 1)
                 end
-                batches[b, state+1] += 1
-                batches[b, nstates+1] += s.error_precision[1, 1]
-                batches[b, nstates+2] += s.error_precision[1, 2]
-                batches[b, nstates+3] += s.error_precision[2, 2]
-                batches[b, nstates+4] += s.leaf_precision[1, 1]
+                batches[b, state + 1] += 1
+                batches[b, nstates + 1] += s.error_precision[1, 1]
+                batches[b, nstates + 2] += s.error_precision[1, 2]
+                batches[b, nstates + 3] += s.error_precision[2, 2]
+                batches[b, nstates + 4] += s.leaf_precision[1, 1]
             end
             batches ./= 4_000
-            @test BART._mv_check(s) < 1e-10
+            @test BART._mv_check(s) < 1.0e-10
             if use_weights
                 worst = max(worst, fdo_check(batches, targets, scales; label = "mv Geweke"))
             else

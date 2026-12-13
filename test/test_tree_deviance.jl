@@ -20,8 +20,10 @@ function _dense_tree_deviance(fit, draw, chain)
     s2 = (fit.sigma[draw, chain] / data.transform.scale)^2
     w = fit.weights === nothing ? ones(n) :
         (fit.weight_convention === :precision ? fit.weights : 1 ./ fit.weights .^ 2)
-    Sigma = [(i == j ? s2 / w[i] : 0.0) + tau * count(t -> leaf[i, t] == leaf[j, t], 1:m)
-             for i in 1:n, j in 1:n]
+    Sigma = [
+        (i == j ? s2 / w[i] : 0.0) + tau * count(t -> leaf[i, t] == leaf[j, t], 1:m)
+            for i in 1:n, j in 1:n
+    ]
     y = Float64.(data.y)
     loglik = -0.5 * (n * log(2pi) + logdet(cholesky(Symmetric(Sigma))) + y' * (Sigma \ y))
     prior = TreePrior(model)
@@ -53,23 +55,33 @@ end
         d = tree_deviance(fit)
         @test size(d) == (6, 2)
         for chain in 1:2, draw in 1:6
-            @test isapprox(d[draw, chain], _dense_tree_deviance(fit, draw, chain);
-                rtol = 1e-10)
+            @test isapprox(
+                d[draw, chain], _dense_tree_deviance(fit, draw, chain);
+                rtol = 1.0e-10
+            )
         end
         # n = 4 rows <= leaves of 20 trees (dense path), with weights.
         Xs = reshape([0.0, 1.0, 2.0, 3.0], 4, 1)
-        fit_small = bart(Xs, [0.1, 0.5, 0.2, 0.9]; ntrees = 20, nburn = 10, nsave = 4,
-            seed = 2, sigest = 0.3, weights = [1.0, 2.0, 0.5, 1.5])
+        fit_small = bart(
+            Xs, [0.1, 0.5, 0.2, 0.9]; ntrees = 20, nburn = 10, nsave = 4,
+            seed = 2, sigest = 0.3, weights = [1.0, 2.0, 0.5, 1.5]
+        )
         ds = tree_deviance(fit_small)
         for draw in 1:4
-            @test isapprox(ds[draw, 1], _dense_tree_deviance(fit_small, draw, 1);
-                rtol = 1e-10)
+            @test isapprox(
+                ds[draw, 1], _dense_tree_deviance(fit_small, draw, 1);
+                rtol = 1.0e-10
+            )
         end
-        fit_sd = bart(X, y; ntrees = 3, nburn = 10, nsave = 3, seed = 4,
-            weights = fill(1.5, 40), weight_convention = :sd_multiplier)
+        fit_sd = bart(
+            X, y; ntrees = 3, nburn = 10, nsave = 3, seed = 4,
+            weights = fill(1.5, 40), weight_convention = :sd_multiplier
+        )
         for draw in 1:3
-            @test isapprox(tree_deviance(fit_sd)[draw, 1], _dense_tree_deviance(fit_sd, draw, 1);
-                rtol = 1e-10)
+            @test isapprox(
+                tree_deviance(fit_sd)[draw, 1], _dense_tree_deviance(fit_sd, draw, 1);
+                rtol = 1.0e-10
+            )
         end
     end
 
@@ -82,22 +94,30 @@ end
         # 6 columns < 7 rows takes the Woodbury path; a column count of 7
         # (>= rows) takes the dense path on the same memberships.
         woodbury = BART._tree_marginal_loglik(yv, prec, columns, 6, 0.3, 0.2)
-        Sigma = [(i == j ? 0.3 / prec[i] : 0.0) +
-                 0.2 * count(t -> columns[i, t] == columns[j, t], 1:ntrees)
-                 for i in 1:n, j in 1:n]
-        direct = -0.5 * (n * log(2pi) + logdet(cholesky(Symmetric(Sigma))) +
-                         yv' * (Sigma \ yv))
-        @test woodbury ≈ direct rtol = 1e-12
-        @test BART._tree_marginal_loglik(yv, prec, columns, 7, 0.3, 0.2) ≈ direct rtol = 1e-12
+        Sigma = [
+            (i == j ? 0.3 / prec[i] : 0.0) +
+                0.2 * count(t -> columns[i, t] == columns[j, t], 1:ntrees)
+                for i in 1:n, j in 1:n
+        ]
+        direct = -0.5 * (
+            n * log(2pi) + logdet(cholesky(Symmetric(Sigma))) +
+                yv' * (Sigma \ yv)
+        )
+        @test woodbury ≈ direct rtol = 1.0e-12
+        @test BART._tree_marginal_loglik(yv, prec, columns, 7, 0.3, 0.2) ≈ direct rtol = 1.0e-12
     end
 
     @testset "refusals" begin
         labels = Int.(vec(X) .> 1)
-        probit = bart(X, labels; outcome = ProbitOutcome(), ntrees = 3, nburn = 5, nsave = 3,
-            seed = 1)
+        probit = bart(
+            X, labels; outcome = ProbitOutcome(), ntrees = 3, nburn = 5, nsave = 3,
+            seed = 1
+        )
         @test_throws BART.NotImplementedError tree_deviance(probit)
-        sparse = bart(X, y; ntrees = 3, nburn = 5, nsave = 3, seed = 1,
-            split_prior = DirichletSplitPrior())
+        sparse = bart(
+            X, y; ntrees = 3, nburn = 5, nsave = 3, seed = 1,
+            split_prior = DirichletSplitPrior()
+        )
         @test_throws BART.NotImplementedError tree_deviance(sparse)
         summary = bart(X, y; ntrees = 3, nburn = 5, nsave = 3, seed = 1, retain = :summary)
         @test_throws ArgumentError tree_deviance(summary)

@@ -46,7 +46,7 @@ function hermite(panels::Int)
     h = 24 / panels
     nodes = Float64[]
     weights = Float64[]
-    for k in 0:panels-1
+    for k in 0:(panels - 1)
         center = -12 + (k + 0.5) * h
         for j in eachindex(x)
             t = center + x[j] * h / 2
@@ -58,8 +58,10 @@ function hermite(panels::Int)
 end
 
 # log P(rows | leaf value mu) for the labels.
-loglik_rows(labels, mean) = sum(y ? log(normal_cdf(mean)) : log(normal_cdf(-mean))
-                                for y in labels; init = 0.0)
+loglik_rows(labels, mean) = sum(
+    y ? log(normal_cdf(mean)) : log(normal_cdf(-mean))
+        for y in labels; init = 0.0
+)
 
 # The leaf of each row and of each probe, as paths.
 function leaves_of(s::TreeReference.Support, @nospecialize(tree), X)
@@ -112,8 +114,10 @@ end
 
 # Two trees, the first with at most two leaves: log P(y | T1, T2) and the
 # class probability at each probe given (T1, T2).
-function two_trees(s, @nospecialize(tree1), @nospecialize(tree2), labels, offset, tau2,
-    probes, nodes)
+function two_trees(
+        s, @nospecialize(tree1), @nospecialize(tree2), labels, offset, tau2,
+        probes, nodes
+    )
     t, w = hermite(nodes)
     tau = sqrt(tau2)
     rows1 = leaves_of(s, tree1, s.X)
@@ -127,7 +131,7 @@ function two_trees(s, @nospecialize(tree1), @nospecialize(tree2), labels, offset
     # Outer grid over the first tree's leaf values (a second leaf with no
     # row still gets a dimension when a probe falls in it).
     outer = length(leaves1) == 1 ? [(a,) for a in eachindex(t)] :
-            [(a, b) for a in eachindex(t), b in eachindex(t)]
+        [(a, b) for a in eachindex(t), b in eachindex(t)]
     log_terms = Float64[]
     probe_terms = zeros(length(outer), nq)
     for (index, point) in enumerate(outer)
@@ -137,17 +141,27 @@ function two_trees(s, @nospecialize(tree1), @nospecialize(tree2), labels, offset
         inner_probe = ones(nq)
         for leaf in leaves2
             members = findall(==(leaf), rows2)
-            values = [sum((labels[i] ? log(normal_cdf(offset + mu1[rows1[i]] + tau * tk)) :
-                           log(normal_cdf(-(offset + mu1[rows1[i]] + tau * tk))))
-                          for i in members; init = 0.0) for tk in t]
+            values = [
+                sum(
+                    (
+                        labels[i] ? log(normal_cdf(offset + mu1[rows1[i]] + tau * tk)) :
+                            log(normal_cdf(-(offset + mu1[rows1[i]] + tau * tk)))
+                    )
+                        for i in members; init = 0.0
+                ) for tk in t
+            ]
             top = maximum(values)
             weights = w .* exp.(values .- top)
             marginal = sum(weights)
             total += top + log(marginal)
             for q in 1:nq
                 probes2[q] == leaf || continue
-                inner_probe[q] = sum(weights .* normal_cdf.(offset + mu1[probes1[q]] .+
-                                                              tau .* t)) / marginal
+                inner_probe[q] = sum(
+                    weights .* normal_cdf.(
+                        offset + mu1[probes1[q]] .+
+                            tau .* t
+                    )
+                ) / marginal
             end
         end
         push!(log_terms, total)
@@ -168,19 +182,23 @@ probe. `nodes` is the number of quadrature panels (16 nodes each).
 local legal-rule prior; the masses of the globally conditioned prior of
 grid_tree_reference.jl may be passed, unnormalized.
 """
-function posterior(s, labels, offset, tau2, m, probes; nodes = 80,
-    enumerated = TreeReference.enumerate_trees(s))
+function posterior(
+        s, labels, offset, tau2, m, probes; nodes = 80,
+        enumerated = TreeReference.enumerate_trees(s)
+    )
     trees = first.(enumerated)
     prior = last.(enumerated)
     states = m == 1 ? [(i,) for i in eachindex(trees)] :
-             vec([(i, j) for i in eachindex(trees), j in eachindex(trees)])
+        vec([(i, j) for i in eachindex(trees), j in eachindex(trees)])
     logpost = Float64[]
     probe_given = Vector{Vector{Float64}}()
     for state in states
         logl, probe = m == 1 ?
-                      one_tree(s, trees[state[1]], labels, offset, tau2, probes, nodes) :
-                      two_trees(s, trees[state[1]], trees[state[2]], labels, offset, tau2,
-            probes, nodes)
+            one_tree(s, trees[state[1]], labels, offset, tau2, probes, nodes) :
+            two_trees(
+                s, trees[state[1]], trees[state[2]], labels, offset, tau2,
+                probes, nodes
+            )
         push!(logpost, logl + sum(log(prior[j]) for j in state))
         push!(probe_given, probe)
     end
@@ -188,8 +206,10 @@ function posterior(s, labels, offset, tau2, m, probes; nodes = 80,
     probabilities = exp.(logpost .- top)
     probabilities ./= sum(probabilities)
     probe_mean = sum(probabilities[k] .* probe_given[k] for k in eachindex(states))
-    return (trees = trees, states = states, probabilities = probabilities,
-        probe_mean = probe_mean)
+    return (
+        trees = trees, states = states, probabilities = probabilities,
+        probe_mean = probe_mean,
+    )
 end
 
 end # module

@@ -10,10 +10,14 @@
         project = joinpath(_TESTDIR, "turing")
         julia = Base.julia_cmd()
         environment = filter(kv -> !(first(kv) in ("JULIA_LOAD_PATH", "JULIA_PROJECT")), ENV)
-        setup = setenv(`$julia --project=$project -e "using Pkg; Pkg.instantiate()"`,
-            environment)
-        run_tests = setenv(`$julia --project=$project $(joinpath(project, "test_turing.jl"))`,
-            environment)
+        setup = setenv(
+            `$julia --project=$project -e "using Pkg; Pkg.instantiate()"`,
+            environment
+        )
+        run_tests = setenv(
+            `$julia --project=$project $(joinpath(project, "test_turing.jl"))`,
+            environment
+        )
         @test success(pipeline(setup; stdout = stderr, stderr = stderr))
         @test success(pipeline(run_tests; stdout = stderr, stderr = stderr))
     end

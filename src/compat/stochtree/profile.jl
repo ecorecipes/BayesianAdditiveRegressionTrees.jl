@@ -41,12 +41,15 @@ julia> BayesianAdditiveRegressionTrees.Compat.profile_id(profile)
 "stochtree-0.4.5-gaussian-mcmc"
 ```
 """
-struct StochTree{M<:MathProvider} <: AbstractProfile
+struct StochTree{M <: MathProvider} <: AbstractProfile
     version::VersionNumber
     math::M
     function StochTree(version::VersionNumber = v"0.4.5"; math::MathProvider = JuliaMath())
-        version == v"0.4.5" || throw(ArgumentError(
-            "Compat.StochTree reproduces release 0.4.5 only, got $(repr(version))"))
+        version == v"0.4.5" || throw(
+            ArgumentError(
+                "Compat.StochTree reproduces release 0.4.5 only, got $(repr(version))"
+            )
+        )
         return new{typeof(math)}(version, math)
     end
 end
@@ -96,14 +99,16 @@ struct StochTreeConfig
     sigma2_global_scale::Float64
     sample_sigma2_leaf::Bool
     sigma2_leaf_shape::Float64
-    variable_weights::Union{Nothing,Vector{Float64}}
+    variable_weights::Union{Nothing, Vector{Float64}}
 end
 
-function StochTreeConfig(; num_trees::Integer = 200, alpha::Real = 0.95, beta::Real = 2.0,
-    min_samples_leaf::Integer = 5, max_depth::Integer = 10, standardize::Bool = true,
-    sample_sigma2_global::Bool = true, sigma2_global_shape::Real = 0.0,
-    sigma2_global_scale::Real = 0.0, sample_sigma2_leaf::Bool = true,
-    sigma2_leaf_shape::Real = 3.0, variable_weights = nothing)
+function StochTreeConfig(;
+        num_trees::Integer = 200, alpha::Real = 0.95, beta::Real = 2.0,
+        min_samples_leaf::Integer = 5, max_depth::Integer = 10, standardize::Bool = true,
+        sample_sigma2_global::Bool = true, sigma2_global_shape::Real = 0.0,
+        sigma2_global_scale::Real = 0.0, sample_sigma2_leaf::Bool = true,
+        sigma2_leaf_shape::Real = 3.0, variable_weights = nothing
+    )
     num_trees >= 1 || throw(ArgumentError("num_trees must be at least 1, got $num_trees"))
     (0 < alpha < 1) || throw(ArgumentError("alpha must satisfy 0 < alpha < 1, got $alpha"))
     (isfinite(beta) && beta >= 0) ||
@@ -112,22 +117,36 @@ function StochTreeConfig(; num_trees::Integer = 200, alpha::Real = 0.95, beta::R
         throw(ArgumentError("min_samples_leaf must be at least 1, got $min_samples_leaf"))
     (max_depth == -1 || max_depth >= 1) ||
         throw(ArgumentError("max_depth must be -1 (no limit) or at least 1, got $max_depth"))
-    (isfinite(sigma2_global_shape) && sigma2_global_shape >= 0) || throw(ArgumentError(
-        "sigma2_global_shape must be finite and nonnegative, got $sigma2_global_shape"))
-    (isfinite(sigma2_global_scale) && sigma2_global_scale >= 0) || throw(ArgumentError(
-        "sigma2_global_scale must be finite and nonnegative, got $sigma2_global_scale"))
-    (isfinite(sigma2_leaf_shape) && sigma2_leaf_shape > 0) || throw(ArgumentError(
-        "sigma2_leaf_shape must be finite and positive, got $sigma2_leaf_shape"))
+    (isfinite(sigma2_global_shape) && sigma2_global_shape >= 0) || throw(
+        ArgumentError(
+            "sigma2_global_shape must be finite and nonnegative, got $sigma2_global_shape"
+        )
+    )
+    (isfinite(sigma2_global_scale) && sigma2_global_scale >= 0) || throw(
+        ArgumentError(
+            "sigma2_global_scale must be finite and nonnegative, got $sigma2_global_scale"
+        )
+    )
+    (isfinite(sigma2_leaf_shape) && sigma2_leaf_shape > 0) || throw(
+        ArgumentError(
+            "sigma2_leaf_shape must be finite and positive, got $sigma2_leaf_shape"
+        )
+    )
     weights = variable_weights === nothing ? nothing : collect(Float64, variable_weights)
     if weights !== nothing
-        (all(w -> isfinite(w) && w >= 0, weights) && any(>(0), weights)) || throw(ArgumentError(
-            "variable_weights must be finite and nonnegative with a positive entry, " *
-            "got $(repr(weights))"))
+        (all(w -> isfinite(w) && w >= 0, weights) && any(>(0), weights)) || throw(
+            ArgumentError(
+                "variable_weights must be finite and nonnegative with a positive entry, " *
+                    "got $(repr(weights))"
+            )
+        )
     end
-    return StochTreeConfig(Int(num_trees), Float64(alpha), Float64(beta),
+    return StochTreeConfig(
+        Int(num_trees), Float64(alpha), Float64(beta),
         Int(min_samples_leaf), Int(max_depth), standardize, sample_sigma2_global,
         Float64(sigma2_global_shape), Float64(sigma2_global_scale), sample_sigma2_leaf,
-        Float64(sigma2_leaf_shape), weights)
+        Float64(sigma2_leaf_shape), weights
+    )
 end
 
 """
@@ -188,6 +207,8 @@ function stochtree_calibrate(::StochTree, config::StochTreeConfig, y::AbstractVe
     sigma2_init = 1.0 * variance
     b_leaf = variance / (2 * config.num_trees)
     sigma2_leaf_init = 2 * variance / config.num_trees
-    return StochTreeCalibration(outcome_mean, outcome_scale, resid, init_value, sigma2_init,
-        sigma2_leaf_init, config.sigma2_leaf_shape, b_leaf)
+    return StochTreeCalibration(
+        outcome_mean, outcome_scale, resid, init_value, sigma2_init,
+        sigma2_leaf_init, config.sigma2_leaf_shape, b_leaf
+    )
 end

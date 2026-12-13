@@ -21,8 +21,10 @@ using SpecialFunctions: loggamma
 using ..TreeReference
 using ..EnsembleReference: leaf_path
 
-function gaussian_fixed_v(s::TreeReference.Support, y::Vector{Float64}, m::Int,
-    tau2::Float64, v::Float64, probes::Matrix{Float64})
+function gaussian_fixed_v(
+        s::TreeReference.Support, y::Vector{Float64}, m::Int,
+        tau2::Float64, v::Float64, probes::Matrix{Float64}
+    )
     enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
@@ -43,7 +45,7 @@ function gaussian_fixed_v(s::TreeReference.Support, y::Vector{Float64}, m::Int,
         w = U' * y
         total = v .+ tau2 .* d
         logw[index] = sum(log(tree_prior[j]) for j in state) -
-                      sum(log.(2pi .* total)) / 2 - sum(w .^ 2 ./ total) / 2
+            sum(log.(2pi .* total)) / 2 - sum(w .^ 2 ./ total) / 2
         for q in 1:nprobes
             k = [sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state) for a in 1:n]
             a = U' * k
@@ -55,8 +57,10 @@ function gaussian_fixed_v(s::TreeReference.Support, y::Vector{Float64}, m::Int,
     end
     p = exp.(logw .- maximum(logw))
     p ./= sum(p)
-    return (trees = trees, states = states, probabilities = p,
-        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f))
+    return (
+        trees = trees, states = states, probabilities = p,
+        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f),
+    )
 end
 
 # 3. `gaussian_fixed_v_outputs`: several outputs whose trees share their
@@ -64,8 +68,10 @@ end
 #    independent, each the model of 1 with its own column of `Y` and its own
 #    leaf values; the structure weight is the prior times the product of the
 #    outputs' marginal likelihoods. Probe moments output after output.
-function gaussian_fixed_v_outputs(s::TreeReference.Support, Y::Matrix{Float64}, m::Int,
-    tau2::Float64, v::Float64, probes::Matrix{Float64})
+function gaussian_fixed_v_outputs(
+        s::TreeReference.Support, Y::Matrix{Float64}, m::Int,
+        tau2::Float64, v::Float64, probes::Matrix{Float64}
+    )
     enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
@@ -89,34 +95,46 @@ function gaussian_fixed_v_outputs(s::TreeReference.Support, Y::Matrix{Float64}, 
             w = U' * Y[:, o]
             logw[index] += -sum(log.(2pi .* total)) / 2 - sum(w .^ 2 ./ total) / 2
             for q in 1:nprobes
-                kq = [sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state)
-                      for a in 1:n]
+                kq = [
+                    sum(Float64(train_leaf[j][a] == probe_leaf[j][q]) for j in state)
+                        for a in 1:n
+                ]
                 a = U' * kq
                 mean = tau2 * sum(a .* w ./ total)
                 variance = m * tau2 - tau2^2 * sum(a .^ 2 ./ total)
-                mean_f[index, (o-1)*nprobes+q] = mean
-                second_f[index, (o-1)*nprobes+q] = variance + mean^2
+                mean_f[index, (o - 1) * nprobes + q] = mean
+                second_f[index, (o - 1) * nprobes + q] = variance + mean^2
             end
         end
     end
     p = exp.(logw .- maximum(logw))
     p ./= sum(p)
-    return (trees = trees, states = states, probabilities = p,
-        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f))
+    return (
+        trees = trees, states = states, probabilities = p,
+        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f),
+    )
 end
 
 simpson_weights(count) = [i == 1 || i == count ? 1.0 : (iseven(i) ? 4.0 : 2.0) for i in 1:count]
 
-function poisson_one_tree(s::TreeReference.Support, y::Vector{Int}, tau2::Float64,
-    probes::Matrix{Float64}; intervals::Int = 4000, lower::Float64 = -12.0,
-    upper::Float64 = 12.0)
+function poisson_one_tree(
+        s::TreeReference.Support, y::Vector{Int}, tau2::Float64,
+        probes::Matrix{Float64}; intervals::Int = 4000, lower::Float64 = -12.0,
+        upper::Float64 = 12.0
+    )
     enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
     n = length(y)
     grid = collect(range(lower, upper; length = intervals + 1))
-    weights = simpson_weights(intervals + 1) .* (step(range(lower, upper;
-        length = intervals + 1)) / 3)
+    weights = simpson_weights(intervals + 1) .* (
+        step(
+            range(
+                lower, upper;
+                length = intervals + 1
+            )
+        ) / 3
+    )
     logprior_v = -grid .^ 2 ./ (2tau2) .- log(2pi * tau2) / 2
     # log of the integral over the leaf value and the posterior moments of
     # the value, for the rows `rows` of one leaf.
@@ -124,7 +142,7 @@ function poisson_one_tree(s::TreeReference.Support, y::Vector{Int}, tau2::Float6
         S = sum(y[rows]; init = 0)
         c = length(rows)
         logf = logprior_v .+ S .* grid .- c .* exp.(grid) .-
-               sum(loggamma(y[i] + 1) for i in rows; init = 0.0)
+            sum(loggamma(y[i] + 1) for i in rows; init = 0.0)
         top = maximum(logf)
         h = exp.(logf .- top) .* weights
         Z = sum(h)
@@ -136,7 +154,7 @@ function poisson_one_tree(s::TreeReference.Support, y::Vector{Int}, tau2::Float6
     m2 = zeros(length(trees), nprobes)
     for (t, tree) in enumerate(trees)
         paths = [leaf_path(s, tree, s.X[i, :]) for i in 1:n]
-        moments = Dict{Any,Any}()
+        moments = Dict{Any, Any}()
         for path in unique(paths)
             moments[path] = leaf([i for i in 1:n if paths[i] == path])
         end
@@ -150,8 +168,10 @@ function poisson_one_tree(s::TreeReference.Support, y::Vector{Int}, tau2::Float6
     end
     p = exp.(logw .- maximum(logw))
     p ./= sum(p)
-    return (trees = trees, probabilities = p, probe_mean = vec(p' * m1),
-        probe_second = vec(p' * m2))
+    return (
+        trees = trees, probabilities = p, probe_mean = vec(p' * m1),
+        probe_second = vec(p' * m2),
+    )
 end
 
 # 4. `gaussian_fixed_v_basis`: linear leaves on a basis (backlog gap 10,
@@ -163,9 +183,11 @@ end
 #    cov(f, y_a) = sum_j [probe and a share a leaf of tree j] u' Sigma0 w_a
 #    and var f = m u' Sigma0 u. `Wp` holds the basis rows of the probes.
 #    With `v = Inf` the likelihood is flat and the result is the prior.
-function gaussian_fixed_v_basis(s::TreeReference.Support, y::Vector{Float64},
-    W::Matrix{Float64}, m::Int, Sigma0::Matrix{Float64}, v::Float64,
-    probes::Matrix{Float64}, Wp::Matrix{Float64})
+function gaussian_fixed_v_basis(
+        s::TreeReference.Support, y::Vector{Float64},
+        W::Matrix{Float64}, m::Int, Sigma0::Matrix{Float64}, v::Float64,
+        probes::Matrix{Float64}, Wp::Matrix{Float64}
+    )
     enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
@@ -197,8 +219,10 @@ function gaussian_fixed_v_basis(s::TreeReference.Support, y::Vector{Float64},
         z = F.L \ y
         logw[index] += -logdet(F) / 2 - n * log(2pi) / 2 - sum(abs2, z) / 2
         for q in 1:nprobes
-            k = [sum(train_leaf[j][a] == probe_leaf[j][q] ? Gp[q, a] : 0.0 for j in state)
-                 for a in 1:n]
+            k = [
+                sum(train_leaf[j][a] == probe_leaf[j][q] ? Gp[q, a] : 0.0 for j in state)
+                    for a in 1:n
+            ]
             r = F.L \ k
             mean = sum(r .* z)
             mean_f[index, q] = mean
@@ -207,8 +231,10 @@ function gaussian_fixed_v_basis(s::TreeReference.Support, y::Vector{Float64},
     end
     p = exp.(logw .- maximum(logw))
     p ./= sum(p)
-    return (trees = trees, states = states, probabilities = p,
-        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f))
+    return (
+        trees = trees, states = states, probabilities = p,
+        probe_mean = vec(p' * mean_f), probe_second = vec(p' * second_f),
+    )
 end
 
 # 5. `poisson_one_tree_basis`: one tree with linear leaves of one or two
@@ -217,9 +243,11 @@ end
 #    marginal likelihood of a tree is a product of integrals over one or two
 #    dimensions, done by (product) Simpson's rule on [lower, upper]^d; the
 #    probe moments are those of u' beta in the probe's leaf.
-function poisson_one_tree_basis(s::TreeReference.Support, y::Vector{Int},
-    W::Matrix{Float64}, Sigma0::Matrix{Float64}, probes::Matrix{Float64},
-    Wp::Matrix{Float64}; intervals::Int = 300, lower::Float64 = -8.0, upper::Float64 = 8.0)
+function poisson_one_tree_basis(
+        s::TreeReference.Support, y::Vector{Int},
+        W::Matrix{Float64}, Sigma0::Matrix{Float64}, probes::Matrix{Float64},
+        Wp::Matrix{Float64}; intervals::Int = 300, lower::Float64 = -8.0, upper::Float64 = 8.0
+    )
     d = size(W, 2)
     d in (1, 2) || throw(ArgumentError("one or two basis columns"))
     enumerated = TreeReference.enumerate_trees(s)
@@ -251,7 +279,7 @@ function poisson_one_tree_basis(s::TreeReference.Support, y::Vector{Int},
     m2 = zeros(length(trees), nprobes)
     for (t, tree) in enumerate(trees)
         paths = [leaf_path(s, tree, s.X[i, :]) for i in 1:n]
-        moments = Dict{Any,Any}()
+        moments = Dict{Any, Any}()
         for path in unique(paths)
             moments[path] = leaf([i for i in 1:n if paths[i] == path])
         end
@@ -265,8 +293,10 @@ function poisson_one_tree_basis(s::TreeReference.Support, y::Vector{Int},
     end
     p = exp.(logw .- maximum(logw))
     p ./= sum(p)
-    return (trees = trees, probabilities = p, probe_mean = vec(p' * m1),
-        probe_second = vec(p' * m2))
+    return (
+        trees = trees, probabilities = p, probe_mean = vec(p' * m1),
+        probe_second = vec(p' * m2),
+    )
 end
 
 end # module

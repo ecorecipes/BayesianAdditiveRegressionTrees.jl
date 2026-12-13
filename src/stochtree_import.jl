@@ -81,27 +81,29 @@ struct StochTreeFit
     names::Vector{String}
     nsamples::Int
     terms::Tuple{Vararg{Symbol}}
-    mean_forest::Union{Nothing,_STForest}      # BCF: the prognostic forest
-    tau_forest::Union{Nothing,_STForest}
-    variance_forest::Union{Nothing,_STForest}
+    mean_forest::Union{Nothing, _STForest}      # BCF: the prognostic forest
+    tau_forest::Union{Nothing, _STForest}
+    variance_forest::Union{Nothing, _STForest}
     outcome_scale::Float64
     outcome_mean::Float64
     sigma2_init::Float64
-    sigma2_global::Union{Nothing,Vector{Float64}}
+    sigma2_global::Union{Nothing, Vector{Float64}}
     nbasis::Int
     adaptive_coding::Bool
-    b0::Union{Nothing,Vector{Float64}}
-    b1::Union{Nothing,Vector{Float64}}
-    tau_0::Union{Nothing,Vector{Float64}}
+    b0::Union{Nothing, Vector{Float64}}
+    b1::Union{Nothing, Vector{Float64}}
+    tau_0::Union{Nothing, Vector{Float64}}
     propensity_covariate::Symbol
-    propensity_model::Union{Nothing,StochTreeFit}
+    propensity_model::Union{Nothing, StochTreeFit}
     provenance::NamedTuple
 end
 
 function Base.show(io::IO, fit::StochTreeFit)
-    print(io, "StochTreeFit(", fit.model, ", ", fit.outcome, "/", fit.link, ", ",
+    print(
+        io, "StochTreeFit(", fit.model, ", ", fit.outcome, "/", fit.link, ", ",
         fit.nsamples, " draws, ", length(fit.names), " covariates, read from StochTree ",
-        fit.provenance.engine_version, ")")
+        fit.provenance.engine_version, ")"
+    )
     return nothing
 end
 
@@ -129,15 +131,24 @@ function _st_forest(c::AbstractDict, what::AbstractString)
     root = Matrix{Int}(undef, ntrees, nsamples)
     for s in 1:nsamples
         f = _st_get(c, "forest_$(s - 1)")
-        _st_int(_st_get(f, "num_trees")) == ntrees || throw(ArgumentError(
-            "StochTree file: draw $(s - 1) of the $what forest has another number of trees"))
+        _st_int(_st_get(f, "num_trees")) == ntrees || throw(
+            ArgumentError(
+                "StochTree file: draw $(s - 1) of the $what forest has another number of trees"
+            )
+        )
         for t in 1:ntrees
             tree = _st_get(f, "tree_$(t - 1)")
-            _st_get(tree, "has_categorical_split")::Bool && throw(NotImplementedError(
-                "a categorical split", "in the $what forest",
-                "numeric splits (StochTree models of numeric covariates)"))
-            _st_int(_st_get(tree, "output_dimension")) == dim || throw(ArgumentError(
-                "StochTree file: a tree of the $what forest has another output dimension"))
+            _st_get(tree, "has_categorical_split")::Bool && throw(
+                NotImplementedError(
+                    "a categorical split", "in the $what forest",
+                    "numeric splits (StochTree models of numeric covariates)"
+                )
+            )
+            _st_int(_st_get(tree, "output_dimension")) == dim || throw(
+                ArgumentError(
+                    "StochTree file: a tree of the $what forest has another output dimension"
+                )
+            )
             nn = _st_int(_st_get(tree, "num_nodes"))
             base = length(split)
             vbase = length(vec)
@@ -149,10 +160,17 @@ function _st_forest(c::AbstractDict, what::AbstractString)
             for i in 1:nn
                 l = _st_int(ls[i])
                 if l >= 0
-                    _st_int(types[i]) == 1 || throw(NotImplementedError("a split of node type",
-                        string(types[i]), "1 (numeric)"))
-                    (0 <= l < nn && 0 <= _st_int(rs[i]) < nn) || throw(ArgumentError(
-                        "StochTree file: a child index of the $what forest is out of range"))
+                    _st_int(types[i]) == 1 || throw(
+                        NotImplementedError(
+                            "a split of node type",
+                            string(types[i]), "1 (numeric)"
+                        )
+                    )
+                    (0 <= l < nn && 0 <= _st_int(rs[i]) < nn) || throw(
+                        ArgumentError(
+                            "StochTree file: a child index of the $what forest is out of range"
+                        )
+                    )
                 end
                 push!(left, l < 0 ? Int32(0) : Int32(base + l + 1))
                 push!(right, l < 0 ? Int32(0) : Int32(base + _st_int(rs[i]) + 1))
@@ -165,27 +183,39 @@ function _st_forest(c::AbstractDict, what::AbstractString)
             root[t, s] = base + 1
         end
     end
-    return _STForest(ntrees, nsamples, dim, leaf_constant, exponentiated, split, threshold,
-        left, right, value, vbegin, vec, root)
+    return _STForest(
+        ntrees, nsamples, dim, leaf_constant, exponentiated, split, threshold,
+        left, right, value, vbegin, vec, root
+    )
 end
 
 function _st_vector(d::AbstractDict, key::AbstractString, n::Int)
     params = _st_get(d, "parameters")
     v = Float64[_st_float(x) for x in _st_get(params, key)]
-    length(v) == n || throw(ArgumentError(
-        "StochTree file: parameters.$key has $(length(v)) values for $n draws"))
+    length(v) == n || throw(
+        ArgumentError(
+            "StochTree file: parameters.$key has $(length(v)) values for $n draws"
+        )
+    )
     return v
 end
 
 function _st_names(d::AbstractDict)
     for key in ("num_ordered_cat_vars", "num_unordered_cat_vars")
-        _st_int(_st_get(d, key)) == 0 || throw(NotImplementedError("categorical covariates",
-            "$key = $(_st_get(d, key))", "numeric covariates only"))
+        _st_int(_st_get(d, key)) == 0 || throw(
+            NotImplementedError(
+                "categorical covariates",
+                "$key = $(_st_get(d, key))", "numeric covariates only"
+            )
+        )
     end
     p = _st_int(_st_get(d, "num_covariates"))
     names = p == 0 ? String[] : String[string(x) for x in _st_get(d, "numeric_vars")]
-    length(names) == p || throw(ArgumentError(
-        "StochTree file: $(length(names)) numeric covariate names for $p covariates"))
+    length(names) == p || throw(
+        ArgumentError(
+            "StochTree file: $(length(names)) numeric covariate names for $p covariates"
+        )
+    )
     return names
 end
 
@@ -193,27 +223,44 @@ function _st_outcome(d::AbstractDict)
     om = _st_get(d, "outcome_model")
     outcome = string(_st_get(om, "outcome")); link = string(_st_get(om, "link"))
     (outcome, link) in (("continuous", "identity"), ("binary", "probit")) ||
-        throw(NotImplementedError("outcome_model", "$outcome with the $link link",
-            "continuous with the identity link, binary with the probit link"))
+        throw(
+        NotImplementedError(
+            "outcome_model", "$outcome with the $link link",
+            "continuous with the identity link, binary with the probit link"
+        )
+    )
     return Symbol(outcome), Symbol(link)
 end
 
 function _st_check_common(d::AbstractDict)
     if !haskey(d, "preprocessor_metadata") && haskey(d, "covariate_preprocessor")
-        throw(NotImplementedError("a model saved by StochTree's Python package",
-            "(its covariate_preprocessor entry)",
-            "models saved by the R package (saveBARTModelToJsonFile, saveBCFModelToJsonFile)"))
+        throw(
+            NotImplementedError(
+                "a model saved by StochTree's Python package",
+                "(its covariate_preprocessor entry)",
+                "models saved by the R package (saveBARTModelToJsonFile, saveBCFModelToJsonFile)"
+            )
+        )
     end
     version = string(_st_get(d, "stochtree_version"))
-    version in _ST_VERSIONS || throw(NotImplementedError("stochtree_version", repr(version),
-        join(repr.(_ST_VERSIONS), ", ")))
-    _st_get(d, "has_rfx")::Bool && throw(NotImplementedError("random effects",
-        "has_rfx = true", "models without random effects"))
+    version in _ST_VERSIONS || throw(
+        NotImplementedError(
+            "stochtree_version", repr(version),
+            join(repr.(_ST_VERSIONS), ", ")
+        )
+    )
+    _st_get(d, "has_rfx")::Bool && throw(
+        NotImplementedError(
+            "random effects",
+            "has_rfx = true", "models without random effects"
+        )
+    )
     return version
 end
 
 function _st_provenance(d, kind, version, sha)
-    return (source = "StochTree", engine_version = version,
+    return (
+        source = "StochTree", engine_version = version,
         writer = kind === :bart ? "saveBARTModelToJson (R)" : "saveBCFModelToJson (R)",
         sha256 = sha, num_gfr = _st_int(_st_get(d, "num_gfr")),
         num_burnin = _st_int(_st_get(d, "num_burnin")),
@@ -222,8 +269,9 @@ function _st_provenance(d, kind, version, sha)
         keep_every = _st_int(_st_get(d, "keep_every")),
         model_fingerprint = nothing,
         note = "The draws were made by StochTree, not by this package. The model has no " *
-               "model or transition fingerprint; its priors, seeds and sampler settings are " *
-               "those the file records and were not checked. sha256 is that of the file read.")
+            "model or transition fingerprint; its priors, seeds and sampler settings are " *
+            "those the file records and were not checked. sha256 is that of the file read.",
+    )
 end
 
 function _st_document(d::AbstractDict, sha::String)
@@ -236,14 +284,17 @@ function _st_document(d::AbstractDict, sha::String)
     y_bar = _st_float(_st_get(d, "outcome_mean"))
     sigma2_init = _st_float(_st_get(d, "sigma2_init"))
     sigma2 = _st_get(d, "sample_sigma2_global")::Bool ?
-             _st_vector(d, "sigma2_global_samples", nsamples) : nothing
+        _st_vector(d, "sigma2_global_samples", nsamples) : nothing
     has_variance = _st_get(d, "include_variance_forest")::Bool
     # StochTree 0.4.5 turns the global variance off when it fits a variance
     # forest (bart() and bcf() warn and set sample_sigma2_global to FALSE),
     # so its predict() never scales a variance forest by sampled draws.
-    has_variance && sigma2 !== nothing && throw(ArgumentError(
-        "StochTree file: a variance forest with sampled global variances, which StochTree " *
-        "0.4.5 does not write"))
+    has_variance && sigma2 !== nothing && throw(
+        ArgumentError(
+            "StochTree file: a variance forest with sampled global variances, which StochTree " *
+                "0.4.5 does not write"
+        )
+    )
     take(i, what) = _st_forest(_st_get(forests, "forest_$i"), what)
     if haskey(d, "include_mean_forest")
         has_mean = _st_get(d, "include_mean_forest")::Bool
@@ -252,62 +303,97 @@ function _st_document(d::AbstractDict, sha::String)
         nbasis = 0
         if mean_forest !== nothing
             if mean_forest.leaf_constant
-                mean_forest.dim == 1 || throw(ArgumentError(
-                    "StochTree file: a constant-leaf mean forest of dimension $(mean_forest.dim)"))
+                mean_forest.dim == 1 || throw(
+                    ArgumentError(
+                        "StochTree file: a constant-leaf mean forest of dimension $(mean_forest.dim)"
+                    )
+                )
             else
                 nbasis = mean_forest.dim
             end
         end
-        terms = ((has_mean ? (:y_hat, :mean_forest) : ())...,
-            (has_variance ? (:variance_forest,) : ())...)
+        terms = (
+            (has_mean ? (:y_hat, :mean_forest) : ())...,
+            (has_variance ? (:variance_forest,) : ())...,
+        )
         isempty(terms) && throw(ArgumentError("StochTree file: the model has no forest"))
-        fit = StochTreeFit(:bart, outcome, link, names, nsamples, terms, mean_forest, nothing,
+        fit = StochTreeFit(
+            :bart, outcome, link, names, nsamples, terms, mean_forest, nothing,
             variance, y_std, y_bar, sigma2_init, sigma2, nbasis, false, nothing, nothing,
-            nothing, :none, nothing, _st_provenance(d, :bart, version, sha))
+            nothing, :none, nothing, _st_provenance(d, :bart, version, sha)
+        )
     elseif haskey(d, "propensity_covariate")
-        _st_get(d, "multivariate_treatment")::Bool && throw(NotImplementedError(
-            "multivariate_treatment", "true", "a single treatment column"))
+        _st_get(d, "multivariate_treatment")::Bool && throw(
+            NotImplementedError(
+                "multivariate_treatment", "true", "a single treatment column"
+            )
+        )
         mu = take(0, "prognostic")
         tau = take(1, "treatment effect")
         variance = has_variance ? take(2, "variance") : nothing
-        (mu.leaf_constant && mu.dim == 1) || throw(ArgumentError(
-            "StochTree file: the prognostic forest is not a constant-leaf forest"))
-        tau.dim == 1 || throw(ArgumentError(
-            "StochTree file: the treatment effect forest has dimension $(tau.dim)"))
+        (mu.leaf_constant && mu.dim == 1) || throw(
+            ArgumentError(
+                "StochTree file: the prognostic forest is not a constant-leaf forest"
+            )
+        )
+        tau.dim == 1 || throw(
+            ArgumentError(
+                "StochTree file: the treatment effect forest has dimension $(tau.dim)"
+            )
+        )
         adaptive = _st_get(d, "adaptive_coding")::Bool
         b0 = adaptive ? _st_vector(d, "b0_samples", nsamples) : nothing
         b1 = adaptive ? _st_vector(d, "b1_samples", nsamples) : nothing
         tau_0 = nothing
         if _st_get(d, "sample_tau_0")::Bool && haskey(_st_get(d, "parameters"), "tau_0_samples")
-            _st_int(_st_get(d, "tau_0_dim")) == 1 || throw(ArgumentError(
-                "StochTree file: tau_0_dim is not 1 with a single treatment"))
+            _st_int(_st_get(d, "tau_0_dim")) == 1 || throw(
+                ArgumentError(
+                    "StochTree file: tau_0_dim is not 1 with a single treatment"
+                )
+            )
             tau_0 = _st_vector(d, "tau_0_samples", nsamples)
         end
         covariate = Symbol(string(_st_get(d, "propensity_covariate")))
         covariate in (:none, :prognostic, :treatment_effect, :both) || throw(
-            NotImplementedError("propensity_covariate", repr(string(covariate)),
-                "\"none\", \"prognostic\", \"treatment_effect\", \"both\""))
+            NotImplementedError(
+                "propensity_covariate", repr(string(covariate)),
+                "\"none\", \"prognostic\", \"treatment_effect\", \"both\""
+            )
+        )
         propensity_model = nothing
         if _st_get(d, "internal_propensity_model")::Bool
             text = string(_st_get(d, "bart_propensity_model"))
             inner = _st_document(_read_json_document(text), bytes2hex(sha256(text)))
             (inner.model === :bart && :y_hat in inner.terms && inner.nbasis == 0) ||
-                throw(ArgumentError("StochTree file: the internal propensity model is not a " *
-                                    "BART model with a mean forest"))
+                throw(
+                ArgumentError(
+                    "StochTree file: the internal propensity model is not a " *
+                        "BART model with a mean forest"
+                )
+            )
             propensity_model = inner
         end
         terms = (:y_hat, :prognostic_function, :cate, (has_variance ? (:variance_forest,) : ())...)
-        fit = StochTreeFit(:bcf, outcome, link, names, nsamples, terms, mu, tau, variance,
+        fit = StochTreeFit(
+            :bcf, outcome, link, names, nsamples, terms, mu, tau, variance,
             y_std, y_bar, sigma2_init, sigma2, 0, adaptive, b0, b1, tau_0, covariate,
-            propensity_model, _st_provenance(d, :bcf, version, sha))
+            propensity_model, _st_provenance(d, :bcf, version, sha)
+        )
     else
-        throw(ArgumentError("StochTree file: neither a BART model (include_mean_forest) nor " *
-                            "a BCF model (propensity_covariate)"))
+        throw(
+            ArgumentError(
+                "StochTree file: neither a BART model (include_mean_forest) nor " *
+                    "a BCF model (propensity_covariate)"
+            )
+        )
     end
     for f in (fit.mean_forest, fit.tau_forest, fit.variance_forest)
         f === nothing && continue
-        f.nsamples == nsamples || throw(ArgumentError(
-            "StochTree file: a forest has $(f.nsamples) draws, the model $nsamples"))
+        f.nsamples == nsamples || throw(
+            ArgumentError(
+                "StochTree file: a forest has $(f.nsamples) draws, the model $nsamples"
+            )
+        )
         ncols = length(names) + (fit.propensity_covariate === :none ? 0 : 1)
         all(k -> f.left[k] == 0 || 1 <= f.split[k] <= ncols, eachindex(f.split)) ||
             throw(ArgumentError("StochTree file: a split on a column the model does not have"))
@@ -355,8 +441,11 @@ julia> fit.model, fit.terms
 """
 function load_stochtree(io::IO)
     bytes = read(io)
-    applicable(_read_json_document, "") || throw(ArgumentError(
-        "reading a StochTree model needs the JSON package: run `using JSON` first"))
+    applicable(_read_json_document, "") || throw(
+        ArgumentError(
+            "reading a StochTree model needs the JSON package: run `using JSON` first"
+        )
+    )
     digest = bytes2hex(sha256(bytes))
     document = _read_json_document(String(bytes))   # String() takes the bytes
     document isa AbstractDict || throw(ArgumentError("not a StochTree model: not a JSON object"))
@@ -365,9 +454,12 @@ end
 
 load_stochtree(path::AbstractString) = open(load_stochtree, path, "r")
 
-save_fit(::Union{IO,AbstractString}, ::StochTreeFit; kwargs...) = throw(ArgumentError(
-    "a StochTreeFit is read from a StochTree file and is not saved in the package's fit " *
-    "format, which records the package's own fits; keep the StochTree JSON file"))
+save_fit(::Union{IO, AbstractString}, ::StochTreeFit; kwargs...) = throw(
+    ArgumentError(
+        "a StochTreeFit is read from a StochTree file and is not saved in the package's fit " *
+            "format, which records the package's own fits; keep the StochTree JSON file"
+    )
+)
 
 # ─── Prediction ─────────────────────────────────────────────────────────────
 
@@ -411,15 +503,26 @@ function _st_matrix(X, names::Vector{String})
     if Tables.istable(X) && !(X isa AbstractMatrix)
         cols = Tables.columns(X)
         given = String[string(c) for c in Tables.columnnames(cols)]
-        given == names || throw(ArgumentError(
-            "the table must have the columns $(repr(names)) in that order, got $(repr(given))"))
-        X = reduce(hcat, [collect(Tables.getcolumn(cols, Symbol(c))) for c in names];
-            init = Matrix{Any}(undef, length(Tables.getcolumn(cols, 1)), 0))
+        given == names || throw(
+            ArgumentError(
+                "the table must have the columns $(repr(names)) in that order, got $(repr(given))"
+            )
+        )
+        X = reduce(
+            hcat, [collect(Tables.getcolumn(cols, Symbol(c))) for c in names];
+            init = Matrix{Any}(undef, length(Tables.getcolumn(cols, 1)), 0)
+        )
     end
-    X isa AbstractMatrix || throw(ArgumentError(
-        "X must be a matrix or a Tables.jl table, got $(typeof(X))"))
-    size(X, 2) == p || throw(ArgumentError(
-        "X must have the model's $p covariates as columns, got size $(size(X))"))
+    X isa AbstractMatrix || throw(
+        ArgumentError(
+            "X must be a matrix or a Tables.jl table, got $(typeof(X))"
+        )
+    )
+    size(X, 2) == p || throw(
+        ArgumentError(
+            "X must have the model's $p covariates as columns, got size $(size(X))"
+        )
+    )
     return _st_finite("X", X)
 end
 
@@ -427,18 +530,27 @@ function _st_finite(name, X::AbstractMatrix)
     out = Matrix{Float64}(undef, size(X))
     for j in axes(X, 2), i in axes(X, 1)
         x = X[i, j]
-        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(ArgumentError(
-            "$name must hold finite real numbers, got $(repr(x)) at ($i, $j)"))
+        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(
+            ArgumentError(
+                "$name must hold finite real numbers, got $(repr(x)) at ($i, $j)"
+            )
+        )
         out[i, j] = Float64(x)
     end
     return out
 end
 
 function _st_column(name, v, n::Int)
-    v isa AbstractVector || throw(ArgumentError(
-        "$name must be a vector with one element per row ($n), got $(typeof(v))"))
-    length(v) == n || throw(ArgumentError(
-        "$name must have one element per row ($n), got $(length(v))"))
+    v isa AbstractVector || throw(
+        ArgumentError(
+            "$name must be a vector with one element per row ($n), got $(typeof(v))"
+        )
+    )
+    length(v) == n || throw(
+        ArgumentError(
+            "$name must have one element per row ($n), got $(length(v))"
+        )
+    )
     return vec(_st_finite(name, reshape(collect(v), n, 1)))
 end
 
@@ -503,38 +615,64 @@ julia> length(p), all(0 .< p .< 1), size(predict(fit, X; draws = true))
 (2, true, (2, 8))
 ```
 """
-function predict(fit::StochTreeFit, X; term::Symbol = :y_hat, scale::Symbol = :linear,
-    draws::Bool = false, treatment = nothing, propensity = nothing, basis = nothing)
-    term in fit.terms || throw(ArgumentError(
-        "term = $(repr(term)) is not a term of this model; its terms are $(fit.terms)"))
-    scale in (:linear, :probability) || throw(ArgumentError(
-        "scale must be :linear or :probability, got $(repr(scale))"))
+function predict(
+        fit::StochTreeFit, X; term::Symbol = :y_hat, scale::Symbol = :linear,
+        draws::Bool = false, treatment = nothing, propensity = nothing, basis = nothing
+    )
+    term in fit.terms || throw(
+        ArgumentError(
+            "term = $(repr(term)) is not a term of this model; its terms are $(fit.terms)"
+        )
+    )
+    scale in (:linear, :probability) || throw(
+        ArgumentError(
+            "scale must be :linear or :probability, got $(repr(scale))"
+        )
+    )
     if scale === :probability
-        fit.link === :probit || throw(ArgumentError(
-            "scale = :probability needs a probit model; this one has the $(fit.link) link"))
-        term === :variance_forest && throw(ArgumentError(
-            "scale = :probability applies to a mean term, not to :variance_forest"))
+        fit.link === :probit || throw(
+            ArgumentError(
+                "scale = :probability needs a probit model; this one has the $(fit.link) link"
+            )
+        )
+        term === :variance_forest && throw(
+            ArgumentError(
+                "scale = :probability applies to a mean term, not to :variance_forest"
+            )
+        )
     end
     Xm = _st_matrix(X, fit.names)
     n = size(Xm, 1)
     out = fit.model === :bart ? _st_bart(fit, Xm, term, basis) :
-          _st_bcf(fit, Xm, term, treatment, propensity)
+        _st_bcf(fit, Xm, term, treatment, propensity)
     scale === :probability && (out = _normal_cdf.(out))
     return draws ? out : _st_row_means(out)
 end
 
 function _st_bart(fit::StochTreeFit, X::Matrix{Float64}, term::Symbol, basis)
-    term === :variance_forest && (basis === nothing || throw(ArgumentError(
-        "basis is used by the mean forest; do not pass it for :variance_forest")))
+    term === :variance_forest && (
+        basis === nothing || throw(
+            ArgumentError(
+                "basis is used by the mean forest; do not pass it for :variance_forest"
+            )
+        )
+    )
     term === :variance_forest && return _st_variance(fit, X)
     f = fit.mean_forest
     W = nothing
     if fit.nbasis > 0
-        basis === nothing && throw(ArgumentError(
-            "this model is a leaf regression: pass basis, a matrix with $(fit.nbasis) columns"))
+        basis === nothing && throw(
+            ArgumentError(
+                "this model is a leaf regression: pass basis, a matrix with $(fit.nbasis) columns"
+            )
+        )
         basis isa AbstractMatrix && size(basis) == (size(X, 1), fit.nbasis) ||
-            throw(ArgumentError("basis must be a matrix of size $((size(X, 1), fit.nbasis)), " *
-                                "got $(basis isa AbstractMatrix ? size(basis) : typeof(basis))"))
+            throw(
+            ArgumentError(
+                "basis must be a matrix of size $((size(X, 1), fit.nbasis)), " *
+                    "got $(basis isa AbstractMatrix ? size(basis) : typeof(basis))"
+            )
+        )
         W = _st_finite("basis", basis)
     elseif basis !== nothing
         throw(ArgumentError("this model has constant leaves and takes no basis"))
@@ -549,23 +687,33 @@ function _st_bcf(fit::StochTreeFit, X::Matrix{Float64}, term::Symbol, treatment,
     Xc = X
     if fit.propensity_covariate !== :none
         if propensity === nothing
-            fit.propensity_model === nothing && throw(ArgumentError(
-                "this model uses a propensity covariate and has no internal propensity " *
-                "model: pass propensity, one value per row"))
+            fit.propensity_model === nothing && throw(
+                ArgumentError(
+                    "this model uses a propensity covariate and has no internal propensity " *
+                        "model: pass propensity, one value per row"
+                )
+            )
             pihat = predict(fit.propensity_model, X)
         else
             pihat = _st_column("propensity", propensity, n)
         end
         Xc = hcat(X, pihat)
     elseif propensity !== nothing
-        throw(ArgumentError("this model has no propensity covariate (propensity_covariate " *
-                            "= \"none\"); do not pass propensity"))
+        throw(
+            ArgumentError(
+                "this model has no propensity covariate (propensity_covariate " *
+                    "= \"none\"); do not pass propensity"
+            )
+        )
     end
     term === :variance_forest && return _st_variance(fit, Xc)
     Z = nothing
     if term === :y_hat
-        treatment === nothing && throw(ArgumentError(
-            "term = :y_hat of a BCF model needs treatment, one value per row"))
+        treatment === nothing && throw(
+            ArgumentError(
+                "term = :y_hat of a BCF model needs treatment, one value per row"
+            )
+        )
         Z = _st_column("treatment", treatment, n)
     end
     y_std = fit.outcome_scale; y_bar = fit.outcome_mean
@@ -604,8 +752,8 @@ end
 # name rather than with a `MethodError` (merge of the format-6 branches).
 
 const _ST_VERB_REASON = "it is a prediction-only record of a model fitted by StochTree, " *
-                        "without the training rows, split counts, move counts or chains " *
-                        "of the package's fits; use predict(fit, X; draws = true)"
+    "without the training rows, split counts, move counts or chains " *
+    "of the package's fits; use predict(fit, X; draws = true)"
 
 partial_dependence(fit::StochTreeFit, variable; kwargs...) =
     _throw_verb_refused("partial_dependence", fit, _ST_VERB_REASON)

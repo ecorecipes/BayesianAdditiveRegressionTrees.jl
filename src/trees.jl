@@ -68,7 +68,7 @@ julia> tree == copy(tree)
 true
 ```
 """
-mutable struct Tree{T<:AbstractFloat}
+mutable struct Tree{T <: AbstractFloat}
     parent::Vector{Int32}
     left::Vector{Int32}
     right::Vector{Int32}
@@ -83,13 +83,18 @@ mutable struct Tree{T<:AbstractFloat}
     nleaves::Int
     ncherries::Int
 
-    function Tree{T}(; capacity = 15) where {T<:AbstractFloat}
+    function Tree{T}(; capacity = 15) where {T <: AbstractFloat}
         cap = _check_integer("capacity", capacity; min = 1)
-        cap <= typemax(Int32) || throw(ArgumentError(
-            "capacity must be at most $(typemax(Int32)), got $(repr(capacity))"))
-        tree = new{T}(zeros(Int32, cap), zeros(Int32, cap), zeros(Int32, cap),
+        cap <= typemax(Int32) || throw(
+            ArgumentError(
+                "capacity must be at most $(typemax(Int32)), got $(repr(capacity))"
+            )
+        )
+        tree = new{T}(
+            zeros(Int32, cap), zeros(Int32, cap), zeros(Int32, cap),
             zeros(Int32, cap), zeros(Int32, cap), zeros(Int32, cap), zeros(T, cap),
-            fill(false, cap), zeros(Int32, cap), 0, 1, 0)
+            fill(false, cap), zeros(Int32, cap), 0, 1, 0
+        )
         tree.used[ROOT_NODE] = true
         # Pushed in decreasing order, so the smallest id is taken first.
         for id in cap:-1:2
@@ -100,10 +105,14 @@ mutable struct Tree{T<:AbstractFloat}
     end
 
     # For `copy`.
-    global function _tree_unchecked(parent, left, right, variable, cutpoint, depth,
-        value::Vector{T}, used, free, nfree, nleaves, ncherries) where {T<:AbstractFloat}
-        return new{T}(parent, left, right, variable, cutpoint, depth, value, used, free,
-            nfree, nleaves, ncherries)
+    global function _tree_unchecked(
+            parent, left, right, variable, cutpoint, depth,
+            value::Vector{T}, used, free, nfree, nleaves, ncherries
+        ) where {T <: AbstractFloat}
+        return new{T}(
+            parent, left, right, variable, cutpoint, depth, value, used, free,
+            nfree, nleaves, ncherries
+        )
     end
 end
 
@@ -123,32 +132,49 @@ end
     return tree.left[parent] == node ? tree.right[parent] : tree.left[parent]
 end
 
-@noinline _throw_not_in_use(node) = throw(ArgumentError(
-    "node must be the id of a node in use, got $(repr(node))"))
-@noinline _throw_not_leaf(node) = throw(ArgumentError(
-    "node must be a leaf, got the internal node $(repr(node))"))
-@noinline _throw_not_cherry(node) = throw(ArgumentError(
-    "node must be an internal node whose two children are leaves, got $(repr(node))"))
-@noinline _throw_bad_rule(variable, cutpoint) = throw(ArgumentError(
-    "variable and cutpoint must be integers in 1:$(typemax(Int32)), got " *
-    "variable = $(repr(variable)) and cutpoint = $(repr(cutpoint))"))
+@noinline _throw_not_in_use(node) = throw(
+    ArgumentError(
+        "node must be the id of a node in use, got $(repr(node))"
+    )
+)
+@noinline _throw_not_leaf(node) = throw(
+    ArgumentError(
+        "node must be a leaf, got the internal node $(repr(node))"
+    )
+)
+@noinline _throw_not_cherry(node) = throw(
+    ArgumentError(
+        "node must be an internal node whose two children are leaves, got $(repr(node))"
+    )
+)
+@noinline _throw_bad_rule(variable, cutpoint) = throw(
+    ArgumentError(
+        "variable and cutpoint must be integers in 1:$(typemax(Int32)), got " *
+            "variable = $(repr(variable)) and cutpoint = $(repr(cutpoint))"
+    )
+)
 
 function Base.sizehint!(tree::Tree{T}, capacity::Integer) where {T}
     cap = _check_integer("capacity", capacity; min = 1)
-    cap <= typemax(Int32) || throw(ArgumentError(
-        "capacity must be at most $(typemax(Int32)), got $(repr(capacity))"))
+    cap <= typemax(Int32) || throw(
+        ArgumentError(
+            "capacity must be at most $(typemax(Int32)), got $(repr(capacity))"
+        )
+    )
     old = _capacity(tree)
     cap > old || return tree
-    for array in (tree.parent, tree.left, tree.right, tree.variable, tree.cutpoint,
-        tree.depth, tree.free)
+    for array in (
+            tree.parent, tree.left, tree.right, tree.variable, tree.cutpoint,
+            tree.depth, tree.free,
+        )
         resize!(array, cap)
-        array[old+1:cap] .= NO_NODE
+        array[(old + 1):cap] .= NO_NODE
     end
     resize!(tree.value, cap)
-    tree.value[old+1:cap] .= zero(T)
+    tree.value[(old + 1):cap] .= zero(T)
     resize!(tree.used, cap)
-    tree.used[old+1:cap] .= false
-    for id in cap:-1:old+1
+    tree.used[(old + 1):cap] .= false
+    for id in cap:-1:(old + 1)
         tree.nfree += 1
         tree.free[tree.nfree] = id
     end
@@ -156,9 +182,11 @@ function Base.sizehint!(tree::Tree{T}, capacity::Integer) where {T}
 end
 
 function Base.copy(tree::Tree)
-    return _tree_unchecked(copy(tree.parent), copy(tree.left), copy(tree.right),
+    return _tree_unchecked(
+        copy(tree.parent), copy(tree.left), copy(tree.right),
         copy(tree.variable), copy(tree.cutpoint), copy(tree.depth), copy(tree.value),
-        copy(tree.used), copy(tree.free), tree.nfree, tree.nleaves, tree.ncherries)
+        copy(tree.used), copy(tree.free), tree.nfree, tree.nleaves, tree.ncherries
+    )
 end
 
 """
@@ -201,7 +229,7 @@ function grow!(tree::Tree{T}, node::Integer, variable::Integer, cutpoint::Intege
     # 2c + 1 keeps the capacity at the size of a complete binary tree.
     tree.nfree >= 2 || sizehint!(tree, 2 * _capacity(tree) + 1)
     l = tree.free[tree.nfree]
-    r = tree.free[tree.nfree-1]
+    r = tree.free[tree.nfree - 1]
     tree.nfree -= 2
     # The parent stops being a cherry when one of its two leaves is grown.
     if tree.parent[u] != NO_NODE && _is_leaf(tree, _sibling(tree, u))
@@ -412,7 +440,7 @@ function _same_subtree(a::Tree, na::Int32, b::Tree, nb::Int32)
     leaf && return isequal(a.value[na], b.value[nb])
     (a.variable[na] == b.variable[nb] && a.cutpoint[na] == b.cutpoint[nb]) || return false
     return _same_subtree(a, a.left[na], b, b.left[nb]) &&
-           _same_subtree(a, a.right[na], b, b.right[nb])
+        _same_subtree(a, a.right[na], b, b.right[nb])
 end
 
 Base.:(==)(a::Tree, b::Tree) = _same_subtree(a, ROOT_NODE, b, ROOT_NODE)
@@ -427,8 +455,10 @@ end
 Base.hash(tree::Tree, h::UInt) = _hash_subtree(tree, ROOT_NODE, hash(:Tree, h))
 
 function Base.show(io::IO, tree::Tree{T}) where {T}
-    print(io, "Tree{", T, "}(", _nnodes(tree), " nodes, ", tree.nleaves, " leaves, ",
-        tree_key(tree), ")")
+    print(
+        io, "Tree{", T, "}(", _nnodes(tree), " nodes, ", tree.nleaves, " leaves, ",
+        tree_key(tree), ")"
+    )
     return nothing
 end
 
@@ -470,8 +500,10 @@ ERROR: node 2 has depth 5, expected 1
 """
 function validate_tree(tree::Tree)
     cap = _capacity(tree)
-    for array in (tree.left, tree.right, tree.variable, tree.cutpoint, tree.depth,
-        tree.value, tree.used, tree.free)
+    for array in (
+            tree.left, tree.right, tree.variable, tree.cutpoint, tree.depth,
+            tree.value, tree.used, tree.free,
+        )
         length(array) == cap || error("the node arrays have different lengths")
     end
     tree.used[ROOT_NODE] || error("the root is not in use")
@@ -502,7 +534,8 @@ function validate_tree(tree::Tree)
             tree.parent[child] == node ||
                 error("node $child has parent $(tree.parent[child]), expected $node")
             tree.depth[child] == tree.depth[node] + 1 || error(
-                "node $child has depth $(tree.depth[child]), expected $(tree.depth[node] + 1)")
+                "node $child has depth $(tree.depth[child]), expected $(tree.depth[node] + 1)"
+            )
             push!(stack, child)
         end
         _is_cherry(tree, node) && (ncherries += 1)

@@ -14,11 +14,13 @@ const BART = BayesianAdditiveRegressionTrees
 function BART._rhat_ess(draws::Matrix{Float64})
     samples = reshape(draws, size(draws, 1), size(draws, 2), 1)
     values = try
-        (only(MCMCDiagnosticTools.rhat(samples)),
+        (
+            only(MCMCDiagnosticTools.rhat(samples)),
             only(MCMCDiagnosticTools.ess(samples; kind = :bulk)),
-            only(MCMCDiagnosticTools.ess(samples; kind = :tail)))
+            only(MCMCDiagnosticTools.ess(samples; kind = :tail)),
+        )
     catch err
-        err isa Union{ArgumentError,DomainError,DimensionMismatch,BoundsError} || rethrow()
+        err isa Union{ArgumentError, DomainError, DimensionMismatch, BoundsError} || rethrow()
         (NaN, NaN, NaN)
     end
     return map(x -> x === missing ? NaN : Float64(x), values)

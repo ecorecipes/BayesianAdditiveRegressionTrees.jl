@@ -16,8 +16,10 @@
     X = hcat(rand(rng, n), rand(rng, n))
     y = sin.(3 .* X[:, 1]) .+ 0.1 .* randn(rng, n)
     Xnew = hcat(rand(rng, 4), rand(rng, 4))
-    common = (ntrees = 6, ngfr = 3, nburn = 7, nsave = 5, nchains = 2, seed = 28,
-        retain = (:trees, :fitted))
+    common = (
+        ntrees = 6, ngfr = 3, nburn = 7, nsave = 5, nchains = 2, seed = 28,
+        retain = (:trees, :fitted),
+    )
 
     default = bart(X, y; common...)
     kept = bart(X, y; common..., keep_gfr = true, keep_burnin = true)
@@ -28,7 +30,7 @@
         for name in fieldnames(BARTFit)
             name === :warmup && continue
             @test BART._same_optional(getfield(kept, name), getfield(default, name)) ||
-                  name in (:data, :forests, :move_counts, :model, :transition)
+                name in (:data, :forests, :move_counts, :model, :transition)
         end
         @test kept.sigma == default.sigma && kept.fitted_draws == default.fitted_draws
         @test predict(kept, Xnew; draws = true) == predict(default, Xnew; draws = true)
@@ -51,17 +53,19 @@
             for draw in 1:10
                 draw <= 3 ? grow_from_root!(sampler, 1) : sample!(sampler, 1)
                 @test sigma_to_original(sampler.data.transform, sqrt(sampler.sigma2)) ==
-                      warm.sigma[draw, chain]
+                    warm.sigma[draw, chain]
                 @test fitted(sampler) == warm.fitted[draw, chain, :]
                 @test sum(state.tree.nleaves for state in sampler.trees) ==
-                      warm.nleaves[draw, chain]
+                    warm.nleaves[draw, chain]
                 @test sum(warm.varcounts[draw, chain, :]) == warm.nleaves[draw, chain] - 6
             end
         end
         # The draws from the trees equal the kept training-row draws.
         @test warmup_draws(kept, X).fitted == warm.fitted
-        trees_only = bart(X, y; common..., retain = :trees, keep_burnin = true,
-            keep_gfr = true)
+        trees_only = bart(
+            X, y; common..., retain = :trees, keep_burnin = true,
+            keep_gfr = true
+        )
         @test warmup_draws(trees_only).fitted == warm.fitted
         @test trees_only.warmup.fitted_draws === nothing
         @test size(warmup_draws(trees_only, Xnew).fitted) == (10, 2, 4)
@@ -81,21 +85,27 @@
 
     @testset "binary outcomes, offsets and saving" begin
         labels = Float64.(y .> sort(y)[n ÷ 2])
-        probit = bart(X, labels; outcome = ProbitOutcome(), ntrees = 6, nburn = 4, nsave = 3,
-            seed = 5, retain = (:trees, :fitted), keep_burnin = true)
+        probit = bart(
+            X, labels; outcome = ProbitOutcome(), ntrees = 6, nburn = 4, nsave = 3,
+            seed = 5, retain = (:trees, :fitted), keep_burnin = true
+        )
         pw = warmup_draws(probit)
         @test size(pw.sigma) == (0, 0)
         @test all(0 .<= pw.fitted .<= 1)
         o = randn(rng, n)
-        with = bart(X, y .+ o; offset = o, ntrees = 6, nburn = 4, nsave = 3, seed = 6,
-            keep_burnin = true, retain = (:trees, :fitted))
-        plain = bart(X, (y .+ o) .- o; ntrees = 6, nburn = 4, nsave = 3, seed = 6,
+        with = bart(
+            X, y .+ o; offset = o, ntrees = 6, nburn = 4, nsave = 3, seed = 6,
+            keep_burnin = true, retain = (:trees, :fitted)
+        )
+        plain = bart(
+            X, (y .+ o) .- o; ntrees = 6, nburn = 4, nsave = 3, seed = 6,
             keep_burnin = true,
-            retain = (:trees, :fitted))
+            retain = (:trees, :fitted)
+        )
         @test warmup_draws(with).sigma == warmup_draws(plain).sigma
         @test warmup_draws(with).fitted == warmup_draws(plain).fitted .+ reshape(o, 1, 1, n)
         @test warmup_draws(with, Xnew; offset = zeros(4)).fitted ==
-              warmup_draws(plain, Xnew).fitted
+            warmup_draws(plain, Xnew).fitted
         @test occursin("needs offset", message_of(() -> warmup_draws(with, Xnew)))
         for format in (:binary, :json)
             io = IOBuffer()
@@ -108,12 +118,18 @@
 
     @testset "refusals" begin
         @test occursin("kept no warm-up draws", message_of(() -> warmup_draws(default)))
-        @test occursin("keep_burnin must be true or false",
-            message_of(() -> bart(X, y; ntrees = 2, nburn = 1, nsave = 1, keep_burnin = 1)))
-        @test occursin("keep_gfr must be true or false",
-            message_of(() -> bart(X, y; ntrees = 2, nburn = 1, nsave = 1, keep_gfr = :yes)))
-        summary = bart(X, y; ntrees = 2, nburn = 2, nsave = 1, seed = 1, retain = :summary,
-            keep_burnin = true)
+        @test occursin(
+            "keep_burnin must be true or false",
+            message_of(() -> bart(X, y; ntrees = 2, nburn = 1, nsave = 1, keep_burnin = 1))
+        )
+        @test occursin(
+            "keep_gfr must be true or false",
+            message_of(() -> bart(X, y; ntrees = 2, nburn = 1, nsave = 1, keep_gfr = :yes))
+        )
+        summary = bart(
+            X, y; ntrees = 2, nburn = 2, nsave = 1, seed = 1, retain = :summary,
+            keep_burnin = true
+        )
         @test occursin("needs retained trees", message_of(() -> warmup_draws(summary, Xnew)))
     end
 end

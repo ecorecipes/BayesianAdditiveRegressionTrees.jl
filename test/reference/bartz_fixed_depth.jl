@@ -55,8 +55,12 @@ function run_adapter(command::AbstractString, request; dir = mktempdir())
     result_path = joinpath(dir, "$command-result.json")
     open(io -> JSON.print(io, request), request_path, "w")
     executable = python()
-    run(pipeline(`$executable -I $ADAPTER $command $request_path $result_path`;
-        stderr = stderr))
+    run(
+        pipeline(
+            `$executable -I $ADAPTER $command $request_path $result_path`;
+            stderr = stderr
+        )
+    )
     return JSON.parsefile(result_path)
 end
 
@@ -73,18 +77,20 @@ function bartz_tree(s::FixedDepthSampler{Float32}, t::Int)
     var = zeros(Int, half)
     split = zeros(Int, half)
     affluence = falses(half)
-    for node in 1:(half-1)
+    for node in 1:(half - 1)
         if s.cut[node, t] != 0
-            var[node+1] = s.var[node, t] - 1
-            split[node+1] = s.cut[node, t]
+            var[node + 1] = s.var[node, t] - 1
+            split[node + 1] = s.cut[node, t]
         end
-        affluence[node+1] = s.growable[node, t]
+        affluence[node + 1] = s.growable[node, t]
     end
     depth(i) = i == 0 ? 0 : BART._fd_depth(i)
-    ppg = [f32bits(s.p_split[depth(i)+1]) for i in 0:(half-1)]
-    pnt = [f32bits(s.p_split[depth(i)+1]) for i in 0:(2half-1)]
-    return Dict("var" => var, "split" => split, "affluence" => collect(affluence),
-        "max_split" => Int.(s.ncuts), "p_propose_grow" => ppg, "p_nonterminal" => pnt)
+    ppg = [f32bits(s.p_split[depth(i) + 1]) for i in 0:(half - 1)]
+    pnt = [f32bits(s.p_split[depth(i) + 1]) for i in 0:(2half - 1)]
+    return Dict(
+        "var" => var, "split" => split, "affluence" => collect(affluence),
+        "max_split" => Int.(s.ncuts), "p_propose_grow" => ppg, "p_nonterminal" => pnt
+    )
 end
 
 # A heap tree in bartz's layout from the package's arrays, for kernels that
@@ -93,15 +99,17 @@ function bartz_heap(var::AbstractVector, cut::AbstractVector, ncuts::AbstractVec
     half = 1 << D
     bvar = zeros(Int, half)
     bsplit = zeros(Int, half)
-    for node in 1:(half-1)
+    for node in 1:(half - 1)
         if cut[node] != 0
-            bvar[node+1] = var[node] - 1
-            bsplit[node+1] = cut[node]
+            bvar[node + 1] = var[node] - 1
+            bsplit[node + 1] = cut[node]
         end
     end
-    return Dict("var" => bvar, "split" => bsplit, "affluence" => falses(half),
+    return Dict(
+        "var" => bvar, "split" => bsplit, "affluence" => falses(half),
         "max_split" => Int.(ncuts), "p_propose_grow" => fill(f32bits(0.5f0), half),
-        "p_nonterminal" => fill(f32bits(0.5f0), 2half))
+        "p_nonterminal" => fill(f32bits(0.5f0), 2half)
+    )
 end
 
 # A random tree of depth at most `D` whose rules are eligible: each node with
@@ -113,15 +121,17 @@ function random_heap_tree(rng, ncuts::Vector{Int32}, D::Int)
     function grow(node)
         node > ninternal && return
         rand(rng) < 0.85 || return
-        eligible = [v for v in eachindex(ncuts)
-                    if (lr = BART._fd_split_range(var, cut, ncuts, node, v); lr[1] < lr[2])]
+        eligible = [
+            v for v in eachindex(ncuts)
+                if (lr = BART._fd_split_range(var, cut, ncuts, node, v); lr[1] < lr[2])
+        ]
         isempty(eligible) && return
         v = rand(rng, eligible)
         l, r = BART._fd_split_range(var, cut, ncuts, node, v)
         var[node] = v
-        cut[node] = rand(rng, l:(r-Int32(1)))
+        cut[node] = rand(rng, l:(r - Int32(1)))
         grow(2node)
-        grow(2node + 1)
+        return grow(2node + 1)
     end
     grow(1)
     return var, cut
@@ -131,7 +141,7 @@ function leaf_nodes(s::FixedDepthSampler, t::Int)
     ninternal = size(s.cut, 1)
     nodes = Int[]
     for node in 1:ninternal
-        parent_ok = node == 1 || s.cut[node>>1, t] != 0
+        parent_ok = node == 1 || s.cut[node >> 1, t] != 0
         parent_ok && s.cut[node, t] == 0 && push!(nodes, node)
     end
     return nodes
@@ -151,8 +161,10 @@ function p0_request(; seed = 1)
     for (n, p, D, sweeps) in ((200, 3, 3, 15), (300, 4, 5, 30), (150, 2, 6, 40))
         X = rand(rng, n, p)
         y = sin.(4 .* X[:, 1]) .+ X[:, 2] .^ 2 .+ 0.2 .* randn(rng, n)
-        s = FixedDepthSampler(X, y; max_depth = D, ntrees = 6, float_type = Float32,
-            min_leaf_n = 2, seed = n)
+        s = FixedDepthSampler(
+            X, y; max_depth = D, ntrees = 6, float_type = Float32,
+            min_leaf_n = 2, seed = n
+        )
         sample!(s, sweeps)
         push!(samplers, s)
         for t in 1:size(s.cut, 2)
@@ -170,10 +182,14 @@ function p0_request(; seed = 1)
     for _ in 1:200
         nl, nr = rand(rng, 0:60), rand(rng, 0:60)
         sl, sr = Float32(randn(rng) * 3), Float32(randn(rng) * 3)
-        push!(likelihood, Dict("counts" => [nl, nr], "sums" => [f32bits(sl), f32bits(sr)],
-            "error_cov_inv" => f32bits(Float32(0.5 + 40rand(rng))),
-            "leaf_prior_cov_inv" => f32bits(Float32(50 + 2000rand(rng))),
-            "z" => [f32bits(Float32(randn(rng))) for _ in 1:3]))
+        push!(
+            likelihood, Dict(
+                "counts" => [nl, nr], "sums" => [f32bits(sl), f32bits(sr)],
+                "error_cov_inv" => f32bits(Float32(0.5 + 40rand(rng))),
+                "leaf_prior_cov_inv" => f32bits(Float32(50 + 2000rand(rng))),
+                "z" => [f32bits(Float32(randn(rng))) for _ in 1:3]
+            )
+        )
     end
     forests = Any[]
     for s in samplers
@@ -181,15 +197,23 @@ function p0_request(; seed = 1)
         rows = rand(rng, 1:n, 40)
         D = s.max_depth
         half = 1 << D
-        trees_var = [let b = bartz_tree(s, t)
-            b["var"]
-        end for t in 1:size(s.cut, 2)]
+        trees_var = [
+            let b = bartz_tree(s, t)
+                b["var"]
+            end for t in 1:size(s.cut, 2)
+        ]
         trees_split = [bartz_tree(s, t)["split"] for t in 1:size(s.cut, 2)]
-        leaf = [[f32bits(i == 0 ? 0.0f0 : s.leaf[i, t]) for i in 0:(2half-1)]
-                for t in 1:size(s.cut, 2)]
+        leaf = [
+            [f32bits(i == 0 ? 0.0f0 : s.leaf[i, t]) for i in 0:(2half - 1)]
+                for t in 1:size(s.cut, 2)
+        ]
         X = [Int(s.data.bins[i, v]) for v in axes(s.data.bins, 2), i in rows]
-        push!(forests, Dict("X" => [X[v, :] for v in axes(X, 1)], "var" => trees_var,
-            "split" => trees_split, "leaf" => leaf, "rows" => rows))
+        push!(
+            forests, Dict(
+                "X" => [X[v, :] for v in axes(X, 1)], "var" => trees_var,
+                "split" => trees_split, "leaf" => leaf, "rows" => rows
+            )
+        )
     end
     # Backlog gap 7: likelihood terms with real precision totals, and the
     # blocked mass of the sparse prior's augmentation on every tree.
@@ -198,11 +222,15 @@ function p0_request(; seed = 1)
         wl, wr = Float32(rand(rng) * 40), Float32(rand(rng) * 40)
         rand(rng) < 0.1 && (wl = 0.0f0)
         sl, sr = Float32(randn(rng) * 3), Float32(randn(rng) * 3)
-        push!(weighted, Dict("precisions" => [f32bits(wl), f32bits(wr)],
-            "sums" => [f32bits(sl), f32bits(sr)],
-            "error_cov_inv" => f32bits(Float32(0.5 + 40rand(rng))),
-            "leaf_prior_cov_inv" => f32bits(Float32(50 + 2000rand(rng))),
-            "z" => [f32bits(Float32(randn(rng))) for _ in 1:3]))
+        push!(
+            weighted, Dict(
+                "precisions" => [f32bits(wl), f32bits(wr)],
+                "sums" => [f32bits(sl), f32bits(sr)],
+                "error_cov_inv" => f32bits(Float32(0.5 + 40rand(rng))),
+                "leaf_prior_cov_inv" => f32bits(Float32(50 + 2000rand(rng))),
+                "z" => [f32bits(Float32(randn(rng))) for _ in 1:3]
+            )
+        )
     end
     blocked = Any[]
     # Random deep trees on coarse grids (one to three cutpoints a predictor),
@@ -223,12 +251,18 @@ function p0_request(; seed = 1)
         # Split probabilities from sparse to flat, as float32 logarithms.
         spread = (0.5, 3.0, 12.0)[mod1(k, 3)]
         log_s = [Float32(spread * randn(rng)) for _ in 1:p]
-        push!(blocked, Dict("tree" => bartz_heap(var, cut, ncuts, D),
-            "log_s" => f32bits.(log_s), "seed" => 1000 + k, "heap_var" => Int.(var),
-            "heap_cut" => Int.(cut), "ncuts" => Int.(ncuts)))
+        push!(
+            blocked, Dict(
+                "tree" => bartz_heap(var, cut, ncuts, D),
+                "log_s" => f32bits.(log_s), "seed" => 1000 + k, "heap_var" => Int.(var),
+                "heap_cut" => Int.(cut), "ncuts" => Int.(ncuts)
+            )
+        )
     end
-    return Dict("trees" => trees, "likelihood" => likelihood, "forests" => forests,
-        "weighted_likelihood" => weighted, "blocked" => blocked), samplers
+    return Dict(
+            "trees" => trees, "likelihood" => likelihood, "forests" => forests,
+            "weighted_likelihood" => weighted, "blocked" => blocked
+        ), samplers
 end
 
 # Add the complete-ratio queries, which take bartz's partial ratios as input.
@@ -247,20 +281,28 @@ function p0_complete_queries!(request, samplers, first_result)
                 c = grow ? Int32(1) : s.cut[node, t]
                 if grow
                     # Any eligible rule of the leaf: the flags depend on it.
-                    navail = BART._fd_num_available(view(s.var, :, t), view(s.cut, :, t),
-                        s.ncuts, node)
-                    v, l, _ = BART._fd_nth_available(view(s.var, :, t), view(s.cut, :, t),
-                        s.ncuts, node, 1)
+                    navail = BART._fd_num_available(
+                        view(s.var, :, t), view(s.cut, :, t),
+                        s.ncuts, node
+                    )
+                    v, l, _ = BART._fd_nth_available(
+                        view(s.var, :, t), view(s.cut, :, t),
+                        s.ncuts, node, 1
+                    )
                     c = l
                 end
                 move = BART._fd_move(s, t, grow, node, v, c, 0.0f0)
-                push!(queries, Dict("node" => node, "grow" => grow,
-                    "num_growable" => move.num_growable,
-                    "partial_ratio" => choice["partial_ratio"],
-                    "rule_left" => move.rule_left, "rule_right" => move.rule_right,
-                    "affluent_left" => move.affluent_left,
-                    "affluent_right" => move.affluent_right,
-                    "expected_move" => f32bits(move.log_trans_prior)))
+                push!(
+                    queries, Dict(
+                        "node" => node, "grow" => grow,
+                        "num_growable" => move.num_growable,
+                        "partial_ratio" => choice["partial_ratio"],
+                        "rule_left" => move.rule_left, "rule_right" => move.rule_right,
+                        "affluent_left" => move.affluent_left,
+                        "affluent_right" => move.affluent_right,
+                        "expected_move" => f32bits(move.log_trans_prior)
+                    )
+                )
             end
         end
         tree["complete_queries"] = queries
@@ -286,8 +328,10 @@ function record!(tally::Tally, actual::Integer, expected::Integer)
     tally.mismatches += actual != expected
     return actual == expected ? 0 : 1
 end
-summary(t::Tally) = Dict("count" => t.count, "mismatches" => t.mismatches,
-    "max_ulp" => t.max_ulp)
+summary(t::Tally) = Dict(
+    "count" => t.count, "mismatches" => t.mismatches,
+    "max_ulp" => t.max_ulp
+)
 
 """
     p0_compare(request, samplers, result) -> Dict
@@ -296,14 +340,18 @@ The package's value of every kernel against bartz's, kernel by kernel: the
 number of comparisons, of results that differ, and the largest ULP distance.
 """
 function p0_compare(request, samplers, result)
-    tallies = Dict(name => Tally() for name in ("split_range", "num_available",
-        "grow_choice", "grow_prob_choose", "grow_num_prunable", "grow_partial_ratio",
-        "prune_choice", "prune_prob_choose", "prune_partial_ratio", "complete_ratio",
-        "log_trans_prior", "log_likelihood_ratio", "leaf_value", "forest_value",
-        "leaf_index", "likelihood_variance_terms", "likelihood_log_term",
-        "likelihood_given_log_term", "grow_partial_ratio_given_prob",
-        "weighted_likelihood_variance_terms", "weighted_log_likelihood_ratio",
-        "weighted_leaf_value", "blocked_set"))
+    tallies = Dict(
+        name => Tally() for name in (
+                "split_range", "num_available",
+                "grow_choice", "grow_prob_choose", "grow_num_prunable", "grow_partial_ratio",
+                "prune_choice", "prune_prob_choose", "prune_partial_ratio", "complete_ratio",
+                "log_trans_prior", "log_likelihood_ratio", "leaf_value", "forest_value",
+                "leaf_index", "likelihood_variance_terms", "likelihood_log_term",
+                "likelihood_given_log_term", "grow_partial_ratio_given_prob",
+                "weighted_likelihood_variance_terms", "weighted_log_likelihood_ratio",
+                "weighted_leaf_value", "blocked_set",
+            )
+    )
     blocked_rel = 0.0
     blocked_count = 0
     index = 0
@@ -319,8 +367,10 @@ function p0_compare(request, samplers, result)
             record!(tallies["split_range"], Int(r), lr[2])
         end
         for (node, count) in zip(tree["available_queries"], res["num_available"])
-            record!(tallies["num_available"],
-                BART._fd_num_available(var, cut, s.ncuts, node), count)
+            record!(
+                tallies["num_available"],
+                BART._fd_num_available(var, cut, s.ncuts, node), count
+            )
         end
         _, num_growable, num_prunable = BART._fd_tree_counts(s, t)
         for choice in res["grow"]
@@ -331,33 +381,45 @@ function p0_compare(request, samplers, result)
             prob, after = BART._fd_grow_choice(s, t, node)
             record!(tallies["grow_prob_choose"], prob, bitsf32(choice["prob_choose"]))
             record!(tallies["grow_num_prunable"], after, choice["num_prunable"])
-            record!(tallies["grow_partial_ratio"], BART._fd_partial_ratio(prob, after, node),
-                bitsf32(choice["partial_ratio"]))
-            record!(tallies["grow_partial_ratio_given_prob"],
+            record!(
+                tallies["grow_partial_ratio"], BART._fd_partial_ratio(prob, after, node),
+                bitsf32(choice["partial_ratio"])
+            )
+            record!(
+                tallies["grow_partial_ratio_given_prob"],
                 BART._fd_partial_ratio(bitsf32(choice["prob_choose"]), after, node),
-                bitsf32(choice["partial_ratio"]))
+                bitsf32(choice["partial_ratio"])
+            )
         end
         for choice in res["prune"]
             node = choice["node"]
             record!(tallies["prune_choice"], num_prunable, choice["num_prunable"])
             node >= 1 << s.max_depth && continue
-            record!(tallies["prune_choice"],
-                Int(BART._fd_leaf_parent(cut, size(s.cut, 1), node)), 1)
+            record!(
+                tallies["prune_choice"],
+                Int(BART._fd_leaf_parent(cut, size(s.cut, 1), node)), 1
+            )
             prob, before = BART._fd_prune_choice(s, t, node)
             record!(tallies["prune_prob_choose"], prob, bitsf32(choice["prob_choose"]))
-            record!(tallies["prune_partial_ratio"],
-                BART._fd_partial_ratio(prob, before, node), bitsf32(choice["partial_ratio"]))
+            record!(
+                tallies["prune_partial_ratio"],
+                BART._fd_partial_ratio(prob, before, node), bitsf32(choice["partial_ratio"])
+            )
         end
         for (query, value) in zip(tree["complete_queries"], res["complete"])
             node = query["node"]
             depth = BART._fd_depth(node)
-            expected = BART._fd_log_trans_prior(bitsf32(query["partial_ratio"]),
+            expected = BART._fd_log_trans_prior(
+                bitsf32(query["partial_ratio"]),
                 query["grow"], query["num_growable"], query["affluent_left"],
                 query["affluent_right"], query["rule_left"], query["rule_right"],
-                s.p_split[depth+1], s.p_split[depth+2], s.p_split[depth+2])
+                s.p_split[depth + 1], s.p_split[depth + 2], s.p_split[depth + 2]
+            )
             record!(tallies["complete_ratio"], expected, bitsf32(value))
-            record!(tallies["log_trans_prior"], bitsf32(query["expected_move"]),
-                bitsf32(value))
+            record!(
+                tallies["log_trans_prior"], bitsf32(query["expected_move"]),
+                bitsf32(value)
+            )
         end
     end
     for (case, res) in zip(request["likelihood"], result["likelihood"])
@@ -378,8 +440,10 @@ function p0_compare(request, samplers, result)
         record!(tallies["likelihood_log_term"], log_term, bitsf32(res["log_sqrt_term"]))
         st = sl + sr
         quadratic = 0.5f0 * (sl * sl * lrt[1] + sr * sr * lrt[2] - st * st * lrt[3])
-        record!(tallies["likelihood_given_log_term"],
-            bitsf32(res["log_sqrt_term"]) + quadratic, bitsf32(res["log_ratio"]))
+        record!(
+            tallies["likelihood_given_log_term"],
+            bitsf32(res["log_sqrt_term"]) + quadratic, bitsf32(res["log_ratio"])
+        )
         z = bitsf32.(case["z"])
         sums = (sl + sr, sl, sr)
         counts = (nl + nr, nl, nr)
@@ -427,7 +491,7 @@ function p0_compare(request, samplers, result)
             cut[u] == 0 && continue
             log_e, all_eligible = BART._fd_log_eligible!(eligible, lw, var, cut, ncuts, u)
             all_eligible && continue
-            weight = log(Float64(bitsf32(res["lambda"][u+1]))) - log_e
+            weight = log(Float64(bitsf32(res["lambda"][u + 1]))) - log_e
             for v in 1:p
                 eligible[v] || (mine[v] = BART._fd_logaddexp(mine[v], weight))
             end
@@ -459,9 +523,11 @@ function p0_compare(request, samplers, result)
             end
         end
     end
-    report = Dict{String,Any}(name => summary(tally) for (name, tally) in tallies)
-    report["blocked_mass"] = Dict("count" => blocked_count, "mismatches" => 0,
-        "max_ulp" => 0, "max_relative_difference" => blocked_rel)
+    report = Dict{String, Any}(name => summary(tally) for (name, tally) in tallies)
+    report["blocked_mass"] = Dict(
+        "count" => blocked_count, "mismatches" => 0,
+        "max_ulp" => 0, "max_relative_difference" => blocked_rel
+    )
     return report
 end
 
@@ -472,8 +538,10 @@ function p0_run(; seed = 1, dir = mktempdir())
     p0_complete_queries!(request, samplers, first)
     result = run_adapter("kernels", request; dir = dir)
     report = p0_compare(request, samplers, result)
-    return Dict("bartz_version" => result["bartz_version"],
-        "jax_version" => result["jax_version"], "kernels" => report)
+    return Dict(
+        "bartz_version" => result["bartz_version"],
+        "jax_version" => result["jax_version"], "kernels" => report
+    )
 end
 
 # ─── P2 statistical equivalence ─────────────────────────────────────────────
@@ -490,9 +558,11 @@ under every plan, as before amendment 3.
 """
 function workloads_for(manifest::AbstractDict, plan_name::AbstractString)
     plan = manifest[plan_name]
-    return [entry for entry in manifest["workloads"]
+    return [
+        entry for entry in manifest["workloads"]
             if (!haskey(plan, "workloads") || entry["id"] in plan["workloads"]) &&
-               (!haskey(entry, "plans") || plan_name in entry["plans"])]
+            (!haskey(entry, "plans") || plan_name in entry["plans"])
+    ]
 end
 
 friedman(x) = 10 * sin(pi * x[1] * x[2]) + 20 * (x[3] - 0.5)^2 + 10 * x[4] + 5 * x[5]
@@ -515,23 +585,33 @@ function workload(entry::AbstractDict)
         noise = randn(rng, n)
         noise_sd === nothing || (noise .*= noise_sd)
         y = [friedman(view(X, i, :)) for i in 1:n] .+ noise
-        probes = [0.5 0.5 0.5 0.5 0.5 fill(0.5, 1, 5);
+        probes = [
+            0.5 0.5 0.5 0.5 0.5 fill(0.5, 1, 5);
             0.2 0.8 0.3 0.6 0.4 fill(0.5, 1, 5);
             0.9 0.9 0.5 0.1 0.9 fill(0.5, 1, 5);
             0.1 0.3 0.8 0.9 0.2 fill(0.5, 1, 5);
-            0.7 0.2 0.1 0.4 0.6 fill(0.5, 1, 5)]
+            0.7 0.2 0.1 0.4 0.6 fill(0.5, 1, 5)
+        ]
     elseif startswith(id, "step")
         n, p = 300, 4
         X = rand(rng, n, p)
         y = 2.0 .* (X[:, 1] .> 0.5) .- 1.0 .* (X[:, 2] .> 0.3) .+ X[:, 3] .+
             0.5 .* randn(rng, n)
-        probes = [0.25 0.2 0.5 0.5; 0.75 0.2 0.5 0.5; 0.25 0.8 0.5 0.5; 0.75 0.8 0.5 0.5;
-            0.5 0.5 0.1 0.9]
+        probes = [
+            0.25 0.2 0.5 0.5; 0.75 0.2 0.5 0.5; 0.25 0.8 0.5 0.5; 0.75 0.8 0.5 0.5;
+            0.5 0.5 0.1 0.9
+        ]
     else
         error("unknown workload $id")
     end
-    digest = bytes2hex(sha256(vcat(reinterpret(UInt8, vec(X)), reinterpret(UInt8, y),
-        reinterpret(UInt8, vec(probes)))))
+    digest = bytes2hex(
+        sha256(
+            vcat(
+                reinterpret(UInt8, vec(X)), reinterpret(UInt8, y),
+                reinterpret(UInt8, vec(probes))
+            )
+        )
+    )
     return (X = X, y = y, probes = probes, data_sha256 = digest)
 end
 
@@ -542,20 +622,26 @@ Both sides of one workload under one plan: the package's fixed-depth sampler
 (Float64, host loops) and bartz, with the same binned design, transformed
 response, priors and calibration; then the screen of the manifest.
 """
-function compare_workload(entry::AbstractDict, plan_name::AbstractString,
-    seed_label::Integer; dir = mktempdir(), manifest = manifest())
+function compare_workload(
+        entry::AbstractDict, plan_name::AbstractString,
+        seed_label::Integer; dir = mktempdir(), manifest = manifest()
+    )
     plan = manifest[plan_name]
     data = workload(entry)
     model = entry["model"]
     D = model["max_depth"]
     nchains, nburn, nsave = plan["chains"], plan["burn"], plan["nsave"]
     nthin = get(plan, "thin", 1)
-    keywords = (max_depth = D, ntrees = model["ntrees"], min_leaf_n = model["min_leaf_n"],
+    keywords = (
+        max_depth = D, ntrees = model["ntrees"], min_leaf_n = model["min_leaf_n"],
         alpha = model["alpha"], beta = model["beta"], k = model["k"], nu = model["nu"],
-        calibration_q = model["calibration_q"])
+        calibration_q = model["calibration_q"],
+    )
     start = time()
-    fit = bart_fixed_depth(data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
-        nthin = nthin, seed = seed_label, keywords...)
+    fit = bart_fixed_depth(
+        data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
+        nthin = nthin, seed = seed_label, keywords...
+    )
     package_seconds = time() - start
     transform = fit.data.transform
     center, scale = Float64(transform.offset), Float64(transform.scale)
@@ -563,18 +649,20 @@ function compare_workload(entry::AbstractDict, plan_name::AbstractString,
     tau2 = 0.25 / (model["k"]^2 * model["ntrees"])
     sigma2_init = fit.model.sigest_transformed^2
     probe_bins = bin_predictors(fit.data, data.probes)
-    request = Dict("X" => [Int.(fit.data.bins[:, v]) for v in axes(fit.data.bins, 2)],
+    request = Dict(
+        "X" => [Int.(fit.data.bins[:, v]) for v in axes(fit.data.bins, 2)],
         "y" => Float32.(ystar), "max_split" => [length(c) for c in fit.data.cutpoints],
         "probes" => [Int.(probe_bins[:, v]) for v in axes(probe_bins, 2)],
         "levels" => D + 1, "alpha" => model["alpha"], "beta" => model["beta"],
         "tau2" => tau2, "nu" => model["nu"], "lambda" => fit.model.lambda,
         "sigma2_init" => sigma2_init, "min_leaf_n" => model["min_leaf_n"],
         "ntrees" => model["ntrees"], "nburn" => nburn, "nsave" => nsave, "thin" => nthin,
-        "seeds" => [mod(seed_label, 1_000_000) * 10 + c for c in 1:nchains])
+        "seeds" => [mod(seed_label, 1_000_000) * 10 + c for c in 1:nchains]
+    )
     engine = run_adapter("chains", request; dir = dir)
     nprobes = size(data.probes, 1)
     # Functionals in original units, `chains x draws`.
-    package = Dict{String,Matrix{Float64}}()
+    package = Dict{String, Matrix{Float64}}()
     package["sigma2"] = permutedims(Float64.(fit.sigma) .^ 2)
     draws = predict(fit, data.probes; draws = true)
     for q in 1:nprobes
@@ -586,24 +674,40 @@ function compare_workload(entry::AbstractDict, plan_name::AbstractString,
         leaves[c, d] = 1 + count(!=(0), view(fit.cut, :, :, slot)) / size(fit.cut, 2)
     end
     package["tree_size_mean_leaves"] = leaves
-    bartz = Dict{String,Matrix{Float64}}()
+    bartz = Dict{String, Matrix{Float64}}()
     chains = engine["chains"]
     bartz["sigma2"] = permutedims(hcat([scale^2 .* Float64.(ch["sigma2"]) for ch in chains]...))
     for q in 1:nprobes
-        bartz["f($q)"] = permutedims(hcat([center .+ scale .* [Float64(f[q]) for f in ch["f"]]
-                                           for ch in chains]...))
+        bartz["f($q)"] = permutedims(
+            hcat(
+                [
+                    center .+ scale .* [Float64(f[q]) for f in ch["f"]]
+                        for ch in chains
+                ]...
+            )
+        )
     end
-    bartz["tree_size_mean_leaves"] = permutedims(hcat([Float64.(ch["mean_leaves"])
-                                                       for ch in chains]...))
-    comparison = OracleRunner.compare(package, collect(bartz), entry["margins"], manifest["policy"];
-        label_a = "package", label_b = "bartz")
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    bartz["tree_size_mean_leaves"] = permutedims(
+        hcat(
+            [
+                Float64.(ch["mean_leaves"])
+                    for ch in chains
+            ]...
+        )
+    )
+    comparison = OracleRunner.compare(
+        package, collect(bartz), entry["margins"], manifest["policy"];
+        label_a = "package", label_b = "bartz"
+    )
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "data_sha256" => data.data_sha256,
         "data_sha256_declared" => entry["data_sha256"], "chains" => nchains,
         "burn" => nburn, "thin" => nthin, "nsave" => nsave, "package_seconds" => package_seconds,
         "bartz_seconds" => sum(ch["wall_seconds"] for ch in chains),
         "bartz_version" => engine["bartz_version"], "jax_version" => engine["jax_version"],
-        "comparison" => comparison)
+        "comparison" => comparison
+    )
 end
 
 end # module

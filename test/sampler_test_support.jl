@@ -8,8 +8,10 @@ using StableRNGs: StableRNG
 function m3_batch_summary(batch_means::AbstractMatrix)
     nbatches = size(batch_means, 1)
     estimate = vec(sum(batch_means; dims = 1)) ./ nbatches
-    mcse = [sqrt(sum(abs2, view(batch_means, :, j) .- estimate[j]) / (nbatches - 1) / nbatches)
-            for j in axes(batch_means, 2)]
+    mcse = [
+        sqrt(sum(abs2, view(batch_means, :, j) .- estimate[j]) / (nbatches - 1) / nbatches)
+            for j in axes(batch_means, 2)
+    ]
     return estimate, mcse
 end
 
@@ -21,8 +23,10 @@ function m3_moments(x::AbstractVector{<:Real})
     centered = x .- mean
     variance = sum(abs2, centered) / (n - 1)
     fourth = sum(d -> d^4, centered) / n
-    return (mean = mean, mean_se = sqrt(variance / n), variance = variance,
-        variance_se = sqrt(max(fourth - variance^2, 0.0) / n))
+    return (
+        mean = mean, mean_se = sqrt(variance / n), variance = variance,
+        variance_se = sqrt(max(fourth - variance^2, 0.0) / n),
+    )
 end
 
 # Friedman's five-dimensional test function (Friedman 1991, "Multivariate
@@ -37,8 +41,10 @@ function m3_friedman_data(seed; n = 300, ntest = 500, p = 10, noise_sd = 1.0)
     noise = randn(rng, n)
     truth = [m3_friedman(view(X, i, :)) for i in 1:n]
     truth_test = [m3_friedman(view(Xtest, i, :)) for i in 1:ntest]
-    return (X = X, y = truth .+ noise_sd .* noise, truth = truth, Xtest = Xtest,
-        truth_test = truth_test, noise_sd = noise_sd)
+    return (
+        X = X, y = truth .+ noise_sd .* noise, truth = truth, Xtest = Xtest,
+        truth_test = truth_test, noise_sd = noise_sd,
+    )
 end
 
 # The ensemble fit at the training rows on the transformed scale, by a full

@@ -122,7 +122,8 @@ end
 # The numbers are arbitrary valid values, not a calibration of any dataset.
 reference_model(; kwargs...) = GaussianModelConfig(;
     response_offset = 0.0, response_scale = 1.0, sigest_transformed = 0.25,
-    lambda = 0.012, cutpoints_sha256 = "0"^64, features_sha256 = "f"^64, kwargs...)
+    lambda = 0.012, cutpoints_sha256 = "0"^64, features_sha256 = "f"^64, kwargs...
+)
 reference_transition(; kwargs...) =
     TransitionConfig(; seed = 2026112701, initial_sigma2 = 0.0625, kwargs...)
 
@@ -393,6 +394,7 @@ reference_transition(; kwargs...) =
 
     @testset "Reference coverage" begin
         @test ReferenceMode.check_coverage(
-            REFERENCE_MODE, REFERENCE_FILES, COMPLETED_REFERENCE) isa Int
+            REFERENCE_MODE, REFERENCE_FILES, COMPLETED_REFERENCE
+        ) isa Int
     end
 end

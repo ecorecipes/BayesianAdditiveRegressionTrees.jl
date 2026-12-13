@@ -32,15 +32,21 @@ using StableRNGs: StableRNG
     num_mcmc = Int(S.values_of(entry["inputs"], set.dir)["num_mcmc"])
     engine = S.values_of(entry["expected"], set.dir)
     burn = 50
-    keep = (burn+1):num_mcmc
+    keep = (burn + 1):num_mcmc
     engine_runs = size(engine["sigma2_returned"], 2)
     @test size(engine["sigma2_returned"], 1) == num_mcmc && engine_runs >= 16
 
     profile = C.StochTree(v"0.4.5")
-    julia_chains = [C.sample(profile, case.X, case.y; num_mcmc, config = case.config,
-        source = C.RNGSource(StableRNG(20261127 + k))) for k in 1:64]
-    julia = Dict("sigma2_returned" => reduce(hcat, [c.sigma2 for c in julia_chains]),
-        "leaf_scale_returned" => reduce(hcat, [c.sigma2_leaf for c in julia_chains]))
+    julia_chains = [
+        C.sample(
+            profile, case.X, case.y; num_mcmc, config = case.config,
+            source = C.RNGSource(StableRNG(20261127 + k))
+        ) for k in 1:64
+    ]
+    julia = Dict(
+        "sigma2_returned" => reduce(hcat, [c.sigma2 for c in julia_chains]),
+        "leaf_scale_returned" => reduce(hcat, [c.sigma2_leaf for c in julia_chains])
+    )
 
     mean_of(x) = sum(x) / length(x)
     var_of(x) = sum(abs2, x .- mean_of(x)) / (length(x) - 1)
@@ -50,20 +56,30 @@ using StableRNGs: StableRNG
         b = [mean_of(log.(julia[quantity][keep, k])) for k in axes(julia[quantity], 2)]
         se = sqrt(var_of(a) / length(a) + var_of(b) / length(b))
         z = (mean_of(a) - mean_of(b)) / se
-        within = sqrt(mean_of([var_of(log.(julia[quantity][keep, k]))
-                               for k in axes(julia[quantity], 2)]))
+        within = sqrt(
+            mean_of(
+                [
+                    var_of(log.(julia[quantity][keep, k]))
+                        for k in axes(julia[quantity], 2)
+                ]
+            )
+        )
         worst = max(worst, abs(z))
-        REFERENCE_MODE.progress && println(stderr, "    stochtree P2 $quantity: engine ",
+        REFERENCE_MODE.progress && println(
+            stderr, "    stochtree P2 $quantity: engine ",
             round(mean_of(a); digits = 4), ", profile ", round(mean_of(b); digits = 4),
             ", se ", round(se; digits = 4), ", z ", round(z; digits = 2),
-            ", within-chain sd ", round(within; digits = 4))
+            ", within-chain sd ", round(within; digits = 4)
+        )
         @test abs(z) <= 4.5
         # The difference is resolved to well under one posterior standard
         # deviation of the functional.
         @test se <= 0.25 * within
     end
-    push!(S.IDENTITY_NOTES, "P2 profile under a Julia generator vs $engine_runs engine runs: " *
-                            "worst |z| = $(round(worst; digits = 2))")
+    push!(
+        S.IDENTITY_NOTES, "P2 profile under a Julia generator vs $engine_runs engine runs: " *
+            "worst |z| = $(round(worst; digits = 2))"
+    )
 end
 
 # The last of the StochTree parity files: print what the others measured.

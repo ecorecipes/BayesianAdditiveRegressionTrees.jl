@@ -38,11 +38,13 @@ end
     # sides, and a different value of the constant predictor.
     cut1 = data.cutpoints[1][[1, 17, end]]
     cut2 = data.cutpoints[2][[1, 3, end]]
-    Xnew = vcat(X[1:5, :],
+    Xnew = vcat(
+        X[1:5, :],
         hcat(cut1, cut2, data.cutpoints[3][[2, 9, 30]], fill(1.0, 3)),
         hcat(nextfloat.(cut1), nextfloat.(cut2), fill(0.5, 3), fill(1.0, 3)),
-        [-1e6 -1e6 -1e6 -1e6; 1e6 1e6 1e6 1e6; -1e300 1e300 0.5 7.0],
-        [minimum(X[:, 1]) maximum(X[:, 2]) minimum(X[:, 3]) 1.0])
+        [-1.0e6 -1.0e6 -1.0e6 -1.0e6; 1.0e6 1.0e6 1.0e6 1.0e6; -1.0e300 1.0e300 0.5 7.0],
+        [minimum(X[:, 1]) maximum(X[:, 2]) minimum(X[:, 3]) 1.0]
+    )
     nnew = size(Xnew, 1)
 
     @testset "draws against reference routing, in original units" begin
@@ -61,19 +63,21 @@ end
         end
         # Equality with a cutpoint goes left: a row exactly on cutpoints is
         # predicted like the row just below them, at every draw.
-        below = hcat(prevfloat.(cut1), prevfloat.(cut2), data.cutpoints[3][[2, 9, 30]],
-            fill(1.0, 3))
+        below = hcat(
+            prevfloat.(cut1), prevfloat.(cut2), data.cutpoints[3][[2, 9, 30]],
+            fill(1.0, 3)
+        )
         @test predict(fit, Xnew[6:8, :]; draws = true) == predict(fit, below; draws = true)
         # And the bins say so: on the cutpoint and just below it share a bin,
         # just above it is the next one.
         @test bin_predictors(data, Xnew[6:8, :])[:, 1:2] == bin_predictors(data, below)[:, 1:2]
         @test bin_predictors(data, Xnew[9:11, :])[:, 1:2] ==
-              bin_predictors(data, below)[:, 1:2] .+ 0x01
+            bin_predictors(data, below)[:, 1:2] .+ 0x01
         # Outside the training range nothing is clamped or extrapolated: the
         # prediction is that of the extreme leaf, and it does not change
         # further out.
-        far = predict(fit, [-1e6 -1e6 -1e6 -1e6; 1e6 1e6 1e6 1e6]; draws = true)
-        farther = predict(fit, [-1e12 -1e12 -1e12 0.0; 1e12 1e12 1e12 2.0]; draws = true)
+        far = predict(fit, [-1.0e6 -1.0e6 -1.0e6 -1.0e6; 1.0e6 1.0e6 1.0e6 1.0e6]; draws = true)
+        farther = predict(fit, [-1.0e12 -1.0e12 -1.0e12 0.0; 1.0e12 1.0e12 1.0e12 2.0]; draws = true)
         @test far == farther
         @test all(isfinite, draws)
         # Predictions stay in the scale of the response.
@@ -84,7 +88,7 @@ end
         draws = predict(fit, Xnew; draws = true)
         mean_function = predict(fit, Xnew)
         @test size(mean_function) == (nnew,)
-        @test isapprox(mean_function, vec(sum(draws; dims = (1, 2))) ./ 50; rtol = 1e-12)
+        @test isapprox(mean_function, vec(sum(draws; dims = (1, 2))) ./ 50; rtol = 1.0e-12)
         @test predict(fit, X) ≈ fitted(fit)
         @test predict(fit) == fitted(fit)
         for chunk_size in (1, 3, nnew, 10_000)
@@ -152,10 +156,14 @@ end
             @test keys(interval) == (:lower, :upper)
             for i in 1:nnew
                 pooled = vec(draws[:, :, i])
-                @test isapprox(interval.lower[i], m3_quantile(pooled, (1 - level) / 2);
-                    rtol = 1e-13)
-                @test isapprox(interval.upper[i], m3_quantile(pooled, (1 + level) / 2);
-                    rtol = 1e-13)
+                @test isapprox(
+                    interval.lower[i], m3_quantile(pooled, (1 - level) / 2);
+                    rtol = 1.0e-13
+                )
+                @test isapprox(
+                    interval.upper[i], m3_quantile(pooled, (1 + level) / 2);
+                    rtol = 1.0e-13
+                )
             end
             @test credible_interval(fit, Xnew; level = level, chunk_size = 3) == interval
         end
@@ -170,8 +178,8 @@ end
         noise_rng = Xoshiro(8)
         for i in 1:nnew
             pooled = vec(draws[:, :, i]) .+ vec(fit.sigma) .* [randn(noise_rng) for _ in 1:50]
-            @test isapprox(predictive.lower[i], m3_quantile(pooled, 0.05); rtol = 1e-13)
-            @test isapprox(predictive.upper[i], m3_quantile(pooled, 0.95); rtol = 1e-13)
+            @test isapprox(predictive.lower[i], m3_quantile(pooled, 0.05); rtol = 1.0e-13)
+            @test isapprox(predictive.upper[i], m3_quantile(pooled, 0.95); rtol = 1.0e-13)
         end
         @test predictive == predictive_interval(fit, Xnew; level = 0.9, rng = Xoshiro(8))
         credible = credible_interval(fit, Xnew; level = 0.9)
@@ -200,7 +208,7 @@ end
         sample!(sampler, 62)
         transform = sampler.data.transform
         @test draws[1, 2, :] ==
-              transform.offset .+ transform.scale .* m3_reference_prediction(sampler, Xnew)
+            transform.offset .+ transform.scale .* m3_reference_prediction(sampler, Xnew)
         # The two precisions fit the same model to rounding of the data.
         @test isapprox(Float64.(predict(fit32, Xnew)), predict(fit, Xnew); atol = 0.5 * scale)
         @test Xnew[14, 1] == minimum(X[:, 1])     # the row with -1e300 is gone

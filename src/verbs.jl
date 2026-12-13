@@ -8,7 +8,7 @@
 
 # Fit types whose `predict(fit, X; draws = true, kwargs...)` gives draws of
 # size `(nsave, nchains, nrows)` of a single outcome.
-const _ScalarDrawsFit = Union{FixedDepthFit,FlexFit,MIAFit,SoftFit}
+const _ScalarDrawsFit = Union{FixedDepthFit, FlexFit, MIAFit, SoftFit}
 
 _binary_draws(fit::MIAFit) = fit.outcome !== :gaussian
 _binary_draws(fit::SoftFit) = fit.outcome !== :gaussian
@@ -36,8 +36,11 @@ julia> size(sigma(fit)), all(>(0), sigma(fit))
 ```
 """
 function sigma(fit::SoftFit)
-    fit.outcome === :gaussian || throw(ArgumentError(
-        "a probit soft-tree fit has no noise scale (its latent variance is one)"))
+    fit.outcome === :gaussian || throw(
+        ArgumentError(
+            "a probit soft-tree fit has no noise scale (its latent variance is one)"
+        )
+    )
     return copy(fit.sigma)
 end
 
@@ -96,8 +99,10 @@ julia> size(posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1)))
 (20, 1, 3)
 ```
 """
-function posterior_predictive(fit::_ScalarDrawsFit, X; rng::AbstractRNG = default_rng(),
-    kwargs...)
+function posterior_predictive(
+        fit::_ScalarDrawsFit, X; rng::AbstractRNG = default_rng(),
+        kwargs...
+    )
     draws = predict(fit, X; draws = true, kwargs...)
     _binary_draws(fit) && return _bernoulli_draws!(draws, rng)
     return _add_gaussian_noise!(draws, _predictive_sd(fit, X), rng)
@@ -112,7 +117,7 @@ function _predictive_sd(fit::FlexFit, X)
     v = conditional_variance(fit, X)
     out = Array{Float64}(undef, nsave, nchains, size(v, 1))
     for c in 1:nchains, d in 1:nsave, i in axes(v, 1)
-        out[d, c, i] = sqrt(v[i, (c-1)*nsave+d])
+        out[d, c, i] = sqrt(v[i, (c - 1) * nsave + d])
     end
     return out
 end
@@ -145,17 +150,22 @@ julia> all(noisy.upper .- noisy.lower .> smooth.upper .- smooth.lower)
 true
 ```
 """
-function predictive_interval(fit::_ScalarDrawsFit, X; level = 0.95,
-    rng::AbstractRNG = default_rng(), kwargs...)
-    _binary_draws(fit) && throw(ArgumentError(
-        "a predictive interval of a 0/1 outcome is not informative; use " *
-        "credible_interval of the probability"))
+function predictive_interval(
+        fit::_ScalarDrawsFit, X; level = 0.95,
+        rng::AbstractRNG = default_rng(), kwargs...
+    )
+    _binary_draws(fit) && throw(
+        ArgumentError(
+            "a predictive interval of a 0/1 outcome is not informative; use " *
+                "credible_interval of the probability"
+        )
+    )
     return _draws_interval(posterior_predictive(fit, X; rng = rng, kwargs...), level)
 end
 
 # Vector outcomes: draws of size `(nsave, nchains, nrows, K)` give `nrows × K`
 # interval matrices.
-function _draws_interval(draws::AbstractArray{T,4}, level) where {T}
+function _draws_interval(draws::AbstractArray{T, 4}, level) where {T}
     nrows, K = size(draws, 3), size(draws, 4)
     lower = Matrix{T}(undef, nrows, K)
     upper = Matrix{T}(undef, nrows, K)
@@ -192,20 +202,29 @@ julia> ci = credible_interval(fit, X[1:3, :]); size(ci.lower), all(ci.lower .<= 
 ((3, 2), true)
 ```
 """
-credible_interval(fit::Union{MultivariateFit,MultinomialFit,CloglogFit,
-        LogLinearMultinomialFit}, X; level = 0.95,
-    kwargs...) = _draws_interval(predict(fit, X; draws = true, kwargs...), level)
+credible_interval(
+    fit::Union{
+        MultivariateFit, MultinomialFit, CloglogFit,
+        LogLinearMultinomialFit,
+    }, X; level = 0.95,
+    kwargs...
+) = _draws_interval(predict(fit, X; draws = true, kwargs...), level)
 
 # Categorical outcomes: one category per element of `(nsave, nchains, nrows)`
 # from the class probabilities `probabilities[d, c, i, :]`, by one uniform per
 # element in the storage order of the result, inverted through the
 # cumulative probabilities (the last category takes any rounding remainder).
-function _categorical_draws(probabilities::AbstractArray{<:Real,4}, labels::AbstractVector,
-    rng::AbstractRNG)
+function _categorical_draws(
+        probabilities::AbstractArray{<:Real, 4}, labels::AbstractVector,
+        rng::AbstractRNG
+    )
     nsave, nchains, nrows, K = size(probabilities)
-    K == length(labels) || throw(DimensionMismatch(
-        "$(length(labels)) labels for $K class probabilities"))
-    out = Array{eltype(labels),3}(undef, nsave, nchains, nrows)
+    K == length(labels) || throw(
+        DimensionMismatch(
+            "$(length(labels)) labels for $K class probabilities"
+        )
+    )
+    out = Array{eltype(labels), 3}(undef, nsave, nchains, nrows)
     for i in 1:nrows, c in 1:nchains, d in 1:nsave
         u = rand(rng)
         k = 1
@@ -253,8 +272,10 @@ julia> size(outcomes), all(in(fit.categories), outcomes)
 ((40, 1, 3), true)
 ```
 """
-posterior_predictive(fit::Union{CloglogFit,MultinomialFit,LogLinearMultinomialFit}, X;
-    rng::AbstractRNG = default_rng()) =
+posterior_predictive(
+    fit::Union{CloglogFit, MultinomialFit, LogLinearMultinomialFit}, X;
+    rng::AbstractRNG = default_rng()
+) =
     _categorical_draws(predict(fit, X; draws = true), _category_labels(fit), rng)
 
 _category_labels(fit::CloglogFit) = fit.labels

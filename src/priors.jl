@@ -38,9 +38,12 @@ function leaf_scale(k, ntrees)
     tau = 0.5 / (k_checked * sqrt(ntrees_checked))
     # Same guard as `GaussianModelConfig`: an underflowing scale is a
     # degenerate prior, not the model that was asked for.
-    (isfinite(tau) && tau * tau > 0) || throw(ArgumentError(
-        "k and ntrees must give a positive finite leaf variance 0.25 / (k^2 * ntrees), " *
-        "got k = $(repr(k)), ntrees = $(repr(ntrees))"))
+    (isfinite(tau) && tau * tau > 0) || throw(
+        ArgumentError(
+            "k and ntrees must give a positive finite leaf variance 0.25 / (k^2 * ntrees), " *
+                "got k = $(repr(k)), ntrees = $(repr(ntrees))"
+        )
+    )
     return tau
 end
 
@@ -65,10 +68,11 @@ function _chisq_quantile(nu::Float64, p::Float64, upper::Float64)
     # Measured error of the inverse is below 1e-14 relative to the smaller
     # tail (test/test_priors.jl); 1e-9 separates rounding from a wrong tail,
     # which would be off by |p - upper|, or from a failed iteration.
-    tolerance = 1e-9 * min(p, upper)
+    tolerance = 1.0e-9 * min(p, upper)
     (abs(lower_back - p) <= tolerance || abs(upper_back - upper) <= tolerance) || error(
         "chi-squared quantile failed its distribution-function check: nu = $nu, " *
-        "p = $p, quantile = $x, P(X <= quantile) = $lower_back")
+            "p = $p, quantile = $x, P(X <= quantile) = $lower_back"
+    )
     return x
 end
 
@@ -114,10 +118,13 @@ function calibrate_lambda(sigest_transformed, nu, calibration_q)
     q = _check_open_unit("calibration_q", calibration_q)
     quantile = _chisq_quantile(nu_checked, 1 - q, q)
     lambda = sigest * sigest * quantile / nu_checked
-    (isfinite(lambda) && lambda > 0) || throw(ArgumentError(
-        "sigest_transformed, nu and calibration_q must give a positive finite lambda, got " *
-        "lambda = $lambda from sigest_transformed = $(repr(sigest_transformed)), " *
-        "nu = $(repr(nu)), calibration_q = $(repr(calibration_q))"))
+    (isfinite(lambda) && lambda > 0) || throw(
+        ArgumentError(
+            "sigest_transformed, nu and calibration_q must give a positive finite lambda, got " *
+                "lambda = $lambda from sigest_transformed = $(repr(sigest_transformed)), " *
+                "nu = $(repr(nu)), calibration_q = $(repr(calibration_q))"
+        )
+    )
     return lambda
 end
 
@@ -155,22 +162,27 @@ ERROR: ArgumentError: lambda = 0.5 is not consistent with sigest_transformed = 0
 [...]
 ```
 """
-function check_calibration(config::GaussianModelConfig; rtol = 1e-10)
+function check_calibration(config::GaussianModelConfig; rtol = 1.0e-10)
     rtol_checked = _check_nonnegative("rtol", rtol)
     expected = calibrate_lambda(config.sigest_transformed, config.nu, config.calibration_q)
     abs(config.lambda - expected) <= rtol_checked * max(abs(config.lambda), abs(expected)) ||
-        throw(ArgumentError(
+        throw(
+        ArgumentError(
             "lambda = $(config.lambda) is not consistent with sigest_transformed = " *
-            "$(config.sigest_transformed), nu = $(config.nu), calibration_q = " *
-            "$(config.calibration_q), which give lambda = $expected (rtol = $rtol_checked)"))
+                "$(config.sigest_transformed), nu = $(config.nu), calibration_q = " *
+                "$(config.calibration_q), which give lambda = $expected (rtol = $rtol_checked)"
+        )
+    )
     return config
 end
 
 # Keywords of `GaussianModelConfig` that `gaussian_model_config` realizes
 # itself; a caller who passes one is asking for an inconsistent record.
-const _REALIZED_CONFIG_KEYWORDS = (:response_offset, :response_scale, :response_transform,
+const _REALIZED_CONFIG_KEYWORDS = (
+    :response_offset, :response_scale, :response_transform,
     :lambda, :cutpoints, :cutpoints_sha256, :features_sha256, :missing_predictors,
-    :categorical_predictors)
+    :categorical_predictors,
+)
 
 """
     gaussian_model_config(data::BARTData; sigest = nothing, sigest_transformed = nothing,
@@ -213,42 +225,59 @@ julia> config.cutpoints_sha256 == data.cutpoints_sha256
 true
 ```
 """
-function gaussian_model_config(data::BARTData;
-    sigest = nothing, sigest_transformed = nothing,
-    ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9,
-    split_prior = UniformSplitPrior(), kwargs...)
+function gaussian_model_config(
+        data::BARTData;
+        sigest = nothing, sigest_transformed = nothing,
+        ntrees = 200, k = nothing, nu = 3.0, calibration_q = 0.9,
+        split_prior = UniformSplitPrior(), kwargs...
+    )
     _refuse_dart_omega(kwargs, "gaussian_model_config")
     for key in keys(kwargs)
-        key in _REALIZED_CONFIG_KEYWORDS && throw(ArgumentError(
-            "$key is realized from the data and the calibration and cannot be passed to " *
-            "gaussian_model_config, got $key = $(repr(kwargs[key]))"))
+        key in _REALIZED_CONFIG_KEYWORDS && throw(
+            ArgumentError(
+                "$key is realized from the data and the calibration and cannot be passed to " *
+                    "gaussian_model_config, got $key = $(repr(kwargs[key]))"
+            )
+        )
     end
     transform = data.transform
     scale = Float64(transform.scale)
     sigest_star = if sigest === nothing && sigest_transformed === nothing
-        throw(ArgumentError(
-            "a positive noise scale must be supplied as sigest (original units) or " *
-            "sigest_transformed, got neither"))
+        throw(
+            ArgumentError(
+                "a positive noise scale must be supplied as sigest (original units) or " *
+                    "sigest_transformed, got neither"
+            )
+        )
     elseif sigest !== nothing && sigest_transformed !== nothing
-        throw(ArgumentError(
-            "supply exactly one of sigest and sigest_transformed, got sigest = " *
-            "$(repr(sigest)) and sigest_transformed = $(repr(sigest_transformed))"))
+        throw(
+            ArgumentError(
+                "supply exactly one of sigest and sigest_transformed, got sigest = " *
+                    "$(repr(sigest)) and sigest_transformed = $(repr(sigest_transformed))"
+            )
+        )
     elseif sigest !== nothing
         # AGENTS.md: a supplied `sigest` in original units is divided by s_y.
         _check_positive("sigest", sigest) / scale
     else
         _check_positive("sigest_transformed", sigest_transformed)
     end
-    (isfinite(sigest_star) && sigest_star > 0) || throw(ArgumentError(
-        "sigest divided by the response scale $scale must be positive and finite, got " *
-        "$sigest_star from sigest = $(repr(sigest))"))
+    (isfinite(sigest_star) && sigest_star > 0) || throw(
+        ArgumentError(
+            "sigest divided by the response scale $scale must be positive and finite, got " *
+                "$sigest_star from sigest = $(repr(sigest))"
+        )
+    )
     k_checked = if k === nothing
         # AGENTS.md: an explicit affine transform is allowed only with
         # explicitly corresponding priors.
-        transform.kind === :supplied_affine && throw(ArgumentError(
-            "k must be passed explicitly when the response transform is supplied by the " *
-            "caller, because the default assumes a transformed response range of one unit; " *
-            "got k = nothing with $(transform)"))
+        transform.kind === :supplied_affine && throw(
+            ArgumentError(
+                "k must be passed explicitly when the response transform is supplied by the " *
+                    "caller, because the default assumes a transformed response range of one unit; " *
+                    "got k = nothing with $(transform)"
+            )
+        )
         2.0
     else
         k
@@ -268,7 +297,8 @@ function gaussian_model_config(data::BARTData;
         missing_predictors = _missing_predictors_option(data.preprocessing),
         categorical_predictors = _categorical_predictors_option(data.preprocessing),
         ntrees = ntrees, k = k_checked, nu = nu, calibration_q = calibration_q,
-        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...)
+        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...
+    )
 end
 
 # ─── Tree prior ─────────────────────────────────────────────────────────────
@@ -382,9 +412,9 @@ ERROR: ArgumentError: alpha must satisfy 0 < alpha < 1, got 1.0
 struct TreePrior
     alpha::Float64
     beta::Float64
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     min_leaf_n::Int
-    variable_weights::Union{Nothing,Vector{Float64}}
+    variable_weights::Union{Nothing, Vector{Float64}}
     constraint_policy::Symbol
     variable_mass::Symbol
     small_node_n::Int
@@ -399,42 +429,56 @@ struct TreePrior
     # (the Dirichlet split prior, splitpriors.jl) neither underflow to zero
     # nor change which variables are eligible. Under a Dirichlet split prior
     # the vector is the sampler's current state and changes between sweeps.
-    log_weights::Union{Nothing,Vector{Float64}}
+    log_weights::Union{Nothing, Vector{Float64}}
     # XBCF-GP's arm-count rule (backlog gap 22 item 5, `bcf(...; min_arm_n)`):
     # the treatment arm of every training row and the number of rows of each
     # arm a child must keep, or `nothing`. Set only by `_with_arm_rule` on the
     # treatment forest of `bcf`; never part of a saved fit.
-    arm_rule::Union{Nothing,_ArmRule}
+    arm_rule::Union{Nothing, _ArmRule}
 
-    global function _tree_prior_unchecked(prior::TreePrior, variable_weights,
-        log_weights::Union{Nothing,Vector{Float64}})
-        return new(prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
+    global function _tree_prior_unchecked(
+            prior::TreePrior, variable_weights,
+            log_weights::Union{Nothing, Vector{Float64}}
+        )
+        return new(
+            prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
             variable_weights, prior.constraint_policy, prior.variable_mass,
             prior.small_node_n, prior.small_node_split_factor, prior.grid,
-            prior.all_variables, log_weights, prior.arm_rule)
+            prior.all_variables, log_weights, prior.arm_rule
+        )
     end
 
     # The prior with the arm-count rule `rule` (or without one, `nothing`).
-    global function _with_arm_rule(prior::TreePrior, rule::Union{Nothing,_ArmRule})
-        rule === nothing || !prior.grid || throw(NotImplementedError("the arm-count rule",
-            "with constraint_policy = :globally_conditioned_prior",
-            "the default local legal-rule prior"))
-        return new(prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
+    global function _with_arm_rule(prior::TreePrior, rule::Union{Nothing, _ArmRule})
+        rule === nothing || !prior.grid || throw(
+            NotImplementedError(
+                "the arm-count rule",
+                "with constraint_policy = :globally_conditioned_prior",
+                "the default local legal-rule prior"
+            )
+        )
+        return new(
+            prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n,
             prior.variable_weights, prior.constraint_policy, prior.variable_mass,
             prior.small_node_n, prior.small_node_split_factor, prior.grid,
-            prior.all_variables, prior.log_weights, rule)
+            prior.all_variables, prior.log_weights, rule
+        )
     end
 
-    function TreePrior(; alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
-        variable_weights = nothing, constraint_policy = :local_legal_rule_prior,
-        variable_mass = :uniform_eligible_variables, small_node_n = 0,
-        small_node_split_factor = 1.0)
+    function TreePrior(;
+            alpha = 0.95, beta = 2.0, max_depth = nothing, min_leaf_n = 1,
+            variable_weights = nothing, constraint_policy = :local_legal_rule_prior,
+            variable_mass = :uniform_eligible_variables, small_node_n = 0,
+            small_node_split_factor = 1.0
+        )
         constraint_checked = _model_option(:constraint_policy, constraint_policy)
         mass_checked = _model_option(:variable_mass, variable_mass)
         grid = constraint_checked === :globally_conditioned_prior
-        small_n, small_factor = _check_tree_policies(constraint_checked,
+        small_n, small_factor = _check_tree_policies(
+            constraint_checked,
             grid ? :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth, mass_checked,
-            small_node_n, small_node_split_factor)
+            small_node_n, small_node_split_factor
+        )
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
         # Same rule as `GaussianModelConfig`: the contract disallows empty
         # training leaves (AGENTS.md, "MVP contract").
@@ -445,37 +489,52 @@ struct TreePrior
         weights = if variable_weights === nothing
             nothing
         else
-            variable_weights isa AbstractVector || throw(ArgumentError(
-                "variable_weights must be nothing or a vector of nonnegative numbers, got " *
-                "$(repr(variable_weights)) of type $(typeof(variable_weights))"))
-            Float64[_check_nonnegative("variable_weights[$j]", w)
-                    for (j, w) in enumerate(variable_weights)]
+            variable_weights isa AbstractVector || throw(
+                ArgumentError(
+                    "variable_weights must be nothing or a vector of nonnegative numbers, got " *
+                        "$(repr(variable_weights)) of type $(typeof(variable_weights))"
+                )
+            )
+            Float64[
+                _check_nonnegative("variable_weights[$j]", w)
+                    for (j, w) in enumerate(variable_weights)
+            ]
         end
         log_weights = weights === nothing ? nothing : Float64[log(w) for w in weights]
-        return new(_check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
+        return new(
+            _check_open_unit("alpha", alpha), _check_nonnegative("beta", beta),
             max_depth_checked, min_leaf_checked, weights, constraint_checked, mass_checked,
             small_n, small_factor, grid, mass_checked === :uniform_all_variables, log_weights,
-            nothing)
+            nothing
+        )
     end
 end
 
-TreePrior(config::AbstractModelConfig) = TreePrior(; alpha = config.alpha,
+TreePrior(config::AbstractModelConfig) = TreePrior(;
+    alpha = config.alpha,
     beta = config.beta, max_depth = config.max_depth, min_leaf_n = config.min_leaf_n,
     constraint_policy = config.constraint_policy, variable_mass = config.variable_mass,
     small_node_n = config.small_node_n,
-    small_node_split_factor = config.small_node_split_factor)
+    small_node_split_factor = config.small_node_split_factor
+)
 
 function Base.show(io::IO, prior::TreePrior)
-    print(io, "TreePrior(alpha = ", prior.alpha, ", beta = ", prior.beta, ", max_depth = ",
+    print(
+        io, "TreePrior(alpha = ", prior.alpha, ", beta = ", prior.beta, ", max_depth = ",
         prior.max_depth, ", min_leaf_n = ", prior.min_leaf_n, ", variable_weights = ",
         prior.variable_weights !== nothing ? prior.variable_weights :
-        prior.log_weights === nothing ? "nothing" : "the state of a Dirichlet split prior")
+            prior.log_weights === nothing ? "nothing" : "the state of a Dirichlet split prior"
+    )
     # The alternative policies are printed only when one is in force.
     if prior.grid
-        print(io, ", constraint_policy = :", prior.constraint_policy, ", variable_mass = :",
-            prior.variable_mass)
-        prior.small_node_n > 0 && print(io, ", small_node_n = ", prior.small_node_n,
-            ", small_node_split_factor = ", prior.small_node_split_factor)
+        print(
+            io, ", constraint_policy = :", prior.constraint_policy, ", variable_mass = :",
+            prior.variable_mass
+        )
+        prior.small_node_n > 0 && print(
+            io, ", small_node_n = ", prior.small_node_n,
+            ", small_node_split_factor = ", prior.small_node_split_factor
+        )
     end
     prior.arm_rule === nothing || print(io, ", min_arm_n = ", prior.arm_rule.min_n)
     print(io, ")")
@@ -512,9 +571,12 @@ end
 
 function _check_prior_weights(prior::TreePrior, p::Integer)
     weights = prior.log_weights
-    (weights === nothing || length(weights) == p) || throw(ArgumentError(
-        "variable_weights must have one weight per predictor ($p), got " *
-        "$(length(weights)) weights"))
+    (weights === nothing || length(weights) == p) || throw(
+        ArgumentError(
+            "variable_weights must have one weight per predictor ($p), got " *
+                "$(length(weights)) weights"
+        )
+    )
     return nothing
 end
 
@@ -547,5 +609,8 @@ ERROR: ArgumentError: depth must be a nonnegative integer, got -1
     return prior.alpha / (1.0 + depth)^prior.beta
 end
 
-@noinline _throw_depth(depth) = throw(ArgumentError(
-    "depth must be a nonnegative integer, got $(repr(depth))"))
+@noinline _throw_depth(depth) = throw(
+    ArgumentError(
+        "depth must be a nonnegative integer, got $(repr(depth))"
+    )
+)

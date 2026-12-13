@@ -20,7 +20,7 @@ MMI.@mlj_model mutable struct BARTRegressor <: MMI.Deterministic
     nsave::Int = 1000::(_ > 0)
     nthin::Int = 1::(_ > 0)
     nchains::Int = 1::(_ > 0)
-    seed::Union{Nothing,Int} = nothing
+    seed::Union{Nothing, Int} = nothing
     missing_values::Symbol = :error::(_ in (:error, :impute, :indicator))
     impute::Symbol = :median::(_ in (:median, :mean))
     unseen_levels::Symbol = :error::(_ in (:error, :other))
@@ -28,39 +28,51 @@ end
 
 # The keywords of `bart` that every BART model of MLJ shares.
 function _bart_keywords(model)
-    return (ntrees = model.ntrees, k = model.k, nu = model.nu,
+    return (
+        ntrees = model.ntrees, k = model.k, nu = model.nu,
         calibration_q = model.calibration_q, alpha = model.alpha, beta = model.beta,
         nburn = model.nburn, nsave = model.nsave, nthin = model.nthin,
         nchains = model.nchains, seed = model.seed, missing_values = model.missing_values,
-        impute = model.impute, unseen_levels = model.unseen_levels)
+        impute = model.impute, unseen_levels = model.unseen_levels,
+    )
 end
 
 function MMI.fit(model::BARTRegressor, verbosity::Integer, X, y)
     fit = BART.bart(X, Float64.(y); _bart_keywords(model)...)
-    report = (acceptance = BART.acceptance_rates(fit), sigest = fit.sigest,
-        sigest_method = fit.sigest_method, seed = fit.transition.seed)
+    report = (
+        acceptance = BART.acceptance_rates(fit), sigest = fit.sigest,
+        sigest_method = fit.sigest_method, seed = fit.transition.seed,
+    )
     verbosity > 0 && @info "BARTRegressor: $(fit.model.ntrees) trees, " *
-                           "$(fit.transition.nchains) × $(fit.transition.nsave) draws"
+        "$(fit.transition.nchains) × $(fit.transition.nsave) draws"
     return fit, nothing, report
 end
 
 MMI.predict(::BARTRegressor, fitresult, Xnew) = BART.predict(fitresult, Xnew)
 MMI.fitted_params(::BARTRegressor, fitresult) = (fit = fitresult,)
 
-MMI.metadata_pkg(BARTRegressor;
+MMI.metadata_pkg(
+    BARTRegressor;
     name = "BayesianAdditiveRegressionTrees",
     uuid = "e29c7508-f4c5-4b16-af77-a4fecfb7735a",
     url = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
     julia = true,
     license = "MIT",
-    is_wrapper = false)
+    is_wrapper = false
+)
 
-MMI.metadata_model(BARTRegressor;
-    input_scitype = MMI.Table(Union{MMI.Continuous,MMI.Count,MMI.Multiclass,
-        MMI.OrderedFactor,Missing}),
+MMI.metadata_model(
+    BARTRegressor;
+    input_scitype = MMI.Table(
+        Union{
+            MMI.Continuous, MMI.Count, MMI.Multiclass,
+            MMI.OrderedFactor, Missing,
+        }
+    ),
     target_scitype = AbstractVector{<:MMI.Continuous},
     supports_weights = false,
-    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)")
+    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTRegressor)"
+)
 
 MMI.human_name(::Type{<:BARTRegressor}) = "Bayesian additive regression trees regressor"
 
@@ -83,7 +95,7 @@ MMI.@mlj_model mutable struct BARTClassifier <: MMI.Probabilistic
     nsave::Int = 1000::(_ > 0)
     nthin::Int = 1::(_ > 0)
     nchains::Int = 1::(_ > 0)
-    seed::Union{Nothing,Int} = nothing
+    seed::Union{Nothing, Int} = nothing
     missing_values::Symbol = :error::(_ in (:error, :impute, :indicator))
     impute::Symbol = :median::(_ in (:median, :mean))
     unseen_levels::Symbol = :error::(_ in (:error, :other))
@@ -93,22 +105,31 @@ function MMI.fit(model::BARTClassifier, verbosity::Integer, X, y)
     classes = MMI.classes(y[1])
     codes = MMI.int(y)
     absent = [string(c) for (j, c) in enumerate(classes) if !any(==(j), codes)]
-    isempty(absent) || throw(ArgumentError(
-        "BARTClassifier needs training rows of every class of the target's pool; no row " *
-        "has class $(join(absent, ", ")) (of $(join(string.(classes), ", ")))"))
-    map = BART.PredictorMap(X; missing_values = model.missing_values, impute = model.impute,
-        unseen_levels = model.unseen_levels)
+    isempty(absent) || throw(
+        ArgumentError(
+            "BARTClassifier needs training rows of every class of the target's pool; no row " *
+                "has class $(join(absent, ", ")) (of $(join(string.(classes), ", ")))"
+        )
+    )
+    map = BART.PredictorMap(
+        X; missing_values = model.missing_values, impute = model.impute,
+        unseen_levels = model.unseen_levels
+    )
     matrix = BART.encode_predictors(map, X)
-    run = (ntrees = model.ntrees, k = model.k, alpha = model.alpha, beta = model.beta,
+    run = (
+        ntrees = model.ntrees, k = model.k, alpha = model.alpha, beta = model.beta,
         nburn = model.nburn, nsave = model.nsave, nthin = model.nthin,
-        nchains = model.nchains, seed = model.seed)
+        nchains = model.nchains, seed = model.seed,
+    )
     if length(classes) == 2
         outcome = model.link === :probit ? BART.ProbitOutcome() : BART.LogitOutcome()
         fit = BART.bart(matrix, Int.(codes .== 2); outcome = outcome, run...)
         seed = fit.transition.seed
     else
-        fit = BART.bart_multinomial(matrix, Int.(codes); construction = model.construction,
-            link = model.link, run...)
+        fit = BART.bart_multinomial(
+            matrix, Int.(codes); construction = model.construction,
+            link = model.link, run...
+        )
         seed = fit.seed
     end
     verbosity > 0 && @info "BARTClassifier: $(length(classes)) classes, $(model.link) link"
@@ -130,20 +151,28 @@ end
 MMI.fitted_params(::BARTClassifier, fitresult) =
     (fit = fitresult.fit, preprocessing = fitresult.preprocessing)
 
-MMI.metadata_pkg(BARTClassifier;
+MMI.metadata_pkg(
+    BARTClassifier;
     name = "BayesianAdditiveRegressionTrees",
     uuid = "e29c7508-f4c5-4b16-af77-a4fecfb7735a",
     url = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
     julia = true,
     license = "MIT",
-    is_wrapper = false)
+    is_wrapper = false
+)
 
-MMI.metadata_model(BARTClassifier;
-    input_scitype = MMI.Table(Union{MMI.Continuous,MMI.Count,MMI.Multiclass,
-        MMI.OrderedFactor,Missing}),
+MMI.metadata_model(
+    BARTClassifier;
+    input_scitype = MMI.Table(
+        Union{
+            MMI.Continuous, MMI.Count, MMI.Multiclass,
+            MMI.OrderedFactor, Missing,
+        }
+    ),
     target_scitype = AbstractVector{<:MMI.Finite},
     supports_weights = false,
-    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)")
+    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:BARTClassifier)"
+)
 
 MMI.human_name(::Type{<:BARTClassifier}) = "Bayesian additive regression trees classifier"
 
@@ -188,44 +217,52 @@ MMI.@mlj_model mutable struct MIARegressor <: MMI.Deterministic
     nsave::Int = 1000::(_ > 0)
     nthin::Int = 1::(_ > 0)
     nchains::Int = 1::(_ > 0)
-    seed::Union{Nothing,Int} = nothing
+    seed::Union{Nothing, Int} = nothing
     missing_indicators::Bool = false
     impute_mean::Bool = false
     impute_forest::Bool = false
-    interaction_constraints::Union{Nothing,Vector} = nothing
+    interaction_constraints::Union{Nothing, Vector} = nothing
 end
 
 function MMI.fit(model::MIARegressor, verbosity::Integer, X, y)
-    fit = BART.bart_mia(X, Float64.(y); ntrees = model.ntrees, k = model.k, nu = model.nu,
+    fit = BART.bart_mia(
+        X, Float64.(y); ntrees = model.ntrees, k = model.k, nu = model.nu,
         calibration_q = model.calibration_q, alpha = model.alpha, beta = model.beta,
         nburn = model.nburn, nsave = model.nsave, nthin = model.nthin,
         nchains = model.nchains, seed = model.seed,
         missing_indicators = model.missing_indicators, impute_mean = model.impute_mean,
         impute_forest = model.impute_forest,
-        interaction_constraints = model.interaction_constraints)
-    report = (acceptance = BART.acceptance_rates(fit), names = copy(fit.names),
-        seed = fit.seed)
+        interaction_constraints = model.interaction_constraints
+    )
+    report = (
+        acceptance = BART.acceptance_rates(fit), names = copy(fit.names),
+        seed = fit.seed,
+    )
     verbosity > 0 && @info "MIARegressor: $(fit.ntrees) trees, $(length(fit.names)) " *
-                           "model columns, $(fit.nchains) × $(fit.nsave) draws"
+        "model columns, $(fit.nchains) × $(fit.nsave) draws"
     return fit, nothing, report
 end
 
 MMI.predict(::MIARegressor, fitresult, Xnew) = BART.predict(fitresult, Xnew)
 MMI.fitted_params(::MIARegressor, fitresult) = (fit = fitresult,)
 
-MMI.metadata_pkg(MIARegressor;
+MMI.metadata_pkg(
+    MIARegressor;
     name = "BayesianAdditiveRegressionTrees",
     uuid = "e29c7508-f4c5-4b16-af77-a4fecfb7735a",
     url = "https://github.com/ecorecipes/BayesianAdditiveRegressionTrees.jl",
     julia = true,
     license = "MIT",
-    is_wrapper = false)
+    is_wrapper = false
+)
 
-MMI.metadata_model(MIARegressor;
-    input_scitype = MMI.Table(Union{MMI.Continuous,MMI.Count,Missing}),
+MMI.metadata_model(
+    MIARegressor;
+    input_scitype = MMI.Table(Union{MMI.Continuous, MMI.Count, Missing}),
     target_scitype = AbstractVector{<:MMI.Continuous},
     supports_weights = false,
-    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)")
+    load_path = "BayesianAdditiveRegressionTrees._mlj_model_type(:MIARegressor)"
+)
 
 MMI.human_name(::Type{<:MIARegressor}) = "BART with missingness incorporated in attributes"
 

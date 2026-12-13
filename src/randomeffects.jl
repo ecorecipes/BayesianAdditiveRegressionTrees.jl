@@ -39,16 +39,20 @@ mutable struct _RandomEffectsState
     const precision::Vector{Float64}
 end
 
-function _RandomEffectsState(group::Vector{Int}, basis::Matrix{Float64}, G::Int;
-    working_variance::Float64, shape::Float64, scale::Float64,
-    precision::Vector{Float64} = Float64[])
+function _RandomEffectsState(
+        group::Vector{Int}, basis::Matrix{Float64}, G::Int;
+        working_variance::Float64, shape::Float64, scale::Float64,
+        precision::Vector{Float64} = Float64[]
+    )
     k = size(basis, 2)
     members = [Int[] for _ in 1:G]
     for i in eachindex(group)
         push!(members[group[i]], i)
     end
-    return _RandomEffectsState(basis, group, members, ones(k), zeros(k, G),
-        fill(scale / (shape + 1), k), working_variance, shape, scale, precision)
+    return _RandomEffectsState(
+        basis, group, members, ones(k), zeros(k, G),
+        fill(scale / (shape + 1), k), working_variance, shape, scale, precision
+    )
 end
 
 # W_g' W_g and W_g' r_g of group g (W_g' Omega_g W_g and W_g' Omega_g r_g with
@@ -74,8 +78,10 @@ end
 # residual `r`: precision `diag(1 ./ s) + D W'W D / sigma2` and mean
 # `P^-1 D W'r / sigma2`, `D = diag(alpha)`. With `sigma2 = Inf` the data drop
 # out and it is the prior.
-function _rfx_group_conditional(st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64, g::Int)
+function _rfx_group_conditional(
+        st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64, g::Int
+    )
     WtW, Wtr = _rfx_group_stats(st, r, g)
     k = length(st.alpha)
     P = [st.alpha[a] * WtW[a, b] * st.alpha[b] / sigma2 for a in 1:k, b in 1:k]
@@ -91,8 +97,10 @@ end
 # The conditional normal of `alpha` given the group parameters: precision
 # `I / v_alpha + sum_g diag(xi_g) W_g'W_g diag(xi_g) / sigma2`, mean
 # `P^-1 sum_g diag(xi_g) W_g'r_g / sigma2`.
-function _rfx_working_conditional(st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64)
+function _rfx_working_conditional(
+        st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64
+    )
     k = length(st.alpha)
     P = zeros(k, k)
     h = zeros(k)
@@ -126,8 +134,10 @@ function _rfx_variance_parameters(st::_RandomEffectsState, c::Int)
     return (st.shape + G / 2, st.scale + sum(abs2, view(st.xi, c, :)) / 2)
 end
 
-function _rfx_draw_normal!(rng::AbstractRNG, out::AbstractVector{Float64},
-    mean::Vector{Float64}, covariance::Matrix{Float64})
+function _rfx_draw_normal!(
+        rng::AbstractRNG, out::AbstractVector{Float64},
+        mean::Vector{Float64}, covariance::Matrix{Float64}
+    )
     L = cholesky(Symmetric(covariance)).L
     z = randn(rng, length(mean))
     out .= mean .+ L * z
@@ -135,8 +145,10 @@ function _rfx_draw_normal!(rng::AbstractRNG, out::AbstractVector{Float64},
 end
 
 # One update of the block: every xi_g in turn, then alpha, then s.
-function _rfx_update!(rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64)
+function _rfx_update!(
+        rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64
+    )
     for g in axes(st.xi, 2)
         mean, V = _rfx_group_conditional(st, r, sigma2, g)
         _rfx_draw_normal!(rng, view(st.xi, :, g), mean, V)
@@ -168,20 +180,26 @@ function _rfx_basis_matrix(basis, n::Int)
     basis === nothing && return ones(n, 1)
     B = basis isa AbstractVector ? reshape(collect(Float64, basis), :, 1) :
         collect(Float64, basis)
-    size(B, 1) == n || throw(ArgumentError(
-        "basis must have one row per observation ($n), got $(size(B, 1))"))
+    size(B, 1) == n || throw(
+        ArgumentError(
+            "basis must have one row per observation ($n), got $(size(B, 1))"
+        )
+    )
     size(B, 2) >= 1 || throw(ArgumentError("basis must have at least one column"))
     all(isfinite, B) || throw(ArgumentError("basis must be finite"))
     return B
 end
 
 function _rfx_group_numbers(groups::AbstractVector, labels::AbstractVector)
-    number = Dict{Any,Int}(label => g for (g, label) in enumerate(labels))
+    number = Dict{Any, Int}(label => g for (g, label) in enumerate(labels))
     out = Vector{Int}(undef, length(groups))
     for (i, label) in enumerate(groups)
         g = get(number, label, 0)
-        g == 0 && throw(ArgumentError(
-            "group label $(repr(label)) at row $i is not one of the training groups"))
+        g == 0 && throw(
+            ArgumentError(
+                "group label $(repr(label)) at row $i is not one of the training groups"
+            )
+        )
         out[i] = g
     end
     return out
@@ -231,7 +249,7 @@ julia> fit isa RandomEffectsFit, size(fit.effects), size(fit.group_variance)
 struct RandomEffectsFit
     data::BARTData{Float64}
     trees::Vector{Vector{Tree{Float64}}}
-    effects::Array{Float64,3}
+    effects::Array{Float64, 3}
     group_variance::Matrix{Float64}
     sigma::Matrix{Float64}
     labels::Vector{Any}
@@ -239,7 +257,7 @@ struct RandomEffectsFit
     groups::Vector{Int}
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
@@ -247,16 +265,18 @@ struct RandomEffectsFit
     # Grow-from-root warm-start sweeps per chain and their feature subsample
     # (fit format 5).
     ngfr::Int
-    num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
     # XBART's no-split multiplier of those sweeps (fit format 11).
     nosplit_penalty::Float64
 end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
     k, G, _ = size(fit.effects)
-    print(io, "RandomEffectsFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+    print(
+        io, "RandomEffectsFit(", _draws_label(fit.nsave, fit.nchains), ", ",
         length(first(fit.trees)), " trees, ",
-        G, " groups, ", k, k == 1 ? " basis column)" : " basis columns)")
+        G, " groups, ", k, k == 1 ? " basis column)" : " basis columns)"
+    )
     return nothing
 end
 
@@ -327,39 +347,66 @@ julia> issorted(vec(b)) && b[4] - b[1] > 2
 true
 ```
 """
-function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
-    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
-    num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
-    rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
-    working_variance::Real = 1.0, kwargs...)
+function bart_random_effects(
+        X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
+        basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
+        num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
+        rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
+        working_variance::Real = 1.0, kwargs...
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
     for key in _RFX_REFUSED
-        haskey(kwargs, key) && throw(NotImplementedError(String(key),
-            repr(kwargs[key]), "no $(key) with random effects"))
+        haskey(kwargs, key) && throw(
+            NotImplementedError(
+                String(key),
+                repr(kwargs[key]), "no $(key) with random effects"
+            )
+        )
     end
     if haskey(kwargs, :float_type) && kwargs[:float_type] !== Float64
-        throw(NotImplementedError("float_type", repr(kwargs[:float_type]),
-            "Float64 with random effects"))
+        throw(
+            NotImplementedError(
+                "float_type", repr(kwargs[:float_type]),
+                "Float64 with random effects"
+            )
+        )
     end
     if haskey(kwargs, :outcome) && !(kwargs[:outcome] isa GaussianOutcome)
-        throw(NotImplementedError("outcome", repr(kwargs[:outcome]),
-            "GaussianOutcome() with random effects"))
+        throw(
+            NotImplementedError(
+                "outcome", repr(kwargs[:outcome]),
+                "GaussianOutcome() with random effects"
+            )
+        )
     end
     (isfinite(rfx_shape) && rfx_shape > 0 && isfinite(rfx_scale) && rfx_scale > 0) ||
-        throw(ArgumentError("rfx_shape and rfx_scale must be positive and finite, got " *
-                            "$rfx_shape and $rfx_scale"))
-    (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
-        "working_variance must be positive and finite, got $working_variance"))
+        throw(
+        ArgumentError(
+            "rfx_shape and rfx_scale must be positive and finite, got " *
+                "$rfx_shape and $rfx_scale"
+        )
+    )
+    (isfinite(working_variance) && working_variance > 0) || throw(
+        ArgumentError(
+            "working_variance must be positive and finite, got $working_variance"
+        )
+    )
     n = length(y)
-    length(groups) == n || throw(ArgumentError(
-        "groups must have one label per observation ($n), got $(length(groups))"))
+    length(groups) == n || throw(
+        ArgumentError(
+            "groups must have one label per observation ($n), got $(length(groups))"
+        )
+    )
     any(ismissing, groups) && throw(ArgumentError("groups must not contain missing values"))
     labels = sort!(unique(collect(groups)))
-    length(labels) >= 2 || throw(ArgumentError(
-        "random effects need at least two groups, got $(length(labels))"))
+    length(labels) >= 2 || throw(
+        ArgumentError(
+            "random effects need at least two groups, got $(length(labels))"
+        )
+    )
     B = _rfx_basis_matrix(basis, n)
     group = _rfx_group_numbers(groups, labels)
     streams, realized = _chain_streams(seed, rng, chains)
@@ -368,20 +415,24 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
     penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
-    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
-        size(first_sampler.data.bins, 2))
+    subsample = _check_features_subsample(
+        "num_features_subsample", num_features_subsample,
+        size(first_sampler.data.bins, 2)
+    )
     warm > 0 && _check_gfr_sampler(first_sampler)
     function run_chain(c)
         sampler = c == 1 ? first_sampler : BARTSampler(X, y; rng = streams[c], kwargs...)
         precision = copy(sampler.workspace.weights)
-        st = _RandomEffectsState(group, B, length(labels);
+        st = _RandomEffectsState(
+            group, B, length(labels);
             working_variance = Float64(working_variance), shape = Float64(rfx_shape),
-            scale = Float64(rfx_scale), precision = precision)
+            scale = Float64(rfx_scale), precision = precision
+        )
         scale = Float64(sampler.data.transform.scale)
         effects_t = zeros(n)
         partial = zeros(n)
         gfr_workspace = warm > 0 ? _GFRWorkspace(sampler.data; nosplit_penalty = penalty) :
-                        nothing
+            nothing
         # One sweep: the trees and sigma2 given the random effects (exact, or
         # grow-from-root with `gfr = true`), then the random-effects block.
         function sweep!(gfr::Bool = false)
@@ -419,17 +470,21 @@ function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::Abstr
             end
             sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
         end
-        return (trees = trees, effects = effects, group_variance = group_variance,
-            sigma = sigmas)
+        return (
+            trees = trees, effects = effects, group_variance = group_variance,
+            sigma = sigmas,
+        )
     end
     parts = _run_chains(run_chain, chains)
     s1 = first_sampler
-    return RandomEffectsFit(s1.data, _pool_chains([p.trees for p in parts]),
+    return RandomEffectsFit(
+        s1.data, _pool_chains([p.trees for p in parts]),
         _pool_chains_last([p.effects for p in parts]),
         _pool_chains_last([p.group_variance for p in parts]),
         _chain_matrix([p.sigma for p in parts]), Vector{Any}(labels), B, group,
         Vector{Float64}(s1.raw_weights), s1.weight_convention, realized, draws, warmup, step,
-        chains, warm, subsample, penalty)
+        chains, warm, subsample, penalty
+    )
 end
 
 """
@@ -476,8 +531,10 @@ julia> length(predict(fit, X[1:3, :], [1, 2, 1])), size(predict(fit, X[1:3, :], 
 (3, (20, 1, 3))
 ```
 """
-function predict(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, draws::Bool = false)
+function predict(
+        fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+        basis = nothing, draws::Bool = false
+    )
     bins, group, W = _rfx_rows(fit, X, groups, basis)
     draws && return _rfx_mean_draws(fit, bins, group, W)
     return _rfx_posterior_mean(fit, bins, group, W)
@@ -486,14 +543,19 @@ end
 function _rfx_rows(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector, basis)
     bins = bin_predictors(fit.data, X)
     n = size(bins, 1)
-    length(groups) == n || throw(ArgumentError(
-        "groups must have one label per row of X ($n), got $(length(groups))"))
+    length(groups) == n || throw(
+        ArgumentError(
+            "groups must have one label per row of X ($n), got $(length(groups))"
+        )
+    )
     return (bins, _rfx_group_numbers(groups, fit.labels), _rfx_basis_matrix(basis, n))
 end
 
 # The mean of draw k at row i, in original units.
-function _rfx_draw_value(fit::RandomEffectsFit, k::Int, bins::AbstractMatrix,
-    group::Vector{Int}, W::Matrix{Float64}, i::Int)
+function _rfx_draw_value(
+        fit::RandomEffectsFit, k::Int, bins::AbstractMatrix,
+        group::Vector{Int}, W::Matrix{Float64}, i::Int
+    )
     f = 0.0
     for tree in fit.trees[k]
         f += tree.value[leaf_node(tree, bins, i)]
@@ -507,13 +569,18 @@ end
 
 function _rfx_check_basis(fit::RandomEffectsFit, W::Matrix{Float64})
     k = size(fit.effects, 1)
-    size(W, 2) == k || throw(ArgumentError(
-        "basis must have the $k columns of the training basis, got $(size(W, 2))"))
+    size(W, 2) == k || throw(
+        ArgumentError(
+            "basis must have the $k columns of the training basis, got $(size(W, 2))"
+        )
+    )
     return nothing
 end
 
-function _rfx_posterior_mean(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
-    W::Matrix{Float64})
+function _rfx_posterior_mean(
+        fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
+        W::Matrix{Float64}
+    )
     _rfx_check_basis(fit, W)
     total = length(fit.trees)
     out = zeros(size(bins, 1))
@@ -523,10 +590,12 @@ function _rfx_posterior_mean(fit::RandomEffectsFit, bins::AbstractMatrix, group:
     return out
 end
 
-function _rfx_mean_draws(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
-    W::Matrix{Float64})
+function _rfx_mean_draws(
+        fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
+        W::Matrix{Float64}
+    )
     _rfx_check_basis(fit, W)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(bins, 1))
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, size(bins, 1))
     for i in axes(bins, 1), c in 1:fit.nchains, d in 1:fit.nsave
         out[d, c, i] = _rfx_draw_value(fit, (c - 1) * fit.nsave + d, bins, group, W, i)
     end
@@ -594,8 +663,10 @@ julia> ci = credible_interval(fit, X[1:3, :], [1, 2, 1]); all(ci.lower .<= ci.up
 true
 ```
 """
-credible_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, level = 0.95) =
+credible_interval(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95
+) =
     _draws_interval(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...), level)
 
 """
@@ -620,10 +691,14 @@ julia> size(posterior_predictive(fit, X[1:3, :], [1, 2, 1]; rng = Xoshiro(1)))
 (20, 1, 3)
 ```
 """
-posterior_predictive(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, rng::AbstractRNG = default_rng()) =
-    _add_gaussian_noise!(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...),
-        fit.sigma, rng)
+posterior_predictive(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, rng::AbstractRNG = default_rng()
+) =
+    _add_gaussian_noise!(
+    _rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...),
+    fit.sigma, rng
+)
 
 """
     predictive_interval(fit::RandomEffectsFit, X, groups; basis = nothing,
@@ -647,6 +722,8 @@ julia> all(band.lower .< band.upper)
 true
 ```
 """
-predictive_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()) =
+predictive_interval(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()
+) =
     _draws_interval(posterior_predictive(fit, X, groups; basis = basis, rng = rng), level)

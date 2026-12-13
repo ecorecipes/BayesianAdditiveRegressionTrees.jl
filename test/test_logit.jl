@@ -44,35 +44,49 @@ m8l_var(c) = c == 0 ? 1 / 24 : (sinh(c) - c) / (4 * c^3 * cosh(c / 2)^2)
 # E[exp(-s omega)] = cosh(c / 2) / cosh(sqrt((s + c^2 / 2) / 2)).
 m8l_laplace(c, s) = cosh(c / 2) / cosh(sqrt((s + c^2 / 2) / 2))
 
-function m8l_case(name, X, labels, probes; offset, k = 1.0, alpha = 0.95, beta = 1.0,
-    tau_numerator = 6.0, policy = (;))
+function m8l_case(
+        name, X, labels, probes; offset, k = 1.0, alpha = 0.95, beta = 1.0,
+        tau_numerator = 6.0, policy = (;)
+    )
     outcome = LogitOutcome(; offset = offset, tau_numerator = tau_numerator)
-    sampler = BARTSampler(X, labels; outcome = outcome, ntrees = 1, k = k, alpha = alpha,
-        beta = beta, seed = 0, policy...)
+    sampler = BARTSampler(
+        X, labels; outcome = outcome, ntrees = 1, k = k, alpha = alpha,
+        beta = beta, seed = 0, policy...
+    )
     cuts = deepcopy(sampler.data.cutpoints)
     p = size(X, 2)
     support = TreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, nothing, 1, ones(p))
     enumerated = if isempty(policy)
         TreeReference.enumerate_trees(support)
     else
-        grid = GridTreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, nothing,
-            policy.min_leaf_n, ones(p), false, 0, 1.0)
+        grid = GridTreeReference.Support(
+            Matrix{Float64}(X), cuts, alpha, beta, nothing,
+            policy.min_leaf_n, ones(p), false, 0, 1.0
+        )
         GridTreeReference.enumerate_trees(grid)
     end
     tau2 = (tau_numerator / k)^2
     bits = Bool.(labels)
-    reference = BinaryReference.posterior(support, bits, offset, tau2, probes;
-        cdf = BinaryReference.logistic_cdf, nodes = 40, enumerated = enumerated)
-    fine = BinaryReference.posterior(support, bits, offset, tau2, probes;
-        cdf = BinaryReference.logistic_cdf, nodes = 80, enumerated = enumerated)
-    return (name = name, X = X, labels = labels, probes = probes, offset = offset, k = k,
+    reference = BinaryReference.posterior(
+        support, bits, offset, tau2, probes;
+        cdf = BinaryReference.logistic_cdf, nodes = 40, enumerated = enumerated
+    )
+    fine = BinaryReference.posterior(
+        support, bits, offset, tau2, probes;
+        cdf = BinaryReference.logistic_cdf, nodes = 80, enumerated = enumerated
+    )
+    return (
+        name = name, X = X, labels = labels, probes = probes, offset = offset, k = k,
         alpha = alpha, beta = beta, outcome = outcome, policy = policy,
-        reference = reference, fine = fine)
+        reference = reference, fine = fine,
+    )
 end
 
 function m8l_chain(case, seed; batch_length)
-    sampler = BARTSampler(case.X, case.labels; outcome = case.outcome, ntrees = 1,
-        k = case.k, alpha = case.alpha, beta = case.beta, seed = seed, case.policy...)
+    sampler = BARTSampler(
+        case.X, case.labels; outcome = case.outcome, ntrees = 1,
+        k = case.k, alpha = case.alpha, beta = case.beta, seed = seed, case.policy...
+    )
     reference = case.reference
     tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(reference.trees))
     ntrees_support = length(reference.trees)
@@ -85,7 +99,7 @@ function m8l_chain(case, seed; batch_length)
             means[batch, tree_index[tree_key(sampler.trees[1].tree)]] += 1
             f = predict(sampler, case.probes)
             for q in 1:nprobes
-                means[batch, ntrees_support+q] +=
+                means[batch, ntrees_support + q] +=
                     BinaryReference.logistic_cdf(case.offset + f[q])
             end
         end
@@ -95,20 +109,26 @@ function m8l_chain(case, seed; batch_length)
     return means
 end
 
-m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
-                         for (pi, yi) in zip(p, y)) / length(y)
+m8l_logloss(p, y) = -sum(
+    yi == 1 ? log(max(pi, 1.0e-15)) : log(max(1 - pi, 1.0e-15))
+        for (pi, yi) in zip(p, y)
+) / length(y)
 
 @testset "Logit outcome" begin
     @testset "Polya-Gamma PG(1, c): analytic moments" begin
         # The closed forms equal the defining series.
         for c in (0.0, 0.3, 2.0, 7.5)
             mean, var = m8l_series_moments(c)
-            @test isapprox(mean, m8l_mean(c); rtol = 1e-6)
-            @test isapprox(var, m8l_var(c); rtol = 1e-9)
+            @test isapprox(mean, m8l_mean(c); rtol = 1.0e-6)
+            @test isapprox(var, m8l_var(c); rtol = 1.0e-9)
         end
         worst = 0.0
-        for (index, c) in enumerate((0.0, 0.1, 0.5, 1.0, 1.5625, 2.0, 3.5, 7.0, 15.0, 30.0,
-            -2.5))
+        for (index, c) in enumerate(
+                (
+                    0.0, 0.1, 0.5, 1.0, 1.5625, 2.0, 3.5, 7.0, 15.0, 30.0,
+                    -2.5,
+                )
+            )
             rng = StableRNG(8100 + index)
             n = 200_000
             x = [BART._rand_polya_gamma(rng, c) for _ in 1:n]
@@ -123,15 +143,19 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
             ml = sum(e) / n
             se_l = sqrt(sum(abs2, e .- ml) / (n - 1) / n)
             @test se_mean < 0.002 && se_var < 0.002 && se_l < 0.002
-            for (estimate, exact, se) in ((m, m8l_mean(c), se_mean), (v, m8l_var(c), se_var),
-                (ml, m8l_laplace(c, s), se_l))
+            for (estimate, exact, se) in (
+                    (m, m8l_mean(c), se_mean), (v, m8l_var(c), se_var),
+                    (ml, m8l_laplace(c, s), se_l),
+                )
                 z = abs(estimate - exact) / se
                 worst = max(worst, z)
                 @test z <= M8L_Z
             end
         end
-        REFERENCE_MODE.progress && println(stderr, "  Polya-Gamma moments: worst |z| ",
-            round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  Polya-Gamma moments: worst |z| ",
+            round(worst; digits = 2)
+        )
     end
 
     @testset "configuration, labels and offset" begin
@@ -150,11 +174,15 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
         default = logit_model_config(BARTData(X, Float64.(y)), y)
         @test default.ntrees == 50 && default.tau_numerator == 6.0 && default.k == 2.0
         # The fingerprint changes with every model number.
-        other = bart(X, y; outcome = LogitOutcome(; tau_numerator = 3.0), ntrees = 5,
-            nburn = 10, nsave = 10, seed = 1)
+        other = bart(
+            X, y; outcome = LogitOutcome(; tau_numerator = 3.0), ntrees = 5,
+            nburn = 10, nsave = 10, seed = 1
+        )
         @test other.model_fingerprint != fit.model_fingerprint
-        supplied = bart(X, y; outcome = LogitOutcome(; offset = 0.0), ntrees = 5, nburn = 10,
-            nsave = 10, seed = 1)
+        supplied = bart(
+            X, y; outcome = LogitOutcome(; offset = 0.0), ntrees = 5, nburn = 10,
+            nsave = 10, seed = 1
+        )
         @test supplied.model.offset == 0.0 && supplied.model.offset_source === :supplied
         # Probabilities, latents and the posterior predictive.
         probability = predict(fit, X; draws = true)
@@ -169,14 +197,22 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
         # Refusals.
         @test_throws "a logit model has no noise standard deviation" sigma(fit)
         @test_throws "predictive interval" predictive_interval(fit, X)
-        @test_throws "sigest must not be given" bart(X, y; outcome = LogitOutcome(),
-            sigest = 1.0, nburn = 1, nsave = 1, seed = 1)
-        @test_throws BART.NotImplementedError bart(X, y; outcome = LogitOutcome(),
-            weights = ones(20), nburn = 1, nsave = 1, seed = 1)
-        @test_throws "exactly 0 or 1" bart(X, y .+ 1; outcome = LogitOutcome(), nburn = 1,
-            nsave = 1, seed = 1)
-        @test_throws "needs both labels" bart(X, ones(Int, 20); outcome = LogitOutcome(),
-            nburn = 1, nsave = 1, seed = 1)
+        @test_throws "sigest must not be given" bart(
+            X, y; outcome = LogitOutcome(),
+            sigest = 1.0, nburn = 1, nsave = 1, seed = 1
+        )
+        @test_throws BART.NotImplementedError bart(
+            X, y; outcome = LogitOutcome(),
+            weights = ones(20), nburn = 1, nsave = 1, seed = 1
+        )
+        @test_throws "exactly 0 or 1" bart(
+            X, y .+ 1; outcome = LogitOutcome(), nburn = 1,
+            nsave = 1, seed = 1
+        )
+        @test_throws "needs both labels" bart(
+            X, ones(Int, 20); outcome = LogitOutcome(),
+            nburn = 1, nsave = 1, seed = 1
+        )
         @test_throws ArgumentError LogitOutcome(; tau_numerator = 0.0)
         @test_throws ArgumentError LogitOutcome(; offset = NaN)
         # The sampler: weights are the Polya-Gamma draws and cannot be set.
@@ -187,8 +223,10 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
         @test all(>(0), sampler.workspace.weights)
         @test_throws BART.NotImplementedError set_weights!(sampler, ones(20))
         # Reproducible from the seed, threads or not.
-        again = bart(X, y; outcome = LogitOutcome(), ntrees = 5, nburn = 10, nsave = 10,
-            seed = 1)
+        again = bart(
+            X, y; outcome = LogitOutcome(), ntrees = 5, nburn = 10, nsave = 10,
+            seed = 1
+        )
         @test isequal(again.fitted_mean, fit.fitted_mean)
         # Serialization round trip.
         path = tempname()
@@ -202,20 +240,24 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
     X9 = reshape([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0], 9, 1)
     labels9 = [0, 0, 1, 0, 1, 1, 1, 1, 0]
     probes9 = reshape([-1.0, 1.2, 5.0], 3, 1)
-    X12 = [0.0 0.0; 0.0 0.0; 1.0 0.0; 1.0 0.0; 2.0 0.0; 2.0 0.0;
-           0.0 1.0; 0.0 1.0; 1.0 1.0; 1.0 1.0; 2.0 1.0; 2.0 1.0]
+    X12 = [
+        0.0 0.0; 0.0 0.0; 1.0 0.0; 1.0 0.0; 2.0 0.0; 2.0 0.0;
+        0.0 1.0; 0.0 1.0; 1.0 1.0; 1.0 1.0; 2.0 1.0; 2.0 1.0
+    ]
     labels12 = [0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1]
     probes12 = [0.0 0.0; 2.0 1.0; 1.0 0.0]
     cases = [
         m8l_case("one predictor, default prior", X9, labels9, probes9; offset = 0.3),
-        m8l_case("two predictors, conditioned prior, min_leaf_n = 2", X12, labels12,
+        m8l_case(
+            "two predictors, conditioned prior, min_leaf_n = 2", X12, labels12,
             probes12; offset = -0.4, k = 1.5, alpha = 0.8, beta = 1.0,
-            policy = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 2)),
+            policy = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 2)
+        ),
     ]
 
     @testset "exact reference: $(case.name)" for case in cases
-        @test maximum(abs, case.reference.probabilities .- case.fine.probabilities) <= 1e-12
-        @test maximum(abs, case.reference.probe_mean .- case.fine.probe_mean) <= 1e-12
+        @test maximum(abs, case.reference.probabilities .- case.fine.probabilities) <= 1.0e-12
+        @test maximum(abs, case.reference.probe_mean .- case.fine.probe_mean) <= 1.0e-12
         exact = vcat(case.reference.probabilities, case.reference.probe_mean)
         worst = 0.0
         for seed in 1:2
@@ -223,14 +265,16 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
             estimate, mcse = m3_batch_summary(means)
             for j in eachindex(exact)
                 @test mcse[j] < 0.01
-                exact[j] > 1e-3 && @test mcse[j] > 0
-                z = abs(estimate[j] - exact[j]) / max(mcse[j], 1e-12)
+                exact[j] > 1.0e-3 && @test mcse[j] > 0
+                z = abs(estimate[j] - exact[j]) / max(mcse[j], 1.0e-12)
                 worst = max(worst, z)
                 @test abs(estimate[j] - exact[j]) <= M8L_Z * mcse[j]
             end
         end
-        REFERENCE_MODE.progress && println(stderr, "  logit exact, ", case.name,
-            ": worst |z| ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  logit exact, ", case.name,
+            ": worst |z| ", round(worst; digits = 2)
+        )
     end
 
     @testset "simulated data: log loss and calibration" begin
@@ -242,8 +286,10 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
             Xtest = rand(rng, ntest, p)
             latent(x) = 2.5 * sin(pi * x[1]) + 2.0 * (x[2] - 0.5) - 1.3
             truth = [BinaryReference.logistic_cdf(latent(view(X, i, :))) for i in 1:n]
-            truth_test = [BinaryReference.logistic_cdf(latent(view(Xtest, i, :)))
-                          for i in 1:ntest]
+            truth_test = [
+                BinaryReference.logistic_cdf(latent(view(Xtest, i, :)))
+                    for i in 1:ntest
+            ]
             y = Int.(rand(rng, n) .< truth)
             ytest = Int.(rand(rng, ntest) .< truth_test)
             fit = bart(X, y; outcome = LogitOutcome(), nburn = 300, nsave = 300, seed = seed)
@@ -256,18 +302,22 @@ m8l_logloss(p, y) = -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
             @test model_loss - oracle_loss < 0.05
             edges = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
             for b in 1:5
-                members = findall(q -> edges[b] <= q < edges[b+1] || (b == 5 && q == 1.0),
-                    estimate)
+                members = findall(
+                    q -> edges[b] <= q < edges[b + 1] || (b == 5 && q == 1.0),
+                    estimate
+                )
                 length(members) >= 50 || continue
                 predicted = sum(estimate[members]) / length(members)
                 observed = sum(ytest[members]) / length(members)
                 se = sqrt(predicted * (1 - predicted) / length(members))
                 @test abs(observed - predicted) <= 4.5 * se
             end
-            REFERENCE_MODE.progress && println(stderr, "  logit simulation seed ", seed,
+            REFERENCE_MODE.progress && println(
+                stderr, "  logit simulation seed ", seed,
                 ": log loss ", round(model_loss; digits = 4), " (oracle ",
                 round(oracle_loss; digits = 4), ", base rate ", round(base_loss; digits = 4),
-                ")")
+                ")"
+            )
         end
     end
 end

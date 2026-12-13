@@ -31,9 +31,9 @@ function main(args)
     i = 1
     while i <= length(args)
         if args[i] == "--plan"
-            plan = args[i+1]
+            plan = args[i + 1]
         elseif args[i] == "--out"
-            out = args[i+1]
+            out = args[i + 1]
         else
             error("unknown option $(args[i])")
         end
@@ -47,27 +47,35 @@ function main(args)
     for entry in manifest["workloads"]
         started = now(UTC)
         println(stderr, "running ", entry["id"], " (", plan, ") at ", started)
-        result = RsPbartEquivalence.compare_workload(entry, plan, seed_label,
-            joinpath(out, "records", "rs-pbart"); manifest = manifest)
+        result = RsPbartEquivalence.compare_workload(
+            entry, plan, seed_label,
+            joinpath(out, "records", "rs-pbart"); manifest = manifest
+        )
         result["seconds"] = round((now(UTC) - started).value / 1000; digits = 1)
         comparison = result["comparison"]
         println(stderr, "  ", comparison["verdict"], " ", comparison["counts"])
         for row in comparison["functionals"]
-            println(stderr, "    ", rpad(row["functional"], 36), rpad(row["verdict"], 20),
+            println(
+                stderr, "    ", rpad(row["functional"], 36), rpad(row["verdict"], 20),
                 "delta ", row["delta"], " se ", row["combined_mcse"], " statistic ",
-                row["statistic"])
+                row["statistic"]
+            )
         end
         push!(results, result)
     end
     mkpath(out)
     path = joinpath(out, "summary-rs-pbart-$plan.json")
     open(path, "w") do io
-        JSON.print(io, Dict("manifest" => "test/reference/rs-pbart-manifest.json",
-            "plan" => plan, "seed_label" => seed_label, "written" => string(now(UTC)),
-            "julia" => string(VERSION), "threads" => Threads.nthreads(),
-            "engine" => "BART 2.9.10", "results" => results), 1)
+        JSON.print(
+            io, Dict(
+                "manifest" => "test/reference/rs-pbart-manifest.json",
+                "plan" => plan, "seed_label" => seed_label, "written" => string(now(UTC)),
+                "julia" => string(VERSION), "threads" => Threads.nthreads(),
+                "engine" => "BART 2.9.10", "results" => results
+            ), 1
+        )
     end
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 main(ARGS)

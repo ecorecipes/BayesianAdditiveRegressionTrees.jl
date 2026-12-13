@@ -38,8 +38,10 @@ end
 Sufficient statistics of the observations `indices[range]`, accumulated in
 that order from zero.
 """
-function stochtree_node_stats(residual::AbstractVector{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        residual::AbstractVector{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer}
+    )
     n = 0
     sum_w = 0.0
     sum_yw = 0.0
@@ -58,9 +60,11 @@ Sufficient statistics of a node and of the two children a proposed split
 `X[i, variable] <= threshold` would give it, as `(node, left, right)`, in one
 pass over `indices[range]`.
 """
-function stochtree_split_stats(residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     n = nl = nr = 0
     w = wl = wr = 0.0
     s = sl = sr = 0.0
@@ -80,8 +84,10 @@ function stochtree_split_stats(residual::AbstractVector{Float64}, X::AbstractMat
             sr += y
         end
     end
-    return (StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
-        StochTreeSuffStat(nr, wr, sr))
+    return (
+        StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
+        StochTreeSuffStat(nr, wr, sr),
+    )
 end
 
 """
@@ -91,10 +97,12 @@ The engine's log marginal likelihood of a node up to the terms that cancel
 in a ratio: `-log(1 + tau * (sum_w / sigma2)) / 2 +
 tau * sum_yw^2 / (2 sigma2 (tau * sum_w + sigma2))`. One `log` call.
 """
-@inline function stochtree_log_marginal(profile::StochTree, tau::Float64,
-    stat::StochTreeSuffStat, sigma2::Float64)
+@inline function stochtree_log_marginal(
+        profile::StochTree, tau::Float64,
+        stat::StochTreeSuffStat, sigma2::Float64
+    )
     return -0.5 * strict_log(profile.math, 1 + tau * (stat.sum_w / sigma2)) +
-           ((tau * stat.sum_yw * stat.sum_yw) / (2.0 * sigma2 * (tau * stat.sum_w + sigma2)))
+        ((tau * stat.sum_yw * stat.sum_yw) / (2.0 * sigma2 * (tau * stat.sum_w + sigma2)))
 end
 
 """
@@ -104,8 +112,10 @@ Mean and variance of the conditional distribution of a leaf value:
 `tau * sum_yw / (sum_w * tau + sigma2)` and
 `tau * sigma2 / (sum_w * tau + sigma2)`. No transcendental function.
 """
-@inline function stochtree_leaf_posterior(tau::Float64, stat::StochTreeSuffStat,
-    sigma2::Float64)
+@inline function stochtree_leaf_posterior(
+        tau::Float64, stat::StochTreeSuffStat,
+        sigma2::Float64
+    )
     mean = (tau * stat.sum_yw) / (stat.sum_w * tau + sigma2)
     variance = (tau * sigma2) / (stat.sum_w * tau + sigma2)
     return (mean, variance)
@@ -132,8 +142,10 @@ observations: values in decreasing order leave `var_max` at about 2.2e-308,
 and a node whose values are all negative gets an interval that reaches up to
 that number. The profile reproduces this; see the divergence register.
 """
-function stochtree_split_range(X::AbstractMatrix{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer}, variable::Integer)
+function stochtree_split_range(
+        X::AbstractMatrix{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}, variable::Integer
+    )
     var_min = floatmax(Float64)
     var_max = floatmin(Float64)
     for position in range
@@ -176,8 +188,10 @@ end
 The engine's test of whether a node could be split again, used in the
 reverse probability of a prune.
 """
-function stochtree_node_nonconstant(X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer})
+function stochtree_node_nonconstant(
+        X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer}
+    )
     for j in axes(X, 2)
         var_max = floatmin(Float64)
         var_min = floatmax(Float64)
@@ -196,9 +210,11 @@ The engine's test of whether both children of a proposed split could be
 split again on one and the same predictor, used in the reverse probability of
 a grow.
 """
-function stochtree_children_nonconstant(X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_children_nonconstant(
+        X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     for j in axes(X, 2)
         max_left = floatmin(Float64)
         min_left = floatmax(Float64)
@@ -224,8 +240,10 @@ end
 Shape and scale of the inverse-gamma conditional of the error variance:
 `a + n / 2` and `b + sum(residual .^ 2) / 2`, the sum taken left to right.
 """
-function stochtree_global_variance_parameters(residual::AbstractVector{Float64}, a::Float64,
-    b::Float64)
+function stochtree_global_variance_parameters(
+        residual::AbstractVector{Float64}, a::Float64,
+        b::Float64
+    )
     shape = a + (0.5 * length(residual))
     scale = b + (0.5 * strict_sum_squares(residual))
     return (shape, scale)

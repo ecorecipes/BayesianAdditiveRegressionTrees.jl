@@ -105,8 +105,8 @@ julia> sampler.nsweeps, length(fitted(sampler))
 (20, 20)
 ```
 """
-mutable struct BasisSampler{B<:Unsigned,R<:AbstractRNG}
-    const data::BARTData{Float64,B}
+mutable struct BasisSampler{B <: Unsigned, R <: AbstractRNG}
+    const data::BARTData{Float64, B}
     const basis::Matrix{Float64}
     const model::GaussianModelConfig
     const prior::TreePrior
@@ -124,7 +124,7 @@ mutable struct BasisSampler{B<:Unsigned,R<:AbstractRNG}
     const zero_residual::Vector{Float64}
     const workspace::ProposalWorkspace{Float64}
     const rng::R
-    const seed::Union{Nothing,UInt64}
+    const seed::Union{Nothing, UInt64}
     # Observation precisions (empty: none), the weights as supplied and their
     # convention (`:none` without weights).
     const precision::Vector{Float64}
@@ -136,16 +136,25 @@ end
 
 function _basis_matrix(basis, n::Int)
     B = basis isa AbstractVector ? reshape(basis, :, 1) : basis
-    B isa AbstractMatrix || throw(ArgumentError(
-        "basis must be a vector or a matrix with one row per observation, got $(typeof(basis))"))
-    size(B, 1) == n || throw(ArgumentError(
-        "basis must have one row per observation ($n), got $(size(B, 1))"))
+    B isa AbstractMatrix || throw(
+        ArgumentError(
+            "basis must be a vector or a matrix with one row per observation, got $(typeof(basis))"
+        )
+    )
+    size(B, 1) == n || throw(
+        ArgumentError(
+            "basis must have one row per observation ($n), got $(size(B, 1))"
+        )
+    )
     size(B, 2) >= 1 || throw(ArgumentError("basis must have at least one column"))
     W = Matrix{Float64}(undef, size(B))
     for j in axes(B, 2), i in axes(B, 1)
         x = B[i, j]
-        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(ArgumentError(
-            "basis values must be finite real numbers, got $(repr(x)) at ($i, $j)"))
+        (x isa Real && !(x isa Bool) && isfinite(x)) || throw(
+            ArgumentError(
+                "basis values must be finite real numbers, got $(repr(x)) at ($i, $j)"
+            )
+        )
         W[i, j] = Float64(x)
     end
     return W
@@ -153,17 +162,21 @@ end
 
 # The keywords of `BasisSampler`, which `bart_basis` forwards;
 # `test/test_validation.jl` checks the list against the method.
-const _BASIS_SAMPLER_KEYWORDS = (:ntrees, :k, :nu, :calibration_q, :alpha, :beta,
+const _BASIS_SAMPLER_KEYWORDS = (
+    :ntrees, :k, :nu, :calibration_q, :alpha, :beta,
     :min_leaf_n, :max_depth, :leaf_covariance, :sigest, :sample_sigma2, :initial_sigma2,
     :grow_weight, :prune_weight, :seed, :rng, :chain, :cutpoints, :weights,
-    :weight_convention, :sample_leaf_scale)
+    :weight_convention, :sample_leaf_scale,
+)
 
-function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
-    k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
-    max_depth = nothing, leaf_covariance = nothing, sigest = nothing, sample_sigma2 = true,
-    initial_sigma2 = nothing, grow_weight = 0.5, prune_weight = 0.5, seed = nothing,
-    rng = nothing, chain = 1, cutpoints = nothing, weights = nothing,
-    weight_convention = :precision, sample_leaf_scale = false)
+function BasisSampler(
+        X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
+        k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
+        max_depth = nothing, leaf_covariance = nothing, sigest = nothing, sample_sigma2 = true,
+        initial_sigma2 = nothing, grow_weight = 0.5, prune_weight = 0.5, seed = nothing,
+        rng = nothing, chain = 1, cutpoints = nothing, weights = nothing,
+        weight_convention = :precision, sample_leaf_scale = false
+    )
     data = BARTData(X, y; cutpoints = cutpoints)
     n = length(data.y)
     W = _basis_matrix(basis, n)
@@ -175,16 +188,22 @@ function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     all(==(1.0), precision) && empty!(precision)
     d = size(W, 2)
     sigest_value, _ = _resolve_sigest(hcat(Matrix{Float64}(X), W), y, sigest)
-    model = gaussian_model_config(data; sigest = sigest_value, ntrees = ntrees, k = k,
+    model = gaussian_model_config(
+        data; sigest = sigest_value, ntrees = ntrees, k = k,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
-        min_leaf_n = min_leaf_n, max_depth = max_depth)
+        min_leaf_n = min_leaf_n, max_depth = max_depth
+    )
     scale = Float64(data.transform.scale)
     covariance = if leaf_covariance === nothing
         Matrix{Float64}(_leaf_variance(model) * I, d, d)
     else
         (leaf_covariance isa AbstractMatrix && size(leaf_covariance) == (d, d)) ||
-            throw(ArgumentError("leaf_covariance must be a $d x $d matrix, got " *
-                                "$(repr(leaf_covariance))"))
+            throw(
+            ArgumentError(
+                "leaf_covariance must be a $d x $d matrix, got " *
+                    "$(repr(leaf_covariance))"
+            )
+        )
         S = Matrix{Float64}(leaf_covariance) ./ (scale * scale)
         (all(isfinite, S) && S == S') ||
             throw(ArgumentError("leaf_covariance must be finite and symmetric"))
@@ -195,17 +214,23 @@ function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
         throw(ArgumentError("leaf_covariance must be positive definite, got $(repr(covariance))"))
     leaf_prior = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
     if leaf_prior !== nothing
-        d == 1 || throw(NotImplementedError("sample_leaf_scale",
-            "$(repr(sample_leaf_scale)) with $d basis columns",
-            "sample_leaf_scale = false, or one basis column"))
+        d == 1 || throw(
+            NotImplementedError(
+                "sample_leaf_scale",
+                "$(repr(sample_leaf_scale)) with $d basis columns",
+                "sample_leaf_scale = false, or one basis column"
+            )
+        )
         shape, leaf_scale_b = _realize_leaf_scale(leaf_prior, covariance[1, 1], scale)
-        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
-            leaf_variance_shape = shape, leaf_variance_scale = leaf_scale_b)
+        model = _with_model_fields(
+            model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = shape, leaf_variance_scale = leaf_scale_b
+        )
     end
     sample_sigma2 isa Bool ||
         throw(ArgumentError("sample_sigma2 must be true or false, got $(repr(sample_sigma2))"))
     sigma2 = initial_sigma2 === nothing ? model.sigest_transformed^2 :
-             _check_positive("initial_sigma2", initial_sigma2)
+        _check_positive("initial_sigma2", initial_sigma2)
     proposal = GrowPruneProposal(; grow_weight = grow_weight, prune_weight = prune_weight)
     stream, realized_seed = _resolve_stream(seed, rng, _check_integer("chain", chain; min = 1))
     prior = TreePrior(model)
@@ -213,10 +238,12 @@ function BasisSampler(X::AbstractMatrix, y::AbstractVector, basis; ntrees = 200,
     zero_residual = zeros(n)
     foreach(t -> refresh_leaf_stats!(t, zero_residual), trees)
     coefficients = [zeros(d, length(t.tree.value)) for t in trees]
-    return BasisSampler(data, W, model, prior, proposal, covariance, inv(factor),
+    return BasisSampler(
+        data, W, model, prior, proposal, covariance, inv(factor),
         logdet(factor), sigest_value, sample_sigma2, trees, coefficients, copy(data.y),
         zero_residual, ProposalWorkspace(data), stream, realized_seed, precision, raw,
-        weights === nothing ? :none : convention, Float64(sigma2), 0)
+        weights === nothing ? :none : convention, Float64(sigma2), 0
+    )
 end
 
 # The sampler `s` (not yet run) with the tree prior `prior` in place of its
@@ -226,23 +253,29 @@ function _basis_with_prior(s::BasisSampler, prior::TreePrior)
     s.nsweeps == 0 || throw(ArgumentError("the prior of a sampler that has run is fixed"))
     trees = [TreeState(s.data, prior) for _ in eachindex(s.trees)]
     foreach(t -> refresh_leaf_stats!(t, s.zero_residual), trees)
-    return BasisSampler(s.data, s.basis, s.model, prior, s.proposal, s.leaf_covariance,
+    return BasisSampler(
+        s.data, s.basis, s.model, prior, s.proposal, s.leaf_covariance,
         s.leaf_precision, s.logdet_covariance, s.sigest, s.sample_sigma2, trees,
         s.coefficients, s.residual, s.zero_residual, s.workspace, s.rng, s.seed,
-        s.precision, s.raw_weights, s.weight_convention, s.sigma2, s.nsweeps)
+        s.precision, s.raw_weights, s.weight_convention, s.sigma2, s.nsweeps
+    )
 end
 
 function Base.show(io::IO, s::BasisSampler)
     n, p = size(s.data.bins)
-    print(io, "BasisSampler(", n, " observations, ", p, " predictors, ", size(s.basis, 2),
-        " basis columns, ", length(s.trees), " trees, ", s.nsweeps, " sweeps)")
+    print(
+        io, "BasisSampler(", n, " observations, ", p, " predictors, ", size(s.basis, 2),
+        " basis columns, ", length(s.trees), " trees, ", s.nsweeps, " sweeps)"
+    )
     return nothing
 end
 
 # W_S'W_S and W_S'r_S over the rows `rows`; with precisions `omega`,
 # W_S' Omega W_S and W_S' Omega r_S.
-function _basis_stats(W::Matrix{Float64}, r::AbstractVector{Float64}, rows,
-    omega::Vector{Float64})
+function _basis_stats(
+        W::Matrix{Float64}, r::AbstractVector{Float64}, rows,
+        omega::Vector{Float64}
+    )
     isempty(omega) && return _basis_stats(W, r, rows)
     d = size(W, 2)
     G = zeros(d, d)
@@ -332,16 +365,19 @@ function _basis_structure_step!(s::BasisSampler, t::Int)
         nleft = ws.nleft
         from = _basis_log_marginal(s, _node_rows(state, node))
         to = _basis_log_marginal(s, view(ws.scratch, 1:nleft)) +
-             _basis_log_marginal(s, view(ws.scratch, nleft+1:count))
+            _basis_log_marginal(s, view(ws.scratch, (nleft + 1):count))
     else
         tree = state.tree
         from = _basis_log_marginal(s, _node_rows(state, tree.left[node])) +
-               _basis_log_marginal(s, _node_rows(state, tree.right[node]))
+            _basis_log_marginal(s, _node_rows(state, tree.right[node]))
         to = _basis_log_marginal(s, _node_rows(state, node))
     end
     log_accept = (to - from) + trace.log_prior_ratio + trace.log_q_reverse - trace.log_q_forward
-    isnan(log_accept) && throw(NumericalStateError(
-        "the log acceptance ratio of a $(trace.move) at node $node is NaN"))
+    isnan(log_accept) && throw(
+        NumericalStateError(
+            "the log acceptance ratio of a $(trace.move) at node $node is NaN"
+        )
+    )
     accepted = log(rand(s.rng)) < min(0.0, log_accept)
     accepted ? commit!(state, ws) : rollback!(state, ws)
     return (trace, accepted)
@@ -385,8 +421,10 @@ function _basis_sweep!(s::BasisSampler)
         _basis_apply_fit!(s, t, -1.0)
     end
     if s.sample_sigma2
-        s.sigma2 = draw_noise_variance(s.rng, s.model.nu, s.model.lambda, length(s.residual),
-            _weighted_sum_squares(s.residual, s.precision))
+        s.sigma2 = draw_noise_variance(
+            s.rng, s.model.nu, s.model.lambda, length(s.residual),
+            _weighted_sum_squares(s.residual, s.precision)
+        )
     end
     _samples_leaf_variance(s.model) && _basis_draw_leaf_variance!(s)
     s.nsweeps += 1
@@ -405,8 +443,10 @@ function _basis_draw_leaf_variance!(s::BasisSampler)
             sumsq += b * b
         end
     end
-    tau2 = draw_leaf_variance(s.rng, s.model.leaf_variance_shape, s.model.leaf_variance_scale,
-        count, sumsq)
+    tau2 = draw_leaf_variance(
+        s.rng, s.model.leaf_variance_shape, s.model.leaf_variance_scale,
+        count, sumsq
+    )
     s.leaf_covariance[1, 1] = tau2
     s.leaf_precision[1, 1] = inv(tau2)
     s.logdet_covariance = log(tau2)
@@ -452,15 +492,21 @@ end
 # `_GFRBasisKernel` of gfr.jl), then its coefficients drawn from their
 # conditional; then the noise variance as in a sweep of `sample!`. The
 # documented entry point is `grow_from_root!` (see its docstring).
-function grow_from_root!(s::BasisSampler, nsweeps::Integer = 1;
-    num_features_subsample = nothing, nosplit_penalty = 1.0)
+function grow_from_root!(
+        s::BasisSampler, nsweeps::Integer = 1;
+        num_features_subsample = nothing, nosplit_penalty = 1.0
+    )
     nsweeps >= 0 || throw(ArgumentError("nsweeps must be nonnegative, got $nsweeps"))
-    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
-        size(s.data.bins, 2))
+    subsample = _check_features_subsample(
+        "num_features_subsample", num_features_subsample,
+        size(s.data.bins, 2)
+    )
     penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_gfr_basis(s)
-    workspace = _GFRKernelWorkspace(s.data, _gfr_nstats(_basis_gfr_kernel(s));
-        nosplit_penalty = penalty)
+    workspace = _GFRKernelWorkspace(
+        s.data, _gfr_nstats(_basis_gfr_kernel(s));
+        nosplit_penalty = penalty
+    )
     for _ in 1:nsweeps
         _basis_gfr_sweep!(s, workspace, subsample)
     end
@@ -469,27 +515,38 @@ end
 
 function _check_gfr_basis(s::BasisSampler)
     # As for `bart`: the warm start is derived for a fixed leaf variance.
-    _samples_leaf_variance(s.model) && throw(NotImplementedError(
-        "sample_leaf_scale with grow-from-root sweeps", "an InverseGammaLeafScale leaf prior",
-        "a fixed leaf scale (sample_leaf_scale = false)"))
+    _samples_leaf_variance(s.model) && throw(
+        NotImplementedError(
+            "sample_leaf_scale with grow-from-root sweeps", "an InverseGammaLeafScale leaf prior",
+            "a fixed leaf scale (sample_leaf_scale = false)"
+        )
+    )
     return nothing
 end
 
-_basis_gfr_kernel(s::BasisSampler) = _GFRBasisKernel(s.basis, s.residual, s.precision,
-    s.sigma2, s.leaf_precision, s.logdet_covariance)
+_basis_gfr_kernel(s::BasisSampler) = _GFRBasisKernel(
+    s.basis, s.residual, s.precision,
+    s.sigma2, s.leaf_precision, s.logdet_covariance
+)
 
-function _basis_gfr_sweep!(s::BasisSampler, workspace::_GFRKernelWorkspace,
-    subsample::Union{Nothing,Int})
+function _basis_gfr_sweep!(
+        s::BasisSampler, workspace::_GFRKernelWorkspace,
+        subsample::Union{Nothing, Int}
+    )
     for t in eachindex(s.trees)
         _basis_apply_fit!(s, t, 1.0)
-        s.trees[t] = _gfr_model_tree(s.rng, s.data, s.prior, _basis_gfr_kernel(s), workspace,
-            subsample, s.zero_residual)
+        s.trees[t] = _gfr_model_tree(
+            s.rng, s.data, s.prior, _basis_gfr_kernel(s), workspace,
+            subsample, s.zero_residual
+        )
         _basis_draw_leaves!(s, t)
         _basis_apply_fit!(s, t, -1.0)
     end
     if s.sample_sigma2
-        s.sigma2 = draw_noise_variance(s.rng, s.model.nu, s.model.lambda, length(s.residual),
-            _weighted_sum_squares(s.residual, s.precision))
+        s.sigma2 = draw_noise_variance(
+            s.rng, s.model.nu, s.model.lambda, length(s.residual),
+            _weighted_sum_squares(s.residual, s.precision)
+        )
     end
     s.nsweeps += 1
     return s
@@ -554,8 +611,11 @@ julia> sample!(sampler, 3); length(predict(sampler, [0.5; 1.5;;], [1.0, 1.0]))
 function predict(s::BasisSampler, X::AbstractMatrix, basis)
     bins = bin_predictors(s.data, X)
     W = _basis_matrix(basis, size(bins, 1))
-    size(W, 2) == size(s.basis, 2) || throw(ArgumentError(
-        "basis must have the $(size(s.basis, 2)) columns of the training basis, got $(size(W, 2))"))
+    size(W, 2) == size(s.basis, 2) || throw(
+        ArgumentError(
+            "basis must have the $(size(s.basis, 2)) columns of the training basis, got $(size(W, 2))"
+        )
+    )
     f = _basis_forest_fit((t.tree for t in s.trees), s.coefficients, bins, W)
     return [mean_to_original(s.data.transform, x) for x in f]
 end
@@ -615,16 +675,16 @@ struct BasisFit
     basis::Matrix{Float64}
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
     nchains::Int
-    leaf_variance::Union{Nothing,Matrix{Float64}}
+    leaf_variance::Union{Nothing, Matrix{Float64}}
     # Grow-from-root warm-start sweeps per chain and their feature subsample
     # (fit format 5).
     ngfr::Int
-    num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
     # XBART's no-split multiplier of those sweeps (fit format 11).
     nosplit_penalty::Float64
 end
@@ -634,8 +694,10 @@ _draws_label(nsave::Int, nchains::Int) =
     nchains == 1 ? string(nsave, " draws") : string(nsave, " draws x ", nchains, " chains")
 
 function Base.show(io::IO, fit::BasisFit)
-    print(io, "BasisFit(", _draws_label(fit.nsave, fit.nchains), ", ",
-        length(first(fit.trees)), " trees, ", size(fit.basis, 2), " basis columns)")
+    print(
+        io, "BasisFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.trees)), " trees, ", size(fit.basis, 2), " basis columns)"
+    )
     return nothing
 end
 
@@ -681,11 +743,16 @@ julia> bart_basis(X, y, w; ntrees = 10, nsave = 20, nburn = 20, nchains = 2, see
 BasisFit(20 draws x 2 chains, 10 trees, 1 basis columns)
 ```
 """
-function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
-    nburn = 1000, nthin = 1, nchains = 1, ngfr = 0, num_features_subsample = nothing,
-    nosplit_penalty = 1.0, seed = nothing, rng = nothing, kwargs...)
-    haskey(kwargs, :chain) && throw(ArgumentError(
-        "chain is not an option of bart_basis; use nchains, got chain = $(repr(kwargs[:chain]))"))
+function bart_basis(
+        X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
+        nburn = 1000, nthin = 1, nchains = 1, ngfr = 0, num_features_subsample = nothing,
+        nosplit_penalty = 1.0, seed = nothing, rng = nothing, kwargs...
+    )
+    haskey(kwargs, :chain) && throw(
+        ArgumentError(
+            "chain is not an option of bart_basis; use nchains, got chain = $(repr(kwargs[:chain]))"
+        )
+    )
     _check_forwarded_keywords(kwargs, _BASIS_SAMPLER_KEYWORDS, "bart_basis")
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -698,8 +765,10 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     streams, realized = _chain_streams(seed, rng, chains)
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = BasisSampler(X, y, basis; rng = streams[1], kwargs...)
-    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
-        size(first_sampler.data.bins, 2))
+    subsample = _check_features_subsample(
+        "num_features_subsample", num_features_subsample,
+        size(first_sampler.data.bins, 2)
+    )
     warm > 0 && _check_gfr_basis(first_sampler)
     # A sampled leaf scale overwrites the sampler's covariance; the fit
     # records the initial one.
@@ -707,8 +776,10 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
     sampled = _samples_leaf_variance(first_sampler.model)
     function run_chain(c)
         s = c == 1 ? first_sampler : BasisSampler(X, y, basis; rng = streams[c], kwargs...)
-        warm > 0 && grow_from_root!(s, warm; num_features_subsample = subsample,
-            nosplit_penalty = penalty)
+        warm > 0 && grow_from_root!(
+            s, warm; num_features_subsample = subsample,
+            nosplit_penalty = penalty
+        )
         sample!(s, warmup)
         scale = Float64(s.data.transform.scale)
         trees = Vector{Vector{Tree{Float64}}}(undef, draws)
@@ -722,18 +793,22 @@ function bart_basis(X::AbstractMatrix, y::AbstractVector, basis; nsave = 1000,
             sigmas[k] = sqrt(s.sigma2) * scale
             sampled && (leaf_variance[k] = s.leaf_covariance[1, 1])
         end
-        return (trees = trees, coefficients = coefficients, sigma = sigmas,
-            leaf_variance = leaf_variance)
+        return (
+            trees = trees, coefficients = coefficients, sigma = sigmas,
+            leaf_variance = leaf_variance,
+        )
     end
     parts = _run_chains(run_chain, chains)
     s1 = first_sampler
     scale1 = Float64(s1.data.transform.scale)
-    return BasisFit(s1.data, _pool_chains([p.trees for p in parts]),
+    return BasisFit(
+        s1.data, _pool_chains([p.trees for p in parts]),
         _pool_chains([p.coefficients for p in parts]), _chain_matrix([p.sigma for p in parts]),
         covariance0 .* scale1^2, copy(s1.basis), copy(s1.raw_weights),
         s1.weight_convention, realized, draws, warmup, step, chains,
         sampled ? _chain_matrix([p.leaf_variance for p in parts]) : nothing, warm, subsample,
-        penalty)
+        penalty
+    )
 end
 
 """
@@ -760,9 +835,12 @@ julia> size(leaf_scale(fit))
 ```
 """
 function leaf_scale(fit::BasisFit)
-    fit.leaf_variance === nothing && throw(ArgumentError(
-        "this fit has a fixed leaf covariance (it was made without sample_leaf_scale); it is " *
-        "fit.leaf_covariance"))
+    fit.leaf_variance === nothing && throw(
+        ArgumentError(
+            "this fit has a fixed leaf covariance (it was made without sample_leaf_scale); it is " *
+                "fit.leaf_covariance"
+        )
+    )
     return sqrt.(fit.leaf_variance)
 end
 
@@ -797,7 +875,7 @@ function _basis_coefficient_draws(fit::BasisFit, bins::AbstractMatrix)
     scale = Float64(fit.data.transform.scale)
     out = zeros(d, n, length(fit.trees))
     for k in eachindex(fit.trees), (tree, beta) in zip(fit.trees[k], fit.coefficients[k]),
-        i in 1:n
+            i in 1:n
 
         leaf = leaf_node(tree, bins, i)
         for a in 1:d
@@ -809,8 +887,11 @@ end
 
 function _basis_check_rows(fit::BasisFit, bins::AbstractMatrix, basis)
     W = _basis_matrix(basis, size(bins, 1))
-    size(W, 2) == size(fit.basis, 2) || throw(ArgumentError(
-        "basis must have the $(size(fit.basis, 2)) columns of the training basis, got $(size(W, 2))"))
+    size(W, 2) == size(fit.basis, 2) || throw(
+        ArgumentError(
+            "basis must have the $(size(fit.basis, 2)) columns of the training basis, got $(size(W, 2))"
+        )
+    )
     return W
 end
 
@@ -861,7 +942,7 @@ function _basis_mean_draws(fit::BasisFit, bins::AbstractMatrix, basis)
     beta = _basis_coefficient_draws(fit, bins)
     W = _basis_check_rows(fit, bins, basis)
     offset = Float64(fit.data.transform.offset)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(W, 1))
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, size(W, 1))
     for i in axes(W, 1), c in 1:fit.nchains, d in 1:fit.nsave
         k = (c - 1) * fit.nsave + d
         f = 0.0
@@ -964,10 +1045,14 @@ julia> size(posterior_predictive(fit, X[1:3, :], w[1:3]; rng = Xoshiro(1)))
 (20, 1, 3)
 ```
 """
-posterior_predictive(fit::BasisFit, X::AbstractMatrix, basis;
-    rng::AbstractRNG = default_rng()) =
-    _add_gaussian_noise!(_basis_mean_draws(fit, bin_predictors(fit.data, X), basis),
-        fit.sigma, rng)
+posterior_predictive(
+    fit::BasisFit, X::AbstractMatrix, basis;
+    rng::AbstractRNG = default_rng()
+) =
+    _add_gaussian_noise!(
+    _basis_mean_draws(fit, bin_predictors(fit.data, X), basis),
+    fit.sigma, rng
+)
 
 """
     predictive_interval(fit::BasisFit, X, basis; level = 0.95,
@@ -994,6 +1079,8 @@ julia> all(noisy.upper .- noisy.lower .> smooth.upper .- smooth.lower)
 true
 ```
 """
-predictive_interval(fit::BasisFit, X::AbstractMatrix, basis; level = 0.95,
-    rng::AbstractRNG = default_rng()) =
+predictive_interval(
+    fit::BasisFit, X::AbstractMatrix, basis; level = 0.95,
+    rng::AbstractRNG = default_rng()
+) =
     _draws_interval(posterior_predictive(fit, X, basis; rng = rng), level)

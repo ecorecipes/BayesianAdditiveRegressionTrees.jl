@@ -39,8 +39,10 @@ function run_engine(work, model_settings, data, probes)
     open(joinpath(work, "data.tsv"), "w") do io
         println(io, "x\tz\ty\tw")
         for i in eachindex(data.y)
-            println(io, repr(data.x[i]), '\t', repr(data.z[i]), '\t', repr(data.y[i]), '\t',
-                repr(data.w[i]))
+            println(
+                io, repr(data.x[i]), '\t', repr(data.z[i]), '\t', repr(data.y[i]), '\t',
+                repr(data.w[i])
+            )
         end
     end
     if probes !== nothing
@@ -57,7 +59,7 @@ function run_engine(work, model_settings, data, probes)
     env["OMP_NUM_THREADS"] = "1"
     cmd = `Rscript $(joinpath(HERE, "adapters", "stochtree_weights.R")) $work $out`
     run(setenv(cmd, env))
-    values = Dict{String,Vector{Float64}}()
+    values = Dict{String, Vector{Float64}}()
     for line in readlines(out)[2:end]
         _, f, v = split(line, '\t')
         push!(get!(values, String(f), Float64[]), parse(Float64, v))
@@ -100,13 +102,15 @@ function package_basis(data, weights)
     X = reshape(data.x, :, 1)
     B = hcat(ones(length(data.x)), data.z)
     sd2 = var(data.y)
-    fit = bart_basis(X, data.y, B; ntrees = 20, nburn = NBURN, nsave = NSAVE,
+    fit = bart_basis(
+        X, data.y, B; ntrees = 20, nburn = NBURN, nsave = NSAVE,
         nchains = NCHAINS, seed = 20261130, weights = weights,
-        leaf_covariance = Matrix(sd2 / 20 * BART.I(2)))
+        leaf_covariance = Matrix(sd2 / 20 * BART.I(2))
+    )
     P = reshape(PROBES, :, 1)
     one = predict(fit, P, hcat(ones(5), ones(5)); draws = true)
     zero = predict(fit, P, hcat(ones(5), zeros(5)); draws = true)
-    values = Dict{String,Vector{Float64}}()
+    values = Dict{String, Vector{Float64}}()
     for q in 1:5
         values["slope_x$(PROBES[q])"] = chain_means(one[:, :, q] .- zero[:, :, q])
     end
@@ -121,15 +125,19 @@ function basis_engine_settings(data)
     sd2 = var(data.y)
     scale2 = Float64(s.data.transform.scale)^2
     nu, lambda = s.model.nu, s.model.lambda
-    return ["model" => "bart_basis", "ntrees" => 20, "leaf_variance" => 1 / 20,
-        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * scale2 / (2 * sd2)]
+    return [
+        "model" => "bart_basis", "ntrees" => 20, "leaf_variance" => 1 / 20,
+        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * scale2 / (2 * sd2),
+    ]
 end
 
 function package_bcf(data, weights)
     X = reshape(data.x, :, 1)
-    fit = bcf(X, data.z, data.y; propensity = fill(0.5, length(data.y)), ntrees_mu = 50,
+    fit = bcf(
+        X, data.z, data.y; propensity = fill(0.5, length(data.y)), ntrees_mu = 50,
         ntrees_tau = 20, nburn = NBURN, nsave = NSAVE, nchains = NCHAINS, seed = 20261131,
-        weights = weights)
+        weights = weights
+    )
     a = reshape(ate(fit), NSAVE, NCHAINS)
     return Dict("ate" => chain_means(a), "sigma" => chain_means(fit.sigma))
 end
@@ -138,17 +146,21 @@ function bcf_engine_settings(data)
     X = reshape(data.x, :, 1)
     Xmu = hcat(X, fill(0.5, length(data.y)))
     mu = BARTSampler(Xmu, data.y; ntrees = 50, k = 2.0, seed = 1)
-    tau = BasisSampler(X, data.y, data.z; ntrees = 20, k = 2.0, alpha = 0.25, beta = 3.0,
-        sigest = mu.sigest, seed = 1)
+    tau = BasisSampler(
+        X, data.y, data.z; ntrees = 20, k = 2.0, alpha = 0.25, beta = 3.0,
+        sigest = mu.sigest, seed = 1
+    )
     sd2 = var(data.y)
     scale2 = Float64(mu.data.transform.scale)^2
     nu, lambda = mu.model.nu, mu.model.lambda
-    return ["model" => "bcf", "ntrees_mu" => 50, "ntrees_tau" => 20,
+    return [
+        "model" => "bcf", "ntrees_mu" => 50, "ntrees_tau" => 20,
         "leaf_variance_mu" => Float64(mu.tau2) * scale2 / sd2,
         "leaf_variance_tau" => tau.leaf_covariance[1, 1] * scale2 / sd2,
         # Amendment 1: the engine's unweighted global treatment intercept off.
         "sample_intercept" => "false",
-        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * scale2 / (2 * sd2)]
+        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * scale2 / (2 * sd2),
+    ]
 end
 
 function margin(spec, package_value)
@@ -161,17 +173,21 @@ function compare(p::Vector{Float64}, e::Vector{Float64}, m::Float64)
     d = mean(p) - mean(e)
     se = sqrt(var(p) / length(p) + var(e) / length(e))
     verdict = (abs(d) + 2se <= m && se <= m / 4) ? "pass" :
-              (abs(d) - 2se > m ? "fail" : "inconclusive")
-    return Dict("package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
-        "margin" => m, "verdict" => verdict)
+        (abs(d) - 2se > m ? "fail" : "inconclusive")
+    return Dict(
+        "package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
+        "margin" => m, "verdict" => verdict
+    )
 end
 
 function main()
     isdir(reference_library()) || error("no reference R library at $(reference_library())")
     records = joinpath(HERE, "results", "records", "weights")
-    summary = Dict{String,Any}("manifest" => "test/reference/weights-models-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/weights-models-manifest.json",
         "engine" => "stochtree 0.4.5", "julia" => string(VERSION),
-        "threads" => Threads.nthreads(), "workloads" => Any[])
+        "threads" => Threads.nthreads(), "workloads" => Any[]
+    )
     for workload in MANIFEST["workloads"]
         id = workload["id"]
         basis = workload["model"] == "bart_basis"
@@ -181,10 +197,15 @@ function main()
         arms = Dict(
             "P_w" => package(data, data.w),
             "P_inv" => package(data, 1 ./ data.w),
-            "E_w" => run_engine(joinpath(records, id, "E_w"), settings, data,
-                basis ? PROBES : nothing),
-            "E_inv" => run_engine(joinpath(records, id, "E_inv"), settings,
-                merge(data, (; w = 1 ./ data.w)), basis ? PROBES : nothing))
+            "E_w" => run_engine(
+                joinpath(records, id, "E_w"), settings, data,
+                basis ? PROBES : nothing
+            ),
+            "E_inv" => run_engine(
+                joinpath(records, id, "E_inv"), settings,
+                merge(data, (; w = 1 ./ data.w)), basis ? PROBES : nothing
+            )
+        )
         comparisons = Any[]
         for c in MANIFEST["comparisons"]
             P, E = arms[c["package"]], arms[c["engine"]]
@@ -196,26 +217,36 @@ function main()
             end
             verdicts = [r["verdict"] for r in rows]
             verdict = any(==("fail"), verdicts) ? "fail" :
-                      all(==("pass"), verdicts) ? "pass" : "inconclusive"
-            push!(comparisons, Dict("id" => c["id"], "package" => c["package"],
-                "engine" => c["engine"], "predicted" => c["predicted"], "verdict" => verdict,
-                "functionals" => rows))
+                all(==("pass"), verdicts) ? "pass" : "inconclusive"
+            push!(
+                comparisons, Dict(
+                    "id" => c["id"], "package" => c["package"],
+                    "engine" => c["engine"], "predicted" => c["predicted"], "verdict" => verdict,
+                    "functionals" => rows
+                )
+            )
             println(stderr, id, " ", c["id"], ": ", verdict, " (predicted ", c["predicted"], ")")
             for r in rows
-                println(stderr, "    ", rpad(r["functional"], 12), " package ",
+                println(
+                    stderr, "    ", rpad(r["functional"], 12), " package ",
                     round(r["package"]; digits = 4), " engine ", round(r["engine"]; digits = 4),
                     " D ", round(r["difference"]; digits = 4), " SE ",
                     round(r["se"]; digits = 4), " margin ", round(r["margin"]; digits = 4),
-                    " ", r["verdict"])
+                    " ", r["verdict"]
+                )
             end
         end
-        push!(summary["workloads"], Dict("id" => id, "engine_settings" => Dict(settings),
-            "arms" => arms, "comparisons" => comparisons))
+        push!(
+            summary["workloads"], Dict(
+                "id" => id, "engine_settings" => Dict(settings),
+                "arms" => arms, "comparisons" => comparisons
+            )
+        )
     end
     # The original run (before amendment 1) is summary-weights-models-original.json.
     path = joinpath(HERE, "results", "summary-weights-models-amendment1.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 main()

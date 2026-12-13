@@ -43,20 +43,20 @@ struct _CompositeSpec
     # Random effects (G == 0: none).
     group::Vector{Int}
     G::Int
-    rfx_basis::Union{Nothing,Matrix{Float64}}
+    rfx_basis::Union{Nothing, Matrix{Float64}}
     rfx_shape::Float64
     rfx_scale::Float64
     working_variance::Float64
     # Variance forest (m == 0: none) and the observation precisions it owns.
     m::Int
-    vprior::Union{Nothing,TreePrior}
+    vprior::Union{Nothing, TreePrior}
     vshape::Float64
     vscale::Float64
     omega::Vector{Float64}
     # Grow-from-root warm start.
     ngfr::Int
-    subsample::Union{Nothing,Int}
-    vsubsample::Union{Nothing,Int}
+    subsample::Union{Nothing, Int}
+    vsubsample::Union{Nothing, Int}
 end
 
 _composite_mean_sampler(spec::_CompositeSpec, stream::AbstractRNG) =
@@ -66,8 +66,8 @@ _composite_mean_sampler(spec::_CompositeSpec, stream::AbstractRNG) =
 # One chain's state.
 mutable struct _CompositeChain{S}
     const mean::S
-    const rfx::Union{Nothing,_RandomEffectsState}
-    const ve::Union{Nothing,_VarianceEnsemble}
+    const rfx::Union{Nothing, _RandomEffectsState}
+    const ve::Union{Nothing, _VarianceEnsemble}
     const omega::Vector{Float64}
     # Precisions exp(-g) (times omega) of the mean forest; empty without a
     # variance forest.
@@ -79,8 +79,8 @@ mutable struct _CompositeChain{S}
     const mean_gfr::Any
     const var_gfr::Any
     const ones_::Vector{Float64}
-    const subsample::Union{Nothing,Int}
-    const vsubsample::Union{Nothing,Int}
+    const subsample::Union{Nothing, Int}
+    const vsubsample::Union{Nothing, Int}
 end
 
 function _CompositeChain(spec::_CompositeSpec, mean)
@@ -93,18 +93,24 @@ function _CompositeChain(spec::_CompositeSpec, mean)
         # (the observation weights, or none), as in `bart_random_effects`;
         # with one they are refreshed from g before every update.
         precision = variance ? ones(n) : copy(_composite_mean_precision(mean))
-        _RandomEffectsState(spec.group, spec.rfx_basis, spec.G;
+        _RandomEffectsState(
+            spec.group, spec.rfx_basis, spec.G;
             working_variance = spec.working_variance, shape = spec.rfx_shape,
-            scale = spec.rfx_scale, precision = precision)
+            scale = spec.rfx_scale, precision = precision
+        )
     end
-    ve = variance ? _VarianceEnsemble(mean.data, spec.vprior, spec.m, spec.vshape,
-        spec.vscale) : nothing
+    ve = variance ? _VarianceEnsemble(
+            mean.data, spec.vprior, spec.m, spec.vshape,
+            spec.vscale
+        ) : nothing
     warm = spec.ngfr > 0
     mean_gfr = warm ? _composite_gfr_workspace(mean) : nothing
     var_gfr = warm && variance ? _GFRKernelWorkspace(mean.data, 2) : nothing
-    return _CompositeChain(mean, rfx, ve, spec.omega, variance ? ones(n) : Float64[],
+    return _CompositeChain(
+        mean, rfx, ve, spec.omega, variance ? ones(n) : Float64[],
         zeros(n), zeros(n), Float64(mean.data.transform.scale), mean_gfr, var_gfr,
-        warm && variance ? ones(n) : Float64[], spec.subsample, spec.vsubsample)
+        warm && variance ? ones(n) : Float64[], spec.subsample, spec.vsubsample
+    )
 end
 
 # ─── The mean forest's interface: offsets, precisions, sweeps ────────────────
@@ -203,8 +209,10 @@ function _composite_sweep!(ch::_CompositeChain, gfr::Bool = false)
     if ch.ve !== nothing
         sigma2 = Float64(mean.sigma2)
         if gfr
-            _variance_gfr_sweep!(mean.rng, ch.ve, mean.residual, sigma2, ch.omega, ch.var_gfr,
-                ch.vsubsample, ch.ones_)
+            _variance_gfr_sweep!(
+                mean.rng, ch.ve, mean.residual, sigma2, ch.omega, ch.var_gfr,
+                ch.vsubsample, ch.ones_
+            )
         else
             _variance_sweep!(mean.rng, ch.ve, mean.residual, sigma2, ch.omega)
         end
@@ -280,35 +288,37 @@ struct CompositeFit
     outcome::Symbol
     latent_offset::Float64
     trees::Vector{Vector{Tree{Float64}}}
-    basis::Union{Nothing,Matrix{Float64}}
-    coefficients::Union{Nothing,Vector{Vector{Matrix{Float64}}}}
-    leaf_covariance::Union{Nothing,Matrix{Float64}}
-    leaf_variance::Union{Nothing,Matrix{Float64}}
+    basis::Union{Nothing, Matrix{Float64}}
+    coefficients::Union{Nothing, Vector{Vector{Matrix{Float64}}}}
+    leaf_covariance::Union{Nothing, Matrix{Float64}}
+    leaf_variance::Union{Nothing, Matrix{Float64}}
     labels::Vector{Any}
     groups::Vector{Int}
-    rfx_basis::Union{Nothing,Matrix{Float64}}
-    effects::Union{Nothing,Array{Float64,3}}
-    group_variance::Union{Nothing,Matrix{Float64}}
-    variance_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
-    variance_shape::Union{Nothing,Float64}
-    variance_scale::Union{Nothing,Float64}
-    sigma::Union{Nothing,Matrix{Float64}}
+    rfx_basis::Union{Nothing, Matrix{Float64}}
+    effects::Union{Nothing, Array{Float64, 3}}
+    group_variance::Union{Nothing, Matrix{Float64}}
+    variance_trees::Union{Nothing, Vector{Vector{Tree{Float64}}}}
+    variance_shape::Union{Nothing, Float64}
+    variance_scale::Union{Nothing, Float64}
+    sigma::Union{Nothing, Matrix{Float64}}
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
     nchains::Int
     ngfr::Int
-    num_features_subsample::Union{Nothing,Int}
-    variance_num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
+    variance_num_features_subsample::Union{Nothing, Int}
 end
 
 # The components of a fit, in the order of the model.
 function _composite_components(fit::CompositeFit)
-    parts = String[fit.basis === nothing ? "constant leaves" :
-                   "basis of $(size(fit.basis, 2))"]
+    parts = String[
+        fit.basis === nothing ? "constant leaves" :
+            "basis of $(size(fit.basis, 2))",
+    ]
     fit.effects === nothing || push!(parts, "$(size(fit.effects, 2)) groups")
     fit.variance_trees === nothing ||
         push!(parts, "$(length(first(fit.variance_trees))) variance trees")
@@ -316,8 +326,10 @@ function _composite_components(fit::CompositeFit)
 end
 
 function Base.show(io::IO, fit::CompositeFit)
-    print(io, "CompositeFit(", fit.outcome, ", ", _draws_label(fit.nsave, fit.nchains), ", ",
-        length(first(fit.trees)), " trees, ", join(_composite_components(fit), ", "), ")")
+    print(
+        io, "CompositeFit(", fit.outcome, ", ", _draws_label(fit.nsave, fit.nchains), ", ",
+        length(first(fit.trees)), " trees, ", join(_composite_components(fit), ", "), ")"
+    )
     return nothing
 end
 
@@ -325,11 +337,21 @@ end
 # forest's sampler.
 const _COMPOSITE_REFUSED = (:prior_only, :chain, :labels)
 
-const _COMPOSITE_CONSTANT_KEYWORDS = Tuple(k for k in (:sigest, _DATA_KEYWORDS...,
-    _SAMPLER_KEYWORDS...) if !(k in (:outcome, :weights, :weight_convention, :seed, :rng,
-    :chain, :labels, :prior_only)))
-const _COMPOSITE_BASIS_KEYWORDS = Tuple(k for k in _BASIS_SAMPLER_KEYWORDS
-                                        if !(k in (:weights, :weight_convention, :seed, :rng, :chain)))
+const _COMPOSITE_CONSTANT_KEYWORDS = Tuple(
+    k for k in (
+            :sigest, _DATA_KEYWORDS...,
+            _SAMPLER_KEYWORDS...,
+        ) if !(
+            k in (
+                :outcome, :weights, :weight_convention, :seed, :rng,
+                :chain, :labels, :prior_only,
+            )
+        )
+)
+const _COMPOSITE_BASIS_KEYWORDS = Tuple(
+    k for k in _BASIS_SAMPLER_KEYWORDS
+        if !(k in (:weights, :weight_convention, :seed, :rng, :chain))
+)
 
 """
     bart_composite(X, y; basis = nothing, groups = nothing, rfx_basis = nothing,
@@ -425,8 +447,10 @@ julia> probit = bart_composite(X, latent; groups = g, outcome = ProbitOutcome(),
 CompositeFit(probit, 50 draws, 10 trees, constant leaves, 4 groups)
 ```
 """
-function bart_composite(X::AbstractMatrix, y::AbstractVector; nsave = 1000, nburn = 1000,
-    nthin = 1, nchains = 1, kwargs...)
+function bart_composite(
+        X::AbstractMatrix, y::AbstractVector; nsave = 1000, nburn = 1000,
+        nthin = 1, nchains = 1, kwargs...
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -441,94 +465,168 @@ end
 # realize the model: the shared `_CompositeSpec`, the chains' streams and the
 # first chain's mean sampler, which checks the sampler's keywords before any
 # chain starts. The tests build chains from it.
-function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
-    basis = nothing, groups = nothing, rfx_basis = nothing, ntrees_variance = 0,
-    outcome::AbstractOutcome = GaussianOutcome(), ngfr = 0, num_features_subsample = nothing,
-    variance_num_features_subsample = nothing, seed = nothing, rng = nothing,
-    weights = nothing, weight_convention = :precision, rfx_shape::Real = 1.0,
-    rfx_scale::Real = 1.0, working_variance::Real = 1.0, variance_calibration::Real = 1.5,
-    variance_shape = nothing, variance_scale = nothing, variance_alpha::Real = 0.95,
-    variance_beta::Real = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
-    kwargs...)
+function _composite_prepare(
+        X::AbstractMatrix, y::AbstractVector, chains::Int;
+        basis = nothing, groups = nothing, rfx_basis = nothing, ntrees_variance = 0,
+        outcome::AbstractOutcome = GaussianOutcome(), ngfr = 0, num_features_subsample = nothing,
+        variance_num_features_subsample = nothing, seed = nothing, rng = nothing,
+        weights = nothing, weight_convention = :precision, rfx_shape::Real = 1.0,
+        rfx_scale::Real = 1.0, working_variance::Real = 1.0, variance_calibration::Real = 1.5,
+        variance_shape = nothing, variance_scale = nothing, variance_alpha::Real = 0.95,
+        variance_beta::Real = 2.0, variance_min_leaf_n = 5, variance_max_depth = nothing,
+        kwargs...
+    )
     m = _check_integer("ntrees_variance", ntrees_variance; min = 0)
     warm = _check_integer("ngfr", ngfr; min = 0)
     for key in _COMPOSITE_REFUSED
-        haskey(kwargs, key) && throw(NotImplementedError(String(key), repr(kwargs[key]),
-            key === :labels ? "the labels are y (a probit response of 0/1 values)" :
-            "no $(key) in bart_composite (nchains for several chains)"))
+        haskey(kwargs, key) && throw(
+            NotImplementedError(
+                String(key), repr(kwargs[key]),
+                key === :labels ? "the labels are y (a probit response of 0/1 values)" :
+                    "no $(key) in bart_composite (nchains for several chains)"
+            )
+        )
     end
     # Options of `bart` that the composite sweep does not implement (the
     # merge of gaps 4, 9 and 22): named, never dropped or passed on.
-    haskey(kwargs, :row_block) && throw(NotImplementedError("row_block",
-        repr(kwargs[:row_block]), "no within-chain threading in bart_composite " *
-        "(row_block is an option of bart and BARTSampler)"))
-    haskey(kwargs, :nosplit_penalty) && throw(NotImplementedError("nosplit_penalty",
-        repr(kwargs[:nosplit_penalty]), "no no-split multiplier in bart_composite " *
-        "(nosplit_penalty is an option of bart, bcf, bart_basis, bart_random_effects, " *
-        "bart_heteroskedastic, bart_cloglog and grow_from_root!)"))
+    haskey(kwargs, :row_block) && throw(
+        NotImplementedError(
+            "row_block",
+            repr(kwargs[:row_block]), "no within-chain threading in bart_composite " *
+                "(row_block is an option of bart and BARTSampler)"
+        )
+    )
+    haskey(kwargs, :nosplit_penalty) && throw(
+        NotImplementedError(
+            "nosplit_penalty",
+            repr(kwargs[:nosplit_penalty]), "no no-split multiplier in bart_composite " *
+                "(nosplit_penalty is an option of bart, bcf, bart_basis, bart_random_effects, " *
+                "bart_heteroskedastic, bart_cloglog and grow_from_root!)"
+        )
+    )
     if haskey(kwargs, :float_type) && kwargs[:float_type] !== Float64
-        throw(NotImplementedError("float_type", repr(kwargs[:float_type]),
-            "Float64 in bart_composite"))
+        throw(
+            NotImplementedError(
+                "float_type", repr(kwargs[:float_type]),
+                "Float64 in bart_composite"
+            )
+        )
     end
-    haskey(kwargs, :ntrees) && kwargs[:ntrees] == 0 && throw(NotImplementedError("ntrees",
-        "0 (no mean forest)", "a mean forest of at least one tree"))
+    haskey(kwargs, :ntrees) && kwargs[:ntrees] == 0 && throw(
+        NotImplementedError(
+            "ntrees",
+            "0 (no mean forest)", "a mean forest of at least one tree"
+        )
+    )
     probit = outcome isa ProbitOutcome
-    (outcome isa GaussianOutcome || probit) || throw(NotImplementedError("outcome",
-        repr(outcome), "GaussianOutcome() or ProbitOutcome() in bart_composite"))
+    (outcome isa GaussianOutcome || probit) || throw(
+        NotImplementedError(
+            "outcome",
+            repr(outcome), "GaussianOutcome() or ProbitOutcome() in bart_composite"
+        )
+    )
     if probit
-        m > 0 && throw(NotImplementedError("ntrees_variance", "$m with ProbitOutcome()",
-            "ntrees_variance = 0 with a probit outcome (its latent variance is one)"))
-        basis === nothing || throw(NotImplementedError("basis",
-            "a leaf basis with ProbitOutcome()",
-            "basis = nothing with a probit outcome (leaf regression is Gaussian only)"))
-        weights === nothing || throw(NotImplementedError("weights",
-            "observation weights with ProbitOutcome()",
-            "weights = nothing with a probit outcome (its latent variance is one)"))
+        m > 0 && throw(
+            NotImplementedError(
+                "ntrees_variance", "$m with ProbitOutcome()",
+                "ntrees_variance = 0 with a probit outcome (its latent variance is one)"
+            )
+        )
+        basis === nothing || throw(
+            NotImplementedError(
+                "basis",
+                "a leaf basis with ProbitOutcome()",
+                "basis = nothing with a probit outcome (leaf regression is Gaussian only)"
+            )
+        )
+        weights === nothing || throw(
+            NotImplementedError(
+                "weights",
+                "observation weights with ProbitOutcome()",
+                "weights = nothing with a probit outcome (its latent variance is one)"
+            )
+        )
     end
-    _check_forwarded_keywords(kwargs, basis === nothing ? _COMPOSITE_CONSTANT_KEYWORDS :
-        _COMPOSITE_BASIS_KEYWORDS, "bart_composite")
+    _check_forwarded_keywords(
+        kwargs, basis === nothing ? _COMPOSITE_CONSTANT_KEYWORDS :
+            _COMPOSITE_BASIS_KEYWORDS, "bart_composite"
+    )
     n = length(y)
     # Random effects.
     if groups === nothing
-        rfx_basis === nothing || throw(ArgumentError(
-            "rfx_basis needs groups; got rfx_basis without groups"))
+        rfx_basis === nothing || throw(
+            ArgumentError(
+                "rfx_basis needs groups; got rfx_basis without groups"
+            )
+        )
         group, labels, B = Int[], Any[], nothing
-        for (name, value) in (("rfx_shape", rfx_shape), ("rfx_scale", rfx_scale),
-            ("working_variance", working_variance))
-            value == 1.0 || throw(ArgumentError("$name needs groups; got $name = $value " *
-                                                "without groups"))
+        for (name, value) in (
+                ("rfx_shape", rfx_shape), ("rfx_scale", rfx_scale),
+                ("working_variance", working_variance),
+            )
+            value == 1.0 || throw(
+                ArgumentError(
+                    "$name needs groups; got $name = $value " *
+                        "without groups"
+                )
+            )
         end
     else
         (isfinite(rfx_shape) && rfx_shape > 0 && isfinite(rfx_scale) && rfx_scale > 0) ||
-            throw(ArgumentError("rfx_shape and rfx_scale must be positive and finite, got " *
-                                "$rfx_shape and $rfx_scale"))
-        (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
-            "working_variance must be positive and finite, got $working_variance"))
-        length(groups) == n || throw(ArgumentError(
-            "groups must have one label per observation ($n), got $(length(groups))"))
+            throw(
+            ArgumentError(
+                "rfx_shape and rfx_scale must be positive and finite, got " *
+                    "$rfx_shape and $rfx_scale"
+            )
+        )
+        (isfinite(working_variance) && working_variance > 0) || throw(
+            ArgumentError(
+                "working_variance must be positive and finite, got $working_variance"
+            )
+        )
+        length(groups) == n || throw(
+            ArgumentError(
+                "groups must have one label per observation ($n), got $(length(groups))"
+            )
+        )
         any(ismissing, groups) && throw(ArgumentError("groups must not contain missing values"))
         labels = sort!(unique(collect(groups)))
-        length(labels) >= 2 || throw(ArgumentError(
-            "random effects need at least two groups, got $(length(labels))"))
+        length(labels) >= 2 || throw(
+            ArgumentError(
+                "random effects need at least two groups, got $(length(labels))"
+            )
+        )
         B = _rfx_basis_matrix(rfx_basis, n)
         group = _rfx_group_numbers(groups, labels)
     end
     # Variance forest: it owns the observation weights, which the mean
     # sampler then receives as part of its precisions (`bart_heteroskedastic`).
     if m == 0
-        for (name, value) in (("variance_num_features_subsample",
-                variance_num_features_subsample), ("variance_shape", variance_shape),
-            ("variance_scale", variance_scale), ("variance_max_depth", variance_max_depth))
-            value === nothing || throw(ArgumentError(
-                "$name needs a variance forest (ntrees_variance > 0); got $name = " *
-                "$(repr(value))"))
+        for (name, value) in (
+                (
+                    "variance_num_features_subsample",
+                    variance_num_features_subsample,
+                ), ("variance_shape", variance_shape),
+                ("variance_scale", variance_scale), ("variance_max_depth", variance_max_depth),
+            )
+            value === nothing || throw(
+                ArgumentError(
+                    "$name needs a variance forest (ntrees_variance > 0); got $name = " *
+                        "$(repr(value))"
+                )
+            )
         end
-        for (name, value, default) in (("variance_calibration", variance_calibration, 1.5),
-            ("variance_alpha", variance_alpha, 0.95), ("variance_beta", variance_beta, 2.0),
-            ("variance_min_leaf_n", variance_min_leaf_n, 5))
-            value == default || throw(ArgumentError(
-                "$name needs a variance forest (ntrees_variance > 0); got $name = " *
-                "$(repr(value))"))
+        for (name, value, default) in (
+                ("variance_calibration", variance_calibration, 1.5),
+                ("variance_alpha", variance_alpha, 0.95), ("variance_beta", variance_beta, 2.0),
+                ("variance_min_leaf_n", variance_min_leaf_n, 5),
+            )
+            value == default || throw(
+                ArgumentError(
+                    "$name needs a variance forest (ntrees_variance > 0); got $name = " *
+                        "$(repr(value))"
+                )
+            )
         end
     end
     a = b = NaN
@@ -536,17 +634,24 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     omega = Float64[]
     convention = _check_weight_convention(weight_convention)
     sampler_kwargs = if m > 0
-        (isfinite(variance_calibration) && variance_calibration > 0) || throw(ArgumentError(
-            "variance_calibration must be positive and finite, got $variance_calibration"))
+        (isfinite(variance_calibration) && variance_calibration > 0) || throw(
+            ArgumentError(
+                "variance_calibration must be positive and finite, got $variance_calibration"
+            )
+        )
         a = variance_shape === nothing ? m / variance_calibration^2 + 0.5 :
             _check_positive("variance_shape", variance_shape)
         b = variance_scale === nothing ? m / variance_calibration^2 :
             _check_positive("variance_scale", variance_scale)
-        vprior = TreePrior(; alpha = variance_alpha, beta = variance_beta,
-            min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
+        vprior = TreePrior(;
+            alpha = variance_alpha, beta = variance_beta,
+            min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth
+        )
         if weights !== nothing
-            omega = _precision_weights!(Float64[],
-                _check_precision_weights(Float64, weights, n), convention)
+            omega = _precision_weights!(
+                Float64[],
+                _check_precision_weights(Float64, weights, n), convention
+            )
             # Unit precisions are the unweighted model and take its code path.
             all(==(1.0), omega) && empty!(omega)
         end
@@ -556,30 +661,42 @@ function _composite_prepare(X::AbstractMatrix, y::AbstractVector, chains::Int;
     end
     probit && (sampler_kwargs = (; sampler_kwargs..., outcome = outcome))
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
-    _check_subsample_needs_gfr("variance_num_features_subsample",
-        variance_num_features_subsample, warm)
+    _check_subsample_needs_gfr(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, warm
+    )
     streams, realized = _chain_streams(seed, rng, chains)
-    provisional = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
+    provisional = _CompositeSpec(
+        X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, nothing, nothing)
+        Float64(a), Float64(b), omega, warm, nothing, nothing
+    )
     # The first chain's sampler checks the arguments before any task starts.
     first_sampler = _composite_mean_sampler(provisional, streams[1])
     p = size(first_sampler.data.bins, 2)
     subsample = _check_features_subsample("num_features_subsample", num_features_subsample, p)
-    vsubsample = _check_features_subsample("variance_num_features_subsample",
-        variance_num_features_subsample, p)
+    vsubsample = _check_features_subsample(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, p
+    )
     warm > 0 && _composite_check_gfr(first_sampler)
-    spec = _CompositeSpec(X, y, basis, sampler_kwargs, probit, group, length(labels), B,
+    spec = _CompositeSpec(
+        X, y, basis, sampler_kwargs, probit, group, length(labels), B,
         Float64(rfx_shape), Float64(rfx_scale), Float64(working_variance), m, vprior,
-        Float64(a), Float64(b), omega, warm, subsample, vsubsample)
+        Float64(a), Float64(b), omega, warm, subsample, vsubsample
+    )
     raw, recorded_convention = if m > 0
-        (weights === nothing ? Float64[] : _check_precision_weights(Float64, weights, n),
-            weights === nothing ? :none : convention)
+        (
+            weights === nothing ? Float64[] : _check_precision_weights(Float64, weights, n),
+            weights === nothing ? :none : convention,
+        )
     else
         (Vector{Float64}(first_sampler.raw_weights), first_sampler.weight_convention)
     end
-    return (spec = spec, streams = streams, realized = realized, first = first_sampler,
-        labels = labels, weights = raw, weight_convention = recorded_convention)
+    return (
+        spec = spec, streams = streams, realized = realized, first = first_sampler,
+        labels = labels, weights = raw, weight_convention = recorded_convention,
+    )
 end
 
 # Run the chains of a prepared model and assemble the fit.
@@ -627,14 +744,17 @@ function _composite_run(prep, draws::Int, warmup::Int, step::Int, chains::Int)
             probit || (sigmas[d] = sqrt(Float64(mean.sigma2)) * scale)
             sampled && (leaf_variance[d] = _composite_leaf_variance(mean))
         end
-        return (trees = trees, coefficients = coefficients, vtrees = vtrees, effects = effects,
-            group_variance = group_variance, sigma = sigmas, leaf_variance = leaf_variance)
+        return (
+            trees = trees, coefficients = coefficients, vtrees = vtrees, effects = effects,
+            group_variance = group_variance, sigma = sigmas, leaf_variance = leaf_variance,
+        )
     end
     parts = _run_chains(run_chain, chains)
     s1 = first_sampler
     scale1 = Float64(s1.data.transform.scale)
     rfx = spec.G > 0
-    return CompositeFit(s1.data, probit ? :probit : :gaussian,
+    return CompositeFit(
+        s1.data, probit ? :probit : :gaussian,
         probit ? Float64(s1.model.offset) : 0.0, _pool_chains([p.trees for p in parts]),
         has_basis ? copy(s1.basis) : nothing,
         has_basis ? _pool_chains([p.coefficients for p in parts]) : nothing,
@@ -647,7 +767,8 @@ function _composite_run(prep, draws::Int, warmup::Int, step::Int, chains::Int)
         m > 0 ? spec.vshape : nothing, m > 0 ? spec.vscale : nothing,
         probit ? nothing : _chain_matrix([p.sigma for p in parts]), prep.weights,
         prep.weight_convention, prep.realized, draws, warmup, step, chains, warm,
-        spec.subsample, spec.vsubsample)
+        spec.subsample, spec.vsubsample
+    )
 end
 
 # ─── Prediction ──────────────────────────────────────────────────────────────
@@ -657,31 +778,52 @@ function _composite_rows(fit::CompositeFit, X::AbstractMatrix, basis, groups, rf
     bins = bin_predictors(fit.data, X)
     n = size(bins, 1)
     W = if fit.basis === nothing
-        basis === nothing || throw(ArgumentError(
-            "this fit has constant leaves; basis must be nothing, got a $(typeof(basis))"))
+        basis === nothing || throw(
+            ArgumentError(
+                "this fit has constant leaves; basis must be nothing, got a $(typeof(basis))"
+            )
+        )
         nothing
     else
-        basis === nothing && throw(ArgumentError(
-            "this fit has a leaf basis; pass basis, one row per row of X"))
+        basis === nothing && throw(
+            ArgumentError(
+                "this fit has a leaf basis; pass basis, one row per row of X"
+            )
+        )
         Wb = _basis_matrix(basis, n)
-        size(Wb, 2) == size(fit.basis, 2) || throw(ArgumentError(
-            "basis must have the $(size(fit.basis, 2)) columns of the training basis, got " *
-            "$(size(Wb, 2))"))
+        size(Wb, 2) == size(fit.basis, 2) || throw(
+            ArgumentError(
+                "basis must have the $(size(fit.basis, 2)) columns of the training basis, got " *
+                    "$(size(Wb, 2))"
+            )
+        )
         Wb
     end
     group, R = if fit.effects === nothing
-        (groups === nothing && rfx_basis === nothing) || throw(ArgumentError(
-            "this fit has no random effects; groups and rfx_basis must be nothing"))
+        (groups === nothing && rfx_basis === nothing) || throw(
+            ArgumentError(
+                "this fit has no random effects; groups and rfx_basis must be nothing"
+            )
+        )
         (nothing, nothing)
     else
-        groups === nothing && throw(ArgumentError(
-            "this fit has random effects; pass groups, one training label per row of X"))
-        length(groups) == n || throw(ArgumentError(
-            "groups must have one label per row of X ($n), got $(length(groups))"))
+        groups === nothing && throw(
+            ArgumentError(
+                "this fit has random effects; pass groups, one training label per row of X"
+            )
+        )
+        length(groups) == n || throw(
+            ArgumentError(
+                "groups must have one label per row of X ($n), got $(length(groups))"
+            )
+        )
         Rb = _rfx_basis_matrix(rfx_basis, n)
         k = size(fit.effects, 1)
-        size(Rb, 2) == k || throw(ArgumentError(
-            "rfx_basis must have the $k columns of the training rfx_basis, got $(size(Rb, 2))"))
+        size(Rb, 2) == k || throw(
+            ArgumentError(
+                "rfx_basis must have the $k columns of the training rfx_basis, got $(size(Rb, 2))"
+            )
+        )
         (_rfx_group_numbers(groups, fit.labels), Rb)
     end
     return (bins, W, group, R)
@@ -726,7 +868,7 @@ end
 
 function _composite_mean_draws(fit::CompositeFit, rows)
     n = size(rows[1], 1)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, n)
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, n)
     for i in 1:n, c in 1:fit.nchains, d in 1:fit.nsave
         out[d, c, i] = _composite_draw_value(fit, (c - 1) * fit.nsave + d, rows, i)
     end
@@ -765,8 +907,10 @@ julia> length(predict(fit, X[1:3, :]; groups = [1, 2, 1])),
 (3, (20, 1, 3))
 ```
 """
-function predict(fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
-    rfx_basis = nothing, draws::Bool = false)
+function predict(
+        fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
+        rfx_basis = nothing, draws::Bool = false
+    )
     D = _composite_mean_draws(fit, _composite_rows(fit, X, basis, groups, rfx_basis))
     return draws ? D : _draws_mean(D)
 end
@@ -777,7 +921,7 @@ function _composite_training_rows(fit::CompositeFit, rows = nothing)
     bins = fit.data.bins[sel, :]
     W = fit.basis === nothing ? nothing : fit.basis[sel, :]
     group, R = fit.effects === nothing ? (nothing, nothing) :
-               (fit.groups[sel], fit.rfx_basis[sel, :])
+        (fit.groups[sel], fit.rfx_basis[sel, :])
     return (bins, W, group, R)
 end
 
@@ -827,8 +971,11 @@ julia> size(random_effects(fit)), fit.labels
 ```
 """
 function random_effects(fit::CompositeFit)
-    fit.effects === nothing && throw(ArgumentError(
-        "this fit has no random effects (it was made without groups)"))
+    fit.effects === nothing && throw(
+        ArgumentError(
+            "this fit has no random effects (it was made without groups)"
+        )
+    )
     return copy(fit.effects)
 end
 
@@ -855,8 +1002,11 @@ julia> size(sigma(fit))
 ```
 """
 function sigma(fit::CompositeFit)
-    fit.sigma === nothing && throw(ArgumentError(
-        "a probit fit has no noise standard deviation (its latent variance is one)"))
+    fit.sigma === nothing && throw(
+        ArgumentError(
+            "a probit fit has no noise standard deviation (its latent variance is one)"
+        )
+    )
     return copy(fit.sigma)
 end
 
@@ -916,14 +1066,17 @@ julia> size(basis_coefficients(fit, X))
 ```
 """
 function basis_coefficients(fit::CompositeFit, X::AbstractMatrix)
-    fit.basis === nothing && throw(ArgumentError(
-        "this fit has constant leaves (it was made without basis)"))
+    fit.basis === nothing && throw(
+        ArgumentError(
+            "this fit has constant leaves (it was made without basis)"
+        )
+    )
     bins = bin_predictors(fit.data, X)
     d = size(fit.basis, 2)
     scale = Float64(fit.data.transform.scale)
     out = zeros(d, size(bins, 1), length(fit.trees))
     for k in eachindex(fit.trees), (tree, beta) in zip(fit.trees[k], fit.coefficients[k]),
-        i in axes(bins, 1)
+            i in axes(bins, 1)
 
         leaf = leaf_node(tree, bins, i)
         for a in 1:d
@@ -956,8 +1109,11 @@ julia> size(leaf_scale(fit))
 ```
 """
 function leaf_scale(fit::CompositeFit)
-    fit.leaf_variance === nothing && throw(ArgumentError(
-        "this fit has a fixed leaf scale (it was made without sample_leaf_scale)"))
+    fit.leaf_variance === nothing && throw(
+        ArgumentError(
+            "this fit has a fixed leaf scale (it was made without sample_leaf_scale)"
+        )
+    )
     return sqrt.(fit.leaf_variance)
 end
 
@@ -983,10 +1139,16 @@ julia> ci = credible_interval(fit, X[1:3, :]); all(ci.lower .<= ci.upper)
 true
 ```
 """
-credible_interval(fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
-    rfx_basis = nothing, level = 0.95) =
-    _draws_interval(_composite_mean_draws(fit,
-            _composite_rows(fit, X, basis, groups, rfx_basis)), level)
+credible_interval(
+    fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
+    rfx_basis = nothing, level = 0.95
+) =
+    _draws_interval(
+    _composite_mean_draws(
+        fit,
+        _composite_rows(fit, X, basis, groups, rfx_basis)
+    ), level
+)
 
 """
     posterior_predictive(fit::CompositeFit, X; basis = nothing, groups = nothing,
@@ -1012,13 +1174,15 @@ julia> size(posterior_predictive(fit, X[1:3, :]; rng = Xoshiro(1)))
 (20, 1, 3)
 ```
 """
-function posterior_predictive(fit::CompositeFit, X::AbstractMatrix; basis = nothing,
-    groups = nothing, rfx_basis = nothing, rng::AbstractRNG = default_rng())
+function posterior_predictive(
+        fit::CompositeFit, X::AbstractMatrix; basis = nothing,
+        groups = nothing, rfx_basis = nothing, rng::AbstractRNG = default_rng()
+    )
     rows = _composite_rows(fit, X, basis, groups, rfx_basis)
     D = _composite_mean_draws(fit, rows)
     fit.outcome === :probit && return _bernoulli_draws!(D, rng)
     bins = rows[1]
-    sd = Array{Float64,3}(undef, size(D))
+    sd = Array{Float64, 3}(undef, size(D))
     for i in axes(D, 3), c in 1:fit.nchains, d in 1:fit.nsave
         k = (c - 1) * fit.nsave + d
         sd[d, c, i] = fit.sigma[d, c] * exp(_composite_log_variance(fit, k, bins, i) / 2)
@@ -1050,7 +1214,13 @@ julia> all(band.lower .< band.upper)
 true
 ```
 """
-predictive_interval(fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
-    rfx_basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()) =
-    _draws_interval(posterior_predictive(fit, X; basis = basis, groups = groups,
-            rfx_basis = rfx_basis, rng = rng), level)
+predictive_interval(
+    fit::CompositeFit, X::AbstractMatrix; basis = nothing, groups = nothing,
+    rfx_basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()
+) =
+    _draws_interval(
+    posterior_predictive(
+        fit, X; basis = basis, groups = groups,
+        rfx_basis = rfx_basis, rng = rng
+    ), level
+)

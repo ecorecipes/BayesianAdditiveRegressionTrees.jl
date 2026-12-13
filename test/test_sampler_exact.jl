@@ -37,7 +37,7 @@
 const M3_BATCHES = 60
 const M3_BATCH_LENGTH = 20_000
 const M3_Z = 5.0
-const M3_REFERENCE_TOL = 1e-10
+const M3_REFERENCE_TOL = 1.0e-10
 const M3_EXACT_SEEDS = 1:4
 
 # The transformed response, computed without the package.
@@ -49,25 +49,35 @@ end
 function m3_exact_case(name, X, y, probes; m, k, sigest, joint_states, prior_kwargs...)
     sampler = BARTSampler(X, y; ntrees = m, k = k, sigest = sigest, seed = 0, prior_kwargs...)
     prior = sampler.prior
-    support = TreeReference.Support(Matrix{Float64}(X), deepcopy(sampler.data.cutpoints),
-        prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n, ones(size(X, 2)))
+    support = TreeReference.Support(
+        Matrix{Float64}(X), deepcopy(sampler.data.cutpoints),
+        prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n, ones(size(X, 2))
+    )
     tau2 = 0.25 / (k^2 * m)
     ystar = m3_transformed(y)
-    reference = EnsembleReference.posterior(support, ystar, m, tau2, sampler.model.nu,
-        sampler.model.lambda, Matrix{Float64}(probes))
-    coarse = EnsembleReference.posterior(support, ystar, m, tau2, sampler.model.nu,
-        sampler.model.lambda, Matrix{Float64}(probes); intervals = 500)
-    return (name = name, X = X, y = y, probes = probes, m = m, k = k, sigest = sigest,
+    reference = EnsembleReference.posterior(
+        support, ystar, m, tau2, sampler.model.nu,
+        sampler.model.lambda, Matrix{Float64}(probes)
+    )
+    coarse = EnsembleReference.posterior(
+        support, ystar, m, tau2, sampler.model.nu,
+        sampler.model.lambda, Matrix{Float64}(probes); intervals = 500
+    )
+    return (
+        name = name, X = X, y = y, probes = probes, m = m, k = k, sigest = sigest,
         prior_kwargs = prior_kwargs, joint_states = joint_states, reference = reference,
-        coarse = coarse, tau2 = tau2, ystar = ystar, support = support)
+        coarse = coarse, tau2 = tau2, ystar = ystar, support = support,
+    )
 end
 
 # Run the sampler and return batch means of: the indicator of every state
 # (joint, or of tree 1), f and f^2 at each probe, v and 1 / v; all on the
 # transformed scale.
 function m3_exact_chain(case, seed)
-    sampler = BARTSampler(case.X, case.y; ntrees = case.m, k = case.k,
-        sigest = case.sigest, seed = seed, case.prior_kwargs...)
+    sampler = BARTSampler(
+        case.X, case.y; ntrees = case.m, k = case.k,
+        sigest = case.sigest, seed = seed, case.prior_kwargs...
+    )
     reference = case.reference
     ntrees_enumerated = length(reference.trees)
     tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(reference.trees))
@@ -81,15 +91,19 @@ function m3_exact_chain(case, seed)
     for (state, i) in state_index
         joint[state...] = i
     end
-    batch_means = m3_exact_loop!(sampler, tree_index, joint, case.joint_states, nstates,
-        probe_bins)
+    batch_means = m3_exact_loop!(
+        sampler, tree_index, joint, case.joint_states, nstates,
+        probe_bins
+    )
     return batch_means, sampler
 end
 
 # The loop itself, behind a function barrier so that it is compiled for the
 # concrete sampler type.
-function m3_exact_loop!(sampler::BARTSampler, tree_index::Dict{String,Int},
-    joint::Array{Int}, joint_states::Bool, nstates::Int, probe_bins::Matrix)
+function m3_exact_loop!(
+        sampler::BARTSampler, tree_index::Dict{String, Int},
+        joint::Array{Int}, joint_states::Bool, nstates::Int, probe_bins::Matrix
+    )
     m = length(sampler.trees)
     nprobes = size(probe_bins, 1)
     columns = nstates + 2 * nprobes + 2
@@ -116,10 +130,10 @@ function m3_exact_loop!(sampler::BARTSampler, tree_index::Dict{String,Int},
                 tree = tree_state.tree
                 f += tree.value[leaf_node(tree, probe_bins, q)]
             end
-            batch_means[batch, nstates+q] += f
-            batch_means[batch, nstates+nprobes+q] += f^2
+            batch_means[batch, nstates + q] += f
+            batch_means[batch, nstates + nprobes + q] += f^2
         end
-        batch_means[batch, columns-1] += sampler.sigma2
+        batch_means[batch, columns - 1] += sampler.sigma2
         batch_means[batch, columns] += 1 / sampler.sigma2
     end
     batch_means ./= M3_BATCH_LENGTH
@@ -138,8 +152,10 @@ function m3_exact_targets(case)
         end
         marginal
     end
-    return vcat(states, reference.probe_mean, reference.probe_second, reference.mean_v,
-        reference.mean_precision)
+    return vcat(
+        states, reference.probe_mean, reference.probe_second, reference.mean_v,
+        reference.mean_precision
+    )
 end
 
 @testset "Full sampler against the exact posterior" begin
@@ -149,15 +165,23 @@ end
     # goes left), one inside the last interval.
     probes = reshape([-1.0, 1.5, 2.9], 3, 1)
     cases = [
-        m3_exact_case("one tree, 15 structures", x4, y4, probes; m = 1, k = 1.0,
-            sigest = 0.8, joint_states = true),
-        m3_exact_case("two trees, root or stump: 16 joint states", x4, y4, probes; m = 2,
-            k = 1.0, sigest = 0.8, joint_states = true, max_depth = 1, alpha = 0.8),
-        m3_exact_case("two trees, no depth limit: 225 joint states", x4, y4, probes; m = 2,
-            k = 1.0, sigest = 0.8, joint_states = false),
-        m3_exact_case("three trees, no predictor: intercept only", zeros(4, 0),
+        m3_exact_case(
+            "one tree, 15 structures", x4, y4, probes; m = 1, k = 1.0,
+            sigest = 0.8, joint_states = true
+        ),
+        m3_exact_case(
+            "two trees, root or stump: 16 joint states", x4, y4, probes; m = 2,
+            k = 1.0, sigest = 0.8, joint_states = true, max_depth = 1, alpha = 0.8
+        ),
+        m3_exact_case(
+            "two trees, no depth limit: 225 joint states", x4, y4, probes; m = 2,
+            k = 1.0, sigest = 0.8, joint_states = false
+        ),
+        m3_exact_case(
+            "three trees, no predictor: intercept only", zeros(4, 0),
             [1.0, 1.2, 2.0, 5.0], zeros(2, 0); m = 3, k = 1.0, sigest = 0.8,
-            joint_states = true),
+            joint_states = true
+        ),
     ]
     worst_z = 0.0
     for case in cases
@@ -165,23 +189,28 @@ end
             reference = case.reference
             coarse = case.coarse
             # Accuracy of the reference itself.
-            @test isapprox(sum(reference.probabilities), 1.0; atol = 1e-12)
+            @test isapprox(sum(reference.probabilities), 1.0; atol = 1.0e-12)
             @test maximum(abs, reference.probabilities .- coarse.probabilities) <=
-                  M3_REFERENCE_TOL
+                M3_REFERENCE_TOL
             @test isapprox(reference.mean_v, coarse.mean_v; rtol = M3_REFERENCE_TOL)
-            @test isapprox(reference.mean_precision, coarse.mean_precision;
-                rtol = M3_REFERENCE_TOL)
+            @test isapprox(
+                reference.mean_precision, coarse.mean_precision;
+                rtol = M3_REFERENCE_TOL
+            )
             @test maximum(abs, reference.probe_mean .- coarse.probe_mean) <= M3_REFERENCE_TOL
             @test maximum(abs, reference.probe_second .- coarse.probe_second) <=
-                  M3_REFERENCE_TOL
+                M3_REFERENCE_TOL
             # The multivariate-normal likelihood of the reference equals the
             # per-leaf formula of the M2 reference for every single tree.
             for tree in reference.trees
                 @test isapprox(
-                    EnsembleReference.single_tree_loglik(case.support, tree, case.ystar,
-                        0.07, case.tau2),
+                    EnsembleReference.single_tree_loglik(
+                        case.support, tree, case.ystar,
+                        0.07, case.tau2
+                    ),
                     TreeReference.loglik(case.support, tree, case.ystar, 0.07, case.tau2);
-                    atol = 1e-11, rtol = 1e-11)
+                    atol = 1.0e-11, rtol = 1.0e-11
+                )
             end
 
             targets = m3_exact_targets(case)
@@ -190,7 +219,7 @@ end
                 batch_means, sampler = m3_exact_chain(case, seed)
                 @test validate_sampler(sampler)
                 estimate, mcse = m3_batch_summary(batch_means)
-                @test isapprox(sum(estimate[1:nstates]), 1.0; atol = 1e-12)
+                @test isapprox(sum(estimate[1:nstates]), 1.0; atol = 1.0e-12)
                 for j in eachindex(targets)
                     if j <= nstates && nstates == 1
                         # A single state: the indicator is constant.
@@ -216,29 +245,37 @@ end
         lo, hi = extrema(case.y)
         offset, scale = (lo + hi) / 2, hi - lo
         nsave = 150_000
-        fit = bart(case.X, case.y; ntrees = case.m, k = case.k, sigest = case.sigest,
+        fit = bart(
+            case.X, case.y; ntrees = case.m, k = case.k, sigest = case.sigest,
             nburn = 2_000, nsave = nsave, nthin = 2, nchains = 2, seed = 11,
-            retain = :probes, probes = case.probes, case.prior_kwargs...)
+            retain = :probes, probes = case.probes, case.prior_kwargs...
+        )
         @test size(fit.probe_draws) == (nsave, 2, 3)
         nbatches = 50
         per_batch = nsave ÷ nbatches
         for chain in 1:2
             for q in 1:3
-                batch = [sum(view(fit.probe_draws, (b-1)*per_batch+1:b*per_batch, chain, q)) /
-                         per_batch for b in 1:nbatches]
+                batch = [
+                    sum(view(fit.probe_draws, ((b - 1) * per_batch + 1):(b * per_batch), chain, q)) /
+                        per_batch for b in 1:nbatches
+                ]
                 estimate, mcse = m3_batch_summary(reshape(batch, :, 1))
                 @test abs(estimate[1] - (offset + scale * case.reference.probe_mean[q])) <=
-                      M3_Z * mcse[1]
+                    M3_Z * mcse[1]
                 @test mcse[1] < 0.01 * scale
             end
             # sigma^2 in original units is s^2 v; its precision is 1 / (s^2 v).
-            batch = [sum(x -> 1 / x^2, view(fit.sigma, (b-1)*per_batch+1:b*per_batch, chain)) /
-                     per_batch for b in 1:nbatches]
+            batch = [
+                sum(x -> 1 / x^2, view(fit.sigma, ((b - 1) * per_batch + 1):(b * per_batch), chain)) /
+                    per_batch for b in 1:nbatches
+            ]
             estimate, mcse = m3_batch_summary(reshape(batch, :, 1))
             @test abs(estimate[1] - case.reference.mean_precision / scale^2) <= M3_Z * mcse[1]
         end
         # The pooled summaries are the means of the draws.
-        @test isapprox(fit.probe_mean, vec(sum(fit.probe_draws; dims = (1, 2))) ./ (2 * nsave);
-            rtol = 1e-9)
+        @test isapprox(
+            fit.probe_mean, vec(sum(fit.probe_draws; dims = (1, 2))) ./ (2 * nsave);
+            rtol = 1.0e-9
+        )
     end
 end

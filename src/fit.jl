@@ -16,7 +16,7 @@
 # new rows on the frozen grids and compares integers, exactly as training
 # does.
 
-struct _ForestDraws{T<:AbstractFloat}
+struct _ForestDraws{T <: AbstractFloat}
     ntrees::Int
     variable::Vector{Int32}
     cutpoint::Vector{Int32}
@@ -78,22 +78,27 @@ end
 
 # The value of retained tree number `index` (counted over draws and trees) at
 # row `i` of a bin matrix.
-@inline function _retained_value(forest::_ForestDraws, index::Int, bins::AbstractMatrix,
-    i::Integer)
+@inline function _retained_value(
+        forest::_ForestDraws, index::Int, bins::AbstractMatrix,
+        i::Integer
+    )
     base = forest.offset[index]
     k = 1
     while true
-        variable = forest.variable[base+k]
-        variable == 0 && return forest.value[base+k]
-        left = Int(forest.left[base+k])
-        k = _routes_left(bins[i, variable], forest.cutpoint[base+k]) ? left : left + 1
+        variable = forest.variable[base + k]
+        variable == 0 && return forest.value[base + k]
+        left = Int(forest.left[base + k])
+        k = _routes_left(bins[i, variable], forest.cutpoint[base + k]) ? left : left + 1
     end
+    return
 end
 
 # The ensemble fit of draw `draw` at row `i`: leaf values added in tree
 # order, starting from zero, as `_ensemble_fit!` does for training rows.
-@inline function _retained_fit(forest::_ForestDraws{T}, draw::Int, bins::AbstractMatrix,
-    i::Integer) where {T}
+@inline function _retained_fit(
+        forest::_ForestDraws{T}, draw::Int, bins::AbstractMatrix,
+        i::Integer
+    ) where {T}
     f = zero(T)
     first = (draw - 1) * forest.ntrees
     for tree in 1:forest.ntrees
@@ -109,11 +114,16 @@ end
 # bit for bit; visiting one tree for a block of rows keeps the tree and a
 # column of `bins` in cache, and a tree that is a single leaf adds its value
 # without routing.
-function _retained_fits!(acc::AbstractVector{T}, forest::_ForestDraws{T}, draw::Int,
-    bins::AbstractMatrix) where {T}
+function _retained_fits!(
+        acc::AbstractVector{T}, forest::_ForestDraws{T}, draw::Int,
+        bins::AbstractMatrix
+    ) where {T}
     nrows = size(bins, 1)
-    length(acc) >= nrows || throw(DimensionMismatch(
-        "the work vector has $(length(acc)) elements, fewer than the $nrows rows"))
+    length(acc) >= nrows || throw(
+        DimensionMismatch(
+            "the work vector has $(length(acc)) elements, fewer than the $nrows rows"
+        )
+    )
     for i in 1:nrows
         acc[i] = zero(T)
     end
@@ -121,8 +131,8 @@ function _retained_fits!(acc::AbstractVector{T}, forest::_ForestDraws{T}, draw::
     for tree in 1:forest.ntrees
         index = first + tree
         base = forest.offset[index]
-        if forest.variable[base+1] == 0
-            value = forest.value[base+1]
+        if forest.variable[base + 1] == 0
+            value = forest.value[base + 1]
             for i in 1:nrows
                 acc[i] += value
             end
@@ -141,23 +151,40 @@ const _RETAIN_OPTIONS = (:trees, :fitted, :probes, :summary)
 
 function _check_retain(retain, probes)
     items = retain isa Symbol ? (retain,) : retain
-    (items isa Union{Tuple,AbstractVector} && !isempty(items) &&
-     all(item -> item isa Symbol, items)) || throw(ArgumentError(
-        "retain must be one of $(_list_options(_RETAIN_OPTIONS)) or a tuple of them, got " *
-        "$(repr(retain))"))
+    (
+        items isa Union{Tuple, AbstractVector} && !isempty(items) &&
+            all(item -> item isa Symbol, items)
+    ) || throw(
+        ArgumentError(
+            "retain must be one of $(_list_options(_RETAIN_OPTIONS)) or a tuple of them, got " *
+                "$(repr(retain))"
+        )
+    )
     for item in items
-        item in _RETAIN_OPTIONS || throw(ArgumentError(
-            "retain must be one of $(_list_options(_RETAIN_OPTIONS)) or a tuple of them, " *
-            "got $(repr(retain))"))
+        item in _RETAIN_OPTIONS || throw(
+            ArgumentError(
+                "retain must be one of $(_list_options(_RETAIN_OPTIONS)) or a tuple of them, " *
+                    "got $(repr(retain))"
+            )
+        )
     end
-    length(unique(items)) == length(items) || throw(ArgumentError(
-        "retain must not repeat an entry, got $(repr(retain))"))
-    (:summary in items && length(items) > 1) && throw(ArgumentError(
-        ":summary means that no draws of the function are retained and cannot be combined " *
-        "with another entry, got retain = $(repr(retain))"))
-    (:probes in items) == (probes !== nothing) || throw(ArgumentError(
-        "retain contains :probes exactly when a probes matrix is supplied, got retain = " *
-        "$(repr(retain)) and " * (probes === nothing ? "probes = nothing" : "a probes matrix")))
+    length(unique(items)) == length(items) || throw(
+        ArgumentError(
+            "retain must not repeat an entry, got $(repr(retain))"
+        )
+    )
+    (:summary in items && length(items) > 1) && throw(
+        ArgumentError(
+            ":summary means that no draws of the function are retained and cannot be combined " *
+                "with another entry, got retain = $(repr(retain))"
+        )
+    )
+    (:probes in items) == (probes !== nothing) || throw(
+        ArgumentError(
+            "retain contains :probes exactly when a probes matrix is supplied, got retain = " *
+                "$(repr(retain)) and " * (probes === nothing ? "probes = nothing" : "a probes matrix")
+        )
+    )
     # Stored in a fixed order, whatever order the caller wrote.
     return Tuple(item for item in _RETAIN_OPTIONS if item in items)
 end
@@ -170,25 +197,29 @@ end
 # a retained draw (no probes). `phase[d]` is `:gfr` or `:burnin`. With a
 # sampled leaf variance (backlog gap 1) its draws are kept too, on the
 # transformed scale as `BARTFit.leaf_variance`; `nothing` for a fixed one.
-struct _WarmupDraws{T<:AbstractFloat}
+struct _WarmupDraws{T <: AbstractFloat}
     phase::Vector{Symbol}
     sigma::Matrix{T}
-    fitted_draws::Union{Nothing,Array{T,3}}
-    forests::Union{Nothing,Vector{_ForestDraws{T}}}
+    fitted_draws::Union{Nothing, Array{T, 3}}
+    forests::Union{Nothing, Vector{_ForestDraws{T}}}
     nleaves::Matrix{Int}
     depth_sum::Matrix{Int}
-    varcounts::Array{Int,3}
-    leaf_variance::Union{Nothing,Matrix{Float64}}
+    varcounts::Array{Int, 3}
+    leaf_variance::Union{Nothing, Matrix{Float64}}
 end
 
 function Base.:(==)(a::_WarmupDraws, b::_WarmupDraws)
     return a.phase == b.phase && isequal(a.sigma, b.sigma) &&
-           _same_optional(a.fitted_draws, b.fitted_draws) &&
-           (a.forests === nothing) == (b.forests === nothing) &&
-           (a.forests === nothing || (length(a.forests) == length(b.forests) &&
-             all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests)))) &&
-           a.nleaves == b.nleaves && a.depth_sum == b.depth_sum && a.varcounts == b.varcounts &&
-           _same_optional(a.leaf_variance, b.leaf_variance)
+        _same_optional(a.fitted_draws, b.fitted_draws) &&
+        (a.forests === nothing) == (b.forests === nothing) &&
+        (
+        a.forests === nothing || (
+            length(a.forests) == length(b.forests) &&
+                all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests))
+        )
+    ) &&
+        a.nleaves == b.nleaves && a.depth_sum == b.depth_sum && a.varcounts == b.varcounts &&
+        _same_optional(a.leaf_variance, b.leaf_variance)
 end
 
 # ─── Final chain state ──────────────────────────────────────────────────────
@@ -202,7 +233,7 @@ end
 # the group log-probabilities and the concentration (empty and zero
 # otherwise). Probit and logit latents are not state: every sweep redraws
 # them given the trees.
-struct _ChainState{T<:AbstractFloat}
+struct _ChainState{T <: AbstractFloat}
     trees::_ForestDraws{T}
     sigma2::T
     tau2::T
@@ -216,7 +247,7 @@ end
 # gave entry `e`, in the units of `X`. The same for the probes, whose
 # entries take the training values when `probes_shared` (a probe matrix
 # equal to `X`, missing entries included).
-struct _HotDeckRecord{T<:AbstractFloat}
+struct _HotDeckRecord{T <: AbstractFloat}
     rows::Vector{Int}
     columns::Vector{Int}
     values::Matrix{T}
@@ -238,9 +269,11 @@ function _ChainState(sampler)
     end
     _trim!(forest)
     split = sampler.split
-    return _ChainState{T}(forest, sampler.sigma2, sampler.tau2,
+    return _ChainState{T}(
+        forest, sampler.sigma2, sampler.tau2,
         split.dirichlet ? copy(split.log_s) : Float64[],
-        split.dirichlet ? split.concentration : 0.0)
+        split.dirichlet ? split.concentration : 0.0
+    )
 end
 
 Base.:(==)(a::_ChainState, b::_ChainState) =
@@ -342,12 +375,12 @@ julia> fit.model_fingerprint == model_fingerprint(fit.model)
 true
 ```
 """
-struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
+struct BARTFit{T <: AbstractFloat, B <: Unsigned, M <: AbstractModelConfig}
     model::M
     transition::TransitionConfig
     model_fingerprint::String
     transition_fingerprint::String
-    data::BARTData{T,B}
+    data::BARTData{T, B}
     y::Vector{T}
     sigest::Float64
     sigest_method::Symbol
@@ -355,44 +388,44 @@ struct BARTFit{T<:AbstractFloat,B<:Unsigned,M<:AbstractModelConfig}
     sigma::Matrix{T}
     fitted_mean::Vector{T}
     fitted_sd::Vector{T}
-    fitted_draws::Union{Nothing,Array{T,3}}
-    probes::Union{Nothing,Matrix{T}}
-    probe_draws::Union{Nothing,Array{T,3}}
-    probe_mean::Union{Nothing,Vector{T}}
-    probe_sd::Union{Nothing,Vector{T}}
-    forests::Union{Nothing,Vector{_ForestDraws{T}}}
+    fitted_draws::Union{Nothing, Array{T, 3}}
+    probes::Union{Nothing, Matrix{T}}
+    probe_draws::Union{Nothing, Array{T, 3}}
+    probe_mean::Union{Nothing, Vector{T}}
+    probe_sd::Union{Nothing, Vector{T}}
+    forests::Union{Nothing, Vector{_ForestDraws{T}}}
     nleaves::Matrix{Int}
     depth_sum::Matrix{Int}
-    varcounts::Array{Int,3}
-    move_counts::NamedTuple{_MOVE_COUNT_NAMES,NTuple{12,Vector{Int}}}
+    varcounts::Array{Int, 3}
+    move_counts::NamedTuple{_MOVE_COUNT_NAMES, NTuple{12, Vector{Int}}}
     nsweeps::Vector{Int}
-    split_probabilities::Union{Nothing,Array{Float64,3}}
-    concentration::Union{Nothing,Matrix{Float64}}
-    weights::Union{Nothing,Vector{T}}
+    split_probabilities::Union{Nothing, Array{Float64, 3}}
+    concentration::Union{Nothing, Matrix{Float64}}
+    weights::Union{Nothing, Vector{T}}
     weight_convention::Symbol
     # Superset gap 18: per-row offsets in original units, or `nothing`.
-    offset::Union{Nothing,Vector{T}}
+    offset::Union{Nothing, Vector{T}}
     # Superset gap 28: kept grow-from-root and burn-in draws, or `nothing`.
-    warmup::Union{Nothing,_WarmupDraws{T}}
-    leaf_variance::Union{Nothing,Matrix{Float64}}
+    warmup::Union{Nothing, _WarmupDraws{T}}
+    leaf_variance::Union{Nothing, Matrix{Float64}}
     # Gap 6: the hot-deck imputation of each chain (fit format 9), or
     # `nothing` for a fit without missing predictors.
-    imputation::Union{Nothing,_HotDeckRecord{T}}
+    imputation::Union{Nothing, _HotDeckRecord{T}}
     # Gap 12: the final state of each chain, read by `resume`, or `nothing`
     # in a record older than fit format 5.
-    final_state::Union{Nothing,Vector{_ChainState{T}}}
+    final_state::Union{Nothing, Vector{_ChainState{T}}}
 end
 
 # Everything the chains write into while sampling. Each chain writes only the
 # slices of its own index, so the chains can run on different threads.
-struct _Output{T<:AbstractFloat,B<:Unsigned}
+struct _Output{T <: AbstractFloat, B <: Unsigned}
     transform::ResponseTransform{T}
     # Binary: values are stored as probabilities F(offset + f), with F the
     # normal (probit) or logistic (logit) distribution function.
     probit::Bool
     offset::Float64
     logit::Bool
-    split::Array{Float64,3}
+    split::Array{Float64, 3}
     concentration::Matrix{Float64}
     keep_trees::Bool
     keep_fitted::Bool
@@ -400,28 +433,32 @@ struct _Output{T<:AbstractFloat,B<:Unsigned}
     sigma::Matrix{T}
     fit_sum::Matrix{Float64}
     fit_sumsq::Matrix{Float64}
-    fitted_draws::Array{T,3}
+    fitted_draws::Array{T, 3}
     # The bins of the probes for each chain (the same matrix for every chain
     # unless the hot deck imputed missing probe entries per chain).
     probe_bins::Vector{Matrix{B}}
     probe_sum::Matrix{Float64}
     probe_sumsq::Matrix{Float64}
-    probe_draws::Array{T,3}
+    probe_draws::Array{T, 3}
     forests::Vector{_ForestDraws{T}}
     nleaves::Matrix{Int}
     depth_sum::Matrix{Int}
-    varcounts::Array{Int,3}
+    varcounts::Array{Int, 3}
     # The draws of a sampled leaf variance (0 x 0 for a fixed one).
     leaf_variance::Matrix{Float64}
 end
 
-function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
-    nchains::Int, retain::Tuple, probe_bins::Matrix{B}, ngroups::Int) where {T,B}
+function _Output(
+        data::BARTData{T, B}, model::AbstractModelConfig, nsave::Int,
+        nchains::Int, retain::Tuple, probe_bins::Matrix{B}, ngroups::Int
+    ) where {T, B}
     return _Output(data, model, nsave, nchains, retain, fill(probe_bins, nchains), ngroups)
 end
 
-function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
-    nchains::Int, retain::Tuple, probe_bins::Vector{Matrix{B}}, ngroups::Int) where {T,B}
+function _Output(
+        data::BARTData{T, B}, model::AbstractModelConfig, nsave::Int,
+        nchains::Int, retain::Tuple, probe_bins::Vector{Matrix{B}}, ngroups::Int
+    ) where {T, B}
     n, p = size(data.bins)
     ntrees = model.ntrees
     length(probe_bins) == nchains || error("internal: one probe bin matrix per chain")
@@ -430,7 +467,8 @@ function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
     keep_fitted = :fitted in retain
     keep_probes = :probes in retain
     probit = model isa _BinaryConfig
-    return _Output{T,B}(data.transform, probit, probit ? model.offset : 0.0,
+    return _Output{T, B}(
+        data.transform, probit, probit ? model.offset : 0.0,
         model isa LogitModelConfig,
         zeros(nsave, nchains, ngroups), zeros(ngroups > 0 ? nsave : 0, nchains),
         keep_trees, keep_fitted, keep_probes,
@@ -441,7 +479,8 @@ function _Output(data::BARTData{T,B}, model::AbstractModelConfig, nsave::Int,
         [_ForestDraws{T}(ntrees, keep_trees ? nsave : 0) for _ in 1:nchains],
         zeros(Int, nsave, nchains), zeros(Int, nsave, nchains),
         zeros(Int, nsave, nchains, p),
-        _samples_leaf_variance(model) ? zeros(nsave, nchains) : zeros(0, 0))
+        _samples_leaf_variance(model) ? zeros(nsave, nchains) : zeros(0, 0)
+    )
 end
 
 # The depth of a tree: the largest depth of a node in use.
@@ -455,8 +494,10 @@ function _tree_depth(tree::Tree)
 end
 
 # Store the current state of `sampler` as draw `draw` of chain `chain`.
-function _save_draw!(output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
-    chain::Int) where {T}
+function _save_draw!(
+        output::_Output{T}, sampler::BARTSampler{T}, draw::Int,
+        chain::Int
+    ) where {T}
     transform = output.transform
     output.probit ||
         (output.sigma[draw, chain] = sigma_to_original(transform, sqrt(sampler.sigma2)))
@@ -531,8 +572,10 @@ end
 # Pooled mean and standard deviation, in original units, from per-chain sums
 # accumulated on the transformed scale (where magnitudes are of order one, so
 # the subtraction below loses little).
-function _pooled_moments(transform::ResponseTransform{T}, sums::Matrix{Float64},
-    sumsqs::Matrix{Float64}, ndraws::Int) where {T}
+function _pooled_moments(
+        transform::ResponseTransform{T}, sums::Matrix{Float64},
+        sumsqs::Matrix{Float64}, ndraws::Int
+    ) where {T}
     count = size(sums, 1)
     mean = Vector{T}(undef, count)
     sd = Vector{T}(undef, count)
@@ -553,29 +596,37 @@ function _pooled_moments(transform::ResponseTransform{T}, sums::Matrix{Float64},
 end
 
 # Where kept warm-up draws go: their output and which sweeps are kept.
-struct _WarmOutput{O<:_Output}
+struct _WarmOutput{O <: _Output}
     output::O
     keep_gfr::Bool
     keep_burnin::Bool
 end
 
-function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
-    nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing,_WarmOutput} = nothing;
-    subsample::Union{Nothing,Int} = nothing, nosplit_penalty::Float64 = 1.0)
+function _run_chain!(
+        output::_Output, sampler::BARTSampler, chain::Int, ngfr::Int,
+        nburn::Int, nsave::Int, nthin::Int, warm::Union{Nothing, _WarmOutput} = nothing;
+        subsample::Union{Nothing, Int} = nothing, nosplit_penalty::Float64 = 1.0
+    )
     if warm === nothing
         # The approximate warm start (M10); with ngfr = 0 nothing is drawn, so
         # the chain is exactly the one of a run without it.
-        ngfr > 0 && grow_from_root!(sampler, ngfr; num_features_subsample = subsample,
-            nosplit_penalty = nosplit_penalty)
+        ngfr > 0 && grow_from_root!(
+            sampler, ngfr; num_features_subsample = subsample,
+            nosplit_penalty = nosplit_penalty
+        )
         sample!(sampler, nburn)
     else
         # The same sweeps one at a time, each saved after it is run when its
         # phase is kept (saving reads the state and draws no random number).
         row = 0
         if warm.keep_gfr && ngfr > 0
-            sampler.prior.grid && throw(NotImplementedError("constraint_policy of " *
-                "grow_from_root!", repr(sampler.prior.constraint_policy),
-                ":local_legal_rule_prior"))
+            sampler.prior.grid && throw(
+                NotImplementedError(
+                    "constraint_policy of " *
+                        "grow_from_root!", repr(sampler.prior.constraint_policy),
+                    ":local_legal_rule_prior"
+                )
+            )
             workspace = _GFRWorkspace(sampler.data; nosplit_penalty = nosplit_penalty)
             for _ in 1:ngfr
                 _gfr_sweep!(sampler, workspace, subsample)
@@ -583,8 +634,10 @@ function _run_chain!(output::_Output, sampler::BARTSampler, chain::Int, ngfr::In
                 _save_draw!(warm.output, sampler, row, chain)
             end
         elseif ngfr > 0
-            grow_from_root!(sampler, ngfr; num_features_subsample = subsample,
-                nosplit_penalty = nosplit_penalty)
+            grow_from_root!(
+                sampler, ngfr; num_features_subsample = subsample,
+                nosplit_penalty = nosplit_penalty
+            )
         end
         for _ in 1:nburn
             sample!(sampler, 1)
@@ -816,28 +869,41 @@ julia> fit == bart(X, y; ntrees = 20, nburn = 50, nsave = 50, seed = 7)
 true
 ```
 """
-function bart(X::AbstractMatrix, y::AbstractVector;
-    nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, ngfr = 0, seed = nothing, rng = nothing,
-    retain = :trees, probes = nothing, sigest = nothing, float_type = Float64,
-    cutpoints = nothing, response_transform = nothing, feature_names = nothing,
-    preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
-    grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
-    initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
-    initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
-    num_features_subsample = nothing, nosplit_penalty = 1.0, row_block = nothing,
-    missing_values = :error, kwargs...)
+function bart(
+        X::AbstractMatrix, y::AbstractVector;
+        nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, ngfr = 0, seed = nothing, rng = nothing,
+        retain = :trees, probes = nothing, sigest = nothing, float_type = Float64,
+        cutpoints = nothing, response_transform = nothing, feature_names = nothing,
+        preprocessing = nothing, outcome::AbstractOutcome = GaussianOutcome(),
+        grow_weight = 0.5, prune_weight = 0.5, change_weight = 0.0, swap_weight = 0.0,
+        initial_sigma2 = nothing, weights = nothing, weight_convention = :precision,
+        initial_trees = nothing, offset = nothing, keep_burnin = false, keep_gfr = false,
+        num_features_subsample = nothing, nosplit_penalty = 1.0, row_block = nothing,
+        missing_values = :error, kwargs...
+    )
     for key in keys(kwargs)
-        key in (:chain, :prior_only, :labels) && throw(ArgumentError(
-            "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
-            "$(repr(kwargs[key]))"))
+        key in (:chain, :prior_only, :labels) && throw(
+            ArgumentError(
+                "$key is an option of BARTSampler and cannot be passed to bart, got $key = " *
+                    "$(repr(kwargs[key]))"
+            )
+        )
     end
-    _check_forwarded_keywords(kwargs,
-        filter(!in((:chain, :prior_only, :labels)), _SAMPLER_KEYWORDS), "bart")
+    _check_forwarded_keywords(
+        kwargs,
+        filter(!in((:chain, :prior_only, :labels)), _SAMPLER_KEYWORDS), "bart"
+    )
     retained = _check_retain(retain, probes)
-    keep_burnin isa Bool || throw(ArgumentError(
-        "keep_burnin must be true or false, got $(repr(keep_burnin))"))
-    keep_gfr isa Bool || throw(ArgumentError(
-        "keep_gfr must be true or false, got $(repr(keep_gfr))"))
+    keep_burnin isa Bool || throw(
+        ArgumentError(
+            "keep_burnin must be true or false, got $(repr(keep_burnin))"
+        )
+    )
+    keep_gfr isa Bool || throw(
+        ArgumentError(
+            "keep_gfr must be true or false, got $(repr(keep_gfr))"
+        )
+    )
     probit = outcome isa _BinaryOutcome
     labels = nothing
     offsets = nothing
@@ -851,40 +917,59 @@ function bart(X::AbstractMatrix, y::AbstractVector;
         prepared = nothing
     end
     if offset !== nothing
-        probit && throw(NotImplementedError("offset", "per-row offsets with a " *
-            "$(_link_name(outcome)) outcome in bart", "offset = nothing with a binary " *
-            "outcome (its outcome type takes a common offset; set_offset! sets per-row " *
-            "offsets on a BARTSampler)"))
-        :probes in retained && throw(ArgumentError(
-            "offset cannot be combined with retain = :probes, whose rows have no offset; " *
-            "use predict(fit, probes; offset) instead"))
+        probit && throw(
+            NotImplementedError(
+                "offset", "per-row offsets with a " *
+                    "$(_link_name(outcome)) outcome in bart", "offset = nothing with a binary " *
+                    "outcome (its outcome type takes a common offset; set_offset! sets per-row " *
+                    "offsets on a BARTSampler)"
+            )
+        )
+        :probes in retained && throw(
+            ArgumentError(
+                "offset cannot be combined with retain = :probes, whose rows have no offset; " *
+                    "use predict(fit, probes; offset) instead"
+            )
+        )
         offsets = _check_offsets(_check_float_type(float_type), offset, length(y))
     end
     if probit
-        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
-            "noise scale; sigest must not be given, got $(repr(sigest))"))
-        response_transform === nothing || throw(ArgumentError("a $(_link_name(outcome)) " *
-            "model has no response transform, got $(repr(response_transform))"))
+        sigest === nothing || throw(
+            ArgumentError(
+                "a $(_link_name(outcome)) model has no " *
+                    "noise scale; sigest must not be given, got $(repr(sigest))"
+            )
+        )
+        response_transform === nothing || throw(
+            ArgumentError(
+                "a $(_link_name(outcome)) " *
+                    "model has no response transform, got $(repr(response_transform))"
+            )
+        )
         labels = _check_binary_labels(y)
         F = _check_float_type(float_type)
         working = F[b ? one(F) : zero(F) for b in labels]
-        data_keywords = (; float_type = float_type, cutpoints = cutpoints,
+        data_keywords = (;
+            float_type = float_type, cutpoints = cutpoints,
             response_transform = ResponseTransform{F}(0, 1), feature_names = feature_names,
-            preprocessing = preprocessing)
+            preprocessing = preprocessing,
+        )
         sigest_value, sigest_method = (NaN, :not_applicable)
     else
         # With offsets, the response transform and the default noise scale are
         # calibrated on `y - offset`, what the trees fit.
         working = offsets === nothing ? y :
-                  _materialize_vector(eltype(offsets), "y", y) .- offsets
-        data_keywords = (; float_type = float_type, cutpoints = cutpoints,
+            _materialize_vector(eltype(offsets), "y", y) .- offsets
+        data_keywords = (;
+            float_type = float_type, cutpoints = cutpoints,
             response_transform = response_transform, feature_names = feature_names,
-            preprocessing = preprocessing)
+            preprocessing = preprocessing,
+        )
         # With the hot deck, the default noise scale is estimated from the
         # complete rows (R BART's order of a fit; gap 6).
         sigest_value, sigest_method = prepared === nothing ?
-                                      _resolve_sigest(X, working, sigest) :
-                                      _hotdeck_sigest(prepared, working, sigest)
+            _resolve_sigest(X, working, sigest) :
+            _hotdeck_sigest(prepared, working, sigest)
     end
     realized_seed = _resolve_seed(seed, rng)
     chain_data = nothing
@@ -892,58 +977,86 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     if prepared === nothing
         data = BARTData(X, working; data_keywords...)
     else
-        completed = [_hotdeck_complete(prepared, realized_seed, chain)
-                     for chain in 1:_check_integer("nchains", nchains; min = 1)]
-        chain_data = [_hotdeck_data(prepared, c.X, working; data_keywords...)
-                      for c in completed]
+        completed = [
+            _hotdeck_complete(prepared, realized_seed, chain)
+                for chain in 1:_check_integer("nchains", nchains; min = 1)
+        ]
+        chain_data = [
+            _hotdeck_data(prepared, c.X, working; data_keywords...)
+                for c in completed
+        ]
         data = chain_data[1]
         probes === nothing || (chain_probes = [c.probes for c in completed])
     end
     T = typeof(data.transform.offset)
-    chain_keywords = (; outcome = outcome, labels = labels, grow_weight = grow_weight,
+    chain_keywords = (;
+        outcome = outcome, labels = labels, grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, initial_sigma2 = initial_sigma2, weights = weights,
         weight_convention = weight_convention, row_block = row_block,
-        (offsets === nothing ? (;) : (; offset_sha256 = _weights_digest(offsets)))...)
-    first_sampler = _sampler(data, sigest_value, sigest_method; seed = realized_seed,
-        chain = 1, chain_keywords..., kwargs...)
+        (offsets === nothing ? (;) : (; offset_sha256 = _weights_digest(offsets)))...,
+    )
+    first_sampler = _sampler(
+        data, sigest_value, sigest_method; seed = realized_seed,
+        chain = 1, chain_keywords..., kwargs...
+    )
     model = first_sampler.model
     start = initial_trees === nothing ? nothing :
-            _check_initial_trees(initial_trees, T, model.ntrees)
-    transition = TransitionConfig(; seed = realized_seed,
+        _check_initial_trees(initial_trees, T, model.ntrees)
+    transition = TransitionConfig(;
+        seed = realized_seed,
         initial_sigma2 = Float64(first_sampler.sigma2), grow_weight = grow_weight,
         prune_weight = prune_weight, change_weight = change_weight,
         swap_weight = swap_weight, nburn = nburn, nsave = nsave, nthin = nthin,
         nchains = nchains, ngfr = ngfr,
-        num_features_subsample = _check_features_subsample("num_features_subsample",
-            num_features_subsample, size(data.bins, 2)),
+        num_features_subsample = _check_features_subsample(
+            "num_features_subsample",
+            num_features_subsample, size(data.bins, 2)
+        ),
         nosplit_penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty),
         initialization = start === nothing ? :root_only : :supplied_ensemble,
         initial_trees_sha256 = start === nothing ? nothing : _ensemble_digest(start),
-        row_block = row_block, sparse_augment = _sparse_augment(model))
+        row_block = row_block, sparse_augment = _sparse_augment(model)
+    )
     if transition.ngfr > 0 && first_sampler.prior.grid
-        throw(NotImplementedError("constraint_policy with ngfr > 0",
-            repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"))
+        throw(
+            NotImplementedError(
+                "constraint_policy with ngfr > 0",
+                repr(first_sampler.prior.constraint_policy), ":local_legal_rule_prior"
+            )
+        )
     end
     if transition.ngfr > 0 && _samples_leaf_variance(model)
-        throw(NotImplementedError("sample_leaf_scale with ngfr > 0",
-            repr(kwargs[:sample_leaf_scale]), "sample_leaf_scale = false with ngfr > 0"))
+        throw(
+            NotImplementedError(
+                "sample_leaf_scale with ngfr > 0",
+                repr(kwargs[:sample_leaf_scale]), "sample_leaf_scale = false with ngfr > 0"
+            )
+        )
     end
     imputation = nothing
     if chain_data === nothing
         samplers = [first_sampler]
         for chain in 2:transition.nchains
-            push!(samplers, _sampler(data, sigest_value, sigest_method; seed = realized_seed,
-                chain = chain, chain_keywords..., kwargs...))
+            push!(
+                samplers, _sampler(
+                    data, sigest_value, sigest_method; seed = realized_seed,
+                    chain = chain, chain_keywords..., kwargs...
+                )
+            )
         end
     else
         # Every chain samples its own completed data under one model record,
         # which states the imputation.
         model = _with_model_fields(model; missing_predictors = :hotdeck_per_chain)
         realized = Base.structdiff(NamedTuple(kwargs), NamedTuple{(:sample_leaf_scale,)})
-        samplers = [_sampler(chain_data[chain], sigest_value, sigest_method;
-            seed = realized_seed, chain = chain, chain_keywords..., realized...,
-            realized_model = model) for chain in 1:transition.nchains]
+        samplers = [
+            _sampler(
+                chain_data[chain], sigest_value, sigest_method;
+                seed = realized_seed, chain = chain, chain_keywords..., realized...,
+                realized_model = model
+            ) for chain in 1:transition.nchains
+        ]
         imputation = _hotdeck_record(prepared, chain_data, completed, T)
         probes === nothing || (probes = T.(prepared.probe_values))
     end
@@ -952,59 +1065,83 @@ function bart(X::AbstractMatrix, y::AbstractVector;
     start === nothing || foreach(sampler -> _set_initial_trees!(sampler, start), samplers)
 
     y_original = probit ? copy(data.y) : _materialize_vector(T, "y", y)
-    return _run_and_assemble(data, model, transition, samplers, retained, probes, keep_gfr,
+    return _run_and_assemble(
+        data, model, transition, samplers, retained, probes, keep_gfr,
         keep_burnin, offsets, y_original, sigest_value, sigest_method, weights !== nothing;
-        imputation = imputation, chain_probes = chain_probes)
+        imputation = imputation, chain_probes = chain_probes
+    )
 end
 
 # Run the chains of `samplers` (one per chain, at their starting states) under
 # `transition` and assemble the fit; shared by `bart` and `resume`.
-function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
-    transition::TransitionConfig, samplers::Vector{<:BARTSampler}, retained, probes,
-    keep_gfr::Bool, keep_burnin::Bool, offsets, y_original, sigest_value, sigest_method,
-    has_weights::Bool; imputation = nothing, chain_probes = nothing)
+function _run_and_assemble(
+        data::BARTData, model::AbstractModelConfig,
+        transition::TransitionConfig, samplers::Vector{<:BARTSampler}, retained, probes,
+        keep_gfr::Bool, keep_burnin::Bool, offsets, y_original, sigest_value, sigest_method,
+        has_weights::Bool; imputation = nothing, chain_probes = nothing
+    )
     T = typeof(data.transform.offset)
     first_sampler = samplers[1]
     # With the hot deck (gap 6) the probes are recorded as given, with `NaN`
     # at missing entries, and each chain bins its own completed copy.
     probe_matrix = probes === nothing ? nothing : chain_probes !== nothing ? probes : begin
-        probes isa AbstractMatrix || throw(ArgumentError(
-            "probes must be an AbstractMatrix with the columns of X, got $(typeof(probes))"))
-        size(probes, 2) == size(data.bins, 2) || throw(ArgumentError(
-            "probes must have the $(size(data.bins, 2)) columns of X, got size " *
-            "$(size(probes))"))
-        _materialize_matrix(T, "probes", probes)
-    end
+            probes isa AbstractMatrix || throw(
+                ArgumentError(
+                    "probes must be an AbstractMatrix with the columns of X, got $(typeof(probes))"
+                )
+            )
+            size(probes, 2) == size(data.bins, 2) || throw(
+                ArgumentError(
+                    "probes must have the $(size(data.bins, 2)) columns of X, got size " *
+                    "$(size(probes))"
+                )
+            )
+            _materialize_matrix(T, "probes", probes)
+        end
     probe_bins = probe_matrix === nothing ?
-                 similar(data.bins, 0, size(data.bins, 2)) :
-                 chain_probes !== nothing ? [bin_predictors(data, M) for M in chain_probes] :
-                 bin_predictors(data, probe_matrix)
+        similar(data.bins, 0, size(data.bins, 2)) :
+        chain_probes !== nothing ? [bin_predictors(data, M) for M in chain_probes] :
+        bin_predictors(data, probe_matrix)
     ngroups = first_sampler.split.dirichlet ? length(first_sampler.split.log_s) : 0
-    output = _Output(data, model, transition.nsave, transition.nchains, retained,
-        probe_bins, ngroups)
+    output = _Output(
+        data, model, transition.nsave, transition.nchains, retained,
+        probe_bins, ngroups
+    )
 
     warm = nothing
     if keep_burnin || keep_gfr
         nwarm = (keep_gfr ? transition.ngfr : 0) + (keep_burnin ? transition.nburn : 0)
         warm_retain = Tuple(item for item in retained if item in (:trees, :fitted))
-        warm = _WarmOutput(_Output(data, model, nwarm, transition.nchains, warm_retain,
-                similar(data.bins, 0, size(data.bins, 2)), ngroups), keep_gfr, keep_burnin)
+        warm = _WarmOutput(
+            _Output(
+                data, model, nwarm, transition.nchains, warm_retain,
+                similar(data.bins, 0, size(data.bins, 2)), ngroups
+            ), keep_gfr, keep_burnin
+        )
     end
     counts = _run_chains!(output, samplers, transition, warm)
     output.keep_trees && foreach(_trim!, output.forests)
     warmup = warm === nothing ? nothing : _warmup_draws(warm, transition, offsets)
 
     ndraws = transition.nsave * transition.nchains
-    fitted_mean, fitted_sd = _pooled_moments(data.transform, output.fit_sum,
-        output.fit_sumsq, ndraws)
+    fitted_mean, fitted_sd = _pooled_moments(
+        data.transform, output.fit_sum,
+        output.fit_sumsq, ndraws
+    )
     offsets === nothing || _add_offsets!(output, fitted_mean, offsets)
     probe_mean, probe_sd = probe_matrix === nothing ? (nothing, nothing) :
-                           _pooled_moments(data.transform, output.probe_sum,
-        output.probe_sumsq, ndraws)
-    move_totals = NamedTuple{_MOVE_COUNT_NAMES}(ntuple(
-        index -> [counts[chain][index] for chain in eachindex(counts)],
-        length(_MOVE_COUNT_NAMES)))
-    return BARTFit{T,eltype(data.bins),typeof(model)}(model, transition,
+        _pooled_moments(
+            data.transform, output.probe_sum,
+            output.probe_sumsq, ndraws
+        )
+    move_totals = NamedTuple{_MOVE_COUNT_NAMES}(
+        ntuple(
+            index -> [counts[chain][index] for chain in eachindex(counts)],
+            length(_MOVE_COUNT_NAMES)
+        )
+    )
+    return BARTFit{T, eltype(data.bins), typeof(model)}(
+        model, transition,
         model_fingerprint(model),
         transition_fingerprint(transition), data, y_original, sigest_value, sigest_method,
         retained, output.sigma, fitted_mean, fitted_sd,
@@ -1017,18 +1154,23 @@ function _run_and_assemble(data::BARTData, model::AbstractModelConfig,
         has_weights ? copy(first_sampler.raw_weights) : nothing,
         first_sampler.weight_convention, offsets, warmup,
         isempty(output.leaf_variance) ? nothing : output.leaf_variance, imputation,
-        [_ChainState(sampler) for sampler in samplers])
+        [_ChainState(sampler) for sampler in samplers]
+    )
 end
 
 function _warmup_draws(warm::_WarmOutput, transition::TransitionConfig, offsets)
     o = warm.output
     o.keep_trees && foreach(_trim!, o.forests)
     offsets === nothing || _add_offsets!(o, zeros(eltype(o.sigma), 0), offsets; mean = false)
-    phase = vcat(fill(:gfr, warm.keep_gfr ? transition.ngfr : 0),
-        fill(:burnin, warm.keep_burnin ? transition.nburn : 0))
-    return _WarmupDraws(phase, o.sigma, o.keep_fitted ? o.fitted_draws : nothing,
+    phase = vcat(
+        fill(:gfr, warm.keep_gfr ? transition.ngfr : 0),
+        fill(:burnin, warm.keep_burnin ? transition.nburn : 0)
+    )
+    return _WarmupDraws(
+        phase, o.sigma, o.keep_fitted ? o.fitted_draws : nothing,
         o.keep_trees ? o.forests : nothing, o.nleaves, o.depth_sum, o.varcounts,
-        isempty(o.leaf_variance) ? nothing : o.leaf_variance)
+        isempty(o.leaf_variance) ? nothing : o.leaf_variance
+    )
 end
 
 # The sampler of `bart(...; offset)`: its data were built from `y - offset`,
@@ -1048,12 +1190,14 @@ end
 # The fitted values of a fit with offsets describe the mean of `y_i`: the
 # offset is added to the pooled mean and to every retained draw at the
 # training rows (the standard deviation is unchanged).
-function _add_offsets!(output::_Output{T}, fitted_mean::Vector{T},
-    offsets::Vector{T}; mean::Bool = true) where {T}
+function _add_offsets!(
+        output::_Output{T}, fitted_mean::Vector{T},
+        offsets::Vector{T}; mean::Bool = true
+    ) where {T}
     mean && (fitted_mean .+= offsets)
     if output.keep_fitted
         for i in eachindex(offsets), chain in axes(output.fitted_draws, 2),
-            draw in axes(output.fitted_draws, 1)
+                draw in axes(output.fitted_draws, 1)
             output.fitted_draws[draw, chain, i] += offsets[i]
         end
     end
@@ -1067,8 +1211,10 @@ bart(X, y; kwargs...) = _bart_nonmatrix(X, y; kwargs...)
 # reads the shared immutable data and writes only its own sampler and its own
 # slices of the output, so the result is the same however the tasks are
 # scheduled.
-function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
-    transition::TransitionConfig, warm::Union{Nothing,_WarmOutput} = nothing)
+function _run_chains!(
+        output::_Output, samplers::Vector{<:BARTSampler},
+        transition::TransitionConfig, warm::Union{Nothing, _WarmOutput} = nothing
+    )
     nburn, nsave, nthin = transition.nburn, transition.nsave, transition.nthin
     ngfr = transition.ngfr
     subsample = transition.num_features_subsample
@@ -1078,8 +1224,10 @@ function _run_chains!(output::_Output, samplers::Vector{<:BARTSampler},
     # `ntasks` tasks, its share of the threads. The draws do not depend on it.
     ntasks = max(1, fld(Threads.nthreads(), nchains))
     run(chain) = _with_row_pool(samplers[chain].workspace.rowpar, ntasks) do
-        _run_chain!(output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
-            subsample, nosplit_penalty)
+        _run_chain!(
+            output, samplers[chain], chain, ngfr, nburn, nsave, nthin, warm;
+            subsample, nosplit_penalty
+        )
     end
     if nchains == 1 || Threads.nthreads() == 1
         return [run(chain) for chain in 1:nchains]
@@ -1098,7 +1246,7 @@ end
 
 function _same_forest(a::_ForestDraws, b::_ForestDraws)
     return a.ntrees == b.ntrees && a.variable == b.variable && a.cutpoint == b.cutpoint &&
-           a.left == b.left && isequal(a.value, b.value) && a.offset == b.offset
+        a.left == b.left && isequal(a.value, b.value) && a.offset == b.offset
 end
 
 _same_optional(a, b) = (a === nothing) == (b === nothing) && (a === nothing || isequal(a, b))
@@ -1107,38 +1255,42 @@ _same_optional(a, b) = (a === nothing) == (b === nothing) && (a === nothing || i
 # draws; `isequal` on the arrays, so that the comparison is of values.
 function Base.:(==)(a::BARTFit, b::BARTFit)
     return a.model_fingerprint == b.model_fingerprint &&
-           a.transition_fingerprint == b.transition_fingerprint &&
-           a.retain == b.retain && isequal(a.sigest, b.sigest) &&
-           a.sigest_method == b.sigest_method && isequal(a.y, b.y) &&
-           isequal(a.data.y, b.data.y) && a.data.bins == b.data.bins &&
-           isequal(a.sigma, b.sigma) &&
-           isequal(a.fitted_mean, b.fitted_mean) && isequal(a.fitted_sd, b.fitted_sd) &&
-           _same_optional(a.fitted_draws, b.fitted_draws) &&
-           _same_optional(a.probes, b.probes) &&
-           _same_optional(a.probe_draws, b.probe_draws) &&
-           _same_optional(a.probe_mean, b.probe_mean) &&
-           _same_optional(a.probe_sd, b.probe_sd) &&
-           (a.forests === nothing) == (b.forests === nothing) &&
-           (a.forests === nothing || (length(a.forests) == length(b.forests) &&
-             all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests)))) &&
-           a.nleaves == b.nleaves && a.depth_sum == b.depth_sum &&
-           a.varcounts == b.varcounts && a.move_counts == b.move_counts &&
-           a.nsweeps == b.nsweeps &&
-           _same_optional(a.split_probabilities, b.split_probabilities) &&
-           _same_optional(a.concentration, b.concentration) &&
-           _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
-           _same_optional(a.offset, b.offset) && _same_optional(a.warmup, b.warmup) &&
-           _same_optional(a.leaf_variance, b.leaf_variance) &&
-           _same_optional(a.imputation, b.imputation) &&
-           _same_optional(a.final_state, b.final_state)
+        a.transition_fingerprint == b.transition_fingerprint &&
+        a.retain == b.retain && isequal(a.sigest, b.sigest) &&
+        a.sigest_method == b.sigest_method && isequal(a.y, b.y) &&
+        isequal(a.data.y, b.data.y) && a.data.bins == b.data.bins &&
+        isequal(a.sigma, b.sigma) &&
+        isequal(a.fitted_mean, b.fitted_mean) && isequal(a.fitted_sd, b.fitted_sd) &&
+        _same_optional(a.fitted_draws, b.fitted_draws) &&
+        _same_optional(a.probes, b.probes) &&
+        _same_optional(a.probe_draws, b.probe_draws) &&
+        _same_optional(a.probe_mean, b.probe_mean) &&
+        _same_optional(a.probe_sd, b.probe_sd) &&
+        (a.forests === nothing) == (b.forests === nothing) &&
+        (
+        a.forests === nothing || (
+            length(a.forests) == length(b.forests) &&
+                all(_same_forest(x, y) for (x, y) in zip(a.forests, b.forests))
+        )
+    ) &&
+        a.nleaves == b.nleaves && a.depth_sum == b.depth_sum &&
+        a.varcounts == b.varcounts && a.move_counts == b.move_counts &&
+        a.nsweeps == b.nsweeps &&
+        _same_optional(a.split_probabilities, b.split_probabilities) &&
+        _same_optional(a.concentration, b.concentration) &&
+        _same_optional(a.weights, b.weights) && a.weight_convention == b.weight_convention &&
+        _same_optional(a.offset, b.offset) && _same_optional(a.warmup, b.warmup) &&
+        _same_optional(a.leaf_variance, b.leaf_variance) &&
+        _same_optional(a.imputation, b.imputation) &&
+        _same_optional(a.final_state, b.final_state)
 end
 
 # The fit as a record older than fit format 5 holds it, without the final
 # chain states; for comparisons with such records in the tests.
-function _without_final_state(fit::BARTFit{T,B,M}) where {T,B,M}
+function _without_final_state(fit::BARTFit{T, B, M}) where {T, B, M}
     values = Any[getfield(fit, name) for name in fieldnames(BARTFit)]
     values[end] = nothing
-    return BARTFit{T,B,M}(values...)
+    return BARTFit{T, B, M}(values...)
 end
 
 Base.hash(fit::BARTFit, h::UInt) =
@@ -1171,8 +1323,11 @@ julia> size(leaf_scale(fit)), all(>(0), leaf_scale(fit))
 ```
 """
 function leaf_scale(fit::BARTFit)
-    fit.leaf_variance === nothing && throw(ArgumentError(
-        "this fit has a fixed leaf scale (it was made without sample_leaf_scale); its value " *
-        "is leaf_scale(k, ntrees) for a Gaussian model"))
+    fit.leaf_variance === nothing && throw(
+        ArgumentError(
+            "this fit has a fixed leaf scale (it was made without sample_leaf_scale); its value " *
+                "is leaf_scale(k, ntrees) for a Gaussian model"
+        )
+    )
     return sqrt.(fit.leaf_variance)
 end

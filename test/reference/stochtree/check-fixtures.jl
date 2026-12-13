@@ -35,18 +35,24 @@ include(joinpath(TEST_DIR, "reference", "stochtree", "fixture_layout.jl"))
 include(joinpath(TEST_DIR, "compat_stochtree_support.jl"))
 
 println("fixtures: ", CompatStochTreeSupport.FIXTURES)
-println("platform: ", StochTreeFixtureLayout.platform_os(), " ",
-    StochTreeFixtureLayout.platform_arch(), ", ", StochTreeFixtureLayout.libm_description())
+println(
+    "platform: ", StochTreeFixtureLayout.platform_os(), " ",
+    StochTreeFixtureLayout.platform_arch(), ", ", StochTreeFixtureLayout.libm_description()
+)
 
 const FILES = M7 ?
-    ("test_compat_stochtree_gfr.jl", "test_compat_stochtree_m7.jl",
-     "test_compat_stochtree_m7_models.jl", "test_compat_stochtree_m7_part4.jl",
-     # Backlog gap 11: the native grow-from-root leaf kernels against the
-     # engine's multivariate leaf kernels and the profile's leaf models.
-     "test_gfr_kernels.jl") :
-    ("test_compat_harness.jl", "test_compat_stochtree_kernels.jl",
-     "test_compat_stochtree_steps.jl", "test_compat_stochtree_trajectory.jl",
-     "test_compat_stochtree_posterior.jl")
+    (
+        "test_compat_stochtree_gfr.jl", "test_compat_stochtree_m7.jl",
+        "test_compat_stochtree_m7_models.jl", "test_compat_stochtree_m7_part4.jl",
+        # Backlog gap 11: the native grow-from-root leaf kernels against the
+        # engine's multivariate leaf kernels and the profile's leaf models.
+        "test_gfr_kernels.jl",
+    ) :
+    (
+        "test_compat_harness.jl", "test_compat_stochtree_kernels.jl",
+        "test_compat_stochtree_steps.jl", "test_compat_stochtree_trajectory.jl",
+        "test_compat_stochtree_posterior.jl",
+    )
 
 @testset "StochTree parity fixtures$(M7 ? " (M7)" : "")" begin
     for file in FILES

@@ -34,7 +34,7 @@ const _WG = 256
 # reduction is the same on every backend.
 _fd_ngroups(n::Int) = clamp(cld(n, _WG * 16), 1, 1024)
 
-struct _FDKernel{T,I,BK,VT,MI,MB,VI,MT,MT2} <: BART._FDEngine
+struct _FDKernel{T, I, BK, VT, MI, MB, VI, MT, MT2} <: BART._FDEngine
     backend::BK
     y::VT
     residual::VT
@@ -57,22 +57,31 @@ end
 BART._fd_engine_name(e::_FDKernel) = "KernelAbstractions " * string(nameof(typeof(e.backend)))
 
 function _fd_check_backend(device::KA.Backend, ::Type{T}) where {T}
-    T === Float64 && !KA.supports_float64(device) && throw(ArgumentError(
-        "device $(nameof(typeof(device))) has no Float64 support; use float_type = Float32"))
+    T === Float64 && !KA.supports_float64(device) && throw(
+        ArgumentError(
+            "device $(nameof(typeof(device))) has no Float64 support; use float_type = Float32"
+        )
+    )
     return nothing
 end
 
-function BART._fd_engine(device::KA.Backend, ::Type{T}, ::Type{I}, data::BART.BARTData,
-    ntrees::Int, maxslots::Int) where {T,I}
+function BART._fd_engine(
+        device::KA.Backend, ::Type{T}, ::Type{I}, data::BART.BARTData,
+        ntrees::Int, maxslots::Int
+    ) where {T, I}
     n = length(data.y)
-    return _fd_kernel_engine(device, T, I, data.y, data.bins, ntrees, maxslots,
-        _fd_ngroups(n))
+    return _fd_kernel_engine(
+        device, T, I, data.y, data.bins, ntrees, maxslots,
+        _fd_ngroups(n)
+    )
 end
 
 # The engine of one device holding the rows `y`, `bins` and running `ngroups`
 # work groups over them (a grid-stride loop of stride `ngroups * _WG`).
-function _fd_kernel_engine(device::KA.Backend, ::Type{T}, ::Type{I}, yrows::AbstractVector,
-    binrows::AbstractMatrix, ntrees::Int, maxslots::Int, ngroups::Int) where {T,I}
+function _fd_kernel_engine(
+        device::KA.Backend, ::Type{T}, ::Type{I}, yrows::AbstractVector,
+        binrows::AbstractMatrix, ntrees::Int, maxslots::Int, ngroups::Int
+    ) where {T, I}
     _fd_check_backend(device, T)
     n = length(yrows)
     # `maxslots = 2^max_depth`, the most leaves a tree can have.
@@ -89,20 +98,26 @@ function _fd_kernel_engine(device::KA.Backend, ::Type{T}, ::Type{I}, yrows::Abst
     partial_count = KA.zeros(device, Int32, ngroups)
     leafbuf = KA.zeros(device, T, nnodes, ntrees)
     KA.synchronize(device)
-    return _FDKernel{T,I,typeof(device),typeof(y),typeof(index),typeof(bins),
-        typeof(params),typeof(partial),typeof(leafbuf)}(device, y, residual, index, bins,
+    return _FDKernel{
+        T, I, typeof(device), typeof(y), typeof(index), typeof(bins),
+        typeof(params), typeof(partial), typeof(leafbuf),
+    }(
+        device, y, residual, index, bins,
         params, tables, delta, partial, partial_count, leafbuf, zeros(Int32, 8),
         zeros(Int32, 2 * nnodes), zeros(T, max(maxslots, 1), ngroups), zeros(Int32, ngroups),
-        ngroups, nnodes)
+        ngroups, nnodes
+    )
 end
 
 # One pass over the rows. `MODE = 0`: apply the decision on the previous tree
 # (if `prev > 0`), then route the current tree through its proposed grow and
 # sum the residuals by slot, counting the rows of `count_node`. `MODE = 1`:
 # apply the decision on the previous tree and sum the squared residuals.
-@kernel function _fd_pass_kernel!(partial, partial_count, residual, index, @Const(bins),
-    @Const(params), @Const(tables), @Const(delta), n::Int, G::Int, nnodes::Int, ::Val{S},
-    ::Val{W}, ::Val{MODE}) where {S,W,MODE}
+@kernel function _fd_pass_kernel!(
+        partial, partial_count, residual, index, @Const(bins),
+        @Const(params), @Const(tables), @Const(delta), n::Int, G::Int, nnodes::Int, ::Val{S},
+        ::Val{W}, ::Val{MODE}
+    ) where {S, W, MODE}
     lid = @index(Local, Linear)
     gid = @index(Group, Linear)
     item = @index(Global, Linear)
@@ -178,8 +193,10 @@ end
 end
 
 # Upload the tables of one pass and launch its kernel, without waiting.
-function _fd_start!(e::_FDKernel{T}, s, prev::Int, cur::Int, move, nslots::Int,
-    count_node::Int, mode::Int) where {T}
+function _fd_start!(
+        e::_FDKernel{T}, s, prev::Int, cur::Int, move, nslots::Int,
+        count_node::Int, mode::Int
+    ) where {T}
     hp = e.hparams
     hp[1] = prev
     hp[2] = cur
@@ -197,9 +214,11 @@ function _fd_start!(e::_FDKernel{T}, s, prev::Int, cur::Int, move, nslots::Int,
     copyto!(e.delta, s.delta)
     S = size(e.partial, 1)
     kernel! = _fd_pass_kernel!(e.backend, _WG)
-    kernel!(e.partial, e.partial_count, e.residual, e.index, e.bins, e.params, e.tables,
+    kernel!(
+        e.partial, e.partial_count, e.residual, e.index, e.bins, e.params, e.tables,
         e.delta, length(e.y), e.ngroups * _WG, nnodes, Val(S), Val(_WG), Val(mode);
-        ndrange = e.ngroups * _WG)
+        ndrange = e.ngroups * _WG
+    )
     return nothing
 end
 
@@ -240,8 +259,10 @@ function _fd_add_groups(total::Float64, e::_FDKernel, k::Int)
     return total
 end
 
-function BART._fd_pass!(e::_FDKernel{T}, s::BART.FixedDepthSampler, prev::Int, cur::Int,
-    move::BART._FDMove, nslots::Int, count_node::Int) where {T}
+function BART._fd_pass!(
+        e::_FDKernel{T}, s::BART.FixedDepthSampler, prev::Int, cur::Int,
+        move::BART._FDMove, nslots::Int, count_node::Int
+    ) where {T}
     _fd_start!(e, s, prev, cur, move, nslots, count_node, 0)
     _fd_collect!(e)
     return _fd_fold_sums!(s.sums, (e,), nslots)
@@ -261,8 +282,10 @@ function _fd_fold_ssr(engines)
     return total
 end
 
-@kernel function _fd_refresh_kernel!(residual, @Const(y), @Const(index), @Const(leaf),
-    ntrees::Int)
+@kernel function _fd_refresh_kernel!(
+        residual, @Const(y), @Const(index), @Const(leaf),
+        ntrees::Int
+    )
     i = @index(Global, Linear)
     f = zero(eltype(residual))
     for t in 1:ntrees
@@ -309,7 +332,7 @@ end
 
 BART._fd_is_backend(::KA.Backend) = true
 
-struct _FDShards{T,I} <: BART._FDEngine
+struct _FDShards{T, I} <: BART._FDEngine
     shards::Vector{_FDKernel}
     rows::Vector{Vector{Int}}   # the global rows of each shard, in local order
     n::Int
@@ -320,7 +343,7 @@ function BART._fd_engine_name(e::_FDShards)
     names = [string(nameof(typeof(shard.backend))) for shard in e.shards]
     k = length(names)
     return "KernelAbstractions " * join(names, " + ") * " (rows split over " * string(k) *
-           (k == 1 ? " device)" : " devices)")
+        (k == 1 ? " device)" : " devices)")
 end
 
 # The rows of the work groups `groups` of the single-device kernel over `n`
@@ -345,29 +368,40 @@ function _fd_group_blocks(ngroups::Int, ndevices::Int)
     return blocks
 end
 
-function BART._fd_sharded_engine(devices::Vector{Any}, ::Type{T}, ::Type{I},
-    data::BART.BARTData, ntrees::Int, maxslots::Int) where {T,I}
+function BART._fd_sharded_engine(
+        devices::Vector{Any}, ::Type{T}, ::Type{I},
+        data::BART.BARTData, ntrees::Int, maxslots::Int
+    ) where {T, I}
     n = length(data.y)
     ngroups = _fd_ngroups(n)
     ndevices = length(devices)
-    ndevices <= ngroups || throw(ArgumentError(
-        "device lists $ndevices devices, but the $n training rows make $ngroups work " *
-        "group$(ngroups == 1 ? "" : "s") (one per $(_WG * 16) rows, at most 1024) and each " *
-        "device needs at least one, so at most $ngroups device$(ngroups == 1 ? "" : "s") " *
-        "can share these rows; pass a single device or a shorter list"))
+    ndevices <= ngroups || throw(
+        ArgumentError(
+            "device lists $ndevices devices, but the $n training rows make $ngroups work " *
+                "group$(ngroups == 1 ? "" : "s") (one per $(_WG * 16) rows, at most 1024) and each " *
+                "device needs at least one, so at most $ngroups device$(ngroups == 1 ? "" : "s") " *
+                "can share these rows; pass a single device or a shorter list"
+        )
+    )
     shards = _FDKernel[]
     rows = Vector{Int}[]
     for (device, groups) in zip(devices, _fd_group_blocks(ngroups, ndevices))
         r = _fd_shard_rows(n, ngroups, groups)
-        push!(shards, _fd_kernel_engine(device, T, I, view(data.y, r), view(data.bins, r, :),
-            ntrees, maxslots, length(groups)))
+        push!(
+            shards, _fd_kernel_engine(
+                device, T, I, view(data.y, r), view(data.bins, r, :),
+                ntrees, maxslots, length(groups)
+            )
+        )
         push!(rows, r)
     end
-    return _FDShards{T,I}(shards, rows, n, ntrees)
+    return _FDShards{T, I}(shards, rows, n, ntrees)
 end
 
-function BART._fd_pass!(e::_FDShards, s::BART.FixedDepthSampler, prev::Int, cur::Int,
-    move::BART._FDMove, nslots::Int, count_node::Int)
+function BART._fd_pass!(
+        e::_FDShards, s::BART.FixedDepthSampler, prev::Int, cur::Int,
+        move::BART._FDMove, nslots::Int, count_node::Int
+    )
     for shard in e.shards
         _fd_start!(shard, s, prev, cur, move, nslots, count_node, 0)
     end
@@ -387,8 +421,10 @@ function BART._fd_refresh!(e::_FDShards, s::BART.FixedDepthSampler)
     for shard in e.shards
         copyto!(shard.leafbuf, s.leaf)
         kernel! = _fd_refresh_kernel!(shard.backend, _WG)
-        kernel!(shard.residual, shard.y, shard.index, shard.leafbuf, size(s.leaf, 2);
-            ndrange = length(shard.y))
+        kernel!(
+            shard.residual, shard.y, shard.index, shard.leafbuf, size(s.leaf, 2);
+            ndrange = length(shard.y)
+        )
     end
     foreach(shard -> KA.synchronize(shard.backend), e.shards)
     return nothing
@@ -402,7 +438,7 @@ function BART._fd_residual(e::_FDShards{T}) where {T}
     return out
 end
 
-function BART._fd_leaf_index(e::_FDShards{T,I}) where {T,I}
+function BART._fd_leaf_index(e::_FDShards{T, I}) where {T, I}
     out = Matrix{I}(undef, e.n, e.ntrees)
     for (shard, r) in zip(e.shards, e.rows)
         out[r, :] = BART._fd_leaf_index(shard)
@@ -412,8 +448,10 @@ end
 
 # ─── Prediction ─────────────────────────────────────────────────────────────
 
-@kernel function _fd_predict_kernel!(out, @Const(bins), @Const(var), @Const(cut),
-    @Const(leaf), ninternal::Int, ntrees::Int)
+@kernel function _fd_predict_kernel!(
+        out, @Const(bins), @Const(var), @Const(cut),
+        @Const(leaf), ninternal::Int, ntrees::Int
+    )
     i, d = @index(Global, NTuple)
     f = zero(eltype(out))
     for t in 1:ntrees
@@ -426,16 +464,20 @@ end
     out[i, d] = f
 end
 
-function BART._fd_forest_draws(device::KA.Backend, fit::BART.FixedDepthFit{T},
-    bins::AbstractMatrix) where {T}
+function BART._fd_forest_draws(
+        device::KA.Backend, fit::BART.FixedDepthFit{T},
+        bins::AbstractMatrix
+    ) where {T}
     _fd_check_backend(device, T)
     upload(x) = (a = KA.allocate(device, eltype(x), size(x)); copyto!(a, x); a)
     nrows = size(bins, 1)
     ndraws = size(fit.leaf, 3)
     out = KA.zeros(device, T, nrows, ndraws)
     kernel! = _fd_predict_kernel!(device)
-    kernel!(out, upload(Matrix(bins)), upload(fit.var), upload(fit.cut), upload(fit.leaf),
-        BART._fd_ninternal(fit.max_depth), size(fit.leaf, 2); ndrange = (nrows, ndraws))
+    kernel!(
+        out, upload(Matrix(bins)), upload(fit.var), upload(fit.cut), upload(fit.leaf),
+        BART._fd_ninternal(fit.max_depth), size(fit.leaf, 2); ndrange = (nrows, ndraws)
+    )
     KA.synchronize(device)
     return Array(out)
 end
@@ -450,8 +492,10 @@ include(joinpath("BayesianAdditiveRegressionTreesKernelAbstractionsExt", "multiv
 # the sum over trees is made from zero in tree order in `T`, as on the host.
 # Provenance: design note provenance/mia-device-prediction.
 
-@kernel function _mia_predict_kernel!(out, @Const(rank), @Const(var), @Const(cutrank),
-    @Const(missleft), @Const(left), @Const(right), @Const(value), @Const(start), ntrees::Int)
+@kernel function _mia_predict_kernel!(
+        out, @Const(rank), @Const(var), @Const(cutrank),
+        @Const(missleft), @Const(left), @Const(right), @Const(value), @Const(start), ntrees::Int
+    )
     i, d = @index(Global, NTuple)
     f = zero(eltype(out))
     for t in 1:ntrees
@@ -475,9 +519,11 @@ function BART._mia_device_values(device::KA.Backend, enc::BART._MIAEncoded{T}) w
     out = KA.zeros(device, T, nrows, ndraws)
     (nrows == 0 || ndraws == 0) && return Array(out)
     kernel! = _mia_predict_kernel!(device)
-    kernel!(out, upload(enc.rank), upload(enc.var), upload(enc.cutrank), upload(enc.missleft),
+    kernel!(
+        out, upload(enc.rank), upload(enc.var), upload(enc.cutrank), upload(enc.missleft),
         upload(enc.left), upload(enc.right), upload(enc.value), upload(enc.start), ntrees;
-        ndrange = (nrows, ndraws))
+        ndrange = (nrows, ndraws)
+    )
     KA.synchronize(device)
     return Array(out)
 end

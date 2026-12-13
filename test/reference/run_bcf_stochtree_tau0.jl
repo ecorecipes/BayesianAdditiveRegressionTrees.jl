@@ -65,7 +65,7 @@ function workload_data(id, seed)
     elseif id == "treatment_matrix_intercept"
         n = 400
         x1, x2, z1, z2, e = rand(rng, n), rand(rng, n), rand(rng, n), randn(rng, n),
-        randn(rng, n)
+            randn(rng, n)
         y = 2 .* sin.(2pi .* x1) .+ (1 .+ x1) .* z1 .+ (x2 .- 1) .* z2 .+ 0.5 .* e
         return (; x1, x2, z1, z2, y, pi = fill(NaN, n), q = 2, with_pi = false)
     end
@@ -85,19 +85,23 @@ function engine_settings(data)
     mu = BARTSampler(X, data.y; ntrees = NTREES_MU, k = 2.0, seed = 1)
     s = Float64(mu.data.transform.scale)
     conv = s^2 / vy
-    tau = BasisSampler(covariates(data), data.y, treatment(data); ntrees = NTREES_TAU,
-        k = 2.0, alpha = 0.25, beta = 3.0, sigest = mu.sigest, seed = 1)
+    tau = BasisSampler(
+        covariates(data), data.y, treatment(data); ntrees = NTREES_TAU,
+        k = 2.0, alpha = 0.25, beta = 3.0, sigest = mu.sigest, seed = 1
+    )
     L = tau.leaf_covariance
     all(L[i, j] == (i == j ? L[1, 1] : 0.0) for i in axes(L, 1), j in axes(L, 2)) ||
         error("the treatment leaf covariance is not a multiple of the identity")
     nu, lambda = mu.model.nu, mu.model.lambda
     V0 = BART._bcf_tau0_default_variance(data.y)
-    return Pair{String,Any}["treatment_columns" => data.q,
+    return Pair{String, Any}[
+        "treatment_columns" => data.q,
         "propensity" => data.with_pi ? "prognostic" : "none",
         "ntrees_mu" => NTREES_MU, "ntrees_tau" => NTREES_TAU,
         "leaf_mu" => Float64(mu.tau2) * conv, "leaf_tau" => L[1, 1] * conv,
         "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * conv / 2,
-        "tau0_prior_var" => V0 / vy]
+        "tau0_prior_var" => V0 / vy,
+    ]
 end
 
 function write_work(work, data, settings; nburn, nmcmc, keep_every)
@@ -110,12 +114,18 @@ function write_work(work, data, settings; nburn, nmcmc, keep_every)
         println(io, "nmcmc\t", nmcmc)
         println(io, "keep_every\t", keep_every)
     end
-    open(joinpath(work, "data.tsv"), "w") do io
+    return open(joinpath(work, "data.tsv"), "w") do io
         println(io, "x1\tx2\tz1\tz2\ty\tpi")
         for i in eachindex(data.y)
-            println(io, join((repr(data.x1[i]), repr(data.x2[i]), repr(data.z1[i]),
-                    repr(data.z2[i]), repr(data.y[i]),
-                    isnan(data.pi[i]) ? "NA" : repr(data.pi[i])), '\t'))
+            println(
+                io, join(
+                    (
+                        repr(data.x1[i]), repr(data.x2[i]), repr(data.z1[i]),
+                        repr(data.z2[i]), repr(data.y[i]),
+                        isnan(data.pi[i]) ? "NA" : repr(data.pi[i]),
+                    ), '\t'
+                )
+            )
         end
     end
 end
@@ -135,7 +145,7 @@ function run_engine_runs(work, seeds; trace = false, parallel = 8)
         tr = joinpath(work, "trace-$seed.tsv")
         cmd = trace ? `Rscript $adapter $work $seed $out $tr` : `Rscript $adapter $work $seed $out`
         t = @elapsed run(setenv(cmd, env))
-        values = Dict{String,Float64}()
+        values = Dict{String, Float64}()
         for line in readlines(out)[2:end]
             _, f, v = split(line, '\t')
             values[String(f)] = parse(Float64, v)
@@ -161,7 +171,7 @@ end
 function geyer_iat(x::AbstractVector{<:Real})
     N = length(x)
     xc = x .- mean(x)
-    acov(k) = sum(@view(xc[1:N-k]) .* @view(xc[1+k:N])) / N
+    acov(k) = sum(@view(xc[1:(N - k)]) .* @view(xc[(1 + k):N])) / N
     g0 = acov(0)
     total = -g0
     prev = Inf
@@ -186,15 +196,19 @@ const PILOT_DISCARD = 20_000                        # iterations dropped before 
 function pilot()
     isdir(reference_library()) || error("no reference R library at $(reference_library())")
     records = joinpath(HERE, "results", "records", "bcf-stochtree-tau0", "pilot")
-    summary = Dict{String,Any}("label" => "pilot", "engine" => "stochtree 0.4.5",
+    summary = Dict{String, Any}(
+        "label" => "pilot", "engine" => "stochtree 0.4.5",
         "julia" => string(VERSION), "original_manifest" => "test/reference/bcf-stochtree-manifest.json",
         "purpose" => "Recorded engine pilot of the tau0 rerun, before its declaration: the integrated autocorrelation time (IAT) of tau_0 and the escape from the start. Not a comparison, no verdict.",
-        "design" => Dict("num_burnin" => 0, "num_mcmc" => PILOT_NMCMC, "keep_every" => PILOT_KEEP,
+        "design" => Dict(
+            "num_burnin" => 0, "num_mcmc" => PILOT_NMCMC, "keep_every" => PILOT_KEEP,
             "iterations" => PILOT_NMCMC * PILOT_KEEP, "num_gfr" => 0, "num_threads" => 1,
             "iat_discard_iterations" => PILOT_DISCARD,
             "iat_estimator" => "Geyer (1992) initial monotone sequence estimator on the thinned trace after the discard, multiplied by keep_every (IAT in iterations; accurate when the IAT is much larger than keep_every)",
-            "escape" => "the first kept iteration at which the trace reaches the pooled mean (the mean over every run of the draws after the discard), from the side of its first kept draw"),
-        "workloads" => Any[])
+            "escape" => "the first kept iteration at which the trace reaches the pooled mean (the mean over every run of the draws after the discard), from the side of its first kept draw"
+        ),
+        "workloads" => Any[]
+    )
     for id in WORKLOADS
         w = original_workload(id)
         data = workload_data(id, w["data_seed"])
@@ -218,33 +232,47 @@ function pilot()
                 side = sign(x[1] - pooled)
                 k = findfirst(v -> sign(v - pooled) != side, x)
                 blocks = [mean(x[(its .> b) .& (its .<= b + 20_000)]) for b in 0:20_000:(PILOT_NMCMC * PILOT_KEEP - 20_000)]
-                push!(per_run, Dict("seed" => r.seed, "first_kept_draw" => x[1],
-                    "escape_iteration" => k === nothing ? nothing : its[k],
-                    "mean_after_discard" => mean(post), "sd_after_discard" => std(post),
-                    "iat_thinned" => iat_thin, "iat_iterations" => iat_thin * PILOT_KEEP,
-                    "ess_after_discard" => length(post) / iat_thin,
-                    "block_means_20000" => blocks))
+                push!(
+                    per_run, Dict(
+                        "seed" => r.seed, "first_kept_draw" => x[1],
+                        "escape_iteration" => k === nothing ? nothing : its[k],
+                        "mean_after_discard" => mean(post), "sd_after_discard" => std(post),
+                        "iat_thinned" => iat_thin, "iat_iterations" => iat_thin * PILOT_KEEP,
+                        "ess_after_discard" => length(post) / iat_thin,
+                        "block_means_20000" => blocks
+                    )
+                )
             end
-            push!(rows, Dict("functional" => name, "pooled_mean_after_discard" => pooled,
-                "pooled_sd_after_discard" => pooled_sd, "runs" => per_run,
-                "iat_iterations_max" => maximum(d["iat_iterations"] for d in per_run),
-                "iat_iterations_median" => median([d["iat_iterations"] for d in per_run])))
-            println(stderr, id, " ", name, ": pooled mean ", round(pooled; digits = 4),
+            push!(
+                rows, Dict(
+                    "functional" => name, "pooled_mean_after_discard" => pooled,
+                    "pooled_sd_after_discard" => pooled_sd, "runs" => per_run,
+                    "iat_iterations_max" => maximum(d["iat_iterations"] for d in per_run),
+                    "iat_iterations_median" => median([d["iat_iterations"] for d in per_run])
+                )
+            )
+            println(
+                stderr, id, " ", name, ": pooled mean ", round(pooled; digits = 4),
                 " sd ", round(pooled_sd; digits = 4), " IAT ",
                 [round(Int, d["iat_iterations"]) for d in per_run], " escape ",
-                [d["escape_iteration"] for d in per_run])
+                [d["escape_iteration"] for d in per_run]
+            )
         end
         ate_names = q == 1 ? ["ate"] : ["ate$j" for j in 1:q]
-        push!(summary["workloads"], Dict("id" => id, "data_seed" => w["data_seed"],
-            "engine_seeds" => collect(PILOT_SEEDS[id]), "engine_settings" => Dict(settings),
-            "wall_seconds" => t, "run_seconds" => [r.seconds for r in runs],
-            "tau0" => rows,
-            "run_means" => Dict(n => [r.values[n] for r in runs] for n in vcat(names, ate_names))))
+        push!(
+            summary["workloads"], Dict(
+                "id" => id, "data_seed" => w["data_seed"],
+                "engine_seeds" => collect(PILOT_SEEDS[id]), "engine_settings" => Dict(settings),
+                "wall_seconds" => t, "run_seconds" => [r.seconds for r in runs],
+                "tau0" => rows,
+                "run_means" => Dict(n => [r.values[n] for r in runs] for n in vcat(names, ate_names))
+            )
+        )
         println(stderr, id, ": ", round(t; digits = 1), " s")
     end
     path = joinpath(HERE, "results", "summary-bcf-stochtree-tau0-pilot.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 # --- The declared comparison and the internal check ---------------------------------
@@ -260,21 +288,25 @@ end
 # "num_burnin = 40000, num_mcmc = 17000, keep_every = 20" -> the three numbers.
 function engine_lengths(spec::AbstractString)
     field(key) = parse(Int, match(Regex(key * " = (\\d+)"), spec).captures[1])
-    return (; nburn = field("num_burnin"), nmcmc = field("num_mcmc"),
-        keep_every = field("keep_every"))
+    return (;
+        nburn = field("num_burnin"), nmcmc = field("num_mcmc"),
+        keep_every = field("keep_every"),
+    )
 end
 
 selected(id) = !haskey(ENV, "BCF_TAU0_WORKLOADS") || id in split(ENV["BCF_TAU0_WORKLOADS"], ",")
 
-package_kwargs(data, seed) = (; propensity = data.with_pi ? data.pi : nothing,
+package_kwargs(data, seed) = (;
+    propensity = data.with_pi ? data.pi : nothing,
     ntrees_mu = NTREES_MU, ntrees_tau = NTREES_TAU, treatment_intercept = true, seed = seed,
-    ngfr = 0)
+    ngfr = 0,
+)
 
 # Per-chain posterior means of tau0 (original units) and of the average effect.
 function package_run_means(fit, data, nsave, nchains)
     cm(v) = vec(mean(reshape(v, nsave, nchains); dims = 1))
     s = Float64(fit.mu_data.transform.scale)
-    V = Dict{String,Vector{Float64}}()
+    V = Dict{String, Vector{Float64}}()
     a = ate(fit)
     if data.q == 1
         V["tau0"] = cm(fit.tau0[1, :] .* s)
@@ -292,13 +324,15 @@ function compare(p::Vector{Float64}, e::Vector{Float64}, m::Float64)
     d = mean(p) - mean(e)
     se = sqrt(var(p) / length(p) + var(e) / length(e))
     verdict = (abs(d) + 2se <= m && se <= m / 4) ? "pass" :
-              (abs(d) - 2se > m ? "fail" : "inconclusive")
-    return Dict("package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
-        "margin" => m, "verdict" => verdict, "n_package" => length(p), "n_engine" => length(e))
+        (abs(d) - 2se > m ? "fail" : "inconclusive")
+    return Dict(
+        "package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
+        "margin" => m, "verdict" => verdict, "n_package" => length(p), "n_engine" => length(e)
+    )
 end
 
 workload_verdict(rows) = any(r -> r["verdict"] == "fail", rows) ? "fail" :
-                         all(r -> r["verdict"] == "pass", rows) ? "pass" : "inconclusive"
+    all(r -> r["verdict"] == "pass", rows) ? "pass" : "inconclusive"
 
 function screen()
     isdir(reference_library()) || error("no reference R library at $(reference_library())")
@@ -308,17 +342,23 @@ function screen()
         error("the manifest's package arm is not the one this runner implements")
     nchains, nburn, nsave = 16, 500, 1000
     records = joinpath(HERE, "results", "records", "bcf-stochtree-tau0", "screen")
-    summary = Dict{String,Any}("manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
         "label" => "screen", "engine" => "stochtree 0.4.5", "julia" => string(VERSION),
-        "threads" => Threads.nthreads(), "package" => Dict("nchains" => nchains,
-            "nburn" => nburn, "nsave" => nsave), "workloads" => Any[])
+        "threads" => Threads.nthreads(), "package" => Dict(
+            "nchains" => nchains,
+            "nburn" => nburn, "nsave" => nsave
+        ), "workloads" => Any[]
+    )
     for w in M["workloads"]
         id = w["id"]
         selected(id) || continue
         data = workload_data(id, w["data_seed"])
         t0 = time()
-        fit = bcf(covariates(data), treatment(data), data.y;
-            package_kwargs(data, w["package_seed"])..., nchains, nburn, nsave)
+        fit = bcf(
+            covariates(data), treatment(data), data.y;
+            package_kwargs(data, w["package_seed"])..., nchains, nburn, nsave
+        )
         fit.tau0_update === :translation || error("the package arm did not run the move")
         P = package_run_means(fit, data, nsave, nchains)
         tp = time() - t0
@@ -332,32 +372,40 @@ function screen()
         te = @elapsed runs = run_engine_runs(work, seeds)
         E = Dict(f => [r.values[f] for r in runs] for f in keys(runs[1].values))
         rows = Any[]
-        println(stderr, id, " (package ", round(tp; digits = 1), " s, engine ",
-            round(te; digits = 1), " s)")
+        println(
+            stderr, id, " (package ", round(tp; digits = 1), " s, engine ",
+            round(te; digits = 1), " s)"
+        )
         for f in w["functionals"]
             fid = f["id"]
             r = compare(P[fid], E[fid], Float64(f["margin"]))
             r["functional"] = fid
             r["role"] = f["role"]
             push!(rows, r)
-            println(stderr, "    ", rpad(fid, 8), " package ", round(r["package"]; digits = 4),
+            println(
+                stderr, "    ", rpad(fid, 8), " package ", round(r["package"]; digits = 4),
                 " engine ", round(r["engine"]; digits = 4), " D ",
                 round(r["difference"]; digits = 4), " SE ", round(r["se"]; digits = 4),
-                " margin ", r["margin"], " ", r["verdict"])
+                " margin ", r["margin"], " ", r["verdict"]
+            )
         end
         verdict = workload_verdict(rows)
         println(stderr, id, ": ", verdict)
-        push!(summary["workloads"], Dict("id" => id, "verdict" => verdict,
-            "package_seed" => w["package_seed"], "engine_seeds" => seeds,
-            "engine_lengths" => Dict(String(k) => v for (k, v) in pairs(L)),
-            "engine_settings" => Dict(settings), "package_tau0_update" => "translation",
-            "package_seconds" => tp, "engine_seconds" => te,
-            "engine_run_seconds" => [r.seconds for r in runs],
-            "arms" => Dict("P" => P, "E" => E), "functionals" => rows))
+        push!(
+            summary["workloads"], Dict(
+                "id" => id, "verdict" => verdict,
+                "package_seed" => w["package_seed"], "engine_seeds" => seeds,
+                "engine_lengths" => Dict(String(k) => v for (k, v) in pairs(L)),
+                "engine_settings" => Dict(settings), "package_tau0_update" => "translation",
+                "package_seconds" => tp, "engine_seconds" => te,
+                "engine_run_seconds" => [r.seconds for r in runs],
+                "arms" => Dict("P" => P, "E" => E), "functionals" => rows
+            )
+        )
     end
     path = joinpath(HERE, "results", "summary-bcf-stochtree-tau0-screen.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 function internal()
@@ -369,15 +417,23 @@ function internal()
         occursin("package_seed + 100", off) ||
         error("the manifest's arm_off is not the one this runner implements")
     nchains, nburn, nsave, nthin = 16, 50_000, 1000, 3000
-    screen_summary = JSON.parsefile(joinpath(HERE, "results",
-        "summary-bcf-stochtree-tau0-screen.json"))
+    screen_summary = JSON.parsefile(
+        joinpath(
+            HERE, "results",
+            "summary-bcf-stochtree-tau0-screen.json"
+        )
+    )
     on_arms = Dict(w["id"] => w["arms"]["P"] for w in screen_summary["workloads"])
-    summary = Dict{String,Any}("manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/bcf-stochtree-tau0-manifest.json",
         "label" => "internal", "supplementary" => true, "julia" => string(VERSION),
         "threads" => Threads.nthreads(),
         "arm_on" => "the package arm of summary-bcf-stochtree-tau0-screen.json (bcf, move on, 16 x (500 + 1000))",
-        "arm_off" => Dict("tau0_update" => "conditional", "nchains" => nchains, "nburn" => nburn,
-            "nsave" => nsave, "nthin" => nthin), "workloads" => Any[])
+        "arm_off" => Dict(
+            "tau0_update" => "conditional", "nchains" => nchains, "nburn" => nburn,
+            "nsave" => nsave, "nthin" => nthin
+        ), "workloads" => Any[]
+    )
     for w in M["workloads"]
         id = w["id"]
         selected(id) || continue
@@ -385,9 +441,11 @@ function internal()
         data = workload_data(id, w["data_seed"])
         seed = w["package_seed"] + 100
         t = @elapsed begin
-            prep = BART._bcf_prepare(covariates(data), treatment(data), data.y;
+            prep = BART._bcf_prepare(
+                covariates(data), treatment(data), data.y;
                 package_kwargs(data, seed)..., nchains, nburn, nsave, nthin,
-                _tau0_update = :conditional)
+                _tau0_update = :conditional
+            )
             parts = BART._run_chains(c -> BART._bcf_run_chain(prep, c), prep.nchains)
             fit = BART._bcf_assemble(prep, parts)
         end
@@ -407,19 +465,25 @@ function internal()
             r["n_off"] = pop!(r, "n_engine")
             r["functional"] = fid
             push!(rows, r)
-            println(stderr, "    ", rpad(fid, 8), " on ", round(r["on"]; digits = 4),
+            println(
+                stderr, "    ", rpad(fid, 8), " on ", round(r["on"]; digits = 4),
                 " off ", round(r["off"]; digits = 4), " D ", round(r["difference"]; digits = 4),
-                " SE ", round(r["se"]; digits = 4), " margin ", r["margin"], " ", r["verdict"])
+                " SE ", round(r["se"]; digits = 4), " margin ", r["margin"], " ", r["verdict"]
+            )
         end
         verdict = workload_verdict(rows)
         println(stderr, id, ": ", verdict)
-        push!(summary["workloads"], Dict("id" => id, "verdict" => verdict, "seed_off" => seed,
-            "off_seconds" => t, "arms" => Dict("on" => on_arms[id], "off" => OFF),
-            "functionals" => rows))
+        push!(
+            summary["workloads"], Dict(
+                "id" => id, "verdict" => verdict, "seed_off" => seed,
+                "off_seconds" => t, "arms" => Dict("on" => on_arms[id], "off" => OFF),
+                "functionals" => rows
+            )
+        )
     end
     path = joinpath(HERE, "results", "summary-bcf-stochtree-tau0-internal.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 if MODE == "pilot"

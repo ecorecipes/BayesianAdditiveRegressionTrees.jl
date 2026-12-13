@@ -19,16 +19,19 @@ using JET, BayesianAdditiveRegressionTrees, Random
 const BART = BayesianAdditiveRegressionTrees
 X = [sin(i * j) for i in 1:200, j in 1:5]; y = X[:, 1] .+ X[:, 2] .^ 2
 for (label, s) in (
-    "native" => BARTSampler(X, y; ntrees = 20, seed = 1),
-    "grid" => BARTSampler(X, y; ntrees = 20, seed = 1, constraint_policy = :globally_conditioned_prior),
-    "weights+change" => BARTSampler(X, y; ntrees = 20, seed = 1, weights = fill(2.0, 200), change_weight = 0.2, swap_weight = 0.1),
-    "probit" => BARTSampler(X, y .> 0.5; ntrees = 20, seed = 1, outcome = ProbitOutcome()),
-    "Float32" => BARTSampler(X, y; ntrees = 20, seed = 1, float_type = Float32),
-    "Dirichlet" => BARTSampler(X, y; ntrees = 20, seed = 1, split_prior = DirichletSplitPrior()),
-    # Backlog gap 9: within-chain threading, blocks of 16 rows.
-    "row_block" => BARTSampler(X, y; ntrees = 20, seed = 1, row_block = 16),
-    "row_block+weights+change" => BARTSampler(X, y; ntrees = 20, seed = 1, row_block = 16,
-        weights = fill(2.0, 200), change_weight = 0.2, swap_weight = 0.1))
+        "native" => BARTSampler(X, y; ntrees = 20, seed = 1),
+        "grid" => BARTSampler(X, y; ntrees = 20, seed = 1, constraint_policy = :globally_conditioned_prior),
+        "weights+change" => BARTSampler(X, y; ntrees = 20, seed = 1, weights = fill(2.0, 200), change_weight = 0.2, swap_weight = 0.1),
+        "probit" => BARTSampler(X, y .> 0.5; ntrees = 20, seed = 1, outcome = ProbitOutcome()),
+        "Float32" => BARTSampler(X, y; ntrees = 20, seed = 1, float_type = Float32),
+        "Dirichlet" => BARTSampler(X, y; ntrees = 20, seed = 1, split_prior = DirichletSplitPrior()),
+        # Backlog gap 9: within-chain threading, blocks of 16 rows.
+        "row_block" => BARTSampler(X, y; ntrees = 20, seed = 1, row_block = 16),
+        "row_block+weights+change" => BARTSampler(
+            X, y; ntrees = 20, seed = 1, row_block = 16,
+            weights = fill(2.0, 200), change_weight = 0.2, swap_weight = 0.1
+        ),
+    )
     sample!(s, 5)
     println("== ", label)
     r = @report_opt target_modules = (BART,) BART._sweep!(s)
@@ -43,10 +46,13 @@ let s = BARTSampler(X, y; ntrees = 20, seed = 1, row_block = 16)
         println("== row_block with a pool")
         println(@report_opt target_modules = (BART,) BART._sweep!(s))
     end
-    F = BART._StatsPass1{Float64,true,Vector{Float64}}
+    F = BART._StatsPass1{Float64, true, Vector{Float64}}
     println("== a worker's share of a region")
-    println(@report_opt target_modules = (BART,) BART._drain_generation!(
-        Base.RefValue{F}(), par.pool, Ref(0)))
+    println(
+        @report_opt target_modules = (BART,) BART._drain_generation!(
+            Base.RefValue{F}(), par.pool, Ref(0)
+        )
+    )
 end
 fit = bart(X, y; ntrees = 10, nburn = 2, nsave = 5, seed = 1)
 println("== predict")

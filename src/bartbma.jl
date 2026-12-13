@@ -58,8 +58,10 @@ end
 
 function _bma_key(t::_BMATree, node::Integer = 1)
     t.left[node] == 0 && return "."
-    return string("(", t.var[node], ":", t.cut[node], " ", _bma_key(t, t.left[node]), " ",
-        _bma_key(t, t.right[node]), ")")
+    return string(
+        "(", t.var[node], ":", t.cut[node], " ", _bma_key(t, t.left[node]), " ",
+        _bma_key(t, t.right[node]), ")"
+    )
 end
 _bma_model_key(trees) = join(sort!([_bma_key(t) for t in trees]), "+")
 
@@ -93,14 +95,14 @@ function _bma_log_stirling2(m::Int, q::Int)
     row[1] = 0.0                       # S(0, 0) = 1
     for i in 1:m
         for j in min(i, q):-1:1
-            a = log(j) + row[j+1]
+            a = log(j) + row[j + 1]
             b = row[j]
             hi, lo = a >= b ? (a, b) : (b, a)
-            row[j+1] = hi == -Inf ? -Inf : hi + log1p(exp(lo - hi))
+            row[j + 1] = hi == -Inf ? -Inf : hi + log1p(exp(lo - hi))
         end
         row[1] = -Inf
     end
-    return row[q+1]
+    return row[q + 1]
 end
 
 # The spike-and-tree prior of a tree with `k` leaves and `q` distinct split
@@ -122,7 +124,7 @@ function _bma_spike_logprior(t::_BMATree, s::NamedTuple, n::Int, p::Int)
     vars = Set{Int32}(t.var[v] for v in eachindex(t.var) if t.left[v] != 0)
     q = length(vars)
     lpi = s.hyperprior === :beta ? logbeta(q + s.a, p - q + s.b) - logbeta(s.a, s.b) :
-          q * log(s.p) + (p - q) * log1p(-s.p)
+        q * log(s.p) + (p - q) * log1p(-s.p)
     q == 0 && return lpi
     lam = s.poisson
     D = gamma_inc(q + 1, lam)[1] - gamma_inc(n + 1, lam)[1]
@@ -149,7 +151,7 @@ function _bma_nchisq_tails(x::Float64, nu::Float64, ncp::Float64)
         lower += w * P
         upper += w * Q
         mass += w
-        (j > h && 1 - mass < 1e-17) && break
+        (j > h && 1 - mass < 1.0e-17) && break
         j += 1
         j > 100_000 && error("non-central chi-squared series did not converge (ncp = $ncp)")
     end
@@ -188,8 +190,11 @@ const _BMA_CALIBRATIONS = (:noncentral, :central)
 function _bma_lambda(sigma_hat::Float64, nu::Float64, q::Float64, calibration::Symbol)
     calibration === :central && return calibrate_lambda(sigma_hat, nu, q)
     lambda = sigma_hat^2 * _bma_nchisq_quantile(q, nu, 1.0) / nu
-    (isfinite(lambda) && lambda > 0) || throw(ArgumentError(
-        "sigma_hat = $sigma_hat, nu = $nu and calibration_q = $q give lambda = $lambda"))
+    (isfinite(lambda) && lambda > 0) || throw(
+        ArgumentError(
+            "sigma_hat = $sigma_hat, nu = $nu and calibration_q = $q give lambda = $lambda"
+        )
+    )
     return lambda
 end
 
@@ -204,7 +209,7 @@ struct _BMAHyper
     alpha::Float64
     beta::Float64
     prior::Symbol                      # :cgm or :spike_and_tree
-    spike::Union{Nothing,NamedTuple}   # the spike-and-tree hyperparameters
+    spike::Union{Nothing, NamedTuple}   # the spike-and-tree hyperparameters
     n::Int
     p::Int
 end
@@ -216,10 +221,10 @@ _bma_tree_logprior(t::_BMATree, h::_BMAHyper) = h.prior === :cgm ?
 
 # Column of each leaf of each tree in W, and the number of columns.
 function _bma_columns(trees)
-    maps = Vector{Dict{Int32,Int}}(undef, length(trees))
+    maps = Vector{Dict{Int32, Int}}(undef, length(trees))
     omega = 0
     for (k, t) in enumerate(trees)
-        d = Dict{Int32,Int}()
+        d = Dict{Int32, Int}()
         for v in _bma_leaves(t)
             omega += 1
             d[v] = omega
@@ -262,12 +267,14 @@ function _bma_loglik(trees, ystar::Vector{Float64}, h::_BMAHyper)
     omega = size(M, 1)
     n = length(ystar)
     return omega / 2 * log(h.a) - logdet(C) / 2 -
-           (n + h.nu) / 2 * log(h.nu * h.lambda + sum(abs2, ystar) - q)
+        (n + h.nu) / 2 * log(h.nu * h.lambda + sum(abs2, ystar) - q)
 end
 
 _bma_bic(trees, ystar, h::_BMAHyper) =
-    -2 * (_bma_loglik(trees, ystar, h) +
-          sum(t -> _bma_tree_logprior(t, h), trees; init = 0.0))
+    -2 * (
+    _bma_loglik(trees, ystar, h) +
+        sum(t -> _bma_tree_logprior(t, h), trees; init = 0.0)
+)
 
 # The posterior mean of the sum of trees at the training rows.
 function _bma_fitted(trees, ystar::Vector{Float64}, a::Float64)
@@ -286,7 +293,7 @@ end
 # a normal model with its own mean and variance (maximum likelihood, the
 # variance floored at 1e-11).
 @inline function _bma_segment_cost(m::Int, s1::Float64, s2::Float64)
-    v = max((s2 - s1 * s1 / m) / m, 1e-11)
+    v = max((s2 - s1 * s1 / m) / m, 1.0e-11)
     return m * (log(2pi) + log(v) + 1)
 end
 
@@ -301,8 +308,8 @@ function _bma_changepoints(z::AbstractVector{Float64}, pen::Float64)
     c1 = zeros(n + 1)
     c2 = zeros(n + 1)
     for t in 1:n
-        c1[t+1] = c1[t] + z[t]
-        c2[t+1] = c2[t] + z[t]^2
+        c1[t + 1] = c1[t] + z[t]
+        c2[t + 1] = c2[t] + z[t]^2
     end
     F = fill(Inf, n + 1)           # F[t + 1]: best cost of z[1:t]
     last = zeros(Int, n + 1)
@@ -310,23 +317,25 @@ function _bma_changepoints(z::AbstractVector{Float64}, pen::Float64)
     for t in 2:n
         best = Inf
         arg = -1
-        for tau in 0:(t-2)
+        for tau in 0:(t - 2)
             (tau == 1) && continue
-            isfinite(F[tau+1]) || continue
-            cost = F[tau+1] + _bma_segment_cost(t - tau, c1[t+1] - c1[tau+1],
-                c2[t+1] - c2[tau+1]) + pen
+            isfinite(F[tau + 1]) || continue
+            cost = F[tau + 1] + _bma_segment_cost(
+                t - tau, c1[t + 1] - c1[tau + 1],
+                c2[t + 1] - c2[tau + 1]
+            ) + pen
             if cost < best
                 best = cost
                 arg = tau
             end
         end
-        F[t+1] = best
-        last[t+1] = arg
+        F[t + 1] = best
+        last[t + 1] = arg
     end
     cps = Int[]
     t = n
-    while last[t+1] > 0
-        t = last[t+1]
+    while last[t + 1] > 0
+        t = last[t + 1]
         pushfirst!(cps, t)
     end
     return cps
@@ -338,10 +347,12 @@ end
 # rows fall on each side; rules are ranked by the residual sum of squares of a
 # two-mean fit over the whole sample, and the first `round(N percent / 100)`
 # of the `N` pooled rules are kept (all of them if that is zero) (internal).
-function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Symbol,
-    penalty::Float64, gridsize::Int, percent::Float64, allow_empty::Bool = false)
+function _bma_candidate_rules(
+        X::Matrix{Float64}, r::Vector{Float64}; rules::Symbol,
+        penalty::Float64, gridsize::Int, percent::Float64, allow_empty::Bool = false
+    )
     n, p = size(X)
-    pooled = Tuple{Int32,Float64,Float64}[]
+    pooled = Tuple{Int32, Float64, Float64}[]
     total = sum(r)
     total2 = sum(abs2, r)
     for v in 1:p
@@ -355,7 +366,7 @@ function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Sym
             end
         else
             lo, hi = extrema(col)
-            for h in 1:(gridsize-2)
+            for h in 1:(gridsize - 2)
                 push!(values, lo + h * (hi - lo) / (gridsize - 1))
             end
         end
@@ -375,9 +386,12 @@ function _bma_candidate_rules(X::Matrix{Float64}, r::Vector{Float64}; rules::Sym
             push!(pooled, (Int32(v), s, rss))
         end
     end
-    isempty(pooled) && allow_empty && return Tuple{Int32,Float64}[]
-    isempty(pooled) && throw(ArgumentError(
-        "no predictor yields a candidate split rule with more than two rows on each side"))
+    isempty(pooled) && allow_empty && return Tuple{Int32, Float64}[]
+    isempty(pooled) && throw(
+        ArgumentError(
+            "no predictor yields a candidate split rule with more than two rows on each side"
+        )
+    )
     sort!(pooled; by = x -> x[3])          # stable: ties keep predictor order
     N = length(pooled)
     keep = round(Int, N * percent / 100)
@@ -401,8 +415,10 @@ end
 
 function _bma_unique!(models::Vector{_BMAModel})
     seen = Set{String}()
-    filter!(m -> (k = _bma_model_key(m.trees); k in seen ? false : (push!(seen, k); true)),
-        models)
+    filter!(
+        m -> (k = _bma_model_key(m.trees); k in seen ? false : (push!(seen, k); true)),
+        models
+    )
     return models
 end
 
@@ -411,8 +427,8 @@ end
 # which `rebuild_rules` builds a tree's own rule list; specification,
 # "When the list is rebuilt") (internal).
 function _bma_tree_shrunk(t::_BMATree, r::Vector{Float64}, a::Float64)
-    sums = Dict{Int32,Float64}()
-    counts = Dict{Int32,Int}()
+    sums = Dict{Int32, Float64}()
+    counts = Dict{Int32, Int}()
     for i in eachindex(r)
         v = t.leaf[i]
         sums[v] = get(sums, v, 0.0) + r[i]
@@ -421,10 +437,12 @@ function _bma_tree_shrunk(t::_BMATree, r::Vector{Float64}, a::Float64)
     return [sums[t.leaf[i]] / (counts[t.leaf[i]] + a) for i in eachindex(r)]
 end
 
-function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; ntrees::Int,
-    window::Float64, max_models::Int, max_splits::Int, allow_stumps::Bool, min_node::Int,
-    min_child::Int, rules::Symbol, penalty::Float64, gridsize::Int, percent::Float64,
-    rebuild_rules::Bool = false, carry_shorter::Bool = false, less_greedy::Bool = false)
+function _bma_search(
+        X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; ntrees::Int,
+        window::Float64, max_models::Int, max_splits::Int, allow_stumps::Bool, min_node::Int,
+        min_child::Int, rules::Symbol, penalty::Float64, gridsize::Int, percent::Float64,
+        rebuild_rules::Bool = false, carry_shorter::Bool = false, less_greedy::Bool = false
+    )
     n = size(X, 1)
     logc = log(window)
     rulekw = (rules = rules, penalty = penalty, gridsize = gridsize, percent = percent)
@@ -443,8 +461,10 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
             # An empty list stops the fit in round 1 (specification); in later
             # rounds bartBMA 1.0 was observed to complete (parity report), and
             # here the parent then gets no split extension.
-            candidates = _bma_candidate_rules(X, parent.resid; rulekw...,
-                allow_empty = round > 1)
+            candidates = _bma_candidate_rules(
+                X, parent.resid; rulekw...,
+                allow_empty = round > 1
+            )
             accumulated = _BMAModel[]
             if allow_stumps
                 trees = vcat(parent.trees, [_bma_stump(n)])
@@ -455,7 +475,7 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
             current = [(tree = _bma_stump(n), rules = candidates)]
             for _ in 1:max_splits
                 step = _BMAModel[]
-                lists = Vector{Vector{Tuple{Int32,Float64}}}()
+                lists = Vector{Vector{Tuple{Int32, Float64}}}()
                 for (tree, list) in current, leaf in _bma_leaves(tree)
                     nleaf = count(==(leaf), tree.leaf)
                     nleaf > min_node || continue
@@ -475,16 +495,27 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
                 best = min(best, minimum(m -> m.bic, step))
                 keep = [k for k in eachindex(step) if step[k].bic <= best + logc]
                 seen = Set{String}()
-                filter!(k -> (key = _bma_model_key(step[k].trees);
-                              key in seen ? false : (push!(seen, key); true)), keep)
+                filter!(
+                    k -> (
+                        key = _bma_model_key(step[k].trees);
+                        key in seen ? false : (push!(seen, key); true)
+                    ), keep
+                )
                 isempty(keep) && break
                 append!(accumulated, step[keep])
                 less_greedy || _bma_window!(accumulated, best, logc, max_models)
-                current = [(tree = step[k].trees[end],
-                    rules = rebuild_rules ?
-                            _bma_candidate_rules(X, parent.resid .- _bma_tree_shrunk(
-                                    step[k].trees[end], parent.resid, h.a); rulekw...,
-                                allow_empty = true) : lists[k]) for k in keep]
+                current = [
+                    (
+                        tree = step[k].trees[end],
+                        rules = rebuild_rules ?
+                            _bma_candidate_rules(
+                                X, parent.resid .- _bma_tree_shrunk(
+                                    step[k].trees[end], parent.resid, h.a
+                                ); rulekw...,
+                                allow_empty = true
+                            ) : lists[k],
+                    ) for k in keep
+                ]
             end
             less_greedy || _bma_window!(accumulated, best, logc, max_models)
             append!(pooled, accumulated)
@@ -494,7 +525,7 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
             # when it is within the window of the running best score.
             _bma_unique!(sort!(pooled; by = m -> m.bic))
             _bma_window!(pooled, best, logc, less_greedy ? typemax(Int) : max_models)
-            extended = Set(_bma_model_key(m.trees[1:end-1]) for m in pooled)
+            extended = Set(_bma_model_key(m.trees[1:(end - 1)]) for m in pooled)
             for parent in parents
                 (_bma_model_key(parent.trees) in extended) && continue
                 parent.bic <= best + logc && push!(pooled, _BMAModel(parent.trees, parent.bic))
@@ -503,15 +534,22 @@ function _bma_search(X::Matrix{Float64}, ystar::Vector{Float64}, h::_BMAHyper; n
         _bma_unique!(sort!(pooled; by = m -> m.bic))
         _bma_window!(pooled, best, logc, less_greedy ? typemax(Int) : max_models)
         if isempty(pooled)
-            round == 1 && throw(ArgumentError(
-                "no one-split tree has a score within log(window) of the stump-only model; " *
-                "no model was found (try a larger window)"))
+            round == 1 && throw(
+                ArgumentError(
+                    "no one-split tree has a score within log(window) of the stump-only model; " *
+                        "no model was found (try a larger window)"
+                )
+            )
             break
         end
         retained = pooled
         rounds = round
-        parents = [(trees = m.trees, resid = ystar .- _bma_fitted(m.trees, ystar, h.a),
-            bic = m.bic) for m in retained]
+        parents = [
+            (
+                trees = m.trees, resid = ystar .- _bma_fitted(m.trees, ystar, h.a),
+                bic = m.bic,
+            ) for m in retained
+        ]
     end
     return retained, rounds
 end
@@ -572,14 +610,16 @@ struct BMAFit
     calibration::Symbol
     outcome::Symbol
     tree_prior::Symbol
-    spike::Union{Nothing,NamedTuple}
-    ystar::Union{Nothing,Vector{Float64}}
+    spike::Union{Nothing, NamedTuple}
+    ystar::Union{Nothing, Vector{Float64}}
 end
 
 function Base.show(io::IO, fit::BMAFit)
-    print(io, "BMAFit(", length(fit.bic), " models in Occam's window, up to ",
+    print(
+        io, "BMAFit(", length(fit.bic), " models in Occam's window, up to ",
         maximum(fit.ntrees), " trees", fit.outcome === :probit ? ", probit" : "",
-        ", approximate)")
+        ", approximate)"
+    )
     return nothing
 end
 
@@ -588,9 +628,12 @@ function _bma_matrix(X, name)
     out = Matrix{Float64}(undef, size(X))
     for i in eachindex(X)
         x = X[i]
-        (x isa Real && !ismissing(x) && isfinite(x)) || throw(ArgumentError(
-            "$name holds $(repr(x)) at index $i; bart_bma takes finite numeric predictors " *
-            "without missing values"))
+        (x isa Real && !ismissing(x) && isfinite(x)) || throw(
+            ArgumentError(
+                "$name holds $(repr(x)) at index $i; bart_bma takes finite numeric predictors " *
+                    "without missing values"
+            )
+        )
         out[i] = x
     end
     return out
@@ -694,33 +737,45 @@ julia> predict(probit, [0.2; 0.8;;]) .> 0.5
  1
 ```
 """
-function bart_bma(X, y::AbstractVector; outcome::AbstractOutcome = GaussianOutcome(),
-    ntrees = 5, a = 3.0, nu = 3.0, calibration_q = 0.9, calibration::Symbol = :noncentral,
-    window = 1000, penalty = 12.0, percent_rules = 20, rules::Symbol = :pelt, gridsize = 10,
-    tree_prior::Symbol = :cgm, alpha = nothing, beta = nothing, spike_hyperprior = nothing,
-    spike_p = nothing, spike_a = nothing, spike_b = nothing, spike_poisson = nothing,
-    max_models = 100, max_splits = 5, allow_stumps::Bool = true, min_node = 2,
-    min_child = 2, rebuild_rules::Bool = false, carry_shorter::Bool = false,
-    less_greedy::Bool = false, feature_names = nothing)
+function bart_bma(
+        X, y::AbstractVector; outcome::AbstractOutcome = GaussianOutcome(),
+        ntrees = 5, a = 3.0, nu = 3.0, calibration_q = 0.9, calibration::Symbol = :noncentral,
+        window = 1000, penalty = 12.0, percent_rules = 20, rules::Symbol = :pelt, gridsize = 10,
+        tree_prior::Symbol = :cgm, alpha = nothing, beta = nothing, spike_hyperprior = nothing,
+        spike_p = nothing, spike_a = nothing, spike_b = nothing, spike_poisson = nothing,
+        max_models = 100, max_splits = 5, allow_stumps::Bool = true, min_node = 2,
+        min_child = 2, rebuild_rules::Bool = false, carry_shorter::Bool = false,
+        less_greedy::Bool = false, feature_names = nothing
+    )
     Xm = _bma_matrix(X, "X")
     n, p = size(Xm)
     names = _check_feature_names(feature_names, p)
     length(y) == n || throw(ArgumentError("y must have one value per row of X ($n), got $(length(y))"))
     if outcome isa ProbitOutcome
-        outcome.offset === nothing || throw(ArgumentError(
-            "bart_bma's probit outcome has no offset (bartBMA fits the fixed latents " *
-            "+3.1 and -3.1); got ProbitOutcome(offset = $(outcome.offset))"))
+        outcome.offset === nothing || throw(
+            ArgumentError(
+                "bart_bma's probit outcome has no offset (bartBMA fits the fixed latents " *
+                    "+3.1 and -3.1); got ProbitOutcome(offset = $(outcome.offset))"
+            )
+        )
         labels = _check_binary_labels(y)
-        (all(labels) || !any(labels)) && throw(ArgumentError(
-            "a probit response needs both labels 0 and 1, got only $(Int(labels[1]))"))
+        (all(labels) || !any(labels)) && throw(
+            ArgumentError(
+                "a probit response needs both labels 0 and 1, got only $(Int(labels[1]))"
+            )
+        )
         yv = [l ? 3.1 : -3.1 for l in labels]
         kind = :probit
     elseif outcome isa GaussianOutcome
         yv = Float64[_check_finite("y", v) for v in y]
         kind = :gaussian
     else
-        throw(ArgumentError("bart_bma supports outcome = GaussianOutcome() or " *
-                            "ProbitOutcome(), got $(repr(outcome))"))
+        throw(
+            ArgumentError(
+                "bart_bma supports outcome = GaussianOutcome() or " *
+                    "ProbitOutcome(), got $(repr(outcome))"
+            )
+        )
     end
     y_min, y_max = extrema(yv)
     y_max > y_min || throw(ArgumentError("y is constant; bart_bma needs two distinct values"))
@@ -732,65 +787,102 @@ function bart_bma(X, y::AbstractVector; outcome::AbstractOutcome = GaussianOutco
     w = Float64(window)
     w >= 1 || throw(ArgumentError("window must be at least 1, got $(repr(window))"))
     pct = Float64(percent_rules)
-    0 <= pct <= 100 || throw(ArgumentError(
-        "percent_rules must lie in [0, 100], got $(repr(percent_rules))"))
+    0 <= pct <= 100 || throw(
+        ArgumentError(
+            "percent_rules must lie in [0, 100], got $(repr(percent_rules))"
+        )
+    )
     grid = _check_integer("gridsize", gridsize; min = 3)
     m = _check_integer("ntrees", ntrees; min = 1)
     sigma_hat = _mia_std(ystar)
     nu_v = _check_positive("nu", nu)
-    lambda = _bma_lambda(sigma_hat, nu_v, _check_open_unit("calibration_q", calibration_q),
-        calibration)
-    spike_given = [k for (k, v) in (:spike_hyperprior => spike_hyperprior,
-        :spike_p => spike_p, :spike_a => spike_a, :spike_b => spike_b,
-        :spike_poisson => spike_poisson) if v !== nothing]
+    lambda = _bma_lambda(
+        sigma_hat, nu_v, _check_open_unit("calibration_q", calibration_q),
+        calibration
+    )
+    spike_given = [
+        k for (k, v) in (
+                :spike_hyperprior => spike_hyperprior,
+                :spike_p => spike_p, :spike_a => spike_a, :spike_b => spike_b,
+                :spike_poisson => spike_poisson,
+            ) if v !== nothing
+    ]
     if tree_prior === :cgm
-        isempty(spike_given) || throw(ArgumentError(
-            "$(join(spike_given, ", ")) apply to tree_prior = :spike_and_tree; " *
-            "got tree_prior = :cgm"))
+        isempty(spike_given) || throw(
+            ArgumentError(
+                "$(join(spike_given, ", ")) apply to tree_prior = :spike_and_tree; " *
+                    "got tree_prior = :cgm"
+            )
+        )
         al = _check_open_unit("alpha", something(alpha, 0.95))
         be = _check_nonnegative("beta", something(beta, 2.0))
         spike = nothing
     else
         given = [k for (k, v) in (:alpha => alpha, :beta => beta) if v !== nothing]
-        isempty(given) || throw(ArgumentError(
-            "$(join(given, " and ")) apply to tree_prior = :cgm; got " *
-            "tree_prior = :spike_and_tree"))
+        isempty(given) || throw(
+            ArgumentError(
+                "$(join(given, " and ")) apply to tree_prior = :cgm; got " *
+                    "tree_prior = :spike_and_tree"
+            )
+        )
         al, be = NaN, NaN
         d = _BMA_SPIKE_DEFAULTS
-        hp = _check_option("spike_hyperprior", something(spike_hyperprior, d.hyperprior),
-            (:beta, :fixed))
+        hp = _check_option(
+            "spike_hyperprior", something(spike_hyperprior, d.hyperprior),
+            (:beta, :fixed)
+        )
         if hp === :beta
-            spike_p === nothing || throw(ArgumentError(
-                "spike_p applies to spike_hyperprior = :fixed; got :beta"))
+            spike_p === nothing || throw(
+                ArgumentError(
+                    "spike_p applies to spike_hyperprior = :fixed; got :beta"
+                )
+            )
         else
-            (spike_a === nothing && spike_b === nothing) || throw(ArgumentError(
-                "spike_a and spike_b apply to spike_hyperprior = :beta; got :fixed"))
+            (spike_a === nothing && spike_b === nothing) || throw(
+                ArgumentError(
+                    "spike_a and spike_b apply to spike_hyperprior = :beta; got :fixed"
+                )
+            )
         end
-        spike = (hyperprior = hp,
+        spike = (
+            hyperprior = hp,
             p = Float64(_check_open_unit("spike_p", something(spike_p, d.p))),
             a = Float64(_check_positive("spike_a", something(spike_a, d.a))),
             b = Float64(_check_positive("spike_b", something(spike_b, d.b))),
-            poisson = Float64(_check_positive("spike_poisson", something(spike_poisson,
-                d.poisson))))
+            poisson = Float64(
+                _check_positive(
+                    "spike_poisson", something(
+                        spike_poisson,
+                        d.poisson
+                    )
+                )
+            ),
+        )
     end
     h = _BMAHyper(_check_positive("a", a), nu_v, lambda, al, be, tree_prior, spike, n, p)
-    models, rounds = _bma_search(Xm, ystar, h; ntrees = m, window = w,
+    models, rounds = _bma_search(
+        Xm, ystar, h; ntrees = m, window = w,
         max_models = _check_integer("max_models", max_models; min = 1),
         max_splits = _check_integer("max_splits", max_splits; min = 1),
         allow_stumps = allow_stumps, min_node = _check_integer("min_node", min_node; min = 1),
         min_child = _check_integer("min_child", min_child; min = 0), rules = rules,
         penalty = Float64(_check_nonnegative("penalty", penalty)), gridsize = grid,
         percent = pct, rebuild_rules = rebuild_rules, carry_shorter = carry_shorter,
-        less_greedy = less_greedy)
-    return _bma_fit([mm.trees for mm in models], [mm.bic for mm in models], rounds, names,
-        h, sigma_hat, y_min, y_range, ystar, calibration, kind)
+        less_greedy = less_greedy
+    )
+    return _bma_fit(
+        [mm.trees for mm in models], [mm.bic for mm in models], rounds, names,
+        h, sigma_hat, y_min, y_range, ystar, calibration, kind
+    )
 end
 
 # A fit from the retained models and their scores (internal; the reference
 # suite also builds one from an engine's trees).
-function _bma_fit(models::Vector{Vector{_BMATree}}, bics::Vector{Float64}, rounds::Int,
-    names::Vector{String}, h::_BMAHyper, sigma_hat::Float64, y_min::Float64,
-    y_range::Float64, ystar::Vector{Float64}, calibration::Symbol, kind::Symbol)
+function _bma_fit(
+        models::Vector{Vector{_BMATree}}, bics::Vector{Float64}, rounds::Int,
+        names::Vector{String}, h::_BMAHyper, sigma_hat::Float64, y_min::Float64,
+        y_range::Float64, ystar::Vector{Float64}, calibration::Symbol, kind::Symbol
+    )
     n = length(ystar)
     weights = exp.(-(bics .- minimum(bics)) ./ 2)
     weights ./= sum(weights)
@@ -805,9 +897,11 @@ function _bma_fit(models::Vector{Vector{_BMATree}}, bics::Vector{Float64}, round
         push!(chols, C)
         push!(scales, (h.nu * h.lambda + sum(abs2, ystar) - Wy' * coef) / (h.nu + n))
     end
-    return BMAFit(models, coefs, chols, scales, copy(bics), weights, length.(models), rounds,
+    return BMAFit(
+        models, coefs, chols, scales, copy(bics), weights, length.(models), rounds,
         names, h.a, h.nu, h.lambda, sigma_hat, h.alpha, h.beta, y_min, y_range, n,
-        calibration, kind, h.prior, h.spike, copy(ystar))
+        calibration, kind, h.prior, h.spike, copy(ystar)
+    )
 end
 
 # The leaf-incidence vector of a new row in model k, as column indices.
@@ -843,8 +937,11 @@ end
 
 function _bma_newx(fit::BMAFit, Xnew)
     Xm = _bma_matrix(Xnew, "Xnew")
-    size(Xm, 2) == length(fit.names) || throw(ArgumentError(
-        "Xnew must have the $(length(fit.names)) predictors of the fit, got $(size(Xm, 2))"))
+    size(Xm, 2) == length(fit.names) || throw(
+        ArgumentError(
+            "Xnew must have the $(length(fit.names)) predictors of the fit, got $(size(Xm, 2))"
+        )
+    )
     return Xm
 end
 
@@ -855,28 +952,45 @@ const _BMA_METHODS = (:exact, :gibbs)
 # The run of the post-hoc Gibbs sampler, checked against the method: `nburn`,
 # `nsave`, `seed` and `rng` apply to `method = :gibbs` only, `precision` to
 # `method = :exact` only.
-function _bma_method_options(method::Symbol, precision, nburn, nsave, seed, rng;
-    exact::Bool = true)
+function _bma_method_options(
+        method::Symbol, precision, nburn, nsave, seed, rng;
+        exact::Bool = true
+    )
     _check_option("method", method, exact ? _BMA_METHODS : (:gibbs,))
     if method === :exact
-        given = [k for (k, v) in (:nburn => nburn, :nsave => nsave, :seed => seed,
-            :rng => rng) if v !== nothing]
-        isempty(given) || throw(ArgumentError(
-            "$(join(given, ", ")) apply to method = :gibbs; got method = :exact"))
-        return (precision = _check_positive("precision", something(precision, 1e-5)),)
+        given = [
+            k for (k, v) in (
+                    :nburn => nburn, :nsave => nsave, :seed => seed,
+                    :rng => rng,
+                ) if v !== nothing
+        ]
+        isempty(given) || throw(
+            ArgumentError(
+                "$(join(given, ", ")) apply to method = :gibbs; got method = :exact"
+            )
+        )
+        return (precision = _check_positive("precision", something(precision, 1.0e-5)),)
     end
-    precision === nothing || throw(ArgumentError(
-        "precision applies to method = :exact; got method = :gibbs"))
-    return (nburn = _check_integer("nburn", something(nburn, 500); min = 0),
+    precision === nothing || throw(
+        ArgumentError(
+            "precision applies to method = :exact; got method = :gibbs"
+        )
+    )
+    return (
+        nburn = _check_integer("nburn", something(nburn, 500); min = 0),
         nsave = _check_integer("nsave", something(nsave, 2000); min = 1),
-        seed = _resolve_seed(seed, rng))
+        seed = _resolve_seed(seed, rng),
+    )
 end
 
 function _bma_refuse_probit(fit::BMAFit, what::AbstractString)
-    fit.outcome === :probit && throw(ArgumentError(
-        "$what is not defined for a probit BMAFit: bartBMA's probit fit runs the Gaussian " *
-        "search on fixed latents (+3.1, -3.1), whose noise model is not a model of the " *
-        "labels; use predict for the probabilities"))
+    fit.outcome === :probit && throw(
+        ArgumentError(
+            "$what is not defined for a probit BMAFit: bartBMA's probit fit runs the Gaussian " *
+                "search on fixed latents (+3.1, -3.1), whose noise model is not a model of the " *
+                "labels; use predict for the probabilities"
+        )
+    )
     return nothing
 end
 
@@ -909,8 +1023,10 @@ julia> length(predict(fit, X))
 40
 ```
 """
-function predict(fit::BMAFit, Xnew; method::Symbol = :exact, nburn = nothing, nsave = nothing,
-    seed = nothing, rng = nothing)
+function predict(
+        fit::BMAFit, Xnew; method::Symbol = :exact, nburn = nothing, nsave = nothing,
+        seed = nothing, rng = nothing
+    )
     opts = _bma_method_options(method, nothing, nburn, nsave, seed, rng)
     Xm = _bma_newx(fit, Xnew)
     if method === :gibbs
@@ -954,9 +1070,12 @@ true
 ```
 """
 function predict_latent(fit::BMAFit, Xnew)
-    fit.outcome === :probit || throw(ArgumentError(
-        "predict_latent needs a probit BMAFit (outcome = ProbitOutcome()), got a " *
-        "$(fit.outcome) fit"))
+    fit.outcome === :probit || throw(
+        ArgumentError(
+            "predict_latent needs a probit BMAFit (outcome = ProbitOutcome()), got a " *
+                "$(fit.outcome) fit"
+        )
+    )
     return _bma_latent(fit, _bma_newx(fit, Xnew))
 end
 
@@ -971,8 +1090,12 @@ end
 # `df` degrees of freedom, locations `loc` and scales `sd` (a component of
 # scale 0 is a point mass), by bisection to `tol`.
 function _bma_mixture_quantiles(w, loc, sd, df::Float64, probs, tol::Float64)
-    cdf(q) = sum(w[k] * (sd[k] > 0 ? _student_t_cdf((q - loc[k]) / sd[k], df) :
-                         Float64(q >= loc[k])) for k in eachindex(loc))
+    cdf(q) = sum(
+        w[k] * (
+            sd[k] > 0 ? _student_t_cdf((q - loc[k]) / sd[k], df) :
+                Float64(q >= loc[k])
+        ) for k in eachindex(loc)
+    )
     out = zeros(length(probs))
     for (j, prob) in enumerate(probs)
         lo = minimum(loc .- 60 .* sd)
@@ -1049,8 +1172,10 @@ julia> ci.lower[1] < ci.median[1] < ci.upper[1]
 true
 ```
 """
-function predictive_interval(fit::BMAFit, Xnew; level = 0.95, method::Symbol = :exact,
-    precision = nothing, nburn = nothing, nsave = nothing, seed = nothing, rng = nothing)
+function predictive_interval(
+        fit::BMAFit, Xnew; level = 0.95, method::Symbol = :exact,
+        precision = nothing, nburn = nothing, nsave = nothing, seed = nothing, rng = nothing
+    )
     lev = _check_open_unit("level", level)
     opts = _bma_method_options(method, precision, nburn, nsave, seed, rng)
     _bma_refuse_probit(fit, "predictive_interval")
@@ -1111,8 +1236,10 @@ julia> exact.lower[1] < exact.median[1] < exact.upper[1], length(gibbs.median)
 (true, 1)
 ```
 """
-function credible_interval(fit::BMAFit, Xnew; level = 0.95, method::Symbol = :exact,
-    precision = nothing, nburn = nothing, nsave = nothing, seed = nothing, rng = nothing)
+function credible_interval(
+        fit::BMAFit, Xnew; level = 0.95, method::Symbol = :exact,
+        precision = nothing, nburn = nothing, nsave = nothing, seed = nothing, rng = nothing
+    )
     lev = _check_open_unit("level", level)
     opts = _bma_method_options(method, precision, nburn, nsave, seed, rng)
     _bma_refuse_probit(fit, "credible_interval")
@@ -1125,8 +1252,10 @@ end
 
 # One chain for model k with its trees fixed: draws at the rows of `Xm` on the
 # y* scale (rows x nsave), of f(x), or of f(x) plus noise (`observation`).
-function _bma_gibbs_chain(fit::BMAFit, k::Int, Xm::Matrix{Float64}, nburn::Int, nsave::Int,
-    rng::AbstractRNG, observation::Bool)
+function _bma_gibbs_chain(
+        fit::BMAFit, k::Int, Xm::Matrix{Float64}, nburn::Int, nsave::Int,
+        rng::AbstractRNG, observation::Bool
+    )
     trees = fit.models[k]
     m = length(trees)
     y = fit.ystar
@@ -1156,7 +1285,7 @@ function _bma_gibbs_chain(fit::BMAFit, k::Int, Xm::Matrix{Float64}, nburn::Int, 
     sr = zeros(omega)
     delta = zeros(omega)
     out = Matrix{Float64}(undef, size(Xm, 1), nsave)
-    for it in 1:(nburn+nsave)
+    for it in 1:(nburn + nsave)
         for t in 1:m
             for c in values(maps[t])
                 sr[c] = 0.0
@@ -1188,7 +1317,7 @@ function _bma_gibbs_chain(fit::BMAFit, k::Int, Xm::Matrix{Float64}, nburn::Int, 
                     f += mu[tcol[r, t]]
                 end
                 observation && (f += sqrt(sigma2) * randn(rng))
-                out[r, it-nburn] = f
+                out[r, it - nburn] = f
             end
         end
     end
@@ -1197,16 +1326,24 @@ end
 
 # Pooled draws over the models of the window (rows x draws, y* scale): from
 # model k's nsave kept iterations, round(w_k nsave) drawn without replacement.
-function _bma_gibbs(fit::BMAFit, Xm::Matrix{Float64}, nburn::Int, nsave::Int, seed::UInt64,
-    observation::Bool)
-    fit.ystar === nothing && throw(ArgumentError(
-        "this BMAFit was saved before fit format 8 and does not hold its transformed " *
-        "response, which the post-hoc Gibbs sampler needs; refit it"))
+function _bma_gibbs(
+        fit::BMAFit, Xm::Matrix{Float64}, nburn::Int, nsave::Int, seed::UInt64,
+        observation::Bool
+    )
+    fit.ystar === nothing && throw(
+        ArgumentError(
+            "this BMAFit was saved before fit format 8 and does not hold its transformed " *
+                "response, which the post-hoc Gibbs sampler needs; refit it"
+        )
+    )
     K = length(fit.models)
     counts = [round(Int, w * nsave) for w in fit.weights]
-    sum(counts) > 0 || throw(ArgumentError(
-        "nsave = $nsave gives every model of the window round(weight * nsave) = 0 draws; " *
-        "increase nsave"))
+    sum(counts) > 0 || throw(
+        ArgumentError(
+            "nsave = $nsave gives every model of the window round(weight * nsave) = 0 draws; " *
+                "increase nsave"
+        )
+    )
     blocks = Vector{Matrix{Float64}}(undef, K)
     Threads.@threads for k in 1:K
         if counts[k] == 0
@@ -1227,12 +1364,18 @@ end
 function _bma_effect_rows(fit::BMAFit, X, treatment::Int)
     Xc = _bma_matrix(X, "X")
     p = length(fit.names)
-    1 <= treatment <= p || throw(ArgumentError(
-        "treatment must be a column of the fit's design (1 to $p), got $treatment"))
-    size(Xc, 2) == p - 1 || throw(ArgumentError(
-        "X must hold the $(p - 1) covariates of the fit without the treatment column, got " *
-        "$(size(Xc, 2)) columns"))
-    insert(v) = hcat(Xc[:, 1:(treatment-1)], fill(v, size(Xc, 1)), Xc[:, treatment:end])
+    1 <= treatment <= p || throw(
+        ArgumentError(
+            "treatment must be a column of the fit's design (1 to $p), got $treatment"
+        )
+    )
+    size(Xc, 2) == p - 1 || throw(
+        ArgumentError(
+            "X must hold the $(p - 1) covariates of the fit without the treatment column, got " *
+                "$(size(Xc, 2)) columns"
+        )
+    )
+    insert(v) = hcat(Xc[:, 1:(treatment - 1)], fill(v, size(Xc, 1)), Xc[:, treatment:end])
     return insert(1.0), insert(0.0)
 end
 
@@ -1244,7 +1387,7 @@ function _bma_effect_parts(fit::BMAFit, X1, X0)
         D = zeros(A, length(fit.coefs[k]))
         for i in 1:A
             D[i, :] .= _bma_incidence(fit, k, view(X1, i, :)) .-
-                       _bma_incidence(fit, k, view(X0, i, :))
+                _bma_incidence(fit, k, view(X0, i, :))
         end
         (tau = D * fit.coefs[k], G = fit.chols[k].L \ Matrix(D'))
     end
@@ -1292,7 +1435,7 @@ julia> all(effects.lower .<= effects.estimate .<= effects.upper)
 true
 ```
 """
-function cate(fit::BMAFit, X; treatment::Integer = 1, level = 0.95, precision = 1e-5)
+function cate(fit::BMAFit, X; treatment::Integer = 1, level = 0.95, precision = 1.0e-5)
     lev, tol = _bma_effect_options(fit, level, precision)
     X1, X0 = _bma_effect_rows(fit, X, Int(treatment))
     parts = _bma_effect_parts(fit, X1, X0)
@@ -1306,7 +1449,7 @@ function cate(fit::BMAFit, X; treatment::Integer = 1, level = 0.95, precision = 
         sd = [sqrt(fit.scales[k] * sum(abs2, view(parts[k].G, :, i))) for k in eachindex(parts)]
         est[i] = sum(fit.weights .* loc) * fit.y_range
         out[i, :] .= _bma_mixture_quantiles(fit.weights, loc, sd, df, probs, tol) .*
-                     fit.y_range
+            fit.y_range
     end
     return (estimate = est, lower = out[:, 1], median = out[:, 2], upper = out[:, 3])
 end
@@ -1340,8 +1483,10 @@ julia> att.lower < att.estimate < att.upper
 true
 ```
 """
-function ate(fit::BMAFit, X; rows = Colon(), treatment::Integer = 1, level = 0.95,
-    precision = 1e-5)
+function ate(
+        fit::BMAFit, X; rows = Colon(), treatment::Integer = 1, level = 0.95,
+        precision = 1.0e-5
+    )
     lev, tol = _bma_effect_options(fit, level, precision)
     X1, X0 = _bma_effect_rows(fit, X, Int(treatment))
     selected = collect(axes(X1, 1))[rows]
@@ -1351,12 +1496,18 @@ function ate(fit::BMAFit, X; rows = Colon(), treatment::Integer = 1, level = 0.9
     parts = _bma_effect_parts(fit, X1, X0)
     A = length(selected)
     loc = [sum(part.tau) / A for part in parts]
-    sd = [sqrt(fit.scales[k] * sum(abs2, vec(sum(parts[k].G; dims = 2)) ./ A))
-          for k in eachindex(parts)]
-    q = _bma_mixture_quantiles(fit.weights, loc, sd, fit.n + fit.nu,
-        ((1 - lev) / 2, 0.5, (1 + lev) / 2), tol) .* fit.y_range
-    return (estimate = sum(fit.weights .* loc) * fit.y_range, lower = q[1], median = q[2],
-        upper = q[3])
+    sd = [
+        sqrt(fit.scales[k] * sum(abs2, vec(sum(parts[k].G; dims = 2)) ./ A))
+            for k in eachindex(parts)
+    ]
+    q = _bma_mixture_quantiles(
+        fit.weights, loc, sd, fit.n + fit.nu,
+        ((1 - lev) / 2, 0.5, (1 + lev) / 2), tol
+    ) .* fit.y_range
+    return (
+        estimate = sum(fit.weights .* loc) * fit.y_range, lower = q[1], median = q[2],
+        upper = q[3],
+    )
 end
 
 """
@@ -1395,6 +1546,8 @@ function variable_inclusion(fit::BMAFit)
         weighted .+= fit.weights[k] .* counts
         inclusion .+= fit.weights[k] .* (counts .> 0)
     end
-    return (names = copy(fit.names), pooled_proportion = weighted ./ sum(weighted),
-        inclusion_probability = inclusion)
+    return (
+        names = copy(fit.names), pooled_proportion = weighted ./ sum(weighted),
+        inclusion_probability = inclusion,
+    )
 end

@@ -42,7 +42,7 @@ engine's in the last bit unless `math` is the library the engine was built
 against. `raw_draws(source)` counts the 53-bit uniforms taken from the
 generator, whoever asked.
 """
-mutable struct StochTreeGenerator{M<:MathProvider} <: VariateSource
+mutable struct StochTreeGenerator{M <: MathProvider} <: VariateSource
     const generator::MT19937
     const math::M
     has_cached::Bool
@@ -50,8 +50,11 @@ mutable struct StochTreeGenerator{M<:MathProvider} <: VariateSource
     raw::Int
     count::Int
     function StochTreeGenerator(seed::Integer; math::MathProvider = JuliaMath())
-        math isa ReplayMath && throw(ArgumentError(
-            "a StochTreeGenerator computes its transforms; it cannot use a ReplayMath"))
+        math isa ReplayMath && throw(
+            ArgumentError(
+                "a StochTreeGenerator computes its transforms; it cannot use a ReplayMath"
+            )
+        )
         return new{typeof(math)}(MT19937(seed), math, false, 0.0, 0, 0)
     end
 end
@@ -107,6 +110,7 @@ unit disc and off its centre; the result is the pair `(u * r, v * r)` with
         r = sqrt(-2.0 * strict_log(math, s) / s)
         return (u * r, v * r)
     end
+    return
 end
 
 @inline function draw_uniform(source::StochTreeGenerator)
@@ -132,8 +136,10 @@ end
 The engine's stateless gamma sampler, drawing its uniforms from
 `next_uniform()`. Shape 0 gives 0.
 """
-function stochtree_gamma(math::MathProvider, next_uniform::F, shape::Float64,
-    scale::Float64) where {F}
+function stochtree_gamma(
+        math::MathProvider, next_uniform::F, shape::Float64,
+        scale::Float64
+    ) where {F}
     if shape == 1.0
         return -strict_log(math, next_uniform()) * scale
     elseif shape < 1.0
@@ -222,12 +228,14 @@ end
 
 The zero-based index the engine's alias method returns for the uniform `u`.
 """
-@inline function stochtree_alias_index(probability::Vector{Float64}, alias::Vector{Int},
-    u::Float64)
+@inline function stochtree_alias_index(
+        probability::Vector{Float64}, alias::Vector{Int},
+        u::Float64
+    )
     n = length(probability)
     i = unsafe_trunc(Int, u * n)
     y = u * n - i
-    return y < probability[i+1] ? i : alias[i+1]
+    return y < probability[i + 1] ? i : alias[i + 1]
 end
 
 # One discrete draw as the engine makes it: a new table every time, then one

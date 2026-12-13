@@ -29,10 +29,16 @@ function mode(env = ENV)
     required = _flag(env, "BART_REQUIRE_REFERENCE")
     only = _flag(env, "BART_REFERENCE_ONLY")
     progress = _flag(env, "BART_TEST_PROGRESS")
-    (skip && required) && throw(ArgumentError(
-        "BART_SKIP_REFERENCE=true and BART_REQUIRE_REFERENCE=true are mutually exclusive"))
-    (skip && only) && throw(ArgumentError(
-        "BART_SKIP_REFERENCE=true and BART_REFERENCE_ONLY=true together would run no tests"))
+    (skip && required) && throw(
+        ArgumentError(
+            "BART_SKIP_REFERENCE=true and BART_REQUIRE_REFERENCE=true are mutually exclusive"
+        )
+    )
+    (skip && only) && throw(
+        ArgumentError(
+            "BART_SKIP_REFERENCE=true and BART_REFERENCE_ONLY=true together would run no tests"
+        )
+    )
     return (; skip, required, only, progress)
 end
 
@@ -45,11 +51,13 @@ every registered suite completed. Returns the number of completed suites.
 function check_coverage(mode, reference_files, completed)
     mode.required || return length(completed)
     isempty(reference_files) && error(
-        "BART_REQUIRE_REFERENCE=true but no reference suite is registered in test/runtests.jl")
+        "BART_REQUIRE_REFERENCE=true but no reference suite is registered in test/runtests.jl"
+    )
     missing_suites = sort!(collect(setdiff(reference_files, completed)))
     isempty(missing_suites) || error(
         "BART_REQUIRE_REFERENCE=true but these reference suites did not complete: " *
-        join(missing_suites, ", "))
+            join(missing_suites, ", ")
+    )
     return length(completed)
 end
 

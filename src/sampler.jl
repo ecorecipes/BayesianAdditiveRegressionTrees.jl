@@ -67,14 +67,20 @@ end
 # The realized seed is always recorded.
 function _resolve_seed(seed, rng)
     if seed !== nothing
-        rng === nothing || throw(ArgumentError(
-            "supply at most one of seed and rng, got seed = $(repr(seed)) and an rng of " *
-            "type $(typeof(rng))"))
+        rng === nothing || throw(
+            ArgumentError(
+                "supply at most one of seed and rng, got seed = $(repr(seed)) and an rng of " *
+                    "type $(typeof(rng))"
+            )
+        )
         return _check_seed("seed", seed)
     end
     rng === nothing && return rand(default_rng(), UInt64)
-    rng isa AbstractRNG || throw(ArgumentError(
-        "rng must be an AbstractRNG, got $(repr(rng)) of type $(typeof(rng))"))
+    rng isa AbstractRNG || throw(
+        ArgumentError(
+            "rng must be an AbstractRNG, got $(repr(rng)) of type $(typeof(rng))"
+        )
+    )
     return rand(rng, UInt64)
 end
 
@@ -97,16 +103,20 @@ end
 
 _MoveCounters() = _MoveCounters(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-const _MOVE_COUNT_NAMES = (:steps, :grow_proposed, :grow_accepted, :prune_proposed,
+const _MOVE_COUNT_NAMES = (
+    :steps, :grow_proposed, :grow_accepted, :prune_proposed,
     :prune_accepted, :no_move, :grow_unavailable, :prune_unavailable, :change_proposed,
-    :change_accepted, :swap_proposed, :swap_accepted)
+    :change_accepted, :swap_proposed, :swap_accepted,
+)
 
-_snapshot(c::_MoveCounters) = (steps = c.steps, grow_proposed = c.grow_proposed,
+_snapshot(c::_MoveCounters) = (
+    steps = c.steps, grow_proposed = c.grow_proposed,
     grow_accepted = c.grow_accepted, prune_proposed = c.prune_proposed,
     prune_accepted = c.prune_accepted, no_move = c.no_move,
     grow_unavailable = c.grow_unavailable, prune_unavailable = c.prune_unavailable,
     change_proposed = c.change_proposed, change_accepted = c.change_accepted,
-    swap_proposed = c.swap_proposed, swap_accepted = c.swap_accepted)
+    swap_proposed = c.swap_proposed, swap_accepted = c.swap_accepted,
+)
 
 @inline function _record!(counters::_MoveCounters, trace::ProposalTrace, accepted::Bool)
     counters.steps += 1
@@ -148,9 +158,12 @@ end
 const _WEIGHT_CONVENTIONS = (:precision, :sd_multiplier)
 
 function _check_weight_convention(convention)
-    convention in _WEIGHT_CONVENTIONS || throw(ArgumentError(
-        "weight_convention must be one of $(_list_options(_WEIGHT_CONVENTIONS)), got " *
-        "$(repr(convention))"))
+    convention in _WEIGHT_CONVENTIONS || throw(
+        ArgumentError(
+            "weight_convention must be one of $(_list_options(_WEIGHT_CONVENTIONS)), got " *
+                "$(repr(convention))"
+        )
+    )
     return convention
 end
 
@@ -161,9 +174,12 @@ function _precision_weights!(dest::Vector{T}, raw::Vector{T}, convention::Symbol
     resize!(dest, length(raw))
     for i in eachindex(raw)
         dest[i] = convention === :precision ? raw[i] : inv(raw[i] * raw[i])
-        (dest[i] > 0 && isfinite(dest[i])) || throw(ArgumentError(
-            "the weights must give positive finite precisions, got $(raw[i]) at $i with " *
-            "weight_convention = $(repr(convention))"))
+        (dest[i] > 0 && isfinite(dest[i])) || throw(
+            ArgumentError(
+                "the weights must give positive finite precisions, got $(raw[i]) at $i with " *
+                    "weight_convention = $(repr(convention))"
+            )
+        )
     end
     return dest
 end
@@ -287,11 +303,11 @@ julia> sampler.sigest_method
 :ols
 ```
 """
-mutable struct BARTSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,M<:AbstractModelConfig}
+mutable struct BARTSampler{T <: AbstractFloat, B <: Unsigned, R <: AbstractRNG, M <: AbstractModelConfig}
     # Not `const`: `set_predictor!` installs data with replaced columns, and
     # `set_response!(...; update_scale = true)` a new response transform with
     # the model record carried to it (src/live_updates.jl, backlog gap 16).
-    data::BARTData{T,B}
+    data::BARTData{T, B}
     model::M
     const prior::TreePrior
     const proposal::MoveProposal
@@ -317,7 +333,7 @@ mutable struct BARTSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,M<:Abstra
     const counters::_MoveCounters
     const split::_SplitState
     const rng::R
-    const seed::Union{Nothing,UInt64}
+    const seed::Union{Nothing, UInt64}
     const chain::Int
     weight_convention::Symbol
     sigma2::T
@@ -331,12 +347,14 @@ const _DATA_KEYWORDS = (:float_type, :cutpoints, :response_transform, :feature_n
 
 # The keywords of `_sampler`, which `bart` and `bart_heteroskedastic` forward;
 # `test/test_validation.jl` checks the list against the method.
-const _SAMPLER_KEYWORDS = (:outcome, :labels, :ntrees, :k, :nu, :calibration_q, :alpha,
+const _SAMPLER_KEYWORDS = (
+    :outcome, :labels, :ntrees, :k, :nu, :calibration_q, :alpha,
     :beta, :min_leaf_n, :max_depth, :grow_weight, :prune_weight, :change_weight,
     :swap_weight, :initial_sigma2, :check_every, :prior_only, :seed, :rng, :chain,
     :constraint_policy, :forced_terminal_policy, :variable_mass, :small_node_n,
     :small_node_split_factor, :model_id, :split_prior, :weights, :weight_convention,
-    :sample_leaf_scale)
+    :sample_leaf_scale,
+)
 # Keywords of `_sampler` that only the package's own entry points pass (the
 # offset digest of `bart(...; offset)`, the parent's model of `resume`); never
 # forwarded from a caller.
@@ -348,11 +366,17 @@ const _THREADING_SAMPLER_KEYWORDS = (:row_block,)
 function _refuse_internal_keywords(kwargs, caller::AbstractString)
     _refuse_dart_omega(kwargs, caller)
     for key in keys(kwargs)
-        key === :offset_sha256 && throw(ArgumentError(
-            "$key is recorded by bart(...; offset) and cannot be passed to $caller, got " *
-            "$key = $(repr(kwargs[key])); use set_offset! on a sampler"))
-        key in _INTERNAL_SAMPLER_KEYWORDS && throw(ArgumentError(
-            "$key is internal to resume and cannot be passed to $caller"))
+        key === :offset_sha256 && throw(
+            ArgumentError(
+                "$key is recorded by bart(...; offset) and cannot be passed to $caller, got " *
+                    "$key = $(repr(kwargs[key])); use set_offset! on a sampler"
+            )
+        )
+        key in _INTERNAL_SAMPLER_KEYWORDS && throw(
+            ArgumentError(
+                "$key is internal to resume and cannot be passed to $caller"
+            )
+        )
     end
     return nothing
 end
@@ -360,8 +384,11 @@ end
 # Per-row offsets of `bart(...; offset)`, in the float type of the fit.
 function _check_offsets(::Type{T}, offset, n::Int, rows::AbstractString = "training row") where {T}
     values = _materialize_vector(T, "offset", offset)
-    length(values) == n || throw(ArgumentError(
-        "offset must have one element per $rows ($n), got length $(length(values))"))
+    length(values) == n || throw(
+        ArgumentError(
+            "offset must have one element per $rows ($n), got length $(length(values))"
+        )
+    )
     all(isfinite, values) || throw(ArgumentError("offset must be finite"))
     return values
 end
@@ -371,79 +398,119 @@ function _resolve_stream(seed, rng, chain::Int)
         s = _resolve_seed(seed, nothing)
         return (_chain_rng(s, chain), s)
     end
-    seed === nothing || throw(ArgumentError(
-        "supply at most one of seed and rng, got seed = $(repr(seed)) and an rng of " *
-        "type $(typeof(rng))"))
-    rng isa AbstractRNG || throw(ArgumentError(
-        "rng must be an AbstractRNG, got $(repr(rng)) of type $(typeof(rng))"))
+    seed === nothing || throw(
+        ArgumentError(
+            "supply at most one of seed and rng, got seed = $(repr(seed)) and an rng of " *
+                "type $(typeof(rng))"
+        )
+    )
+    rng isa AbstractRNG || throw(
+        ArgumentError(
+            "rng must be an AbstractRNG, got $(repr(rng)) of type $(typeof(rng))"
+        )
+    )
     return (rng, nothing)
 end
 
 # Gaussian: the realized model and everything a chain needs.
-function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Symbol;
-    outcome::AbstractOutcome = GaussianOutcome(), labels = nothing,
-    ntrees = nothing, k = nothing, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
-    min_leaf_n = 1, max_depth = nothing, grow_weight = 0.5, prune_weight = 0.5,
-    change_weight = 0.0, swap_weight = 0.0, initial_sigma2 = nothing, check_every = 100,
-    prior_only = false, seed = nothing, rng = nothing, chain = 1,
-    constraint_policy = :local_legal_rule_prior, forced_terminal_policy = nothing,
-    variable_mass = :uniform_eligible_variables, small_node_n = 0,
-    small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
-    weights = nothing, weight_convention = :precision, offset_sha256 = nothing,
-    sample_leaf_scale = false, row_block = nothing, realized_model = nothing) where {T,B}
+function _sampler(
+        data::BARTData{T, B}, sigest_value::Float64, sigest_method::Symbol;
+        outcome::AbstractOutcome = GaussianOutcome(), labels = nothing,
+        ntrees = nothing, k = nothing, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
+        min_leaf_n = 1, max_depth = nothing, grow_weight = 0.5, prune_weight = 0.5,
+        change_weight = 0.0, swap_weight = 0.0, initial_sigma2 = nothing, check_every = 100,
+        prior_only = false, seed = nothing, rng = nothing, chain = 1,
+        constraint_policy = :local_legal_rule_prior, forced_terminal_policy = nothing,
+        variable_mass = :uniform_eligible_variables, small_node_n = 0,
+        small_node_split_factor = 1.0, model_id = nothing, split_prior = UniformSplitPrior(),
+        weights = nothing, weight_convention = :precision, offset_sha256 = nothing,
+        sample_leaf_scale = false, row_block = nothing, realized_model = nothing
+    ) where {T, B}
     # The forced-terminal convention follows the constraint policy unless the
     # caller states it, in which case the configuration checks the pair.
     forced = forced_terminal_policy !== nothing ? forced_terminal_policy :
-             constraint_policy === :globally_conditioned_prior ?
-             :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
+        constraint_policy === :globally_conditioned_prior ?
+        :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
     label = model_id !== nothing ? (; model_id = model_id) : (;)
-    tree_policies = (alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+    tree_policies = (
+        alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
         max_depth = max_depth, constraint_policy = constraint_policy,
         forced_terminal_policy = forced, variable_mass = variable_mass,
         small_node_n = small_node_n, small_node_split_factor = small_node_split_factor,
-        split_prior = split_prior)
+        split_prior = split_prior,
+    )
     n = length(data.y)
     raw = weights === nothing ? T[] : _check_precision_weights(T, weights, n)
     convention = _check_weight_convention(weight_convention)
     model, bits = if outcome isa GaussianOutcome
         labels === nothing || throw(ArgumentError("labels belong to a probit model"))
         weight_fields = weights === nothing ? (;) :
-                        (weights = convention, weights_sha256 = _weights_digest(weights))
+            (weights = convention, weights_sha256 = _weights_digest(weights))
         offset_sha256 === nothing ||
             (weight_fields = (; weight_fields..., offset_sha256 = offset_sha256))
-        (realized_model !== nothing ? realized_model :
-         gaussian_model_config(data; sigest = sigest_value,
-                ntrees = ntrees === nothing ? 200 : ntrees, k = k, nu = nu,
-                calibration_q = calibration_q, tree_policies..., weight_fields..., label...),
-            Bool[])
+        (
+            realized_model !== nothing ? realized_model :
+                gaussian_model_config(
+                    data; sigest = sigest_value,
+                    ntrees = ntrees === nothing ? 200 : ntrees, k = k, nu = nu,
+                    calibration_q = calibration_q, tree_policies..., weight_fields..., label...
+                ),
+            Bool[],
+        )
     elseif outcome isa ProbitOutcome
-        weights === nothing || throw(NotImplementedError("weights", "observation weights " *
-            "with a probit outcome", "weights = nothing with ProbitOutcome"))
-        initial_sigma2 === nothing || throw(ArgumentError(
-            "a probit model has latent variance one; initial_sigma2 must not be given, got " *
-            "$(repr(initial_sigma2))"))
+        weights === nothing || throw(
+            NotImplementedError(
+                "weights", "observation weights " *
+                    "with a probit outcome", "weights = nothing with ProbitOutcome"
+            )
+        )
+        initial_sigma2 === nothing || throw(
+            ArgumentError(
+                "a probit model has latent variance one; initial_sigma2 must not be given, got " *
+                    "$(repr(initial_sigma2))"
+            )
+        )
         bits = _check_binary_labels(labels)
-        (realized_model !== nothing ? realized_model :
-         probit_model_config(data, bits; offset = outcome.offset,
-                ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
-                tree_policies..., label...), bits)
+        (
+            realized_model !== nothing ? realized_model :
+                probit_model_config(
+                    data, bits; offset = outcome.offset,
+                    ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
+                    tree_policies..., label...
+                ), bits,
+        )
     elseif outcome isa LogitOutcome
         # M8 (src/logit.jl): the precision weights are the Polya-Gamma
         # variables of the augmentation, drawn by the sampler.
-        weights === nothing || throw(NotImplementedError("weights", "observation weights " *
-            "with a logit outcome", "weights = nothing with LogitOutcome"))
-        initial_sigma2 === nothing || throw(ArgumentError(
-            "a logit model has no noise variance; initial_sigma2 must not be given, got " *
-            "$(repr(initial_sigma2))"))
+        weights === nothing || throw(
+            NotImplementedError(
+                "weights", "observation weights " *
+                    "with a logit outcome", "weights = nothing with LogitOutcome"
+            )
+        )
+        initial_sigma2 === nothing || throw(
+            ArgumentError(
+                "a logit model has no noise variance; initial_sigma2 must not be given, got " *
+                    "$(repr(initial_sigma2))"
+            )
+        )
         bits = _check_binary_labels(labels)
-        (realized_model !== nothing ? realized_model :
-         logit_model_config(data, bits; offset = outcome.offset,
-                tau_numerator = outcome.tau_numerator,
-                ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
-                tree_policies..., label...), bits)
+        (
+            realized_model !== nothing ? realized_model :
+                logit_model_config(
+                    data, bits; offset = outcome.offset,
+                    tau_numerator = outcome.tau_numerator,
+                    ntrees = ntrees === nothing ? 50 : ntrees, k = k === nothing ? 2.0 : k,
+                    tree_policies..., label...
+                ), bits,
+        )
     else
-        throw(ArgumentError("outcome must be GaussianOutcome(), ProbitOutcome() or " *
-                            "LogitOutcome(), got $(repr(outcome))"))
+        throw(
+            ArgumentError(
+                "outcome must be GaussianOutcome(), ProbitOutcome() or " *
+                    "LogitOutcome(), got $(repr(outcome))"
+            )
+        )
     end
     leaf_prior = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
     # `resume` (src/resume.jl) passes the parent's realized model, whose
@@ -452,40 +519,57 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
         leaf_prior === nothing ||
             error("internal: sample_leaf_scale passed with a realized model")
         model === realized_model || error("internal: a realized model was replaced")
-        model isa (outcome isa GaussianOutcome ? GaussianModelConfig :
-                   outcome isa ProbitOutcome ? ProbitModelConfig : LogitModelConfig) ||
+        model isa (
+            outcome isa GaussianOutcome ? GaussianModelConfig :
+                outcome isa ProbitOutcome ? ProbitModelConfig : LogitModelConfig
+        ) ||
             error("internal: the realized model does not match the outcome")
     end
     if leaf_prior !== nothing
-        shape, scale = _realize_leaf_scale(leaf_prior, _leaf_variance(model),
-            model isa _BinaryConfig ? 1.0 : model.response_scale)
-        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
-            leaf_variance_shape = shape, leaf_variance_scale = scale)
+        shape, scale = _realize_leaf_scale(
+            leaf_prior, _leaf_variance(model),
+            model isa _BinaryConfig ? 1.0 : model.response_scale
+        )
+        model = _with_model_fields(
+            model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = shape, leaf_variance_scale = scale
+        )
     end
-    prior_only isa Bool || throw(ArgumentError(
-        "prior_only must be true or false, got $(repr(prior_only))"))
+    prior_only isa Bool || throw(
+        ArgumentError(
+            "prior_only must be true or false, got $(repr(prior_only))"
+        )
+    )
     check = _check_integer("check_every", check_every; min = 0)
     chain_checked = _check_integer("chain", chain; min = 1)
-    proposal = MoveProposal(; grow_weight = grow_weight, prune_weight = prune_weight,
-        change_weight = change_weight, swap_weight = swap_weight)
+    proposal = MoveProposal(;
+        grow_weight = grow_weight, prune_weight = prune_weight,
+        change_weight = change_weight, swap_weight = swap_weight
+    )
     tau2 = T(_leaf_variance(model))
-    (isfinite(tau2) && tau2 > 0) || throw(ArgumentError(
-        "k and ntrees must give a positive leaf variance in $T, got k = $(model.k), " *
-        "ntrees = $(model.ntrees)"))
+    (isfinite(tau2) && tau2 > 0) || throw(
+        ArgumentError(
+            "k and ntrees must give a positive leaf variance in $T, got k = $(model.k), " *
+                "ntrees = $(model.ntrees)"
+        )
+    )
     sigma2_start = if model isa _BinaryConfig
         1.0
     else
         initial_sigma2 === nothing ? model.sigest_transformed^2 :
-        _check_positive("initial_sigma2", initial_sigma2)
+            _check_positive("initial_sigma2", initial_sigma2)
     end
     sigma2 = T(sigma2_start)
-    (isfinite(sigma2) && sigma2 > 0) || throw(ArgumentError(
-        "the initial noise variance must be positive and finite in $T, got $sigma2_start"))
+    (isfinite(sigma2) && sigma2 > 0) || throw(
+        ArgumentError(
+            "the initial noise variance must be positive and finite in $T, got $sigma2_start"
+        )
+    )
     stream, realized_seed = _resolve_stream(seed, rng, chain_checked)
     p = size(data.bins, 2)
     realized_split = model.split_prior
     split = realized_split isa DirichletSplitPrior ? _SplitState(realized_split, p) :
-            _SplitState(p)
+        _SplitState(p)
     prior = _tree_prior_with(TreePrior(model), realized_split, split)
     trees = [TreeState(data, prior) for _ in 1:model.ntrees]
     workspace = ProposalWorkspace(data)
@@ -502,11 +586,13 @@ function _sampler(data::BARTData{T,B}, sigest_value::Float64, sigest_method::Sym
     else
         (T[mean_to_original(data.transform, value) for value in data.y], copy(data.y))
     end
-    sampler = BARTSampler{T,B,typeof(stream),typeof(model)}(data, model, prior, proposal,
+    sampler = BARTSampler{T, B, typeof(stream), typeof(model)}(
+        data, model, prior, proposal,
         tau2, model isa _BinaryConfig ? NaN : sigest_value, sigest_method, prior_only,
         check, trees, copy(target), target, response, bits, T[], raw, workspace, zeros(T, n),
         _MoveCounters(), split, stream, realized_seed, chain_checked, weight_symbol, sigma2,
-        0, 0, maximum(abs, target; init = zero(T)))
+        0, 0, maximum(abs, target; init = zero(T))
+    )
     return sampler
 end
 
@@ -523,66 +609,105 @@ end
 # values, so the option is refused by name here rather than left to the
 # keyword check.
 function _refuse_sampler_hotdeck(kwargs)
-    haskey(kwargs, :missing_values) && throw(NotImplementedError("missing_values",
-        repr(kwargs[:missing_values]) * " in BARTSampler",
-        "bart(X, y; missing_values = :hotdeck), or a matrix completed with hotdeck_impute"))
+    haskey(kwargs, :missing_values) && throw(
+        NotImplementedError(
+            "missing_values",
+            repr(kwargs[:missing_values]) * " in BARTSampler",
+            "bart(X, y; missing_values = :hotdeck), or a matrix completed with hotdeck_impute"
+        )
+    )
     return nothing
 end
 
-function BARTSampler(X::AbstractMatrix, y::AbstractVector; sigest = nothing,
-    outcome::AbstractOutcome = GaussianOutcome(), float_type = Float64, cutpoints = nothing,
-    response_transform = nothing, feature_names = nothing, kwargs...)
+function BARTSampler(
+        X::AbstractMatrix, y::AbstractVector; sigest = nothing,
+        outcome::AbstractOutcome = GaussianOutcome(), float_type = Float64, cutpoints = nothing,
+        response_transform = nothing, feature_names = nothing, kwargs...
+    )
     _refuse_internal_keywords(kwargs, "BARTSampler")
     _refuse_sampler_hotdeck(kwargs)
     if outcome isa _BinaryOutcome
-        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
-            "noise scale; sigest must not be given, got $(repr(sigest))"))
-        response_transform === nothing || throw(ArgumentError("a $(_link_name(outcome)) " *
-            "model has no response transform; got $(repr(response_transform))"))
+        sigest === nothing || throw(
+            ArgumentError(
+                "a $(_link_name(outcome)) model has no " *
+                    "noise scale; sigest must not be given, got $(repr(sigest))"
+            )
+        )
+        response_transform === nothing || throw(
+            ArgumentError(
+                "a $(_link_name(outcome)) " *
+                    "model has no response transform; got $(repr(response_transform))"
+            )
+        )
         T = _check_float_type(float_type)
         labels = _check_binary_labels(y)
-        data = BARTData(X, T[b ? one(T) : zero(T) for b in labels]; float_type = float_type,
+        data = BARTData(
+            X, T[b ? one(T) : zero(T) for b in labels]; float_type = float_type,
             cutpoints = cutpoints, response_transform = ResponseTransform{T}(0, 1),
-            feature_names = feature_names)
-        return _sampler(data, NaN, :not_applicable; outcome = outcome, labels = labels,
-            kwargs...)
+            feature_names = feature_names
+        )
+        return _sampler(
+            data, NaN, :not_applicable; outcome = outcome, labels = labels,
+            kwargs...
+        )
     end
-    data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints,
-        response_transform = response_transform, feature_names = feature_names)
+    data = BARTData(
+        X, y; float_type = float_type, cutpoints = cutpoints,
+        response_transform = response_transform, feature_names = feature_names
+    )
     sigest_value, sigest_method = _resolve_sigest(X, y, sigest)
     return _sampler(data, sigest_value, sigest_method; kwargs...)
 end
 
-function BARTSampler(data::BARTData; sigest = nothing,
-    outcome::AbstractOutcome = GaussianOutcome(), kwargs...)
+function BARTSampler(
+        data::BARTData; sigest = nothing,
+        outcome::AbstractOutcome = GaussianOutcome(), kwargs...
+    )
     _refuse_internal_keywords(kwargs, "BARTSampler")
     _refuse_sampler_hotdeck(kwargs)
     for key in keys(kwargs)
-        key in _DATA_KEYWORDS && throw(ArgumentError(
-            "$key belongs to the construction of the BARTData and cannot be passed with " *
-            "one, got $key = $(repr(kwargs[key]))"))
+        key in _DATA_KEYWORDS && throw(
+            ArgumentError(
+                "$key belongs to the construction of the BARTData and cannot be passed with " *
+                    "one, got $key = $(repr(kwargs[key]))"
+            )
+        )
     end
     if outcome isa _BinaryOutcome
-        sigest === nothing || throw(ArgumentError("a $(_link_name(outcome)) model has no " *
-            "noise scale; sigest must not be given, got $(repr(sigest))"))
+        sigest === nothing || throw(
+            ArgumentError(
+                "a $(_link_name(outcome)) model has no " *
+                    "noise scale; sigest must not be given, got $(repr(sigest))"
+            )
+        )
         rest = Base.structdiff(NamedTuple(kwargs), NamedTuple{(:labels,)})
-        return _sampler(data, NaN, :not_applicable; outcome = outcome,
-            labels = get(kwargs, :labels, data.y), rest...)
+        return _sampler(
+            data, NaN, :not_applicable; outcome = outcome,
+            labels = get(kwargs, :labels, data.y), rest...
+        )
     end
-    sigest === nothing && throw(ArgumentError(
-        "sigest must be supplied, in original response units, when a sampler is built " *
-        "from a BARTData, which does not keep the predictor matrix; got sigest = nothing"))
+    sigest === nothing && throw(
+        ArgumentError(
+            "sigest must be supplied, in original response units, when a sampler is built " *
+                "from a BARTData, which does not keep the predictor matrix; got sigest = nothing"
+        )
+    )
     return _sampler(data, _check_positive("sigest", sigest), :supplied; kwargs...)
 end
 
-BARTSampler(X, y; kwargs...) = throw(ArgumentError(
-    "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-    "$(typeof(X)) and $(typeof(y))"))
+BARTSampler(X, y; kwargs...) = throw(
+    ArgumentError(
+        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
+            "$(typeof(X)) and $(typeof(y))"
+    )
+)
 
 function Base.show(io::IO, sampler::BARTSampler{T}) where {T}
     n, p = size(sampler.data.bins)
-    print(io, "BARTSampler{", T, "}(", n, " observations, ", p, " predictors, ",
-        length(sampler.trees), " trees, ", sampler.nsweeps, " sweeps")
+    print(
+        io, "BARTSampler{", T, "}(", n, " observations, ", p, " predictors, ",
+        length(sampler.trees), " trees, ", sampler.nsweeps, " sweeps"
+    )
     if sampler.model isa _BinaryConfig
         print(io, ", ", _link_name(sampler.model))
     else
@@ -605,8 +730,10 @@ function _restore_fit!(r::Vector{T}, state::TreeState{T}, weights::Vector{T}) wh
         (tree.used[node] && _is_leaf(tree, node)) || continue
         # `r[i] += value` for the leaf's rows and their statistics, in one
         # pass over them.
-        state.stats[node] = _shift_stats_of!(r, weights, _node_rows(state, node),
-            tree.value[node])
+        state.stats[node] = _shift_stats_of!(
+            r, weights, _node_rows(state, node),
+            tree.value[node]
+        )
     end
     return nothing
 end
@@ -615,11 +742,15 @@ _restore_fit!(r::Vector{T}, state::TreeState{T}) where {T} = _restore_fit!(r, st
 
 # Step 3: the structure update. With the likelihood switched off the
 # acceptance uses the prior and proposal terms of the trace only.
-function _structure_update!(rng::AbstractRNG, state::TreeState{T},
-    workspace::ProposalWorkspace{T}, data::BARTData{T}, prior::TreePrior,
-    proposal::MoveProposal, r::Vector{T}, v::T, tau2::T, prior_only::Bool) where {T}
-    prior_only || return structure_step!(rng, state, workspace, data, prior, proposal, r, v,
-        tau2)
+function _structure_update!(
+        rng::AbstractRNG, state::TreeState{T},
+        workspace::ProposalWorkspace{T}, data::BARTData{T}, prior::TreePrior,
+        proposal::MoveProposal, r::Vector{T}, v::T, tau2::T, prior_only::Bool
+    ) where {T}
+    prior_only || return structure_step!(
+        rng, state, workspace, data, prior, proposal, r, v,
+        tau2
+    )
     trace = propose!(rng, state, workspace, data, prior, proposal, r, v, tau2)
     trace.move === :none && return (trace, false)
     log_accept = trace.log_prior_ratio + trace.log_q_reverse - trace.log_q_forward
@@ -635,13 +766,15 @@ end
 # Steps 4 and 5: draw every leaf value from its conditional and subtract the
 # new fit. The statistics of every leaf are current for `r` after the
 # structure step. Leaves are visited in increasing node id.
-function _draw_leaves!(rng::AbstractRNG, r::Vector{T}, state::TreeState{T}, v::T, tau2::T,
-    prior_only::Bool) where {T}
+function _draw_leaves!(
+        rng::AbstractRNG, r::Vector{T}, state::TreeState{T}, v::T, tau2::T,
+        prior_only::Bool
+    ) where {T}
     tree = state.tree
     for node in _node_ids(tree)
         (tree.used[node] && _is_leaf(tree, node)) || continue
         value = prior_only ? sqrt(tau2) * randn(rng, T) :
-                draw_leaf_mean(rng, state.stats[node], v, tau2)
+            draw_leaf_mean(rng, state.stats[node], v, tau2)
         tree.value[node] = value
         for i in _node_rows(state, node)
             r[i] -= value
@@ -650,8 +783,11 @@ function _draw_leaves!(rng::AbstractRNG, r::Vector{T}, state::TreeState{T}, v::T
     return nothing
 end
 
-@noinline _throw_sigma2(draw, T) = throw(NumericalStateError(
-    "the noise variance draw $draw is not a positive finite number in $T"))
+@noinline _throw_sigma2(draw, T) = throw(
+    NumericalStateError(
+        "the noise variance draw $draw is not a positive finite number in $T"
+    )
+)
 
 # The noise-variance update from the residual of the sampled ensemble, with
 # the residual sum of squares weighted by the precision weights.
@@ -676,16 +812,19 @@ function _draw_sigma2!(sampler::BARTSampler{T}) where {T}
     _is_probit(sampler) && return sampler.sigma2
     model = sampler.model
     draw = sampler.prior_only ?
-           draw_noise_variance(sampler.rng, model.nu, model.lambda, 0, 0.0) :
-           draw_noise_variance(sampler.rng, model.nu, model.lambda, length(r), rss)
+        draw_noise_variance(sampler.rng, model.nu, model.lambda, 0, 0.0) :
+        draw_noise_variance(sampler.rng, model.nu, model.lambda, length(r), rss)
     sigma2 = T(draw)
     (isfinite(sigma2) && sigma2 > 0) || _throw_sigma2(draw, T)
     sampler.sigma2 = sigma2
     return sigma2
 end
 
-@noinline _throw_tau2(draw, T) = throw(NumericalStateError(
-    "the leaf variance draw $draw is not a positive finite number in $T"))
+@noinline _throw_tau2(draw, T) = throw(
+    NumericalStateError(
+        "the leaf variance draw $draw is not a positive finite number in $T"
+    )
+)
 
 # A sampled leaf variance: its inverse-gamma conditional given every leaf
 # value of the ensemble (src/leafscale.jl). The same draw with the
@@ -694,8 +833,10 @@ function _draw_leaf_variance!(sampler::BARTSampler{T}) where {T}
     model = sampler.model
     _samples_leaf_variance(model) || return sampler.tau2
     count, sumsq = _forest_leaf_sumsq(sampler.trees)
-    draw = draw_leaf_variance(sampler.rng, model.leaf_variance_shape,
-        model.leaf_variance_scale, count, sumsq)
+    draw = draw_leaf_variance(
+        sampler.rng, model.leaf_variance_shape,
+        model.leaf_variance_scale, count, sumsq
+    )
     tau2 = T(draw)
     (isfinite(tau2) && tau2 > 0) || _throw_tau2(draw, T)
     sampler.tau2 = tau2
@@ -733,16 +874,20 @@ function _sweep!(sampler::BARTSampler{T}) where {T}
     rowpar = sampler.workspace.rowpar
     for state in sampler.trees
         _restore_fit!(r, state, weights, rowpar)
-        trace, accepted = _structure_update!(rng, state, sampler.workspace, sampler.data,
-            sampler.prior, sampler.proposal, r, v, tau2, sampler.prior_only)
+        trace, accepted = _structure_update!(
+            rng, state, sampler.workspace, sampler.data,
+            sampler.prior, sampler.proposal, r, v, tau2, sampler.prior_only
+        )
         _record!(sampler.counters, trace, accepted)
         _draw_leaves!(rng, r, state, v, tau2, sampler.prior_only, rowpar)
     end
     _draw_sigma2!(sampler)
     _draw_leaf_variance!(sampler)
     workspace = sampler.workspace
-    _update_split_state!(rng, sampler.split, sampler.trees, sampler.data.bins, sampler.prior,
-        workspace.legal_first, workspace.legal_count, workspace.hist)
+    _update_split_state!(
+        rng, sampler.split, sampler.trees, sampler.data.bins, sampler.prior,
+        workspace.legal_first, workspace.legal_count, workspace.hist
+    )
     sampler.nsweeps += 1
     sampler.sweeps_since_check += 1
     if sampler.check_every > 0 && sampler.sweeps_since_check >= sampler.check_every
@@ -772,9 +917,12 @@ function _ensemble_fit!(f::Vector{T}, trees::Vector{TreeState{T}}) where {T}
     return f
 end
 
-@noinline _throw_residual_cache(deviation, tolerance, row, nsweeps) = throw(NumericalStateError(
-    "the cached residual differs from y* minus the sum of the tree fits by $deviation at " *
-    "row $row after $nsweeps sweeps; the tolerance is $tolerance"))
+@noinline _throw_residual_cache(deviation, tolerance, row, nsweeps) = throw(
+    NumericalStateError(
+        "the cached residual differs from y* minus the sum of the tree fits by $deviation at " *
+            "row $row after $nsweeps sweeps; the tolerance is $tolerance"
+    )
+)
 
 # Compare the cache with a full recomputation. Every sweep performs
 # `2 * ntrees` additions on each cached entry, each with a relative rounding
@@ -801,7 +949,7 @@ function _check_residual!(sampler::BARTSampler{T}, refresh::Bool) where {T}
     end
     magnitude = maximum(abs, y; init = zero(T)) + sampler.magnitude + leaf_magnitude
     tolerance = eps(T) * (2 * length(sampler.trees) * sampler.sweeps_since_check + 8) *
-                magnitude
+        magnitude
     worst = zero(T)
     worst_row = 0
     for i in eachindex(r)
@@ -995,10 +1143,13 @@ function _refresh_target!(sampler::BARTSampler{T}) where {T}
     transform = sampler.data.transform
     for i in eachindex(sampler.target)
         shifted = isempty(sampler.offsets) ? sampler.response[i] :
-                  sampler.response[i] - sampler.offsets[i]
+            sampler.response[i] - sampler.offsets[i]
         value = transform_response(transform, shifted)
-        isfinite(value) || throw(ArgumentError(
-            "the working response is not finite at $i: response $(sampler.response[i])"))
+        isfinite(value) || throw(
+            ArgumentError(
+                "the working response is not finite at $i: response $(sampler.response[i])"
+            )
+        )
         sampler.residual[i] += value - sampler.target[i]
         sampler.target[i] = value
     end
@@ -1052,15 +1203,25 @@ julia> sample!(sampler, 5); validate_sampler(sampler)
 true
 ```
 """
-function set_response!(sampler::BARTSampler{T}, y::AbstractVector;
-    update_scale = false) where {T}
+function set_response!(
+        sampler::BARTSampler{T}, y::AbstractVector;
+        update_scale = false
+    ) where {T}
     n = length(sampler.target)
-    length(y) == n || throw(ArgumentError(
-        "y must have one element per training row ($n), got length $(length(y))"))
-    update_scale isa Bool || throw(ArgumentError(
-        "update_scale must be true or false, got $(repr(update_scale))"))
-    update_scale && return _rescale_response!(sampler, _materialize_vector(T, "y", y),
-        copy(sampler.offsets))
+    length(y) == n || throw(
+        ArgumentError(
+            "y must have one element per training row ($n), got length $(length(y))"
+        )
+    )
+    update_scale isa Bool || throw(
+        ArgumentError(
+            "update_scale must be true or false, got $(repr(update_scale))"
+        )
+    )
+    update_scale && return _rescale_response!(
+        sampler, _materialize_vector(T, "y", y),
+        copy(sampler.offsets)
+    )
     if _is_probit(sampler)
         bits = _check_binary_labels(y)
         copyto!(sampler.labels, bits)
@@ -1105,18 +1266,27 @@ true
 """
 function set_offset!(sampler::BARTSampler{T}, offset; update_scale = false) where {T}
     n = length(sampler.target)
-    update_scale isa Bool || throw(ArgumentError(
-        "update_scale must be true or false, got $(repr(update_scale))"))
+    update_scale isa Bool || throw(
+        ArgumentError(
+            "update_scale must be true or false, got $(repr(update_scale))"
+        )
+    )
     values = if offset === nothing
         T[]
     else
         v = offset isa Real && !(offset isa Bool) ? fill(offset, n) : offset
-        v isa AbstractVector || throw(ArgumentError(
-            "offset must be a vector, a number or nothing, got $(typeof(offset))"))
+        v isa AbstractVector || throw(
+            ArgumentError(
+                "offset must be a vector, a number or nothing, got $(typeof(offset))"
+            )
+        )
         values = _materialize_vector(T, "offset", v)
-        length(values) == n || throw(ArgumentError(
-            "offset must have one element per training row ($n), got length " *
-            "$(length(values))"))
+        length(values) == n || throw(
+            ArgumentError(
+                "offset must have one element per training row ($n), got length " *
+                    "$(length(values))"
+            )
+        )
         all(isfinite, values) || throw(ArgumentError("offset must be finite"))
         values
     end
@@ -1158,9 +1328,13 @@ julia> sampler.weight_convention, sampler.workspace.weights[1]
 ```
 """
 function set_weights!(sampler::BARTSampler{T}, weights; weight_convention = nothing) where {T}
-    _is_probit(sampler) && throw(NotImplementedError("weights",
-        "observation weights with a $(_link_name(sampler.model)) outcome",
-        "weights = nothing with a binary outcome"))
+    _is_probit(sampler) && throw(
+        NotImplementedError(
+            "weights",
+            "observation weights with a $(_link_name(sampler.model)) outcome",
+            "weights = nothing with a binary outcome"
+        )
+    )
     if weights === nothing
         empty!(sampler.raw_weights)
         empty!(sampler.workspace.weights)
@@ -1168,7 +1342,7 @@ function set_weights!(sampler::BARTSampler{T}, weights; weight_convention = noth
         return sampler
     end
     convention = weight_convention !== nothing ? _check_weight_convention(weight_convention) :
-                 sampler.weight_convention === :none ? :precision : sampler.weight_convention
+        sampler.weight_convention === :none ? :precision : sampler.weight_convention
     raw = _check_precision_weights(T, weights, length(sampler.target))
     _precision_weights!(sampler.workspace.weights, raw, convention)
     resize!(sampler.raw_weights, length(raw))
@@ -1274,12 +1448,16 @@ julia> length(state.probabilities), sum(state.probabilities) ≈ 1, state.concen
 function split_state(sampler::BARTSampler)
     split = sampler.split
     if split.dirichlet
-        return (probabilities = exp.(split.log_s), concentration = split.concentration,
-            groups = copy(split.group), accepted = split.accepted, proposed = split.proposed)
+        return (
+            probabilities = exp.(split.log_s), concentration = split.concentration,
+            groups = copy(split.group), accepted = split.accepted, proposed = split.proposed,
+        )
     end
     p = size(sampler.data.bins, 2)
     lw = sampler.prior.log_weights
     weights = lw === nothing ? fill(1.0 / p, p) : exp.(lw .- maximum(lw))
-    return (probabilities = weights ./ sum(weights), concentration = NaN,
-        groups = collect(1:p), accepted = 0, proposed = 0)
+    return (
+        probabilities = weights ./ sum(weights), concentration = NaN,
+        groups = collect(1:p), accepted = 0, proposed = 0,
+    )
 end

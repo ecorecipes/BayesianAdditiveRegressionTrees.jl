@@ -42,7 +42,7 @@
 
 # Rewrite one setting of a prepared workload, to build a request the adapter
 # must refuse.
-function m4_tamper!(workload, changes::Pair{String,String}...)
+function m4_tamper!(workload, changes::Pair{String, String}...)
     path = joinpath(workload.dir, "settings.tsv")
     replaced = Dict(changes)
     lines = map(readlines(path)) do line
@@ -65,9 +65,11 @@ end
     available = OracleRunner.available_engines()
     absent = setdiff(engines, available)
     if !isempty(absent) && REFERENCE_MODE.required
-        error("BART_REQUIRE_REFERENCE=true but these engines are not installed at their " *
-              "pinned release: " * join(absent, ", ") * "; found " *
-              repr(OracleRunner.engine_versions()))
+        error(
+            "BART_REQUIRE_REFERENCE=true but these engines are not installed at their " *
+                "pinned release: " * join(absent, ", ") * "; found " *
+                repr(OracleRunner.engine_versions())
+        )
     end
     if isempty(available)
         @info "Classic engine oracles: no engine is installed at its pinned release; skipped" versions = OracleRunner.engine_versions()
@@ -88,7 +90,8 @@ end
                 @test declared["version"] == OracleRunner.ENGINES[engine].pinned
                 @test declared["adapter_status"] == "implemented"
                 @test declared["adapter_sha256"] == OracleRunner.sha256_file(
-                    joinpath(OracleRunner.ADAPTER_DIR, OracleRunner.ENGINES[engine].adapter))
+                    joinpath(OracleRunner.ADAPTER_DIR, OracleRunner.ENGINES[engine].adapter)
+                )
                 capabilities = declared["implemented_capabilities"]
                 @test "likelihood:gaussian_identity" in capabilities
                 for quantity in OracleRunner.QUANTITIES
@@ -103,8 +106,10 @@ end
         @testset "structured rejections" begin
             tiny = (chains = 1, burn = 10, nsave = 5, thin = 1, seed_label = "2026112703")
             function rejected(engine, problem, kernel, regime, changes...)
-                workload = OracleRunner.prepare_workload(mktempdir(), problem, engine;
-                    kernel = kernel, regime = regime, tiny...)
+                workload = OracleRunner.prepare_workload(
+                    mktempdir(), problem, engine;
+                    kernel = kernel, regime = regime, tiny...
+                )
                 m4_tamper!(workload, changes...)
                 record = OracleRunner.run_adapter(workload).record
                 # A rejection is a valid record with no draws.
@@ -119,58 +124,88 @@ end
                 other = first(e for e in engines if e != engine)
                 profile = OracleRunner.ENGINES[other].target_profile
                 # Another engine's target.
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "target_profile" => profile) == ("model_mismatch", "target_profile")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "target_profile" => profile
+                ) == ("model_mismatch", "target_profile")
                 # The package's default tree prior.
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "constraint_policy" => "local_legal_rule_prior") ==
-                      ("model_mismatch", "target_profile")
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "min_leaf_n" => "3") == ("model_mismatch", "support")
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "likelihood" => "probit_bernoulli") ==
-                      ("unsupported_configuration", "unsupported_setting")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "constraint_policy" => "local_legal_rule_prior"
+                ) ==
+                    ("model_mismatch", "target_profile")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "min_leaf_n" => "3"
+                ) == ("model_mismatch", "support")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "likelihood" => "probit_bernoulli"
+                ) ==
+                    ("unsupported_configuration", "unsupported_setting")
                 @test rejected(engine, M4Tiny.P2, kernel, regime, "max_depth" => "3") ==
-                      ("unsupported_configuration", "unsupported_setting")
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "requested_quantities" => "sigma2,outcome_test") ==
-                      ("unsupported_configuration", "unsupported_quantity")
+                    ("unsupported_configuration", "unsupported_setting")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "requested_quantities" => "sigma2,outcome_test"
+                ) ==
+                    ("unsupported_configuration", "unsupported_quantity")
                 @test rejected(engine, M4Tiny.P2, kernel, regime, "kernel" => "particle_gibbs") ==
-                      ("unsupported_configuration", "kernel")
-                @test rejected(engine, M4Tiny.P2, kernel, regime,
-                    "x_train_sha256" => "0"^64) == ("input_error", "hash_mismatch")
+                    ("unsupported_configuration", "kernel")
+                @test rejected(
+                    engine, M4Tiny.P2, kernel, regime,
+                    "x_train_sha256" => "0"^64
+                ) == ("input_error", "hash_mismatch")
                 @test rejected(engine, M4Tiny.P2, kernel, regime, "chain_seeds" => "1,2") ==
-                      ("input_error", "chain_seeds")
+                    ("input_error", "chain_seeds")
             end
             if "dbarts" in available
                 # Scales the engine would not realize from k and sigest.
-                @test rejected("dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
-                    "lambda_transformed" => "0.5") == ("model_mismatch", "noise_prior")
-                @test rejected("dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
-                    "leaf_variance_transformed" => "0.5") == ("model_mismatch", "leaf_variance")
-                @test rejected("dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
-                    "response_scale" => "1.0") == ("model_mismatch", "response_transform")
+                @test rejected(
+                    "dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
+                    "lambda_transformed" => "0.5"
+                ) == ("model_mismatch", "noise_prior")
+                @test rejected(
+                    "dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
+                    "leaf_variance_transformed" => "0.5"
+                ) == ("model_mismatch", "leaf_variance")
+                @test rejected(
+                    "dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
+                    "response_scale" => "1.0"
+                ) == ("model_mismatch", "response_transform")
                 # The default mixture is not offered as a verified target.
-                @test rejected("dbarts", M4Tiny.P2, "engine_default",
-                    "exact_target_equivalence") == ("model_mismatch", "kernel_target")
-                @test rejected("dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
-                    "burnin_sweeps" => "10", "thin_sweeps" => "3") ==
-                      ("unsupported_configuration", "schedule")
+                @test rejected(
+                    "dbarts", M4Tiny.P2, "engine_default",
+                    "exact_target_equivalence"
+                ) == ("model_mismatch", "kernel_target")
+                @test rejected(
+                    "dbarts", M4Tiny.P2, "grow_prune_only", "exact_target_equivalence",
+                    "burnin_sweeps" => "10", "thin_sweeps" => "3"
+                ) ==
+                    ("unsupported_configuration", "schedule")
             end
             if "bart-r" in available
                 # The target is not offered as verified.
-                @test rejected("bart-r", M4Tiny.P2, "grow_prune_only",
-                    "exact_target_equivalence") == ("model_mismatch", "target_unverified")
+                @test rejected(
+                    "bart-r", M4Tiny.P2, "grow_prune_only",
+                    "exact_target_equivalence"
+                ) == ("model_mismatch", "target_unverified")
                 # A probe on a cutpoint: the engine would send it right.
                 on_cutpoint = merge(M4Tiny.P1, (probes = reshape([-1.0, 1.5, 2.9], 3, 1),))
-                @test rejected("bart-r", on_cutpoint, "grow_prune_only",
-                    "exact_predictive") == ("model_mismatch", "routing")
+                @test rejected(
+                    "bart-r", on_cutpoint, "grow_prune_only",
+                    "exact_predictive"
+                ) == ("model_mismatch", "routing")
             end
             if "bayestree" in available
-                @test rejected("bayestree", M4Tiny.P2, "engine_default",
-                    "exact_target_equivalence") == ("model_mismatch", "kernel_target")
-                @test rejected("bayestree", M4Tiny.P2, "engine_default", "exact_predictive",
-                    "nu" => "3.5") == ("model_mismatch", "noise_prior")
+                @test rejected(
+                    "bayestree", M4Tiny.P2, "engine_default",
+                    "exact_target_equivalence"
+                ) == ("model_mismatch", "kernel_target")
+                @test rejected(
+                    "bayestree", M4Tiny.P2, "engine_default", "exact_predictive",
+                    "nu" => "3.5"
+                ) == ("model_mismatch", "noise_prior")
             end
         end
 
@@ -185,7 +220,8 @@ end
                     kernel = declared["kernel"], regime = declared["regime"],
                     chains = plan["chains"], burn = plan["burn"], nsave = plan["nsave"],
                     thin = plan["thin"], seed_label = first(plan["seed_labels"]),
-                    quantities = String.(entry["quantities"]), run_tag = "smoke")
+                    quantities = String.(entry["quantities"]), run_tag = "smoke"
+                )
                 # The files written are the declared data.
                 @test workload.hashes["X_train"] == entry["data_sha256"]["X_train"]
                 @test workload.hashes["y_train"] == entry["data_sha256"]["y_train"]
@@ -197,15 +233,15 @@ end
                 record["status"] == "ok" || continue
                 @test record["engine"]["version"] == OracleRunner.ENGINES[engine].pinned
                 @test size(OracleRunner.draws_array(record, "sigma2")) ==
-                      (plan["chains"], plan["nsave"])
+                    (plan["chains"], plan["nsave"])
                 @test size(OracleRunner.draws_array(record, "mean_function_probe")) ==
-                      (plan["chains"], plan["nsave"], 10)
+                    (plan["chains"], plan["nsave"], 10)
                 @test size(OracleRunner.draws_array(record, "variable_counts")) ==
-                      (plan["chains"], plan["nsave"], 10)
+                    (plan["chains"], plan["nsave"], 10)
                 # Tree size is derived from the counts: leaves = splits + trees.
                 counts = OracleRunner.draws_array(record, "variable_counts")
                 @test OracleRunner.draws_array(record, "tree_size") ≈
-                      dropdims(sum(counts; dims = 3); dims = 3) ./ problem.ntrees .+ 1
+                    dropdims(sum(counts; dims = 3); dims = 3) ./ problem.ntrees .+ 1
                 # Chains are separate and differ.
                 sigma2 = OracleRunner.draws_array(record, "sigma2")
                 @test sigma2[1, :] != sigma2[2, :]
@@ -227,25 +263,36 @@ end
                 # Recorded divergences.
                 ("tiny_p1", "bart-r", "grow_prune_only") => "fail",
                 ("tiny_p2", "bayestree", "engine_default") => "fail",
-                ("tiny_p2", "dbarts", "engine_default") => "fail")
+                ("tiny_p2", "dbarts", "engine_default") => "fail"
+            )
             runs = Any[]
             for engine in available
                 declared = manifest["engines"][engine]
-                push!(runs, (engine = engine, kernel = declared["kernel"],
-                    regime = declared["regime"], label = declared["label"]))
+                push!(
+                    runs, (
+                        engine = engine, kernel = declared["kernel"],
+                        regime = declared["regime"], label = declared["label"],
+                    )
+                )
             end
             for secondary in manifest["secondary"]
                 secondary["engine"] in available || continue
-                push!(runs, (engine = secondary["engine"], kernel = secondary["kernel"],
-                    regime = secondary["regime"], label = secondary["label"]))
+                push!(
+                    runs, (
+                        engine = secondary["engine"], kernel = secondary["kernel"],
+                        regime = secondary["regime"], label = secondary["label"],
+                    )
+                )
             end
             for id in ("tiny_p1", "tiny_p2"), run in runs
                 entry = entries[id]
                 plan = entry["short"]
                 @testset "$id, $(run.engine), $(run.kernel)" begin
-                    summary = m4_run(entry, plan, policy; engine = run.engine,
+                    summary = m4_run(
+                        entry, plan, policy; engine = run.engine,
                         kernel = run.kernel, regime = run.regime, label = run.label,
-                        seed_label = first(plan["seed_labels"]), outdir = outdir)
+                        seed_label = first(plan["seed_labels"]), outdir = outdir
+                    )
                     push!(summaries, summary)
                     @test summary["status"] == "ok"
                     @test isempty(summary["validation_errors"])
@@ -257,10 +304,12 @@ end
                     if REFERENCE_MODE.progress
                         for comparison in (engine_exact, julia_exact, julia_engine)
                             worst = m4_worst(comparison)
-                            println(stderr, "  ", id, " ", run.engine, "/", run.kernel, ": ",
+                            println(
+                                stderr, "  ", id, " ", run.engine, "/", run.kernel, ": ",
                                 comparison["a"], " vs ", comparison["b"], " -> ",
                                 comparison["verdict"], " (worst statistic ",
-                                round(worst.statistic; digits = 3), " at ", worst.functional, ")")
+                                round(worst.statistic; digits = 3), " at ", worst.functional, ")"
+                            )
                         end
                     end
                     # The package under the engine's policy reproduces the
@@ -281,11 +330,16 @@ end
             end
         end
 
-        write(joinpath(outdir, "summary-short.json"), JSON.json(Dict(
-                "manifest_sha256" => OracleRunner.sha256_file(OracleRunner.MANIFEST_PATH),
-                "plan" => "short", "engine_versions" => OracleRunner.engine_versions(),
-                "julia_version" => string(VERSION), "platform" => string(Sys.MACHINE),
-                "runs" => summaries), 1))
+        write(
+            joinpath(outdir, "summary-short.json"), JSON.json(
+                Dict(
+                    "manifest_sha256" => OracleRunner.sha256_file(OracleRunner.MANIFEST_PATH),
+                    "plan" => "short", "engine_versions" => OracleRunner.engine_versions(),
+                    "julia_version" => string(VERSION), "platform" => string(Sys.MACHINE),
+                    "runs" => summaries
+                ), 1
+            )
+        )
         REFERENCE_MODE.progress && println(stderr, "  oracle records written to ", outdir)
     end
 end

@@ -105,15 +105,17 @@ function _flex_laplace(n::Int, S::Float64, mu0::Float64, tau::Float64)
         if !(lo < next < hi)
             next = (lo + hi) / 2
         end
-        abs(next - m) <= 1e-12 * (1 + abs(m)) && (m = next; break)
+        abs(next - m) <= 1.0e-12 * (1 + abs(m)) && (m = next; break)
         m = next
     end
     return m, 1 / (1 / tau2 + S * exp(-m) / 2)
 end
 
 # n and S of the rows of `node` of variance tree t, split by its rule.
-function _flex_variance_split_stats(s::_FlexSampler, v::_FlexVariance, t::Int,
-    node::Integer)
+function _flex_variance_split_stats(
+        s::_FlexSampler, v::_FlexVariance, t::Int,
+        node::Integer
+    )
     ens = v.ens
     tree = ens.trees[t]
     leafof = ens.leafof[t]
@@ -169,8 +171,10 @@ function _flex_variance_structure_step!(s::_FlexSampler, v::_FlexVariance, t::In
         p_u = _flex_split_probability(s.ctx, tree, u, prior)
         var, c, sub, A = _flex_draw_rule(rng, s.ctx, prior, ens.sparse)
         value_u = tree.value[u]
-        sibling_leaf = u != 1 && _flex_isleaf(tree,
-            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]])
+        sibling_leaf = u != 1 && _flex_isleaf(
+            tree,
+            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]]
+        )
         l, r = _flex_grow!(tree, u, var, c, sub, A)
         p_l = _flex_split_probability(s.ctx, tree, l, prior)
         p_r = _flex_split_probability(s.ctx, tree, r, prior)
@@ -185,11 +189,11 @@ function _flex_variance_structure_step!(s::_FlexSampler, v::_FlexVariance, t::In
         q_rev = (nG_new > 0 ? 0.5 : 1.0) / nC_new
         q_fwd = (nC > 0 ? 0.5 : 1.0) / nG
         log_ratio = _flex_variance_target(ml, nl, Sl, mu0, tau) +
-                    _flex_variance_target(mr, nr, Sr, mu0, tau) -
-                    _flex_variance_target(value_u, nl + nr, Sl + Sr, mu0, tau) +
-                    _flex_log_normal(value_u, mu_hat, vu) - _flex_log_normal(ml, ml_hat, vl) -
-                    _flex_log_normal(mr, mr_hat, vr) +
-                    log(p_u) + log1p(-p_l) + log1p(-p_r) - log1p(-p_u) + log(q_rev) - log(q_fwd)
+            _flex_variance_target(mr, nr, Sr, mu0, tau) -
+            _flex_variance_target(value_u, nl + nr, Sl + Sr, mu0, tau) +
+            _flex_log_normal(value_u, mu_hat, vu) - _flex_log_normal(ml, ml_hat, vl) -
+            _flex_log_normal(mr, mr_hat, vr) +
+            log(p_u) + log1p(-p_l) + log1p(-p_r) - log1p(-p_u) + log(q_rev) - log(q_fwd)
         v.counts[1] += 1
         if log(rand(rng)) < log_ratio
             v.counts[2] += 1
@@ -223,18 +227,20 @@ function _flex_variance_structure_step!(s::_FlexSampler, v::_FlexVariance, t::In
         mr_hat, vr = _flex_laplace(nr, Sr, mu0, tau)
         mu_hat, vu = _flex_laplace(nl + nr, Sl + Sr, mu0, tau)
         mu = mu_hat + sqrt(vu) * randn(rng)
-        sibling_leaf = u != 1 && _flex_isleaf(tree,
-            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]])
+        sibling_leaf = u != 1 && _flex_isleaf(
+            tree,
+            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]]
+        )
         nG_new = nG - (p_l > 0) - (p_r > 0) + 1
         nC_new = nC - 1 + (sibling_leaf ? 1 : 0)
         q_rev = (nC_new > 0 ? 0.5 : 1.0) / nG_new
         q_fwd = (nG > 0 ? 0.5 : 1.0) / nC
         log_ratio = _flex_variance_target(mu, nl + nr, Sl + Sr, mu0, tau) -
-                    _flex_variance_target(ml, nl, Sl, mu0, tau) -
-                    _flex_variance_target(mr, nr, Sr, mu0, tau) +
-                    _flex_log_normal(ml, ml_hat, vl) + _flex_log_normal(mr, mr_hat, vr) -
-                    _flex_log_normal(mu, mu_hat, vu) +
-                    log1p(-p_u) - log(p_u) - log1p(-p_l) - log1p(-p_r) + log(q_rev) - log(q_fwd)
+            _flex_variance_target(ml, nl, Sl, mu0, tau) -
+            _flex_variance_target(mr, nr, Sr, mu0, tau) +
+            _flex_log_normal(ml, ml_hat, vl) + _flex_log_normal(mr, mr_hat, vr) -
+            _flex_log_normal(mu, mu_hat, vu) +
+            log1p(-p_u) - log(p_u) - log1p(-p_l) - log1p(-p_r) + log(q_rev) - log(q_fwd)
         v.counts[3] += 1
         if log(rand(rng)) < log_ratio
             v.counts[4] += 1
@@ -278,8 +284,8 @@ function _flex_variance_leaves!(s::_FlexSampler, v::_FlexVariance, t::Int)
         current = tree.value[leaf]
         proposal = hat + sqrt(var) * randn(rng)
         log_ratio = _flex_variance_target(proposal, n, S, mu0, tau) -
-                    _flex_variance_target(current, n, S, mu0, tau) +
-                    _flex_log_normal(current, hat, var) - _flex_log_normal(proposal, hat, var)
+            _flex_variance_target(current, n, S, mu0, tau) +
+            _flex_log_normal(current, hat, var) - _flex_log_normal(proposal, hat, var)
         v.counts[5] += 1
         if log(rand(rng)) < log_ratio
             v.counts[6] += 1

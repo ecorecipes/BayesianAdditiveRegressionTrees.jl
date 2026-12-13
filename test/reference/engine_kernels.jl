@@ -66,23 +66,29 @@ ignored, one tree is used) under the engine policy `policy` (`:dbarts`,
 `flat = true` replaces the likelihood by a constant, so that the kernels
 target the prior alone.
 """
-function setup(problem, policy::Symbol; v::Real, tau2::Real = 0.25 / problem.k^2,
-    flat::Bool = false)
+function setup(
+        problem, policy::Symbol; v::Real, tau2::Real = 0.25 / problem.k^2,
+        flat::Bool = false
+    )
     X = Matrix{Float64}(problem.X)
     grid = getfield(M4Tiny.POLICIES, policy).grid
-    s = GR.Support(X, M4Tiny.midpoints(X), problem.alpha, problem.beta, nothing,
+    s = GR.Support(
+        X, M4Tiny.midpoints(X), problem.alpha, problem.beta, nothing,
         grid.min_leaf_n, ones(size(X, 2)), grid.all_variables, grid.small_node_n,
-        grid.small_node_factor)
+        grid.small_node_factor
+    )
     t = M4Tiny.transformed(problem.y)
     trees = Any[tree for (tree, _) in GR.enumerate_trees(s)]
     index = Dict(TR.key(tree) => i for (i, tree) in enumerate(trees))
     logmass = [log(GR.tree_mass(s, tree)) for tree in trees]
     rs = GR.routing(s)
     loglik = flat ? zeros(length(trees)) :
-             [TR.loglik(rs, tree, t.ystar, Float64(v), Float64(tau2)) for tree in trees]
-    return (support = s, policy = policy, trees = trees, index = index, logmass = logmass,
+        [TR.loglik(rs, tree, t.ystar, Float64(v), Float64(tau2)) for tree in trees]
+    return (
+        support = s, policy = policy, trees = trees, index = index, logmass = logmass,
         loglik = loglik, logtarget = logmass .+ loglik, ystar = t.ystar, center = t.center,
-        scale = t.scale, v = Float64(v), tau2 = Float64(tau2), problem = problem)
+        scale = t.scale, v = Float64(v), tau2 = Float64(tau2), problem = problem,
+    )
 end
 
 # The stated target of the approved page: tree prior times integrated
@@ -99,9 +105,11 @@ end
 function internal_nodes(@nospecialize(tree), path = Any[], lr = ())
     tree === nothing && return Any[]
     v, k, left, right = tree
-    return vcat(Any[(lr, path)],
+    return vcat(
+        Any[(lr, path)],
         internal_nodes(left, vcat(path, [(v, k, true)]), (lr..., :l)),
-        internal_nodes(right, vcat(path, [(v, k, false)]), (lr..., :r)))
+        internal_nodes(right, vcat(path, [(v, k, false)]), (lr..., :r))
+    )
 end
 
 ninternal(@nospecialize(tree)) = tree === nothing ? 0 : 1 + ninternal(tree[3]) + ninternal(tree[4])
@@ -112,7 +120,7 @@ function valid(s, @nospecialize(tree), path = Any[])
     v, k, left, right = tree
     (v, k) in GR.eligible(s, path) || return false
     return valid(s, left, vcat(path, [(v, k, true)])) &&
-           valid(s, right, vcat(path, [(v, k, false)]))
+        valid(s, right, vcat(path, [(v, k, false)]))
 end
 
 # m_g(T), m_p(T) of the approved pages: 0 with no eligible leaf, 1 at a
@@ -134,7 +142,7 @@ function _close_rows!(P)
     for i in axes(P, 1)
         P[i, i] = 0.0
         P[i, i] = 1 - sum(@view P[i, :])
-        P[i, i] < -1e-12 && error("row $i of a kernel exceeds one")
+        P[i, i] < -1.0e-12 && error("row $i of a kernel exceeds one")
         P[i, i] = max(P[i, i], 0.0)
     end
     return P
@@ -202,8 +210,10 @@ end
 # from the ancestors of u that keep every rule below u grid-available.
 function admissible(s, @nospecialize(tree), lr, path, variable)
     _, _, left, right = TR.subtree(tree, lr)
-    return [k for (h, k) in GR.eligible(s, path)
-            if h == variable && valid(s, (variable, k, left, right), path)]
+    return [
+        k for (h, k) in GR.eligible(s, path)
+            if h == variable && valid(s, (variable, k, left, right), path)
+    ]
 end
 
 """
@@ -241,9 +251,13 @@ function change(st; corrected::Bool = false)
                     correction = omega[old_v] * length(cuts) / (w * length(old_set))
                     corrected && (ratio *= correction)
                     _accept!(P, i, j, q, min(1.0, ratio))
-                    push!(pairs, (from = i, to = j, lr = lr, old = (old_v, old_k),
-                        new = (new_v, new_k), cherry = left === nothing && right === nothing,
-                        omitted_factor = correction))
+                    push!(
+                        pairs, (
+                            from = i, to = j, lr = lr, old = (old_v, old_k),
+                            new = (new_v, new_k), cherry = left === nothing && right === nothing,
+                            omitted_factor = correction,
+                        )
+                    )
                 end
             end
         end
@@ -267,23 +281,33 @@ function swap(st)
     n = length(trees)
     P = zeros(n, n)
     for (i, tree) in enumerate(trees)
-        nodes = [(lr, path) for (lr, path) in internal_nodes(tree)
-                 if TR.subtree(tree, lr)[3] !== nothing || TR.subtree(tree, lr)[4] !== nothing]
+        nodes = [
+            (lr, path) for (lr, path) in internal_nodes(tree)
+                if TR.subtree(tree, lr)[3] !== nothing || TR.subtree(tree, lr)[4] !== nothing
+        ]
         isempty(nodes) && continue
         for (lr, _) in nodes
             v, k, left, right = TR.subtree(tree, lr)
             options = Any[]
             if left !== nothing && right !== nothing && (left[1], left[2]) == (right[1], right[2])
-                push!(options, ((left[1], left[2], (v, k, left[3], left[4]),
-                    (v, k, right[3], right[4])), 1.0))
+                push!(
+                    options, (
+                        (
+                            left[1], left[2], (v, k, left[3], left[4]),
+                            (v, k, right[3], right[4]),
+                        ), 1.0,
+                    )
+                )
             else
-                internal = [side for side in (:l, :r)
-                            if (side === :l ? left : right) !== nothing]
+                internal = [
+                    side for side in (:l, :r)
+                        if (side === :l ? left : right) !== nothing
+                ]
                 for side in internal
                     child = side === :l ? left : right
                     moved = (v, k, child[3], child[4])
                     node = side === :l ? (child[1], child[2], moved, right) :
-                           (child[1], child[2], left, moved)
+                        (child[1], child[2], left, moved)
                     push!(options, (node, 1 / length(internal)))
                 end
             end
@@ -340,9 +364,11 @@ function stationary(P::AbstractMatrix)
     irreducible = TR.irreducible(P)
     aperiodic = irreducible && any(>(0), diag(P))
     moduli = sort(abs.(eigvals(Matrix(P))); rev = true)
-    return (law = law, irreducible = irreducible, aperiodic = aperiodic,
+    return (
+        law = law, irreducible = irreducible, aperiodic = aperiodic,
         residual = maximum(abs.(P' * law .- law)), minimum = minimum(law),
-        slem = length(moduli) > 1 ? moduli[2] : 0.0)
+        slem = length(moduli) > 1 ? moduli[2] : 0.0,
+    )
 end
 
 # Largest violation of detailed balance `law_i P_ij = law_j P_ji`, relative
@@ -380,7 +406,7 @@ function _probe_rows(s, @nospecialize(tree), x, rows)
     v, k, left, right = tree
     left_rows, right_rows = TR.split_rows(GR.routing(s), rows, v, k)
     return x[v] <= s.cuts[v][k] ? _probe_rows(s, left, x, left_rows) :
-           _probe_rows(s, right, x, right_rows)
+        _probe_rows(s, right, x, right_rows)
 end
 
 # Leaf-value posterior at noise variance v: mean and variance.
@@ -452,7 +478,7 @@ mean of the residual sum of squares.
 function functional_values(st, law; nu::Real, feature_names)
     f = tree_functionals(st)
     n = length(st.ystar)
-    values = Dict{String,Float64}("tree_size" => dot(law, f.leaves))
+    values = Dict{String, Float64}("tree_size" => dot(law, f.leaves))
     for (j, name) in enumerate(feature_names)
         values["variable_count[$(name)]"] = dot(law, f.counts[j])
     end
@@ -480,7 +506,7 @@ mcse_prediction(P, law, values; iterations) =
 # expectation (Golub-Welsch: eigen-decomposition of the Jacobi matrix of the
 # probabilists' Hermite polynomials).
 function _gauss_hermite(count::Int)
-    J = SymTridiagonal(zeros(count), sqrt.(Float64.(1:count-1)))
+    J = SymTridiagonal(zeros(count), sqrt.(Float64.(1:(count - 1))))
     decomposition = eigen(J)
     return (nodes = decomposition.values, weights = decomposition.vectors[1, :] .^ 2)
 end
@@ -501,8 +527,10 @@ relative standard deviation `sqrt(2/(nu + n - 4))`), its stationary law,
 and the functionals averaged over the same nodes. Returns those values and
 the largest absolute difference from the fixed-variance values.
 """
-function noise_averaged(problem, policy::Symbol, name::Symbol; lambda::Real, nu::Real,
-    tau2::Real, nodes::Int = 20, probabilities = (0.5, 0.4, 0.1), feature_names)
+function noise_averaged(
+        problem, policy::Symbol, name::Symbol; lambda::Real, nu::Real,
+        tau2::Real, nodes::Int = 20, probabilities = (0.5, 0.4, 0.1), feature_names
+    )
     fixed = setup(problem, policy; v = lambda, tau2 = tau2)
     fixed_law = stationary(engine_kernel(fixed, name; probabilities = probabilities)).law
     fixed_values = functional_values(fixed, fixed_law; nu = nu, feature_names = feature_names)
@@ -511,18 +539,22 @@ function noise_averaged(problem, policy::Symbol, name::Symbol; lambda::Real, nu:
     spread = centre * sqrt(2 / (nu + n - 4))
     rule = _gauss_hermite(nodes)
     states = [setup(problem, policy; v = centre + spread * z, tau2 = tau2) for z in rule.nodes]
-    K = sum(w .* engine_kernel(st, name; probabilities = probabilities)
-            for (w, st) in zip(rule.weights, states))
+    K = sum(
+        w .* engine_kernel(st, name; probabilities = probabilities)
+            for (w, st) in zip(rule.weights, states)
+    )
     law = stationary(K).law
-    values = Dict{String,Float64}()
+    values = Dict{String, Float64}()
     for (w, st) in zip(rule.weights, states)
         for (key, value) in functional_values(st, law; nu = nu, feature_names = feature_names)
             values[key] = get(values, key, 0.0) + w * value
         end
     end
     difference = maximum(abs(values[key] - fixed_values[key]) for key in keys(values))
-    return (values = values, fixed = fixed_values, difference = difference,
-        law_difference = maximum(abs.(law .- fixed_law)), centre = centre, spread = spread)
+    return (
+        values = values, fixed = fixed_values, difference = difference,
+        law_difference = maximum(abs.(law .- fixed_law)), centre = centre, spread = spread,
+    )
 end
 
 # ─── Addendum checks ────────────────────────────────────────────────────────

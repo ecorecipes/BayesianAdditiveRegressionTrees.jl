@@ -66,12 +66,14 @@ julia> outcome.offset, outcome.tau_numerator
 ```
 """
 struct LogitOutcome <: AbstractOutcome
-    offset::Union{Nothing,Float64}
+    offset::Union{Nothing, Float64}
     tau_numerator::Float64
 
     LogitOutcome(; offset = nothing, tau_numerator = 6.0) =
-        new(offset === nothing ? nothing : _check_finite("offset", offset),
-            _check_positive("tau_numerator", tau_numerator))
+        new(
+        offset === nothing ? nothing : _check_finite("offset", offset),
+        _check_positive("tau_numerator", tau_numerator)
+    )
 end
 
 # ─── The logistic distribution ──────────────────────────────────────────────
@@ -152,7 +154,7 @@ struct LogitModelConfig <: AbstractModelConfig
     cutpoint_mass::Symbol
     labelled_rule_multiplicity::Symbol
     min_leaf_n::Int
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     forced_terminal_policy::Symbol
     constraint_policy::Symbol
     small_node_n::Int
@@ -163,36 +165,50 @@ struct LogitModelConfig <: AbstractModelConfig
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
     leaf_variance_prior::Symbol
-    leaf_variance_shape::Union{Nothing,Float64}
-    leaf_variance_scale::Union{Nothing,Float64}
+    leaf_variance_shape::Union{Nothing, Float64}
+    leaf_variance_scale::Union{Nothing, Float64}
 
-    function LogitModelConfig(; offset, cutpoints_sha256, features_sha256,
-        model_id = "julia_logit_local_legal_finite_grid", likelihood = :logit_bernoulli,
-        routing = :hard_le_left_gt_right, ntrees = 50, alpha = 0.95, beta = 2.0, k = 2.0,
-        leaf_scale = :numerator_over_k_sqrt_ntrees, tau_numerator = 6.0,
-        offset_source = :supplied, cutpoints = :training_midpoints,
-        variable_mass = :uniform_eligible_variables, cutpoint_mass = :uniform_eligible_cuts,
-        labelled_rule_multiplicity = :retain_labelled_rules, min_leaf_n = 1,
-        max_depth = nothing, forced_terminal_policy = :no_legal_rule_or_max_depth,
-        constraint_policy = :local_legal_rule_prior, small_node_n = 0,
-        small_node_split_factor = 1.0, missing_predictors = :reject,
-        categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
-        split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
-        leaf_variance_shape = nothing, leaf_variance_scale = nothing)
-        _model_option(:likelihood, likelihood) === :logit_bernoulli || throw(ArgumentError(
-            "a LogitModelConfig has likelihood = :logit_bernoulli, got $(repr(likelihood))"))
+    function LogitModelConfig(;
+            offset, cutpoints_sha256, features_sha256,
+            model_id = "julia_logit_local_legal_finite_grid", likelihood = :logit_bernoulli,
+            routing = :hard_le_left_gt_right, ntrees = 50, alpha = 0.95, beta = 2.0, k = 2.0,
+            leaf_scale = :numerator_over_k_sqrt_ntrees, tau_numerator = 6.0,
+            offset_source = :supplied, cutpoints = :training_midpoints,
+            variable_mass = :uniform_eligible_variables, cutpoint_mass = :uniform_eligible_cuts,
+            labelled_rule_multiplicity = :retain_labelled_rules, min_leaf_n = 1,
+            max_depth = nothing, forced_terminal_policy = :no_legal_rule_or_max_depth,
+            constraint_policy = :local_legal_rule_prior, small_node_n = 0,
+            small_node_split_factor = 1.0, missing_predictors = :reject,
+            categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
+            split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
+            leaf_variance_shape = nothing, leaf_variance_scale = nothing
+        )
+        _model_option(:likelihood, likelihood) === :logit_bernoulli || throw(
+            ArgumentError(
+                "a LogitModelConfig has likelihood = :logit_bernoulli, got $(repr(likelihood))"
+            )
+        )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
         numerator = _check_positive("tau_numerator", tau_numerator)
         leaf_sd = numerator / (k_checked * sqrt(ntrees_checked))
-        (isfinite(leaf_sd) && leaf_sd * leaf_sd > 0) || throw(ArgumentError(
-            "tau_numerator, k and ntrees must give a positive finite leaf variance, got " *
-            "tau_numerator = $(repr(tau_numerator)), k = $(repr(k)), ntrees = $(repr(ntrees))"))
-        leaf_scale === :numerator_over_k_sqrt_ntrees || throw(ArgumentError(
-            "leaf_scale must be :numerator_over_k_sqrt_ntrees, got $(repr(leaf_scale))"))
-        offset_source in (:supplied, :logistic_quantile_of_mean) || throw(ArgumentError(
-            "offset_source must be :supplied or :logistic_quantile_of_mean, got " *
-            "$(repr(offset_source))"))
+        (isfinite(leaf_sd) && leaf_sd * leaf_sd > 0) || throw(
+            ArgumentError(
+                "tau_numerator, k and ntrees must give a positive finite leaf variance, got " *
+                    "tau_numerator = $(repr(tau_numerator)), k = $(repr(k)), ntrees = $(repr(ntrees))"
+            )
+        )
+        leaf_scale === :numerator_over_k_sqrt_ntrees || throw(
+            ArgumentError(
+                "leaf_scale must be :numerator_over_k_sqrt_ntrees, got $(repr(leaf_scale))"
+            )
+        )
+        offset_source in (:supplied, :logistic_quantile_of_mean) || throw(
+            ArgumentError(
+                "offset_source must be :supplied or :logistic_quantile_of_mean, got " *
+                    "$(repr(offset_source))"
+            )
+        )
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
         min_leaf_checked >= 1 ||
             throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
@@ -201,11 +217,16 @@ struct LogitModelConfig <: AbstractModelConfig
         variable_mass_checked = _model_option(:variable_mass, variable_mass)
         forced_checked = _model_option(:forced_terminal_policy, forced_terminal_policy)
         constraint_checked = _model_option(:constraint_policy, constraint_policy)
-        small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
-            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
-        split_checked, sparsity_checked, _, _ = _check_split_and_weights(split_prior,
-            sparsity, :none, nothing, constraint_checked)
-        return new(_check_label("model_id", model_id), :logit_bernoulli,
+        small_n_checked, small_factor_checked = _check_tree_policies(
+            constraint_checked,
+            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor
+        )
+        split_checked, sparsity_checked, _, _ = _check_split_and_weights(
+            split_prior,
+            sparsity, :none, nothing, constraint_checked
+        )
+        return new(
+            _check_label("model_id", model_id), :logit_bernoulli,
             _model_option(:routing, routing), ntrees_checked, _check_open_unit("alpha", alpha),
             _check_nonnegative("beta", beta), k_checked, leaf_scale, numerator,
             _check_finite("offset", offset), offset_source, _model_option(:cutpoints, cutpoints),
@@ -218,8 +239,11 @@ struct LogitModelConfig <: AbstractModelConfig
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors), sparsity_checked,
             _model_option(:leaf_model, leaf_model), split_checked,
-            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
-                leaf_variance_scale)...)
+            _check_leaf_variance_prior(
+                leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale
+            )...
+        )
     end
 end
 
@@ -233,39 +257,41 @@ const _LOGIT_FORMAT_V2 = "bart-logit-model/2"
 
 function _canonical_string(c::LogitModelConfig)
     sampled = _samples_leaf_variance(c)
-    return _canonical_json((
-        "format" => sampled ? _LOGIT_FORMAT_V2 : _LOGIT_FORMAT,
-        "model_id" => c.model_id,
-        "likelihood" => c.likelihood,
-        "routing" => c.routing,
-        "m" => c.ntrees,
-        "alpha" => c.alpha,
-        "beta" => c.beta,
-        "k" => c.k,
-        "leaf_scale" => c.leaf_scale,
-        "tau_numerator" => c.tau_numerator,
-        "leaf_variance" => _leaf_variance(c),
-        "offset" => c.offset,
-        "offset_source" => c.offset_source,
-        "cutpoints" => c.cutpoints,
-        "cutpoints_sha256" => c.cutpoints_sha256,
-        "features_sha256" => c.features_sha256,
-        "variable_mass" => c.variable_mass,
-        "cutpoint_mass" => c.cutpoint_mass,
-        "labelled_rule_multiplicity" => c.labelled_rule_multiplicity,
-        "min_leaf_n" => c.min_leaf_n,
-        "max_depth" => c.max_depth,
-        "forced_terminal_policy" => c.forced_terminal_policy,
-        "constraint_policy" => c.constraint_policy,
-        "small_node_n" => c.small_node_n,
-        "small_node_split_factor" => c.small_node_split_factor,
-        "missing_predictors" => c.missing_predictors,
-        "categorical_predictors" => c.categorical_predictors,
-        "sparsity" => c.sparsity,
-        "leaf_model" => c.leaf_model,
-        _split_prior_entries(c.split_prior)...,
-        (sampled ? _leaf_variance_entries(c) : ())...,
-    ))
+    return _canonical_json(
+        (
+            "format" => sampled ? _LOGIT_FORMAT_V2 : _LOGIT_FORMAT,
+            "model_id" => c.model_id,
+            "likelihood" => c.likelihood,
+            "routing" => c.routing,
+            "m" => c.ntrees,
+            "alpha" => c.alpha,
+            "beta" => c.beta,
+            "k" => c.k,
+            "leaf_scale" => c.leaf_scale,
+            "tau_numerator" => c.tau_numerator,
+            "leaf_variance" => _leaf_variance(c),
+            "offset" => c.offset,
+            "offset_source" => c.offset_source,
+            "cutpoints" => c.cutpoints,
+            "cutpoints_sha256" => c.cutpoints_sha256,
+            "features_sha256" => c.features_sha256,
+            "variable_mass" => c.variable_mass,
+            "cutpoint_mass" => c.cutpoint_mass,
+            "labelled_rule_multiplicity" => c.labelled_rule_multiplicity,
+            "min_leaf_n" => c.min_leaf_n,
+            "max_depth" => c.max_depth,
+            "forced_terminal_policy" => c.forced_terminal_policy,
+            "constraint_policy" => c.constraint_policy,
+            "small_node_n" => c.small_node_n,
+            "small_node_split_factor" => c.small_node_split_factor,
+            "missing_predictors" => c.missing_predictors,
+            "categorical_predictors" => c.categorical_predictors,
+            "sparsity" => c.sparsity,
+            "leaf_model" => c.leaf_model,
+            _split_prior_entries(c.split_prior)...,
+            (sampled ? _leaf_variance_entries(c) : ())...,
+        )
+    )
 end
 
 # The offset of the logit model and how it was obtained.
@@ -273,9 +299,12 @@ function _logit_offset(outcome::LogitOutcome, labels::Vector{Bool})
     outcome.offset === nothing || return (outcome.offset, :supplied)
     n = length(labels)
     ones_count = count(labels)
-    (0 < ones_count < n) || throw(ArgumentError(
-        "the default logit offset L^-1(mean(y)) needs both labels in the training " *
-        "response, got $ones_count ones out of $n; supply LogitOutcome(; offset)"))
+    (0 < ones_count < n) || throw(
+        ArgumentError(
+            "the default logit offset L^-1(mean(y)) needs both labels in the training " *
+                "response, got $ones_count ones out of $n; supply LogitOutcome(; offset)"
+        )
+    )
     return (_logistic_quantile(ones_count / n), :logistic_quantile_of_mean)
 end
 
@@ -301,32 +330,45 @@ julia> config.offset ≈ log(3), config.offset_source
 (true, :logistic_quantile_of_mean)
 ```
 """
-function logit_model_config(data::BARTData, labels; offset = nothing, tau_numerator = 6.0,
-    ntrees = 50, k = 2.0, split_prior = UniformSplitPrior(), kwargs...)
+function logit_model_config(
+        data::BARTData, labels; offset = nothing, tau_numerator = 6.0,
+        ntrees = 50, k = 2.0, split_prior = UniformSplitPrior(), kwargs...
+    )
     _refuse_dart_omega(kwargs, "logit_model_config")
     bits = _check_binary_labels(labels)
-    length(bits) == size(data.bins, 1) || throw(ArgumentError(
-        "labels must have one element per row of the data ($(size(data.bins, 1))), got " *
-        "$(length(bits))"))
-    value, source = _logit_offset(LogitOutcome(; offset = offset,
-        tau_numerator = tau_numerator), bits)
-    return LogitModelConfig(; offset = value, offset_source = source,
+    length(bits) == size(data.bins, 1) || throw(
+        ArgumentError(
+            "labels must have one element per row of the data ($(size(data.bins, 1))), got " *
+                "$(length(bits))"
+        )
+    )
+    value, source = _logit_offset(
+        LogitOutcome(;
+            offset = offset,
+            tau_numerator = tau_numerator
+        ), bits
+    )
+    return LogitModelConfig(;
+        offset = value, offset_source = source,
         tau_numerator = tau_numerator, cutpoints = data.cutpoint_source,
         cutpoints_sha256 = data.cutpoints_sha256, features_sha256 = data.features_sha256,
         ntrees = ntrees, k = k,
-        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...)
+        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...
+    )
 end
 
-_outcome_of(c::LogitModelConfig) = LogitOutcome(; offset = c.offset,
-    tau_numerator = c.tau_numerator)
+_outcome_of(c::LogitModelConfig) = LogitOutcome(;
+    offset = c.offset,
+    tau_numerator = c.tau_numerator
+)
 
 # ─── Binary outcomes as one family ──────────────────────────────────────────
 # Probit and logit share the binary layer of the sampler, the fit and
 # prediction: labels, offsets, no noise variance, values reported as
 # probabilities F(o + f).
 
-const _BinaryOutcome = Union{ProbitOutcome,LogitOutcome}
-const _BinaryConfig = Union{ProbitModelConfig,LogitModelConfig}
+const _BinaryOutcome = Union{ProbitOutcome, LogitOutcome}
+const _BinaryConfig = Union{ProbitModelConfig, LogitModelConfig}
 
 # The link distribution function F of a binary model.
 _binary_cdf(::ProbitModelConfig, x::Float64) = _normal_cdf(x)
@@ -336,8 +378,8 @@ _binary_quantile(::ProbitModelConfig, p::Float64) = _normal_quantile(p)
 _binary_quantile(::LogitModelConfig, p::Float64) = _logistic_quantile(p)
 
 # The name of a binary outcome or model in messages.
-_link_name(::Union{ProbitOutcome,ProbitModelConfig}) = "probit"
-_link_name(::Union{LogitOutcome,LogitModelConfig}) = "logit"
+_link_name(::Union{ProbitOutcome, ProbitModelConfig}) = "probit"
+_link_name(::Union{LogitOutcome, LogitModelConfig}) = "logit"
 
 # ─── The Polya-Gamma distribution PG(1, c) ──────────────────────────────────
 # Written from Polson, Scott and Windle (2013), section 4 and the appendix
@@ -408,6 +450,7 @@ function _rand_truncated_inverse_gaussian(rng::AbstractRNG, z::Float64, t::Float
         rand(rng) > mu / (mu + x) && (x = mu * mu / x)
         x <= t && return x
     end
+    return
 end
 
 # J*(1, z), z >= 0, by the alternating series method.
@@ -434,6 +477,7 @@ function _rand_jstar(rng::AbstractRNG, z::Float64)
             end
         end
     end
+    return
 end
 
 # One draw of PG(1, c).

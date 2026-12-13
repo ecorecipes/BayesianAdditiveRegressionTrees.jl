@@ -28,8 +28,10 @@
     # sweep by sweep. `strict_floats` requires every hashed float array to
     # match; otherwise mismatching hashes are only counted. Returns a named
     # tuple of problems and counts.
-    function run_trajectory(set, path, math, make_source; strict_floats, label,
-        sweep! = nothing)
+    function run_trajectory(
+            set, path, math, make_source; strict_floats, label,
+            sweep! = nothing
+        )
         fixture = set.fixtures[path]
         case = S.case_of(set, fixture)
         profile = C.StochTree(v"0.4.5"; math)
@@ -40,9 +42,12 @@
 
         initial = ParitySupport.decode_state(fixture["initial_state"]; root = set.dir)
         if !isempty(initial.forests["mean"].trees)
-            append!(problems, "initial state: " .* ParitySupport.compare_state(
-                S.fixture_state(state), initial,
-                quantity -> ParitySupport.tolerance_for(set, path, quantity)))
+            append!(
+                problems, "initial state: " .* ParitySupport.compare_state(
+                    S.fixture_state(state), initial,
+                    quantity -> ParitySupport.tolerance_for(set, path, quantity)
+                )
+            )
         end
 
         sweeps = fixture["sweeps"]
@@ -60,14 +65,16 @@
         for sweep in 1:n_sweeps
             C.begin_block!(source)
             traces = sweep! === nothing ?
-                     C.stochtree_tree_sweep!(profile, case.config, state, source) :
-                     sweep!(profile, case.config, state, source)
+                C.stochtree_tree_sweep!(profile, case.config, state, source) :
+                sweep!(profile, case.config, state, source)
             trees = S.exported(state)
             y_hat = [state.forest_prediction[i] * scale + offset for i in eachindex(case.y)]
-            arrays = Dict("structure" => () -> S.structure_words(trees),
+            arrays = Dict(
+                "structure" => () -> S.structure_words(trees),
                 "tree_values" => () -> S.value_words(trees), "residual" => () -> state.residual,
                 "forest_prediction" => () -> state.forest_prediction,
-                "y_hat_returned" => () -> y_hat)
+                "y_hat_returned" => () -> y_hat
+            )
             for (name, entry) in hashes
                 same = ParitySupport.value_sha256(arrays[name]()) == entry["sha256"][sweep]
                 same && continue
@@ -79,13 +86,14 @@
                     strict_floats && push!(problems, "sweep $sweep: $name differs")
                 end
             end
-            got_discrete = Dict{String,Any}(
+            got_discrete = Dict{String, Any}(
                 "outcome" => Int64[t.outcome for t in traces],
                 "node" => Int64[t.node for t in traces],
                 "variable" => Int64[t.outcome >= 6 ? -1 : t.variable for t in traces],
                 "left_n" => Int64[t.left_n for t in traces],
                 "right_n" => Int64[t.right_n for t in traces],
-                "num_leaves" => Int64[length(t.leaves) for t in state.trees])
+                "num_leaves" => Int64[length(t.leaves) for t in state.trees]
+            )
             for (name, want) in discrete
                 name in ("raw_uniforms", "variates_drawn") && continue
                 got_discrete[name] == want[:, sweep] ||
@@ -96,19 +104,25 @@
             # A tape's count is the fixture's `variates_consumed`; a generator's
             # is the discrete record `variates_drawn`, where the fixture has one.
             want_consumed = source isa C.TapeSource ? consumed[sweep] :
-                            haskey(discrete, "variates_drawn") ?
-                            discrete["variates_drawn"][sweep] : C.consumed(source)
-            C.consumed(source) == want_consumed || push!(problems,
-                "sweep $sweep: $(C.consumed(source)) variates consumed, expected $want_consumed")
+                haskey(discrete, "variates_drawn") ?
+                discrete["variates_drawn"][sweep] : C.consumed(source)
+            C.consumed(source) == want_consumed || push!(
+                problems,
+                "sweep $sweep: $(C.consumed(source)) variates consumed, expected $want_consumed"
+            )
             generator = source isa C.RecordingSource ? source.source : source
             if generator isa C.StochTreeGenerator && haskey(discrete, "raw_uniforms")
-                C.raw_draws(generator) == discrete["raw_uniforms"][sweep] || push!(problems,
+                C.raw_draws(generator) == discrete["raw_uniforms"][sweep] || push!(
+                    problems,
                     "sweep $sweep: $(C.raw_draws(generator)) generator draws, expected " *
-                    "$(discrete["raw_uniforms"][sweep])")
+                        "$(discrete["raw_uniforms"][sweep])"
+                )
             end
-            values = Dict("sigma2" => state.sigma2, "leaf_scale" => state.tau,
+            values = Dict(
+                "sigma2" => state.sigma2, "leaf_scale" => state.tau,
                 "sigma2_returned" => state.sigma2 * (scale * scale),
-                "leaf_scale_returned" => state.tau)
+                "leaf_scale_returned" => state.tau
+            )
             for name in keys(continuous)
                 actual_continuous[name][sweep] = values[name]
             end
@@ -126,17 +140,22 @@
             for checkpoint in fixture["checkpoints"]
                 checkpoint["after_sweep"] == n_sweeps || continue
                 expected = ParitySupport.decode_state(checkpoint["state"]; root = set.dir)
-                append!(problems, "final state: " .* ParitySupport.compare_state(
-                    S.fixture_state(state), expected,
-                    quantity -> ParitySupport.tolerance_for(set, path, quantity)))
+                append!(
+                    problems, "final state: " .* ParitySupport.compare_state(
+                        S.fixture_state(state), expected,
+                        quantity -> ParitySupport.tolerance_for(set, path, quantity)
+                    )
+                )
             end
             if source isa C.TapeSource
                 C.consumed(source) == length(source) ||
                     push!(problems, "$(C.consumed(source)) of $(length(source)) variates consumed")
             end
         end
-        return (; problems, float_hash_mismatches, first_float_mismatch, n_sweeps,
-            id = fixture["id"])
+        return (;
+            problems, float_hash_mismatches, first_float_mismatch, n_sweeps,
+            id = fixture["id"],
+        )
     end
 
     tape_source(set, path) = function (case)
@@ -147,15 +166,19 @@
     @testset "tape: identical on any platform" begin
         @test !isempty(trajectories(tape_set))
         for path in trajectories(tape_set), (name, math) in S.computed_providers()
-            result = run_trajectory(tape_set, path, math, tape_source(tape_set, path);
+            result = run_trajectory(
+                tape_set, path, math, tape_source(tape_set, path);
                 strict_floats = true,
-                label = "P1b tape, per-sweep variances, $name (exact bits required)")
+                label = "P1b tape, per-sweep variances, $name (exact bits required)"
+            )
             isempty(result.problems) || @info "trajectory mismatch" path name result.problems
             @test isempty(result.problems)
             @test result.float_hash_mismatches == 0
-            push!(S.IDENTITY_NOTES, "P1b tape, $(result.id), $name: every float identical " *
-                                    "over $(result.n_sweeps) sweeps: " *
-                                    string(isempty(result.problems)))
+            push!(
+                S.IDENTITY_NOTES, "P1b tape, $(result.id), $name: every float identical " *
+                    "over $(result.n_sweeps) sweeps: " *
+                    string(isempty(result.problems))
+            )
         end
     end
 
@@ -165,17 +188,23 @@
         @test length(trajectories(seed_set)) >= 5
         for path in trajectories(seed_set), (name, math) in S.computed_providers()
             gate = generating && math isa C.SystemLibm
-            result = run_trajectory(seed_set, path, math,
+            result = run_trajectory(
+                seed_set, path, math,
                 case -> C.StochTreeGenerator(case.seed; math); strict_floats = gate,
-                label = "P1b seed, per-sweep variances, $name (budget $(1024) ULP)")
+                label = "P1b seed, per-sweep variances, $name (budget $(1024) ULP)"
+            )
             isempty(result.problems) || @info "trajectory mismatch" path name result.problems
             @test isempty(result.problems)
             identical = result.float_hash_mismatches == 0
-            push!(S.IDENTITY_NOTES, "P1b seed, $(result.id), $name: bit-identical over " *
-                                    "$(result.n_sweeps) sweeps: $identical" *
-                                    (identical ? "" : " (first difference: sweep " *
-                                                      "$(result.first_float_mismatch[1]), " *
-                                                      "$(result.first_float_mismatch[2]))"))
+            push!(
+                S.IDENTITY_NOTES, "P1b seed, $(result.id), $name: bit-identical over " *
+                    "$(result.n_sweeps) sweeps: $identical" *
+                    (
+                    identical ? "" : " (first difference: sweep " *
+                        "$(result.first_float_mismatch[1]), " *
+                        "$(result.first_float_mismatch[2]))"
+                )
+            )
         end
     end
 
@@ -189,14 +218,18 @@
         generating = S.on_generating_platform(tape_set.manifest)
         for (name, math) in S.computed_providers()
             recording = Ref{Any}(nothing)
-            result = run_trajectory(tape_set, path, math, function (case)
+            result = run_trajectory(
+                tape_set, path, math, function (case)
                     recording[] = C.RecordingSource(C.StochTreeGenerator(case.seed; math))
                     return recording[]
-                end; strict_floats = false, label = "P1b seed on the tape case, $name (measured)")
+                end; strict_floats = false, label = "P1b seed on the tape case, $name (measured)"
+            )
             # The stored classes of this fixture are exact; a computed normal
             # may miss them by an ULP, so only the discrete part is required.
-            discrete_problems = [p for p in result.problems if !startswith(p, "sweeps.") &&
-                                                               !startswith(p, "final state")]
+            discrete_problems = [
+                p for p in result.problems if !startswith(p, "sweeps.") &&
+                    !startswith(p, "final state")
+            ]
             @test isempty(discrete_problems)
             r = recording[]
             @test r.kind == tape.kind
@@ -206,15 +239,19 @@
             @test reinterpret(UInt64, r.value[uniforms]) == reinterpret(UInt64, tape.value[uniforms])
             # A normal variate is a function of the uniforms alone, with one
             # log call: a neighbouring log gives a result within a few ULP.
-            report = S.track!("P1b seed, normal variates vs the engine's, $name (<= 4 ULP required)",
-                r.value[normals], tape.value[normals], "trajectory/small normal variates")
+            report = S.track!(
+                "P1b seed, normal variates vs the engine's, $name (<= 4 ULP required)",
+                r.value[normals], tape.value[normals], "trajectory/small normal variates"
+            )
             @test report.n_undefined == 0
             @test report.max_ulp <= 4
             generating && math isa C.SystemLibm && @test report.n_bit_mismatch == 0
             # A gamma variate is scaled by a function of the state, so it
             # carries whatever the run has accumulated: the budget applies.
-            report = S.track!("P1b seed, gamma variates vs the engine's, $name (budget 1024 ULP)",
-                r.value[gammas], tape.value[gammas], "trajectory/small gamma variates")
+            report = S.track!(
+                "P1b seed, gamma variates vs the engine's, $name (budget 1024 ULP)",
+                r.value[gammas], tape.value[gammas], "trajectory/small gamma variates"
+            )
             @test report.n_undefined == 0
             @test report.max_ulp <= 1024
             generating && math isa C.SystemLibm && @test report.n_bit_mismatch == 0
@@ -231,21 +268,31 @@
         generating = S.on_generating_platform(seed_set.manifest)
         for (name, math) in S.computed_providers()
             profile = C.StochTree(v"0.4.5"; math)
-            chains = [C.sample(profile, case.X, case.y; num_mcmc = inputs["num_mcmc"],
-                config = case.config, source = C.StochTreeGenerator(seed; math))
-                      for seed in inputs["seeds"]]
-            got = Dict("sigma2_returned" => reduce(hcat, [c.sigma2 for c in chains]),
-                "leaf_scale_returned" => reduce(hcat, [c.sigma2_leaf for c in chains]))
+            chains = [
+                C.sample(
+                    profile, case.X, case.y; num_mcmc = inputs["num_mcmc"],
+                    config = case.config, source = C.StochTreeGenerator(seed; math)
+                )
+                    for seed in inputs["seeds"]
+            ]
+            got = Dict(
+                "sigma2_returned" => reduce(hcat, [c.sigma2 for c in chains]),
+                "leaf_scale_returned" => reduce(hcat, [c.sigma2_leaf for c in chains])
+            )
             for (quantity, want) in expected
                 tolerance = ParitySupport.tolerance_for(seed_set, path, quantity)
                 result = ParitySupport.check_tolerance(tolerance, got[quantity], want)
-                report = S.track!("P1b seed, $(length(chains)) replicate runs, $name (budget 1024 ULP)",
-                    got[quantity], want, "replicates $quantity")
+                report = S.track!(
+                    "P1b seed, $(length(chains)) replicate runs, $name (budget 1024 ULP)",
+                    got[quantity], want, "replicates $quantity"
+                )
                 result.pass || @info "replicate mismatch" name quantity result.message
                 @test result.pass
                 generating && math isa C.SystemLibm && @test report.n_bit_mismatch == 0
-                push!(S.IDENTITY_NOTES, "P1b seed, $(length(chains)) replicates, $quantity, $name: " *
-                                        "bit-identical: $(report.n_bit_mismatch == 0)")
+                push!(
+                    S.IDENTITY_NOTES, "P1b seed, $(length(chains)) replicates, $quantity, $name: " *
+                        "bit-identical: $(report.n_bit_mismatch == 0)"
+                )
             end
         end
     end
@@ -256,16 +303,20 @@
         function reversed_sweep!(profile, config, state, source)
             traces = Vector{C.StochTreeTreeTrace}(undef, length(state.trees))
             for j in reverse(eachindex(state.trees))
-                traces[j] = C.stochtree_tree_update!(profile, config, state.trees[j], state.X,
+                traces[j] = C.stochtree_tree_update!(
+                    profile, config, state.trees[j], state.X,
                     state.residual, view(state.tree_prediction, :, j), state.forest_prediction,
-                    state.weights, state.sigma2, state.tau, source)
+                    state.weights, state.sigma2, state.tau, source
+                )
             end
             return traces
         end
         path = "trajectory/small.json"
         result = try
-            run_trajectory(tape_set, path, C.JuliaMath(), tape_source(tape_set, path);
-                strict_floats = true, label = "negative test", sweep! = reversed_sweep!)
+            run_trajectory(
+                tape_set, path, C.JuliaMath(), tape_source(tape_set, path);
+                strict_floats = true, label = "negative test", sweep! = reversed_sweep!
+            )
         catch err
             err isa C.TapeError || rethrow()
             (; problems = [sprint(showerror, err)])

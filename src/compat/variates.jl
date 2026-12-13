@@ -67,10 +67,10 @@ and the package's own gamma sampler. A profile driven by it is an ordinary
 Markov chain with the reference's transition; it reproduces no reference
 run. `consumed(source)` counts the variates drawn.
 """
-mutable struct RNGSource{R<:AbstractRNG} <: VariateSource
+mutable struct RNGSource{R <: AbstractRNG} <: VariateSource
     const rng::R
     count::Int
-    RNGSource(rng::R) where {R<:AbstractRNG} = new{R}(rng, 0)
+    RNGSource(rng::R) where {R <: AbstractRNG} = new{R}(rng, 0)
 end
 
 consumed(source::RNGSource) = source.count
@@ -126,20 +126,31 @@ mutable struct TapeSource <: VariateSource
     const kind::Vector{UInt8}
     const value::Vector{Float64}
     position::Int
-    function TapeSource(vocabulary::AbstractVector{<:AbstractString},
-        kind::AbstractVector{<:Integer}, value::AbstractVector{<:Real})
-        length(kind) == length(value) || throw(ArgumentError(
-            "kind and value must have one length, got $(length(kind)) and $(length(value))"))
+    function TapeSource(
+            vocabulary::AbstractVector{<:AbstractString},
+            kind::AbstractVector{<:Integer}, value::AbstractVector{<:Real}
+        )
+        length(kind) == length(value) || throw(
+            ArgumentError(
+                "kind and value must have one length, got $(length(kind)) and $(length(value))"
+            )
+        )
         codes = Vector{UInt8}(undef, length(vocabulary))
         for (i, name) in enumerate(vocabulary)
             code = findfirst(==(name), VARIATE_KINDS)
-            code === nothing && throw(ArgumentError(
-                "tape vocabulary entry $(repr(name)) is not one of " *
-                join(repr.(VARIATE_KINDS), ", ")))
+            code === nothing && throw(
+                ArgumentError(
+                    "tape vocabulary entry $(repr(name)) is not one of " *
+                        join(repr.(VARIATE_KINDS), ", ")
+                )
+            )
             codes[i] = UInt8(code)
         end
-        all(k -> 0 <= k < length(vocabulary), kind) || throw(ArgumentError(
-            "tape kind must index the vocabulary (0 to $(length(vocabulary) - 1))"))
+        all(k -> 0 <= k < length(vocabulary), kind) || throw(
+            ArgumentError(
+                "tape kind must index the vocabulary (0 to $(length(vocabulary) - 1))"
+            )
+        )
         return new(UInt8[codes[k + 1] for k in kind], collect(Float64, value), 0)
     end
 end
@@ -155,11 +166,18 @@ Base.length(tape::TapeSource) = length(tape.kind)
 
 @noinline function _tape_fail(tape::TapeSource, wanted::UInt8)
     position = tape.position + 1
-    position > length(tape.kind) && throw(TapeError(
-        "a $(VARIATE_KINDS[wanted]) variate was requested after all " *
-        "$(length(tape.kind)) recorded variates were consumed"))
-    throw(TapeError("draw $position: a $(VARIATE_KINDS[wanted]) variate was requested, " *
-                    "the tape holds a $(VARIATE_KINDS[tape.kind[position]]) variate there"))
+    position > length(tape.kind) && throw(
+        TapeError(
+            "a $(VARIATE_KINDS[wanted]) variate was requested after all " *
+                "$(length(tape.kind)) recorded variates were consumed"
+        )
+    )
+    throw(
+        TapeError(
+            "draw $position: a $(VARIATE_KINDS[wanted]) variate was requested, " *
+                "the tape holds a $(VARIATE_KINDS[tape.kind[position]]) variate there"
+        )
+    )
 end
 
 @inline function _tape_next(tape::TapeSource, wanted::UInt8)
@@ -181,8 +199,11 @@ Throw [`TapeError`](@ref) unless every recorded variate was consumed. Returns
 the number consumed.
 """
 function finish!(tape::TapeSource)
-    tape.position == length(tape.kind) || throw(TapeError(
-        "$(tape.position) of the $(length(tape.kind)) recorded variates were consumed"))
+    tape.position == length(tape.kind) || throw(
+        TapeError(
+            "$(tape.position) of the $(length(tape.kind)) recorded variates were consumed"
+        )
+    )
     return tape.position
 end
 
@@ -197,11 +218,11 @@ what came back: `kind` (zero-based indices into
 tape. Used to compare the variates of a reimplemented generator with a
 reference tape, and to write a tape from a Julia run.
 """
-struct RecordingSource{S<:VariateSource} <: VariateSource
+struct RecordingSource{S <: VariateSource} <: VariateSource
     source::S
     kind::Vector{Int64}
     value::Vector{Float64}
-    RecordingSource(source::S) where {S<:VariateSource} = new{S}(source, Int64[], Float64[])
+    RecordingSource(source::S) where {S <: VariateSource} = new{S}(source, Int64[], Float64[])
 end
 
 consumed(recording::RecordingSource) = length(recording.kind)

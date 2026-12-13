@@ -63,8 +63,10 @@ end
         @test eltype(draws) == Int
         @test all(in(fit.labels), draws)
         @test draws == posterior_predictive(fit, Xnew; rng = Xoshiro(7))
-        @test draws == _invert_categories(predict(fit, Xnew; draws = true), fit.labels,
-            Xoshiro(7))
+        @test draws == _invert_categories(
+            predict(fit, Xnew; draws = true), fit.labels,
+            Xoshiro(7)
+        )
         worst = _check_category_frequencies(fit, Xnew, fit.labels; repeats = 250)
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
             println(stderr, "  cloglog predictive worst |z| = ", worst)
@@ -75,15 +77,19 @@ end
         y = [x < 1 ? "a" : x < 2 ? "b" : "c" for x in vec(X)]
         Xnew = X[[5, 30, 55], :]
         for construction in (:sequential, :one_vs_rest)
-            fit = bart_multinomial(X, y; construction = construction, ntrees = 10,
-                nburn = 50, nsave = 40, seed = 4)
+            fit = bart_multinomial(
+                X, y; construction = construction, ntrees = 10,
+                nburn = 50, nsave = 40, seed = 4
+            )
             draws = posterior_predictive(fit, Xnew; rng = Xoshiro(9))
             @test size(draws) == (40, 1, 3)
             @test eltype(draws) == String
             @test all(in(fit.categories), draws)
             @test draws == posterior_predictive(fit, Xnew; rng = Xoshiro(9))
-            @test draws == _invert_categories(predict(fit, Xnew; draws = true),
-                fit.categories, Xoshiro(9))
+            @test draws == _invert_categories(
+                predict(fit, Xnew; draws = true),
+                fit.categories, Xoshiro(9)
+            )
             worst = _check_category_frequencies(fit, Xnew, fit.categories; repeats = 250)
             get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
                 println(stderr, "  multinomial ($construction) predictive worst |z| = ", worst)

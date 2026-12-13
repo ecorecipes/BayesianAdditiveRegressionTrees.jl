@@ -56,7 +56,7 @@ end
         @test_throws ArgumentError leaf_scale(2.0, 0)
         @test_throws ArgumentError leaf_scale(2.0, -5)
         @test_throws ArgumentError leaf_scale(2.0, 200.0)
-        @test_throws ArgumentError leaf_scale(1e200, 200)   # variance underflows to zero
+        @test_throws ArgumentError leaf_scale(1.0e200, 200)   # variance underflows to zero
         message = try
             leaf_scale(-2.0, 200)
         catch err
@@ -69,28 +69,32 @@ end
         # nu = 2: the chi-squared distribution function is 1 - exp(-x/2), so
         # the (1 - q) quantile is -2 log(q) and lambda = -sigest^2 log(q).
         for sigest in (0.05, 0.25, 1.0, 40.0), q in (0.01, 0.5, 0.75, 0.9, 0.99)
-            @test isapprox(calibrate_lambda(sigest, 2.0, q), -sigest^2 * log(q); rtol = 1e-13)
+            @test isapprox(calibrate_lambda(sigest, 2.0, q), -sigest^2 * log(q); rtol = 1.0e-13)
         end
         # nu = 4: F(x) = 1 - exp(-x/2) (1 + x/2).
         for q in (0.1, 0.5, 0.9, 0.99)
             x = 4 * calibrate_lambda(1.0, 4.0, q)
-            @test isapprox(1 - exp(-x / 2) * (1 + x / 2), 1 - q; rtol = 1e-12)
+            @test isapprox(1 - exp(-x / 2) * (1 + x / 2), 1 - q; rtol = 1.0e-12)
         end
         # nu = 1: F(x) = erf(sqrt(x/2)). nu = 3: F(x) = erf(sqrt(x/2)) -
         # sqrt(2x/pi) exp(-x/2).
         for q in (0.1, 0.5, 0.9, 0.99)
             x1 = calibrate_lambda(1.0, 1.0, q)
-            @test isapprox(erf(sqrt(x1 / 2)), 1 - q; rtol = 1e-12)
+            @test isapprox(erf(sqrt(x1 / 2)), 1 - q; rtol = 1.0e-12)
             x3 = 3 * calibrate_lambda(1.0, 3.0, q)
-            @test isapprox(erf(sqrt(x3 / 2)) - sqrt(2 * x3 / pi) * exp(-x3 / 2), 1 - q;
-                rtol = 1e-12)
+            @test isapprox(
+                erf(sqrt(x3 / 2)) - sqrt(2 * x3 / pi) * exp(-x3 / 2), 1 - q;
+                rtol = 1.0e-12
+            )
         end
         # The default calibration, to the digits of a chi-squared table:
         # the 0.1 quantile of chi-squared(3) is 0.584374.
-        @test isapprox(calibrate_lambda(1.0, 3.0, 0.9), 0.584374 / 3; rtol = 1e-6)
+        @test isapprox(calibrate_lambda(1.0, 3.0, 0.9), 0.584374 / 3; rtol = 1.0e-6)
         # lambda scales with the square of the noise estimate.
-        @test isapprox(calibrate_lambda(0.5, 3.0, 0.9), calibrate_lambda(1.0, 3.0, 0.9) / 4;
-            rtol = 4 * eps())
+        @test isapprox(
+            calibrate_lambda(0.5, 3.0, 0.9), calibrate_lambda(1.0, 3.0, 0.9) / 4;
+            rtol = 4 * eps()
+        )
     end
 
     @testset "lambda: direction of the quantile by an independent CDF" begin
@@ -99,7 +103,7 @@ end
         # distribution function at nu*lambda/sigest^2 to be 1 - q, not q.
         worst = 0.0
         for nu in (0.05, 0.5, 1.0, 2.0, 3.0, 4.5, 10.0, 30.0, 100.0, 1000.0),
-            q in (0.01, 0.1, 0.5, 0.75, 0.9, 0.99, 0.999)
+                q in (0.01, 0.1, 0.5, 0.75, 0.9, 0.99, 0.999)
 
             sigest = 0.37
             lambda = calibrate_lambda(sigest, nu, q)
@@ -109,27 +113,29 @@ end
             q == 0.5 || @test abs(cdf - q) > 0.01   # not the other tail
         end
         # Observed maximum 6.7e-15, relative to the smaller tail.
-        @test worst <= 3e-14
+        @test worst <= 3.0e-14
         @info "Chi-squared quantile error against an independent BigFloat CDF" worst
 
         # Monotone in the right direction: more prior mass below sigest means
         # a smaller scale.
         @test calibrate_lambda(1.0, 3.0, 0.99) < calibrate_lambda(1.0, 3.0, 0.9) <
-              calibrate_lambda(1.0, 3.0, 0.5) < calibrate_lambda(1.0, 3.0, 0.1)
+            calibrate_lambda(1.0, 3.0, 0.5) < calibrate_lambda(1.0, 3.0, 0.1)
         # The internal check accepts a correct quantile and its helper agrees
         # with the independent CDF.
         x = BART._chisq_quantile(3.0, 0.1, 0.9)
         lower, upper = BART._chisq_tails(3.0, x)
-        @test isapprox(lower, 0.1; rtol = 1e-13)
-        @test isapprox(upper, 0.9; rtol = 1e-13)
-        @test isapprox(Float64(m1_big_chisq_cdf(3.0, x)), 0.1; rtol = 1e-13)
+        @test isapprox(lower, 0.1; rtol = 1.0e-13)
+        @test isapprox(upper, 0.9; rtol = 1.0e-13)
+        @test isapprox(Float64(m1_big_chisq_cdf(3.0, x)), 0.1; rtol = 1.0e-13)
     end
 
     @testset "lambda: validation" begin
-        for bad in ((0.0, 3.0, 0.9), (-1.0, 3.0, 0.9), (NaN, 3.0, 0.9), (Inf, 3.0, 0.9),
-            (0.25, 0.0, 0.9), (0.25, -3.0, 0.9), (0.25, NaN, 0.9), (0.25, 3.0, 0.0),
-            (0.25, 3.0, 1.0), (0.25, 3.0, -0.1), (0.25, 3.0, 1.1), (0.25, 3.0, NaN),
-            ("0.25", 3.0, 0.9), (0.25, true, 0.9))
+        for bad in (
+                (0.0, 3.0, 0.9), (-1.0, 3.0, 0.9), (NaN, 3.0, 0.9), (Inf, 3.0, 0.9),
+                (0.25, 0.0, 0.9), (0.25, -3.0, 0.9), (0.25, NaN, 0.9), (0.25, 3.0, 0.0),
+                (0.25, 3.0, 1.0), (0.25, 3.0, -0.1), (0.25, 3.0, 1.1), (0.25, 3.0, NaN),
+                ("0.25", 3.0, 0.9), (0.25, true, 0.9),
+            )
             @test_throws ArgumentError calibrate_lambda(bad...)
         end
         message = try
@@ -167,19 +173,21 @@ end
         # Each calibration input is seen by the check.
         lambda = calibrate_lambda(0.25, 3.0, 0.9)
         @test_throws ArgumentError check_calibration(
-            reference_model(; lambda, sigest_transformed = 0.26))
+            reference_model(; lambda, sigest_transformed = 0.26)
+        )
         @test_throws ArgumentError check_calibration(reference_model(; lambda, nu = 3.1))
         @test_throws ArgumentError check_calibration(
-            reference_model(; lambda, calibration_q = 0.91))
+            reference_model(; lambda, calibration_q = 0.91)
+        )
         # The classic mistake: the quantile taken at q instead of 1 - q.
         wrong_tail = 0.25^2 * BART._chisq_quantile(3.0, 0.9, 0.1) / 3
         @test_throws ArgumentError check_calibration(reference_model(; lambda = wrong_tail))
         # One ulp is inside the default tolerance; a part in 1e9 is not.
         @test check_calibration(reference_model(; lambda = nextfloat(lambda))) isa
-              GaussianModelConfig
-        @test_throws ArgumentError check_calibration(reference_model(; lambda = lambda * (1 + 1e-9)))
-        @test check_calibration(reference_model(; lambda = lambda * (1 + 1e-9)); rtol = 1e-8) isa
-              GaussianModelConfig
+            GaussianModelConfig
+        @test_throws ArgumentError check_calibration(reference_model(; lambda = lambda * (1 + 1.0e-9)))
+        @test check_calibration(reference_model(; lambda = lambda * (1 + 1.0e-9)); rtol = 1.0e-8) isa
+            GaussianModelConfig
         @test_throws ArgumentError check_calibration(consistent; rtol = -1.0)
         @test_throws ArgumentError check_calibration(consistent; rtol = NaN)
     end
@@ -205,14 +213,16 @@ end
 
         # The two ways of supplying the noise scale agree.
         @test model_fingerprint(gaussian_model_config(data; sigest_transformed = 0.25)) ==
-              model_fingerprint(config)
+            model_fingerprint(config)
         # Hyperparameters and pass-through keywords reach the configuration.
-        custom = gaussian_model_config(data; sigest = 2.0, ntrees = 50, k = 3.0, nu = 10.0,
+        custom = gaussian_model_config(
+            data; sigest = 2.0, ntrees = 50, k = 3.0, nu = 10.0,
             calibration_q = 0.75, alpha = 0.5, beta = 1.0, min_leaf_n = 5, max_depth = 3,
-            model_id = "custom")
+            model_id = "custom"
+        )
         @test (custom.ntrees, custom.k, custom.nu, custom.calibration_q) == (50, 3.0, 10.0, 0.75)
         @test (custom.alpha, custom.beta, custom.min_leaf_n, custom.max_depth, custom.model_id) ==
-              (0.5, 1.0, 5, 3, "custom")
+            (0.5, 1.0, 5, 3, "custom")
         @test custom.lambda == calibrate_lambda(0.5, 10.0, 0.75)
         @test check_calibration(custom) === custom
 
@@ -223,17 +233,26 @@ end
         X2 = copy(X)
         X2[4, 1] = 3.5
         @test model_fingerprint(gaussian_model_config(BARTData(X2, y); sigest = 1.0)) != base
-        @test model_fingerprint(gaussian_model_config(
-            BARTData(X, y; feature_names = ["a", "b"]); sigest = 1.0)) != base
+        @test model_fingerprint(
+            gaussian_model_config(
+                BARTData(X, y; feature_names = ["a", "b"]); sigest = 1.0
+            )
+        ) != base
         # Reordering rows changes neither the grid nor the transform.
         order = [3, 1, 4, 2]
-        @test model_fingerprint(gaussian_model_config(BARTData(X[order, :], y[order]);
-            sigest = 1.0)) == base
+        @test model_fingerprint(
+            gaussian_model_config(
+                BARTData(X[order, :], y[order]);
+                sigest = 1.0
+            )
+        ) == base
 
         @testset "noise scale must be supplied, once" begin
             @test_throws ArgumentError gaussian_model_config(data)
-            @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0,
-                sigest_transformed = 0.25)
+            @test_throws ArgumentError gaussian_model_config(
+                data; sigest = 1.0,
+                sigest_transformed = 0.25
+            )
             @test_throws ArgumentError gaussian_model_config(data; sigest = 0.0)
             @test_throws ArgumentError gaussian_model_config(data; sigest = -1.0)
             @test_throws ArgumentError gaussian_model_config(data; sigest = NaN)
@@ -247,10 +266,12 @@ end
         end
 
         @testset "realized keywords cannot be overridden" begin
-            for kw in ((; lambda = 0.5), (; response_offset = 0.0), (; response_scale = 1.0),
-                (; response_transform = :training_range_half_unit),
-                (; cutpoints = :training_midpoints), (; cutpoints_sha256 = "0"^64),
-                (; features_sha256 = "0"^64))
+            for kw in (
+                    (; lambda = 0.5), (; response_offset = 0.0), (; response_scale = 1.0),
+                    (; response_transform = :training_range_half_unit),
+                    (; cutpoints = :training_midpoints), (; cutpoints_sha256 = "0"^64),
+                    (; features_sha256 = "0"^64),
+                )
                 @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0, kw...)
             end
             message = try
@@ -264,12 +285,18 @@ end
             @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0, k = 0.0)
             @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0, ntrees = 0)
             @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0, nu = -1.0)
-            @test_throws ArgumentError gaussian_model_config(data; sigest = 1.0,
-                calibration_q = 1.0)
-            @test_throws BART.NotImplementedError gaussian_model_config(data; sigest = 1.0,
-                min_leaf_n = 0)
-            @test_throws BART.NotImplementedError gaussian_model_config(data; sigest = 1.0,
-                routing = :soft)
+            @test_throws ArgumentError gaussian_model_config(
+                data; sigest = 1.0,
+                calibration_q = 1.0
+            )
+            @test_throws BART.NotImplementedError gaussian_model_config(
+                data; sigest = 1.0,
+                min_leaf_n = 0
+            )
+            @test_throws BART.NotImplementedError gaussian_model_config(
+                data; sigest = 1.0,
+                routing = :soft
+            )
         end
 
         @testset "constant response" begin
@@ -305,7 +332,7 @@ end
             @test config.response_transform === :supplied_affine
             @test config.sigest_transformed == 0.25
             @test model_fingerprint(config) !=
-                  model_fingerprint(gaussian_model_config(data; sigest = 1.0))
+                model_fingerprint(gaussian_model_config(data; sigest = 1.0))
 
             gridded = BARTData(X, y; cutpoints = [[0.5, 1.5, 2.5], Float64[]])
             config = gaussian_model_config(gridded; sigest = 1.0)
@@ -314,7 +341,7 @@ end
             # the two models.
             @test config.cutpoints_sha256 == data.cutpoints_sha256
             @test model_fingerprint(config) !=
-                  model_fingerprint(gaussian_model_config(data; sigest = 1.0))
+                model_fingerprint(gaussian_model_config(data; sigest = 1.0))
             @test_throws BART.NotImplementedError reference_model(; cutpoints = :equally_spaced)
         end
 
@@ -322,7 +349,7 @@ end
             data32 = BARTData(X, y; float_type = Float32)
             config = gaussian_model_config(data32; sigest = 1.0)
             @test (config.response_offset, config.response_scale, config.sigest_transformed) ==
-                  (3.0, 4.0, 0.25)
+                (3.0, 4.0, 0.25)
             # A Float32 grid is a different grid from the Float64 one.
             @test config.cutpoints_sha256 != data.cutpoints_sha256
             @test check_calibration(config) === config

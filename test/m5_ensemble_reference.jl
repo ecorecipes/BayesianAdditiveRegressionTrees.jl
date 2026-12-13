@@ -29,11 +29,13 @@ into the enumerated trees), a vector of `(variance, covariance_with_y)`
 pairs. Returns the state probabilities and the posterior mean and second
 moment of every functional, and the posterior means of `v` and `1 / v`.
 """
-function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::Float64,
-    nu::Float64, lambda::Float64; weights = ones(length(y)), extra_cov = nothing,
-    functionals = state -> Tuple{Float64,Vector{Float64}}[], intervals::Int = 1000,
-    lower::Float64 = -30.0, upper::Float64 = 20.0,
-    enumerated = TreeReference.enumerate_trees(s))
+function posterior(
+        s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::Float64,
+        nu::Float64, lambda::Float64; weights = ones(length(y)), extra_cov = nothing,
+        functionals = state -> Tuple{Float64, Vector{Float64}}[], intervals::Int = 1000,
+        lower::Float64 = -30.0, upper::Float64 = 20.0,
+        enumerated = TreeReference.enumerate_trees(s)
+    )
     n = length(y)
     trees = first.(enumerated)
     tree_prior = last.(enumerated)
@@ -82,12 +84,14 @@ function posterior(s::TreeReference.Support, y::Vector{Float64}, m::Int, tau2::F
     top = maximum(log_weight)
     density = exp.(log_weight .- top) .* quadrature'
     evidence = sum(density)
-    return (trees = trees, states = states,
+    return (
+        trees = trees, states = states,
         probabilities = vec(sum(density; dims = 2)) ./ evidence,
         mean_v = sum(density .* v') / evidence,
         mean_precision = sum(density ./ v') / evidence,
         functional_mean = [sum(density .* first_moment[:, k, :]) / evidence for k in 1:nf],
-        functional_second = [sum(density .* second_moment[:, k, :]) / evidence for k in 1:nf])
+        functional_second = [sum(density .* second_moment[:, k, :]) / evidence for k in 1:nf],
+    )
 end
 
 # The functional f(x) for a probe `x`: variance m tau2 and covariance

@@ -55,8 +55,10 @@ _fd_index_type(D::Int) = D <= 7 ? UInt8 : UInt16
 # The cutpoint indices of variable `v` eligible at heap node `node` of one tree,
 # as the half-open range `l:(r - 1)`: those strictly inside the cuts that the
 # ancestors of `node` made on `v`. bartz `split_range`.
-function _fd_split_range(var::AbstractVector, cut::AbstractVector,
-    ncuts::AbstractVector, node::Integer, v::Integer)
+function _fd_split_range(
+        var::AbstractVector, cut::AbstractVector,
+        ncuts::AbstractVector, node::Integer, v::Integer
+    )
     l = Int32(1)
     r = Int32(ncuts[v]) + Int32(1)
     a = Int(node)
@@ -75,8 +77,10 @@ function _fd_split_range(var::AbstractVector, cut::AbstractVector,
 end
 
 # The number of variables with an eligible cutpoint at `node`.
-function _fd_num_available(var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector,
-    node::Integer)
+function _fd_num_available(
+        var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector,
+        node::Integer
+    )
     count = 0
     for v in eachindex(ncuts)
         l, r = _fd_split_range(var, cut, ncuts, node, v)
@@ -86,8 +90,10 @@ function _fd_num_available(var::AbstractVector, cut::AbstractVector, ncuts::Abst
 end
 
 # The `j`-th variable (in index order) with an eligible cutpoint at `node`.
-function _fd_nth_available(var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector,
-    node::Integer, j::Integer)
+function _fd_nth_available(
+        var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector,
+        node::Integer, j::Integer
+    )
     for v in eachindex(ncuts)
         l, r = _fd_split_range(var, cut, ncuts, node, v)
         if l < r
@@ -122,9 +128,11 @@ end
 # says whether a child would be a growable leaf (an eligible rule and below the
 # maximum depth), `rule_*` whether it has an eligible rule at all. bartz
 # `complete_ratio`.
-function _fd_log_trans_prior(partial::T, grow::Bool, num_growable::Integer,
-    affluent_left::Bool, affluent_right::Bool, rule_left::Bool, rule_right::Bool,
-    pnt_node::T, pnt_left::T, pnt_right::T) where {T}
+function _fd_log_trans_prior(
+        partial::T, grow::Bool, num_growable::Integer,
+        affluent_left::Bool, affluent_right::Bool, rule_left::Bool, rule_right::Bool,
+        pnt_node::T, pnt_left::T, pnt_right::T
+    ) where {T}
     p_prune = if grow
         (num_growable >= 2 || affluent_left || affluent_right) ? T(0.5) : one(T)
     else
@@ -141,8 +149,10 @@ end
 #
 # The conditional variance of a leaf holding `count` rows and the factor that
 # turns the sum of its partial residuals into its conditional mean.
-@inline function _fd_leaf_terms(count::Real, error_precision::T,
-    leaf_precision::T) where {T}
+@inline function _fd_leaf_terms(
+        count::Real, error_precision::T,
+        leaf_precision::T
+    ) where {T}
     var_post = inv(T(count) * error_precision + leaf_precision)
     return var_post, var_post * error_precision
 end
@@ -153,8 +163,10 @@ end
 # sum `sums[3]` and `counts[3]` rows into children with `sums[1:2]` and
 # `counts[1:2]`: `log m(left) + log m(right) - log m(node)` up to the terms that
 # cancel. bartz `_compute_likelihood_ratio_uv`, evaluated in the same order.
-function _fd_log_likelihood_ratio(sums::NTuple{3,T}, counts::NTuple{3,<:Real},
-    error_precision::T, leaf_precision::T) where {T}
+function _fd_log_likelihood_ratio(
+        sums::NTuple{3, T}, counts::NTuple{3, <:Real},
+        error_precision::T, leaf_precision::T
+    ) where {T}
     lrt = ntuple(Val(3)) do j
         _, mean_factor = _fd_leaf_terms(counts[j], error_precision, leaf_precision)
         error_precision * mean_factor
@@ -192,7 +204,7 @@ abstract type _FDEngine end
 # proposal reads (`max_depth`, `var`, `cut`, `growable`, `p_split`, `ncuts`,
 # `slot`, `slot_nodes`, `stack`): `FixedDepthSampler` and the multivariate
 # sampler of src/fixeddepth_mv.jl.
-abstract type _FDHeapSampler{T<:AbstractFloat} end
+abstract type _FDHeapSampler{T <: AbstractFloat} end
 
 """
     FixedDepthSampler(X, y; max_depth = 5, kwargs...)
@@ -295,9 +307,9 @@ julia> maximum(tree_depths(sampler)) <= 3
 true
 ```
 """
-mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:_FDEngine} <:
-                  _FDHeapSampler{T}
-    const data::BARTData{T,B}
+mutable struct FixedDepthSampler{T <: AbstractFloat, B <: Unsigned, R <: AbstractRNG, E <: _FDEngine} <:
+    _FDHeapSampler{T}
+    const data::BARTData{T, B}
     const model::GaussianModelConfig
     const max_depth::Int
     const ncuts::Vector{Int32}
@@ -337,13 +349,13 @@ mutable struct FixedDepthSampler{T<:AbstractFloat,B<:Unsigned,R<:AbstractRNG,E<:
     # convention, and the precisions `omega` (empty when there are no weights
     # or every precision is one, which takes the unweighted path); with
     # precisions, the precision total of every slot of the grown tree.
-    const weights::Union{Nothing,Vector{T}}
+    const weights::Union{Nothing, Vector{T}}
     const weight_convention::Symbol
     const precision::Vector{T}
     const slot_weight::Vector{Float64}
     # A sampled leaf variance: the prior's (shape, scale) on the transformed
     # scale, or `nothing`; the current draw is `1 / leaf_precision`.
-    const leaf_prior::Union{Nothing,NTuple{2,Float64}}
+    const leaf_prior::Union{Nothing, NTuple{2, Float64}}
     leaf_variance::Float64
 end
 
@@ -356,15 +368,17 @@ _fd_split(::_FDHeapSampler) = nothing
 
 function Base.show(io::IO, s::FixedDepthSampler{T}) where {T}
     n, p = size(s.data.bins)
-    print(io, "FixedDepthSampler(", n, " observations, ", p, " predictors, ",
+    print(
+        io, "FixedDepthSampler(", n, " observations, ", p, " predictors, ",
         size(s.cut, 2), " trees of maximum depth ", s.max_depth, ", ", s.nsweeps,
-        " sweeps, ", T, ", ", _fd_engine_name(s.engine), ")")
+        " sweeps, ", T, ", ", _fd_engine_name(s.engine), ")"
+    )
     return nothing
 end
 
 # ─── Host engine ────────────────────────────────────────────────────────────
 
-struct _FDHost{T,I<:Unsigned} <: _FDEngine
+struct _FDHost{T, I <: Unsigned} <: _FDEngine
     y::Vector{T}
     residual::Vector{T}
     index::Matrix{I}     # n x ntrees
@@ -375,7 +389,7 @@ _fd_engine_name(::_FDHost) = "host"
 
 # A device list (backlog gap 21): the rows are split across its devices by
 # the extension's `_fd_sharded_engine`, which `_fd_is_backend` admits.
-const _FDDeviceList = Union{Tuple,AbstractVector}
+const _FDDeviceList = Union{Tuple, AbstractVector}
 
 _fd_is_backend(device) = false
 function _fd_sharded_engine end
@@ -383,41 +397,59 @@ function _fd_sharded_engine end
 # The elements of a device list as a `Vector{Any}`, after checking that each
 # is a KernelAbstractions backend (which needs the extension loaded).
 function _fd_check_device_list(device::_FDDeviceList)
-    isempty(device) && throw(ArgumentError(
-        "device = $(repr(device)) is an empty list: pass nothing for the host loops, one " *
-        "KernelAbstractions backend, or a list of them to split the rows across"))
+    isempty(device) && throw(
+        ArgumentError(
+            "device = $(repr(device)) is an empty list: pass nothing for the host loops, one " *
+                "KernelAbstractions backend, or a list of them to split the rows across"
+        )
+    )
     for (j, d) in enumerate(device)
-        _fd_is_backend(d) || throw(ArgumentError(
-            "device = $(repr(device)): element $j, $(repr(d)), is not a KernelAbstractions " *
-            "backend; a device list splits the rows across KernelAbstractions backends " *
-            "(load the extension with `using KernelAbstractions`; the host loops, " *
-            "device = nothing, cannot be part of a list)"))
+        _fd_is_backend(d) || throw(
+            ArgumentError(
+                "device = $(repr(device)): element $j, $(repr(d)), is not a KernelAbstractions " *
+                    "backend; a device list splits the rows across KernelAbstractions backends " *
+                    "(load the extension with `using KernelAbstractions`; the host loops, " *
+                    "device = nothing, cannot be part of a list)"
+            )
+        )
     end
     return Any[d for d in device]
 end
 
-function _fd_engine(device::_FDDeviceList, ::Type{T}, ::Type{I}, data::BARTData,
-    ntrees::Int, maxslots::Int) where {T,I}
+function _fd_engine(
+        device::_FDDeviceList, ::Type{T}, ::Type{I}, data::BARTData,
+        ntrees::Int, maxslots::Int
+    ) where {T, I}
     return _fd_sharded_engine(_fd_check_device_list(device), T, I, data, ntrees, maxslots)
 end
 
 # The extension adds a method for KernelAbstractions backends.
-function _fd_engine(device, ::Type{T}, ::Type{I}, data::BARTData, ntrees::Int,
-    maxslots::Int) where {T,I}
-    device === nothing && return _FDHost{T,I}(copy(data.y), copy(data.y),
-        fill(one(I), length(data.y), ntrees), zeros(Float64, maxslots))
-    throw(ArgumentError("device = $(repr(device)) is not supported: pass nothing for the " *
-        "host loops, or a KernelAbstractions backend with KernelAbstractions loaded " *
-        "(for example `using KernelAbstractions` and `device = KernelAbstractions.CPU()`, " *
-        "or `using Metal` and `device = Metal.MetalBackend()` with float_type = Float32)"))
+function _fd_engine(
+        device, ::Type{T}, ::Type{I}, data::BARTData, ntrees::Int,
+        maxslots::Int
+    ) where {T, I}
+    device === nothing && return _FDHost{T, I}(
+        copy(data.y), copy(data.y),
+        fill(one(I), length(data.y), ntrees), zeros(Float64, maxslots)
+    )
+    throw(
+        ArgumentError(
+            "device = $(repr(device)) is not supported: pass nothing for the " *
+                "host loops, or a KernelAbstractions backend with KernelAbstractions loaded " *
+                "(for example `using KernelAbstractions` and `device = KernelAbstractions.CPU()`, " *
+                "or `using Metal` and `device = Metal.MetalBackend()` with float_type = Float32)"
+        )
+    )
 end
 
 # Apply the decision on tree `prev` (if `prev > 0`) to the residuals and its
 # leaf indices, then route the rows of tree `cur` through its proposed grow
 # (if any) and sum the residuals by leaf slot of the grown tree. Returns the
 # number of rows in node `count_node` (the left child of a grow).
-function _fd_pass!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
-    move::_FDMove, nslots::Int, count_node::Int) where {T}
+function _fd_pass!(
+        e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
+        move::_FDMove, nslots::Int, count_node::Int
+    ) where {T}
     _fd_weighted(s) && return _fd_pass_weighted!(e, s, prev, cur, move, nslots, count_node)
     bins = s.data.bins
     residual = e.residual
@@ -460,8 +492,10 @@ end
 # (the row count of the left child of a grow is still counted, for
 # `min_leaf_n`). Both are recomputed from the rows at every pass, so nothing
 # is derived by difference.
-function _fd_pass_weighted!(e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
-    move::_FDMove, nslots::Int, count_node::Int) where {T}
+function _fd_pass_weighted!(
+        e::_FDHost{T}, s::FixedDepthSampler, prev::Int, cur::Int,
+        move::_FDMove, nslots::Int, count_node::Int
+    ) where {T}
     bins = s.data.bins
     residual = e.residual
     index = e.index
@@ -558,65 +592,84 @@ _fd_leaf_index(e::_FDHost) = copy(e.index)
 
 function _fd_check_depth(max_depth)
     D = _check_integer("max_depth", max_depth; min = 0)
-    D <= _FD_MAX_DEPTH || throw(ArgumentError(
-        "max_depth must be at most $_FD_MAX_DEPTH for the fixed-depth model (heap arrays of " *
-        "2^(max_depth + 1) - 1 nodes per tree), got $D"))
+    D <= _FD_MAX_DEPTH || throw(
+        ArgumentError(
+            "max_depth must be at most $_FD_MAX_DEPTH for the fixed-depth model (heap arrays of " *
+                "2^(max_depth + 1) - 1 nodes per tree), got $D"
+        )
+    )
     return D
 end
 
-function FixedDepthSampler(X::AbstractMatrix, y::AbstractVector; max_depth = 5,
-    ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
-    min_leaf_n = 1, sigest = nothing, sample_sigma2 = true, initial_sigma2 = nothing,
-    float_type = Float64, device = nothing, refresh_every = 100, seed = nothing,
-    rng = nothing, cutpoints = nothing, chain::Integer = 1,
-    split_prior = UniformSplitPrior(), weights = nothing, weight_convention = :precision,
-    sample_leaf_scale = false)
+function FixedDepthSampler(
+        X::AbstractMatrix, y::AbstractVector; max_depth = 5,
+        ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9, alpha = 0.95, beta = 2.0,
+        min_leaf_n = 1, sigest = nothing, sample_sigma2 = true, initial_sigma2 = nothing,
+        float_type = Float64, device = nothing, refresh_every = 100, seed = nothing,
+        rng = nothing, cutpoints = nothing, chain::Integer = 1,
+        split_prior = UniformSplitPrior(), weights = nothing, weight_convention = :precision,
+        sample_leaf_scale = false
+    )
     data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints)
     sigest_value, _ = _resolve_sigest(X, y, sigest)
     realized_seed = _resolve_seed(seed, rng)
-    return _fd_sampler(data, sigest_value; max_depth = max_depth, ntrees = ntrees, k = k,
+    return _fd_sampler(
+        data, sigest_value; max_depth = max_depth, ntrees = ntrees, k = k,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
         min_leaf_n = min_leaf_n, sample_sigma2 = sample_sigma2,
         initial_sigma2 = initial_sigma2, device = device, refresh_every = refresh_every,
         seed = realized_seed, chain = chain, split_prior = split_prior, weights = weights,
-        weight_convention = weight_convention, sample_leaf_scale = sample_leaf_scale)
+        weight_convention = weight_convention, sample_leaf_scale = sample_leaf_scale
+    )
 end
 
-function _fd_sampler(data::BARTData{T,B}, sigest_value::Float64; max_depth, ntrees, k, nu,
-    calibration_q, alpha, beta, min_leaf_n, sample_sigma2, initial_sigma2, device,
-    refresh_every, seed::UInt64, chain::Integer, split_prior = UniformSplitPrior(),
-    weights = nothing, weight_convention = :precision, sample_leaf_scale = false) where {T,B}
+function _fd_sampler(
+        data::BARTData{T, B}, sigest_value::Float64; max_depth, ntrees, k, nu,
+        calibration_q, alpha, beta, min_leaf_n, sample_sigma2, initial_sigma2, device,
+        refresh_every, seed::UInt64, chain::Integer, split_prior = UniformSplitPrior(),
+        weights = nothing, weight_convention = :precision, sample_leaf_scale = false
+    ) where {T, B}
     D = _fd_check_depth(max_depth)
     n = length(data.y)
     convention = _check_weight_convention(weight_convention)
     raw = weights === nothing ? nothing : _check_precision_weights(T, weights, n)
     weight_fields = weights === nothing ? (;) :
-                    (weights = convention, weights_sha256 = _weights_digest(weights))
+        (weights = convention, weights_sha256 = _weights_digest(weights))
     if weights !== nothing && device !== nothing
-        throw(NotImplementedError("weights", "observation weights with device = " *
-            "$(repr(device))", "weights with device = nothing (the host loops); the " *
-            "KernelAbstractions kernels sum unweighted residuals only"))
+        throw(
+            NotImplementedError(
+                "weights", "observation weights with device = " *
+                    "$(repr(device))", "weights with device = nothing (the host loops); the " *
+                    "KernelAbstractions kernels sum unweighted residuals only"
+            )
+        )
     end
-    model = gaussian_model_config(data; sigest = sigest_value, ntrees = ntrees, k = k,
+    model = gaussian_model_config(
+        data; sigest = sigest_value, ntrees = ntrees, k = k,
         nu = nu, calibration_q = calibration_q, alpha = alpha, beta = beta,
         min_leaf_n = min_leaf_n, max_depth = D,
         constraint_policy = :globally_conditioned_prior,
         forced_terminal_policy = :no_grid_rule_or_max_depth,
         model_id = "fixed_depth_heap_grid_conditioned", split_prior = split_prior,
-        weight_fields...)
+        weight_fields...
+    )
     leaf_option = _leaf_scale_option("sample_leaf_scale", sample_leaf_scale)
     leaf_prior = nothing
     if leaf_option !== nothing
-        leaf_prior = _realize_leaf_scale(leaf_option, _leaf_variance(model),
-            model.response_scale)
-        model = _with_model_fields(model; leaf_variance_prior = :inverse_gamma,
-            leaf_variance_shape = leaf_prior[1], leaf_variance_scale = leaf_prior[2])
+        leaf_prior = _realize_leaf_scale(
+            leaf_option, _leaf_variance(model),
+            model.response_scale
+        )
+        model = _with_model_fields(
+            model; leaf_variance_prior = :inverse_gamma,
+            leaf_variance_shape = leaf_prior[1], leaf_variance_scale = leaf_prior[2]
+        )
     end
     sample_sigma2 isa Bool ||
         throw(ArgumentError("sample_sigma2 must be true or false, got $(repr(sample_sigma2))"))
     refresh = _check_integer("refresh_every", refresh_every; min = 1)
     sigma2 = initial_sigma2 === nothing ? model.sigest_transformed^2 :
-             _check_positive("initial_sigma2", initial_sigma2)
+        _check_positive("initial_sigma2", initial_sigma2)
     m = model.ntrees
     ninternal = _fd_ninternal(D)
     nnodes = _fd_nnodes(D)
@@ -644,16 +697,20 @@ function _fd_sampler(data::BARTData{T,B}, sigest_value::Float64; max_depth, ntre
     growable = zeros(Bool, ninternal, m)
     root_growable = D > 0 && any(>(0), ncuts)
     ninternal > 0 && (growable[1, :] .= root_growable)
-    zero_move = _FDMove{T}(false, false, 0, 0, 0, 0, false, false, false, false, zero(T),
-        zero(T))
-    return FixedDepthSampler{T,B,Xoshiro,typeof(engine)}(data, model, D, ncuts, p_split,
+    zero_move = _FDMove{T}(
+        false, false, 0, 0, 0, 0, false, false, false, false, zero(T),
+        zero(T)
+    )
+    return FixedDepthSampler{T, B, Xoshiro, typeof(engine)}(
+        data, model, D, ncuts, p_split,
         zeros(Int32, ninternal, m), zeros(Int32, ninternal, m), growable,
         zeros(T, nnodes, m), count, engine, _chain_rng(seed, chain), seed, sigest_value,
         sample_sigma2, inv(T(_leaf_variance(model))), refresh, fill(zero_move, m),
         zeros(Int32, nnodes), zeros(Int32, maxslots), zeros(Float64, maxslots),
         zeros(Int, maxslots), zeros(T, maxslots), zeros(T, nnodes), Int32.(1:nnodes), Int32[], T(sigma2), 0, 0, 0, 0,
         0, split, raw, weights === nothing ? :none : convention, precision,
-        zeros(Float64, maxslots), leaf_prior, _leaf_variance(model))
+        zeros(Float64, maxslots), leaf_prior, _leaf_variance(model)
+    )
 end
 
 # ─── Proposal (bartz propose_moves) ─────────────────────────────────────────
@@ -744,7 +801,7 @@ function _fd_grow_choice(s::_FDHeapSampler{T}, t::Int, node::Int) where {T}
     parent = node >> 1
     cut = view(s.cut, :, t)
     after = num_prunable + 1 -
-            (parent >= 1 && _fd_leaf_parent(cut, ninternal, parent) ? 1 : 0)
+        (parent >= 1 && _fd_leaf_parent(cut, ninternal, parent) ? 1 : 0)
     return prob_choose, after
 end
 
@@ -771,8 +828,10 @@ end
 # true`) or prunes `node` (`grow = false`, `v` and `c` its rule), with the
 # transition and prior terms of its Metropolis-Hastings ratio. Deterministic:
 # the choices are made by `_fd_propose`.
-function _fd_move(s::_FDHeapSampler{T}, t::Int, grow::Bool, node::Int, v::Integer,
-    c::Int32, logu::T) where {T}
+function _fd_move(
+        s::_FDHeapSampler{T}, t::Int, grow::Bool, node::Int, v::Integer,
+        c::Int32, logu::T
+    ) where {T}
     ninternal = _fd_ninternal(s.max_depth)
     var = view(s.var, :, t)
     cut = view(s.cut, :, t)
@@ -788,11 +847,15 @@ function _fd_move(s::_FDHeapSampler{T}, t::Int, grow::Bool, node::Int, v::Intege
     rule_right = navail > 1 || c + Int32(1) < r
     child_internal = 2node <= ninternal
     depth = _fd_depth(node)
-    log_tp = _fd_log_trans_prior(partial, grow, num_growable, child_internal && rule_left,
+    log_tp = _fd_log_trans_prior(
+        partial, grow, num_growable, child_internal && rule_left,
         child_internal && rule_right, rule_left, rule_right, p_split[depth + 1],
-        p_split[depth + 2], p_split[depth + 2])
-    return _FDMove{T}(grow, true, node, Int32(v), c, num_growable, rule_left, rule_right,
-        child_internal && rule_left, child_internal && rule_right, log_tp, logu)
+        p_split[depth + 2], p_split[depth + 2]
+    )
+    return _FDMove{T}(
+        grow, true, node, Int32(v), c, num_growable, rule_left, rule_right,
+        child_internal && rule_left, child_internal && rule_right, log_tp, logu
+    )
 end
 
 @inline function _fd_leaf_parent(cut::AbstractVector, ninternal::Int, node::Int)
@@ -827,8 +890,10 @@ end
 
 # ─── Decision and leaves (bartz accept_move_and_sample_leaves) ─────────────
 
-function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::Int,
-    count_left::Int) where {T}
+function _fd_decide!(
+        s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::Int,
+        count_left::Int
+    ) where {T}
     rng = s.rng
     error_precision = inv(s.sigma2)
     leaf_precision = s.leaf_precision
@@ -854,7 +919,7 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
         slot_count[k] = nb
         slot_old[k] = old
         sums[k] = weighted ? Float64(T(sums[k]) + T(wslot[k]) * old) :
-                  Float64(T(sums[k]) + T(nb) * old)
+            Float64(T(sums[k]) + T(nb) * old)
     end
     acc = false
     if move.allowed
@@ -864,11 +929,15 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
         sl, sr = T(sums[kl]), T(sums[kr])
         if nl >= s.model.min_leaf_n && nr >= s.model.min_leaf_n
             llk = weighted ?
-                  _fd_log_likelihood_ratio((sl, sr, sl + sr),
-                (T(wslot[kl]), T(wslot[kr]), T(wslot[kl]) + T(wslot[kr])), error_precision,
-                leaf_precision) :
-                  _fd_log_likelihood_ratio((sl, sr, sl + sr), (nl, nr, nl + nr),
-                error_precision, leaf_precision)
+                _fd_log_likelihood_ratio(
+                    (sl, sr, sl + sr),
+                    (T(wslot[kl]), T(wslot[kr]), T(wslot[kl]) + T(wslot[kr])), error_precision,
+                    leaf_precision
+                ) :
+                _fd_log_likelihood_ratio(
+                    (sl, sr, sl + sr), (nl, nr, nl + nr),
+                    error_precision, leaf_precision
+                )
             log_ratio = move.log_trans_prior + llk
             log_ratio = move.grow ? log_ratio : -log_ratio
             acc = move.logu <= log_ratio
@@ -890,15 +959,19 @@ function _fd_decide!(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T}, nslots::
             if node == 2u
                 kr = Int(s.slot[2u + 1])
                 prec = weighted ? T(wslot[k]) + T(wslot[kr]) : slot_count[k] + slot_count[kr]
-                leaf[u] = _fd_draw_leaf(rng, T(sums[k]) + T(sums[kr]), prec, error_precision,
-                    leaf_precision)
+                leaf[u] = _fd_draw_leaf(
+                    rng, T(sums[k]) + T(sums[kr]), prec, error_precision,
+                    leaf_precision
+                )
                 count[u] = slot_count[k] + slot_count[kr]
             end
             s.newidx[node] = u
         else
             prec = weighted ? T(wslot[k]) : slot_count[k]
-            leaf[node] = _fd_draw_leaf(rng, T(sums[k]), prec, error_precision,
-                leaf_precision)
+            leaf[node] = _fd_draw_leaf(
+                rng, T(sums[k]), prec, error_precision,
+                leaf_precision
+            )
             count[node] = slot_count[k]
             s.newidx[node] = node
         end
@@ -933,8 +1006,10 @@ end
 # The row count and the old leaf value of `node` in the grown version of tree
 # `t`. Before `_fd_decide!` overwrites them, `count` and `leaf` hold the
 # values of the tree before the move.
-@inline function _fd_node_count_old(s::FixedDepthSampler{T}, t::Int, move::_FDMove{T},
-    node::Int, count_left::Int) where {T}
+@inline function _fd_node_count_old(
+        s::FixedDepthSampler{T}, t::Int, move::_FDMove{T},
+        node::Int, count_left::Int
+    ) where {T}
     u = move.node
     if move.grow && (node >> 1) == u && u > 0
         total = Int(s.count[u, t])
@@ -943,15 +1018,19 @@ end
     return Int(s.count[node, t]), s.leaf[node, t]
 end
 
-@inline _fd_draw_leaf(rng::AbstractRNG, sum_residual::T, count::Real,
-    error_precision::T, leaf_precision::T) where {T} =
+@inline _fd_draw_leaf(
+    rng::AbstractRNG, sum_residual::T, count::Real,
+    error_precision::T, leaf_precision::T
+) where {T} =
     _fd_leaf_value(sum_residual, count, error_precision, leaf_precision, randn(rng, T))
 
 # The conditional draw of a leaf from a standard normal variate `z`: the mean
 # `sum * mean_factor` plus `z * sqrt(var_post)` (bartz: `mean_post +
 # centered_leaves`).
-@inline function _fd_leaf_value(sum_residual::T, count::Real, error_precision::T,
-    leaf_precision::T, z::T) where {T}
+@inline function _fd_leaf_value(
+        sum_residual::T, count::Real, error_precision::T,
+        leaf_precision::T, z::T
+    ) where {T}
     var_post, mean_factor = _fd_leaf_terms(count, error_precision, leaf_precision)
     return sum_residual * mean_factor + z * sqrt(var_post)
 end
@@ -1037,8 +1116,10 @@ julia> length(fitted(sampler))
 """
 function fitted(s::FixedDepthSampler{T}) where {T}
     residual = _fd_residual(s.engine)
-    return [mean_to_original(s.data.transform, s.data.y[i] - residual[i])
-            for i in eachindex(residual)]
+    return [
+        mean_to_original(s.data.transform, s.data.y[i] - residual[i])
+            for i in eachindex(residual)
+    ]
 end
 
 """
@@ -1065,8 +1146,12 @@ julia> tree_depths(sampler)
 """
 function tree_depths(s::FixedDepthSampler)
     ninternal = _fd_ninternal(s.max_depth)
-    return [maximum((_fd_depth(node) + 1 for node in 1:ninternal if s.cut[node, t] != 0);
-        init = 0) for t in axes(s.cut, 2)]
+    return [
+        maximum(
+            (_fd_depth(node) + 1 for node in 1:ninternal if s.cut[node, t] != 0);
+            init = 0
+        ) for t in axes(s.cut, 2)
+    ]
 end
 
 # Recompute leaf indices, counts and residuals from the trees and compare
@@ -1084,17 +1169,21 @@ function _fd_check(s::FixedDepthSampler{T}) where {T}
             while node <= ninternal && s.cut[node, t] != 0
                 node = 2node + (bins[i, s.var[node, t]] >= s.cut[node, t])
             end
-            Int(index[i, t]) == node || error("tree $t row $i: cached leaf " *
-                                              "$(Int(index[i, t])), routed $node")
+            Int(index[i, t]) == node || error(
+                "tree $t row $i: cached leaf " *
+                    "$(Int(index[i, t])), routed $node"
+            )
             counts[node] += 1
         end
         for node in eachindex(counts)
             leafnode = (node == 1 || s.cut[node >> 1, t] != 0) &&
-                       !(node <= ninternal && s.cut[node, t] != 0)
+                !(node <= ninternal && s.cut[node, t] != 0)
             leafnode || continue
             counts[node] == s.count[node, t] ||
-                error("tree $t node $node: cached count $(s.count[node, t]), routed " *
-                      "$(counts[node])")
+                error(
+                "tree $t node $node: cached count $(s.count[node, t]), routed " *
+                    "$(counts[node])"
+            )
             counts[node] >= s.model.min_leaf_n || node == 1 ||
                 error("tree $t node $node holds $(counts[node]) rows")
         end
@@ -1102,8 +1191,10 @@ function _fd_check(s::FixedDepthSampler{T}) where {T}
             leafnode = (node == 1 || s.cut[node >> 1, t] != 0) && s.cut[node, t] == 0
             leafnode || continue
             eligible = _fd_depth(node) < s.max_depth &&
-                       _fd_num_available(view(s.var, :, t), view(s.cut, :, t), s.ncuts,
-                node) > 0
+                _fd_num_available(
+                view(s.var, :, t), view(s.cut, :, t), s.ncuts,
+                node
+            ) > 0
             s.growable[node, t] == eligible ||
                 error("tree $t node $node: cached growable $(s.growable[node, t])")
         end
@@ -1123,8 +1214,10 @@ end
 
 # Sum over trees, in tree order and in `T`, of the leaf value at row `i` of
 # `bins` (the same order as the device kernel of the extension).
-@inline function _fd_forest_value(bins::AbstractMatrix, i::Integer, var::AbstractArray,
-    cut::AbstractArray, leaf::AbstractArray{T}, d::Integer, ninternal::Int) where {T}
+@inline function _fd_forest_value(
+        bins::AbstractMatrix, i::Integer, var::AbstractArray,
+        cut::AbstractArray, leaf::AbstractArray{T}, d::Integer, ninternal::Int
+    ) where {T}
     f = zero(T)
     for t in axes(cut, 2)
         node = 1
@@ -1189,13 +1282,13 @@ julia> size(fit.leaf), size(sigma(fit))
 ((15, 10, 20), (20, 1))
 ```
 """
-struct FixedDepthFit{T<:AbstractFloat,B<:Unsigned}
-    data::BARTData{T,B}
+struct FixedDepthFit{T <: AbstractFloat, B <: Unsigned}
+    data::BARTData{T, B}
     model::GaussianModelConfig
     max_depth::Int
-    var::Array{Int32,3}
-    cut::Array{Int32,3}
-    leaf::Array{T,3}
+    var::Array{Int32, 3}
+    cut::Array{Int32, 3}
+    leaf::Array{T, 3}
     sigma::Matrix{T}
     seed::UInt64
     nsave::Int
@@ -1203,19 +1296,27 @@ struct FixedDepthFit{T<:AbstractFloat,B<:Unsigned}
     nthin::Int
     nchains::Int
     device::String
-    move_counts::Union{Nothing,NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
-        :prune_accepted),NTuple{4,Vector{Int}}}}
+    move_counts::Union{
+        Nothing, NamedTuple{
+            (
+                :grow_proposed, :grow_accepted, :prune_proposed,
+                :prune_accepted,
+            ), NTuple{4, Vector{Int}},
+        },
+    }
     # Backlog gap 7 (fit format 5).
-    split_probabilities::Union{Nothing,Array{Float64,3}}
-    concentration::Union{Nothing,Matrix{Float64}}
-    weights::Union{Nothing,Vector{T}}
+    split_probabilities::Union{Nothing, Array{Float64, 3}}
+    concentration::Union{Nothing, Matrix{Float64}}
+    weights::Union{Nothing, Vector{T}}
     weight_convention::Symbol
-    leaf_variance::Union{Nothing,Matrix{Float64}}
+    leaf_variance::Union{Nothing, Matrix{Float64}}
 end
 
 function Base.show(io::IO, fit::FixedDepthFit{T}) where {T}
-    print(io, "FixedDepthFit(", fit.nsave, " draws x ", fit.nchains, " chains, ",
-        size(fit.cut, 2), " trees of maximum depth ", fit.max_depth, ", ", T, ")")
+    print(
+        io, "FixedDepthFit(", fit.nsave, " draws x ", fit.nchains, " chains, ",
+        size(fit.cut, 2), " trees of maximum depth ", fit.max_depth, ", ", T, ")"
+    )
     return nothing
 end
 
@@ -1249,13 +1350,18 @@ julia> f[1] < -0.8 && f[2] > 0.8
 true
 ```
 """
-function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, nsave = 1000,
-    nthin = 1, nchains = 1, seed = nothing, rng = nothing, float_type = Float64,
-    cutpoints = nothing, sigest = nothing, device = nothing, kwargs...)
+function bart_fixed_depth(
+        X::AbstractMatrix, y::AbstractVector; nburn = 1000, nsave = 1000,
+        nthin = 1, nchains = 1, seed = nothing, rng = nothing, float_type = Float64,
+        cutpoints = nothing, sigest = nothing, device = nothing, kwargs...
+    )
     for key in keys(kwargs)
-        key === :chain && throw(ArgumentError(
-            "chain is an option of FixedDepthSampler and cannot be passed to " *
-            "bart_fixed_depth, got chain = $(repr(kwargs[key]))"))
+        key === :chain && throw(
+            ArgumentError(
+                "chain is an option of FixedDepthSampler and cannot be passed to " *
+                    "bart_fixed_depth, got chain = $(repr(kwargs[key]))"
+            )
+        )
     end
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -1264,8 +1370,12 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
     data = BARTData(X, y; float_type = float_type, cutpoints = cutpoints)
     sigest_value, _ = _resolve_sigest(X, y, sigest)
     realized_seed = _resolve_seed(seed, rng)
-    samplers = [_fd_sampler(data, sigest_value; seed = realized_seed, chain = c,
-        device = device, _fd_sampler_defaults(kwargs)...) for c in 1:chains]
+    samplers = [
+        _fd_sampler(
+            data, sigest_value; seed = realized_seed, chain = c,
+            device = device, _fd_sampler_defaults(kwargs)...
+        ) for c in 1:chains
+    ]
     first = samplers[1]
     T = eltype(data.y)
     D = first.max_depth
@@ -1286,8 +1396,10 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
     run_chain = function (c)
         s = samplers[c]
         sample!(s, warmup)
-        counts_after_burn[c] .= (s.grow_proposed, s.grow_accepted, s.prune_proposed,
-            s.prune_accepted)
+        counts_after_burn[c] .= (
+            s.grow_proposed, s.grow_accepted, s.prune_proposed,
+            s.prune_accepted,
+        )
         for d in 1:draws
             sample!(s, step)
             slot = (c - 1) * draws + d
@@ -1321,29 +1433,39 @@ function bart_fixed_depth(X::AbstractMatrix, y::AbstractVector; nburn = 1000, ns
         grow_proposed = [samplers[c].grow_proposed - counts_after_burn[c][1] for c in 1:chains],
         grow_accepted = [samplers[c].grow_accepted - counts_after_burn[c][2] for c in 1:chains],
         prune_proposed = [samplers[c].prune_proposed - counts_after_burn[c][3] for c in 1:chains],
-        prune_accepted = [samplers[c].prune_accepted - counts_after_burn[c][4] for c in 1:chains])
-    return FixedDepthFit{T,eltype(data.bins)}(data, first.model, D, var, cut, leaf,
+        prune_accepted = [samplers[c].prune_accepted - counts_after_burn[c][4] for c in 1:chains],
+    )
+    return FixedDepthFit{T, eltype(data.bins)}(
+        data, first.model, D, var, cut, leaf,
         sigmas, realized_seed, draws, warmup, step, chains, _fd_engine_name(first.engine),
         move_counts, split_draws, concentration, first.weights, first.weight_convention,
-        leaf_variance)
+        leaf_variance
+    )
 end
 
-const _FD_SAMPLER_KEYWORDS = (:max_depth, :ntrees, :k, :nu, :calibration_q, :alpha,
+const _FD_SAMPLER_KEYWORDS = (
+    :max_depth, :ntrees, :k, :nu, :calibration_q, :alpha,
     :beta, :min_leaf_n, :sample_sigma2, :initial_sigma2, :refresh_every, :split_prior,
-    :weights, :weight_convention, :sample_leaf_scale)
+    :weights, :weight_convention, :sample_leaf_scale,
+)
 
 function _fd_sampler_defaults(kwargs)
     for key in keys(kwargs)
-        key in _FD_SAMPLER_KEYWORDS || throw(ArgumentError(
-            "unsupported keyword $key = $(repr(kwargs[key])) for bart_fixed_depth; supported: " *
-            "nburn, nsave, nthin, nchains, seed, rng, float_type, cutpoints, sigest, device, " *
-            join(_FD_SAMPLER_KEYWORDS, ", ")))
+        key in _FD_SAMPLER_KEYWORDS || throw(
+            ArgumentError(
+                "unsupported keyword $key = $(repr(kwargs[key])) for bart_fixed_depth; supported: " *
+                    "nburn, nsave, nthin, nchains, seed, rng, float_type, cutpoints, sigest, device, " *
+                    join(_FD_SAMPLER_KEYWORDS, ", ")
+            )
+        )
     end
-    return (; max_depth = 5, ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9,
+    return (;
+        max_depth = 5, ntrees = 200, k = 2.0, nu = 3.0, calibration_q = 0.9,
         alpha = 0.95, beta = 2.0, min_leaf_n = 1, sample_sigma2 = true,
         initial_sigma2 = nothing, refresh_every = 100, split_prior = UniformSplitPrior(),
         weights = nothing, weight_convention = :precision, sample_leaf_scale = false,
-        kwargs...)
+        kwargs...,
+    )
 end
 
 # The transformed-scale forest values of every draw at the rows of `bins`,
@@ -1357,8 +1479,10 @@ end
 # A device list (backlog gap 21): contiguous blocks of rows, one per device.
 # Every row is computed as on a single device, so the result is the same bit
 # for bit.
-function _fd_forest_draws(device::_FDDeviceList, fit::FixedDepthFit{T},
-    bins::AbstractMatrix) where {T}
+function _fd_forest_draws(
+        device::_FDDeviceList, fit::FixedDepthFit{T},
+        bins::AbstractMatrix
+    ) where {T}
     devices = _fd_check_device_list(device)
     nrows = size(bins, 1)
     ndraws = size(fit.leaf, 3)
@@ -1414,11 +1538,17 @@ julia> size(predict(fit, X)), size(predict(fit, X; draws = true))
 ```
 """
 function predict(fit::FixedDepthFit, Xnew; draws::Bool = false, device = nothing)
-    Xnew isa AbstractMatrix || throw(ArgumentError(
-        "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
-        "$(typeof(Xnew))"))
-    size(Xnew, 2) == size(fit.data.bins, 2) || throw(ArgumentError(
-        "Xnew must have the $(size(fit.data.bins, 2)) columns of X, got size $(size(Xnew))"))
+    Xnew isa AbstractMatrix || throw(
+        ArgumentError(
+            "Xnew must be a matrix with the $(size(fit.data.bins, 2)) columns of X, got " *
+                "$(typeof(Xnew))"
+        )
+    )
+    size(Xnew, 2) == size(fit.data.bins, 2) || throw(
+        ArgumentError(
+            "Xnew must have the $(size(fit.data.bins, 2)) columns of X, got size $(size(Xnew))"
+        )
+    )
     bins = bin_predictors(fit.data, Xnew)
     values = _fd_forest_draws(device, fit, bins)
     return _fd_original(fit, values, draws)
@@ -1428,15 +1558,17 @@ function _fd_original(fit::FixedDepthFit{T}, values::Matrix{T}, draws::Bool) whe
     transform = fit.data.transform
     nrows = size(values, 1)
     if draws
-        out = Array{T,3}(undef, fit.nsave, fit.nchains, nrows)
+        out = Array{T, 3}(undef, fit.nsave, fit.nchains, nrows)
         for i in 1:nrows, c in 1:fit.nchains, d in 1:fit.nsave
             out[d, c, i] = mean_to_original(transform, values[i, (c - 1) * fit.nsave + d])
         end
         return out
     end
     ndraws = size(values, 2)
-    return [mean_to_original(transform, T(sum(Float64, view(values, i, :)) / ndraws))
-            for i in 1:nrows]
+    return [
+        mean_to_original(transform, T(sum(Float64, view(values, i, :)) / ndraws))
+            for i in 1:nrows
+    ]
 end
 
 """

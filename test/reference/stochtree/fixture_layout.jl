@@ -15,8 +15,10 @@ const SET_SEED = "stochtree-0.4.5-gaussian-mcmc-seed"
 const EXTENSION = "stochtree"
 
 # Order matters: a fixture stores the one-based position as an integer.
-const OUTCOMES = ["grow_max_depth", "grow_constant_feature", "grow_min_leaf",
-    "grow_rejected", "grow_accepted", "prune_rejected", "prune_accepted"]
+const OUTCOMES = [
+    "grow_max_depth", "grow_constant_feature", "grow_min_leaf",
+    "grow_rejected", "grow_accepted", "prune_rejected", "prune_accepted",
+]
 
 const TAPE_VOCABULARY = ["uniform", "standard_normal", "gamma"]
 
@@ -39,8 +41,10 @@ function structure_words(trees)
         slots = length(t.deleted)
         push!(out, slots)
         for k in 1:slots
-            push!(out, t.deleted[k], t.parent[k], t.left[k], t.right[k], t.split_feature[k],
-                t.node_begin[k], t.node_length[k])
+            push!(
+                out, t.deleted[k], t.parent[k], t.left[k], t.right[k], t.split_feature[k],
+                t.node_begin[k], t.node_length[k]
+            )
         end
         for list in (t.leaves, t.leaf_parents, t.deleted_stack, t.indices)
             push!(out, length(list))
@@ -85,14 +89,18 @@ function to_fixture_tree(t)
     used = Int64[k - 1 for k in 1:slots if t.deleted[k] == 0]
     position = Dict(slot => Int64(i - 1) for (i, slot) in enumerate(used))
     node(slot) = slot == -1 ? Int64(-1) : position[slot]
-    pick(a) = [a[slot+1] for slot in used]
-    payload = Dict{String,Any}("engine_node" => used, "slots" => Int64(slots),
+    pick(a) = [a[slot + 1] for slot in used]
+    payload = Dict{String, Any}(
+        "engine_node" => used, "slots" => Int64(slots),
         "leaves" => Int64.(t.leaves), "leaf_parents" => Int64.(t.leaf_parents),
         "deleted_stack" => Int64.(t.deleted_stack), "node_begin" => Int64.(pick(t.node_begin)),
-        "node_length" => Int64.(pick(t.node_length)), "indices" => Int64.(t.indices))
-    return P.Tree(Int64[node(s) for s in pick(t.parent)], Int64[node(s) for s in pick(t.left)],
+        "node_length" => Int64.(pick(t.node_length)), "indices" => Int64.(t.indices)
+    )
+    return P.Tree(
+        Int64[node(s) for s in pick(t.parent)], Int64[node(s) for s in pick(t.left)],
         Int64[node(s) for s in pick(t.right)], Int64.(pick(t.split_feature)),
-        Float64.(pick(t.threshold)), reshape(Float64.(pick(t.leaf_value)), 1, :), payload)
+        Float64.(pick(t.threshold)), reshape(Float64.(pick(t.leaf_value)), 1, :), payload
+    )
 end
 
 """
@@ -106,7 +114,7 @@ tuple with the fields `deleted`, `parent`, `left`, `right`, `split_feature`,
 function from_fixture_tree(tree)
     used = tree.payload["engine_node"]
     slots = Int(tree.payload["slots"])
-    slot(node) = node == -1 ? -1 : Int(used[node+1])
+    slot(node) = node == -1 ? -1 : Int(used[node + 1])
     deleted = fill(true, slots)
     parent = fill(-1, slots)
     left = fill(-1, slots)
@@ -128,11 +136,13 @@ function from_fixture_tree(tree)
         node_begin[k] = tree.payload["node_begin"][i]
         node_length[k] = tree.payload["node_length"][i]
     end
-    return (; deleted, parent, left, right, split_feature, threshold, leaf_value, node_begin,
+    return (;
+        deleted, parent, left, right, split_feature, threshold, leaf_value, node_begin,
         node_length, leaves = Int.(tree.payload["leaves"]),
         leaf_parents = Int.(tree.payload["leaf_parents"]),
         deleted_stack = Int.(tree.payload["deleted_stack"]),
-        indices = Int.(tree.payload["indices"]))
+        indices = Int.(tree.payload["indices"]),
+    )
 end
 
 """
@@ -164,7 +174,7 @@ function libm_description()
 end
 
 platform_os() = Sys.islinux() ? "linux" : Sys.isapple() ? "macos" :
-                Sys.iswindows() ? "windows" : string(Sys.KERNEL)
+    Sys.iswindows() ? "windows" : string(Sys.KERNEL)
 platform_arch() = string(Sys.ARCH)
 
 """
@@ -177,7 +187,7 @@ mathematics library. Only then is a `reference_platform` hash a gate.
 function on_generating_platform(manifest)
     platform = manifest["platform"]
     return platform["os"] == platform_os() && platform["arch"] == platform_arch() &&
-           platform["libc"] == libm_description()
+        platform["libc"] == libm_description()
 end
 
 end # module

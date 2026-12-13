@@ -13,8 +13,10 @@
 #   with the system library, and the returned variances are held to the
 #   declared budget elsewhere.
 
-isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
-    joinpath(@__DIR__, "reference", "stochtree", "m7", "m7_layout.jl"))
+isdefined(Main, :StochTreeM7Layout) || Base.include(
+    Main,
+    joinpath(@__DIR__, "reference", "stochtree", "m7", "m7_layout.jl")
+)
 
 @testset "StochTree 0.4.5 leaf regression on a basis (M7)" begin
     S = CompatStochTreeSupport
@@ -33,9 +35,11 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
             stat = C.StochTreeMultivariateStat(6, inputs["XtWX"], inputs["ytWX"])
             sigma2 = inputs["sigma2"]
             mean, covariance = C.stochtree_mv_leaf_posterior(model, stat, sigma2)
-            Dict("log_ml" => C.stochtree_log_marginal(profile, model, NaN, stat, sigma2),
+            Dict(
+                "log_ml" => C.stochtree_log_marginal(profile, model, NaN, stat, sigma2),
                 "mean" => mean, "covariance" => covariance,
-                "draw" => C.stochtree_mv_normal(model, mean, covariance, inputs["z"]))
+                "draw" => C.stochtree_mv_normal(model, mean, covariance, inputs["z"])
+            )
         end
         for (name, math) in S.computed_providers()
             profile = C.StochTree(v"0.4.5"; math)
@@ -47,8 +51,10 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
                 for (quantity, want) in expected
                     tolerance = ParitySupport.tolerance_for(set, path, quantity)
                     result = ParitySupport.check_tolerance(tolerance, got[quantity], want)
-                    S.track!("P0 multivariate leaf kernels, $quantity, $name",
-                        got[quantity], want, "$(case["name"])")
+                    S.track!(
+                        "P0 multivariate leaf kernels, $quantity, $name",
+                        got[quantity], want, "$(case["name"])"
+                    )
                     result.pass || (failures += 1)
                 end
             end
@@ -71,17 +77,19 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
         a = C.stochtree_export_tree(t)
         slots = length(a.deleted)
         values = zeros(leaf_dimension, slots)
-        for slot in 0:slots-1
-            node = t.node_of[slot+1]
-            (node == 0 || a.left[slot+1] != -1) && continue
+        for slot in 0:(slots - 1)
+            node = t.node_of[slot + 1]
+            (node == 0 || a.left[slot + 1] != -1) && continue
             if leaf_dimension == 1
-                values[1, slot+1] = a.leaf_value[slot+1]
+                values[1, slot + 1] = a.leaf_value[slot + 1]
             else
-                values[:, slot+1] = t.vectors[:, node]
+                values[:, slot + 1] = t.vectors[:, node]
             end
         end
-        return L.M7Tree(a.deleted, a.parent, a.left, a.right, a.split_feature, a.threshold,
-            values, a.leaves, a.leaf_parents, a.deleted_stack)
+        return L.M7Tree(
+            a.deleted, a.parent, a.left, a.right, a.split_feature, a.threshold,
+            values, a.leaves, a.leaf_parents, a.deleted_stack
+        )
     end
 
     function run_case(fixture, math)
@@ -90,20 +98,24 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
         X = ParitySupport.decode_value(ext["X"]; root = set.dir)
         y = ParitySupport.decode_value(ext["y"]; root = set.dir)
         basis = haskey(ext, "basis") ? ParitySupport.decode_value(ext["basis"]; root = set.dir) :
-                nothing
-        config = C.StochTreeConfig(num_trees = c["num_trees"], alpha = c["alpha"],
+            nothing
+        config = C.StochTreeConfig(
+            num_trees = c["num_trees"], alpha = c["alpha"],
             beta = c["beta"], min_samples_leaf = c["min_samples_leaf"],
             max_depth = c["max_depth"], standardize = c["standardize"],
             sample_sigma2_global = c["sample_sigma2_global"],
-            sample_sigma2_leaf = c["sample_sigma2_leaf"])
+            sample_sigma2_leaf = c["sample_sigma2_leaf"]
+        )
         leaf_dimension = max(c["leaf_dimension"], 1)
         forests = Vector{Any}[]
-        chain = C.sample(C.StochTree(v"0.4.5"; math), X, y; num_gfr = c["num_gfr"],
+        chain = C.sample(
+            C.StochTree(v"0.4.5"; math), X, y; num_gfr = c["num_gfr"],
             num_mcmc = c["num_mcmc"], config, basis,
             eigen_fma = set.manifest["extensions"][S.EXTENSION]["eigen_fma"],
             source = C.StochTreeGenerator(c["seed"]; math),
             callback = (sweep, state, trace) ->
-                push!(forests, Any[m7_tree(t, leaf_dimension) for t in state.trees]))
+            push!(forests, Any[m7_tree(t, leaf_dimension) for t in state.trees])
+        )
         return chain, forests
     end
 
@@ -121,15 +133,17 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
             discrete = S.values_of(sweeps["discrete"], set.dir)
             structure_ok = all(1:n_sweeps) do s
                 ParitySupport.value_sha256(L.m7_structure_words(forests[s])) ==
-                hashes["structure"]["sha256"][s]
+                    hashes["structure"]["sha256"][s]
             end
-            leaves_ok = all(s -> Int64[length(t.leaves) for t in forests[s]] ==
-                                 discrete["num_leaves"][:, s], 1:n_sweeps)
+            leaves_ok = all(
+                s -> Int64[length(t.leaves) for t in forests[s]] ==
+                    discrete["num_leaves"][:, s], 1:n_sweeps
+            )
             float_mismatches = count(1:n_sweeps) do s
                 ParitySupport.value_sha256(L.m7_value_words(forests[s])) !=
-                hashes["tree_values"]["sha256"][s] ||
-                ParitySupport.value_sha256(chain.y_hat[:, s]) !=
-                hashes["y_hat_returned"]["sha256"][s]
+                    hashes["tree_values"]["sha256"][s] ||
+                    ParitySupport.value_sha256(chain.y_hat[:, s]) !=
+                    hashes["y_hat_returned"]["sha256"][s]
             end
             (structure_ok && leaves_ok) || @info "trajectory mismatch" path name structure_ok leaves_ok
             @test structure_ok
@@ -139,13 +153,17 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
             for (quantity, want) in S.values_of(sweeps["continuous"], set.dir)
                 tolerance = ParitySupport.tolerance_for(set, path, "sweeps.$quantity")
                 result = ParitySupport.check_tolerance(tolerance, got[quantity], want)
-                report = S.track!("P1b seed, leaf regression, $quantity, $name",
-                    got[quantity], want, "$(fixture["id"])")
+                report = S.track!(
+                    "P1b seed, leaf regression, $quantity, $name",
+                    got[quantity], want, "$(fixture["id"])"
+                )
                 @test result.pass
                 gate && @test report.n_bit_mismatch == 0
             end
-            push!(S.IDENTITY_NOTES, "P1b seed, $(fixture["id"]), $name: every float " *
-                                    "identical over $n_sweeps sweeps: $(float_mismatches == 0)")
+            push!(
+                S.IDENTITY_NOTES, "P1b seed, $(fixture["id"]), $name: every float " *
+                    "identical over $n_sweeps sweeps: $(float_mismatches == 0)"
+            )
         end
     end
 
@@ -157,24 +175,38 @@ isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
         two = hcat(ones(20), X[:, 2])
         # The engine switches the leaf-scale update off with a warning; the
         # profile asks for it to be off.
-        @test_throws ArgumentError C.sample(profile, X, y; num_mcmc = 1, source = source(),
-            basis = two, config = C.StochTreeConfig(num_trees = 2))
+        @test_throws ArgumentError C.sample(
+            profile, X, y; num_mcmc = 1, source = source(),
+            basis = two, config = C.StochTreeConfig(num_trees = 2)
+        )
         config = C.StochTreeConfig(num_trees = 2, sample_sigma2_leaf = false)
-        @test_throws ArgumentError C.sample(profile, X, y; num_mcmc = 1, source = source(),
-            basis = hcat(two, X[:, 1]), config)
-        @test_throws ArgumentError C.sample(profile, X, y; num_mcmc = 1, source = source(),
-            basis = ones(19), config)
-        @test_throws ArgumentError C.sample(profile, X, y; num_mcmc = 1, source = source(),
-            basis = fill(NaN, 20), config)
+        @test_throws ArgumentError C.sample(
+            profile, X, y; num_mcmc = 1, source = source(),
+            basis = hcat(two, X[:, 1]), config
+        )
+        @test_throws ArgumentError C.sample(
+            profile, X, y; num_mcmc = 1, source = source(),
+            basis = ones(19), config
+        )
+        @test_throws ArgumentError C.sample(
+            profile, X, y; num_mcmc = 1, source = source(),
+            basis = fill(NaN, 20), config
+        )
         # Without standardization the starting value is fitted with R's lm.
-        @test_throws ArgumentError C.sample(profile, X, y .+ 10; num_mcmc = 1,
+        @test_throws ArgumentError C.sample(
+            profile, X, y .+ 10; num_mcmc = 1,
             source = source(), basis = X[:, 1],
-            config = C.StochTreeConfig(num_trees = 2, standardize = false))
+            config = C.StochTreeConfig(num_trees = 2, standardize = false)
+        )
         @test_throws C.StochTreeInvalidState C._eigen_llt_lower([1.0 2.0; 2.0 1.0])
         ids = Set(d.id for d in C.divergences(profile))
-        @test issubset([:root_reset_residual_rounding, :leaf_regression_starting_fit,
+        @test issubset(
+            [
+                :root_reset_residual_rounding, :leaf_regression_starting_fit,
                 :multivariate_leaf_scale_fixed, :multivariate_eigen_rounding,
-                :multivariate_unchecked_cholesky], ids)
+                :multivariate_unchecked_cholesky,
+            ], ids
+        )
         # Constant leaves are unchanged by the new argument.
         a = C.sample(profile, X, y; num_mcmc = 3, source = source(), config)
         b = C.sample(profile, X, y; num_mcmc = 3, source = source(), config, basis = nothing)

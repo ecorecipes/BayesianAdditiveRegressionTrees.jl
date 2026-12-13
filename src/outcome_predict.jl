@@ -26,9 +26,12 @@ function _bernoulli_draws!(dest::AbstractArray{T}, rng::AbstractRNG) where {T}
 end
 
 function _require_probit(fit::BARTFit, name)
-    fit.model isa _BinaryConfig || throw(ArgumentError(
-        "$name needs a binary fit (ProbitOutcome() or LogitOutcome()), got a fit of a " *
-        "$(nameof(typeof(fit.model)))"))
+    fit.model isa _BinaryConfig || throw(
+        ArgumentError(
+            "$name needs a binary fit (ProbitOutcome() or LogitOutcome()), got a fit of a " *
+                "$(nameof(typeof(fit.model)))"
+        )
+    )
     return nothing
 end
 
@@ -70,7 +73,7 @@ function predict_latent(fit::BARTFit{T}, Xnew; draws::Bool = false) where {T}
     bins = bin_predictors(fit.data, matrix)
     nsave = fit.transition.nsave
     offset = fit.model.offset
-    out = Array{T,3}(undef, nsave, length(forests), nrows)
+    out = Array{T, 3}(undef, nsave, length(forests), nrows)
     acc = Vector{T}(undef, nrows)
     for (chain, forest) in enumerate(forests), draw in 1:nsave
         _retained_fits!(acc, forest, draw, bins)
@@ -148,9 +151,12 @@ julia> size(split_probabilities(fit))
 ```
 """
 function split_probabilities(fit::BARTFit)
-    fit.split_probabilities === nothing && throw(ArgumentError(
-        "split_probabilities needs a fit with a DirichletSplitPrior, got split_prior = " *
-        "$(repr(fit.model.split_prior))"))
+    fit.split_probabilities === nothing && throw(
+        ArgumentError(
+            "split_probabilities needs a fit with a DirichletSplitPrior, got split_prior = " *
+                "$(repr(fit.model.split_prior))"
+        )
+    )
     return copy(fit.split_probabilities)
 end
 
@@ -189,8 +195,11 @@ function posterior_inclusion_probabilities(fit::BARTFit; groups = nothing)
     counts = fit.varcounts
     nsave, nchains, p = size(counts)
     group = groups === nothing ? collect(1:p) : _check_groups(groups)
-    length(group) == p || throw(ArgumentError(
-        "groups must have one entry per predictor ($p), got $(length(group))"))
+    length(group) == p || throw(
+        ArgumentError(
+            "groups must have one entry per predictor ($p), got $(length(group))"
+        )
+    )
     G = maximum(group; init = 0)
     included = zeros(G)
     used = falses(G)

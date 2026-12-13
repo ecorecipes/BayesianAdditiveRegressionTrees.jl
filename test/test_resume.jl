@@ -31,8 +31,10 @@
     # Model options under which the hand-driven sampler and `bart` agree.
     cases = [
         ("Gaussian", y, (;)),
-        ("Gaussian, weights, sampled leaf scale, Dirichlet",
-         y, (weights = w, sample_leaf_scale = true, split_prior = sparse)),
+        (
+            "Gaussian, weights, sampled leaf scale, Dirichlet",
+            y, (weights = w, sample_leaf_scale = true, split_prior = sparse),
+        ),
         ("probit", labels, (outcome = ProbitOutcome(),)),
         ("logit, Dirichlet", labels, (outcome = LogitOutcome(), split_prior = sparse)),
     ]
@@ -43,19 +45,21 @@
         fit = bart(X, response; run..., options...)
         @test length(fit.final_state) == 2
         for chain in 1:2
-            sampler = BARTSampler(X, response; ntrees = 6, seed = 12, chain = chain,
-                options...)
+            sampler = BARTSampler(
+                X, response; ntrees = 6, seed = 12, chain = chain,
+                options...
+            )
             sample!(sampler, 15 + 2 * 5)
             state = fit.final_state[chain]
             @test BART._ChainState(sampler) == state
             @test BART._ensemble_digest(trees_of(state)) ==
-                  BART._ensemble_digest(trees_of(sampler))
+                BART._ensemble_digest(trees_of(sampler))
             @test state.sigma2 === sampler.sigma2 && state.tau2 === sampler.tau2
             @test state.log_s == (sampler.split.dirichlet ? sampler.split.log_s : Float64[])
         end
         # The last retained draw is that state too.
         @test BART._ensemble_digest(retained_trees(fit; chain = 2)) ==
-              BART._ensemble_digest(trees_of(fit.final_state[2]))
+            BART._ensemble_digest(trees_of(fit.final_state[2]))
     end
 
     @testset "a resumed chain starts at the saved state: $name" for
@@ -69,15 +73,17 @@
             # Trees, leaf values, variances and split state, bit for bit.
             @test BART._ChainState(resumed) == fit.final_state[chain]
             @test validate_sampler(resumed)
-            hand = BARTSampler(X, response; ntrees = 6, seed = 12, chain = chain,
-                options...)
+            hand = BARTSampler(
+                X, response; ntrees = 6, seed = 12, chain = chain,
+                options...
+            )
             sample!(hand, 25)
             @test resumed.sigma2 === hand.sigma2 && resumed.tau2 === hand.tau2
             @test resumed.split.log_weights == hand.split.log_weights
             @test resumed.split.concentration === hand.split.concentration
             # The fit of the ensemble at the training rows is the same function
             # (sums in another row order may differ in the last bits).
-            @test fitted(resumed) ≈ fitted(hand) rtol = 1e-12 atol = 1e-14
+            @test fitted(resumed) ≈ fitted(hand) rtol = 1.0e-12 atol = 1.0e-14
             @test isequal(resumed.prior.log_weights, hand.prior.log_weights)
         end
         more = resume(fit; nsave = 4, seed = 99)
@@ -102,13 +108,15 @@
     end
 
     @testset "reproducible, and the same after save and load" begin
-        fit = bart(X, y; run..., split_prior = sparse, sample_leaf_scale = true,
-            retain = (:trees, :fitted))
+        fit = bart(
+            X, y; run..., split_prior = sparse, sample_leaf_scale = true,
+            retain = (:trees, :fitted)
+        )
         a = resume(fit; nsave = 6, seed = 7)
         @test a == resume(fit; nsave = 6, seed = 7)
         @test a != resume(fit; nsave = 6, seed = 8)
         @test predict(a, Xnew; draws = true) ==
-              predict(resume(fit; nsave = 6, seed = 7), Xnew; draws = true)
+            predict(resume(fit; nsave = 6, seed = 7), Xnew; draws = true)
         for format in (:binary, :json)
             io = IOBuffer()
             save_fit(io, fit; format = format)
@@ -128,7 +136,7 @@
         unseeded = resume(fit; nsave = 2)
         @test unseeded == resume(fit; nsave = 2, seed = unseeded.transition.seed)
         @test resume(fit; nsave = 2, rng = StableRNG(1)) ==
-              resume(fit; nsave = 2, rng = StableRNG(1))
+            resume(fit; nsave = 2, rng = StableRNG(1))
     end
 
     @testset "the transition names the parent" begin
@@ -148,38 +156,68 @@
         @test canonical["ngfr"] == 0
         @test !haskey(canonical, "initial_trees_sha256")
         # The keys of format 2 and the two digests.
-        warm = JSON.parse(BART._canonical_string(TransitionConfig(; seed = 1,
-            initial_sigma2 = 1.0, ngfr = 2)))
+        warm = JSON.parse(
+            BART._canonical_string(
+                TransitionConfig(;
+                    seed = 1,
+                    initial_sigma2 = 1.0, ngfr = 2
+                )
+            )
+        )
         @test Set(keys(canonical)) ==
-              union(Set(keys(warm)), Set(["parent_transition_sha256", "initial_state_sha256"]))
+            union(Set(keys(warm)), Set(["parent_transition_sha256", "initial_state_sha256"]))
         # A different starting state is a different run.
         other = bart(X, y; run..., seed = 13)
         @test resume(other; nsave = 3, nburn = 2, nthin = 1, seed = 5).transition.initial_state_sha256 !=
-              t.initial_state_sha256
+            t.initial_state_sha256
         # A lineage: the grandchild names the child.
         @test resume(more; seed = 6).transition.parent_transition_sha256 ==
-              more.transition_fingerprint
+            more.transition_fingerprint
         # The transitions of runs that are not resumed keep their formats.
         @test fit.transition.parent_transition_sha256 === nothing
         @test fit.transition.initial_state_sha256 === nothing
-        @test transition_fingerprint(TransitionConfig(; seed = 2026112701,
-            initial_sigma2 = 0.0625)) ==
-              "9424b95195d9c2ef18d6985049bedc169829d4c410682c14f4626f9cefdcede9"
+        @test transition_fingerprint(
+            TransitionConfig(;
+                seed = 2026112701,
+                initial_sigma2 = 0.0625
+            )
+        ) ==
+            "9424b95195d9c2ef18d6985049bedc169829d4c410682c14f4626f9cefdcede9"
         # The configuration checks its fields.
         digest = "a"^64
-        @test occursin("needs parent_transition_sha256",
-            message_of(() -> TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
-                initialization = :resumed, parent_transition_sha256 = digest)))
-        @test occursin("must be nothing",
-            message_of(() -> TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
-                initial_state_sha256 = digest)))
-        @test occursin("grow-from-root",
-            message_of(() -> TransitionConfig(; seed = 1, initial_sigma2 = 1.0, ngfr = 1,
-                initialization = :resumed, parent_transition_sha256 = digest,
-                initial_state_sha256 = digest)))
-        @test_throws ArgumentError TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
+        @test occursin(
+            "needs parent_transition_sha256",
+            message_of(
+                () -> TransitionConfig(;
+                    seed = 1, initial_sigma2 = 1.0,
+                    initialization = :resumed, parent_transition_sha256 = digest
+                )
+            )
+        )
+        @test occursin(
+            "must be nothing",
+            message_of(
+                () -> TransitionConfig(;
+                    seed = 1, initial_sigma2 = 1.0,
+                    initial_state_sha256 = digest
+                )
+            )
+        )
+        @test occursin(
+            "grow-from-root",
+            message_of(
+                () -> TransitionConfig(;
+                    seed = 1, initial_sigma2 = 1.0, ngfr = 1,
+                    initialization = :resumed, parent_transition_sha256 = digest,
+                    initial_state_sha256 = digest
+                )
+            )
+        )
+        @test_throws ArgumentError TransitionConfig(;
+            seed = 1, initial_sigma2 = 1.0,
             initialization = :resumed, parent_transition_sha256 = "x",
-            initial_state_sha256 = digest)
+            initial_state_sha256 = digest
+        )
     end
 
     @testset "composition with retention and kept burn-in" begin
@@ -198,13 +236,15 @@
         # A fit started from a supplied ensemble resumes like any other.
         start = bart(X, y; run..., initial_trees = retained_trees(bart(X, y; run...)))
         @test resume(start; seed = 4).transition.parent_transition_sha256 ==
-              start.transition_fingerprint
+            start.transition_fingerprint
     end
 
     @testset "refusals" begin
         fit = bart(X, y; ntrees = 4, nburn = 3, nsave = 3, seed = 21)
-        for (key, value) in ((:ngfr, 2), (:keep_gfr, true),
-            (:initial_trees, retained_trees(fit)))
+        for (key, value) in (
+                (:ngfr, 2), (:keep_gfr, true),
+                (:initial_trees, retained_trees(fit)),
+            )
             err = try
                 resume(fit; seed = 1, (key => value,)...)
                 nothing
@@ -214,20 +254,36 @@
             @test err isa ArgumentError
             @test occursin("$key cannot be passed to resume", sprint(showerror, err))
         end
-        for (key, value) in ((:ntrees, 5), (:nchains, 2), (:k, 3.0), (:offset, o),
-            (:weights, w), (:sample_leaf_scale, true), (:grow_weight, 1.0))
-            @test occursin("$key is fixed by the fit being resumed",
-                message_of(() -> resume(fit; seed = 1, (key => value,)...)))
+        for (key, value) in (
+                (:ntrees, 5), (:nchains, 2), (:k, 3.0), (:offset, o),
+                (:weights, w), (:sample_leaf_scale, true), (:grow_weight, 1.0),
+            )
+            @test occursin(
+                "$key is fixed by the fit being resumed",
+                message_of(() -> resume(fit; seed = 1, (key => value,)...))
+            )
         end
-        @test occursin("does not take the keyword foo",
-            message_of(() -> resume(fit; seed = 1, foo = 1)))
-        @test occursin("must differ from its parent's",
-            message_of(() -> resume(fit; seed = 21)))
+        @test occursin(
+            "does not take the keyword foo",
+            message_of(() -> resume(fit; seed = 1, foo = 1))
+        )
+        @test occursin(
+            "must differ from its parent's",
+            message_of(() -> resume(fit; seed = 21))
+        )
         @test occursin("nsave must be", message_of(() -> resume(fit; seed = 1, nsave = 0)))
-        @test occursin("keep_burnin", message_of(() -> resume(fit; seed = 1,
-            keep_burnin = 1)))
-        @test occursin("supply at most one of seed and rng",
-            message_of(() -> resume(fit; seed = 1, rng = StableRNG(1))))
+        @test occursin(
+            "keep_burnin", message_of(
+                () -> resume(
+                    fit; seed = 1,
+                    keep_burnin = 1
+                )
+            )
+        )
+        @test occursin(
+            "supply at most one of seed and rng",
+            message_of(() -> resume(fit; seed = 1, rng = StableRNG(1)))
+        )
         # A record older than fit format 5 has no final state.
         document = BART._fit_document(fit)
         old = deepcopy(document)
@@ -236,19 +292,25 @@
         previous = BART._fit_from_document(old)
         @test previous.final_state === nothing
         @test previous == BART._without_final_state(fit)
-        @test occursin("older than fit format 5",
-            message_of(() -> resume(previous; seed = 1)))
+        @test occursin(
+            "older than fit format 5",
+            message_of(() -> resume(previous; seed = 1))
+        )
         # A damaged final state is rejected.
         damaged = deepcopy(document)
         states = damaged["fit"]["fields"]["final_state"]["items"]
         push!(states, deepcopy(states[1]))
         damaged["fit"]["fields"]["final_state"]["dims"] = [2]
-        @test occursin("final chain states",
-            message_of(() -> BART._fit_from_document(damaged)))
+        @test occursin(
+            "final chain states",
+            message_of(() -> BART._fit_from_document(damaged))
+        )
         negative = deepcopy(document)
         negative["fit"]["fields"]["final_state"]["items"][1]["fields"]["sigma2"]["v"] = -1.0
-        @test occursin("final noise variance",
-            message_of(() -> resume(BART._fit_from_document(negative); seed = 1)))
+        @test occursin(
+            "final noise variance",
+            message_of(() -> resume(BART._fit_from_document(negative); seed = 1))
+        )
         # Other fit types do not record their final state.
         basis = bart_basis(X, y, ones(n, 1); ntrees = 3, nburn = 2, nsave = 2, seed = 1)
         @test_throws BART.NotImplementedError resume(basis; seed = 1)
@@ -264,8 +326,10 @@
         @test aft.fit.final_state === nothing
         @test occursin("bart_aft", message_of(() -> resume(aft.fit; seed = 2)))
         # `realized_model` is internal to resume.
-        @test occursin("internal to resume",
-            message_of(() -> BARTSampler(X, y; realized_model = fit.model)))
+        @test occursin(
+            "internal to resume",
+            message_of(() -> BARTSampler(X, y; realized_model = fit.model))
+        )
         @test_throws ArgumentError bart(X, y; realized_model = fit.model, nsave = 1)
     end
 end
