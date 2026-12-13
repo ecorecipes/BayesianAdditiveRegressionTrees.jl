@@ -37,8 +37,10 @@ using Turing
 
 Two uniform predictors and overdispersed counts:
 
-$$f(x) = 1 + \sin(2\pi x_1) + 0.5\,x_2, \qquad
-y \mid x \sim \text{NegativeBinomial}(\text{mean } e^{f(x)},\ \text{size } r = 3),$$
+$$
+f(x) = 1 + \sin(2\pi x_1) + 0.5\,x_2, \qquad
+y \mid x \sim \text{NegativeBinomial}(\text{mean } e^{f(x)},\ \text{size } r = 3),
+$$
 
 so that $\operatorname{Var}(y \mid x) = \mu + \mu^2 / r$. There are 300
 training rows and 200 test rows.
@@ -52,7 +54,7 @@ n, ntest = size(X, 1), size(Xtest, 1)
 @printf("mean count %.2f, variance %.2f\n", mean(y), var(y))
 ```
 
-    mean count 4.39, variance 21.24
+    mean count 4.77, variance 29.54
 
 The variance is several times the mean: a Poisson model would be too
 confident.
@@ -96,7 +98,7 @@ F = reduce(hcat, vec(chain[@varname(f)])[burn+1:end])    # rows by draws
 size(F)
 ```
 
-    (400, 2000)
+    (500, 2000)
 
 ## The dispersion
 
@@ -108,7 +110,7 @@ hline!(p1, [3.0]; color = :black, linestyle = :dash, label = "truth")
 p1
 ```
 
-    posterior mean of r 3.16, 90% interval (2.14, 4.39); true r = 3
+    posterior mean of r 3.24, 90% interval (2.40, 4.33); true r = 3
 
 ![](14_bart_in_turing_files/figure-commonmark/cell-6-output-2.svg)
 
@@ -131,7 +133,7 @@ plot!(p2, [0, 2.6], [0, 2.6]; color = :black, label = "y = x")
 p2
 ```
 
-    test RMSE of the log mean 0.233; 90% intervals cover the truth at 90% of rows
+    test RMSE of the log mean 0.182; 90% intervals cover the truth at 96% of rows
 
 ![](14_bart_in_turing_files/figure-commonmark/cell-7-output-2.svg)
 

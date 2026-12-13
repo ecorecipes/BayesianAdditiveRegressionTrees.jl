@@ -23,11 +23,15 @@ codes for ordered ones, and two explicit strategies for missing values. The
 map is fitted on the training rows and applied unchanged at prediction, and
 it is recorded in the fit and in its model fingerprint.
 
-This vignette covers the parts of the roadmap's "categorical predictors and
-missing data" that exist: dummy and ordered coding and train-fitted
-imputation with or without indicators. Routing missing values inside each
-split (BARTm) and subset rules on categorical levels are planned for a later
-milestone.
+This vignette covers the preprocessing path in `bart`: dummy and ordered coding
+and train-fitted imputation with or without missingness indicators (per-chain
+hot-deck imputation is also available via `missing_values = :hotdeck`). Native
+subset rules on categorical levels (`bart_flex`) and routing missing values
+inside each split (`bart_mia`, missingness incorporated in attributes) are
+covered in
+[vignette 19 (Categorical subsets, networks and varying coefficients)](../19_categorical_subsets/19_categorical_subsets.md)
+and
+[vignette 20 (Missing data, variable selection and interactions)](../20_missing_data_selection/20_missing_data_selection.md).
 
 ## Setup
 

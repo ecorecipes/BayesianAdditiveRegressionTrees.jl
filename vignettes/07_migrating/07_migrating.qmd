@@ -63,9 +63,9 @@ using Statistics
 | `sigdf` (3), `sigquant` (0.9) | `nu` (3.0), `calibration_q` (0.9) | Same role. |
 | `k` (2) | `k` (2.0) | Same role. |
 | `power` (2), `base` (0.95) | `beta` (2.0), `alpha` (0.95) | Same role. |
-| `splitprobs` | not available through `bart` | Split-variable priors are part of the M5 sampler work. |
-| `binaryOffset` | not available | Probit is part of the M5 sampler work. |
-| `weights` | not available | Observation weights are part of the M5 sampler work. |
+| `splitprobs` | `split_prior = FixedSplitPrior(weights)` | Or `DirichletSplitPrior(...)` for a learned sparse prior. |
+| `binaryOffset` | `outcome = ProbitOutcome(; offset = ...)` | Also `LogitOutcome(; offset = ...)` for logistic regression. |
+| `weights` | `weights = w` | Precision weights by default (`weight_convention = :precision`); `:sd_multiplier` matches `wbart`'s `w`. |
 | `ntree` (200) | `ntrees` (200) | |
 | `ndpost` (1000), `nskip` (100), `keepevery` (1) | `nsave` (1000), `nburn` (1000), `nthin` (1) | The burn-in default differs. `nsave` is per chain. |
 | `nchain` (1), `nthread` (1), `combinechains` (TRUE) | `nchains` (1); threads from `julia --threads`; chains never combined | Draw arrays keep a chain axis; pool with `vec`. |
@@ -73,7 +73,7 @@ using Statistics
 | `printcutoffs` | `fit.data.cutpoints` | |
 | `keeptrainfits` (TRUE) | always: `fitted(fit)`, `fit.fitted_sd`; draws with `retain = (:trees, :fitted)` | |
 | `keeptrees` (FALSE) | `retain = :trees` (the default) | |
-| `proposalprobs` | `grow_weight`, `prune_weight` | Change and swap moves are part of the M5 sampler work. |
+| `proposalprobs` | `grow_weight`, `prune_weight`, `change_weight`, `swap_weight` | All four moves are supported (defaults `0.5, 0.5, 0.0, 0.0`). |
 | `keepsampler`, `sampleronly` | `BARTSampler` | A mutable sampler that can be advanced with `sample!`. |
 | `seed` (`NA`) | `seed` (`nothing`) | Unseeded unless given; the drawn seed is recorded. |
 | `printevery`, `verbose`, `keepcall` | none | |
@@ -89,7 +89,7 @@ columns), and `predict(fit, newdata)` (draws × rows) corresponds to
 | wbart argument (default) | This package | Notes |
 | :---- | :---- | :---- |
 | `x.train`, `y.train`, `x.test` | `X`, `y`, `predict` | |
-| `sparse`, `theta`, `omega`, `a`, `b`, `augment`, `rho` | not available | The Dirichlet sparse prior is part of the M5 sampler work. |
+| `sparse`, `theta`, `omega`, `a`, `b`, `augment`, `rho` | `split_prior = DirichletSplitPrior(; a, b, rho, concentration, groups, augment)` | `concentration` fixes $\theta$; `omega` is omitted because it has no effect in R BART 2.9.x. |
 | `xinfo` | `cutpoints = [grid1, grid2, ...]` | One strictly increasing vector per column. |
 | `usequants` (FALSE), `numcut` (100) | `UniformGrid(100)`, `QuantileGrid(100)` | As for dbarts. |
 | `cont` | none | |
@@ -98,44 +98,47 @@ columns), and `predict(fit, newdata)` (draws × rows) corresponds to
 | `sigmaf` | none; set `k` | The leaf prior scale is `0.5 / (k sqrt(ntrees))` on the transformed response. |
 | `lambda` | none; set `sigest` | `lambda` is calibrated from `sigest` (`calibrate_lambda`). |
 | `fmean` (`mean(y.train)`) | `response_transform` | wbart centres the response at its mean; this package maps its range to `[-0.5, 0.5]`. A supplied transform requires an explicit `k`. |
-| `w` | not available | M5 sampler work. |
+| `w` | `weights = w, weight_convention = :sd_multiplier` | `bart` defaults to `:precision` ($\sigma^2 / w_i$); `:sd_multiplier` gives $\sigma w_i$ as in `wbart`. |
 | `ntree`, `ndpost`, `nskip`, `keepevery` | `ntrees`, `nsave`, `nburn`, `nthin` | |
 | `nkeeptrain`, `nkeeptest`, `nkeeptestmean`, `nkeeptreedraws` | `retain` | `:trees`, `:fitted`, `:probes` or `:summary`. |
 | `printevery`, `transposed` | none | |
 | to state the target wbart's specification describes | `constraint_policy = :globally_conditioned_prior`, `variable_mass = :uniform_all_variables`, `min_leaf_n = 5` | wbart was found not to sample this target; see above. |
 
-Outputs: wbart returns the burn-in draws of sigma separately
-(`first.sigma`); this package does not keep burn-in draws, and `sigma(fit)`
-holds the saved draws only. `fit$varcount` and `fit$varprob` correspond to
-`varcount(fit)` and `variable_inclusion(fit).proportions`.
+Outputs: `wbart` returns every iteration of `sigma`, burn-in included (length
+`nskip + ndpost * keepevery`, so post-burn-in draws are
+`fit$sigma[nskip + keepevery * seq_len(ndpost)]`; by contrast `dbarts` puts
+burn-in draws in `first.sigma`). In this package `sigma(fit)` holds the `nsave`
+retained draws only; pass `keep_burnin = true` (and read `warmup_draws(fit)`)
+when you also want burn-in draws. `fit$varcount` and `fit$varprob` correspond
+to `varcount(fit)` and `variable_inclusion(fit).proportions`.
 
 ## StochTree bart (R and Python)
 
 | StochTree parameter (default) | This package | Notes |
 | :---- | :---- | :---- |
 | `X_train`, `y_train`, `X_test` | `X`, `y`, `predict` | StochTree one-hot encodes unordered factors and passes ordered ones as integers, as `PredictorMap` does. |
-| `leaf_basis_*` | not available | Leaf regression is milestone M7. |
-| `rfx_*` | not available | Random effects are milestone M7. |
-| `observation_weights` | not available | M5 sampler work. |
-| `num_gfr` (5) | none | Grow-from-root warm starts are milestone M7. Set `num_gfr = 0` for a pure MCMC run. |
+| `leaf_basis_*` | `bart_basis(X, B, y; ...)` | Or `bart_composite` when combining with random effects or a variance forest. |
+| `rfx_*` | `bart_random_effects(X, groups, y; ...)` | Or `bart_composite` when combining with a basis or variance forest. |
+| `observation_weights` | `weights = w` | Precision weights by default (`weight_convention = :precision`). |
+| `num_gfr` (5) | `ngfr` (0) | Grow-from-root warm starts; set `ngfr = 5` to warm-start, or `num_gfr = 0` in StochTree for pure MCMC. |
 | `num_burnin` (0), `num_mcmc` (100) | `nburn` (1000), `nsave` (1000) | |
 | `previous_model_json` | `BARTSampler` and `sample!` to continue; `save_fit` to store | The formats differ. |
 | `general_params$standardize` (TRUE) | always a range transform | StochTree standardizes by mean and standard deviation. |
 | `sample_sigma2_global` (TRUE) | always sampled | |
 | `sigma2_global_init` | `initial_sigma2` (transformed scale) | |
 | `sigma2_global_shape`, `sigma2_global_scale` (0, 0) | `nu`, `sigest`, `calibration_q` | StochTree's default is the improper limit; this package always calibrates a proper prior (shape `nu / 2`, scale `nu * lambda / 2`). |
-| `variable_weights` | not available through `bart` | M5 sampler work. |
+| `variable_weights` | `split_prior = FixedSplitPrior(weights)` | Or `DirichletSplitPrior(...)` for a learned sparse prior. |
 | `random_seed` | `seed` | |
 | `keep_every`, `num_chains` | `nthin`, `nchains` | |
-| `keep_burnin`, `keep_gfr`, `verbose`, `num_threads` | none; threads from `julia --threads` | |
-| `outcome_model`, `probit_outcome_model` | not available | Probit is M5 sampler work. |
+| `keep_burnin`, `keep_gfr`, `verbose`, `num_threads` | `keep_burnin`, `keep_gfr` (via `warmup_draws(fit)`); threads from `julia --threads` | Within-chain threading is available via `row_block`; no `verbose`. |
+| `outcome_model`, `probit_outcome_model` | `outcome = ProbitOutcome()`, `LogitOutcome()`, or `bart_cloglog` | Also `bart_multinomial`, `bart_survival`, `bart_aft`, `bart_heteroskedastic` and `bcf`. |
 | `mean_forest_params$num_trees` (200) | `ntrees` (200) | |
 | `alpha` (0.95), `beta` (2) | `alpha`, `beta` | Same role. |
 | `min_samples_leaf` (5) | `min_leaf_n` (1) | The defaults differ. |
 | `max_depth` (10) | `max_depth` (`nothing`, no limit) | The defaults differ. |
-| `sigma2_leaf_init` (`1/num_trees`), `sample_sigma2_leaf` (FALSE) | `k` | A different parameterization of the leaf prior on a different response scale. |
+| `sigma2_leaf_init` (`1/num_trees`), `sample_sigma2_leaf` (FALSE) | `k`, or `sample_leaf_scale = true` / `InverseGammaLeafScale(...)` | Different parameterization on a different response scale; `sample_leaf_scale` samples $\tau^2$. |
 | `keep_vars`, `drop_vars` | select the columns | |
-| `cutpoint_grid_size`, `num_features_subsample` | none | Used by grow-from-root only. |
+| `cutpoint_grid_size`, `num_features_subsample` | `num_features_subsample` (with `ngfr > 0`) | Also `nosplit_penalty`; cutpoints come from `cutpoints = ...`. |
 
 The compatibility profile `BayesianAdditiveRegressionTrees.Compat.StochTree(v"0.4.5")`
 reproduces StochTree's own MCMC transitions; it is experimental, unexported
@@ -179,9 +182,10 @@ in the tables above.
 
 ## Summary
 
-Most arguments of the three functions have a counterpart here; the
-counterpart plays the same role in the model, and the defaults often
-differ. Features of these functions that this version does not have are
-named in the tables with the milestone that plans them. A comparison of
-results between engines is meaningful only for matched models, and the
-recorded comparisons are in the parity reports.
+Most arguments of the three functions — including split priors, observation
+weights, binary/ordinal outcomes, grow-from-root warm starts, leaf regression
+and random effects — have a counterpart here (either on `bart` directly or via
+dedicated `bart_*` entry points); the counterpart plays the same role in the
+model, and the defaults often differ. A comparison of results between engines
+is meaningful only for matched models, and the recorded comparisons are in the
+parity reports.

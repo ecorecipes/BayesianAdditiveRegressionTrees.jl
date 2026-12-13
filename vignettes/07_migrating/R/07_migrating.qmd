@@ -74,7 +74,7 @@ invisible(capture.output(
 ## stochtree::bart
 
 StochTree runs five grow-from-root sweeps before its MCMC by default; the
-Julia package has none, so `num_gfr = 0`. Its noise prior is set through a
+Julia package defaults to `ngfr = 0` (pure MCMC), so `num_gfr = 0` is used here. Its noise prior is set through a
 shape and a scale; here they are given the values that the calibration of
 the other two engines uses ($\nu/2$ and $\nu\lambda/2$ with $\lambda$ from
 $\hat\sigma$ and $q$), on StochTree's standardized response scale.
@@ -96,15 +96,16 @@ fit_stochtree <- stochtree::bart(
 rmse <- function(estimate) sqrt(mean((estimate - df$f)^2))
 data.frame(
   engine = c("dbarts", "BART::wbart", "stochtree"),
-  mean_sigma = round(c(mean(fit_dbarts$sigma), mean(fit_wbart$sigma),
+  mean_sigma = round(c(mean(fit_dbarts$sigma), mean(fit_wbart$sigma[-(1:1000)]),
                        mean(sqrt(fit_stochtree$sigma2_global_samples))), 3),
   rmse_to_f = round(c(rmse(fit_dbarts$yhat.train.mean), rmse(fit_wbart$yhat.train.mean),
                       rmse(rowMeans(fit_stochtree$y_hat_train))), 3))
 ```
 
-The `sigma` column is the posterior mean of each engine's noise standard
-deviation as returned by its documented output (`sigma`, or the square root
-of `sigma2_global_samples`).
+The `sigma` column is the posterior mean of each engine's post-burn-in noise
+standard deviation (`fit_wbart$sigma` includes all `nskip` burn-in draws, so
+its first 1000 entries are dropped; `dbarts` and `stochtree` return post-burn-in
+draws directly).
 
 ## Summary
 
