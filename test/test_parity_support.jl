@@ -22,14 +22,18 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
     payload_nan = reinterpret(Float64, 0x7ff8000000000123)
     negative_nan = reinterpret(Float64, 0xfff8000000000000)
     signalling_nan = reinterpret(Float64, 0x7ff0000000000001)
-    awkward64 = Float64[0.0, -0.0, 5.0e-324, -5.0e-324, 2.225073858507201e-308,
+    awkward64 = Float64[
+        0.0, -0.0, 5.0e-324, -5.0e-324, 2.225073858507201e-308,
         2.2250738585072014e-308, floatmax(Float64), -floatmax(Float64), Inf, -Inf, quiet_nan,
         payload_nan, negative_nan, signalling_nan, 0.1, 0.1 + 0.2, 0.3, 1.0, prevfloat(1.0),
-        nextfloat(1.0), 1 / 3, 1.0e22, 1.0e23, 9007199254740993.0, 4.35, 5.0e-310, pi, -exp(1.0)]
-    awkward32 = Float32[0.0f0, -0.0f0, 1.0f-45, -1.0f-45, floatmin(Float32),
+        nextfloat(1.0), 1 / 3, 1.0e22, 1.0e23, 9007199254740993.0, 4.35, 5.0e-310, pi, -exp(1.0),
+    ]
+    awkward32 = Float32[
+        0.0f0, -0.0f0, 1.0f-45, -1.0f-45, floatmin(Float32),
         prevfloat(floatmin(Float32)), floatmax(Float32), Inf32, -Inf32,
         reinterpret(Float32, 0x7fc00000), reinterpret(Float32, 0xffc00001),
-        reinterpret(Float32, 0x7f800001), 0.1f0, 1.0f0, nextfloat(1.0f0), 16777217.0f0]
+        reinterpret(Float32, 0x7f800001), 0.1f0, 1.0f0, nextfloat(1.0f0), 16777217.0f0,
+    ]
 
     @testset "bit patterns" begin
         @test PS.float_bits_hex(1.0) == "3ff0000000000000"
@@ -43,7 +47,8 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             @test same_bits(PS.float_from_hex(Float32, PS.float_bits_hex(x)), x)
         end
         @test_throws "expected 16 lowercase hexadecimal digits" PS.float_from_hex(
-            Float64, "3FF0000000000000")
+            Float64, "3FF0000000000000"
+        )
         @test_throws ArgumentError PS.float_from_hex(Float64, "3ff00000")
         @test_throws ArgumentError PS.float_from_hex(Float32, "3ff0000000000000")
         @test_throws ArgumentError PS.float_from_hex(Float64, "0x3ff00000000000")
@@ -208,16 +213,20 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test PS.parse_tolerance(Dict("class" => "exact_bits")) == exact
         @test PS.parse_tolerance(Dict("class" => "ulp_1")) == one
         @test PS.parse_tolerance(Dict("class" => "ulp_budget", "budget" => 4, "basis" => "test")) ==
-              four
+            four
         @test_throws "must be \"exact_bits\", \"ulp_1\" or \"ulp_budget\", got \"loose\"" PS.parse_tolerance(
-            Dict("class" => "loose"))
+            Dict("class" => "loose")
+        )
         @test_throws "at least 2" PS.parse_tolerance(
-            Dict("class" => "ulp_budget", "budget" => 1, "basis" => "x"))
+            Dict("class" => "ulp_budget", "budget" => 1, "basis" => "x")
+        )
         @test_throws "basis" PS.parse_tolerance(Dict("class" => "ulp_budget", "budget" => 8))
         @test_throws "integer budget" PS.parse_tolerance(
-            Dict("class" => "ulp_budget", "budget" => 2.5, "basis" => "x"))
+            Dict("class" => "ulp_budget", "budget" => 2.5, "basis" => "x")
+        )
         @test_throws "unexpected members" PS.parse_tolerance(
-            Dict("class" => "ulp_1", "budget" => 3))
+            Dict("class" => "ulp_1", "budget" => 3)
+        )
         @test_throws "nonempty basis" PS.ulp_budget(3; basis = "")
     end
 
@@ -250,9 +259,9 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             @test roundtrip(x) === x
         end
         @test PS.decode_value(Dict("type" => "i64", "value" => "9007199254740993")) ===
-              9007199254740993
+            9007199254740993
         @test PS.decode_value(Dict("type" => "i64", "value" => "-9223372036854775808")) ===
-              typemin(Int64)
+            typemin(Int64)
         for x in (typemin(UInt64), typemax(UInt64), 0x8000000000000001)
             @test roundtrip(x) === x
         end
@@ -277,7 +286,7 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             encoded = JSON.parse(PS.to_json(PS.encode_blob(dir, "b.bin", [1.0, 2.0])))
             # Little-endian on disk whatever the host is.
             @test read(joinpath(dir, "b.bin")) ==
-                  UInt8[0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0x40]
+                UInt8[0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0x40]
             write(joinpath(dir, "b.bin"), UInt8[0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0, 0, 0, 0, 0, 0, 0, 0x41])
             @test_throws "has SHA-256" PS.decode_value(encoded; root = dir)
             short = JSON.parse(PS.to_json(PS.encode_blob(dir, "c.bin", [1.0, 2.0])))
@@ -300,10 +309,15 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test_throws "does not read back" PS.decode_value(value("3ff0000000000000", true))
         @test isnan(PS.decode_value(value("fff8000000000001", "NaN")))
         @test_throws "hexadecimal" PS.decode_value(value("3FF0000000000000", 1.0))
-        @test_throws "2 elements, shape [3] needs 3" PS.decode_value(Dict("type" => "i64[]",
-            "shape" => [3], "values" => [1, 2]))
+        @test_throws "2 elements, shape [3] needs 3" PS.decode_value(
+            Dict(
+                "type" => "i64[]",
+                "shape" => [3], "values" => [1, 2]
+            )
+        )
         @test_throws "outside the Int64 range" PS.decode_value(
-            Dict("type" => "i64", "value" => "9223372036854775808"))
+            Dict("type" => "i64", "value" => "9223372036854775808")
+        )
         @test_throws "expected an integer" PS.decode_value(Dict("type" => "i64", "value" => 1.5))
         @test_throws "expected an integer" PS.decode_value(Dict("type" => "i64", "value" => true))
         @test_throws "unknown value type" PS.decode_value(Dict("type" => "f16", "bits" => "3c00"))
@@ -330,23 +344,27 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test !isempty(v(1, Dict("const" => true)))
         @test isempty(v("a", Dict("enum" => ["a", "b"])))
         @test !isempty(v("c", Dict("enum" => ["a", "b"])))
-        object_schema = Dict("type" => "object", "required" => ["a"],
-            "properties" => Dict("a" => Dict("type" => "string")), "additionalProperties" => false)
+        object_schema = Dict(
+            "type" => "object", "required" => ["a"],
+            "properties" => Dict("a" => Dict("type" => "string")), "additionalProperties" => false
+        )
         @test isempty(v(Dict("a" => "x"), object_schema))
-        @test v(Dict{String,Any}(), object_schema) == ["\$: missing required member \"a\""]
+        @test v(Dict{String, Any}(), object_schema) == ["\$: missing required member \"a\""]
         @test v(Dict("a" => "x", "b" => 1), object_schema) == ["\$: unexpected member \"b\""]
         @test v(Dict("a" => 1), object_schema) == ["\$.a: expected type string"]
         @test !isempty(v([1, 1], Dict("uniqueItems" => true)))
         @test !isempty(v([1], Dict("minItems" => 2)))
         @test v([1, "x"], Dict("items" => Dict("type" => "integer"))) ==
-              ["\$[1]: expected type integer"]
+            ["\$[1]: expected type integer"]
         @test !isempty(v(1, Dict("minimum" => 2)))
         @test !isempty(v("ab", Dict("pattern" => "^[0-9]+\$")))
         @test !isempty(v(1, Dict("oneOf" => [Dict("type" => "integer"), Dict("minimum" => 0)])))
         @test isempty(v(-1, Dict("oneOf" => [Dict("type" => "integer"), Dict("minimum" => 0)])))
         @test !isempty(v(1, Dict("not" => Dict("type" => "integer"))))
-        conditional = Dict("if" => Dict("type" => "integer"), "then" => Dict("minimum" => 0),
-            "else" => Dict("type" => "string"))
+        conditional = Dict(
+            "if" => Dict("type" => "integer"), "then" => Dict("minimum" => 0),
+            "else" => Dict("type" => "string")
+        )
         @test isempty(v(1, conditional)) && isempty(v("x", conditional))
         @test !isempty(v(-1, conditional)) && !isempty(v(1.5, conditional))
         @test !isempty(v(1, false)) && isempty(v(1, true))
@@ -366,13 +384,13 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         # Every reference resolves and every required name is declared.
         refs = String[]
         collect_refs!(node) =
-            if node isa AbstractDict
-                for (k, val) in node
-                    k == "\$ref" && val isa AbstractString ? push!(refs, val) : collect_refs!(val)
-                end
-            elseif node isa AbstractVector
-                foreach(collect_refs!, node)
+        if node isa AbstractDict
+            for (k, val) in node
+                k == "\$ref" && val isa AbstractString ? push!(refs, val) : collect_refs!(val)
             end
+        elseif node isa AbstractVector
+            foreach(collect_refs!, node)
+        end
         collect_refs!(schema)
         @test !isempty(refs)
         @test all(r -> startswith(r, "#/\$defs/") && haskey(defs, chopprefix(r, "#/\$defs/")), refs)
@@ -386,8 +404,10 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         # definitions are exercised directly.
         value_schema = Dict("\$ref" => "#/\$defs/value", "\$defs" => defs)
         ok(instance) = isempty(PS.validate_schema(instance, value_schema))
-        for x in (1.0, -0.0, NaN, Inf, 1.0f0, Int64(3), 0x0000000000000001, true, "s",
-            [1.0, NaN], Float32[1], Int64[1, 2], UInt64[1])
+        for x in (
+                1.0, -0.0, NaN, Inf, 1.0f0, Int64(3), 0x0000000000000001, true, "s",
+                [1.0, NaN], Float32[1], Int64[1, 2], UInt64[1],
+            )
             @test ok(JSON.parse(PS.to_json(PS.encode_value(x))))
         end
         @test !ok(Dict("type" => "f64", "bits" => "3ff0000000000000"))
@@ -396,13 +416,25 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test !ok(Dict("type" => "f32", "bits" => "3ff0000000000000", "decimal" => 1.0))
         @test !ok(Dict("type" => "f64", "bits" => "3ff0000000000000", "decimal" => 1.0, "x" => 1))
         @test !ok(Dict("type" => "f64[]", "shape" => [1], "bits" => ["3ff0000000000000"]))
-        @test !ok(Dict("type" => "f64[]", "shape" => [1], "bits" => ["3ff0000000000000"],
-            "decimal" => [1.0], "blob" => Dict("path" => "a", "sha256" => "0"^64)))
-        @test ok(Dict("type" => "f64[]", "shape" => [1],
-            "blob" => Dict("path" => "blobs/a.f64le", "sha256" => "0"^64)))
+        @test !ok(
+            Dict(
+                "type" => "f64[]", "shape" => [1], "bits" => ["3ff0000000000000"],
+                "decimal" => [1.0], "blob" => Dict("path" => "a", "sha256" => "0"^64)
+            )
+        )
+        @test ok(
+            Dict(
+                "type" => "f64[]", "shape" => [1],
+                "blob" => Dict("path" => "blobs/a.f64le", "sha256" => "0"^64)
+            )
+        )
         for path in ("../a", "/a", "a/../b", "a//b", "./a", "a\\b", "")
-            @test !ok(Dict("type" => "f64[]", "shape" => [1],
-                "blob" => Dict("path" => path, "sha256" => "0"^64)))
+            @test !ok(
+                Dict(
+                    "type" => "f64[]", "shape" => [1],
+                    "blob" => Dict("path" => path, "sha256" => "0"^64)
+                )
+            )
         end
         @test !ok(Dict("type" => "i64", "value" => 1.5))
         @test !ok(Dict("type" => "i64", "value" => "01"))
@@ -416,14 +448,16 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test !tolerance_ok(Dict("class" => "ulp_budget", "budget" => 1, "basis" => "why"))
         @test !tolerance_ok(Dict("class" => "ulp_budget", "budget" => 8))
         @test !tolerance_ok(Dict("class" => "ulp_1", "budget" => 8))
-        @test !tolerance_ok(Dict("class" => "atol", "value" => 1e-11))
+        @test !tolerance_ok(Dict("class" => "atol", "value" => 1.0e-11))
 
         # The schema and the parser accept and reject the same tolerances.
-        for candidate in (Dict("class" => "exact_bits"), Dict("class" => "ulp_1"),
-            Dict("class" => "ulp_budget", "budget" => 2, "basis" => "why"),
-            Dict("class" => "ulp_budget", "budget" => 1, "basis" => "why"),
-            Dict("class" => "ulp_budget", "budget" => 8), Dict("class" => "ulp_1", "budget" => 8),
-            Dict("class" => "atol"))
+        for candidate in (
+                Dict("class" => "exact_bits"), Dict("class" => "ulp_1"),
+                Dict("class" => "ulp_budget", "budget" => 2, "basis" => "why"),
+                Dict("class" => "ulp_budget", "budget" => 1, "basis" => "why"),
+                Dict("class" => "ulp_budget", "budget" => 8), Dict("class" => "ulp_1", "budget" => 8),
+                Dict("class" => "atol"),
+            )
             parses = try
                 PS.parse_tolerance(candidate)
                 true
@@ -440,12 +474,16 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
         @test occursin(pattern, transition_fingerprint(reference_transition()))
         fingerprint_properties = defs["manifest"]["properties"]["fingerprints"]["properties"]
         @test Set(keys(fingerprint_properties)) ==
-              Set(["model_fingerprint_sha256", "transition_fingerprint_sha256"])
+            Set(["model_fingerprint_sha256", "transition_fingerprint_sha256"])
         # Engine ids are the review's fourteen plus the synthetic label.
-        spec = JSON.parsefile(joinpath(_REPO, "test", "fixtures", "bart-review",
-            "benchmark-kit", "benchmark-spec.json"))
+        spec = JSON.parsefile(
+            joinpath(
+                _REPO, "test", "fixtures", "bart-review",
+                "benchmark-kit", "benchmark-spec.json"
+            )
+        )
         @test Set(defs["manifest"]["properties"]["engine"]["properties"]["id"]["enum"]) ==
-              union(Set(a["id"] for a in spec["planned_adapters"]), Set(["synthetic"]))
+            union(Set(a["id"] for a in spec["planned_adapters"]), Set(["synthetic"]))
     end
 
     example = joinpath(_TESTDIR, "fixtures", "parity-example")
@@ -472,7 +510,7 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             @test PS._relative_files(regenerated) == names
             for name in names
                 @test read(joinpath(regenerated, split(name, '/')...)) ==
-                      read(joinpath(example, split(name, '/')...))
+                    read(joinpath(example, split(name, '/')...))
             end
         end
 
@@ -481,11 +519,13 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
 
         @testset "kernel fixtures replay" begin
             functions = Dict(
-                "toy_sequential_sum" => inputs -> Dict{String,Any}(
+                "toy_sequential_sum" => inputs -> Dict{String, Any}(
                     "sum" => Toy.toy_sequential_sum(inputs["x"]),
-                    "n" => Int64(length(inputs["x"]))),
-                "toy_log" => inputs -> Dict{String,Any}("log" => Toy.toy_log(inputs["x"])),
-                "toy_identity" => identity)
+                    "n" => Int64(length(inputs["x"]))
+                ),
+                "toy_log" => inputs -> Dict{String, Any}("log" => Toy.toy_log(inputs["x"])),
+                "toy_identity" => identity
+            )
             n_cases = 0
             for (path, fixture) in set.fixtures
                 fixture["kind"] == "kernel" || continue
@@ -497,7 +537,7 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
                     for (name, want) in expected
                         got = actual[name]
                         @test typeof(got) == typeof(want)
-                        if want isa Union{AbstractFloat,AbstractArray{<:AbstractFloat}}
+                        if want isa Union{AbstractFloat, AbstractArray{<:AbstractFloat}}
                             result = PS.check_tolerance(PS.tolerance_for(set, path, name), got, want)
                             result.pass || @info "kernel mismatch" path case["name"] name result.message
                             @test result.pass
@@ -524,7 +564,8 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             # The log kernel's class is 1 ULP, and exactness is not asserted.
             @test PS.tolerance_for(set, "kernel/toy-log.json", "log") == PS.ulp_1()
             @test_throws "no tolerance class is declared for \"nonesuch\"" PS.tolerance_for(
-                set, "kernel/toy-log.json", "nonesuch")
+                set, "kernel/toy-log.json", "nonesuch"
+            )
         end
 
         @testset "step fixture replays" begin
@@ -541,8 +582,10 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
                 @test PS.compare_state(result.state, after, tolerance) == String[]
                 @test result.position == expected["variates_consumed"]
                 @test result.accepted === PS.decode_value(expected["decisions"]["accepted"])
-                @test PS.check_tolerance(tolerance("quantities.residual_sum"), result.residual_sum,
-                    PS.decode_value(expected["quantities"]["residual_sum"])).pass
+                @test PS.check_tolerance(
+                    tolerance("quantities.residual_sum"), result.residual_sum,
+                    PS.decode_value(expected["quantities"]["residual_sum"])
+                ).pass
                 push!(decisions, result.accepted)
 
                 # The comparison sees what it should.
@@ -559,8 +602,10 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
                 @test any(contains("split_feature"), PS.compare_state(restructured, after, tolerance))
                 relabelled = Toy.toy_sweep(before, tape, 0).state
                 relabelled.payload["leaf_of_observation"] = Int64[1, 2, 2, 2]
-                @test any(contains("payload.leaf_of_observation: discrete value differs"),
-                    PS.compare_state(relabelled, after, tolerance))
+                @test any(
+                    contains("payload.leaf_of_observation: discrete value differs"),
+                    PS.compare_state(relabelled, after, tolerance)
+                )
             end
             @test decisions == [true, false]
         end
@@ -587,8 +632,10 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
                 @test position == consumed[sweep]
                 @test Int64(result.accepted) == accepted[sweep]
                 @test PS.check_tolerance(tolerance("sweeps.sigma2"), state.noise, sigma2[sweep]).pass
-                @test PS.check_tolerance(tolerance("sweeps.leaf_values"),
-                    state.forests["toy"].trees[1].leaf_value[1, 2:3], leaf_values[:, sweep]).pass
+                @test PS.check_tolerance(
+                    tolerance("sweeps.leaf_values"),
+                    state.forests["toy"].trees[1].leaf_value[1, 2:3], leaf_values[:, sweep]
+                ).pass
                 # The toy is exact everywhere, so the hash gate holds here too.
                 @test PS.value_sha256(state.residuals) == hashes["sha256"][sweep]
                 if haskey(checkpoints, sweep)
@@ -643,102 +690,188 @@ include(joinpath(_TESTDIR, "fixtures", "parity_example_generator.jl"))
             @test has(PS.validate_fixture_set(target; known_extensions = known), "kernel/toy-log.json: SHA-256")
             cp(joinpath(example, "kernel", "toy-log.json"), file; force = true)
             write(joinpath(target, "stray.txt"), "x")
-            @test has(PS.validate_fixture_set(target; known_extensions = known),
-                "stray.txt: present in the set but not listed")
+            @test has(
+                PS.validate_fixture_set(target; known_extensions = known),
+                "stray.txt: present in the set but not listed"
+            )
             rm(joinpath(target, "stray.txt"))
             rm(joinpath(target, "blobs", "sum-input.f64le"))
             errors = PS.validate_fixture_set(target; known_extensions = known)
             @test has(errors, "blobs/sum-input.f64le: listed in the manifest but missing")
             @test has(errors, "blob blobs/sum-input.f64le does not exist")
             write(joinpath(target, "blobs", "sum-input.f64le"), zeros(UInt8, 32))
-            @test has(PS.validate_fixture_set(target; known_extensions = known),
-                "blobs/sum-input.f64le: SHA-256")
+            @test has(
+                PS.validate_fixture_set(target; known_extensions = known),
+                "blobs/sum-input.f64le: SHA-256"
+            )
         end
 
         # Manifest content.
         @test has(damaged(m -> m["format"] = "bart-parity-fixture/2", "manifest.json"), "\$.format")
-        @test has(damaged(m -> delete!(m, "platform"), "manifest.json"),
-            "missing required member \"platform\"")
-        @test has(damaged(m -> m["checksum"] = "sha256:" * "0"^64, "manifest.json"),
-            "unexpected member \"checksum\"")
-        @test has(damaged(m -> m["variate_source"]["kind"] = "guess", "manifest.json"),
-            "\$.variate_source.kind")
-        @test has(damaged(m -> m["platform"]["fp_contract"] = "maybe", "manifest.json"),
-            "\$.platform.fp_contract")
-        @test has(damaged(m -> m["synthetic"] = false, "manifest.json"),
-            "\$.reference_environment.manifest_sha256")
-        @test has(damaged(m -> m["engine"]["id"] = "stochtree", "manifest.json"),
-            "`synthetic` must be true exactly when")
-        @test has(damaged(m -> delete!(m["tolerances"], "residuals"), "manifest.json"),
-            "no tolerance class is declared for \"residuals\"")
-        @test has(damaged(m -> m["tolerances"]["sum"] = Dict("class" => "ulp_budget", "budget" => 9),
-                "manifest.json"), "missing required member \"basis\"")
-        @test has(damaged(m -> m["files"][1]["role"] = "step", "manifest.json"),
-            "kind is \"kernel\" but the manifest lists role \"step\"")
-        @test has(damaged(m -> m["files"][1]["path"] = "../outside.json", "manifest.json"),
-            "\$.files[0].path")
-        @test has(damaged(m -> m["fingerprints"]["model_fingerprint_sha256"] = "abc", "manifest.json"),
-            "\$.fingerprints.model_fingerprint_sha256")
-        @test damaged(m -> m["fingerprints"]["model_fingerprint_sha256"] =
-            model_fingerprint(reference_model()), "manifest.json") == String[]
+        @test has(
+            damaged(m -> delete!(m, "platform"), "manifest.json"),
+            "missing required member \"platform\""
+        )
+        @test has(
+            damaged(m -> m["checksum"] = "sha256:" * "0"^64, "manifest.json"),
+            "unexpected member \"checksum\""
+        )
+        @test has(
+            damaged(m -> m["variate_source"]["kind"] = "guess", "manifest.json"),
+            "\$.variate_source.kind"
+        )
+        @test has(
+            damaged(m -> m["platform"]["fp_contract"] = "maybe", "manifest.json"),
+            "\$.platform.fp_contract"
+        )
+        @test has(
+            damaged(m -> m["synthetic"] = false, "manifest.json"),
+            "\$.reference_environment.manifest_sha256"
+        )
+        @test has(
+            damaged(m -> m["engine"]["id"] = "stochtree", "manifest.json"),
+            "`synthetic` must be true exactly when"
+        )
+        @test has(
+            damaged(m -> delete!(m["tolerances"], "residuals"), "manifest.json"),
+            "no tolerance class is declared for \"residuals\""
+        )
+        @test has(
+            damaged(
+                m -> m["tolerances"]["sum"] = Dict("class" => "ulp_budget", "budget" => 9),
+                "manifest.json"
+            ), "missing required member \"basis\""
+        )
+        @test has(
+            damaged(m -> m["files"][1]["role"] = "step", "manifest.json"),
+            "kind is \"kernel\" but the manifest lists role \"step\""
+        )
+        @test has(
+            damaged(m -> m["files"][1]["path"] = "../outside.json", "manifest.json"),
+            "\$.files[0].path"
+        )
+        @test has(
+            damaged(m -> m["fingerprints"]["model_fingerprint_sha256"] = "abc", "manifest.json"),
+            "\$.fingerprints.model_fingerprint_sha256"
+        )
+        @test damaged(
+            m -> m["fingerprints"]["model_fingerprint_sha256"] =
+                model_fingerprint(reference_model()), "manifest.json"
+        ) == String[]
 
         # Values.
         first_step(d) = d["steps"][1]
-        @test has(damaged(d -> first_step(d)["state_before"]["noise"]["value"]["decimal"] = 0.26,
-                step_path), "does not read back to bits")
-        @test has(damaged(d -> first_step(d)["state_before"]["noise"]["value"]["bits"] = "3fd0",
-                step_path), "noise.value.bits")
-        @test has(damaged(d -> first_step(d)["expected"]["decisions"]["accepted"] =
-            Dict("type" => "f64", "bits" => "3ff0000000000000", "decimal" => 1.0), step_path),
-            "decisions are discrete")
-        @test has(damaged(d -> first_step(d)["expected"]["variates_consumed"] = 4, step_path),
-            "variates_consumed is 4 but the tape holds 3")
-        @test has(damaged(d -> d["extensions"]["stochtree"] = Dict("x" => 1), step_path),
-            "extensions \"stochtree\" are not known")
+        @test has(
+            damaged(
+                d -> first_step(d)["state_before"]["noise"]["value"]["decimal"] = 0.26,
+                step_path
+            ), "does not read back to bits"
+        )
+        @test has(
+            damaged(
+                d -> first_step(d)["state_before"]["noise"]["value"]["bits"] = "3fd0",
+                step_path
+            ), "noise.value.bits"
+        )
+        @test has(
+            damaged(
+                d -> first_step(d)["expected"]["decisions"]["accepted"] =
+                    Dict("type" => "f64", "bits" => "3ff0000000000000", "decimal" => 1.0), step_path
+            ),
+            "decisions are discrete"
+        )
+        @test has(
+            damaged(d -> first_step(d)["expected"]["variates_consumed"] = 4, step_path),
+            "variates_consumed is 4 but the tape holds 3"
+        )
+        @test has(
+            damaged(d -> d["extensions"]["stochtree"] = Dict("x" => 1), step_path),
+            "extensions \"stochtree\" are not known"
+        )
         @test has(damaged(d -> d["surprise"] = 1, step_path), "unexpected member \"surprise\"")
 
         # Trees.
         tree(d) = first_step(d)["state_before"]["forests"]["toy"]["trees"][1]
-        @test has(damaged(d -> tree(d)["parent"]["values"] = [-1, 0, 1], step_path),
-            "node 2 does not name 0 as its parent")
+        @test has(
+            damaged(d -> tree(d)["parent"]["values"] = [-1, 0, 1], step_path),
+            "node 2 does not name 0 as its parent"
+        )
         @test has(damaged(d -> tree(d)["left"]["values"] = [1, -1, 0], step_path), "invalid tree")
         @test has(damaged(d -> tree(d)["right"]["values"] = [1, -1, -1], step_path), "invalid tree")
-        @test has(damaged(d -> tree(d)["split_feature"]["values"] = [0, 0, -1], step_path),
-            "leaf 1 must have split_feature -1")
-        @test has(damaged(d -> tree(d)["split_feature"]["values"] = [-1, -1, -1], step_path),
-            "internal node 0 needs a split_feature")
+        @test has(
+            damaged(d -> tree(d)["split_feature"]["values"] = [0, 0, -1], step_path),
+            "leaf 1 must have split_feature -1"
+        )
+        @test has(
+            damaged(d -> tree(d)["split_feature"]["values"] = [-1, -1, -1], step_path),
+            "internal node 0 needs a split_feature"
+        )
         @test has(damaged(d -> tree(d)["n_nodes"] = 4, step_path), "n_nodes is 4")
-        @test has(damaged(step_path) do d
+        @test has(
+            damaged(step_path) do d
                 tree(d)["leaf_value"]["bits"][1] = "3ff0000000000000"
                 tree(d)["leaf_value"]["decimal"][1] = 1.0
-            end, "internal node 0 must have leaf_value +0.0")
-        @test has(damaged(step_path) do d
+            end, "internal node 0 must have leaf_value +0.0"
+        )
+        @test has(
+            damaged(step_path) do d
                 tree(d)["split_value"]["bits"][2] = "8000000000000000"
                 tree(d)["split_value"]["decimal"][2] = -0.0
-            end, "leaf 1 must have split_value +0.0")
-        @test has(damaged(d -> tree(d)["leaf_value"]["shape"] = [3, 1], step_path),
-            "leaf_value has shape [3, 1], expected [1, 3]")
-        @test has(damaged(d -> first_step(d)["state_before"]["forests"]["toy"]["rule"] = "ge_left",
-                step_path), "forests.toy.rule")
+            end, "leaf 1 must have split_value +0.0"
+        )
+        @test has(
+            damaged(d -> tree(d)["leaf_value"]["shape"] = [3, 1], step_path),
+            "leaf_value has shape [3, 1], expected [1, 3]"
+        )
+        @test has(
+            damaged(
+                d -> first_step(d)["state_before"]["forests"]["toy"]["rule"] = "ge_left",
+                step_path
+            ), "forests.toy.rule"
+        )
 
         # Tapes and trajectories.
-        @test has(damaged(d -> first_step(d)["variates"]["kind"]["values"] = [0, 0, 2], step_path),
-            "tape kind must index the vocabulary")
-        @test has(damaged(d -> first_step(d)["variates"]["length"] = 5, step_path),
-            "tape length is 5")
-        @test has(damaged(d -> d["n_sweeps"] = 4, trajectory_path),
-            "sweeps.variates_consumed must have shape [4]")
-        @test has(damaged(d -> d["sweeps"]["variates_consumed"]["values"] = [3, 6, 12],
-                trajectory_path), "ends at 12 but the tape holds 9")
-        @test has(damaged(d -> d["sweeps"]["variates_consumed"]["values"] = [6, 3, 9],
-                trajectory_path), "nondecreasing")
-        @test has(damaged(d -> pop!(d["sweeps"]["hashes"]["residuals"]["sha256"]), trajectory_path),
-            "needs one hash per sweep (3)")
-        @test has(damaged(d -> d["checkpoints"][1]["after_sweep"] = 7, trajectory_path),
-            "checkpoints must be in increasing order")
-        @test has(damaged(d -> delete!(d["tolerances"], "sweeps.sigma2"), trajectory_path),
-            "no tolerance class is declared for \"sweeps.sigma2\"")
-        @test has(damaged(d -> d["sweeps"]["hashes"]["residuals"]["gate"] = "sometimes",
-                trajectory_path), "sweeps.hashes.residuals.gate")
+        @test has(
+            damaged(d -> first_step(d)["variates"]["kind"]["values"] = [0, 0, 2], step_path),
+            "tape kind must index the vocabulary"
+        )
+        @test has(
+            damaged(d -> first_step(d)["variates"]["length"] = 5, step_path),
+            "tape length is 5"
+        )
+        @test has(
+            damaged(d -> d["n_sweeps"] = 4, trajectory_path),
+            "sweeps.variates_consumed must have shape [4]"
+        )
+        @test has(
+            damaged(
+                d -> d["sweeps"]["variates_consumed"]["values"] = [3, 6, 12],
+                trajectory_path
+            ), "ends at 12 but the tape holds 9"
+        )
+        @test has(
+            damaged(
+                d -> d["sweeps"]["variates_consumed"]["values"] = [6, 3, 9],
+                trajectory_path
+            ), "nondecreasing"
+        )
+        @test has(
+            damaged(d -> pop!(d["sweeps"]["hashes"]["residuals"]["sha256"]), trajectory_path),
+            "needs one hash per sweep (3)"
+        )
+        @test has(
+            damaged(d -> d["checkpoints"][1]["after_sweep"] = 7, trajectory_path),
+            "checkpoints must be in increasing order"
+        )
+        @test has(
+            damaged(d -> delete!(d["tolerances"], "sweeps.sigma2"), trajectory_path),
+            "no tolerance class is declared for \"sweeps.sigma2\""
+        )
+        @test has(
+            damaged(
+                d -> d["sweeps"]["hashes"]["residuals"]["gate"] = "sometimes",
+                trajectory_path
+            ), "sweeps.hashes.residuals.gate"
+        )
     end
 end

@@ -49,13 +49,17 @@ mutable struct _FlexTree
 end
 
 function _FlexTree()
-    return _FlexTree(Int32[0], Int32[0], Int32[0], Int32[0], Int32[0], UInt64[0], UInt64[0],
-        Int32[0], [0.0], [true], Int32[])
+    return _FlexTree(
+        Int32[0], Int32[0], Int32[0], Int32[0], Int32[0], UInt64[0], UInt64[0],
+        Int32[0], [0.0], [true], Int32[]
+    )
 end
 
-Base.copy(t::_FlexTree) = _FlexTree(copy(t.parent), copy(t.left), copy(t.right), copy(t.var),
+Base.copy(t::_FlexTree) = _FlexTree(
+    copy(t.parent), copy(t.left), copy(t.right), copy(t.var),
     copy(t.cut), copy(t.subset), copy(t.avail), copy(t.depth), copy(t.value), copy(t.used),
-    copy(t.free))
+    copy(t.free)
+)
 
 @inline _flex_isleaf(t::_FlexTree, node::Integer) = t.left[node] == 0
 
@@ -72,8 +76,10 @@ function _flex_newnode!(t::_FlexTree)
 end
 
 # Split leaf `node` with a rule; returns the two children.
-function _flex_grow!(t::_FlexTree, node::Integer, var::Integer, cut::Integer, subset::UInt64,
-    avail::UInt64)
+function _flex_grow!(
+        t::_FlexTree, node::Integer, var::Integer, cut::Integer, subset::UInt64,
+        avail::UInt64
+    )
     _flex_isleaf(t, node) || error("node $node is not a leaf")
     l = _flex_newnode!(t)
     r = _flex_newnode!(t)
@@ -128,23 +134,29 @@ end
 function _flex_cherries!(out::Vector{Int32}, t::_FlexTree)
     empty!(out)
     for id in eachindex(t.used)
-        (t.used[id] && !_flex_isleaf(t, id) && _flex_isleaf(t, t.left[id]) &&
-         _flex_isleaf(t, t.right[id])) && push!(out, id)
+        (
+            t.used[id] && !_flex_isleaf(t, id) && _flex_isleaf(t, t.left[id]) &&
+                _flex_isleaf(t, t.right[id])
+        ) && push!(out, id)
     end
     return out
 end
 
 _flex_nleaves(t::_FlexTree) = count(id -> t.used[id] && _flex_isleaf(t, id), eachindex(t.used))
 
-@inline function _flex_goes_left(t::_FlexTree, node::Integer, codes::AbstractMatrix{Int32},
-    i::Integer, numeric::Vector{Bool})
+@inline function _flex_goes_left(
+        t::_FlexTree, node::Integer, codes::AbstractMatrix{Int32},
+        i::Integer, numeric::Vector{Bool}
+    )
     v = t.var[node]
     x = codes[i, v]
     return numeric[v] ? x < t.cut[node] : ((t.subset[node] >> x) & UInt64(1)) == UInt64(1)
 end
 
-function _flex_leaf(t::_FlexTree, codes::AbstractMatrix{Int32}, i::Integer,
-    numeric::Vector{Bool})
+function _flex_leaf(
+        t::_FlexTree, codes::AbstractMatrix{Int32}, i::Integer,
+        numeric::Vector{Bool}
+    )
     node = Int32(1)
     while !_flex_isleaf(t, node)
         node = _flex_goes_left(t, node, codes, i, numeric) ? t.left[node] : t.right[node]
@@ -157,7 +169,7 @@ end
 function _flex_key(t::_FlexTree, node::Integer = 1)
     _flex_isleaf(t, node) && return "."
     rule = t.subset[node] == 0 && t.avail[node] == 0 ? "$(t.var[node]):$(t.cut[node])" :
-           "$(t.var[node])/$(string(t.subset[node]; base = 2))"
+        "$(t.var[node])/$(string(t.subset[node]; base = 2))"
     return "($rule " * _flex_key(t, t.left[node]) * " " * _flex_key(t, t.right[node]) * ")"
 end
 
@@ -181,30 +193,43 @@ struct _FlexRulePrior
     coarse::Vector{Vector{Int}}
     fine::Vector{Vector{Int}}
     components::Vector{Vector{Int}}
-    maps::Dict{Tuple{Int,Int},Vector{Int}}
+    maps::Dict{Tuple{Int, Int}, Vector{Int}}
 end
 
 const _FLEX_GRAPH_CUTS = (:uniform_edge, :balanced_edge, :fiedler, :spanning_tree_fiedler)
 
-function _FlexRulePrior(layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, beta = 2.0,
-    graph_cut::Symbol = :uniform_edge, nest_v::Bool = false, nest_option::Integer = 3,
-    nest_c::Bool = false)
+function _FlexRulePrior(
+        layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, beta = 2.0,
+        graph_cut::Symbol = :uniform_edge, nest_v::Bool = false, nest_option::Integer = 3,
+        nest_c::Bool = false
+    )
     a = _check_open_unit("alpha", alpha)
     b = _check_finite("beta", beta)
     b >= 0 || throw(ArgumentError("beta must be nonnegative, got $(repr(beta))"))
     if !(graph_cut in _FLEX_GRAPH_CUTS)
-        throw(ArgumentError("graph_cut must be one of $(_list_options(_FLEX_GRAPH_CUTS)), " *
-            "got $(repr(graph_cut))"))
+        throw(
+            ArgumentError(
+                "graph_cut must be one of $(_list_options(_FLEX_GRAPH_CUTS)), " *
+                    "got $(repr(graph_cut))"
+            )
+        )
     end
-    nest_option in 0:3 || throw(ArgumentError("nest_option must be 0, 1, 2 or 3, got " *
-        "$(repr(nest_option))"))
+    nest_option in 0:3 || throw(
+        ArgumentError(
+            "nest_option must be 0, 1, 2 or 3, got " *
+                "$(repr(nest_option))"
+        )
+    )
     p = _flex_p(layout)
-    allunique(vars) && all(j -> 1 <= j <= p, vars) || throw(ArgumentError(
-        "the predictors of an ensemble must be distinct indices in 1:$p, got $vars"))
+    allunique(vars) && all(j -> 1 <= j <= p, vars) || throw(
+        ArgumentError(
+            "the predictors of an ensemble must be distinct indices in 1:$p, got $vars"
+        )
+    )
     numeric = [k === :numeric for k in layout.kind]
     coarse = [Int[] for _ in 1:p]
     fine = [Int[] for _ in 1:p]
-    maps = Dict{Tuple{Int,Int},Vector{Int}}()
+    maps = Dict{Tuple{Int, Int}, Vector{Int}}()
     for (f, c, map) in layout.nesting
         (f in vars && c in vars) || continue
         push!(coarse[f], c)
@@ -213,7 +238,7 @@ function _FlexRulePrior(layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, be
     end
     # Components of the nesting graph on the ensemble's categoricals.
     cats = [j for j in vars if !numeric[j]]
-    component = Dict{Int,Int}()
+    component = Dict{Int, Int}()
     components = Vector{Int}[]
     for j in cats
         haskey(component, j) && continue
@@ -231,8 +256,10 @@ function _FlexRulePrior(layout::_FlexLayout, vars::Vector{Int}; alpha = 0.95, be
         end
         sort!(components[end])
     end
-    return _FlexRulePrior(layout, numeric, sort(vars), a, b, graph_cut, nest_v,
-        Int(nest_option), nest_c, coarse, fine, components, maps)
+    return _FlexRulePrior(
+        layout, numeric, sort(vars), a, b, graph_cut, nest_v,
+        Int(nest_option), nest_c, coarse, fine, components, maps
+    )
 end
 
 # Scratch space for the context of one node.
@@ -245,8 +272,10 @@ struct _FlexContext
     eligible::Vector{Int}
 end
 
-_FlexContext(p::Integer) = _FlexContext(zeros(Int, p), zeros(Int, p), zeros(UInt64, p),
-    fill(true, p), Int[], Int[])
+_FlexContext(p::Integer) = _FlexContext(
+    zeros(Int, p), zeros(Int, p), zeros(UInt64, p),
+    fill(true, p), Int[], Int[]
+)
 
 @inline _flex_full_mask(K::Integer) = K >= 64 ? typemax(UInt64) : (UInt64(1) << K) - UInt64(1)
 
@@ -287,8 +316,10 @@ end
 
 # Which predictors the nesting-aware variable choice allows at `node`
 # (all of them unless `nest_v`), from the specification's table.
-function _flex_nest_eligible!(ctx::_FlexContext, t::_FlexTree, node::Integer,
-    prior::_FlexRulePrior)
+function _flex_nest_eligible!(
+        ctx::_FlexContext, t::_FlexTree, node::Integer,
+        prior::_FlexRulePrior
+    )
     fill!(ctx.nest_ok, true)
     prior.nest_v || return nothing
     run = ctx.run
@@ -313,9 +344,9 @@ function _flex_nest_eligible!(ctx::_FlexContext, t::_FlexTree, node::Integer,
         for w in comp
             ctx.nest_ok[w] = if nearest == 0
                 option == 0 ? true :
-                option == 1 ? isempty(prior.coarse[w]) :
-                option == 2 ? isempty(prior.fine[w]) :
-                (!isempty(prior.fine[w]) && !isempty(prior.coarse[w]))
+                    option == 1 ? isempty(prior.coarse[w]) :
+                    option == 2 ? isempty(prior.fine[w]) :
+                    (!isempty(prior.fine[w]) && !isempty(prior.coarse[w]))
             else
                 w == nearest ||
                     (option in (1, 3) && w in prior.fine[nearest]) ||
@@ -365,8 +396,10 @@ function _flex_context!(ctx::_FlexContext, t::_FlexTree, node::Integer, prior::_
 end
 
 # The prior probability that `node` is internal.
-function _flex_split_probability(ctx::_FlexContext, t::_FlexTree, node::Integer,
-    prior::_FlexRulePrior)
+function _flex_split_probability(
+        ctx::_FlexContext, t::_FlexTree, node::Integer,
+        prior::_FlexRulePrior
+    )
     _flex_context!(ctx, t, node, prior)
     isempty(ctx.eligible) && return 0.0
     return prior.alpha * (1 + t.depth[node])^(-prior.beta)
@@ -381,6 +414,7 @@ function _flex_uniform_split(rng::AbstractRNG, A::UInt64)
         s = rand(rng, UInt64) & A
         (s != 0 && s != A) && return s
     end
+    return
 end
 
 # The levels of `A` connected to `start` in the graph `G` restricted to `A`.
@@ -389,8 +423,8 @@ function _flex_component(G::BitMatrix, A::UInt64, start::Integer)
     stack = [start]
     while !isempty(stack)
         u = pop!(stack)
-        for w in 0:size(G, 1)-1
-            if ((A >> w) & 1) == 1 && ((seen >> w) & 1) == 0 && G[u+1, w+1]
+        for w in 0:(size(G, 1) - 1)
+            if ((A >> w) & 1) == 1 && ((seen >> w) & 1) == 0 && G[u + 1, w + 1]
                 seen |= UInt64(1) << w
                 push!(stack, w)
             end
@@ -414,27 +448,27 @@ function _flex_spanning_tree(rng::AbstractRNG, G::BitMatrix, A::UInt64)
     K = size(G, 1)
     intree = falses(K)
     next = fill(-1, K)
-    neighbours = [[w for w in vertices if G[u+1, w+1]] for u in 0:K-1]
-    intree[vertices[1]+1] = true
+    neighbours = [[w for w in vertices if G[u + 1, w + 1]] for u in 0:(K - 1)]
+    intree[vertices[1] + 1] = true
     for v in vertices
         u = v
-        while !intree[u+1]
-            nb = neighbours[u+1]
-            next[u+1] = nb[rand(rng, 1:length(nb))]
-            u = next[u+1]
+        while !intree[u + 1]
+            nb = neighbours[u + 1]
+            next[u + 1] = nb[rand(rng, 1:length(nb))]
+            u = next[u + 1]
         end
         u = v
-        while !intree[u+1]
-            intree[u+1] = true
-            u = next[u+1]
+        while !intree[u + 1]
+            intree[u + 1] = true
+            u = next[u + 1]
         end
     end
-    return [(v, next[v+1]) for v in vertices[2:end]]
+    return [(v, next[v + 1]) for v in vertices[2:end]]
 end
 
 # The vertices of a tree (edge list on the vertices of A) on the side of
 # `start` once edge `skip` is removed.
-function _flex_tree_side(edges::Vector{Tuple{Int,Int}}, skip::Integer, start::Integer)
+function _flex_tree_side(edges::Vector{Tuple{Int, Int}}, skip::Integer, start::Integer)
     side = UInt64(1) << start
     changed = true
     while changed
@@ -466,15 +500,15 @@ end
 # absolute value at most `_FLEX_FIEDLER_ZEROTOL` (of a unit vector) is zero
 # and goes right. Edge weights are not used (the adjacency is 0/1).
 
-const _FLEX_FIEDLER_EIGTOL = 1e-8
-const _FLEX_FIEDLER_ZEROTOL = 1e-9
+const _FLEX_FIEDLER_EIGTOL = 1.0e-8
+const _FLEX_FIEDLER_ZEROTOL = 1.0e-9
 
 # The Laplacian of G restricted to `vertices` (level codes), in their order.
 function _flex_laplacian(G::BitMatrix, vertices::Vector{Int})
     k = length(vertices)
     L = zeros(k, k)
     for a in 1:k, b in 1:k
-        (a != b && G[vertices[a]+1, vertices[b]+1]) || continue
+        (a != b && G[vertices[a] + 1, vertices[b] + 1]) || continue
         L[a, b] = -1.0
         L[a, a] += 1.0
     end
@@ -482,7 +516,7 @@ function _flex_laplacian(G::BitMatrix, vertices::Vector{Int})
 end
 
 # The Laplacian of a spanning tree given as edges between level codes.
-function _flex_tree_laplacian(edges::Vector{Tuple{Int,Int}}, vertices::Vector{Int})
+function _flex_tree_laplacian(edges::Vector{Tuple{Int, Int}}, vertices::Vector{Int})
     k = length(vertices)
     L = zeros(k, k)
     position = Dict(v => i for (i, v) in enumerate(vertices))
@@ -504,8 +538,12 @@ function _flex_fiedler_split(rng::AbstractRNG, A::UInt64, L::Matrix{Float64})
     F = eigen(Symmetric(L))
     lambda = F.values
     tol = _FLEX_FIEDLER_EIGTOL * max(1.0, abs(lambda[end]))
-    lambda[2] > tol || throw(NumericalStateError("the Fiedler cut needs a connected " *
-        "graph, but the second eigenvalue of its Laplacian is $(lambda[2])"))
+    lambda[2] > tol || throw(
+        NumericalStateError(
+            "the Fiedler cut needs a connected " *
+                "graph, but the second eigenvalue of its Laplacian is $(lambda[2])"
+        )
+    )
     v = zeros(k)
     for i in 2:k
         abs(lambda[i] - lambda[2]) <= tol || break
@@ -519,8 +557,12 @@ function _flex_fiedler_split(rng::AbstractRNG, A::UInt64, L::Matrix{Float64})
     for a in 1:k
         v[a] / len < -_FLEX_FIEDLER_ZEROTOL && (left |= UInt64(1) << vertices[a])
     end
-    (left != 0 && left != A) || throw(NumericalStateError("the Fiedler cut of the " *
-        "levels $(vertices) left one side empty"))
+    (left != 0 && left != A) || throw(
+        NumericalStateError(
+            "the Fiedler cut of the " *
+                "levels $(vertices) left one side empty"
+        )
+    )
     return left
 end
 
@@ -575,8 +617,10 @@ end
 # sparse prior the variable is uniform over the eligible ones; with one
 # (src/flex/sparse.jl) it has probability theta_j / W_u, W_u the total of
 # theta over the eligible variables.
-function _flex_draw_rule(rng::AbstractRNG, ctx::_FlexContext, prior::_FlexRulePrior,
-    sparse = nothing)
+function _flex_draw_rule(
+        rng::AbstractRNG, ctx::_FlexContext, prior::_FlexRulePrior,
+        sparse = nothing
+    )
     j = _flex_pick_variable(rng, ctx.eligible, sparse)
     if prior.numeric[j]
         return (j, rand(rng, ctx.lo[j]:ctx.hi[j]), UInt64(0), UInt64(0))

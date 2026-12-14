@@ -22,12 +22,14 @@ const REPO = dirname(dirname(@__DIR__))
 
 plan = JSON.parsefile(joinpath(REPO, "benchmark", "workloads.json"))["m9_gpu"]
 output = length(ARGS) >= 1 ? mkpath(ARGS[1]) :
-         mkpath(joinpath(REPO, "benchmark", "results", "$(today())-m9-gpu"))
+    mkpath(joinpath(REPO, "benchmark", "results", "$(today())-m9-gpu"))
 model = plan["model"]
-keywords = (max_depth = model["max_depth"], ntrees = model["ntrees"],
+keywords = (
+    max_depth = model["max_depth"], ntrees = model["ntrees"],
     min_leaf_n = model["min_leaf_n"], k = model["k"], nu = model["nu"],
     calibration_q = model["calibration_q"], alpha = model["alpha"], beta = model["beta"],
-    refresh_every = model["refresh_every"], cutpoints = QuantileGrid(255), seed = plan["seed"])
+    refresh_every = model["refresh_every"], cutpoints = QuantileGrid(255), seed = plan["seed"],
+)
 
 friedman(x) = 10 * sin(pi * x[1] * x[2]) + 20 * (x[3] - 0.5)^2 + 10 * x[4] + 5 * x[5]
 
@@ -45,8 +47,10 @@ function measure_sampler(X, y, id, n)
     device = device_of(id)
     T = float_of(id)
     GC.gc()
-    construct = @elapsed s = FixedDepthSampler(X, y; float_type = T, device = device,
-        keywords...)
+    construct = @elapsed s = FixedDepthSampler(
+        X, y; float_type = T, device = device,
+        keywords...
+    )
     m = size(s.cut, 2)
     I = BART._fd_index_type(s.max_depth)
     GC.gc()
@@ -61,11 +65,13 @@ function measure_sampler(X, y, id, n)
     K = n <= 100_000 ? 20 : 5
     blocks = [(@elapsed sample!(s, K)) / K for _ in 1:3]
     sweep = median(blocks)
-    return Dict("configuration" => id, "n" => n, "setup_s" => construct - transfer,
+    return Dict(
+        "configuration" => id, "n" => n, "setup_s" => construct - transfer,
         "transfer_s" => transfer, "first_sweep_s" => first_sweep,
         "compilation_s" => first_sweep - sweep, "sweep_s" => sweep, "sweep_blocks_s" => blocks,
         "sweeps_per_block" => K, "grow_acceptance" => s.grow_accepted / max(s.grow_proposed, 1),
-        "mean_depth" => sum(tree_depths(s)) / m)
+        "mean_depth" => sum(tree_depths(s)) / m
+    )
 end
 
 function upload_time(device, arrays)
@@ -84,10 +90,12 @@ function measure_predict(fit, Xnew, id)
     first = @elapsed result = predict(fit, Xnew; draws = true, device = device)
     calls = [(@elapsed predict(fit, Xnew; draws = true, device = device)) for _ in 1:3]
     transfer = device === nothing ? 0.0 :
-               upload_time(device, (bin_predictors(fit.data, Xnew), fit.var, fit.cut, fit.leaf))
-    return Dict("configuration" => id, "rows" => size(Xnew, 1), "draws" => size(fit.leaf, 3),
+        upload_time(device, (bin_predictors(fit.data, Xnew), fit.var, fit.cut, fit.leaf))
+    return Dict(
+        "configuration" => id, "rows" => size(Xnew, 1), "draws" => size(fit.leaf, 3),
         "transfer_s" => transfer, "first_call_s" => first, "call_s" => median(calls),
-        "call_s_all" => calls, "equal_to_host" => result == reference)
+        "call_s_all" => calls, "equal_to_host" => result == reference
+    )
 end
 
 results = Any[]
@@ -122,35 +130,43 @@ commit = try
 catch
     "unknown"
 end
-summary = Dict("plan" => "benchmark/workloads.json m9_gpu", "date" => string(today()),
+summary = Dict(
+    "plan" => "benchmark/workloads.json m9_gpu", "date" => string(today()),
     "commit" => commit, "julia" => string(VERSION), "cpu" => Sys.cpu_info()[1].model,
     "threads" => Threads.nthreads(), "gpu" => String(Metal.device().name),
     "metal_jl" => string(pkgversion(Metal)),
     "kernelabstractions" => string(pkgversion(KernelAbstractions)),
-    "sampler" => results, "predict" => predictions)
+    "sampler" => results, "predict" => predictions
+)
 open(io -> JSON.print(io, summary, 1), joinpath(output, "summary.json"), "w")
 
 open(joinpath(output, "summary.md"), "w") do io
     println(io, "# M9 GPU benchmark, ", today(), "\n")
-    println(io, "Plan: `benchmark/workloads.json`, key `m9_gpu`. Commit `", commit, "`, Julia ",
+    println(
+        io, "Plan: `benchmark/workloads.json`, key `m9_gpu`. Commit `", commit, "`, Julia ",
         VERSION, ", ", Sys.cpu_info()[1].model, ", GPU ", summary["gpu"], ", Metal.jl ",
-        summary["metal_jl"], ", KernelAbstractions ", summary["kernelabstractions"], ".\n")
+        summary["metal_jl"], ", KernelAbstractions ", summary["kernelabstractions"], ".\n"
+    )
     println(io, "| n | configuration | setup s | transfer s | first sweep s | compilation s | sweep s |")
     println(io, "| ---: | :---- | ---: | ---: | ---: | ---: | ---: |")
     for r in results
-        println(io, "| ", r["n"], " | ", r["configuration"], " | ",
+        println(
+            io, "| ", r["n"], " | ", r["configuration"], " | ",
             round(r["setup_s"]; sigdigits = 3), " | ", round(r["transfer_s"]; sigdigits = 3),
             " | ", round(r["first_sweep_s"]; sigdigits = 3), " | ",
             round(r["compilation_s"]; sigdigits = 3), " | ", round(r["sweep_s"]; sigdigits = 3),
-            " |")
+            " |"
+        )
     end
     println(io, "\nPrediction of 100 draws at 10,000 rows (200 trees):\n")
     println(io, "| configuration | transfer s | first call s | call s | equal to host |")
     println(io, "| :---- | ---: | ---: | ---: | :---- |")
     for r in predictions
-        println(io, "| ", r["configuration"], " | ", round(r["transfer_s"]; sigdigits = 3), " | ",
+        println(
+            io, "| ", r["configuration"], " | ", round(r["transfer_s"]; sigdigits = 3), " | ",
             round(r["first_call_s"]; sigdigits = 3), " | ", round(r["call_s"]; sigdigits = 3),
-            " | ", r["equal_to_host"], " |")
+            " | ", r["equal_to_host"], " |"
+        )
     end
 end
 println("written ", output)

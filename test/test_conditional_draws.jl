@@ -26,8 +26,10 @@ function m1_moments(x::AbstractVector{<:Real})
     centered = x .- mean
     variance = sum(abs2, centered) / (n - 1)
     fourth = sum(d -> d^4, centered) / n
-    return (mean = mean, mean_se = sqrt(variance / n),
-        variance = variance, variance_se = sqrt(max(fourth - variance^2, 0.0) / n))
+    return (
+        mean = mean, mean_se = sqrt(variance / n),
+        variance = variance, variance_se = sqrt(max(fourth - variance^2, 0.0) / n),
+    )
 end
 
 # Fraction of draws at or below `threshold`, with its binomial standard error.
@@ -61,8 +63,10 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
             @test abs(moments.variance - conditional.variance) <= M1_Z * moments.variance_se
             # The standard errors themselves are the size theory predicts.
             @test isapprox(moments.mean_se, sqrt(conditional.variance / ndraws); rtol = 0.02)
-            for z in (-1.9599639845400545, -0.6744897501960817, 0.0, 0.6744897501960817,
-                1.9599639845400545)
+            for z in (
+                    -1.9599639845400545, -0.6744897501960817, 0.0, 0.6744897501960817,
+                    1.9599639845400545,
+                )
                 threshold = conditional.mean + z * sqrt(conditional.variance)
                 fraction, se = m1_fraction_below(draws, threshold)
                 @test abs(fraction - m1_normal_cdf(z)) <= M1_Z * se
@@ -72,12 +76,12 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
         # deviation sqrt(tau2) and no further factor of the number of trees.
         empty = leaf_sufficient_stats(Float64[])
         @test draw_leaf_mean(StableRNG(3), empty, 0.3, 0.04) ==
-              sqrt(0.04) * randn(StableRNG(3))
+            sqrt(0.04) * randn(StableRNG(3))
         # One standard normal variate per draw, in the stated form.
         stats = leaf_sufficient_stats([1.0, 2.0, -0.5])
         conditional = leaf_conditional(stats, 0.7, 0.2)
         @test draw_leaf_mean(StableRNG(4), stats, 0.7, 0.2) ==
-              conditional.mean + sqrt(conditional.variance) * randn(StableRNG(4))
+            conditional.mean + sqrt(conditional.variance) * randn(StableRNG(4))
     end
 
     @testset "gamma sampler: Gamma(shape, 1) moments and distribution function" begin
@@ -132,8 +136,10 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
             # (its mean plus z standard deviations, in units of 1/scale), so
             # that they are informative for small and large shapes alike, and
             # at fixed multiples of scale/shape.
-            points = Float64[scale / (shape + z * sqrt(shape))
-                             for z in (-1.5, -0.5, 0.0, 0.5, 1.5) if shape + z * sqrt(shape) > 0]
+            points = Float64[
+                scale / (shape + z * sqrt(shape))
+                    for z in (-1.5, -0.5, 0.0, 0.5, 1.5) if shape + z * sqrt(shape) > 0
+            ]
             append!(points, (0.25, 0.6, 1.6, 4.0) .* (scale / shape))
             informative = 0
             for x in points
@@ -183,8 +189,12 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
         # from `calibrate_lambda`; the fraction of draws with sqrt(v) below
         # sigest must be q. With the quantile taken at q instead of 1 - q it
         # would be 1 - q.
-        for (index, (sigest, nu, q)) in enumerate(((0.25, 3.0, 0.9), (1.7, 10.0, 0.75),
-            (0.05, 3.0, 0.99), (0.4, 1.0, 0.6)))
+        for (index, (sigest, nu, q)) in enumerate(
+                (
+                    (0.25, 3.0, 0.9), (1.7, 10.0, 0.75),
+                    (0.05, 3.0, 0.99), (0.4, 1.0, 0.6),
+                )
+            )
             lambda = calibrate_lambda(sigest, nu, q)
             rng = StableRNG(5000 + index)
             draws = [draw_noise_variance(rng, nu, lambda, 0, 0.0) for _ in 1:ndraws]
@@ -197,11 +207,11 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
     @testset "reproducibility, types and invalid states" begin
         stats = leaf_sufficient_stats([0.2, 0.3, 0.1])
         @test draw_leaf_mean(StableRNG(7), stats, 0.01, 0.25) ==
-              draw_leaf_mean(StableRNG(7), stats, 0.01, 0.25)
+            draw_leaf_mean(StableRNG(7), stats, 0.01, 0.25)
         @test draw_noise_variance(StableRNG(7), 3.0, 0.5, 4, 2.5) ==
-              draw_noise_variance(StableRNG(7), 3.0, 0.5, 4, 2.5)
+            draw_noise_variance(StableRNG(7), 3.0, 0.5, 4, 2.5)
         @test draw_noise_variance(StableRNG(7), 3.0, 0.5, 4, 2.5) !=
-              draw_noise_variance(StableRNG(8), 3.0, 0.5, 4, 2.5)
+            draw_noise_variance(StableRNG(8), 3.0, 0.5, 4, 2.5)
         # Any AbstractRNG works, including the default generator type.
         @test draw_noise_variance(Xoshiro(1), 3.0, 0.5, 4, 2.5) > 0
         @test isfinite(draw_leaf_mean(Xoshiro(1), stats, 0.01, 0.25))
@@ -220,7 +230,7 @@ m1_normal_cdf(z) = (1 + erf(z / sqrt(2))) / 2
 
         # A shape so small that the gamma variate underflows to zero gives an
         # infinite variance: reported, not returned.
-        @test_throws BART.NumericalStateError draw_noise_variance(StableRNG(1), 1e-6, 1.0, 0, 0.0)
+        @test_throws BART.NumericalStateError draw_noise_variance(StableRNG(1), 1.0e-6, 1.0, 0, 0.0)
         @test_throws ArgumentError draw_noise_variance(StableRNG(1), 0.0, 1.0, 0, 0.0)
         @test_throws ArgumentError draw_noise_variance(StableRNG(1), 3.0, 0.5, 4, -1.0)
         @test_throws ArgumentError draw_leaf_mean(StableRNG(1), stats, 0.0, 0.25)

@@ -27,9 +27,13 @@ function simulate(n, G; seed = 20261205)
 end
 
 data = simulate(1000, 5)
-chain(rule, seed) = B._bcf_new_chain(B._bcf_prepare(data.X, data.z, data.y;
-    propensity = data.pihat, groups = data.g, adaptive_coding = true, nchains = 1,
-    nburn = 1, nsave = 1, seed = seed, _coding_update = rule), 1)
+chain(rule, seed) = B._bcf_new_chain(
+    B._bcf_prepare(
+        data.X, data.z, data.y;
+        propensity = data.pihat, groups = data.g, adaptive_coding = true, nchains = 1,
+        nburn = 1, nsave = 1, seed = seed, _coding_update = rule
+    ), 1
+)
 
 function sweeps_ms(ch, nsweeps)
     t = zeros(nsweeps)
@@ -44,12 +48,14 @@ function move_ms(ch, nstates)
     tb3 = zeros(nstates)
     tb2 = zeros(nstates)
     for s in 1:nstates
-        B._bcf_sweep!(ch; recode! = c -> begin
-            B._bcf_coding_scale!(c)
-            # B2 and B3 timed at the same site, applied in turn (each exact).
-            tb2[s] = @elapsed B._bcf_coding_shift!(c)
-            tb3[s] = @elapsed B._bcf_coding_subspace!(c; table = table)
-        end)
+        B._bcf_sweep!(
+            ch; recode! = c -> begin
+                B._bcf_coding_scale!(c)
+                # B2 and B3 timed at the same site, applied in turn (each exact).
+                tb2[s] = @elapsed B._bcf_coding_shift!(c)
+                tb3[s] = @elapsed B._bcf_coding_subspace!(c; table = table)
+            end
+        )
     end
     return 1000 .* tb3, 1000 .* tb2
 end
@@ -68,15 +74,21 @@ for rep in 1:5
     tb = sweeps_ms(b, 1000)
     m3, m2 = move_ms(b, 200)
     push!(rows, (median(ta), median(tb), median(m3), median(m2)))
-    @printf("repeat %d: sweep B2 %.3f ms, sweep B3 %.3f ms (ratio %.3f); move B3 %.3f ms, move B2 %.3f ms; B3 move / B2 sweep %.3f\n",
+    @printf(
+        "repeat %d: sweep B2 %.3f ms, sweep B3 %.3f ms (ratio %.3f); move B3 %.3f ms, move B2 %.3f ms; B3 move / B2 sweep %.3f\n",
         rep, median(ta), median(tb), median(tb) / median(ta), median(m3), median(m2),
-        median(m3) / median(ta))
+        median(m3) / median(ta)
+    )
     flush(stdout)
 end
 col(j) = [r[j] for r in rows]
-@printf("over repeats (median [min, max]): sweep B2 %.3f [%.3f, %.3f]; sweep B3 %.3f [%.3f, %.3f]; move B3 %.3f [%.3f, %.3f]; move B2 %.4f [%.4f, %.4f]\n",
+@printf(
+    "over repeats (median [min, max]): sweep B2 %.3f [%.3f, %.3f]; sweep B3 %.3f [%.3f, %.3f]; move B3 %.3f [%.3f, %.3f]; move B2 %.4f [%.4f, %.4f]\n",
     median(col(1)), extrema(col(1))..., median(col(2)), extrema(col(2))...,
-    median(col(3)), extrema(col(3))..., median(col(4)), extrema(col(4))...)
-@printf("B3 move / B2 sweep: %.3f [%.3f, %.3f]; B3 sweep / B2 sweep: %.3f [%.3f, %.3f]\n",
+    median(col(3)), extrema(col(3))..., median(col(4)), extrema(col(4))...
+)
+@printf(
+    "B3 move / B2 sweep: %.3f [%.3f, %.3f]; B3 sweep / B2 sweep: %.3f [%.3f, %.3f]\n",
     median(col(3) ./ col(1)), extrema(col(3) ./ col(1))...,
-    median(col(2) ./ col(1)), extrema(col(2) ./ col(1))...)
+    median(col(2) ./ col(1)), extrema(col(2) ./ col(1))...
+)

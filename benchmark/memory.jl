@@ -23,8 +23,10 @@ using JSON
 using Printf
 
 const WORKLOADS = ("friedman1_n1000", "friedman1_n10000")
-const POLICIES = (("summary", ":summary"), ("trees", ":trees"), ("probes", "(:probes,)"),
-    ("trees+fitted", "(:trees, :fitted)"))
+const POLICIES = (
+    ("summary", ":summary"), ("trees", ":trees"), ("probes", "(:probes,)"),
+    ("trees+fitted", "(:trees, :fitted)"),
+)
 const FLOATS = ("Float64", "Float32")
 
 function child_script(workload, retain, float, baseline_only)
@@ -63,8 +65,10 @@ mb(x) = @sprintf("%.1f", x / 2^20)
 
 function main(path)
     lines = String[]
-    push!(lines, "Retained-draw memory and peak RSS by retention policy (benchmark/memory.jl), " *
-                 string(now(UTC)) * "Z")
+    push!(
+        lines, "Retained-draw memory and peak RSS by retention policy (benchmark/memory.jl), " *
+            string(now(UTC)) * "Z"
+    )
     push!(lines, "Julia $(VERSION), $(Sys.cpu_info()[1].model); 200 trees, 4 chains x 1,000 retained draws; load average $(join(round.(Sys.loadavg(); digits = 2), " "))")
     push!(lines, "")
     push!(lines, "| workload | retain | float | trees (MB) | fitted draws (MB) | probe draws (MB) | whole fit (MB) | stored nodes | bytes/node | peak RSS (MB) | baseline RSS (MB) | RSS added (MB) |")
@@ -78,10 +82,14 @@ function main(path)
         println(lines[end])
     end
     mkpath(dirname(path))
-    write(path, join(lines, "\n") * "\n")
+    return write(path, join(lines, "\n") * "\n")
 end
 
 if abspath(PROGRAM_FILE) == abspath(@__FILE__())
-    main(isempty(ARGS) ? joinpath(@__DIR__, "results",
-        "memory-" * Dates.format(now(UTC), "yyyy-mm-dd") * ".md") : ARGS[1])
+    main(
+        isempty(ARGS) ? joinpath(
+                @__DIR__, "results",
+                "memory-" * Dates.format(now(UTC), "yyyy-mm-dd") * ".md"
+            ) : ARGS[1]
+    )
 end

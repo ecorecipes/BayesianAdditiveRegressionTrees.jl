@@ -18,8 +18,10 @@ out = joinpath(@__DIR__, "results")
 results = Any[]
 for entry in manifest["workloads"]
     println(stderr, "running ", entry["id"], " at ", now(UTC))
-    r = BMAComparison.compare_workload(entry, joinpath(out, "records", "bartbma");
-        manifest = manifest)
+    r = BMAComparison.compare_workload(
+        entry, joinpath(out, "records", "bartbma");
+        manifest = manifest
+    )
     println(stderr, "  ", JSON.json(r))
     push!(results, r)
 end
@@ -27,19 +29,29 @@ scores = Any[]
 for entry in manifest["score_parity"]["workloads"]
     println(stderr, "running ", entry["id"], " at ", now(UTC))
     r = try
-        BMAComparison.score_workload(entry, joinpath(out, "records", "bartbma");
-            manifest = manifest)
+        BMAComparison.score_workload(
+            entry, joinpath(out, "records", "bartbma");
+            manifest = manifest
+        )
     catch err
-        Dict{String,Any}("workload" => entry["id"],
-            "engine_error" => first(split(sprint(showerror, err), "\n"; limit = 3), 3))
+        Dict{String, Any}(
+            "workload" => entry["id"],
+            "engine_error" => first(split(sprint(showerror, err), "\n"; limit = 3), 3)
+        )
     end
     println(stderr, "  ", JSON.json(r))
     push!(scores, r)
 end
 mkpath(out)
 path = joinpath(out, "summary-bartbma.json")
-open(io -> JSON.print(io, Dict("manifest" => "test/reference/bartbma-comparison-manifest.json",
-        "written" => string(now(UTC)), "engine" => "bartBMA 1.0", "results" => results,
-        "score_parity" => scores), 1),
-    path, "w")
+open(
+    io -> JSON.print(
+        io, Dict(
+            "manifest" => "test/reference/bartbma-comparison-manifest.json",
+            "written" => string(now(UTC)), "engine" => "bartBMA 1.0", "results" => results,
+            "score_parity" => scores
+        ), 1
+    ),
+    path, "w"
+)
 println(stderr, "wrote ", path)

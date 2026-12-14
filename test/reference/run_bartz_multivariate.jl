@@ -25,27 +25,37 @@ BartzMultivariate.available() ||
 manifest = BartzMultivariate.manifest()
 results = Any[]
 for label in manifest[plan]["seed_labels"], entry in manifest["workloads"]
-    result = BartzMultivariate.compare_workload(entry, plan, parse(Int, label);
-        dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
+    result = BartzMultivariate.compare_workload(
+        entry, plan, parse(Int, label);
+        dir = mkpath(joinpath(output, entry["id"])), manifest = manifest
+    )
     c = result["comparison"]
-    println(entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
+    println(
+        entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
         " (package ", round(result["package_seconds"]; digits = 1), " s, bartz ",
-        round(result["bartz_seconds"]; digits = 1), " s)")
+        round(result["bartz_seconds"]; digits = 1), " s)"
+    )
     for row in c["functionals"]
-        println("  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
+        println(
+            "  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
             row["delta"], ", bound ", row["bound"], ", rhat ",
             (row["package"]["rhat_rank_split"], row["bartz"]["rhat_rank_split"]), ", ess ",
-            (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"]))
+            (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"])
+        )
     end
     push!(results, result)
 end
-record = Dict("manifest" => "test/reference/bartz-multivariate-manifest.json", "plan" => plan,
-    "results" => results)
+record = Dict(
+    "manifest" => "test/reference/bartz-multivariate-manifest.json", "plan" => plan,
+    "results" => results
+)
 open(io -> JSON.print(io, record, 1), joinpath(output, "bartz-mv-p2-$plan.json"), "w")
 p0 = BartzMultivariate.p0_run(; dir = mkpath(joinpath(output, "p0")))
-summary = Dict("manifest" => record["manifest"], "plan" => plan, "results" => results,
+summary = Dict(
+    "manifest" => record["manifest"], "plan" => plan, "results" => results,
     "p0" => p0, "machine" => Sys.MACHINE, "cpu" => Sys.cpu_info()[1].model,
-    "julia" => string(VERSION))
+    "julia" => string(VERSION)
+)
 results_dir = mkpath(joinpath(_TESTDIR, "reference", "results"))
 open(io -> JSON.print(io, summary, 1), joinpath(results_dir, "summary-bartz-mv-$plan.json"), "w")
 println("written ", joinpath(results_dir, "summary-bartz-mv-$plan.json"))

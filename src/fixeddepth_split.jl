@@ -43,7 +43,7 @@
 mutable struct _FDSplit
     kind::Symbol                     # :uniform, :fixed or :dirichlet
     log_weights::Vector{Float64}     # per predictor (empty for :uniform)
-    state::Union{Nothing,_SplitState}
+    state::Union{Nothing, _SplitState}
     log_blocked::Vector{Float64}     # scratch: per predictor
     eligible::Vector{Bool}           # scratch: per predictor
     log_shape::Vector{Float64}       # scratch: per group
@@ -53,15 +53,19 @@ function _FDSplit(prior::UniformSplitPrior, p::Int)
     return _FDSplit(:uniform, Float64[], nothing, Float64[], Bool[], Float64[])
 end
 function _FDSplit(prior::FixedSplitPrior, p::Int)
-    return _FDSplit(:fixed, Float64[log(w) for w in prior.weights], nothing, Float64[],
-        Bool[], Float64[])
+    return _FDSplit(
+        :fixed, Float64[log(w) for w in prior.weights], nothing, Float64[],
+        Bool[], Float64[]
+    )
 end
 function _FDSplit(prior::DirichletSplitPrior, p::Int)
     state = _SplitState(prior, p)
     # The proposal's log weights share the state's vector: an update changes
     # the weights the proposal reads.
-    return _FDSplit(:dirichlet, state.log_weights, state, fill(-Inf, p), zeros(Bool, p),
-        zeros(length(state.log_s)))
+    return _FDSplit(
+        :dirichlet, state.log_weights, state, fill(-Inf, p), zeros(Bool, p),
+        zeros(length(state.log_s))
+    )
 end
 
 #     _fd_weighted_available(rng, log_w, var, cut, ncuts, node) -> (v, l, r)
@@ -70,8 +74,10 @@ end
 # proportional to `exp(log_w[v])` among them, and its eligible range `l:(r -
 # 1)`. One uniform variate; the masses are summed in index order from the
 # largest, so that tiny weights neither underflow nor overflow.
-function _fd_weighted_available(rng::AbstractRNG, log_w::Vector{Float64},
-    var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, node::Integer)
+function _fd_weighted_available(
+        rng::AbstractRNG, log_w::Vector{Float64},
+        var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, node::Integer
+    )
     top = -Inf
     for v in eachindex(ncuts)
         l, r = _fd_split_range(var, cut, ncuts, node, v)
@@ -153,8 +159,11 @@ function _fd_binomial(rng::AbstractRNG, n::Float64, p::Float64)
 end
 
 function _fd_poisson(rng::AbstractRNG, mu::Float64)
-    (isfinite(mu) && mu >= 0) || throw(NumericalStateError(
-        "Poisson mean is not a nonnegative finite number: $mu"))
+    (isfinite(mu) && mu >= 0) || throw(
+        NumericalStateError(
+            "Poisson mean is not a nonnegative finite number: $mu"
+        )
+    )
     mu == 0 && return 0.0
     count = 0.0
     while mu > 16
@@ -185,12 +194,14 @@ _fd_logaddexp(a::Float64, b::Float64) =
 
 # A Dirichlet draw in logarithms from log shapes: log s_g = log G_g - log(sum
 # exp(log G)), with G_g ~ Gamma(shape_g), equal to its shape above 2^106.
-function _fd_log_rand_dirichlet!(rng::AbstractRNG, log_s::Vector{Float64},
-    log_shape::Vector{Float64})
+function _fd_log_rand_dirichlet!(
+        rng::AbstractRNG, log_s::Vector{Float64},
+        log_shape::Vector{Float64}
+    )
     top = -Inf
     for g in eachindex(log_shape)
         log_s[g] = log_shape[g] > _FD_LOG_HUGE ? log_shape[g] :
-                   _log_rand_gamma(rng, exp(log_shape[g]))
+            _log_rand_gamma(rng, exp(log_shape[g]))
         top = max(top, log_s[g])
     end
     total = 0.0
@@ -211,8 +222,10 @@ end
 # Marks in `eligible` the predictors with a cutpoint left at `node` and
 # returns the log of their total weight `e_u` and whether every predictor is
 # eligible (then `log_e` is not computed and is 0).
-function _fd_log_eligible!(eligible::Vector{Bool}, log_w::Vector{Float64},
-    var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, node::Integer)
+function _fd_log_eligible!(
+        eligible::Vector{Bool}, log_w::Vector{Float64},
+        var::AbstractVector, cut::AbstractVector, ncuts::AbstractVector, node::Integer
+    )
     top = -Inf
     all_eligible = true
     for v in eachindex(ncuts)
@@ -326,9 +339,12 @@ function _fd_step_leaf_variance!(s)
     tau2 = draw_leaf_variance(s.rng, shape, scale, count, sumsq)
     T = typeof(s.leaf_precision)
     precision = T(inv(tau2))
-    (isfinite(precision) && precision > 0) || throw(NumericalStateError(
-        "leaf precision $precision from the leaf variance draw $tau2 is not positive and " *
-        "finite in $T"))
+    (isfinite(precision) && precision > 0) || throw(
+        NumericalStateError(
+            "leaf precision $precision from the leaf variance draw $tau2 is not positive and " *
+                "finite in $T"
+        )
+    )
     s.leaf_variance = tau2
     s.leaf_precision = precision
     return nothing

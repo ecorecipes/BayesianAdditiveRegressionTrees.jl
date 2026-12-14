@@ -31,8 +31,10 @@ weight_matrix(tree, X::AbstractMatrix, tau) =
 noise(n, sigma, precision) = precision === nothing ? sigma^2 * one(zeros(n, n)) :
     sigma^2 * [i == j ? 1 / precision[i] : 0.0 for i in 1:n, j in 1:n]
 
-function log_marginal(Phi::AbstractMatrix, r::AbstractVector, sigma, sigma_mu;
-    precision = nothing)
+function log_marginal(
+        Phi::AbstractMatrix, r::AbstractVector, sigma, sigma_mu;
+        precision = nothing
+    )
     n = length(r)
     S = Symmetric(noise(n, sigma, precision) + sigma_mu^2 * (Phi * Phi'))
     F = cholesky(S)
@@ -40,8 +42,10 @@ function log_marginal(Phi::AbstractMatrix, r::AbstractVector, sigma, sigma_mu;
 end
 
 # The conditional mean of the leaf values: sigma_mu^2 Phi' S^-1 r.
-function leaf_mean(Phi::AbstractMatrix, r::AbstractVector, sigma, sigma_mu;
-    precision = nothing)
+function leaf_mean(
+        Phi::AbstractMatrix, r::AbstractVector, sigma, sigma_mu;
+        precision = nothing
+    )
     n = length(r)
     S = Symmetric(noise(n, sigma, precision) + sigma_mu^2 * (Phi * Phi'))
     return sigma_mu^2 * (Phi' * (cholesky(S) \ r))
@@ -69,8 +73,10 @@ nothing` the bandwidth has the Exponential(`rate`) prior and is integrated on
 `precision = p`, observation i has noise variance `sigma^2 / p_i` (a tempered
 likelihood with weights is `p = temperature .* weights`).
 """
-function one_tree_posterior(X, y, probes; sigma, sigma_mu, alpha, beta, tau = nothing,
-    rate = 10.0, nc = 2000, nu = 200, precision = nothing)
+function one_tree_posterior(
+        X, y, probes; sigma, sigma_mu, alpha, beta, tau = nothing,
+        rate = 10.0, nc = 2000, nu = 200, precision = nothing
+    )
     n, P = size(X)
     q0 = alpha
     q1 = alpha * 2.0^(-beta)
@@ -88,7 +94,7 @@ function one_tree_posterior(X, y, probes; sigma, sigma_mu, alpha, beta, tau = no
         # Cutpoint density 1, column probability 1/P, bandwidth by its quantile
         # midpoints (equal prior mass 1/nu each), cutpoint step 1/nc.
         lw = log(q0) + 2 * log1p(-q1) - log(P) - log(nc) - log(length(taus)) +
-             log_marginal(Phi, y, sigma, sigma_mu; precision)
+            log_marginal(Phi, y, sigma, sigma_mu; precision)
         m = leaf_mean(Phi, y, sigma, sigma_mu; precision)
         push!(logs, lw)
         push!(fs, weight_matrix(tree, probes, t) * m)

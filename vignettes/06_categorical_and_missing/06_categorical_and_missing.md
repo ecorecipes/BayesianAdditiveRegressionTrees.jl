@@ -25,11 +25,16 @@ strategies for missing values. The map is fitted on the training rows
 and applied unchanged at prediction, and it is recorded in the fit and
 in its model fingerprint.
 
-This vignette covers the parts of the roadmap’s “categorical predictors
-and missing data” that exist: dummy and ordered coding and train-fitted
-imputation with or without indicators. Routing missing values inside
-each split (BARTm) and subset rules on categorical levels are planned
-for a later milestone.
+This vignette covers the preprocessing path in `bart`: dummy and ordered
+coding and train-fitted imputation with or without missingness
+indicators (per-chain hot-deck imputation is also available via
+`missing_values = :hotdeck`). Native subset rules on categorical levels
+(`bart_flex`) and routing missing values inside each split (`bart_mia`,
+missingness incorporated in attributes) are covered in [vignette 19
+(Categorical subsets, networks and varying
+coefficients)](../19_categorical_subsets/19_categorical_subsets.md) and
+[vignette 20 (Missing data, variable selection and
+interactions)](../20_missing_data_selection/20_missing_data_selection.md).
 
 ## Setup
 
@@ -50,9 +55,11 @@ The predictors are $x \sim U(0, 1)$, a colour (red, green or blue with
 probabilities 0.5, 0.3 and 0.2), an ordered size (S, M or L, equally
 likely), $w \sim U(0, 1)$ and an irrelevant $z \sim U(0, 1)$:
 
-$$f = 2 \sin(2\pi x) + 1.5\,[\text{red}] - [\text{blue}]
+$$
+f = 2 \sin(2\pi x) + 1.5\,[\text{red}] - [\text{blue}]
     + 0.75\,(\text{code(size)} - 1) + 2 w, \qquad
-y = f + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, 0.5^2),$$
+y = f + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, 0.5^2),
+$$
 
 with code(S, M, L) = 1, 2, 3. Then $w$ is hidden: with probability 0.5
 when the colour is blue and 0.1 otherwise. Whether $w$ is missing

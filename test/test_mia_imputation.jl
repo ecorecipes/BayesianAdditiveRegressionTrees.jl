@@ -60,7 +60,7 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
     @testset "mean imputation" begin
         rng = Xoshiro(14)
         n = 60
-        X = Matrix{Union{Missing,Float64}}(rand(rng, n, 3))
+        X = Matrix{Union{Missing, Float64}}(rand(rng, n, 3))
         y = 3 .* X[:, 1] .+ X[:, 2] .+ 0.1 .* randn(rng, n)
         X[1:10, 1] .= missing
         X[5:7, 3] .= missing
@@ -68,7 +68,7 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         # (Compared with a tolerance: the two sums may be reduced in different
         # orders on different processors; the fills below use the stored means.)
         @test fit.imputation_means ≈
-              [sum(skipmissing(X[:, j])) / count(!ismissing, X[:, j]) for j in 1:3] rtol = 1e-14
+            [sum(skipmissing(X[:, j])) / count(!ismissing, X[:, j]) for j in 1:3] rtol = 1.0e-14
         means = fit.imputation_means
         @test fit.names == ["x1", "x2", "x3"]
         @test !any(isnan, fit.design.X)
@@ -82,7 +82,7 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         tbl = (x1 = X[:, 1], x2 = X[:, 2], x3 = X[:, 3])
         tfit = bart_mia(tbl, y; ntrees = 5, nburn = 10, nsave = 10, seed = 1, impute_mean = true)
         @test predict(tfit, (x1 = [missing], x2 = [0.2], x3 = [0.4])) ==
-              predict(tfit, (x1 = [means[1]], x2 = [0.2], x3 = [0.4]))
+            predict(tfit, (x1 = [means[1]], x2 = [0.2], x3 = [0.4]))
         @test_throws ArgumentError predict(tfit, (x2 = [0.2], x1 = [missing], x3 = [0.4]))
         # Errors: with indicators, and a column with no observed value.
         @test_throws ArgumentError bart_mia(X, y; impute_mean = true, missing_indicators = true)
@@ -104,28 +104,34 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         # One leaf: every missing value becomes the mean of the column's
         # observed values (all pairs are out of bag together in some tree).
         Z = [1.0 0.0; 2.0 NaN; 4.0 1.0; NaN 3.0; 7.0 5.0; 3.0 NaN]
-        out = BART._rf_impute(OneLeafBackend(), Xoshiro(1), Z, [1.0, 2, 3, 4, 5, 6], false;
-            iterations = 2, ntree = 300)
+        out = BART._rf_impute(
+            OneLeafBackend(), Xoshiro(1), Z, [1.0, 2, 3, 4, 5, 6], false;
+            iterations = 2, ntree = 300
+        )
         @test out[[1, 2, 3, 5, 6], 1] == Z[[1, 2, 3, 5, 6], 1]
-        @test isapprox(out[4, 1], (1 + 2 + 4 + 7 + 3) / 5; rtol = 1e-14)
-        @test isapprox(out[2, 2], (0 + 1 + 3 + 5) / 4; rtol = 1e-14)
-        @test isapprox(out[6, 2], (0 + 1 + 3 + 5) / 4; rtol = 1e-14)
+        @test isapprox(out[4, 1], (1 + 2 + 4 + 7 + 3) / 5; rtol = 1.0e-14)
+        @test isapprox(out[2, 2], (0 + 1 + 3 + 5) / 4; rtol = 1.0e-14)
+        @test isapprox(out[6, 2], (0 + 1 + 3 + 5) / 4; rtol = 1.0e-14)
         # Cells of a fixed partition (column 3): the mean of the observed
         # values in the missing row's cell; a row whose cell has no observed
         # value keeps its median start.
         Z = [1.0 0 1; 2.0 1 1; NaN 2 1; 10.0 3 2; 20.0 4 2; NaN 5 2; NaN 6 3; 5.0 7 4]
         b = CellBackend(3, 3, 2, Vector{Int}[])
-        out = BART._rf_impute(b, Xoshiro(2), Z, collect(1.0:8.0), false; iterations = 1,
-            ntree = 400)
-        @test isapprox(out[3, 1], 1.5; rtol = 1e-14)
-        @test isapprox(out[6, 1], 15.0; rtol = 1e-14)
+        out = BART._rf_impute(
+            b, Xoshiro(2), Z, collect(1.0:8.0), false; iterations = 1,
+            ntree = 400
+        )
+        @test isapprox(out[3, 1], 1.5; rtol = 1.0e-14)
+        @test isapprox(out[6, 1], 15.0; rtol = 1.0e-14)
         @test out[7, 1] == BART._mia_median([1.0, 2.0, 10.0, 20.0, 5.0])
         @test length(b.grown) == 400
         # Median start, and a complete matrix is returned unchanged.
         @test BART._mia_median([3.0, 1.0, 2.0]) == 2.0
         @test BART._mia_median([4.0, 1.0, 2.0, 3.0]) == 2.5
-        @test BART._rf_impute(OneLeafBackend(), Xoshiro(1), [1.0 2; 3 4], [1.0, 2], false;
-            iterations = 1, ntree = 1) == [1.0 2; 3 4]
+        @test BART._rf_impute(
+            OneLeafBackend(), Xoshiro(1), [1.0 2; 3 4], [1.0, 2], false;
+            iterations = 1, ntree = 1
+        ) == [1.0 2; 3 4]
     end
 
     @testset "out-of-bag proximity: the package's normalisation" begin
@@ -137,8 +143,10 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         Z = hcat(Float64.(mod.(1:n, 3)), collect(1.0:n), Float64.(1:n .> 6))
         b = CellBackend(1, 3, 2, Vector{Int}[])
         targets = [2, 5, 11]
-        prox = BART._oob_proximity(b, Xoshiro(9), Z, zeros(n), false, targets; ntree = 50,
-            mtry = 1, min_leaf = 1)
+        prox = BART._oob_proximity(
+            b, Xoshiro(9), Z, zeros(n), false, targets; ntree = 50,
+            mtry = 1, min_leaf = 1
+        )
         for (r, i) in enumerate(targets), k in 1:n
             both = 0
             same = 0
@@ -173,7 +181,7 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         @test out == [1.0 1.0; 2.0 4.0; 6.0 6.0; 8.0 8.0]
         # maxiter = 1 returns the first pass.
         @test BART._miss_forest(FirstFeatureBackend(), Xoshiro(1), Z; maxiter = 1, ntree = 2) ==
-              out
+            out
         # A column missing everywhere is left alone and not used; a column
         # without another usable column keeps its observed mean.
         Z = [1.0 NaN; NaN NaN; 3.0 NaN]
@@ -187,11 +195,13 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         X = rand(rng, n, 4)
         X[:, 2] .= X[:, 1] .+ 0.01 .* randn(rng, n)   # x2 is nearly x1
         y = 5 .* X[:, 1] .+ X[:, 3] .+ 0.1 .* randn(rng, n)
-        Xm = Matrix{Union{Missing,Float64}}(X)
+        Xm = Matrix{Union{Missing, Float64}}(X)
         miss = 1:6:n
         Xm[miss, 1] .= missing
-        fit = bart_mia(Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5, impute_forest = true,
-            missing_indicators = true, forest_options = (ntree = 60, iterations = 2))
+        fit = bart_mia(
+            Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5, impute_forest = true,
+            missing_indicators = true, forest_options = (ntree = 60, iterations = 2)
+        )
         @test fit.names == ["x1", "x2", "x3", "x4", "x1_imp", "M_x1"]
         @test fit.imputed_sources == [1] && fit.indicator_sources == [1]
         copies = fit.design.X[:, 5]
@@ -203,18 +213,22 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         err = copies[miss] .- X[miss, 1]
         @test sqrt(sum(abs2, err) / length(miss)) < 0.15
         # The seed reproduces the copies; another seed changes them.
-        again = bart_mia(Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5,
+        again = bart_mia(
+            Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5,
             impute_forest = true, missing_indicators = true,
-            forest_options = (ntree = 60, iterations = 2))
+            forest_options = (ntree = 60, iterations = 2)
+        )
         @test again.design.X[:, 5] == copies
-        other = bart_mia(Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6,
+        other = bart_mia(
+            Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 6,
             impute_forest = true, missing_indicators = true,
-            forest_options = (ntree = 60, iterations = 2))
+            forest_options = (ntree = 60, iterations = 2)
+        )
         @test other.design.X[miss, 5] != copies[miss]
         # Prediction: copies of present values are the values; missing ones
         # come from the chained imputer, reproducibly by default and from the
         # rng when one is given.
-        Xn = Matrix{Union{Missing,Float64}}(X[1:4, :])
+        Xn = Matrix{Union{Missing, Float64}}(X[1:4, :])
         Xn[2, 1] = missing
         rows = BART._mia_new_rows(fit.design, Xn)
         @test rows[[1, 3, 4], 5] == X[[1, 3, 4], 1]
@@ -236,8 +250,10 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         # Mean and forest together: originals mean-filled, copies from the
         # forest; at prediction the copies of missing values are imputed (not
         # the mean fill).
-        both = bart_mia(Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5,
-            impute_forest = true, impute_mean = true, forest_options = (ntree = 60, iterations = 2))
+        both = bart_mia(
+            Xm, y; ntrees = 5, nburn = 10, nsave = 10, seed = 5,
+            impute_forest = true, impute_mean = true, forest_options = (ntree = 60, iterations = 2)
+        )
         @test both.names == ["x1", "x2", "x3", "x4", "x1_imp"]
         @test both.design.X[:, 5] == copies
         brow = BART._mia_new_rows(both.design, Xn)
@@ -245,21 +261,29 @@ BayesianAdditiveRegressionTrees._forest_predict(::FirstFeatureBackend, tree, X) 
         @test brow[2, 5] != both.imputation_means[1]
         # A probit outcome uses classification forests of the labels.
         labels = Int.(y .> BART._mia_median(y))
-        pfit = bart_mia(Xm, labels; outcome = ProbitOutcome(), ntrees = 5, nburn = 10,
+        pfit = bart_mia(
+            Xm, labels; outcome = ProbitOutcome(), ntrees = 5, nburn = 10,
             nsave = 10, seed = 5, impute_forest = true,
-            forest_options = (ntree = 40, iterations = 1))
+            forest_options = (ntree = 40, iterations = 1)
+        )
         @test pfit.names[end] == "x1_imp" && !any(isnan, pfit.design.X[:, end])
         # Nothing to impute: a warning, and no copy.
-        @test_logs (:warn, r"no training predictor has a missing value") bart_mia(X, y;
-            ntrees = 2, nburn = 1, nsave = 1, seed = 1, impute_forest = true)
+        @test_logs (:warn, r"no training predictor has a missing value") bart_mia(
+            X, y;
+            ntrees = 2, nburn = 1, nsave = 1, seed = 1, impute_forest = true
+        )
         # Errors: a column with no observed value; bad options; no backend.
         Xe = copy(Xm)
         Xe[:, 4] .= missing
         @test_throws ArgumentError bart_mia(Xe, y; impute_forest = true)
-        @test_throws ArgumentError bart_mia(Xm, y; impute_forest = true,
-            forest_options = (trees = 3,))
-        @test_throws ArgumentError bart_mia(Xm, y; impute_forest = true,
-            forest_options = (ntree = 0,))
+        @test_throws ArgumentError bart_mia(
+            Xm, y; impute_forest = true,
+            forest_options = (trees = 3,)
+        )
+        @test_throws ArgumentError bart_mia(
+            Xm, y; impute_forest = true,
+            forest_options = (ntree = 0,)
+        )
         saved = BART._FOREST_BACKEND[]
         try
             BART._FOREST_BACKEND[] = nothing

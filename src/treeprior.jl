@@ -14,13 +14,16 @@
 
 @noinline _throw_rule_node(node, variable, cutpoint) = error(
     "invalid tree state: the rule ($variable, $cutpoint) of node $node is not a legal " *
-    "rule of that node")
+        "rule of that node"
+)
 
 # log pi_u(v, c) for a legal rule: variable `v` with probability
 # `w_v / sum of the weights of V_u`, then one of its `count` legal cutpoints
 # uniformly. Not `1 / (number of legal pairs)`.
-@inline function _log_rule_prior(prior::TreePrior, variable::Integer, count::Integer,
-    weight_sum::Float64)
+@inline function _log_rule_prior(
+        prior::TreePrior, variable::Integer, count::Integer,
+        weight_sum::Float64
+    )
     lw = prior.log_weights
     lw === nothing && return log(1.0 / weight_sum) - log(count)
     return (lw[variable] - weight_sum) - log(count)
@@ -68,7 +71,7 @@ julia> split_probability(prior, 1)     # nominal value at depth 1, not used at t
 function node_split_probability(state::TreeState, prior::TreePrior, node::Integer)
     _in_use(state.tree, node) || _throw_state_node(node)
     return state.splittable[node] ?
-           _node_split(prior, state.tree.depth[node], state.count[node]) : 0.0
+        _node_split(prior, state.tree.depth[node], state.count[node]) : 0.0
 end
 
 """
@@ -113,18 +116,25 @@ julia> rule_log_prior(state, data, prior, 1, 2, 2)
 -Inf
 ```
 """
-function rule_log_prior(state::TreeState, data::BARTData, prior::TreePrior, node::Integer,
-    variable::Integer, cutpoint::Integer)
+function rule_log_prior(
+        state::TreeState, data::BARTData, prior::TreePrior, node::Integer,
+        variable::Integer, cutpoint::Integer
+    )
     _in_use(state.tree, node) || _throw_state_node(node)
     p = size(data.bins, 2)
     _check_prior_weights(prior, p)
-    (1 <= variable <= p) || throw(ArgumentError(
-        "variable must be a predictor index in 1:$p, got $(repr(variable))"))
+    (1 <= variable <= p) || throw(
+        ArgumentError(
+            "variable must be a predictor index in 1:$p, got $(repr(variable))"
+        )
+    )
     legal_first = zeros(Int32, p)
     legal_count = zeros(Int32, p)
     ncuts = _grid_sizes(data)
-    _, weight_sum = _enumerate_node!(legal_first, legal_count, _histogram_scratch(data),
-        data.bins, ncuts, state.tree, node, _node_rows(state, node), prior)
+    _, weight_sum = _enumerate_node!(
+        legal_first, legal_count, _histogram_scratch(data),
+        data.bins, ncuts, state.tree, node, _node_rows(state, node), prior
+    )
     count = Int(legal_count[variable])
     first = Int(legal_first[variable])
     (count > 0 && first <= cutpoint < first + count) || return -Inf
@@ -187,16 +197,20 @@ julia> logprior(tree, data, prior)                    # deeper than max_depth
 function logprior(state::TreeState, data::BARTData, prior::TreePrior)
     p = size(data.bins, 2)
     _check_prior_weights(prior, p)
-    return _logprior!(zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data), state,
-        data.bins, prior, _grid_sizes(data))
+    return _logprior!(
+        zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data), state,
+        data.bins, prior, _grid_sizes(data)
+    )
 end
 
 logprior(tree::Tree, data::BARTData, prior::TreePrior) =
     logprior(TreeState(tree, data, prior), data, prior)
 
-function _logprior!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, state::TreeState, bins::AbstractMatrix, prior::TreePrior,
-    ncuts::Vector{Int32})
+function _logprior!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}, state::TreeState, bins::AbstractMatrix, prior::TreePrior,
+        ncuts::Vector{Int32}
+    )
     tree = state.tree
     # The globally conditioned prior is zero outside its support.
     _in_support(state, prior) || return -Inf
@@ -211,14 +225,18 @@ function _logprior!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
             continue
         end
         state.splittable[node] || return -Inf
-        _, weight_sum = _enumerate_node!(legal_first, legal_count, hist, bins, ncuts, tree,
-            node, _node_rows(state, node), prior)
+        _, weight_sum = _enumerate_node!(
+            legal_first, legal_count, hist, bins, ncuts, tree,
+            node, _node_rows(state, node), prior
+        )
         variable = tree.variable[node]
         count = Int(legal_count[variable])
         first = Int(legal_first[variable])
         (count > 0 && first <= tree.cutpoint[node] < first + count) || return -Inf
-        total += log(split) + _log_rule_prior(prior, variable, count,
-            _prior_weight_sum(prior, ncuts, weight_sum))
+        total += log(split) + _log_rule_prior(
+            prior, variable, count,
+            _prior_weight_sum(prior, ncuts, weight_sum)
+        )
     end
     return total
 end
@@ -229,8 +247,10 @@ end
 # as an integer, which is exactly uniform; otherwise by inversion over the
 # normalized weights `exp(log w_v - weight_sum)` in variable order, with the
 # last eligible variable absorbing the rounding of the cumulative sum.
-function _draw_rule(rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, nvariables::Int, weight_sum::Float64)
+function _draw_rule(
+        rng::AbstractRNG, prior::TreePrior, legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, nvariables::Int, weight_sum::Float64
+    )
     variable = _draw_variable(rng, prior, legal_count, nvariables, weight_sum)
     return (variable, _draw_cutpoint(rng, legal_first, legal_count, variable))
 end
@@ -238,8 +258,10 @@ end
 # The two halves of `_draw_rule`: the variable needs only which counts are
 # positive; the cutpoint needs the range of the variable drawn, which the
 # lazy enumeration computes in between (partitions.jl).
-function _draw_variable(rng::AbstractRNG, prior::TreePrior, legal_count::Vector{Int32},
-    nvariables::Int, weight_sum::Float64)
+function _draw_variable(
+        rng::AbstractRNG, prior::TreePrior, legal_count::Vector{Int32},
+        nvariables::Int, weight_sum::Float64
+    )
     variable = 0
     lw = prior.log_weights
     if lw === nothing
@@ -264,9 +286,11 @@ function _draw_variable(rng::AbstractRNG, prior::TreePrior, legal_count::Vector{
     return Int32(variable)
 end
 
-@inline function _draw_cutpoint(rng::AbstractRNG, legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, variable::Integer)
-    cutpoint = Int(legal_first[variable]) + rand(rng, 0:Int(legal_count[variable])-1)
+@inline function _draw_cutpoint(
+        rng::AbstractRNG, legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, variable::Integer
+    )
+    cutpoint = Int(legal_first[variable]) + rand(rng, 0:(Int(legal_count[variable]) - 1))
     return Int32(cutpoint)
 end
 
@@ -308,10 +332,16 @@ julia> validate_state(state, data, TreePrior()) && isfinite(logprior(state, data
 true
 ```
 """
-function draw_tree(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior;
-    capacity = nothing) where {T}
-    prior.grid && throw(NotImplementedError("constraint_policy of draw_tree",
-        repr(prior.constraint_policy), ":local_legal_rule_prior"))
+function draw_tree(
+        rng::AbstractRNG, data::BARTData{T}, prior::TreePrior;
+        capacity = nothing
+    ) where {T}
+    prior.grid && throw(
+        NotImplementedError(
+            "constraint_policy of draw_tree",
+            repr(prior.constraint_policy), ":local_legal_rule_prior"
+        )
+    )
     state = TreeState(data, prior; capacity = capacity)
     tree = state.tree
     bins = data.bins
@@ -327,19 +357,27 @@ function draw_tree(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior;
         state.splittable[node] || continue
         depth = Int(tree.depth[node])
         rand(rng) < split_probability(prior, depth) || continue
-        nvariables, weight_sum = _enumerate_legal!(legal_first, legal_count, hist, bins,
-            _node_rows(state, node), prior, depth)
-        variable, cutpoint = _draw_rule(rng, prior, legal_first, legal_count, nvariables,
-            weight_sum)
+        nvariables, weight_sum = _enumerate_legal!(
+            legal_first, legal_count, hist, bins,
+            _node_rows(state, node), prior, depth
+        )
+        variable, cutpoint = _draw_rule(
+            rng, prior, legal_first, legal_count, nvariables,
+            weight_sum
+        )
         count = Int(state.count[node])
-        nleft = _split_into!(scratch, state.indices, Int(state.first[node]), count, bins,
-            variable, cutpoint)
+        nleft = _split_into!(
+            scratch, state.indices, Int(state.first[node]), count, bins,
+            variable, cutpoint
+        )
         left_splittable =
             _has_legal_rule(bins, view(scratch, 1:nleft), prior, depth + 1, hist)
         right_splittable =
-            _has_legal_rule(bins, view(scratch, nleft+1:count), prior, depth + 1, hist)
-        l, r = _apply_grow!(state, node, variable, cutpoint, scratch, nleft,
-            left_splittable, right_splittable, empty, empty)
+            _has_legal_rule(bins, view(scratch, (nleft + 1):count), prior, depth + 1, hist)
+        l, r = _apply_grow!(
+            state, node, variable, cutpoint, scratch, nleft,
+            left_splittable, right_splittable, empty, empty
+        )
         push!(stack, r)
         push!(stack, l)
     end

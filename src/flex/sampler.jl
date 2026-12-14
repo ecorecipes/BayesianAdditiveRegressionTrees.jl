@@ -57,7 +57,7 @@ mutable struct _FlexEnsemble
     const mu0::Float64
     const trees::Vector{_FlexTree}
     const leafof::Vector{Vector{Int32}}
-    const sparse::Union{Nothing,_FlexSparse}
+    const sparse::Union{Nothing, _FlexSparse}
 end
 
 # The variance ensemble of the heteroskedastic model (src/flex/variance.jl):
@@ -71,7 +71,7 @@ mutable struct _FlexVariance
     const counts::Vector{Int}
 end
 
-mutable struct _FlexSampler{R<:AbstractRNG}
+mutable struct _FlexSampler{R <: AbstractRNG}
     const rng::R
     const codes::Matrix{Int32}
     const y::Vector{Float64}
@@ -97,13 +97,15 @@ mutable struct _FlexSampler{R<:AbstractRNG}
     const w::Vector{Float64}
     const model::Symbol
     const labels::Vector{Bool}
-    variance::Union{Nothing,_FlexVariance}
+    variance::Union{Nothing, _FlexVariance}
 end
 
-function _FlexSampler(rng::AbstractRNG, codes::Matrix{Int32}, y::Vector{Float64},
-    ensembles::Vector{_FlexEnsemble}, sigma2::Float64, nu::Float64, lambda::Float64;
-    fixed_sigma::Bool = false, model::Symbol = :gaussian, labels::Vector{Bool} = Bool[],
-    variance::Union{Nothing,_FlexVariance} = nothing)
+function _FlexSampler(
+        rng::AbstractRNG, codes::Matrix{Int32}, y::Vector{Float64},
+        ensembles::Vector{_FlexEnsemble}, sigma2::Float64, nu::Float64, lambda::Float64;
+        fixed_sigma::Bool = false, model::Symbol = :gaussian, labels::Vector{Bool} = Bool[],
+        variance::Union{Nothing, _FlexVariance} = nothing
+    )
     n = length(y)
     model in (:gaussian, :probit, :logit) || error("internal: flex model $model")
     model === :gaussian || length(labels) == n || error("internal: labels")
@@ -119,28 +121,38 @@ function _FlexSampler(rng::AbstractRNG, codes::Matrix{Int32}, y::Vector{Float64}
         end
     end
     p = size(codes, 2)
-    s = _FlexSampler(rng, codes, y, residual, ensembles, sigma2, nu, lambda, fixed_sigma,
+    s = _FlexSampler(
+        rng, codes, y, residual, ensembles, sigma2, nu, lambda, fixed_sigma,
         _FlexContext(p), Float64[], Float64[], zeros(Int, 4), Int32[], Int32[], Int32[],
-        Float64[], ones(n), model, labels, nothing)
+        Float64[], ones(n), model, labels, nothing
+    )
     variance === nothing || _flex_attach_variance!(s, variance)
     return s
 end
 
-function _flex_ensemble(prior::_FlexRulePrior, z::Vector{Float64}, ntrees::Integer,
-    tau::Float64, mu0::Float64; sparse::Union{Nothing,_FlexSparse} = nothing)
-    return _FlexEnsemble(prior, z, tau, mu0, [_FlexTree() for _ in 1:ntrees],
-        [Int32[] for _ in 1:ntrees], sparse)
+function _flex_ensemble(
+        prior::_FlexRulePrior, z::Vector{Float64}, ntrees::Integer,
+        tau::Float64, mu0::Float64; sparse::Union{Nothing, _FlexSparse} = nothing
+    )
+    return _FlexEnsemble(
+        prior, z, tau, mu0, [_FlexTree() for _ in 1:ntrees],
+        [Int32[] for _ in 1:ntrees], sparse
+    )
 end
 
-@inline function _flex_log_marginal(s1::Float64, s2::Float64, sigma2::Float64, tau::Float64,
-    mu0::Float64)
+@inline function _flex_log_marginal(
+        s1::Float64, s2::Float64, sigma2::Float64, tau::Float64,
+        mu0::Float64
+    )
     P = 1 / tau^2 + s2 / sigma2
     Theta = mu0 / tau^2 + s1 / sigma2
     return -log(tau) - mu0^2 / (2 * tau^2) - log(P) / 2 + Theta^2 / (2 * P)
 end
 
-function _flex_count_growable(s::_FlexSampler, ens::_FlexEnsemble, tree::_FlexTree,
-    leaves::Vector{Int32})
+function _flex_count_growable(
+        s::_FlexSampler, ens::_FlexEnsemble, tree::_FlexTree,
+        leaves::Vector{Int32}
+    )
     out = s.growable
     empty!(out)
     for leaf in leaves
@@ -192,8 +204,10 @@ function _flex_structure_step!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
         p_u = _flex_split_probability(s.ctx, tree, u, prior)
         v, c, sub, A = _flex_draw_rule(rng, s.ctx, prior, ens.sparse)
         value_u = tree.value[u]
-        sibling_leaf = u != 1 && _flex_isleaf(tree,
-            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]])
+        sibling_leaf = u != 1 && _flex_isleaf(
+            tree,
+            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]]
+        )
         l, r = _flex_grow!(tree, u, v, c, sub, A)
         # Children inherit the parent's value so that the partial residual
         # is unchanged while the statistics are gathered.
@@ -207,9 +221,9 @@ function _flex_structure_step!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
         q_rev = (nG_new > 0 ? 0.5 : 1.0) / nC_new
         q_fwd = (nC > 0 ? 0.5 : 1.0) / nG
         log_ratio = _flex_log_marginal(l1, l2, sigma2, tau, mu0) +
-                    _flex_log_marginal(r1, r2, sigma2, tau, mu0) -
-                    _flex_log_marginal(l1 + r1, l2 + r2, sigma2, tau, mu0) +
-                    log(p_u) + log1p(-p_l) + log1p(-p_r) - log1p(-p_u) + log(q_rev) - log(q_fwd)
+            _flex_log_marginal(r1, r2, sigma2, tau, mu0) -
+            _flex_log_marginal(l1 + r1, l2 + r2, sigma2, tau, mu0) +
+            log(p_u) + log1p(-p_l) + log1p(-p_r) - log1p(-p_u) + log(q_rev) - log(q_fwd)
         s.counts[1] += 1
         if log(rand(rng)) < log_ratio
             s.counts[2] += 1
@@ -230,16 +244,18 @@ function _flex_structure_step!(s::_FlexSampler, ens::_FlexEnsemble, t::Int)
         p_l = _flex_split_probability(s.ctx, tree, l, prior)
         p_r = _flex_split_probability(s.ctx, tree, r, prior)
         l1, l2, r1, r2 = _flex_children_stats(s, ens, t, l, r)
-        sibling_leaf = u != 1 && _flex_isleaf(tree,
-            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]])
+        sibling_leaf = u != 1 && _flex_isleaf(
+            tree,
+            tree.left[tree.parent[u]] == u ? tree.right[tree.parent[u]] : tree.left[tree.parent[u]]
+        )
         nG_new = nG - (p_l > 0) - (p_r > 0) + 1
         nC_new = nC - 1 + (sibling_leaf ? 1 : 0)
         q_rev = (nC_new > 0 ? 0.5 : 1.0) / nG_new
         q_fwd = (nG > 0 ? 0.5 : 1.0) / nC
         log_ratio = _flex_log_marginal(l1 + r1, l2 + r2, sigma2, tau, mu0) -
-                    _flex_log_marginal(l1, l2, sigma2, tau, mu0) -
-                    _flex_log_marginal(r1, r2, sigma2, tau, mu0) +
-                    log1p(-p_u) - log(p_u) - log1p(-p_l) - log1p(-p_r) + log(q_rev) - log(q_fwd)
+            _flex_log_marginal(l1, l2, sigma2, tau, mu0) -
+            _flex_log_marginal(r1, r2, sigma2, tau, mu0) +
+            log1p(-p_u) - log(p_u) - log1p(-p_l) - log1p(-p_r) + log(q_rev) - log(q_fwd)
         s.counts[3] += 1
         if log(rand(rng)) < log_ratio
             s.counts[4] += 1
@@ -266,8 +282,10 @@ function _flex_rows_stats_parent(s::_FlexSampler, ens::_FlexEnsemble, t::Int, u:
 end
 
 # Statistics of the rows of two sibling leaves.
-function _flex_children_stats(s::_FlexSampler, ens::_FlexEnsemble, t::Int, l::Integer,
-    r::Integer)
+function _flex_children_stats(
+        s::_FlexSampler, ens::_FlexEnsemble, t::Int, l::Integer,
+        r::Integer
+    )
     tree = ens.trees[t]
     leafof = ens.leafof[t]
     z = ens.z
@@ -370,8 +388,10 @@ function _flex_iterate!(s::_FlexSampler)
 end
 
 # The value of ensemble r's sum of trees at every row of `codes`.
-function _flex_ensemble_values(ens::_FlexEnsemble, trees::Vector{_FlexTree},
-    codes::AbstractMatrix{Int32})
+function _flex_ensemble_values(
+        ens::_FlexEnsemble, trees::Vector{_FlexTree},
+        codes::AbstractMatrix{Int32}
+    )
     n = size(codes, 1)
     out = zeros(n)
     for tree in trees

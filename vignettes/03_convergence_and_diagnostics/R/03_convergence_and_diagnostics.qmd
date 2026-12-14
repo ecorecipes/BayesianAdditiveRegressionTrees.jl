@@ -56,10 +56,13 @@ dim(x)
 
 ## A short run
 
+`wbart`'s `sigma` holds every iteration including the `nskip` burn-in draws, so
+the burn-in prefix is dropped before computing diagnostics.
+
 ```{r}
 set.seed(1)
 short <- quiet_wbart(x, y, nskip = 20, ndpost = 100)
-effectiveSize(mcmc(short$sigma))
+effectiveSize(mcmc(short$sigma[-(1:20)]))
 ```
 
 ## Four chains
@@ -69,13 +72,13 @@ chains <- lapply(1:4, function(chain) {
   set.seed(100 + chain)
   quiet_wbart(x, y, x.test = x[1:5, ], nskip = 1000, ndpost = 1000)
 })
-sigma_chains <- mcmc.list(lapply(chains, function(fit) mcmc(fit$sigma)))
+sigma_chains <- mcmc.list(lapply(chains, function(fit) mcmc(fit$sigma[-(1:1000)])))
 gelman.diag(sigma_chains)
 effectiveSize(sigma_chains)
 ```
 
 ```{r}
-matplot(sapply(chains, function(fit) fit$sigma), type = "l", lty = 1,
+matplot(sapply(chains, function(fit) fit$sigma[-(1:1000)]), type = "l", lty = 1,
         xlab = "saved draw", ylab = "sigma")
 ```
 

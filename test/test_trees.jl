@@ -114,14 +114,18 @@ end
         @test_throws ArgumentError("node must be the id of a node in use, got 0") grow!(tree, 0, 1, 1)
         @test_throws ArgumentError("node must be the id of a node in use, got 400") prune!(tree, 400)
         @test_throws ArgumentError(
-            "variable and cutpoint must be integers in 1:2147483647, got variable = 0 and cutpoint = 1") grow!(tree, 2, 0, 1)
+            "variable and cutpoint must be integers in 1:2147483647, got variable = 0 and cutpoint = 1"
+        ) grow!(tree, 2, 0, 1)
         @test_throws ArgumentError(
-            "variable and cutpoint must be integers in 1:2147483647, got variable = 1 and cutpoint = -2") grow!(tree, 2, 1, -2)
+            "variable and cutpoint must be integers in 1:2147483647, got variable = 1 and cutpoint = -2"
+        ) grow!(tree, 2, 1, -2)
         @test_throws ArgumentError(
-            "node must be an internal node whose two children are leaves, got 2") prune!(tree, 2)
+            "node must be an internal node whose two children are leaves, got 2"
+        ) prune!(tree, 2)
         grow!(tree, 2, 1, 1)
         @test_throws ArgumentError(
-            "node must be an internal node whose two children are leaves, got 1") prune!(tree, 1)
+            "node must be an internal node whose two children are leaves, got 1"
+        ) prune!(tree, 1)
         # A failed call changes nothing.
         @test validate_tree(tree)
         @test tree_key(tree) == "(1:1 (1:1 . .) .)"
@@ -237,8 +241,10 @@ end
             tree = Tree()
             for _ in 1:rand(rng, 0:8)
                 variable = rand(rng, [1, 2, 4])
-                grow!(tree, rand(rng, collect(leaves(tree))), variable,
-                    rand(rng, eachindex(data.cutpoints[variable])))
+                grow!(
+                    tree, rand(rng, collect(leaves(tree))), variable,
+                    rand(rng, eachindex(data.cutpoints[variable]))
+                )
             end
             leaf_ids = leaf_nodes(tree, data)
             @test leaf_ids isa Vector{Int32} && length(leaf_ids) == n
@@ -254,7 +260,7 @@ end
             for i in 1:30, j in 1:p
                 isempty(data.cutpoints[j]) && continue
                 c = rand(rng, data.cutpoints[j])
-                Xnew[i, j] = rand(rng, (c, nextfloat(c), prevfloat(c), -1e9, 1e9, Xnew[i, j]))
+                Xnew[i, j] = rand(rng, (c, nextfloat(c), prevfloat(c), -1.0e9, 1.0e9, Xnew[i, j]))
             end
             new_ids = leaf_nodes(tree, data, Xnew)
             @test new_ids == [leaf_node_reference(tree, data, Xnew[i, :]) for i in 1:30]
@@ -262,7 +268,7 @@ end
 
         # A root-only tree sends everything to the root.
         @test all(==(1), leaf_nodes(Tree(), data))
-        @test leaf_node_reference(Tree(), data, [1e300, -1e300, 0.0, 0.0]) == 1
+        @test leaf_node_reference(Tree(), data, [1.0e300, -1.0e300, 0.0, 0.0]) == 1
 
         # Equality goes left, the next float goes right.
         one_column = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), [1.0, 2.0, 4.0, 5.0])
@@ -278,15 +284,18 @@ end
         wrong_variable = Tree()
         grow!(wrong_variable, 1, 2, 1)
         @test_throws ArgumentError(
-            "the rule of node 1 names variable 2, but the data have 1 predictors") leaf_nodes(wrong_variable, data)
+            "the rule of node 1 names variable 2, but the data have 1 predictors"
+        ) leaf_nodes(wrong_variable, data)
         wrong_cutpoint = Tree()
         grow!(wrong_cutpoint, 1, 1, 4)
         @test_throws ArgumentError(
-            "the rule of node 1 names cutpoint 4 of variable 1, which has 3 cutpoints") leaf_nodes(wrong_cutpoint, data)
+            "the rule of node 1 names cutpoint 4 of variable 1, which has 3 cutpoints"
+        ) leaf_nodes(wrong_cutpoint, data)
         @test_throws ArgumentError leaf_nodes(wrong_cutpoint, data, zeros(2, 1))
         @test_throws ArgumentError leaf_node_reference(wrong_cutpoint, data, [0.0])
         @test_throws ArgumentError(
-            "x must have one value per predictor (1), got length 2") leaf_node_reference(Tree(), data, [0.0, 1.0])
+            "x must have one value per predictor (1), got length 2"
+        ) leaf_node_reference(Tree(), data, [0.0, 1.0])
         @test_throws ArgumentError leaf_node_reference(Tree(), data, [NaN])
         @test_throws ArgumentError leaf_nodes(Tree(), data, zeros(2, 3))
     end

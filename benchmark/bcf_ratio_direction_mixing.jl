@@ -66,17 +66,21 @@ function record(ch)
     st = ch.rfx
     u = s .* st.alpha[1] .* vec(st.xi[1, :])
     cl = level + s * b0 * mean(T)
-    return Dict{String,Float64}("ATE" => s * mean(effect),
+    return Dict{String, Float64}(
+        "ATE" => s * mean(effect),
         "sigma" => s * sqrt(Float64(ch.mu.sigma2)), "u mean" => mean(u),
         "forest level" => level, "forest level + u mean" => level + mean(u),
         "b0" => b0, "b1" => b1, "b1 - b0" => b1 - b0, "ratio b0/(b1-b0)" => b0 / (b1 - b0),
-        "control level" => cl, "control level + u mean" => cl + mean(u))
+        "control level" => cl, "control level + u mean" => cl + mean(u)
+    )
 end
 
 function run_arm(data, rule; seed)
-    prep = B._bcf_prepare(data.X, data.z, data.y; propensity = data.pihat, groups = data.g,
+    prep = B._bcf_prepare(
+        data.X, data.z, data.y; propensity = data.pihat, groups = data.g,
         adaptive_coding = true, nchains = NCH, nburn = NBURN, nsave = NSAVE, seed,
-        _coding_update = rule)
+        _coding_update = rule
+    )
     prep.coding_update === rule || error("coding_update $(prep.coding_update)")
     tasks = map(1:NCH) do c
         Threads.@spawn begin
@@ -84,28 +88,36 @@ function run_arm(data, rule; seed)
             for _ in 1:NBURN
                 B._bcf_sweep!(ch)
             end
-            [begin
-                B._bcf_sweep!(ch)
-                record(ch)
-            end for _ in 1:NSAVE]
+            [
+                begin
+                    B._bcf_sweep!(ch)
+                    record(ch)
+                end for _ in 1:NSAVE
+            ]
         end
     end
     return prep, fetch.(tasks)
 end
 
-const ORDER = ["b0", "b1", "forest level", "b1 - b0", "ATE", "sigma", "ratio b0/(b1-b0)",
-    "forest level + u mean", "control level", "control level + u mean", "u mean"]
+const ORDER = [
+    "b0", "b1", "forest level", "b1 - b0", "ATE", "sigma", "ratio b0/(b1-b0)",
+    "forest level + u mean", "control level", "control level + u mean", "u mean",
+]
 
-lag1(x) = cor(view(x, 1:length(x)-1), view(x, 2:length(x)))
+lag1(x) = cor(view(x, 1:(length(x) - 1)), view(x, 2:length(x)))
 
 function report(label, prep, res, secs)
-    println("\n=== ", label, "  (coding_update = ", prep.coding_update, ", level_translation = ",
+    println(
+        "\n=== ", label, "  (coding_update = ", prep.coding_update, ", level_translation = ",
         prep.level_translation, "; ", round(secs; digits = 1), " s wall, ",
         @sprintf("%.3f", 1000 * secs / (NCH * (NBURN + NSAVE)) * Threads.nthreads()),
-        " ms per sweep per thread)")
-    @printf("%-24s %8s %8s %8s %7s %9s %9s %8s\n", "functional", "ESS/1k", "min/1k", "R-hat",
-        "lag1", "ESS/s", "mean", "sd")
-    rows = Dict{String,Any}[]
+        " ms per sweep per thread)"
+    )
+    @printf(
+        "%-24s %8s %8s %8s %7s %9s %9s %8s\n", "functional", "ESS/1k", "min/1k", "R-hat",
+        "lag1", "ESS/s", "mean", "sd"
+    )
+    rows = Dict{String, Any}[]
     for name in ORDER
         x = reduce(hcat, [[d[name] for d in chain] for chain in res])
         per = [ess(reshape(x[:, c], :, 1, 1); kind = :bulk)[1] for c in 1:NCH]
@@ -114,20 +126,30 @@ function report(label, prep, res, secs)
         cm = vec(mean(x; dims = 1))
         eps_ = sum(per) / secs
         per1k = per .* (1000 / NSAVE)
-        @printf("%-24s %8.1f %8.1f %8.4f %7.3f %9.2f %9.4f %8.4f\n", name, mean(per1k),
-            minimum(per1k), r, l1, eps_, mean(x), std(x))
-        push!(rows, Dict{String,Any}("functional" => name, "ess_per_1k_mean" => mean(per1k),
-            "ess_per_1k_min" => minimum(per1k), "rhat" => r, "lag1" => l1,
-            "ess_per_second" => eps_, "mean" => mean(x), "sd" => std(x),
-            "chain_means" => cm))
+        @printf(
+            "%-24s %8.1f %8.1f %8.4f %7.3f %9.2f %9.4f %8.4f\n", name, mean(per1k),
+            minimum(per1k), r, l1, eps_, mean(x), std(x)
+        )
+        push!(
+            rows, Dict{String, Any}(
+                "functional" => name, "ess_per_1k_mean" => mean(per1k),
+                "ess_per_1k_min" => minimum(per1k), "rhat" => r, "lag1" => l1,
+                "ess_per_second" => eps_, "mean" => mean(x), "sd" => std(x),
+                "chain_means" => cm
+            )
+        )
     end
     flush(stdout)
-    return Dict{String,Any}("arm" => label, "seconds" => secs, "rows" => rows,
-        "coding_update" => string(prep.coding_update), "threads" => Threads.nthreads())
+    return Dict{String, Any}(
+        "arm" => label, "seconds" => secs, "rows" => rows,
+        "coding_update" => string(prep.coding_update), "threads" => Threads.nthreads()
+    )
 end
 
-println("G = ", G, "; julia threads: ", Threads.nthreads(), "; ", NCH, " chains x ", NSAVE,
-    " kept after ", NBURN)
+println(
+    "G = ", G, "; julia threads: ", Threads.nthreads(), "; ", NCH, " chains x ", NSAVE,
+    " kept after ", NBURN
+)
 flush(stdout)
 data = simulate(1000, G)
 results = Any[]

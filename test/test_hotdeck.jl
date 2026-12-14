@@ -18,11 +18,13 @@ using StableRNGs: StableRNG
         X = [1.0 5.0; missing 7.0; 1.0 missing; missing missing; 2.0 6.0]
         # Exact joint law of (x21, x41): x21 uniform over rows 1, 3, 5; x41
         # uniform over rows 1, 2, 3, 5 with row 2 holding x21.
-        exact1 = Dict((1.0, 1.0) => 2 / 3 * 3 / 4, (1.0, 2.0) => 2 / 3 * 1 / 4,
-            (2.0, 1.0) => 1 / 3 * 2 / 4, (2.0, 2.0) => 1 / 3 * 2 / 4)
+        exact1 = Dict(
+            (1.0, 1.0) => 2 / 3 * 3 / 4, (1.0, 2.0) => 2 / 3 * 1 / 4,
+            (2.0, 1.0) => 1 / 3 * 2 / 4, (2.0, 2.0) => 1 / 3 * 2 / 4
+        )
         # Column 2: x32 uniform over rows 1, 2, 5 (5, 7, 6); x42 over rows 1, 2,
         # 3, 5 with row 3 holding x32.
-        exact2 = Dict{Tuple{Float64,Float64},Float64}()
+        exact2 = Dict{Tuple{Float64, Float64}, Float64}()
         for a in (5.0, 7.0, 6.0)
             for b in (5.0, 7.0, a, 6.0)
                 exact2[(a, b)] = get(exact2, (a, b), 0.0) + 1 / 3 * 1 / 4
@@ -31,9 +33,9 @@ using StableRNGs: StableRNG
         @test sum(values(exact1)) ≈ 1 && sum(values(exact2)) ≈ 1
         rng = StableRNG(83)
         N = 60_000
-        counts1 = Dict{Tuple{Float64,Float64},Int}()
-        counts2 = Dict{Tuple{Float64,Float64},Int}()
-        joint = Dict{Tuple{Float64,Float64},Int}()
+        counts1 = Dict{Tuple{Float64, Float64}, Int}()
+        counts2 = Dict{Tuple{Float64, Float64}, Int}()
+        joint = Dict{Tuple{Float64, Float64}, Int}()
         for _ in 1:N
             completed = hotdeck_impute(X; rng = rng).X
             key1 = (completed[2, 1], completed[4, 1])
@@ -68,7 +70,7 @@ using StableRNGs: StableRNG
         observed = [1.0, 1.0, 1.0, 2.0, 3.0, 3.0, 4.0, 5.0]
         X = reshape(vcat(observed, fill(NaN, 4)), :, 1)
         N = 40_000
-        counts = Dict{Float64,Int}()
+        counts = Dict{Float64, Int}()
         for _ in 1:N
             completed = hotdeck_impute(X; rng = rng).X
             for i in 9:12
@@ -106,8 +108,10 @@ using StableRNGs: StableRNG
         @test other.imputed_test == [true false; false false; false false]
         # Refusals.
         @test_throws "has no value present" hotdeck_impute([missing 1.0; missing 2.0])
-        @test_throws "at most one of seed and rng" hotdeck_impute(X; seed = 1,
-            rng = StableRNG(1))
+        @test_throws "at most one of seed and rng" hotdeck_impute(
+            X; seed = 1,
+            rng = StableRNG(1)
+        )
         @test_throws "finite real numbers" hotdeck_impute([Inf 1.0; 2.0 3.0])
         @test_throws "columns of Xtrain" hotdeck_impute(X, [1.0 2.0 3.0])
         # A completed matrix is ordinary input to bart.

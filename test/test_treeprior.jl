@@ -26,12 +26,12 @@ using StableRNGs: StableRNG
         @test weighted.variable_weights == [1.0, 2.0]
         @test TreePrior(; variable_weights = [1, 2]).variable_weights == [1.0, 2.0]
         @test sprint(show, TreePrior(; max_depth = 2)) ==
-              "TreePrior(alpha = 0.95, beta = 2.0, max_depth = 2, min_leaf_n = 1, variable_weights = nothing)"
+            "TreePrior(alpha = 0.95, beta = 2.0, max_depth = 2, min_leaf_n = 1, variable_weights = nothing)"
 
         config = reference_model(; alpha = 0.6, beta = 1.5, max_depth = 4, min_leaf_n = 3)
         from_config = TreePrior(config)
         @test (from_config.alpha, from_config.beta, from_config.max_depth, from_config.min_leaf_n) ==
-              (0.6, 1.5, 4, 3)
+            (0.6, 1.5, 4, 3)
     end
 
     @testset "nominal split probability" begin
@@ -47,49 +47,53 @@ using StableRNGs: StableRNG
 
     for support in vcat([m2_fixture_support()], m2_own_supports())
         @testset "$(support.name): every tree against the enumeration" begin
-        reference = support.reference
-        enumerated = TreeReference.enumerate_trees(reference)
-        trees = first.(enumerated)
-        @test allunique(TreeReference.key.(trees))
+            reference = support.reference
+            enumerated = TreeReference.enumerate_trees(reference)
+            trees = first.(enumerated)
+            @test allunique(TreeReference.key.(trees))
 
-        # (a) the prior sums to one over the support.
-        @test isapprox(sum(last.(enumerated)), 1.0; atol = 1e-13)
+            # (a) the prior sums to one over the support.
+            @test isapprox(sum(last.(enumerated)), 1.0; atol = 1.0e-13)
 
-        total = 0.0
-        for (reference_tree, probability) in enumerated
-            # The enumeration's recursive product equals the node product.
-            @test m2_close(probability, TreeReference.tree_prior(reference, reference_tree))
-            tree = m2_to_tree(reference_tree)
-            state = TreeState(tree, support.data, support.prior)
-            value = logprior(tree, support.data, support.prior)
-            @test m2_close(value, log(probability))
-            @test logprior(state, support.data, support.prior) == value
-            total += exp(value)
+            total = 0.0
+            for (reference_tree, probability) in enumerated
+                # The enumeration's recursive product equals the node product.
+                @test m2_close(probability, TreeReference.tree_prior(reference, reference_tree))
+                tree = m2_to_tree(reference_tree)
+                state = TreeState(tree, support.data, support.prior)
+                value = logprior(tree, support.data, support.prior)
+                @test m2_close(value, log(probability))
+                @test logprior(state, support.data, support.prior) == value
+                total += exp(value)
 
-            # Node by node: p_u and the mass of the rule in place.
-            stack = Any[(Int32(1), reference_tree, TreeReference.all_rows(reference), 0)]
-            while !isempty(stack)
-                node, subtree, rows, depth = pop!(stack)
-                @test m2_close(node_split_probability(state, support.prior, node),
-                    TreeReference.node_split(reference, rows, depth))
-                # The masses of the legal rules of a node sum to one.
-                rules = TreeReference.legal(reference, rows, depth)
-                if !isempty(rules)
-                    masses = [exp(rule_log_prior(state, support.data, support.prior, node, v, k))
-                              for (v, k) in rules]
-                    @test isapprox(sum(masses), 1.0; atol = 1e-13)
-                    for ((v, k), mass) in zip(rules, masses)
-                        @test m2_close(mass, TreeReference.rule_mass(reference, rows, depth, v, k))
+                # Node by node: p_u and the mass of the rule in place.
+                stack = Any[(Int32(1), reference_tree, TreeReference.all_rows(reference), 0)]
+                while !isempty(stack)
+                    node, subtree, rows, depth = pop!(stack)
+                    @test m2_close(
+                        node_split_probability(state, support.prior, node),
+                        TreeReference.node_split(reference, rows, depth)
+                    )
+                    # The masses of the legal rules of a node sum to one.
+                    rules = TreeReference.legal(reference, rows, depth)
+                    if !isempty(rules)
+                        masses = [
+                            exp(rule_log_prior(state, support.data, support.prior, node, v, k))
+                                for (v, k) in rules
+                        ]
+                        @test isapprox(sum(masses), 1.0; atol = 1.0e-13)
+                        for ((v, k), mass) in zip(rules, masses)
+                            @test m2_close(mass, TreeReference.rule_mass(reference, rows, depth, v, k))
+                        end
                     end
+                    subtree === nothing && continue
+                    v, k, left, right = subtree
+                    left_rows, right_rows = TreeReference.split_rows(reference, rows, v, k)
+                    push!(stack, (state.tree.left[node], left, left_rows, depth + 1))
+                    push!(stack, (state.tree.right[node], right, right_rows, depth + 1))
                 end
-                subtree === nothing && continue
-                v, k, left, right = subtree
-                left_rows, right_rows = TreeReference.split_rows(reference, rows, v, k)
-                push!(stack, (state.tree.left[node], left, left_rows, depth + 1))
-                push!(stack, (state.tree.right[node], right, right_rows, depth + 1))
             end
-        end
-        @test isapprox(total, 1.0; atol = 1e-13)
+            @test isapprox(total, 1.0; atol = 1.0e-13)
         end
     end
 
@@ -102,8 +106,10 @@ using StableRNGs: StableRNG
                 k = only(findall(==(fixture_state["cutpoint"]), support.data.cutpoints[1]))
                 grow!(tree, 1, 1, k)
             end
-            @test m2_close(exp(logprior(tree, support.data, support.prior)),
-                fixture_state["prior_probability"])
+            @test m2_close(
+                exp(logprior(tree, support.data, support.prior)),
+                fixture_state["prior_probability"]
+            )
         end
         root = TreeState(support.data, support.prior)
         @test node_split_probability(root, support.prior, 1) == M2_FIXTURE["root_split_probability"]
@@ -168,8 +174,10 @@ using StableRNGs: StableRNG
         # second leaves one child empty.
         @test logprior(m2_to_tree((1, 3, (1, 5, nothing, nothing), nothing)), data, TreePrior()) == -Inf
         # A node deeper than the limit.
-        @test logprior(m2_to_tree((1, 3, (1, 1, nothing, nothing), nothing)), data,
-            TreePrior(; max_depth = 1)) == -Inf
+        @test logprior(
+            m2_to_tree((1, 3, (1, 1, nothing, nothing), nothing)), data,
+            TreePrior(; max_depth = 1)
+        ) == -Inf
 
         state = TreeState(data, TreePrior())
         @test rule_log_prior(state, data, TreePrior(), 1, 2, 2) == -Inf

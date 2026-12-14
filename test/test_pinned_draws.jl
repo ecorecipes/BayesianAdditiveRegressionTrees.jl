@@ -27,7 +27,7 @@ function _pinned_problem(; n = 150, p = 6, seed = 20261128)
 end
 
 function _digest_bits!(io::IO, x::AbstractFloat)
-    print(io, string(reinterpret(Unsigned, x); base = 16), ',')
+    return print(io, string(reinterpret(Unsigned, x); base = 16), ',')
 end
 _digest_bits!(io::IO, x::Integer) = print(io, x, ',')
 
@@ -82,21 +82,35 @@ const _PINNED_CONFIGS = let P = _pinned_problem()
     labels = y .> 14.0
     [
         "native default" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 11),
-        "native min_leaf_n = 5" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 12,
-            min_leaf_n = 5),
-        "native max_depth = 3" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 13,
-            max_depth = 3),
-        "precision weights" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 14,
-            weights = w),
-        "change and swap" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 15,
-            change_weight = 0.3, swap_weight = 0.2),
-        "globally conditioned (dbarts grid)" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20,
+        "native min_leaf_n = 5" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20, seed = 12,
+            min_leaf_n = 5
+        ),
+        "native max_depth = 3" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20, seed = 13,
+            max_depth = 3
+        ),
+        "precision weights" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20, seed = 14,
+            weights = w
+        ),
+        "change and swap" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20, seed = 15,
+            change_weight = 0.3, swap_weight = 0.2
+        ),
+        "globally conditioned (dbarts grid)" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20,
             seed = 16, constraint_policy = :globally_conditioned_prior,
-            variable_mass = :uniform_all_variables, min_leaf_n = 5),
-        "Dirichlet split prior" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 17,
-            split_prior = DirichletSplitPrior()),
-        "probit" => () -> BARTSampler(X, labels; ntrees = 20, seed = 18,
-            outcome = ProbitOutcome()),
+            variable_mass = :uniform_all_variables, min_leaf_n = 5
+        ),
+        "Dirichlet split prior" => () -> BARTSampler(
+            X, y; sigest = 1.1, ntrees = 20, seed = 17,
+            split_prior = DirichletSplitPrior()
+        ),
+        "probit" => () -> BARTSampler(
+            X, labels; ntrees = 20, seed = 18,
+            outcome = ProbitOutcome()
+        ),
         "Float32" => () -> BARTSampler(X, y; sigest = 1.1, ntrees = 20, seed = 19, float_type = Float32),
     ]
 end
@@ -104,7 +118,7 @@ end
 # Recorded on the recording platform (Apple M3 Pro, macOS 26, Julia 1.13.4)
 # before the M6 optimisations, at commit d4e6dad; identical with and without
 # `--check-bounds=yes`.
-const _PINNED_SAMPLER_DIGESTS = Dict{String,String}(
+const _PINNED_SAMPLER_DIGESTS = Dict{String, String}(
     "native default" => "05c87fbae8252fe1a17fd4eb055f69591f9726dd5861e7247a86cacc6b910373",
     "native min_leaf_n = 5" => "d6cc221a884e815eb1bb9eb057f96fec36d30109edecbbfcd0e7f256bdad05d2",
     "native max_depth = 3" => "5b893cd3103a4053161468dd4999021de9feaf155f153e5bab000fe68af77725",
@@ -129,8 +143,10 @@ const _PINNED_FIT_DIGEST = "24228cb7dfaf13083556e5ace1a43393bfcb015fabcb3c8b3685
         get(ENV, "BART_PRINT_PINNED", "false") == "true" &&
             println("    \"", name, "\" => \"", digest, "\",")
     end
-    fit = bart(P.X, P.y; sigest = 1.1, ntrees = 20, nburn = 20, nsave = 30, nchains = 2, seed = 21,
-        retain = (:trees, :fitted))
+    fit = bart(
+        P.X, P.y; sigest = 1.1, ntrees = 20, nburn = 20, nsave = 30, nchains = 2, seed = 21,
+        retain = (:trees, :fitted)
+    )
     digest = _pinned_fit_digest(fit, P.probes)
     if _PINNED_PLATFORM && !isempty(_PINNED_FIT_DIGEST)
         @test digest == _PINNED_FIT_DIGEST

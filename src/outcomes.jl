@@ -75,7 +75,7 @@ julia> ProbitOutcome(; offset = -0.5).offset
 ```
 """
 struct ProbitOutcome <: AbstractOutcome
-    offset::Union{Nothing,Float64}
+    offset::Union{Nothing, Float64}
 
     ProbitOutcome(; offset = nothing) =
         new(offset === nothing ? nothing : _check_finite("offset", offset))
@@ -122,12 +122,13 @@ function _rand_normal_excess(rng::AbstractRNG, a::Float64)
         end
     end
     # (a + sqrt(a^2 + 4)) / 2, written so that a^2 cannot overflow.
-    lambda = a <= 1e150 ? (a + sqrt(a * a + 4)) / 2 : a
+    lambda = a <= 1.0e150 ? (a + sqrt(a * a + 4)) / 2 : a
     while true
         excess = randexp(rng) / lambda
         d = (a - lambda) + excess
         randexp(rng) > d * d / 2 && return excess
     end
+    return
 end
 
 # The latent of one observation: z ~ N(mean, 1) truncated to z > 0 for a
@@ -137,7 +138,7 @@ end
 @inline function _draw_probit_latent(rng::AbstractRNG, label::Bool, mean::Float64)
     if label
         return mean < 0 ? _rand_normal_excess(rng, -mean) :
-               mean + _rand_normal_above(rng, -mean)
+            mean + _rand_normal_above(rng, -mean)
     end
     return mean > 0 ? -_rand_normal_excess(rng, mean) : mean - _rand_normal_above(rng, mean)
 end
@@ -145,19 +146,28 @@ end
 # ─── Labels and the realized probit model ───────────────────────────────────
 
 function _check_binary_labels(y)
-    y isa AbstractVector || throw(ArgumentError(
-        "y must be a vector of 0/1 labels, got $(typeof(y))"))
+    y isa AbstractVector || throw(
+        ArgumentError(
+            "y must be a vector of 0/1 labels, got $(typeof(y))"
+        )
+    )
     labels = Vector{Bool}(undef, length(y))
     for (i, value) in enumerate(y)
-        (value isa Real && !ismissing(value)) || throw(ArgumentError(
-            "a probit response must hold exactly 0 or 1, got $(repr(value)) at $i"))
+        (value isa Real && !ismissing(value)) || throw(
+            ArgumentError(
+                "a probit response must hold exactly 0 or 1, got $(repr(value)) at $i"
+            )
+        )
         if value == 1
             labels[i] = true
         elseif value == 0
             labels[i] = false
         else
-            throw(ArgumentError(
-                "a probit response must hold exactly 0 or 1, got $(repr(value)) at $i"))
+            throw(
+                ArgumentError(
+                    "a probit response must hold exactly 0 or 1, got $(repr(value)) at $i"
+                )
+            )
         end
     end
     return labels
@@ -168,9 +178,12 @@ function _probit_offset(outcome::ProbitOutcome, labels::Vector{Bool})
     outcome.offset === nothing || return (outcome.offset, :supplied)
     n = length(labels)
     ones_count = count(labels)
-    (0 < ones_count < n) || throw(ArgumentError(
-        "the default probit offset Phi^-1(mean(y)) needs both labels in the training " *
-        "response, got $ones_count ones out of $n; supply ProbitOutcome(; offset)"))
+    (0 < ones_count < n) || throw(
+        ArgumentError(
+            "the default probit offset Phi^-1(mean(y)) needs both labels in the training " *
+                "response, got $ones_count ones out of $n; supply ProbitOutcome(; offset)"
+        )
+    )
     return (_normal_quantile(ones_count / n), :normal_quantile_of_mean)
 end
 
@@ -200,18 +213,25 @@ julia> config.offset, config.offset_source
 (0.0, :normal_quantile_of_mean)
 ```
 """
-function probit_model_config(data::BARTData, labels; offset = nothing, ntrees = 50,
-    k = 2.0, split_prior = UniformSplitPrior(), kwargs...)
+function probit_model_config(
+        data::BARTData, labels; offset = nothing, ntrees = 50,
+        k = 2.0, split_prior = UniformSplitPrior(), kwargs...
+    )
     _refuse_dart_omega(kwargs, "probit_model_config")
     bits = _check_binary_labels(labels)
-    length(bits) == size(data.bins, 1) || throw(ArgumentError(
-        "labels must have one element per row of the data ($(size(data.bins, 1))), got " *
-        "$(length(bits))"))
+    length(bits) == size(data.bins, 1) || throw(
+        ArgumentError(
+            "labels must have one element per row of the data ($(size(data.bins, 1))), got " *
+                "$(length(bits))"
+        )
+    )
     value, source = _probit_offset(ProbitOutcome(; offset = offset), bits)
-    return ProbitModelConfig(; offset = value, offset_source = source,
+    return ProbitModelConfig(;
+        offset = value, offset_source = source,
         cutpoints = data.cutpoint_source, cutpoints_sha256 = data.cutpoints_sha256,
         features_sha256 = data.features_sha256, ntrees = ntrees, k = k,
-        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...)
+        split_prior = _realize_split_prior(split_prior, size(data.bins, 2)), kwargs...
+    )
 end
 
 # The outcome of a realized model.

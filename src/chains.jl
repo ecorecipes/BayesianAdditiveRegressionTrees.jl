@@ -34,7 +34,7 @@ end
 _pool_chains(parts::Vector{<:AbstractVector}) = reduce(vcat, parts)
 
 # Arrays whose last dimension is the draw, concatenated along it.
-_pool_chains_last(parts::Vector{<:AbstractArray{T,N}}) where {T,N} = cat(parts...; dims = N)
+_pool_chains_last(parts::Vector{<:AbstractArray{T, N}}) where {T, N} = cat(parts...; dims = N)
 
 # A vector of per-chain draw vectors as an `nsave × nchains` matrix.
 _chain_matrix(parts::Vector{<:AbstractVector}) = reduce(hcat, parts)
@@ -48,7 +48,7 @@ _chain_matrix(parts::Vector{<:AbstractVector}) = reduce(hcat, parts)
 # storage order of the result.
 
 # Equal-tailed intervals of the pooled draws at each row.
-function _draws_interval(draws::AbstractArray{T,3}, level) where {T}
+function _draws_interval(draws::AbstractArray{T, 3}, level) where {T}
     probability = _check_level(level)
     nrows = size(draws, 3)
     lower = Vector{T}(undef, nrows)
@@ -66,8 +66,10 @@ end
 
 # Add `sd[draw, chain, row] * z` (a common `sd[draw, chain]` when `sd` is a
 # matrix) to every element, with standard normal `z` drawn in storage order.
-function _add_gaussian_noise!(draws::AbstractArray{T,3}, sd::AbstractMatrix,
-    rng::AbstractRNG) where {T}
+function _add_gaussian_noise!(
+        draws::AbstractArray{T, 3}, sd::AbstractMatrix,
+        rng::AbstractRNG
+    ) where {T}
     size(sd) == (size(draws, 1), size(draws, 2)) ||
         error("internal: noise scales of size $(size(sd)) for draws of size $(size(draws))")
     for row in axes(draws, 3), chain in axes(draws, 2), draw in axes(draws, 1)
@@ -76,8 +78,10 @@ function _add_gaussian_noise!(draws::AbstractArray{T,3}, sd::AbstractMatrix,
     return draws
 end
 
-function _add_gaussian_noise!(draws::AbstractArray{T,3}, sd::AbstractArray{<:Real,3},
-    rng::AbstractRNG) where {T}
+function _add_gaussian_noise!(
+        draws::AbstractArray{T, 3}, sd::AbstractArray{<:Real, 3},
+        rng::AbstractRNG
+    ) where {T}
     size(sd) == size(draws) ||
         error("internal: noise scales of size $(size(sd)) for draws of size $(size(draws))")
     for row in axes(draws, 3), chain in axes(draws, 2), draw in axes(draws, 1)
@@ -87,5 +91,5 @@ function _add_gaussian_noise!(draws::AbstractArray{T,3}, sd::AbstractArray{<:Rea
 end
 
 # The posterior mean over draws and chains of a `(nsave, nchains, nrows)` array.
-_draws_mean(draws::AbstractArray{T,3}) where {T} =
+_draws_mean(draws::AbstractArray{T, 3}) where {T} =
     vec(sum(draws; dims = (1, 2))) ./ (size(draws, 1) * size(draws, 2))

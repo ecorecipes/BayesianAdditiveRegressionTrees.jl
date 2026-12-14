@@ -43,13 +43,13 @@ end
 # log density of u = log(lambda) under P(c, d): the equal mixture of log W and
 # -log W, W ~ Gamma(c, rate d).
 llm_logprior(u, c, d) = log(0.5) + c * log(d) - loggamma(c) +
-                        llm_logaddexp(c * u - d * exp(u), -c * u - d * exp(-u))
+    llm_logaddexp(c * u - d * exp(u), -c * u - d * exp(-u))
 # The log-gamma prior with the same parameters (log W alone): the negative
 # controls.
 llm_loggamma_prior(u, c, d) = c * log(d) - loggamma(c) + c * u - d * exp(u)
 
 # A grid over u wide enough for P(c, d) and the likelihoods below.
-llm_grid(c; step = 1e-3) = range(-(60 / c + 15), 60 / c + 15; step = step)
+llm_grid(c; step = 1.0e-3) = range(-(60 / c + 15), 60 / c + 15; step = step)
 
 # log int exp(r u - s e^u) p(u) du by a Riemann sum on the grid.
 llm_quad_marginal(r, s, c, d; prior = llm_logprior, grid = llm_grid(c)) =
@@ -66,7 +66,7 @@ function llm_leaf_rows(support, tree)
         variable, k, left, right = t
         l, r = TreeReference.split_rows(support, rows, variable, k)
         walk(left, l)
-        walk(right, r)
+        return walk(right, r)
     end
     walk(tree, collect(axes(support.X, 1)))
     return out
@@ -94,7 +94,7 @@ llm_progress(args...) =
     @testset "log K_nu(x)" begin
         worst = 0.0
         for nu in (0.0, 0.3, 0.5, 1.0, 2.5, -4.2, 10.0, 30.3, 80.0),
-            x in (1e-3, 0.1, 1.0, 5.0, 50.0, 500.0)
+                x in (1.0e-3, 0.1, 1.0, 5.0, 50.0, 500.0)
 
             reference = try
                 besselkx(nu, x)
@@ -106,18 +106,20 @@ llm_progress(args...) =
             got = BART._llm_log_besselk(nu, x)
             worst = max(worst, abs(got - expected) / max(1.0, abs(expected)))
         end
-        @test worst < 1e-12
+        @test worst < 1.0e-12
         for x in (0.01, 0.7, 3.0, 40.0, 900.0)
-            @test BART._llm_log_besselk(0.5, x) ≈ 0.5 * log(pi / (2x)) - x rtol = 1e-13
-            @test BART._llm_log_besselk(1.5, x) ≈ 0.5 * log(pi / (2x)) - x + log1p(1 / x) rtol = 1e-13
+            @test BART._llm_log_besselk(0.5, x) ≈ 0.5 * log(pi / (2x)) - x rtol = 1.0e-13
+            @test BART._llm_log_besselk(1.5, x) ≈ 0.5 * log(pi / (2x)) - x + log1p(1 / x) rtol = 1.0e-13
         end
         # K_{nu+1}(x) = K_{nu-1}(x) + (2 nu / x) K_nu(x) (DLMF 10.29.1), at
         # orders where K overflows a Float64.
         for nu in (200.3, 1000.0, 5000.5), x in (0.5, 30.0, 3000.0)
             lhs = BART._llm_log_besselk(nu + 1, x)
-            rhs = llm_logaddexp(BART._llm_log_besselk(nu - 1, x),
-                log(2nu / x) + BART._llm_log_besselk(nu, x))
-            @test lhs ≈ rhs rtol = 1e-12
+            rhs = llm_logaddexp(
+                BART._llm_log_besselk(nu - 1, x),
+                log(2nu / x) + BART._llm_log_besselk(nu, x)
+            )
+            @test lhs ≈ rhs rtol = 1.0e-12
         end
         @test_throws ArgumentError BART._llm_log_besselk(1.0, 0.0)
     end
@@ -125,13 +127,13 @@ llm_progress(args...) =
     @testset "the leaf prior and its calibration" begin
         for (a0, m) in ((3.5 / sqrt(2), 100), (3.5 / sqrt(2), 33), (1.5, 2), (1.5, 1), (0.2, 400))
             c, d = BART._llm_calibrate(a0, m)
-            @test trigamma(c) ≈ a0^2 / m rtol = 1e-12
+            @test trigamma(c) ≈ a0^2 / m rtol = 1.0e-12
             @test d == exp(digamma(c))
             grid = llm_grid(c)
             w = exp.(llm_logprior.(grid, c, d)) .* step(grid)
-            @test sum(w) ≈ 1 rtol = 1e-9
-            @test abs(sum(w .* grid)) < 1e-9
-            @test sum(w .* grid .^ 2) ≈ a0^2 / m rtol = 1e-8
+            @test sum(w) ≈ 1 rtol = 1.0e-9
+            @test abs(sum(w .* grid)) < 1.0e-9
+            @test sum(w .* grid .^ 2) ≈ a0^2 / m rtol = 1.0e-8
         end
         # Proposition 4.2: c ≈ m / a0^2 + 1/2 and d ≈ m / a0^2. For the
         # multinomial default (m = 100, a0 = 3.5 / sqrt(2)) the supplement
@@ -140,17 +142,19 @@ llm_progress(args...) =
         c, d = BART._llm_calibrate(3.5 / sqrt(2), 100)
         v = (3.5 / sqrt(2))^2 / 100
         @test abs((1 / v + 0.5) / c - 1) < 3.1e-4
-        @test abs((1 / v) / d - 1) < 2e-4
+        @test abs((1 / v) / d - 1) < 2.0e-4
         @test_throws ArgumentError bart_loglinear_multinomial(ones(3, 1), [1, 2, 1]; a0 = -1.0)
     end
 
     @testset "integrated likelihood and conditional of a leaf" begin
         for (a0, m) in ((3.5 / sqrt(2), 100), (1.5, 2))
             c, d = BART._llm_calibrate(a0, m)
-            for (r, s) in ((0.0, 0.5), (1.0, 0.3), (5.0, 2.0), (40.0, 35.0), (3.0, 0.01),
-                (0.0, 10.0), (2.0, 7.0))
+            for (r, s) in (
+                    (0.0, 0.5), (1.0, 0.3), (5.0, 2.0), (40.0, 35.0), (3.0, 0.01),
+                    (0.0, 10.0), (2.0, 7.0),
+                )
                 expected = llm_quad_marginal(r, s, c, d) - llm_quad_marginal(0.0, 0.0, c, d)
-                @test BART._llm_leaf_log_marginal(r, s, c, d) ≈ expected atol = 1e-9
+                @test BART._llm_leaf_log_marginal(r, s, c, d) ≈ expected atol = 1.0e-9
             end
             @test BART._llm_leaf_log_marginal(0.0, 0.0, c, d) == 0.0
         end
@@ -158,8 +162,10 @@ llm_progress(args...) =
         # function and mean, and a control with the wrong prior.
         rng = StableRNG(21)
         N = 40_000
-        for (a0, m, r, s) in ((1.5, 2, 2.0, 1.5), (1.5, 1, 0.0, 0.8), (3.5 / sqrt(2), 100, 4.0, 3.0),
-            (1.5, 1, 9.0, 1.0))
+        for (a0, m, r, s) in (
+                (1.5, 2, 2.0, 1.5), (1.5, 1, 0.0, 0.8), (3.5 / sqrt(2), 100, 4.0, 3.0),
+                (1.5, 1, 9.0, 1.0),
+            )
             c, d = BART._llm_calibrate(a0, m)
             draws = [BART._llm_draw_leaf(rng, r, s, c, d) for _ in 1:N]
             grid = llm_grid(c)
@@ -190,19 +196,23 @@ llm_progress(args...) =
         # probability without its coefficient.
         for (f, y) in (([0.3, 1.7, 0.9], [2, 0, 1]), ([2.0, 0.5], [1, 4]), ([1.0, 1.0, 1.0, 5.0], [0, 0, 0, 1]))
             n = sum(y)
-            grid = range(-30, 10; step = 1e-4)    # log phi
-            integrand = [(n - 1) * t + t - loggamma(n) + sum(y .* log.(f)) - exp(t) * sum(f)
-                         for t in grid]
+            grid = range(-30, 10; step = 1.0e-4)    # log phi
+            integrand = [
+                (n - 1) * t + t - loggamma(n) + sum(y .* log.(f)) - exp(t) * sum(f)
+                    for t in grid
+            ]
             @test llm_logsumexp(integrand) + log(step(grid)) ≈
-                  sum(y .* log.(f)) - n * log(sum(f)) atol = 1e-9
+                sum(y .* log.(f)) - n * log(sum(f)) atol = 1.0e-9
         end
         # The package's latent draws: phi_i ~ Gamma(n_i, rate sum_j exp(eta_ij)).
         X = reshape(collect(1.0:3.0), 3, 1)
         counts = [1 0 0; 2 1 3; 0 4 0]
         fit = bart_loglinear_multinomial(X, counts; ntrees = 1, nsave = 1, nburn = 0, seed = 1)
         c, d = fit.leaf_shape, fit.leaf_rate
-        st = BART._LLMState(fit.data, BART.TreePrior(), BART.MoveProposal(), Float64.(counts),
-            1, c, d, StableRNG(23))
+        st = BART._LLMState(
+            fit.data, BART.TreePrior(), BART.MoveProposal(), Float64.(counts),
+            1, c, d, StableRNG(23)
+        )
         st.eta .= [0.2 -0.4 1.1; -1.0 0.0 0.3; 0.5 0.5 -2.0]
         N = 40_000
         draws = zeros(N, 3)
@@ -214,7 +224,7 @@ llm_progress(args...) =
             shape, rate = sum(counts[i, :]), sum(exp.(st.eta[i, :]))
             @test abs(mean(draws[:, i]) - shape / rate) / (sqrt(shape) / rate / sqrt(N)) < LLM_Z
             @test abs(var(draws[:, i]) - shape / rate^2) /
-                  (shape / rate^2 * sqrt((2 + 6 / shape) / N)) < LLM_Z
+                (shape / rate^2 * sqrt((2 + 6 / shape) / N)) < LLM_Z
             # Negative control: the rate without the row's first category.
             wrong = sum(exp.(st.eta[i, 2:3]))
             @test abs(mean(draws[:, i]) - shape / wrong) / (sqrt(shape) / rate / sqrt(N)) > LLM_Z
@@ -234,32 +244,46 @@ llm_progress(args...) =
         c, d = BART._llm_calibrate(a0, m)
         data = BARTData(X, ones(5))
         prior = BART.TreePrior(; alpha = 0.95, beta = 1.0, max_depth = 2)
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 1.0,
-            2, 1, ones(2))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 1.0,
+            2, 1, ones(2)
+        )
         trees = TreeReference.enumerate_trees(support)
-        cache = Dict{Vector{Int},Tuple{Float64,Float64}}()
+        cache = Dict{Vector{Int}, Tuple{Float64, Float64}}()
         function leaf_terms(rows)
             get!(cache, rows) do
                 r, s = Float64(sum(counts[rows, 1])), sum(phi[rows])
-                (llm_quad_marginal(r, s, c, d; grid = llm_grid(c; step = 2e-3)),
-                    llm_quad_marginal(r, s, c, d; prior = llm_loggamma_prior,
-                        grid = llm_grid(c; step = 2e-3)))
+                (
+                    llm_quad_marginal(r, s, c, d; grid = llm_grid(c; step = 2.0e-3)),
+                    llm_quad_marginal(
+                        r, s, c, d; prior = llm_loggamma_prior,
+                        grid = llm_grid(c; step = 2.0e-3)
+                    ),
+                )
             end
         end
-        logpost = [log(p) + sum(first(leaf_terms(rows)) for rows in llm_leaf_rows(support, t))
-                   for (t, p) in trees]
+        logpost = [
+            log(p) + sum(first(leaf_terms(rows)) for rows in llm_leaf_rows(support, t))
+                for (t, p) in trees
+        ]
         exact = exp.(logpost .- llm_logsumexp(logpost))
-        wrongpost = [log(p) + sum(last(leaf_terms(rows)) for rows in llm_leaf_rows(support, t))
-                     for (t, p) in trees]
+        wrongpost = [
+            log(p) + sum(last(leaf_terms(rows)) for rows in llm_leaf_rows(support, t))
+                for (t, p) in trees
+        ]
         wrong = exp.(wrongpost .- llm_logsumexp(wrongpost))
         @test count(>(0.02), exact) >= 4
         index = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees))
-        proposal = BART.MoveProposal(; grow_weight = 0.25, prune_weight = 0.25,
-            change_weight = 0.4, swap_weight = 0.1)
+        proposal = BART.MoveProposal(;
+            grow_weight = 0.25, prune_weight = 0.25,
+            change_weight = 0.4, swap_weight = 0.1
+        )
         swaps = Ref(0)
         got, se = llm_chain_freqs(length(trees), 24) do chain
-            st = BART._LLMState(data, prior, proposal, Float64.(counts), 1, c, d,
-                StableRNG(3100 + chain))
+            st = BART._LLMState(
+                data, prior, proposal, Float64.(counts), 1, c, d,
+                StableRNG(3100 + chain)
+            )
             st.phi .= phi
             visited = Int[]
             for k in 1:8_500
@@ -269,16 +293,18 @@ llm_progress(args...) =
             swaps[] += st.moves[8]
             visited
         end
-        z = abs.(got .- exact) ./ max.(se, 1e-12)
-        @test maximum(z[exact .> 1e-3]) < LLM_Z
-        @test all(got[exact .<= 1e-3] .< 5e-3)
+        z = abs.(got .- exact) ./ max.(se, 1.0e-12)
+        @test maximum(z[exact .> 1.0e-3]) < LLM_Z
+        @test all(got[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
         @test swaps[] > 0       # swaps were accepted, so they were exercised
-        llm_progress("log-linear multinomial, conditional tree posterior: worst |z| = ",
-            round(maximum(z[exact .> 1e-3]); digits = 2), ", largest se = ",
-            round(maximum(se); digits = 4))
+        llm_progress(
+            "log-linear multinomial, conditional tree posterior: worst |z| = ",
+            round(maximum(z[exact .> 1.0e-3]); digits = 2), ", largest se = ",
+            round(maximum(se); digits = 4)
+        )
         # Negative control: the posterior under the log-gamma leaf prior.
-        @test maximum(abs.(got .- wrong) ./ max.(se, 1e-12)) > LLM_Z
+        @test maximum(abs.(got .- wrong) ./ max.(se, 1.0e-12)) > LLM_Z
     end
 
     @testset "exact joint posterior of a two-category model" begin
@@ -295,9 +321,13 @@ llm_progress(args...) =
             grid = range(-(50 / c + 10), 50 / c + 10; step = 0.04)
             lw = [prior(u, c, d) + log(step(grid)) for u in grid]
             G = length(grid)
-            lrow = [[Y[i, 1] * grid[p] + Y[i, 2] * grid[q] -
-                     sum(Y[i, :]) * llm_logaddexp(grid[p], grid[q]) for p in 1:G, q in 1:G]
-                    for i in 1:2]
+            lrow = [
+                [
+                    Y[i, 1] * grid[p] + Y[i, 2] * grid[q] -
+                        sum(Y[i, :]) * llm_logaddexp(grid[p], grid[q]) for p in 1:G, q in 1:G
+                ]
+                    for i in 1:2
+            ]
             pair(L) = llm_logsumexp(vec(L .+ lw .+ lw'))
             rr = pair(lrow[1] .+ lrow[2])
             ss = pair(lrow[1]) + pair(lrow[2])
@@ -307,24 +337,32 @@ llm_progress(args...) =
             inner2 = [llm_logsumexp(lrow[i][p, :] .+ lw) for i in 1:2, p in 1:G]
             rs = llm_logsumexp(vec(sum(inner2; dims = 1)) .+ lw)
             # States: 1 = (R, R), 2 = (S, R), 3 = (R, S), 4 = (S, S).
-            l = [2log(1 - alpha) + rr, log(alpha * (1 - alpha)) + sr,
-                log(alpha * (1 - alpha)) + rs, 2log(alpha) + ss]
+            l = [
+                2log(1 - alpha) + rr, log(alpha * (1 - alpha)) + sr,
+                log(alpha * (1 - alpha)) + rs, 2log(alpha) + ss,
+            ]
             return exp.(l .- llm_logsumexp(l))
         end
         exact = exact_posterior(llm_logprior)
         wrong = exact_posterior(llm_loggamma_prior)
         @test minimum(exact) > 0.03
         got, se = llm_chain_freqs(4, 24) do chain
-            fit = bart_loglinear_multinomial(X, Y; ntrees = 1, max_depth = 1, alpha = alpha,
-                a0 = a0, nsave = 8_000, nburn = 300, seed = 4100 + chain)
-            [1 + (fit.trees[k][1][1].nleaves > 1) + 2 * (fit.trees[k][2][1].nleaves > 1)
-             for k in 1:fit.nsave]
+            fit = bart_loglinear_multinomial(
+                X, Y; ntrees = 1, max_depth = 1, alpha = alpha,
+                a0 = a0, nsave = 8_000, nburn = 300, seed = 4100 + chain
+            )
+            [
+                1 + (fit.trees[k][1][1].nleaves > 1) + 2 * (fit.trees[k][2][1].nleaves > 1)
+                    for k in 1:fit.nsave
+            ]
         end
         z = abs.(got .- exact) ./ se
         @test maximum(z) < LLM_Z
         @test maximum(se) < 0.01
-        llm_progress("log-linear multinomial, joint posterior: worst |z| = ",
-            round(maximum(z); digits = 2), ", largest se = ", round(maximum(se); digits = 4))
+        llm_progress(
+            "log-linear multinomial, joint posterior: worst |z| = ",
+            round(maximum(z); digits = 2), ", largest se = ", round(maximum(se); digits = 4)
+        )
         # Negative control: the posterior under the log-gamma leaf prior.
         @test maximum(abs.(got .- wrong) ./ se) > LLM_Z
     end
@@ -341,8 +379,10 @@ llm_progress(args...) =
         c, d = BART._llm_calibrate(a0, m)
         data = BARTData(X, ones(n))
         prior = BART.TreePrior(; alpha = 0.95, beta = 1.0, max_depth = 2)
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 1.0,
-            2, 1, ones(2))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 1.0,
+            2, 1, ones(2)
+        )
         trees = TreeReference.enumerate_trees(support)
         leaves_of(t) = t === nothing ? 1 : leaves_of(t[3]) + leaves_of(t[4])
         prior_leaves = sum(p * leaves_of(t) for (t, p) in trees)
@@ -351,9 +391,13 @@ llm_progress(args...) =
         stats = zeros(chains, 5)
         for chain in 1:chains
             rng = StableRNG(5100 + chain)
-            st = BART._LLMState(data, prior, BART.MoveProposal(; grow_weight = 0.25,
-                    prune_weight = 0.25, change_weight = 0.4, swap_weight = 0.1),
-                [ones(n) zeros(n, K - 1)], m, c, d, rng)
+            st = BART._LLMState(
+                data, prior, BART.MoveProposal(;
+                    grow_weight = 0.25,
+                    prune_weight = 0.25, change_weight = 0.4, swap_weight = 0.1
+                ),
+                [ones(n) zeros(n, K - 1)], m, c, d, rng
+            )
             # Start from a prior draw of the leaves (the trees start at the root).
             for j in 1:K, h in 1:m
                 st.trees[j][h].tree.value[1] = BART._llm_rand_prior_leaf(rng, c, d)
@@ -373,8 +417,10 @@ llm_progress(args...) =
                 k > 500 || continue
                 tree = st.trees[1][1].tree
                 mu = tree.value[leaf_node(tree, data.bins, 1)]
-                total .+= (st.eta[1, 1], st.eta[1, 1]^2, mu^3, tree.nleaves == 1,
-                    st.trees[2][1].tree.nleaves)
+                total .+= (
+                    st.eta[1, 1], st.eta[1, 1]^2, mu^3, tree.nleaves == 1,
+                    st.trees[2][1].tree.nleaves,
+                )
                 kept += 1
             end
             stats[chain, :] = total ./ kept
@@ -385,8 +431,10 @@ llm_progress(args...) =
         z = abs.(got .- expected) ./ se
         @test maximum(z) < LLM_Z
         @test se[1] < 0.06 && se[2] < 0.15 && se[3] < 0.15 && se[4] < 0.02 && se[5] < 0.06
-        llm_progress("log-linear multinomial, Geweke: |z| = ", round.(z; digits = 2),
-            ", se = ", round.(se; digits = 4))
+        llm_progress(
+            "log-linear multinomial, Geweke: |z| = ", round.(z; digits = 2),
+            ", se = ", round.(se; digits = 4)
+        )
         # Negative control: the log-gamma prior's third moment of a leaf.
         @test abs(got[3] - polygamma(2, c)) / se[3] > LLM_Z
     end
@@ -395,8 +443,10 @@ llm_progress(args...) =
         rng = StableRNG(31)
         n = 300
         X = rand(rng, n, 2)
-        truth(x) = (e = exp.([2.5 * (x[1] - 0.5), -2.5 * (x[1] - 0.5), 2.0 * (x[2] - 0.5)]);
-                    e ./ sum(e))
+        truth(x) = (
+            e = exp.([2.5 * (x[1] - 0.5), -2.5 * (x[1] - 0.5), 2.0 * (x[2] - 0.5)]);
+            e ./ sum(e)
+        )
         P = reduce(vcat, (truth(X[i, :])' for i in 1:n))
         y = [findfirst(>(rand(rng)), cumsum(P[i, :])) for i in 1:n]
         fit = bart_loglinear_multinomial(X, y; ntrees = 20, nsave = 300, nburn = 300, seed = 7)
@@ -408,8 +458,10 @@ llm_progress(args...) =
         @test error < 0.08
         # A model that ignores the predictors does worse.
         @test mean(abs.(ones(200) * (vec(mean(P; dims = 1)))' .- Ptest)) > error
-        llm_progress("log-linear multinomial, recovery: mean absolute error = ",
-            round(error; digits = 4))
+        llm_progress(
+            "log-linear multinomial, recovery: mean absolute error = ",
+            round(error; digits = 4)
+        )
     end
 
     @testset "interface" begin
@@ -419,17 +471,19 @@ llm_progress(args...) =
         fit = bart_loglinear_multinomial(X, labels; kw..., seed = 11)
         @test fit.categories == [:high, :low, :mid]
         @test sprint(show, fit) == "LogLinearMultinomialFit(12 draws, 4 trees per category, " *
-                                  "3 categories)"
+            "3 categories)"
         @test length(fit.trees) == 12 && all(length.(fit.trees) .== 3)
         @test all(length(f[j]) == 4 for f in fit.trees for j in 1:3)
         # Deterministic given the seed; the one-hot count matrix is the same data.
         again = bart_loglinear_multinomial(X, labels; kw..., seed = 11)
         @test [tree_key.(t) for f in again.trees for t in f] ==
-              [tree_key.(t) for f in fit.trees for t in f]
+            [tree_key.(t) for f in fit.trees for t in f]
         @test predict(again, X) == predict(fit, X)
         onehot = [Int(l == k) for l in labels, k in fit.categories]
-        counted = bart_loglinear_multinomial(X, onehot; categories = fit.categories, kw...,
-            seed = 11)
+        counted = bart_loglinear_multinomial(
+            X, onehot; categories = fit.categories, kw...,
+            seed = 11
+        )
         @test predict(counted, X) == predict(fit, X)
         # Chain c of a run with several chains is the one-chain run of its
         # stream, whatever the number of threads.
@@ -452,15 +506,17 @@ llm_progress(args...) =
         # Split counts, inclusion, acceptance, diagnostics, partial dependence.
         counts = varcount(two)
         @test size(counts) == (12, 2, 1)
-        @test counts[3, 2, 1] == sum(length(collect(internal_nodes(t)))
-                                     for f in two.trees[12+3] for t in f)
+        @test counts[3, 2, 1] == sum(
+            length(collect(internal_nodes(t)))
+                for f in two.trees[12 + 3] for t in f
+        )
         inclusion = variable_inclusion(two)
         @test inclusion.names == ["x1"] && size(inclusion.counts) == (12, 2, 1)
         rates = acceptance_rates(fit)
         @test keys(rates) == (:grow, :prune, :change, :swap, :overall)
         @test sum(fit.acceptance) > 0
         @test fit.acceptance.grow_proposed + fit.acceptance.prune_proposed +
-              fit.acceptance.change_proposed + fit.acceptance.swap_proposed <= 3 * 4 * 22
+            fit.acceptance.change_proposed + fit.acceptance.swap_proposed <= 3 * 4 * 22
         diagnostics = convergence_diagnostics(two)
         @test diagnostics.parameters == ["mean_f[1]", "mean_f[2]", "mean_f[3]"]
         @test isequal(diagnostics.acceptance, acceptance_rates(two))
@@ -486,8 +542,10 @@ llm_progress(args...) =
         catch err
             sprint(showerror, err)
         end
-        @test occursin("record of version 10 holds a LogLinearMultinomialFit, added in version 11",
-            message)
+        @test occursin(
+            "record of version 10 holds a LogLinearMultinomialFit, added in version 11",
+            message
+        )
     end
 
     @testset "refusals" begin
@@ -500,28 +558,62 @@ llm_progress(args...) =
         catch err
             sprint(showerror, err)
         end
-        @test occursin("weights", message(() -> bart_loglinear_multinomial(X, y; kw...,
-            weights = ones(6))))
+        @test occursin(
+            "weights", message(
+                () -> bart_loglinear_multinomial(
+                    X, y; kw...,
+                    weights = ones(6)
+                )
+            )
+        )
         @test_throws ArgumentError bart_loglinear_multinomial(X, y; kw..., weights = ones(6))
-        @test occursin("at least two categories",
-            message(() -> bart_loglinear_multinomial(X, ones(Int, 6); kw...)))
-        @test occursin("categories is a keyword of the count-matrix form",
-            message(() -> bart_loglinear_multinomial(X, y; kw..., categories = [1, 2])))
-        @test occursin("missing", message(() -> bart_loglinear_multinomial(X,
-            [1, 2, missing, 2, 1, 1]; kw...)))
+        @test occursin(
+            "at least two categories",
+            message(() -> bart_loglinear_multinomial(X, ones(Int, 6); kw...))
+        )
+        @test occursin(
+            "categories is a keyword of the count-matrix form",
+            message(() -> bart_loglinear_multinomial(X, y; kw..., categories = [1, 2]))
+        )
+        @test occursin(
+            "missing", message(
+                () -> bart_loglinear_multinomial(
+                    X,
+                    [1, 2, missing, 2, 1, 1]; kw...
+                )
+            )
+        )
         counts = [1 0; 0 1; 2 1; 0 1; 1 1; 1 0]
-        @test occursin("nonnegative integers", message(() -> bart_loglinear_multinomial(X,
-            Float64.(counts) .+ 0.5; kw...)))
-        @test occursin("nonnegative integers", message(() -> bart_loglinear_multinomial(X,
-            -counts; kw...)))
+        @test occursin(
+            "nonnegative integers", message(
+                () -> bart_loglinear_multinomial(
+                    X,
+                    Float64.(counts) .+ 0.5; kw...
+                )
+            )
+        )
+        @test occursin(
+            "nonnegative integers", message(
+                () -> bart_loglinear_multinomial(
+                    X,
+                    -counts; kw...
+                )
+            )
+        )
         zero_row = copy(counts)
         zero_row[3, :] .= 0
-        @test occursin("all-zero counts at row 3",
-            message(() -> bart_loglinear_multinomial(X, zero_row; kw...)))
-        @test occursin("at least two categories (columns)",
-            message(() -> bart_loglinear_multinomial(X, counts[:, 1:1]; kw...)))
-        @test occursin("categories must name the 2 columns",
-            message(() -> bart_loglinear_multinomial(X, counts; kw..., categories = [:a])))
+        @test occursin(
+            "all-zero counts at row 3",
+            message(() -> bart_loglinear_multinomial(X, zero_row; kw...))
+        )
+        @test occursin(
+            "at least two categories (columns)",
+            message(() -> bart_loglinear_multinomial(X, counts[:, 1:1]; kw...))
+        )
+        @test occursin(
+            "categories must name the 2 columns",
+            message(() -> bart_loglinear_multinomial(X, counts; kw..., categories = [:a]))
+        )
         @test_throws DimensionMismatch bart_loglinear_multinomial(X[1:5, :], y; kw...)
         @test_throws ArgumentError bart_loglinear_multinomial(X, y; kw..., ntrees = 0)
         @test_throws ArgumentError bart_loglinear_multinomial(X, y; kw..., grow_weight = 0.0)

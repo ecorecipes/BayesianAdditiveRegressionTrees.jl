@@ -10,8 +10,12 @@ using SHA: sha256
 
 const STI_DIR = joinpath(@__DIR__, "fixtures", "stochtree-0.4.5-import")
 
-sti_numbers(path) = permutedims(reduce(hcat,
-    [parse.(Float64, split(line, ',')) for line in eachline(path) if !isempty(line)]))
+sti_numbers(path) = permutedims(
+    reduce(
+        hcat,
+        [parse.(Float64, split(line, ',')) for line in eachline(path) if !isempty(line)]
+    )
+)
 
 function sti_inputs(case)
     lines = collect(eachline(joinpath(STI_DIR, "$case.inputs.csv")))
@@ -21,7 +25,7 @@ function sti_inputs(case)
 end
 
 sti_X(inputs) = hcat((inputs["x$j"] for j in 1:4)...)
-sti_close(a, b) = size(a) == size(b) && all(isapprox.(a, b; atol = 1e-11, rtol = 1e-11))
+sti_close(a, b) = size(a) == size(b) && all(isapprox.(a, b; atol = 1.0e-11, rtol = 1.0e-11))
 sti_rowmeans(m) = [sum(m[i, :]) / size(m, 2) for i in axes(m, 1)]
 
 function sti_load_modified(case, change!)
@@ -45,10 +49,16 @@ end
         ("bart_variance", [(:y_hat, :linear), (:variance_forest, :linear)], (;)),
         ("bart_basis1", [(:y_hat, :linear)], (; basis = ["w1"])),
         ("bart_basis2", [(:y_hat, :linear)], (; basis = ["w1", "w2"])),
-        ("bcf_binary", [(:y_hat, :linear), (:prognostic_function, :linear), (:cate, :linear)],
-            (; treatment = "z", propensity = "propensity")),
-        ("bcf_continuous", [(:y_hat, :linear), (:prognostic_function, :linear),
-            (:cate, :linear), (:variance_forest, :linear)], (; treatment = "z")),
+        (
+            "bcf_binary", [(:y_hat, :linear), (:prognostic_function, :linear), (:cate, :linear)],
+            (; treatment = "z", propensity = "propensity"),
+        ),
+        (
+            "bcf_continuous", [
+                (:y_hat, :linear), (:prognostic_function, :linear),
+                (:cate, :linear), (:variance_forest, :linear),
+            ], (; treatment = "z"),
+        ),
     ]
     for (case, outputs, extra) in cases
         @testset "$case against StochTree's predict" begin
@@ -57,10 +67,10 @@ end
             @test fit.provenance.source == "StochTree"
             @test fit.provenance.model_fingerprint === nothing
             @test fit.provenance.sha256 ==
-                  bytes2hex(open(sha256, joinpath(STI_DIR, "$case.model.json")))
+                bytes2hex(open(sha256, joinpath(STI_DIR, "$case.model.json")))
             inputs = sti_inputs(case)
             X = sti_X(inputs)
-            kw = Dict{Symbol,Any}()
+            kw = Dict{Symbol, Any}()
             haskey(extra, :basis) && (kw[:basis] = hcat((inputs[c] for c in extra.basis)...))
             haskey(extra, :treatment) && (kw[:treatment] = inputs[extra.treatment])
             haskey(extra, :propensity) && (kw[:propensity] = inputs[extra.propensity])
@@ -69,8 +79,10 @@ end
                 got = predict(fit, X; term = term, scale = scale, draws = true, kw...)
                 @test size(got) == (size(X, 1), fit.nsamples)
                 @test sti_close(got, expected)
-                @test sti_close(predict(fit, X; term = term, scale = scale, kw...),
-                    sti_rowmeans(expected))
+                @test sti_close(
+                    predict(fit, X; term = term, scale = scale, kw...),
+                    sti_rowmeans(expected)
+                )
             end
         end
     end
@@ -99,34 +111,66 @@ end
         @test_throws "takes no basis" predict(g, X; basis = ones(size(X, 1), 1))
         @test_throws "finite real" predict(g, [missing 0.0 0.0 0.0])
         @test_throws "covariates as columns" predict(g, X[:, 1:3])
-        @test_throws "the table must have" predict(g, (a = X[:, 1], b = X[:, 2],
-            c = X[:, 3], d = X[:, 4]))
-        @test_throws "pass basis" predict(load_stochtree(joinpath(STI_DIR,
-            "bart_basis2.model.json")), X)
+        @test_throws "the table must have" predict(
+            g, (
+                a = X[:, 1], b = X[:, 2],
+                c = X[:, 3], d = X[:, 4],
+            )
+        )
+        @test_throws "pass basis" predict(
+            load_stochtree(
+                joinpath(
+                    STI_DIR,
+                    "bart_basis2.model.json"
+                )
+            ), X
+        )
         bcf = load_stochtree(joinpath(STI_DIR, "bcf_binary.model.json"))
         @test_throws "pass propensity" predict(bcf, X; treatment = zeros(size(X, 1)))
         @test_throws "needs treatment" predict(bcf, X; propensity = fill(0.5, size(X, 1)))
         @test_throws "is not saved" save_fit(IOBuffer(), g)
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> d["has_rfx"] = true)
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> d["stochtree_version"] = "0.4.6")
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> d["outcome_model"]["link"] = "cloglog")
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> d["num_unordered_cat_vars"] = 1)
-        @test_throws BART.NotImplementedError sti_load_modified("bcf_binary",
-            d -> d["multivariate_treatment"] = true)
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> (d["covariate_preprocessor"] = "{}"; delete!(d, "preprocessor_metadata")))
-        @test_throws BART.NotImplementedError sti_load_modified("bart_gaussian",
-            d -> (t = d["forests"]["forest_0"]["forest_0"]["tree_0"];
-                t["has_categorical_split"] = true))
-        @test_throws "does not write" sti_load_modified("bart_variance",
-            d -> (d["sample_sigma2_global"] = true;
-                d["parameters"]["sigma2_global_samples"] = fill(1.0, Int(d["num_samples"]))))
-        @test_throws "is missing" sti_load_modified("bart_gaussian",
-            d -> delete!(d, "outcome_scale"))
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> d["has_rfx"] = true
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> d["stochtree_version"] = "0.4.6"
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> d["outcome_model"]["link"] = "cloglog"
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> d["num_unordered_cat_vars"] = 1
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bcf_binary",
+            d -> d["multivariate_treatment"] = true
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> (d["covariate_preprocessor"] = "{}"; delete!(d, "preprocessor_metadata"))
+        )
+        @test_throws BART.NotImplementedError sti_load_modified(
+            "bart_gaussian",
+            d -> (
+                t = d["forests"]["forest_0"]["forest_0"]["tree_0"];
+                t["has_categorical_split"] = true
+            )
+        )
+        @test_throws "does not write" sti_load_modified(
+            "bart_variance",
+            d -> (
+                d["sample_sigma2_global"] = true;
+                d["parameters"]["sigma2_global_samples"] = fill(1.0, Int(d["num_samples"]))
+            )
+        )
+        @test_throws "is missing" sti_load_modified(
+            "bart_gaussian",
+            d -> delete!(d, "outcome_scale")
+        )
         @test_throws "not a JSON object" load_stochtree(IOBuffer("[1, 2]"))
     end
 end

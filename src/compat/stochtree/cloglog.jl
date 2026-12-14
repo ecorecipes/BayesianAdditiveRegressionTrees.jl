@@ -26,13 +26,19 @@
 @inline strict_log1p(::JuliaMath, x::Float64) = log1p(x)
 @inline strict_log1p(::SystemLibm, x::Float64) =
     ccall(:log1p, Float64, (Float64,), x)
-strict_log1p(::ReplayMath, ::Float64) = throw(ArgumentError(
-    "a ReplayMath records log, pow and exp; the cloglog model also calls log1p"))
+strict_log1p(::ReplayMath, ::Float64) = throw(
+    ArgumentError(
+        "a ReplayMath records log, pow and exp; the cloglog model also calls log1p"
+    )
+)
 @inline strict_expm1(::JuliaMath, x::Float64) = expm1(x)
 @inline strict_expm1(::SystemLibm, x::Float64) =
     ccall(:expm1, Float64, (Float64,), x)
-strict_expm1(::ReplayMath, ::Float64) = throw(ArgumentError(
-    "a ReplayMath records log, pow and exp; the cloglog model also calls expm1"))
+strict_expm1(::ReplayMath, ::Float64) = throw(
+    ArgumentError(
+        "a ReplayMath records log, pow and exp; the cloglog model also calls expm1"
+    )
+)
 
 """
     StochTreeCloglogLeaf
@@ -71,22 +77,28 @@ struct StochTreeCloglogStat
     other_sum::Float64
 end
 
-@inline function _cloglog_increment(model::StochTreeCloglogLeaf, stat::StochTreeCloglogStat,
-    i::Integer)
+@inline function _cloglog_increment(
+        model::StochTreeCloglogLeaf, stat::StochTreeCloglogStat,
+        i::Integer
+    )
     math = model.math
     y = model.labels[i]
     K = length(model.gamma) + 1
     e = strict_exp(math, model.lambda_minus[i])
     if y == K - 1
-        return StochTreeCloglogStat(stat.n + 1, stat.sum_y_less_K,
-            stat.other_sum + e * model.seg[y+1])
+        return StochTreeCloglogStat(
+            stat.n + 1, stat.sum_y_less_K,
+            stat.other_sum + e * model.seg[y + 1]
+        )
     end
-    term = model.Z[i] * strict_exp(math, model.gamma[y+1]) + model.seg[y+1]
+    term = model.Z[i] * strict_exp(math, model.gamma[y + 1]) + model.seg[y + 1]
     return StochTreeCloglogStat(stat.n + 1, stat.sum_y_less_K + 1.0, stat.other_sum + e * term)
 end
 
-function stochtree_node_stats(model::StochTreeCloglogLeaf, ::AbstractVector{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        model::StochTreeCloglogLeaf, ::AbstractVector{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer}
+    )
     stat = StochTreeCloglogStat(0, 0.0, 0.0)
     for position in range
         stat = _cloglog_increment(model, stat, indices[position])
@@ -94,9 +106,11 @@ function stochtree_node_stats(model::StochTreeCloglogLeaf, ::AbstractVector{Floa
     return stat
 end
 
-function stochtree_split_stats(model::StochTreeCloglogLeaf, ::AbstractVector{Float64},
-    X::AbstractMatrix{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer}, variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        model::StochTreeCloglogLeaf, ::AbstractVector{Float64},
+        X::AbstractMatrix{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}, variable::Integer, threshold::Float64
+    )
     node = left = right = StochTreeCloglogStat(0, 0.0, 0.0)
     for position in range
         i = indices[position]
@@ -111,8 +125,10 @@ function stochtree_split_stats(model::StochTreeCloglogLeaf, ::AbstractVector{Flo
 end
 
 _stochtree_empty_stat(::StochTreeCloglogLeaf) = StochTreeCloglogStat(0, 0.0, 0.0)
-@inline _stochtree_accumulate(model::StochTreeCloglogLeaf, stat::StochTreeCloglogStat,
-    ::AbstractVector{Float64}, i::Integer) = _cloglog_increment(model, stat, i)
+@inline _stochtree_accumulate(
+    model::StochTreeCloglogLeaf, stat::StochTreeCloglogStat,
+    ::AbstractVector{Float64}, i::Integer
+) = _cloglog_increment(model, stat, i)
 _stochtree_subtract(a::StochTreeCloglogStat, b::StochTreeCloglogStat) =
     StochTreeCloglogStat(a.n - b.n, a.sum_y_less_K - b.sum_y_less_K, a.other_sum - b.other_sum)
 
@@ -124,8 +140,10 @@ The engine's log marginal likelihood of a node of the cloglog forest:
 sum_y_less_K` and `o = other_sum`. `lgamma` is Julia's, not Boost's; it
 enters only the acceptance comparison (divergence `cloglog_lgamma`).
 """
-function stochtree_log_marginal(profile::StochTree, model::StochTreeCloglogLeaf, ::Float64,
-    stat::StochTreeCloglogStat, ::Float64)
+function stochtree_log_marginal(
+        profile::StochTree, model::StochTreeCloglogLeaf, ::Float64,
+        stat::StochTreeCloglogStat, ::Float64
+    )
     a, b = model.a, model.b
     prior_terms = a * strict_log(profile.math, b) - _parent_loggamma(a)
     a_term = a + stat.sum_y_less_K
@@ -136,8 +154,10 @@ function stochtree_log_marginal(profile::StochTree, model::StochTreeCloglogLeaf,
     return prior_terms + lgamma_a_term - resid_term
 end
 
-function _stochtree_draw_leaves!(t::StochTreeTree, model::StochTreeCloglogLeaf,
-    ::Vector{Float64}, ::Float64, ::Float64, source::VariateSource)
+function _stochtree_draw_leaves!(
+        t::StochTreeTree, model::StochTreeCloglogLeaf,
+        ::Vector{Float64}, ::Float64, ::Float64, source::VariateSource
+    )
     for leaf in t.leaves
         stat = stochtree_node_stats(model, Float64[], t.indices, _node_range(t, leaf))
         shape = model.a + stat.sum_y_less_K
@@ -190,22 +210,31 @@ statistics of [`StochTreeCloglogStat`](@ref) (leaf `log(g)` with `g` a gamma
 variate of shape `a + s` and scale `1 / (b + o)`), and the tracker takes the
 new predictions. The labels in `state.residual` are not changed.
 """
-function stochtree_cloglog_tree_update!(profile::StochTree, config::StochTreeConfig,
-    state::StochTreeState, j::Integer, source::VariateSource)
+function stochtree_cloglog_tree_update!(
+        profile::StochTree, config::StochTreeConfig,
+        state::StochTreeState, j::Integer, source::VariateSource
+    )
     t = state.trees[j]
     model = state.model
     _cloglog_before!(state, j)
     grow_possible = any(leaf -> t.count[leaf] > 2 * config.min_samples_leaf, t.leaves)
     prune_possible = length(t.leaves) > 1
-    (grow_possible || prune_possible) || throw(StochTreeInvalidState(
-        "neither grow nor prune is possible in a tree of the cloglog forest"))
+    (grow_possible || prune_possible) || throw(
+        StochTreeInvalidState(
+            "neither grow nor prune is possible in a tree of the cloglog forest"
+        )
+    )
     prob_grow = grow_possible ? (prune_possible ? 0.5 : 1.0) : 0.0
     step = _stochtree_discrete(source, [prob_grow, 1.0 - prob_grow])
     trace = step == 0 ?
-            _stochtree_grow!(profile, config, t, state.X, state.residual, state.weights, 1.0,
-        NaN, prob_grow, source, model) :
-            _stochtree_prune!(profile, config, t, state.X, state.residual, 1.0, NaN, prob_grow,
-        source, model)
+        _stochtree_grow!(
+            profile, config, t, state.X, state.residual, state.weights, 1.0,
+            NaN, prob_grow, source, model
+        ) :
+        _stochtree_prune!(
+            profile, config, t, state.X, state.residual, 1.0, NaN, prob_grow,
+            source, model
+        )
     _stochtree_draw_leaves!(t, model, state.residual, NaN, 1.0, source)
     _cloglog_after!(state, t, j)
     return trace
@@ -213,9 +242,11 @@ end
 
 # One grow-from-root update of tree j: a new tree grown from the root by the
 # node visit of the profile's grow-from-root sampler, then the leaf draws.
-function _stochtree_cloglog_gfr_tree_update!(profile::StochTree, config::StochTreeConfig,
-    gfr::StochTreeGFRConfig, state::StochTreeState, presort::StochTreePresort, j::Integer,
-    source::VariateSource)
+function _stochtree_cloglog_gfr_tree_update!(
+        profile::StochTree, config::StochTreeConfig,
+        gfr::StochTreeGFRConfig, state::StochTreeState, presort::StochTreePresort, j::Integer,
+        source::VariateSource
+    )
     model = state.model
     _cloglog_before!(state, j)
     t = StochTreeTree(length(state.residual))
@@ -223,8 +254,10 @@ function _stochtree_cloglog_gfr_tree_update!(profile::StochTree, config::StochTr
     queue = Int32[ROOT_NODE]
     while !isempty(queue)
         node = popfirst!(queue)
-        stochtree_gfr_node!(profile, config, gfr, t, sorted, state.X, state.residual,
-            state.weights, 1.0, NaN, source, queue, node, model)
+        stochtree_gfr_node!(
+            profile, config, gfr, t, sorted, state.X, state.residual,
+            state.weights, 1.0, NaN, source, queue, node, model
+        )
     end
     _stochtree_draw_leaves!(t, model, state.residual, NaN, 1.0, source)
     state.trees[j] = t
@@ -248,15 +281,17 @@ The engine's draw from an exponential distribution with `rate` truncated to
 last category and otherwise a truncated exponential with rate
 `exp(gamma[y] + lambda_hat)`, one uniform each.
 """
-function stochtree_cloglog_latents!(math::MathProvider, model::StochTreeCloglogLeaf,
-    lambda_hat::Vector{Float64}, source::VariateSource)
+function stochtree_cloglog_latents!(
+        math::MathProvider, model::StochTreeCloglogLeaf,
+        lambda_hat::Vector{Float64}, source::VariateSource
+    )
     K = length(model.gamma) + 1
     for i in eachindex(model.Z)
         y = model.labels[i]
         if y == K - 1
             model.Z[i] = 1.0
         else
-            rate = strict_exp(math, model.gamma[y+1] + lambda_hat[i])
+            rate = strict_exp(math, model.gamma[y + 1] + lambda_hat[i])
             model.Z[i] = stochtree_truncated_exponential(math, draw_uniform(source), rate)
         end
     end
@@ -272,23 +307,25 @@ end
 `1 / (B[k] + beta)` whose log is `gamma[k]`; the first is then set to
 `gamma_0`, so its draw is spent and discarded. Returns `(A, B)`.
 """
-function stochtree_cloglog_cutpoints!(math::MathProvider, model::StochTreeCloglogLeaf,
-    lambda_hat::Vector{Float64}, alpha::Float64, beta::Float64, gamma_0::Float64,
-    source::VariateSource)
+function stochtree_cloglog_cutpoints!(
+        math::MathProvider, model::StochTreeCloglogLeaf,
+        lambda_hat::Vector{Float64}, alpha::Float64, beta::Float64, gamma_0::Float64,
+        source::VariateSource
+    )
     K = length(model.gamma) + 1
     A = zeros(K - 1)
     B = zeros(K - 1)
     for i in eachindex(model.labels)
         y = model.labels[i]
         if y < K - 1
-            A[y+1] += 1.0
-            B[y+1] += model.Z[i] * strict_exp(math, lambda_hat[i])
+            A[y + 1] += 1.0
+            B[y + 1] += model.Z[i] * strict_exp(math, lambda_hat[i])
         end
-        for k in 0:y-1
-            B[k+1] += strict_exp(math, lambda_hat[i])
+        for k in 0:(y - 1)
+            B[k + 1] += strict_exp(math, lambda_hat[i])
         end
     end
-    for k in 1:K-1
+    for k in 1:(K - 1)
         shape = A[k] + alpha
         rate = B[k] + beta
         model.gamma[k] = strict_log(math, draw_gamma(source, shape, 1.0 / rate))
@@ -300,7 +337,7 @@ end
 # UpdateCumulativeExpSums.
 function _cloglog_seg!(math::MathProvider, model::StochTreeCloglogLeaf)
     for j in eachindex(model.seg)
-        model.seg[j] = j == 1 ? 0.0 : model.seg[j-1] + strict_exp(math, model.gamma[j-1])
+        model.seg[j] = j == 1 ? 0.0 : model.seg[j - 1] + strict_exp(math, model.gamma[j - 1])
     end
     return model
 end
@@ -371,42 +408,62 @@ julia> chain.num_categories, size(chain.cutpoints)
 (3, (2, 3))
 ```
 """
-function sample_cloglog(profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
-    num_mcmc::Integer, source::VariateSource,
-    config::StochTreeConfig = StochTreeConfig(sample_sigma2_global = false,
-        sample_sigma2_leaf = false),
-    num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), callback = nothing)
+function sample_cloglog(
+        profile::StochTree, X::AbstractMatrix{<:Real}, y::AbstractVector{<:Real};
+        num_mcmc::Integer, source::VariateSource,
+        config::StochTreeConfig = StochTreeConfig(
+            sample_sigma2_global = false,
+            sample_sigma2_leaf = false
+        ),
+        num_gfr::Integer = 0, gfr::StochTreeGFRConfig = StochTreeGFRConfig(), callback = nothing
+    )
     num_mcmc >= 0 || throw(ArgumentError("num_mcmc must be nonnegative, got $num_mcmc"))
     num_gfr >= 0 || throw(ArgumentError("num_gfr must be nonnegative, got $num_gfr"))
-    (config.sample_sigma2_global || config.sample_sigma2_leaf) && throw(ArgumentError(
-        "the engine samples neither the global variance nor the leaf scale with a cloglog " *
-        "link (it warns and switches them off); set sample_sigma2_global = false and " *
-        "sample_sigma2_leaf = false"))
+    (config.sample_sigma2_global || config.sample_sigma2_leaf) && throw(
+        ArgumentError(
+            "the engine samples neither the global variance nor the leaf scale with a cloglog " *
+                "link (it warns and switches them off); set sample_sigma2_global = false and " *
+                "sample_sigma2_leaf = false"
+        )
+    )
     n, p = size(X)
     all(isfinite, X) || throw(ArgumentError("X must be finite"))
     length(y) == n || throw(ArgumentError("y has $(length(y)) elements for $n rows"))
-    all(v -> isfinite(v) && isinteger(v), y) || throw(ArgumentError(
-        "a cloglog outcome must hold integer labels"))
+    all(v -> isfinite(v) && isinteger(v), y) || throw(
+        ArgumentError(
+            "a cloglog outcome must hold integer labels"
+        )
+    )
     values = sort!(unique(Float64.(y)))
-    first(values) in (0.0, 1.0) || throw(ArgumentError(
-        "the smallest label of a cloglog outcome must be 0 or 1, got $(first(values))"))
-    all(==(1.0), diff(values)) || throw(ArgumentError(
-        "the labels of a cloglog outcome must be consecutive integers, got $values"))
+    first(values) in (0.0, 1.0) || throw(
+        ArgumentError(
+            "the smallest label of a cloglog outcome must be 0 or 1, got $(first(values))"
+        )
+    )
+    all(==(1.0), diff(values)) || throw(
+        ArgumentError(
+            "the labels of a cloglog outcome must be consecutive integers, got $values"
+        )
+    )
     min_label = Int(first(values))
     labels = Int[Int(v) - min_label for v in y]
     K = maximum(labels) + 1
     K >= 2 || throw(ArgumentError("a cloglog outcome needs at least two categories"))
     math = profile.math
     shape = rate = 2.0
-    model = StochTreeCloglogLeaf(shape, rate, math, labels, zeros(n), zeros(n), zeros(K - 1),
-        zeros(K))
+    model = StochTreeCloglogLeaf(
+        shape, rate, math, labels, zeros(n), zeros(n), zeros(K - 1),
+        zeros(K)
+    )
     _cloglog_seg!(math, model)
     m = config.num_trees
     weights = config.variable_weights === nothing ? fill(1 / p, p) : copy(config.variable_weights)
     trees = StochTreeTree[StochTreeTree(n) for _ in 1:m]
     foreach(t -> t.tree.value[ROOT_NODE] = 0.0 / m, trees)
-    state = StochTreeState(collect(Float64, X), Float64.(labels), trees, zeros(n, m), zeros(n),
-        weights, 1.0, NaN, model)
+    state = StochTreeState(
+        collect(Float64, X), Float64.(labels), trees, zeros(n, m), zeros(n),
+        weights, 1.0, NaN, model
+    )
     total = num_gfr + num_mcmc
     y_hat = Matrix{Float64}(undef, n, total)
     cutpoints = Matrix{Float64}(undef, K - 1, total)
@@ -420,15 +477,17 @@ function sample_cloglog(profile::StochTree, X::AbstractMatrix{<:Real}, y::Abstra
             y_hat[i, sweep] = state.forest_prediction[i] * 1.0 + 0.0
         end
         cutpoints[:, sweep] = model.gamma
-        callback === nothing || callback(sweep, state)
+        return callback === nothing || callback(sweep, state)
     end
     if num_gfr > 0
         presort = StochTreePresort(state.X)
         for sweep in 1:num_gfr
             begin_block!(source)
             for j in 1:m
-                _stochtree_cloglog_gfr_tree_update!(profile, config, gfr, state, presort, j,
-                    source)
+                _stochtree_cloglog_gfr_tree_update!(
+                    profile, config, gfr, state, presort, j,
+                    source
+                )
             end
             gibbs!(sweep)
         end

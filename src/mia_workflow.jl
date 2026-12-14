@@ -23,16 +23,20 @@
 # ─── Shared pieces ──────────────────────────────────────────────────────────
 
 # The design keywords of the workflow functions, passed to `_mia_design`.
-function _mia_workflow_design(X, y, keywords, realized::UInt64; missing_indicators::Bool,
-    impute_mean::Bool, impute_forest::Bool, forest_options, feature_names)
-    return _mia_design(X, feature_names, missing_indicators; y = y,
+function _mia_workflow_design(
+        X, y, keywords, realized::UInt64; missing_indicators::Bool,
+        impute_mean::Bool, impute_forest::Bool, forest_options, feature_names
+    )
+    return _mia_design(
+        X, feature_names, missing_indicators; y = y,
         outcome = keywords.outcome, impute_mean = impute_mean, impute_forest = impute_forest,
-        forest_settings = forest_options, seed = realized)
+        forest_settings = forest_options, seed = realized
+    )
 end
 
 # A matrix with `missing` where `raw` holds NaN, the input form of `bart_mia`.
 _mia_as_missing(raw::AbstractMatrix{Float64}) =
-    Matrix{Union{Missing,Float64}}([isnan(x) ? missing : x for x in raw])
+    Matrix{Union{Missing, Float64}}([isnan(x) ? missing : x for x in raw])
 
 _mia_seed(realized::UInt64, stream::Integer) = rand(_chain_rng(realized, stream), UInt64)
 
@@ -89,21 +93,30 @@ julia> size(imp.proportions), imp.names
 ((2, 2), ["x1", "x2"])
 ```
 """
-function inclusion_replicates(X, y::AbstractVector; nreplicates = 5, ntrees = 20,
-    unit::Symbol = :splits, missing_indicators::Bool = false, impute_mean::Bool = false,
-    impute_forest::Bool = false, forest_options = (;), feature_names = nothing,
-    seed = nothing, rng = nothing, kwargs...)
+function inclusion_replicates(
+        X, y::AbstractVector; nreplicates = 5, ntrees = 20,
+        unit::Symbol = :splits, missing_indicators::Bool = false, impute_mean::Bool = false,
+        impute_forest::Bool = false, forest_options = (;), feature_names = nothing,
+        seed = nothing, rng = nothing, kwargs...
+    )
     reps = _check_integer("nreplicates", nreplicates; min = 1)
     _check_option("unit", unit, (:splits, :trees))
     keywords = _mia_refit_keywords(ntrees, (; sigest = :ols, kwargs...))
     realized = _resolve_seed(seed, rng)
-    design = _mia_workflow_design(X, y, keywords, realized; missing_indicators,
-        impute_mean, impute_forest, forest_options, feature_names)
-    length(y) == size(design.X, 1) || throw(ArgumentError(
-        "y must have one value per row of X ($(size(design.X, 1))), got $(length(y))"))
+    design = _mia_workflow_design(
+        X, y, keywords, realized; missing_indicators,
+        impute_mean, impute_forest, forest_options, feature_names
+    )
+    length(y) == size(design.X, 1) || throw(
+        ArgumentError(
+            "y must have one value per row of X ($(size(design.X, 1))), got $(length(y))"
+        )
+    )
     seeds = UInt64[_mia_seed(realized, i) for i in 1:reps]
-    results = _mia_refits(fit -> variable_inclusion(fit; unit = unit).pooled_proportion,
-        design, Any[y for _ in 1:reps], seeds, keywords)
+    results = _mia_refits(
+        fit -> variable_inclusion(fit; unit = unit).pooled_proportion,
+        design, Any[y for _ in 1:reps], seeds, keywords
+    )
     p = length(design.names)
     proportions = Matrix{Float64}(undef, reps, p)
     for r in 1:reps
@@ -111,11 +124,13 @@ function inclusion_replicates(X, y::AbstractVector; nreplicates = 5, ntrees = 20
     end
     means = vec(sum(proportions; dims = 1)) ./ reps
     sds = reps == 1 ? fill(NaN, p) :
-          [sqrt(sum(abs2, view(proportions, :, j) .- means[j]) / (reps - 1)) for j in 1:p]
+        [sqrt(sum(abs2, view(proportions, :, j) .- means[j]) / (reps - 1)) for j in 1:p]
     ranking = [(name = design.names[j], mean = means[j], sd = sds[j]) for j in 1:p]
     sort!(ranking; by = r -> -r.mean, alg = MergeSort)
-    return (names = copy(design.names), proportions = proportions, mean = means, sd = sds,
-        ranking = ranking)
+    return (
+        names = copy(design.names), proportions = proportions, mean = means, sd = sds,
+        ranking = ranking,
+    )
 end
 
 # ─── Cross-validated permutation selection (BART-Best) ──────────────────────
@@ -171,18 +186,23 @@ julia> cv.best_method in (:local, :global_max, :global_se), size(cv.fold_errors)
 (true, (2, 3))
 ```
 """
-function permutation_selection_cv(X, y::AbstractVector; nfolds = 5, folds = nothing,
-    nreplicates = 5, npermutations = 100, ntrees = 20, alpha = 0.05, ntrees_prediction = 50,
-    missing_indicators::Bool = false, impute_mean::Bool = false, impute_forest::Bool = false,
-    forest_options = (;), feature_names = nothing, seed = nothing, rng = nothing, kwargs...)
+function permutation_selection_cv(
+        X, y::AbstractVector; nfolds = 5, folds = nothing,
+        nreplicates = 5, npermutations = 100, ntrees = 20, alpha = 0.05, ntrees_prediction = 50,
+        missing_indicators::Bool = false, impute_mean::Bool = false, impute_forest::Bool = false,
+        forest_options = (;), feature_names = nothing, seed = nothing, rng = nothing, kwargs...
+    )
     reps = _check_integer("nreplicates", nreplicates; min = 1)
     perms = _check_integer("npermutations", npermutations; min = 2)
     level = _check_open_unit("alpha", alpha)
     mpred = _check_integer("ntrees_prediction", ntrees_prediction; min = 1)
     keywords = _mia_refit_keywords(ntrees, kwargs)
-    keywords.outcome isa GaussianOutcome || throw(ArgumentError(
-        "permutation_selection_cv takes a Gaussian outcome (its held-out error is a squared " *
-        "error), got $(repr(keywords.outcome))"))
+    keywords.outcome isa GaussianOutcome || throw(
+        ArgumentError(
+            "permutation_selection_cv takes a Gaussian outcome (its held-out error is a squared " *
+                "error), got $(repr(keywords.outcome))"
+        )
+    )
     realized = _resolve_seed(seed, rng)
     raw, names = _mia_input(X, feature_names)
     n = size(raw, 1)
@@ -197,28 +217,43 @@ function permutation_selection_cv(X, y::AbstractVector; nfolds = 5, folds = noth
             labels[row] = mod1(i, k)
         end
     else
-        (folds isa AbstractVector{<:Integer} && length(folds) == n) || throw(ArgumentError(
-            "folds must be a vector of one integer fold label per row ($n), got " *
-            "$(repr(folds))"))
+        (folds isa AbstractVector{<:Integer} && length(folds) == n) || throw(
+            ArgumentError(
+                "folds must be a vector of one integer fold label per row ($n), got " *
+                    "$(repr(folds))"
+            )
+        )
         k = maximum(folds)
         (minimum(folds) == 1 && all(f -> any(==(f), folds), 1:k) && k >= 2) ||
-            throw(ArgumentError("folds must use every label 1, ..., k for some k >= 2, got " *
-                                "the labels $(sort(unique(folds)))"))
+            throw(
+            ArgumentError(
+                "folds must use every label 1, ..., k for some k >= 2, got " *
+                    "the labels $(sort(unique(folds)))"
+            )
+        )
         labels = Int.(folds)
     end
-    design_kw = (; missing_indicators, impute_mean, impute_forest,
-        forest_settings = forest_options)
+    design_kw = (;
+        missing_indicators, impute_mean, impute_forest,
+        forest_settings = forest_options,
+    )
     errors = zeros(k, 3)
-    pred_kw = merge(keywords, (; ntrees = mpred, covariate_weights = nothing,
-        interaction_constraints = nothing))
+    pred_kw = merge(
+        keywords, (;
+            ntrees = mpred, covariate_weights = nothing,
+            interaction_constraints = nothing,
+        )
+    )
     for f in 1:k
         train = findall(!=(f), labels)
         test = findall(==(f), labels)
         length(train) >= 2 || throw(ArgumentError("fold $f leaves fewer than two training rows"))
         fold_seed = _mia_seed(realized, 1 + f)
-        design = _mia_design_raw(raw[train, :], names, missing_indicators; y = yv[train],
+        design = _mia_design_raw(
+            raw[train, :], names, missing_indicators; y = yv[train],
             outcome = keywords.outcome, impute_mean = impute_mean,
-            impute_forest = impute_forest, forest_settings = forest_options, seed = fold_seed)
+            impute_forest = impute_forest, forest_settings = forest_options, seed = fold_seed
+        )
         sel = _permutation_selection(design, yv[train], reps, perms, level, keywords, fold_seed)
         Xtest = _mia_new_rows(design, _mia_as_missing(raw[test, :]))
         for (m, method) in enumerate(_SELECTION_METHODS)
@@ -228,8 +263,10 @@ function permutation_selection_cv(X, y::AbstractVector; nfolds = 5, folds = noth
             else
                 cols = [findfirst(==(c), design.names) for c in chosen]
                 sub = _MIADesign(design.X[:, cols], design.names[cols], design.names[cols], Int[])
-                fit = _mia_fit(sub, yv[train]; pred_kw...,
-                    seed = _mia_seed(realized, 1 + k + 3 * (f - 1) + m))
+                fit = _mia_fit(
+                    sub, yv[train]; pred_kw...,
+                    seed = _mia_seed(realized, 1 + k + 3 * (f - 1) + m)
+                )
                 prediction = _mia_output(fit, _mia_forest_values(fit, Xtest[:, cols]), false)
             end
             errors[f, m] = sum(abs2, yv[test] .- prediction)
@@ -239,13 +276,17 @@ function permutation_selection_cv(X, y::AbstractVector; nfolds = 5, folds = noth
     best = argmin(totals)   # the first minimum: ties in the order local, global max, global SE
     method = _SELECTION_METHODS[best]
     full_seed = _mia_seed(realized, 2 + 4k)
-    design = _mia_design_raw(raw, names, missing_indicators; y = yv, outcome = keywords.outcome,
+    design = _mia_design_raw(
+        raw, names, missing_indicators; y = yv, outcome = keywords.outcome,
         impute_mean = impute_mean, impute_forest = impute_forest,
-        forest_settings = forest_options, seed = full_seed)
+        forest_settings = forest_options, seed = full_seed
+    )
     selection = _permutation_selection(design, yv, reps, perms, level, keywords, full_seed)
     chosen = sort(getfield(selection, method === :local ? Symbol("local") : method))
-    return (best_method = method, selected = chosen, fold_errors = errors,
-        total_errors = totals, folds = labels, selection = selection)
+    return (
+        best_method = method, selected = chosen, fold_errors = errors,
+        total_errors = totals, folds = labels, selection = selection,
+    )
 end
 
 # ─── Out-of-sample error against the number of trees ────────────────────────
@@ -285,19 +326,30 @@ julia> size(r.rmse), all(>(0), r.mean)
 ((2, 2), true)
 ```
 """
-function rmse_by_ntrees(X, y::AbstractVector; ntrees = [5, 10, 20, 30, 40, 50, 100, 150, 200],
-    nreplicates = 4, holdout = 0.3, missing_indicators::Bool = false,
-    impute_mean::Bool = false, impute_forest::Bool = false, forest_options = (;),
-    feature_names = nothing, seed = nothing, rng = nothing, kwargs...)
+function rmse_by_ntrees(
+        X, y::AbstractVector; ntrees = [5, 10, 20, 30, 40, 50, 100, 150, 200],
+        nreplicates = 4, holdout = 0.3, missing_indicators::Bool = false,
+        impute_mean::Bool = false, impute_forest::Bool = false, forest_options = (;),
+        feature_names = nothing, seed = nothing, rng = nothing, kwargs...
+    )
     reps = _check_integer("nreplicates", nreplicates; min = 1)
-    (ntrees isa AbstractVector && !isempty(ntrees)) || throw(ArgumentError(
-        "ntrees must be a non-empty vector of tree counts, got $(repr(ntrees))"))
+    (ntrees isa AbstractVector && !isempty(ntrees)) || throw(
+        ArgumentError(
+            "ntrees must be a non-empty vector of tree counts, got $(repr(ntrees))"
+        )
+    )
     grid = Int[_check_integer("ntrees", m; min = 1) for m in ntrees]
-    (holdout isa Real && 0 <= holdout < 1) || throw(ArgumentError(
-        "holdout must be a fraction in [0, 1), got $(repr(holdout))"))
+    (holdout isa Real && 0 <= holdout < 1) || throw(
+        ArgumentError(
+            "holdout must be a fraction in [0, 1), got $(repr(holdout))"
+        )
+    )
     keywords = _mia_refit_keywords(1, (; sigest = :ols, kwargs...))
-    keywords.outcome isa GaussianOutcome || throw(ArgumentError(
-        "rmse_by_ntrees takes a Gaussian outcome, got $(repr(keywords.outcome))"))
+    keywords.outcome isa GaussianOutcome || throw(
+        ArgumentError(
+            "rmse_by_ntrees takes a Gaussian outcome, got $(repr(keywords.outcome))"
+        )
+    )
     realized = _resolve_seed(seed, rng)
     raw, names = _mia_input(X, feature_names)
     n = size(raw, 1)
@@ -309,22 +361,26 @@ function rmse_by_ntrees(X, y::AbstractVector; ntrees = [5, 10, 20, 30, 40, 50, 1
     for r in 1:reps
         order = randperm(_chain_rng(realized, r), n)
         test = nout == 0 ? collect(1:n) : sort(order[1:nout])
-        train = nout == 0 ? collect(1:n) : sort(order[(nout+1):end])
+        train = nout == 0 ? collect(1:n) : sort(order[(nout + 1):end])
         design_seed = _mia_seed(realized, reps + r)
-        design = _mia_design_raw(raw[train, :], names, missing_indicators; y = yv[train],
+        design = _mia_design_raw(
+            raw[train, :], names, missing_indicators; y = yv[train],
             outcome = keywords.outcome, impute_mean = impute_mean,
-            impute_forest = impute_forest, forest_settings = forest_options, seed = design_seed)
+            impute_forest = impute_forest, forest_settings = forest_options, seed = design_seed
+        )
         Xtest = _mia_new_rows(design, _mia_as_missing(raw[test, :]))
         for (g, m) in enumerate(grid)
-            fit = _mia_fit(design, yv[train]; merge(keywords, (; ntrees = m))...,
-                seed = _mia_seed(realized, 2reps + (r - 1) * length(grid) + g))
+            fit = _mia_fit(
+                design, yv[train]; merge(keywords, (; ntrees = m))...,
+                seed = _mia_seed(realized, 2reps + (r - 1) * length(grid) + g)
+            )
             prediction = _mia_output(fit, _mia_forest_values(fit, Xtest), false)
             rmse[r, g] = sqrt(sum(abs2, yv[test] .- prediction) / length(test))
         end
     end
     means = vec(sum(rmse; dims = 1)) ./ reps
     sds = reps == 1 ? fill(NaN, length(grid)) :
-          [sqrt(sum(abs2, view(rmse, :, g) .- means[g]) / (reps - 1)) for g in eachindex(grid)]
+        [sqrt(sum(abs2, view(rmse, :, g) .- means[g]) / (reps - 1)) for g in eachindex(grid)]
     return (ntrees = grid, rmse = rmse, mean = means, sd = sds, holdout = Float64(holdout))
 end
 
@@ -347,25 +403,39 @@ end
 
 function _mia_resolve_covariates(covariates, input_names::Vector{String})
     covariates === nothing && return nothing
-    list = covariates isa Union{AbstractVector,Tuple} ? covariates : (covariates,)
-    isempty(list) && throw(ArgumentError("covariates must be nothing or a non-empty list of " *
-                                         "predictors (numbers or names)"))
+    list = covariates isa Union{AbstractVector, Tuple} ? covariates : (covariates,)
+    isempty(list) && throw(
+        ArgumentError(
+            "covariates must be nothing or a non-empty list of " *
+                "predictors (numbers or names)"
+        )
+    )
     out = Int[]
     for c in list
         if c isa Integer && !(c isa Bool)
-            1 <= c <= length(input_names) || throw(ArgumentError(
-                "covariates holds the predictor number $c; the predictors are 1, ..., " *
-                "$(length(input_names)) ($(join(input_names, ", ")))"))
+            1 <= c <= length(input_names) || throw(
+                ArgumentError(
+                    "covariates holds the predictor number $c; the predictors are 1, ..., " *
+                        "$(length(input_names)) ($(join(input_names, ", ")))"
+                )
+            )
             push!(out, Int(c))
-        elseif c isa Union{AbstractString,Symbol}
+        elseif c isa Union{AbstractString, Symbol}
             k = findfirst(==(String(c)), input_names)
-            k === nothing && throw(ArgumentError(
-                "covariates holds $(repr(String(c))), which is not a predictor; the " *
-                "predictors are $(join(input_names, ", "))"))
+            k === nothing && throw(
+                ArgumentError(
+                    "covariates holds $(repr(String(c))), which is not a predictor; the " *
+                        "predictors are $(join(input_names, ", "))"
+                )
+            )
             push!(out, k)
         else
-            throw(ArgumentError("covariates holds $(repr(c)) of type $(typeof(c)); a covariate " *
-                                "is a predictor number or name"))
+            throw(
+                ArgumentError(
+                    "covariates holds $(repr(c)) of type $(typeof(c)); a covariate " *
+                        "is a predictor number or name"
+                )
+            )
         end
     end
     return sort!(unique(out))
@@ -421,15 +491,19 @@ julia> length(t.permuted), 0 < t.pvalue <= 1
 (4, true)
 ```
 """
-function covariate_importance_test(X, y::AbstractVector; covariates = nothing,
-    npermutations = 100, ntrees = 50, missing_indicators::Bool = false,
-    impute_mean::Bool = false, impute_forest::Bool = false, forest_options = (;),
-    feature_names = nothing, seed = nothing, rng = nothing, kwargs...)
+function covariate_importance_test(
+        X, y::AbstractVector; covariates = nothing,
+        npermutations = 100, ntrees = 50, missing_indicators::Bool = false,
+        impute_mean::Bool = false, impute_forest::Bool = false, forest_options = (;),
+        feature_names = nothing, seed = nothing, rng = nothing, kwargs...
+    )
     perms = _check_integer("npermutations", npermutations; min = 1)
     keywords = _mia_refit_keywords(ntrees, (; sigest = :ols, kwargs...))
     realized = _resolve_seed(seed, rng)
-    design = _mia_workflow_design(X, y, keywords, realized; missing_indicators,
-        impute_mean, impute_forest, forest_options, feature_names)
+    design = _mia_workflow_design(
+        X, y, keywords, realized; missing_indicators,
+        impute_mean, impute_forest, forest_options, feature_names
+    )
     n = size(design.X, 1)
     length(y) == n || throw(ArgumentError("y must have one value per row of X ($n), got $(length(y))"))
     inputs = _mia_resolve_covariates(covariates, design.input_names)
@@ -442,22 +516,30 @@ function covariate_importance_test(X, y::AbstractVector; covariates = nothing,
     for i in 1:perms
         order = randperm(perm_rng, n)
         if inputs === nothing
-            designs[i+1] = design
-            ys[i+1] = y[order]
+            designs[i + 1] = design
+            ys[i + 1] = y[order]
         else
             Xp = copy(design.X)
             Xp[:, cols] .= design.X[order, cols]
-            designs[i+1] = _MIADesign(Xp, design.names, design.input_names,
-                design.indicator_sources, design.means, design.forest)
-            ys[i+1] = y
+            designs[i + 1] = _MIADesign(
+                Xp, design.names, design.input_names,
+                design.indicator_sources, design.means, design.forest
+            )
+            ys[i + 1] = y
         end
     end
-    seeds = UInt64[_mia_seed(realized, 1 + i) for i in 1:(perms+1)]
+    seeds = UInt64[_mia_seed(realized, 1 + i) for i in 1:(perms + 1)]
     stats = Vector{Float64}(undef, perms + 1)
-    work = i -> (stats[i] = _mia_insample_statistic(_mia_fit(designs[i], ys[i];
-        seed = seeds[i], keywords...)))
+    work = i -> (
+        stats[i] = _mia_insample_statistic(
+            _mia_fit(
+                designs[i], ys[i];
+                seed = seeds[i], keywords...
+            )
+        )
+    )
     if Threads.nthreads() > 1
-        tasks = [Threads.@spawn work(i) for i in 1:(perms+1)]
+        tasks = [Threads.@spawn work(i) for i in 1:(perms + 1)]
         for task in tasks
             try
                 fetch(task)
@@ -466,17 +548,19 @@ function covariate_importance_test(X, y::AbstractVector; covariates = nothing,
             end
         end
     else
-        foreach(work, 1:(perms+1))
+        foreach(work, 1:(perms + 1))
     end
     observed = stats[1]
     permuted = stats[2:end]
     probit = keywords.outcome isa ProbitOutcome
     extreme = probit ? count(<=(observed), permuted) : count(>=(observed), permuted)
     strict = probit ? count(<(observed), permuted) : count(>(observed), permuted)
-    return (statistic = probit ? :misclassification : :pseudo_r2, observed = observed,
+    return (
+        statistic = probit ? :misclassification : :pseudo_r2, observed = observed,
         permuted = permuted, pvalue = (1 + extreme) / (perms + 1),
         pvalue_bartmachine = strict / (perms + 1),
-        covariates = inputs === nothing ? nothing : design.input_names[inputs])
+        covariates = inputs === nothing ? nothing : design.input_names[inputs],
+    )
 end
 
 # ─── The linearity test ─────────────────────────────────────────────────────
@@ -515,36 +599,55 @@ julia> length(t.coefficients), 0 < t.pvalue <= 1
 (3, true)
 ```
 """
-function linearity_test(X, y::AbstractVector; npermutations = 100, ntrees = 50,
-    feature_names = nothing, seed = nothing, rng = nothing, kwargs...)
-    for key in (:missing_indicators, :impute_mean, :impute_forest, :forest_options,
-        :covariates)
-        haskey(kwargs, key) && throw(ArgumentError(
-            "linearity_test does not take $key = $(repr(kwargs[key])): its predictors are " *
-            "complete and its test is the omnibus test"))
+function linearity_test(
+        X, y::AbstractVector; npermutations = 100, ntrees = 50,
+        feature_names = nothing, seed = nothing, rng = nothing, kwargs...
+    )
+    for key in (
+            :missing_indicators, :impute_mean, :impute_forest, :forest_options,
+            :covariates,
+        )
+        haskey(kwargs, key) && throw(
+            ArgumentError(
+                "linearity_test does not take $key = $(repr(kwargs[key])): its predictors are " *
+                    "complete and its test is the omnibus test"
+            )
+        )
     end
-    haskey(kwargs, :outcome) && !(kwargs[:outcome] isa GaussianOutcome) && throw(ArgumentError(
-        "linearity_test takes a Gaussian outcome, got $(repr(kwargs[:outcome]))"))
+    haskey(kwargs, :outcome) && !(kwargs[:outcome] isa GaussianOutcome) && throw(
+        ArgumentError(
+            "linearity_test takes a Gaussian outcome, got $(repr(kwargs[:outcome]))"
+        )
+    )
     raw, names = _mia_input(X, feature_names)
-    any(isnan, raw) && throw(ArgumentError(
-        "linearity_test fits a least-squares line, which needs complete predictors; X has " *
-        "missing values"))
+    any(isnan, raw) && throw(
+        ArgumentError(
+            "linearity_test fits a least-squares line, which needs complete predictors; X has " *
+                "missing values"
+        )
+    )
     n = size(raw, 1)
     length(y) == n || throw(ArgumentError("y must have one value per row of X ($n), got $(length(y))"))
     yv = Float64[_check_finite("y", v) for v in y]
     A = hcat(ones(n), raw)
     coefficients = qr!(copy(A), ColumnNorm()) \ yv
     residuals = yv .- A * coefficients
-    result = covariate_importance_test(raw, residuals; covariates = nothing,
+    result = covariate_importance_test(
+        raw, residuals; covariates = nothing,
         npermutations = npermutations, ntrees = ntrees, feature_names = names, seed = seed,
-        rng = rng, kwargs...)
+        rng = rng, kwargs...
+    )
     return merge(result, (coefficients = coefficients, residuals = residuals))
 end
 
 # ─── Residual diagnostics ───────────────────────────────────────────────────
 
 # The polynomial c[1] + c[2] x + c[3] x^2 + ...
-_poly(c, x) = (v = 0.0; for k in length(c):-1:1; v = v * x + c[k]; end; v)
+_poly(c, x) = (
+    v = 0.0; for k in length(c):-1:1
+        v = v * x + c[k]
+    end; v
+)
 
 # _shapiro_wilk(x) -> (; W, pvalue)
 #
@@ -568,19 +671,27 @@ function _shapiro_wilk(x::AbstractVector{<:Real})
         mm = [_normal_quantile((i - 0.375) / (n + 0.25)) for i in 1:n]
         summ2 = sum(abs2, mm)
         u = 1 / sqrt(n)
-        an = mm[n] / sqrt(summ2) + _poly((0.0, 0.221157, -0.147981, -2.071190, 4.434685,
-            -2.706056), u)
+        an = mm[n] / sqrt(summ2) + _poly(
+            (
+                0.0, 0.221157, -0.147981, -2.07119, 4.434685,
+                -2.706056,
+            ), u
+        )
         if n > 5
-            an1 = mm[n-1] / sqrt(summ2) + _poly((0.0, 0.042981, -0.293762, -1.752461,
-                5.682633, -3.582633), u)
-            phi = (summ2 - 2 * mm[n]^2 - 2 * mm[n-1]^2) / (1 - 2 * an^2 - 2 * an1^2)
-            for i in 3:(n-2)
+            an1 = mm[n - 1] / sqrt(summ2) + _poly(
+                (
+                    0.0, 0.042981, -0.293762, -1.752461,
+                    5.682633, -3.582633,
+                ), u
+            )
+            phi = (summ2 - 2 * mm[n]^2 - 2 * mm[n - 1]^2) / (1 - 2 * an^2 - 2 * an1^2)
+            for i in 3:(n - 2)
                 a[i] = mm[i] / sqrt(phi)
             end
-            a[1], a[2], a[n-1], a[n] = -an, -an1, an1, an
+            a[1], a[2], a[n - 1], a[n] = -an, -an1, an1, an
         else
             phi = (summ2 - 2 * mm[n]^2) / (1 - 2 * an^2)
-            for i in 2:(n-1)
+            for i in 2:(n - 1)
                 a[i] = mm[i] / sqrt(phi)
             end
             a[1], a[n] = -an, an
@@ -594,7 +705,7 @@ function _shapiro_wilk(x::AbstractVector{<:Real})
         gamma = _poly((-2.273, 0.459), n)
         w = log1p(-W)
         w >= gamma && return (W = W, pvalue = 0.0)
-        mu = _poly((0.5440, -0.39978, 0.025054, -6.714e-4), n)
+        mu = _poly((0.544, -0.39978, 0.025054, -6.714e-4), n)
         sigma = exp(_poly((1.3822, -0.77857, 0.062767, -0.0020322), n))
         p = upper((-log(gamma - w) - mu) / sigma)
     else
@@ -637,20 +748,28 @@ julia> length(d.residuals), d.shapiro_wilk.n
 ```
 """
 function error_assumptions(fit::MIAFit; rng = nothing)
-    fit.outcome === :gaussian || throw(ArgumentError(
-        "error_assumptions checks the noise of a Gaussian fit; a probit MIA fit has no " *
-        "residual diagnostics (as in bartMachine)"))
+    fit.outcome === :gaussian || throw(
+        ArgumentError(
+            "error_assumptions checks the noise of a Gaussian fit; a probit MIA fit has no " *
+                "residual diagnostics (as in bartMachine)"
+        )
+    )
     f = fitted(fit)
     residuals = fit.y .- f
     n = length(residuals)
     sample = residuals
     if n > 5000
         generator = rng === nothing ? _chain_rng(fit.seed, _MIA_IMPUTATION_STREAM + 2) : rng
-        generator isa AbstractRNG || throw(ArgumentError(
-            "rng must be an AbstractRNG or nothing, got $(repr(rng))"))
+        generator isa AbstractRNG || throw(
+            ArgumentError(
+                "rng must be an AbstractRNG or nothing, got $(repr(rng))"
+            )
+        )
         sample = residuals[randperm(generator, n)[1:5000]]
     end
     sw = _shapiro_wilk(sample)
-    return (residuals = residuals, fitted = f, response = copy(fit.y),
-        shapiro_wilk = (W = sw.W, pvalue = sw.pvalue, n = length(sample)))
+    return (
+        residuals = residuals, fitted = f, response = copy(fit.y),
+        shapiro_wilk = (W = sw.W, pvalue = sw.pvalue, n = length(sample)),
+    )
 end

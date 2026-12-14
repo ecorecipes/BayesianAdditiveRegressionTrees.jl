@@ -94,17 +94,21 @@ const _RFX_SCALE_MOVES = (:composed, :held, :with_variance, :none)
 
 # `scale_move` is required, with no default: whoever builds a state says
 # which kernel its updates run (design note specs/rfx-scale-move, section 3).
-function _RandomEffectsState(group::Vector{Int}, basis::Matrix{Float64}, G::Int;
-    working_variance::Float64, shape::Float64, scale::Float64,
-    precision::Vector{Float64} = Float64[], scale_move::Symbol)
+function _RandomEffectsState(
+        group::Vector{Int}, basis::Matrix{Float64}, G::Int;
+        working_variance::Float64, shape::Float64, scale::Float64,
+        precision::Vector{Float64} = Float64[], scale_move::Symbol
+    )
     _check_choice("scale_move", scale_move, _RFX_SCALE_MOVES)
     k = size(basis, 2)
     members = [Int[] for _ in 1:G]
     for i in eachindex(group)
         push!(members[group[i]], i)
     end
-    return _RandomEffectsState(basis, group, members, ones(k), zeros(k, G),
-        fill(scale / (shape + 1), k), working_variance, shape, scale, precision, scale_move)
+    return _RandomEffectsState(
+        basis, group, members, ones(k), zeros(k, G),
+        fill(scale / (shape + 1), k), working_variance, shape, scale, precision, scale_move
+    )
 end
 
 # W_g' W_g and W_g' r_g of group g (W_g' Omega_g W_g and W_g' Omega_g r_g with
@@ -130,8 +134,10 @@ end
 # residual `r`: precision `diag(1 ./ s) + D W'W D / sigma2` and mean
 # `P^-1 D W'r / sigma2`, `D = diag(alpha)`. With `sigma2 = Inf` the data drop
 # out and it is the prior.
-function _rfx_group_conditional(st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64, g::Int)
+function _rfx_group_conditional(
+        st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64, g::Int
+    )
     WtW, Wtr = _rfx_group_stats(st, r, g)
     k = length(st.alpha)
     P = [st.alpha[a] * WtW[a, b] * st.alpha[b] / sigma2 for a in 1:k, b in 1:k]
@@ -147,8 +153,10 @@ end
 # The conditional normal of `alpha` given the group parameters: precision
 # `I / v_alpha + sum_g diag(xi_g) W_g'W_g diag(xi_g) / sigma2`, mean
 # `P^-1 sum_g diag(xi_g) W_g'r_g / sigma2`.
-function _rfx_working_conditional(st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64)
+function _rfx_working_conditional(
+        st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64
+    )
     k = length(st.alpha)
     P = zeros(k, k)
     h = zeros(k)
@@ -182,8 +190,10 @@ function _rfx_variance_parameters(st::_RandomEffectsState, c::Int)
     return (st.shape + G / 2, st.scale + sum(abs2, view(st.xi, c, :)) / 2)
 end
 
-function _rfx_draw_normal!(rng::AbstractRNG, out::AbstractVector{Float64},
-    mean::Vector{Float64}, covariance::Matrix{Float64})
+function _rfx_draw_normal!(
+        rng::AbstractRNG, out::AbstractVector{Float64},
+        mean::Vector{Float64}, covariance::Matrix{Float64}
+    )
     L = cholesky(Symmetric(covariance)).L
     z = randn(rng, length(mean))
     out .= mean .+ L * z
@@ -193,8 +203,10 @@ end
 # One update of the block: every xi_g in turn, then alpha, then s, then the
 # scale move of the working parameter (file header) unless the state's
 # `scale_move` is `:none`, which draws no variate.
-function _rfx_update!(rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVector{Float64},
-    sigma2::Float64)
+function _rfx_update!(
+        rng::AbstractRNG, st::_RandomEffectsState, r::AbstractVector{Float64},
+        sigma2::Float64
+    )
     for g in axes(st.xi, 2)
         mean, V = _rfx_group_conditional(st, r, sigma2, g)
         _rfx_draw_normal!(rng, view(st.xi, :, g), mean, V)
@@ -225,8 +237,10 @@ _rfx_scale_held_parameters(alpha::Float64, S::Float64, s::Float64, v::Float64, G
 #
 # R-2's conditional of x = kappa^2: Gamma(a_s + 1/2, rate alpha_j^2/(2v) +
 # b_s/s_j) (design note specs/rfx-scale-move, section 2.3).
-_rfx_scale_variance_parameters(alpha::Float64, s::Float64, v::Float64, a_s::Float64,
-    b_s::Float64) = (a_s + 0.5, alpha * alpha / (2 * v) + b_s / s)
+_rfx_scale_variance_parameters(
+    alpha::Float64, s::Float64, v::Float64, a_s::Float64,
+    b_s::Float64
+) = (a_s + 0.5, alpha * alpha / (2 * v) + b_s / s)
 
 #     _rfx_scale_move!(rng, st, variant = st.scale_move;
 #                      held = _rfx_scale_held_parameters,
@@ -244,9 +258,11 @@ _rfx_scale_variance_parameters(alpha::Float64, s::Float64, v::Float64, a_s::Floa
 # column. The parameter functions are arguments so that the tests can feed
 # the same update a perturbed conditional (controls); the sweeps never pass
 # them.
-function _rfx_scale_move!(rng::AbstractRNG, st::_RandomEffectsState,
-    variant::Symbol = st.scale_move; held = _rfx_scale_held_parameters,
-    with_variance = _rfx_scale_variance_parameters)
+function _rfx_scale_move!(
+        rng::AbstractRNG, st::_RandomEffectsState,
+        variant::Symbol = st.scale_move; held = _rfx_scale_held_parameters,
+        with_variance = _rfx_scale_variance_parameters
+    )
     _check_choice("scale_move", variant, _RFX_SCALE_MOVES)
     variant === :none && return st
     run_held = variant === :composed || variant === :held
@@ -259,13 +275,19 @@ function _rfx_scale_move!(rng::AbstractRNG, st::_RandomEffectsState,
         a, s = st.alpha[j], st.s[j]
         x1 = 1.0
         if run_held
-            a == 0 && throw(NumericalStateError(
-                "the scale move of the random effects needs the working parameter alpha[$j] " *
-                "to be nonzero, got $a; the state is unchanged"))
+            a == 0 && throw(
+                NumericalStateError(
+                    "the scale move of the random effects needs the working parameter alpha[$j] " *
+                        "to be nonzero, got $a; the state is unchanged"
+                )
+            )
             S = sum(abs2, view(st.xi, j, :))
-            S == 0 && throw(NumericalStateError(
-                "the scale move of the random effects needs the group parameters xi[$j, :] " *
-                "not all zero, got all zero; the state is unchanged"))
+            S == 0 && throw(
+                NumericalStateError(
+                    "the scale move of the random effects needs the group parameters xi[$j, :] " *
+                        "not all zero, got all zero; the state is unchanged"
+                )
+            )
             eta, ga, gb = held(a, S, s, v, G)
             x1 = exp(_rand_log_gig(rng, Float64(eta), Float64(ga), Float64(gb)))
         end
@@ -277,16 +299,19 @@ function _rfx_scale_move!(rng::AbstractRNG, st::_RandomEffectsState,
         kappa = sqrt(x1 * x2)
         moved_s = s / x2
         ok = isfinite(kappa) && kappa > 0 && isfinite(kappa * a) && isfinite(moved_s) &&
-             moved_s > 0
+            moved_s > 0
         if ok
             for g in 1:G
                 isfinite(st.xi[j, g] / kappa) || (ok = false; break)
             end
         end
-        ok || throw(NumericalStateError(
-            "the scale move of the random effects drew kappa = $kappa (x1 = $x1, x2 = $x2) " *
-            "for column $j with alpha[$j] = $a and s[$j] = $s, which gives a value that is " *
-            "not finite or not positive; the state is unchanged"))
+        ok || throw(
+            NumericalStateError(
+                "the scale move of the random effects drew kappa = $kappa (x1 = $x1, x2 = $x2) " *
+                    "for column $j with alpha[$j] = $a and s[$j] = $s, which gives a value that is " *
+                    "not finite or not positive; the state is unchanged"
+            )
+        )
         kappas[j] = kappa
         factors[j] = x2
     end
@@ -345,18 +370,23 @@ end
 # (an a-vector) and the random effects' alpha, s and xi. A random-effects
 # column the directions move needs alpha_j != 0: otherwise
 # `NumericalStateError` naming it, before anything is changed.
-function _rfx_ridge_conditional(A::AbstractMatrix{Float64}, U::AbstractMatrix{Float64},
-    Sinv::AbstractMatrix{Float64}, h::Float64, level::AbstractVector{Float64},
-    st::_RandomEffectsState)
+function _rfx_ridge_conditional(
+        A::AbstractMatrix{Float64}, U::AbstractMatrix{Float64},
+        Sinv::AbstractMatrix{Float64}, h::Float64, level::AbstractVector{Float64},
+        st::_RandomEffectsState
+    )
     k, G = size(st.xi)
     P = h .* (A' * Sinv * A)
     r = -(A' * (Sinv * level))
     for j in 1:k
         any(!iszero, view(U, j, :)) || continue
         a, s = st.alpha[j], st.s[j]
-        a == 0 && throw(NumericalStateError(
-            "the level translation of the random effects divides by the working parameter " *
-            "alpha[$j], which is zero"))
+        a == 0 && throw(
+            NumericalStateError(
+                "the level translation of the random effects divides by the working parameter " *
+                    "alpha[$j], which is zero"
+            )
+        )
         Uj = view(U, j, :)
         P .+= (G / (a * a * s)) .* (Uj * Uj')
         r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
@@ -405,9 +435,11 @@ end
 # cover the new residual. Leaf basis: every leaf's coefficients by
 # + w_t A c, and `partial` (y* - f, from which the composite sets the
 # residual y* - u - f) by - W_i' U c, equal to Z_i' A c.
-function _rfx_shift_forest!(s::BARTSampler{T}, w::Vector{Float64}, ridge::_RfxRidge,
-    c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState) where {T}
-    dm = (ridge.A*c)[1]
+function _rfx_shift_forest!(
+        s::BARTSampler{T}, w::Vector{Float64}, ridge::_RfxRidge,
+        c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState
+    ) where {T}
+    dm = (ridge.A * c)[1]
     for (t, state) in enumerate(s.trees)
         tree = state.tree
         step = w[t] * dm
@@ -424,8 +456,10 @@ function _rfx_shift_forest!(s::BARTSampler{T}, w::Vector{Float64}, ridge::_RfxRi
     return nothing
 end
 
-function _rfx_shift_forest!(s::BasisSampler, w::Vector{Float64}, ridge::_RfxRidge,
-    c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState)
+function _rfx_shift_forest!(
+        s::BasisSampler, w::Vector{Float64}, ridge::_RfxRidge,
+        c::Vector{Float64}, partial::Vector{Float64}, st::_RandomEffectsState
+    )
     dA = ridge.A * c
     p = length(dA)
     for (t, state) in enumerate(s.trees)
@@ -453,21 +487,28 @@ end
 # from its conditional (d normals from the mean sampler's stream), the forest
 # moved (`_rfx_shift_forest!`), xi_{jg} -> xi_{jg} - (U c)_j / alpha_j for
 # every group, and `effects` recomputed. The caller then sets the offsets.
-function _rfx_level_translate!(mean, st::_RandomEffectsState, effects::Vector{Float64},
-    partial::Vector{Float64}, ridge::_RfxRidge)
+function _rfx_level_translate!(
+        mean, st::_RandomEffectsState, effects::Vector{Float64},
+        partial::Vector{Float64}, ridge::_RfxRidge
+    )
     w, h, level, Sinv = _rfx_forest_level(mean)
     P, r = _rfx_ridge_conditional(ridge.A, ridge.U, Sinv, h, level, st)
     F = cholesky(Symmetric(P))
     c = (F \ r) .+ (F.U \ randn(mean.rng, length(r)))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the level translation of the forest and the random effects, $c, is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the level translation of the forest and the random effects, $c, is not finite"
+        )
+    )
     return _rfx_apply_translation!(mean, st, effects, partial, ridge, w, c)
 end
 
 # The state change of the level translation for the step c, with the
 # forest's weights w (`_rfx_forest_level`).
-function _rfx_apply_translation!(mean, st::_RandomEffectsState, effects::Vector{Float64},
-    partial::Vector{Float64}, ridge::_RfxRidge, w::Vector{Float64}, c::Vector{Float64})
+function _rfx_apply_translation!(
+        mean, st::_RandomEffectsState, effects::Vector{Float64},
+        partial::Vector{Float64}, ridge::_RfxRidge, w::Vector{Float64}, c::Vector{Float64}
+    )
     _rfx_shift_forest!(mean, w, ridge, c, partial, st)
     du = ridge.U * c
     for j in axes(ridge.U, 1)
@@ -484,20 +525,26 @@ function _rfx_basis_matrix(basis, n::Int)
     basis === nothing && return ones(n, 1)
     B = basis isa AbstractVector ? reshape(collect(Float64, basis), :, 1) :
         collect(Float64, basis)
-    size(B, 1) == n || throw(ArgumentError(
-        "basis must have one row per observation ($n), got $(size(B, 1))"))
+    size(B, 1) == n || throw(
+        ArgumentError(
+            "basis must have one row per observation ($n), got $(size(B, 1))"
+        )
+    )
     size(B, 2) >= 1 || throw(ArgumentError("basis must have at least one column"))
     all(isfinite, B) || throw(ArgumentError("basis must be finite"))
     return B
 end
 
 function _rfx_group_numbers(groups::AbstractVector, labels::AbstractVector)
-    number = Dict{Any,Int}(label => g for (g, label) in enumerate(labels))
+    number = Dict{Any, Int}(label => g for (g, label) in enumerate(labels))
     out = Vector{Int}(undef, length(groups))
     for (i, label) in enumerate(groups)
         g = get(number, label, 0)
-        g == 0 && throw(ArgumentError(
-            "group label $(repr(label)) at row $i is not one of the training groups"))
+        g == 0 && throw(
+            ArgumentError(
+                "group label $(repr(label)) at row $i is not one of the training groups"
+            )
+        )
         out[i] = g
     end
     return out
@@ -555,7 +602,7 @@ julia> fit isa RandomEffectsFit, size(fit.effects), size(fit.group_variance)
 struct RandomEffectsFit
     data::BARTData{Float64}
     trees::Vector{Vector{Tree{Float64}}}
-    effects::Array{Float64,3}
+    effects::Array{Float64, 3}
     group_variance::Matrix{Float64}
     sigma::Matrix{Float64}
     labels::Vector{Any}
@@ -563,7 +610,7 @@ struct RandomEffectsFit
     groups::Vector{Int}
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
@@ -571,7 +618,7 @@ struct RandomEffectsFit
     # Grow-from-root warm-start sweeps per chain and their feature subsample
     # (fit format 5).
     ngfr::Int
-    num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
     # XBART's no-split multiplier of those sweeps (fit format 11).
     nosplit_penalty::Float64
     # The rule that found the level translation's direction (fit format 16).
@@ -583,9 +630,11 @@ end
 
 function Base.show(io::IO, fit::RandomEffectsFit)
     k, G, _ = size(fit.effects)
-    print(io, "RandomEffectsFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+    print(
+        io, "RandomEffectsFit(", _draws_label(fit.nsave, fit.nchains), ", ",
         length(first(fit.trees)), " trees, ",
-        G, " groups, ", k, k == 1 ? " basis column)" : " basis columns)")
+        G, " groups, ", k, k == 1 ? " basis column)" : " basis columns)"
+    )
     return nothing
 end
 
@@ -674,19 +723,27 @@ julia> issorted(vec(b)) && b[4] - b[1] > 2
 true
 ```
 """
-function bart_random_effects(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
-    kwargs...)
+function bart_random_effects(
+        X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
+        kwargs...
+    )
     # The rule of the level translation's detection is an internal switch of
     # the tests (`_rfx_prepare`), refused here before any keyword reaches
     # `BARTSampler`.
-    haskey(kwargs, :_rfx_level_rule) && throw(ArgumentError(
-        "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
-        "bart_random_effects, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the " *
-        "level translation always runs when the basis reaches the constant"))
-    haskey(kwargs, :_rfx_scale_move) && throw(ArgumentError(
-        "_rfx_scale_move is an internal switch of the tests, not a keyword of " *
-        "bart_random_effects, got _rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the " *
-        "scale move of the working parameter always runs"))
+    haskey(kwargs, :_rfx_level_rule) && throw(
+        ArgumentError(
+            "_rfx_level_rule is an internal switch of the tests, not a keyword of " *
+                "bart_random_effects, got _rfx_level_rule = $(repr(kwargs[:_rfx_level_rule])); the " *
+                "level translation always runs when the basis reaches the constant"
+        )
+    )
+    haskey(kwargs, :_rfx_scale_move) && throw(
+        ArgumentError(
+            "_rfx_scale_move is an internal switch of the tests, not a keyword of " *
+                "bart_random_effects, got _rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the " *
+                "scale move of the working parameter always runs"
+        )
+    )
     prep = _rfx_prepare(X, y, groups; kwargs...)
     parts = _run_chains(c -> _rfx_run_chain(prep, c), prep.nchains)
     return _rfx_assemble(prep, parts)
@@ -695,13 +752,15 @@ end
 # The fit from a prepared model and its chains' draws.
 function _rfx_assemble(prep, parts)
     s1 = prep.first
-    return RandomEffectsFit(s1.data, _pool_chains([p.trees for p in parts]),
+    return RandomEffectsFit(
+        s1.data, _pool_chains([p.trees for p in parts]),
         _pool_chains_last([p.effects for p in parts]),
         _pool_chains_last([p.group_variance for p in parts]),
         _chain_matrix([p.sigma for p in parts]), Vector{Any}(prep.labels), prep.basis,
         prep.group, Vector{Float64}(s1.raw_weights), s1.weight_convention, prep.realized,
         prep.draws, prep.warmup, prep.step, prep.nchains, prep.warm, prep.subsample,
-        prep.penalty, prep.level_translation, prep.scale_move)
+        prep.penalty, prep.level_translation, prep.scale_move
+    )
 end
 
 #     _rfx_prepare(X, y, groups; ..., _rfx_level_rule = :span, kwargs...) -> NamedTuple
@@ -717,42 +776,69 @@ end
 # specs/rfx-scale-move, section 8): the scale move of the working parameter,
 # `:composed` (the default), `:held`, `:with_variance` or `:none`. The tests
 # build chains from it.
-function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
-    basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
-    num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
-    rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
-    working_variance::Real = 1.0, _rfx_level_rule = :span, _rfx_scale_move = :composed,
-    kwargs...)
+function _rfx_prepare(
+        X::AbstractMatrix, y::AbstractVector, groups::AbstractVector;
+        basis = nothing, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1, ngfr = 0,
+        num_features_subsample = nothing, nosplit_penalty = 1.0, seed = nothing,
+        rng = nothing, rfx_shape::Real = 1.0, rfx_scale::Real = 1.0,
+        working_variance::Real = 1.0, _rfx_level_rule = :span, _rfx_scale_move = :composed,
+        kwargs...
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
     chains = _check_integer("nchains", nchains; min = 1)
     for key in _RFX_REFUSED
-        haskey(kwargs, key) && throw(NotImplementedError(String(key),
-            repr(kwargs[key]), "no $(key) with random effects"))
+        haskey(kwargs, key) && throw(
+            NotImplementedError(
+                String(key),
+                repr(kwargs[key]), "no $(key) with random effects"
+            )
+        )
     end
     if haskey(kwargs, :float_type) && kwargs[:float_type] !== Float64
-        throw(NotImplementedError("float_type", repr(kwargs[:float_type]),
-            "Float64 with random effects"))
+        throw(
+            NotImplementedError(
+                "float_type", repr(kwargs[:float_type]),
+                "Float64 with random effects"
+            )
+        )
     end
     if haskey(kwargs, :outcome) && !(kwargs[:outcome] isa GaussianOutcome)
-        throw(NotImplementedError("outcome", repr(kwargs[:outcome]),
-            "GaussianOutcome() with random effects"))
+        throw(
+            NotImplementedError(
+                "outcome", repr(kwargs[:outcome]),
+                "GaussianOutcome() with random effects"
+            )
+        )
     end
     (isfinite(rfx_shape) && rfx_shape > 0 && isfinite(rfx_scale) && rfx_scale > 0) ||
-        throw(ArgumentError("rfx_shape and rfx_scale must be positive and finite, got " *
-                            "$rfx_shape and $rfx_scale"))
-    (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
-        "working_variance must be positive and finite, got $working_variance"))
+        throw(
+        ArgumentError(
+            "rfx_shape and rfx_scale must be positive and finite, got " *
+                "$rfx_shape and $rfx_scale"
+        )
+    )
+    (isfinite(working_variance) && working_variance > 0) || throw(
+        ArgumentError(
+            "working_variance must be positive and finite, got $working_variance"
+        )
+    )
     rule = _check_choice("_rfx_level_rule", _rfx_level_rule, (:span, :columns, :none))
     scale_move = _check_choice("_rfx_scale_move", _rfx_scale_move, _RFX_SCALE_MOVES)
     n = length(y)
-    length(groups) == n || throw(ArgumentError(
-        "groups must have one label per observation ($n), got $(length(groups))"))
+    length(groups) == n || throw(
+        ArgumentError(
+            "groups must have one label per observation ($n), got $(length(groups))"
+        )
+    )
     any(ismissing, groups) && throw(ArgumentError("groups must not contain missing values"))
     labels = sort!(unique(collect(groups)))
-    length(labels) >= 2 || throw(ArgumentError(
-        "random effects need at least two groups, got $(length(labels))"))
+    length(labels) >= 2 || throw(
+        ArgumentError(
+            "random effects need at least two groups, got $(length(labels))"
+        )
+    )
     B = _rfx_basis_matrix(basis, n)
     group = _rfx_group_numbers(groups, labels)
     streams, realized = _chain_streams(seed, rng, chains)
@@ -761,18 +847,22 @@ function _rfx_prepare(X::AbstractMatrix, y::AbstractVector, groups::AbstractVect
     _check_subsample_needs_gfr("num_features_subsample", num_features_subsample, warm)
     penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_penalty_needs_gfr("nosplit_penalty", penalty, warm)
-    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
-        size(first_sampler.data.bins, 2))
+    subsample = _check_features_subsample(
+        "num_features_subsample", num_features_subsample,
+        size(first_sampler.data.bins, 2)
+    )
     warm > 0 && _check_gfr_sampler(first_sampler)
     ridge, level_translation = _rfx_ridge(nothing, B, rule)
-    return (; X, y, n, draws, warmup, step, nchains = chains, labels, basis = B, group,
+    return (;
+        X, y, n, draws, warmup, step, nchains = chains, labels, basis = B, group,
         streams, realized, first = first_sampler, sampler_kwargs = kwargs, warm, subsample,
         penalty, rfx_shape = Float64(rfx_shape), rfx_scale = Float64(rfx_scale),
-        working_variance = Float64(working_variance), ridge, level_translation, scale_move)
+        working_variance = Float64(working_variance), ridge, level_translation, scale_move,
+    )
 end
 
 # One chain's state of `bart_random_effects`.
-struct _RfxChain{S<:BARTSampler}
+struct _RfxChain{S <: BARTSampler}
     sampler::S
     st::_RandomEffectsState
     scale::Float64
@@ -780,21 +870,25 @@ struct _RfxChain{S<:BARTSampler}
     effects::Vector{Float64}
     partial::Vector{Float64}
     gfr_workspace::Any
-    subsample::Union{Nothing,Int}
-    ridge::Union{Nothing,_RfxRidge}
+    subsample::Union{Nothing, Int}
+    ridge::Union{Nothing, _RfxRidge}
 end
 
 function _rfx_new_chain(prep, c::Int)
     sampler = c == 1 ? prep.first :
-              BARTSampler(prep.X, prep.y; rng = prep.streams[c], prep.sampler_kwargs...)
+        BARTSampler(prep.X, prep.y; rng = prep.streams[c], prep.sampler_kwargs...)
     precision = copy(sampler.workspace.weights)
-    st = _RandomEffectsState(prep.group, prep.basis, length(prep.labels);
+    st = _RandomEffectsState(
+        prep.group, prep.basis, length(prep.labels);
         working_variance = prep.working_variance, shape = prep.rfx_shape,
-        scale = prep.rfx_scale, precision = precision, scale_move = prep.scale_move)
+        scale = prep.rfx_scale, precision = precision, scale_move = prep.scale_move
+    )
     gfr_workspace = prep.warm > 0 ?
-                    _GFRWorkspace(sampler.data; nosplit_penalty = prep.penalty) : nothing
-    return _RfxChain(sampler, st, Float64(sampler.data.transform.scale), zeros(prep.n),
-        zeros(prep.n), gfr_workspace, prep.subsample, prep.ridge)
+        _GFRWorkspace(sampler.data; nosplit_penalty = prep.penalty) : nothing
+    return _RfxChain(
+        sampler, st, Float64(sampler.data.transform.scale), zeros(prep.n),
+        zeros(prep.n), gfr_workspace, prep.subsample, prep.ridge
+    )
 end
 
 #     _rfx_sweep!(ch, gfr = false)
@@ -848,8 +942,10 @@ function _rfx_run_chain(prep, c::Int)
         end
         sigmas[d] = sqrt(Float64(sampler.sigma2)) * scale
     end
-    return (trees = trees, effects = effects, group_variance = group_variance,
-        sigma = sigmas)
+    return (
+        trees = trees, effects = effects, group_variance = group_variance,
+        sigma = sigmas,
+    )
 end
 
 """
@@ -896,8 +992,10 @@ julia> length(predict(fit, X[1:3, :], [1, 2, 1])), size(predict(fit, X[1:3, :], 
 (3, (20, 1, 3))
 ```
 """
-function predict(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, draws::Bool = false)
+function predict(
+        fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+        basis = nothing, draws::Bool = false
+    )
     bins, group, W = _rfx_rows(fit, X, groups, basis)
     draws && return _rfx_mean_draws(fit, bins, group, W)
     return _rfx_posterior_mean(fit, bins, group, W)
@@ -906,14 +1004,19 @@ end
 function _rfx_rows(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector, basis)
     bins = bin_predictors(fit.data, X)
     n = size(bins, 1)
-    length(groups) == n || throw(ArgumentError(
-        "groups must have one label per row of X ($n), got $(length(groups))"))
+    length(groups) == n || throw(
+        ArgumentError(
+            "groups must have one label per row of X ($n), got $(length(groups))"
+        )
+    )
     return (bins, _rfx_group_numbers(groups, fit.labels), _rfx_basis_matrix(basis, n))
 end
 
 # The mean of draw k at row i, in original units.
-function _rfx_draw_value(fit::RandomEffectsFit, k::Int, bins::AbstractMatrix,
-    group::Vector{Int}, W::Matrix{Float64}, i::Int)
+function _rfx_draw_value(
+        fit::RandomEffectsFit, k::Int, bins::AbstractMatrix,
+        group::Vector{Int}, W::Matrix{Float64}, i::Int
+    )
     f = 0.0
     for tree in fit.trees[k]
         f += tree.value[leaf_node(tree, bins, i)]
@@ -927,13 +1030,18 @@ end
 
 function _rfx_check_basis(fit::RandomEffectsFit, W::Matrix{Float64})
     k = size(fit.effects, 1)
-    size(W, 2) == k || throw(ArgumentError(
-        "basis must have the $k columns of the training basis, got $(size(W, 2))"))
+    size(W, 2) == k || throw(
+        ArgumentError(
+            "basis must have the $k columns of the training basis, got $(size(W, 2))"
+        )
+    )
     return nothing
 end
 
-function _rfx_posterior_mean(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
-    W::Matrix{Float64})
+function _rfx_posterior_mean(
+        fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
+        W::Matrix{Float64}
+    )
     _rfx_check_basis(fit, W)
     total = length(fit.trees)
     out = zeros(size(bins, 1))
@@ -943,10 +1051,12 @@ function _rfx_posterior_mean(fit::RandomEffectsFit, bins::AbstractMatrix, group:
     return out
 end
 
-function _rfx_mean_draws(fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
-    W::Matrix{Float64})
+function _rfx_mean_draws(
+        fit::RandomEffectsFit, bins::AbstractMatrix, group::Vector{Int},
+        W::Matrix{Float64}
+    )
     _rfx_check_basis(fit, W)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(bins, 1))
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, size(bins, 1))
     for i in axes(bins, 1), c in 1:fit.nchains, d in 1:fit.nsave
         out[d, c, i] = _rfx_draw_value(fit, (c - 1) * fit.nsave + d, bins, group, W, i)
     end
@@ -1014,8 +1124,10 @@ julia> ci = credible_interval(fit, X[1:3, :], [1, 2, 1]); all(ci.lower .<= ci.up
 true
 ```
 """
-credible_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, level = 0.95) =
+credible_interval(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95
+) =
     _draws_interval(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...), level)
 
 """
@@ -1040,10 +1152,14 @@ julia> size(posterior_predictive(fit, X[1:3, :], [1, 2, 1]; rng = Xoshiro(1)))
 (20, 1, 3)
 ```
 """
-posterior_predictive(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, rng::AbstractRNG = default_rng()) =
-    _add_gaussian_noise!(_rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...),
-        fit.sigma, rng)
+posterior_predictive(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, rng::AbstractRNG = default_rng()
+) =
+    _add_gaussian_noise!(
+    _rfx_mean_draws(fit, _rfx_rows(fit, X, groups, basis)...),
+    fit.sigma, rng
+)
 
 """
     predictive_interval(fit::RandomEffectsFit, X, groups; basis = nothing,
@@ -1067,6 +1183,8 @@ julia> all(band.lower .< band.upper)
 true
 ```
 """
-predictive_interval(fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
-    basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()) =
+predictive_interval(
+    fit::RandomEffectsFit, X::AbstractMatrix, groups::AbstractVector;
+    basis = nothing, level = 0.95, rng::AbstractRNG = default_rng()
+) =
     _draws_interval(posterior_predictive(fit, X, groups; basis = basis, rng = rng), level)

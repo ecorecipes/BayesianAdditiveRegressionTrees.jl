@@ -17,21 +17,29 @@
     n = 30
     x = rand(rng, n)
     g = rand(rng, ["a", "b", "c"], n)
-    w = Union{Missing,Float64}[rand(rng) < 0.2 ? missing : rand(rng) for _ in 1:n]
+    w = Union{Missing, Float64}[rand(rng) < 0.2 ? missing : rand(rng) for _ in 1:n]
     y = sin.(3 .* x) .+ (g .== "b")
     table = (x = x, g = g, w = w)
     X = hcat(x, rand(rng, n))
     probes = X[1:4, :]
     fits = [
         "matrix, trees" => bart(X, y; ntrees = 6, nburn = 10, nsave = 8, seed = 1),
-        "two chains, all retained" => bart(X, y; ntrees = 6, nburn = 10, nsave = 8,
-            nchains = 2, seed = 2, retain = (:trees, :fitted, :probes), probes = probes),
-        "summary only" => bart(X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 3,
-            retain = :summary),
-        "Float32, quantile grid" => bart(X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 4,
-            float_type = Float32, cutpoints = QuantileGrid(5)),
-        "table with preprocessing" => bart(table, y; missing_values = :indicator,
-            unseen_levels = :other, ntrees = 6, nburn = 10, nsave = 8, seed = 5),
+        "two chains, all retained" => bart(
+            X, y; ntrees = 6, nburn = 10, nsave = 8,
+            nchains = 2, seed = 2, retain = (:trees, :fitted, :probes), probes = probes
+        ),
+        "summary only" => bart(
+            X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 3,
+            retain = :summary
+        ),
+        "Float32, quantile grid" => bart(
+            X, y; ntrees = 4, nburn = 5, nsave = 5, seed = 4,
+            float_type = Float32, cutpoints = QuantileGrid(5)
+        ),
+        "table with preprocessing" => bart(
+            table, y; missing_values = :indicator,
+            unseen_levels = :other, ntrees = 6, nburn = 10, nsave = 8, seed = 5
+        ),
     ]
 
     # Field by field with `isequal`, so that NaN fields (a probit model's
@@ -79,15 +87,15 @@
         @test isequal(loaded.fitted_sd, fit.fitted_sd)
         if :trees in fit.retain
             newX = name == "table with preprocessing" ?
-                   (x = [0.1, 0.9, 0.5], g = ["a", "zz", "c"], w = [missing, 0.3, 0.6]) :
-                   X[1:5, :] .+ 0.01
+                (x = [0.1, 0.9, 0.5], g = ["a", "zz", "c"], w = [missing, 0.3, 0.6]) :
+                X[1:5, :] .+ 0.01
             @test predict(loaded, newX; draws = true) == predict(fit, newX; draws = true)
             @test credible_interval(loaded, newX) == credible_interval(fit, newX)
             @test posterior_predictive(loaded, newX; rng = StableRNG(1)) ==
-                  posterior_predictive(fit, newX; rng = StableRNG(1))
+                posterior_predictive(fit, newX; rng = StableRNG(1))
             first_variable = fit.data.preprocessing.variables[1].name
             @test partial_dependence(loaded, first_variable; grid = [0.5]).draws ==
-                  partial_dependence(fit, first_variable; grid = [0.5]).draws
+                partial_dependence(fit, first_variable; grid = [0.5]).draws
         end
         @test variable_inclusion(loaded).counts == variable_inclusion(fit).counts
         # Writing is deterministic.
@@ -114,9 +122,11 @@
     end
 
     @testset "floats survive the JSON codec bit for bit" begin
-        for x in (0.1, -0.0, 5e-324, prevfloat(1.0), 1.0e308, Inf, -Inf, NaN,
-            reinterpret(Float64, 0x7ff8000000000123), 0.1f0, nextfloat(0.0f0),
-            reinterpret(Float32, 0x7fc00123))
+        for x in (
+                0.1, -0.0, 5.0e-324, prevfloat(1.0), 1.0e308, Inf, -Inf, NaN,
+                reinterpret(Float64, 0x7ff8000000000123), 0.1f0, nextfloat(0.0f0),
+                reinterpret(Float32, 0x7fc00123),
+            )
             s = BART._json_float_string(x)
             y = BART._parse_float(typeof(x), s)
             @test reinterpret(Unsigned, y) == reinterpret(Unsigned, x)
@@ -130,18 +140,24 @@
         future = deepcopy(document)
         future["version"] = BART._FIT_FORMAT_VERSION + 1
         next = "unsupported fit format version $(BART._FIT_FORMAT_VERSION + 1)"
-        @test occursin(next,
-            message_of(() -> BART._fit_from_document(future)))
+        @test occursin(
+            next,
+            message_of(() -> BART._fit_from_document(future))
+        )
         # The version check also runs through both codecs.
         io = IOBuffer()
         write(io, BART._BINARY_MAGIC)
         BART._write_binary(io, future)
-        @test occursin(next,
-            message_of(() -> load_fit(seekstart(io))))
+        @test occursin(
+            next,
+            message_of(() -> load_fit(seekstart(io)))
+        )
         text = IOBuffer()
         BART._write_json_document(text, future)
-        @test occursin(next,
-            message_of(() -> load_fit(seekstart(text))))
+        @test occursin(
+            next,
+            message_of(() -> load_fit(seekstart(text)))
+        )
         # Version 1 (before M10) had no `ngfr` in the transition; such a record
         # is read as a run without warm-start sweeps, through both codecs.
         old = deepcopy(document)
@@ -161,8 +177,10 @@
         # A version 1 record that already has the field is damaged.
         bad = deepcopy(document)
         bad["version"] = 1
-        @test occursin("version 1 record has an ngfr field",
-            message_of(() -> BART._fit_from_document(bad)))
+        @test occursin(
+            "version 1 record has an ngfr field",
+            message_of(() -> BART._fit_from_document(bad))
+        )
         # Versions 1 to 3 have none of the fields added in version 4; a record
         # of such a version that holds one is damaged, and a version 4 record
         # without one is damaged too.
@@ -170,63 +188,97 @@
             older = deepcopy(document)
             older["version"] = version
             version == 1 && delete!(older["fit"]["fields"]["transition"]["fields"], "ngfr")
-            @test occursin("older than version 4 has the field",
-                message_of(() -> BART._fit_from_document(deepcopy(older))))
+            @test occursin(
+                "older than version 4 has the field",
+                message_of(() -> BART._fit_from_document(deepcopy(older)))
+            )
             BART._strip_added_fields!(older["fit"], 3)
             @test BART._fit_from_document(older) == unresumable
         end
         # Version 4 has none of the fields added in version 5 (gap 12).
         older = deepcopy(document)
         older["version"] = 4
-        @test occursin("older than version 5 has the field",
-            message_of(() -> BART._fit_from_document(deepcopy(older))))
+        @test occursin(
+            "older than version 5 has the field",
+            message_of(() -> BART._fit_from_document(deepcopy(older)))
+        )
         BART._strip_added_fields!(older["fit"], 4)
         @test !haskey(older["fit"]["fields"], "final_state")
         @test haskey(older["fit"]["fields"], "leaf_variance")
         @test BART._fit_from_document(older) == unresumable
         missing_field = deepcopy(document)
         delete!(missing_field["fit"]["fields"]["transition"]["fields"], "initial_trees_sha256")
-        @test occursin("corrupt fit record",
-            message_of(() -> BART._fit_from_document(missing_field)))
+        @test occursin(
+            "corrupt fit record",
+            message_of(() -> BART._fit_from_document(missing_field))
+        )
         # A version 2 record without `ngfr` is damaged too.
         missing_field = deepcopy(document)
         delete!(missing_field["fit"]["fields"]["transition"]["fields"], "ngfr")
-        @test occursin("corrupt fit record",
-            message_of(() -> BART._fit_from_document(missing_field)))
+        @test occursin(
+            "corrupt fit record",
+            message_of(() -> BART._fit_from_document(missing_field))
+        )
         other = deepcopy(document)
         other["format"] = "something else"
-        @test occursin("not a BayesianAdditiveRegressionTrees fit record",
-            message_of(() -> BART._fit_from_document(other)))
+        @test occursin(
+            "not a BayesianAdditiveRegressionTrees fit record",
+            message_of(() -> BART._fit_from_document(other))
+        )
         # An edited value no longer matches the fingerprint.
         edited = deepcopy(document)
         edited["fit"]["fields"]["model"]["fields"]["k"]["v"] = 3.0
-        @test occursin("does not match its fingerprint",
-            message_of(() -> BART._fit_from_document(edited)))
+        @test occursin(
+            "does not match its fingerprint",
+            message_of(() -> BART._fit_from_document(edited))
+        )
         # An edited cutpoint no longer matches its digest.
         edited = deepcopy(document)
         cut = edited["fit"]["fields"]["data"]["fields"]["cutpoints"]["items"][1]
         cut["data"][1] += 0.001
-        @test occursin("cutpoints do not match their recorded digest",
-            message_of(() -> BART._fit_from_document(edited)))
+        @test occursin(
+            "cutpoints do not match their recorded digest",
+            message_of(() -> BART._fit_from_document(edited))
+        )
         # Truncated and foreign data.
-        bytes = take!(let io = IOBuffer()
-            save_fit(io, fit)
-            io
-        end)
-        @test occursin("corrupt fit record", message_of(() ->
-            load_fit(IOBuffer(bytes[1:end-10]))))
-        @test occursin("trailing bytes", message_of(() ->
-            load_fit(IOBuffer(vcat(bytes, UInt8[0])))))
-        @test occursin("neither the binary marker nor", message_of(() ->
-            load_fit(IOBuffer("hello"))))
-        @test occursin("format must be one of", message_of(() ->
-            save_fit(IOBuffer(), fit; format = :xml)))
+        bytes = take!(
+            let io = IOBuffer()
+                save_fit(io, fit)
+                io
+            end
+        )
+        @test occursin(
+            "corrupt fit record", message_of(
+                () ->
+                load_fit(IOBuffer(bytes[1:(end - 10)]))
+            )
+        )
+        @test occursin(
+            "trailing bytes", message_of(
+                () ->
+                load_fit(IOBuffer(vcat(bytes, UInt8[0])))
+            )
+        )
+        @test occursin(
+            "neither the binary marker nor", message_of(
+                () ->
+                load_fit(IOBuffer("hello"))
+            )
+        )
+        @test occursin(
+            "format must be one of", message_of(
+                () ->
+                save_fit(IOBuffer(), fit; format = :xml)
+            )
+        )
     end
 
     @testset "a probit fit (sampler-core strand)" begin
         binary = Float64.((x .> 0.5) .| (g .== "b"))
-        probit = bart((x = x, g = g), binary; outcome = ProbitOutcome(), ntrees = 6,
-            nburn = 10, nsave = 8, nchains = 2, seed = 6)
+        probit = bart(
+            (x = x, g = g), binary; outcome = ProbitOutcome(), ntrees = 6,
+            nburn = 10, nsave = 8, nchains = 2, seed = 6
+        )
         newX = (x = [0.2, 0.7], g = ["a", "b"])
         for format in (:binary, :json)
             loaded, _ = roundtrip(probit, format)
@@ -249,12 +301,16 @@
         old = load_fit(joinpath(_TESTDIR, "fixtures", "fit-format-v1", "small.bart"))
         @test old.transition.ngfr == 0
         @test old.transition_fingerprint ==
-              "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a"
+            "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a"
         @test old.model_fingerprint ==
-              "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
+            "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
         @test old.final_state === nothing
-        @test old == BART._without_final_state(bart(X, y; ntrees = 5, nburn = 10, nsave = 5,
-            seed = 20261128, sigest = 0.5))
+        @test old == BART._without_final_state(
+            bart(
+                X, y; ntrees = 5, nburn = 10, nsave = 5,
+                seed = 20261128, sigest = 0.5
+            )
+        )
         @test predict(old, [0.5;;]) == [0.9374356494726812]
     end
 
@@ -270,11 +326,15 @@
         @test old.transition.initial_trees_sha256 === nothing
         @test old.transition.initialization === :root_only
         @test old.model_fingerprint ==
-              "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
+            "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
         @test old.transition_fingerprint ==
-              "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637"
-        @test old == BART._without_final_state(bart(X, y; ntrees = 5, nburn = 10, nsave = 5,
-            seed = 20261130, sigest = 0.5))
+            "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637"
+        @test old == BART._without_final_state(
+            bart(
+                X, y; ntrees = 5, nburn = 10, nsave = 5,
+                seed = 20261130, sigest = 0.5
+            )
+        )
         @test predict(old, [0.5;;]) == [0.853003594052753]
         Y = hcat(sin.(3 .* vec(X)), cos.(3 .* vec(X)))
         # The multivariate record gives `offset`, `sigma_scale` and `sigma_init`
@@ -284,8 +344,12 @@
         mv = load_fit(joinpath(dir, "multivariate.bart"))
         @test mv.missing === nothing
         @test predict(mv, [0.5;;]) == [0.8390478143218445 0.38759579694373447]
-        @test predict(mv, X) == predict(bart_multivariate(X, Y; ntrees = 4, nburn = 5,
-            nsave = 4, seed = 20261130, offset = [0.0, 0.0], sigma_scale = [0.5, 0.5],
-            sigma_init = [0.5, 0.5]), X)
+        @test predict(mv, X) == predict(
+            bart_multivariate(
+                X, Y; ntrees = 4, nburn = 5,
+                nsave = 4, seed = 20261130, offset = [0.0, 0.0], sigma_scale = [0.5, 0.5],
+                sigma_init = [0.5, 0.5]
+            ), X
+        )
     end
 end

@@ -34,7 +34,7 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
             @test deviation <= eps(T) * (2 * 20 * sampler.nsweeps + 8) * magnitude
             # Far tighter than a wrong update: one leaf value is of order
             # tau = 0.5 / (2 sqrt(20)) = 0.056.
-            @test deviation < (T === Float64 ? 1e-11 : 1e-2)
+            @test deviation < (T === Float64 ? 1.0e-11 : 1.0e-2)
         end
         @test sampler.nsweeps == 3000
         @test sampler.sweeps_since_check == 3000
@@ -56,7 +56,7 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
     @testset "a corrupted cache is detected" begin
         sampler = BARTSampler(X, y; ntrees = 10, seed = 2, check_every = 5)
         sample!(sampler, 12)
-        sampler.residual[17] += 1e-6
+        sampler.residual[17] += 1.0e-6
         @test_throws BART.NumericalStateError validate_sampler(sampler)
         # The periodic check raises at the next multiple of `check_every`.
         @test_throws BART.NumericalStateError sample!(sampler, 10)
@@ -70,8 +70,10 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
 
     @testset "burn-in, thinning and the number of saved draws" begin
         for (nburn, nsave, nthin, nchains) in ((0, 5, 1, 1), (7, 4, 3, 2), (13, 1, 5, 3))
-            fit = bart(X, y; ntrees = 6, nburn = nburn, nsave = nsave, nthin = nthin,
-                nchains = nchains, seed = 4, retain = (:trees, :fitted))
+            fit = bart(
+                X, y; ntrees = 6, nburn = nburn, nsave = nsave, nthin = nthin,
+                nchains = nchains, seed = 4, retain = (:trees, :fitted)
+            )
             @test fit.nsweeps == fill(nburn + nthin * nsave, nchains)
             @test size(fit.sigma) == (nsave, nchains)
             @test size(fit.fitted_draws) == (nsave, nchains, n)
@@ -89,12 +91,14 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
                 for s in 1:nsave
                     sample!(sampler, nthin)
                     @test fit.sigma[s, chain] ==
-                          sigma_to_original(sampler.data.transform, sqrt(sampler.sigma2))
-                    expected = mean_to_original.(Ref(sampler.data.transform),
-                        m3_full_fit(sampler))
+                        sigma_to_original(sampler.data.transform, sqrt(sampler.sigma2))
+                    expected = mean_to_original.(
+                        Ref(sampler.data.transform),
+                        m3_full_fit(sampler)
+                    )
                     @test fit.fitted_draws[s, chain, :] == expected
                     @test fit.nleaves[s, chain] ==
-                          sum(state.tree.nleaves for state in sampler.trees)
+                        sum(state.tree.nleaves for state in sampler.trees)
                 end
                 @test sampler.nsweeps == fit.nsweeps[chain]
             end
@@ -174,8 +178,10 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test digests[1] == digests[2] == digests[3]
         # And the same digest in this process.
         Xt, yt = m3_thread_problem()
-        here = bart(Xt, yt; ntrees = 12, nburn = 40, nsave = 30, nthin = 2, nchains = 4,
-            seed = 20261127, retain = (:trees, :fitted))
+        here = bart(
+            Xt, yt; ntrees = 12, nburn = 40, nsave = 30, nthin = 2, nchains = 4,
+            seed = 20261127, retain = (:trees, :fitted)
+        )
         @test m3_fit_digest(here) == digests[1]
     end
 
@@ -259,12 +265,18 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         # Summaries are those of the draws.
         ndraws = 24
         mean_of_draws = vec(sum(everything.fitted_draws; dims = (1, 2))) ./ ndraws
-        @test isapprox(everything.fitted_mean, mean_of_draws; rtol = 1e-12)
-        sd_of_draws = [sqrt(sum(abs2, everything.fitted_draws[:, :, i] .- mean_of_draws[i]) /
-                            (ndraws - 1)) for i in 1:n]
-        @test isapprox(everything.fitted_sd, sd_of_draws; rtol = 1e-8)
-        @test isapprox(everything.probe_mean,
-            vec(sum(everything.probe_draws; dims = (1, 2))) ./ ndraws; rtol = 1e-12)
+        @test isapprox(everything.fitted_mean, mean_of_draws; rtol = 1.0e-12)
+        sd_of_draws = [
+            sqrt(
+                sum(abs2, everything.fitted_draws[:, :, i] .- mean_of_draws[i]) /
+                    (ndraws - 1)
+            ) for i in 1:n
+        ]
+        @test isapprox(everything.fitted_sd, sd_of_draws; rtol = 1.0e-8)
+        @test isapprox(
+            everything.probe_mean,
+            vec(sum(everything.probe_draws; dims = (1, 2))) ./ ndraws; rtol = 1.0e-12
+        )
         @test fitted(summary) == summary.fitted_mean
         @test residuals(summary) == y .- summary.fitted_mean
         @test predict(summary) == summary.fitted_mean
@@ -274,9 +286,11 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
 
         # A fit without trees refuses prediction at new points, and says why.
         for fit in (summary, fitted_only, probes_only)
-            for call in (() -> predict(fit, X), () -> predict(fit, X; draws = true),
-                () -> predict!(zeros(n), fit, X), () -> posterior_predictive(fit, X),
-                () -> credible_interval(fit, X), () -> predictive_interval(fit, X))
+            for call in (
+                    () -> predict(fit, X), () -> predict(fit, X; draws = true),
+                    () -> predict!(zeros(n), fit, X), () -> posterior_predictive(fit, X),
+                    () -> credible_interval(fit, X), () -> predictive_interval(fit, X),
+                )
                 err = try
                     call()
                     nothing
@@ -298,8 +312,10 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test_throws ArgumentError bart(X, y; common..., probes = probes)
         @test_throws ArgumentError bart(X, y; common..., retain = :probes, probes = probes[:, 1:2])
         @test_throws ArgumentError bart(X, y; common..., retain = :probes, probes = [1.0, 2.0])
-        @test_throws ArgumentError bart(X, y; common..., retain = :probes,
-            probes = fill(NaN, 1, 5))
+        @test_throws ArgumentError bart(
+            X, y; common..., retain = :probes,
+            probes = fill(NaN, 1, 5)
+        )
     end
 
     @testset "tree statistics" begin
@@ -314,7 +330,7 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test tree_sizes(fit) == fit.nleaves ./ 9
         @test all(>=(1), tree_sizes(fit))
         @test tree_depths(fit) == fit.depth_sum ./ 9
-        @test all(tree_depths(fit) .<= tree_sizes(fit) .- 1 .+ 1e-12)
+        @test all(tree_depths(fit) .<= tree_sizes(fit) .- 1 .+ 1.0e-12)
         moves = move_counts(fit)
         @test moves.steps == moves.grow_proposed .+ moves.prune_proposed .+ moves.no_move
         @test all(moves.grow_accepted .<= moves.grow_proposed)
@@ -331,15 +347,19 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         # min_leaf_n reaches the sampler.
         sampler = sample!(BARTSampler(X, y; ntrees = 5, seed = 1, min_leaf_n = 20), 200)
         @test validate_sampler(sampler)
-        @test all(all(state.count[leaf] >= 20 for leaf in leaves(state.tree))
-                  for state in sampler.trees)
+        @test all(
+            all(state.count[leaf] >= 20 for leaf in leaves(state.tree))
+                for state in sampler.trees
+        )
     end
 
     @testset "degenerate designs" begin
         # p = 0: an intercept-only ensemble.
         y0 = [1.0, 3.0, 2.0, 6.0, 4.0]
-        intercept = bart(zeros(5, 0), y0; ntrees = 4, nburn = 200, nsave = 400, seed = 3,
-            retain = (:trees, :fitted))
+        intercept = bart(
+            zeros(5, 0), y0; ntrees = 4, nburn = 200, nsave = 400, seed = 3,
+            retain = (:trees, :fitted)
+        )
         @test intercept.sigest_method === :ols
         @test size(intercept.varcounts) == (400, 1, 0)
         @test all(intercept.nleaves .== 4) && all(intercept.depth_sum .== 0)
@@ -353,8 +373,10 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test minimum(y0) < intercept.fitted_mean[1] < maximum(y0)
 
         # Constant predictor columns only: the same model.
-        constant = bart(fill(3.0, 5, 2), y0; ntrees = 4, nburn = 200, nsave = 400, seed = 3,
-            retain = (:trees, :fitted))
+        constant = bart(
+            fill(3.0, 5, 2), y0; ntrees = 4, nburn = 200, nsave = 400, seed = 3,
+            retain = (:trees, :fitted)
+        )
         @test constant.sigma == intercept.sigma
         @test constant.fitted_draws == intercept.fitted_draws
         @test all(==(0), constant.varcounts)
@@ -369,13 +391,15 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test maximum(abs, flat.fitted_mean .- 2.0) < 0.5
 
         # One observation.
-        one = bart(reshape([1.0], 1, 1), [4.0]; sigest = 1.0, ntrees = 3, nburn = 20,
-            nsave = 20, seed = 1)
+        one = bart(
+            reshape([1.0], 1, 1), [4.0]; sigest = 1.0, ntrees = 3, nburn = 20,
+            nsave = 20, seed = 1
+        )
         @test BART.nobs(one) == 1 && all(one.nleaves .== 3)
 
         # Invalid input is rejected with what was received.
-        @test_throws ArgumentError bart(X, y[1:end-1])
-        @test_throws ArgumentError bart(X, [y[1:end-1]; NaN])
+        @test_throws ArgumentError bart(X, y[1:(end - 1)])
+        @test_throws ArgumentError bart(X, [y[1:(end - 1)]; NaN])
         @test_throws ArgumentError bart(X, y; ntrees = 0)
         @test_throws ArgumentError bart(X, y; sigest = -1.0)
         @test_throws ArgumentError bart(X, y; sigest = 0)
@@ -384,16 +408,20 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test_throws ArgumentError bart(X, y; chain = 2)
         @test_throws BART.NotImplementedError bart(X, y; min_leaf_n = 0)
         @test_throws ArgumentError bart(X, y; response_transform = ResponseTransform(0.0, 1.0))
-        scaled = bart(X, y; response_transform = ResponseTransform(1.0, 5.0), k = 2.0,
-            ntrees = 4, nburn = 10, nsave = 10, seed = 1)
+        scaled = bart(
+            X, y; response_transform = ResponseTransform(1.0, 5.0), k = 2.0,
+            ntrees = 4, nburn = 10, nsave = 10, seed = 1
+        )
         @test scaled.model.response_transform === :supplied_affine
         @test scaled.model.response_scale == 5.0
     end
 
     @testset "the fit records the realized model and run" begin
-        fit = bart(X, y; ntrees = 6, nburn = 10, nsave = 10, seed = 99, k = 3.0, nu = 4.0,
+        fit = bart(
+            X, y; ntrees = 6, nburn = 10, nsave = 10, seed = 99, k = 3.0, nu = 4.0,
             calibration_q = 0.75, alpha = 0.9, beta = 1.5, max_depth = 3, min_leaf_n = 2,
-            grow_weight = 0.3, prune_weight = 0.7, initial_sigma2 = 0.04)
+            grow_weight = 0.3, prune_weight = 0.7, initial_sigma2 = 0.04
+        )
         model = fit.model
         @test (model.ntrees, model.k, model.nu, model.calibration_q) == (6, 3.0, 4.0, 0.75)
         @test (model.alpha, model.beta, model.max_depth, model.min_leaf_n) == (0.9, 1.5, 3, 2)
@@ -412,20 +440,30 @@ print(Threads.nthreads(), " ", m3_fit_digest(fit))
         @test model.sigest_transformed ≈ estimate.sigest / model.response_scale
         supplied = bart(X, y; ntrees = 6, nburn = 10, nsave = 10, seed = 99, sigest = 0.9)
         @test supplied.sigest == 0.9 && supplied.sigest_method === :supplied
-        @test supplied.model_fingerprint != bart(X, y; ntrees = 6, nburn = 10, nsave = 10,
-            seed = 99).model_fingerprint
+        @test supplied.model_fingerprint != bart(
+            X, y; ntrees = 6, nburn = 10, nsave = 10,
+            seed = 99
+        ).model_fingerprint
         # The default initial variance is the square of the calibration scale.
         @test supplied.transition.initial_sigma2 == supplied.model.sigest_transformed^2
         # Display.
         text = sprint(show, MIME("text/plain"), supplied)
         @test occursin("Gaussian BART", text) && occursin("sigest = 0.9 (supplied)", text)
         @test occursin("retained: trees", text)
-        @test occursin("BARTFit{Float64}(100 observations, 5 predictors, 6 trees",
-            sprint(show, supplied))
-        @test hash(supplied) == hash(bart(X, y; ntrees = 6, nburn = 10, nsave = 10, seed = 99,
-            sigest = 0.9))
-        via_statsapi = BART.StatsAPI.fit(BARTFit, X, y; ntrees = 6, nburn = 10, nsave = 10,
-            seed = 99, sigest = 0.9)
+        @test occursin(
+            "BARTFit{Float64}(100 observations, 5 predictors, 6 trees",
+            sprint(show, supplied)
+        )
+        @test hash(supplied) == hash(
+            bart(
+                X, y; ntrees = 6, nburn = 10, nsave = 10, seed = 99,
+                sigest = 0.9
+            )
+        )
+        via_statsapi = BART.StatsAPI.fit(
+            BARTFit, X, y; ntrees = 6, nburn = 10, nsave = 10,
+            seed = 99, sigest = 0.9
+        )
         @test via_statsapi == supplied
     end
 end

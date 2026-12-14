@@ -173,27 +173,29 @@ struct PredictorMap
 end
 
 function Base.show(io::IO, map::PredictorMap)
-    print(io, "PredictorMap(", length(map.variables), " variables, ",
+    print(
+        io, "PredictorMap(", length(map.variables), " variables, ",
         length(map.column_names), " model columns, missing_values = ",
-        repr(map.missing_values), ")")
+        repr(map.missing_values), ")"
+    )
     return nothing
 end
 
 function Base.:(==)(a::PredictorMap, b::PredictorMap)
     return a.column_names == b.column_names && a.column_variable == b.column_variable &&
-           a.column_role == b.column_role && a.column_level == b.column_level &&
-           a.missing_values == b.missing_values && a.impute == b.impute &&
-           a.unseen_levels == b.unseen_levels && length(a.variables) == length(b.variables) &&
-           all(_same_variable(x, y) for (x, y) in zip(a.variables, b.variables))
+        a.column_role == b.column_role && a.column_level == b.column_level &&
+        a.missing_values == b.missing_values && a.impute == b.impute &&
+        a.unseen_levels == b.unseen_levels && length(a.variables) == length(b.variables) &&
+        all(_same_variable(x, y) for (x, y) in zip(a.variables, b.variables))
 end
 
 Base.hash(map::PredictorMap, h::UInt) = hash(map.column_names, hash(map.missing_values, h))
 
 function _same_variable(a::PredictorVariable, b::PredictorVariable)
     return a.name == b.name && a.kind == b.kind && a.levels == b.levels &&
-           a.columns == b.columns && a.indicator == b.indicator &&
-           isequal(a.impute_value, b.impute_value) && a.impute_level == b.impute_level &&
-           isequal(a.quantiles, b.quantiles)
+        a.columns == b.columns && a.indicator == b.indicator &&
+        isequal(a.impute_value, b.impute_value) && a.impute_level == b.impute_level &&
+        isequal(a.quantiles, b.quantiles)
 end
 
 # A map with only numeric variables and missing values rejected: the model
@@ -210,11 +212,17 @@ function _plain_predictor_map(names::Vector{String}, X::AbstractMatrix{T}) where
     variables = PredictorVariable[]
     for j in 1:p
         sorted = sort!(Float64.(view(X, :, j)))
-        push!(variables, PredictorVariable(names[j], :numeric, String[], j:j, 0, NaN, 0,
-            _percentiles(sorted)))
+        push!(
+            variables, PredictorVariable(
+                names[j], :numeric, String[], j:j, 0, NaN, 0,
+                _percentiles(sorted)
+            )
+        )
     end
-    return PredictorMap(variables, copy(names), collect(1:p), fill(:numeric, p),
-        zeros(Int, p), :error, :median, :error)
+    return PredictorMap(
+        variables, copy(names), collect(1:p), fill(:numeric, p),
+        zeros(Int, p), :error, :median, :error
+    )
 end
 
 _percentiles(sorted::Vector{Float64}) =
@@ -233,33 +241,56 @@ _nonmissing_type(column) = Base.nonmissingtype(eltype(column))
 
 function _name_list(option::AbstractString, value)
     value === nothing && return String[]
-    items = value isa Union{Symbol,AbstractString} ? (value,) : value
-    (items isa Union{Tuple,AbstractVector}) || throw(ArgumentError(
-        "$option must be a column name or a vector of column names, got $(repr(value))"))
-    return String[item isa Symbol ? String(item) : _check_label("$option entry", item)
-                  for item in items]
+    items = value isa Union{Symbol, AbstractString} ? (value,) : value
+    (items isa Union{Tuple, AbstractVector}) || throw(
+        ArgumentError(
+            "$option must be a column name or a vector of column names, got $(repr(value))"
+        )
+    )
+    return String[
+        item isa Symbol ? String(item) : _check_label("$option entry", item)
+            for item in items
+    ]
 end
 
 function _ordered_spec(ordered)
-    ordered === nothing && return Dict{String,Vector{String}}()
+    ordered === nothing && return Dict{String, Vector{String}}()
     pairs = ordered isa AbstractDict ? collect(ordered) : ordered
-    pairs isa Union{Tuple,AbstractVector} || throw(ArgumentError(
-        "ordered must be a dictionary or a vector of pairs name => levels, got $(repr(ordered))"))
-    spec = Dict{String,Vector{String}}()
+    pairs isa Union{Tuple, AbstractVector} || throw(
+        ArgumentError(
+            "ordered must be a dictionary or a vector of pairs name => levels, got $(repr(ordered))"
+        )
+    )
+    spec = Dict{String, Vector{String}}()
     for entry in pairs
-        entry isa Pair || throw(ArgumentError(
-            "ordered must contain pairs name => levels, got $(repr(entry))"))
+        entry isa Pair || throw(
+            ArgumentError(
+                "ordered must contain pairs name => levels, got $(repr(entry))"
+            )
+        )
         name = first(entry) isa Symbol ? String(first(entry)) : first(entry)
-        name isa AbstractString || throw(ArgumentError(
-            "ordered must map column names to levels, got the name $(repr(first(entry)))"))
+        name isa AbstractString || throw(
+            ArgumentError(
+                "ordered must map column names to levels, got the name $(repr(first(entry)))"
+            )
+        )
         levels = last(entry)
-        (levels isa AbstractVector && !isempty(levels)) || throw(ArgumentError(
-            "the levels of ordered column $name must be a nonempty vector, got $(repr(levels))"))
+        (levels isa AbstractVector && !isempty(levels)) || throw(
+            ArgumentError(
+                "the levels of ordered column $name must be a nonempty vector, got $(repr(levels))"
+            )
+        )
         strings = String[_level_string(level) for level in levels]
-        allunique(strings) || throw(ArgumentError(
-            "the levels of ordered column $name must be distinct, got $(repr(strings))"))
-        haskey(spec, name) && throw(ArgumentError(
-            "ordered names column $name more than once"))
+        allunique(strings) || throw(
+            ArgumentError(
+                "the levels of ordered column $name must be distinct, got $(repr(strings))"
+            )
+        )
+        haskey(spec, name) && throw(
+            ArgumentError(
+                "ordered names column $name more than once"
+            )
+        )
         spec[String(name)] = strings
     end
     return spec
@@ -277,74 +308,104 @@ function _sorted_levels(column)
         sort(values; by = _level_string)
     end
     strings = String[_level_string(x) for x in sorted]
-    allunique(strings) || throw(ArgumentError(
-        "the values of a categorical column must have distinct string representations, " *
-        "got $(repr(strings))"))
+    allunique(strings) || throw(
+        ArgumentError(
+            "the values of a categorical column must have distinct string representations, " *
+                "got $(repr(strings))"
+        )
+    )
     return strings
 end
 
-function _classify_column(name::String, column, categorical::Vector{String},
-    ordered::Dict{String,Vector{String}})
+function _classify_column(
+        name::String, column, categorical::Vector{String},
+        ordered::Dict{String, Vector{String}}
+    )
     if haskey(ordered, name)
-        name in categorical && throw(ArgumentError(
-            "column $name is named in both categorical and ordered"))
+        name in categorical && throw(
+            ArgumentError(
+                "column $name is named in both categorical and ordered"
+            )
+        )
         return (:ordered, ordered[name])
     end
     info = _categorical_info(column)
     if info !== nothing
-        return (info.ordered && !(name in categorical) ? :ordered : :unordered,
-            info.levels)
+        return (
+            info.ordered && !(name in categorical) ? :ordered : :unordered,
+            info.levels,
+        )
     end
     E = _nonmissing_type(column)
     if name in categorical || E === Bool
         return (:unordered, E === Bool ? ["false", "true"] : _sorted_levels(column))
     end
     E <: Real && return (:numeric, String[])
-    (E <: Union{AbstractString,Symbol,AbstractChar}) && return (:unordered, _sorted_levels(column))
+    (E <: Union{AbstractString, Symbol, AbstractChar}) && return (:unordered, _sorted_levels(column))
     # An abstractly typed column: decide from its values.
     values = [x for x in column if !ismissing(x)]
     if all(x -> x isa Real && !(x isa Bool), values)
         return (:numeric, String[])
-    elseif all(x -> x isa Union{AbstractString,Symbol,AbstractChar,Bool}, values)
+    elseif all(x -> x isa Union{AbstractString, Symbol, AbstractChar, Bool}, values)
         return (:unordered, _sorted_levels(column))
     end
-    throw(ArgumentError(
-        "column $name has element type $(eltype(column)), which is neither real nor " *
-        "categorical; convert it, or name a real column in categorical"))
+    throw(
+        ArgumentError(
+            "column $name has element type $(eltype(column)), which is neither real nor " *
+                "categorical; convert it, or name a real column in categorical"
+        )
+    )
 end
 
 # ─── Fitting the map ────────────────────────────────────────────────────────
 
 function _table_columns(table, what::AbstractString)
-    (table isa AbstractMatrix || !Tables.istable(table)) && throw(ArgumentError(
-        "$what must be a Tables.jl table, got $(typeof(table))"))
+    (table isa AbstractMatrix || !Tables.istable(table)) && throw(
+        ArgumentError(
+            "$what must be a Tables.jl table, got $(typeof(table))"
+        )
+    )
     columns = Tables.columns(table)
     names = String[String(name) for name in Tables.columnnames(columns)]
     return columns, names
 end
 
 function _check_choice(option::AbstractString, value, choices)
-    value in choices || throw(ArgumentError(
-        "$option must be one of $(_list_options(choices)), got $(repr(value))"))
+    value in choices || throw(
+        ArgumentError(
+            "$option must be one of $(_list_options(choices)), got $(repr(value))"
+        )
+    )
     return value
 end
 
-function PredictorMap(table; missing_values = :error, impute = :median,
-    unseen_levels = :error, categorical = nothing, ordered = nothing)
+function PredictorMap(
+        table; missing_values = :error, impute = :median,
+        unseen_levels = :error, categorical = nothing, ordered = nothing
+    )
     missing_policy = _check_choice("missing_values", missing_values, _MISSING_POLICIES)
     statistic = _check_choice("impute", impute, _IMPUTE_STATISTICS)
     unseen = _check_choice("unseen_levels", unseen_levels, _UNSEEN_POLICIES)
     columns, names = _table_columns(table, "the predictor table")
-    isempty(names) && throw(ArgumentError(
-        "the predictor table must have at least one column, got none"))
-    allunique(names) || throw(ArgumentError(
-        "the column names of the predictor table must be unique, got $(repr(names))"))
+    isempty(names) && throw(
+        ArgumentError(
+            "the predictor table must have at least one column, got none"
+        )
+    )
+    allunique(names) || throw(
+        ArgumentError(
+            "the column names of the predictor table must be unique, got $(repr(names))"
+        )
+    )
     categorical_names = _name_list("categorical", categorical)
     ordered_spec = _ordered_spec(ordered)
     for name in Iterators.flatten((categorical_names, keys(ordered_spec)))
-        name in names || throw(ArgumentError(
-            "column $name named in categorical or ordered is not in the table; its columns " *
-            "are $(repr(names))"))
+        name in names || throw(
+            ArgumentError(
+                "column $name named in categorical or ordered is not in the table; its columns " *
+                    "are $(repr(names))"
+            )
+        )
     end
 
     variables = PredictorVariable[]
@@ -357,15 +418,24 @@ function PredictorMap(table; missing_values = :error, impute = :median,
         column = Tables.getcolumn(columns, Symbol(name))
         n = length(column)
         nrows === nothing && (nrows = n)
-        n == nrows || throw(ArgumentError(
-            "column $name has $n rows, but the first column has $nrows"))
+        n == nrows || throw(
+            ArgumentError(
+                "column $name has $n rows, but the first column has $nrows"
+            )
+        )
         n >= 1 || throw(ArgumentError("the predictor table must have at least one row"))
         nmissing = count(ismissing, column)
-        nmissing == n && throw(ArgumentError(
-            "column $name has no value that is not missing; drop it"))
-        nmissing > 0 && missing_policy === :error && throw(ArgumentError(
-            "column $name has $nmissing missing value(s) and missing_values = :error; pass " *
-            "missing_values = :impute or :indicator to model them"))
+        nmissing == n && throw(
+            ArgumentError(
+                "column $name has no value that is not missing; drop it"
+            )
+        )
+        nmissing > 0 && missing_policy === :error && throw(
+            ArgumentError(
+                "column $name has $nmissing missing value(s) and missing_values = :error; pass " *
+                    "missing_values = :impute or :indicator to model them"
+            )
+        )
         has_indicator = missing_policy === :indicator && nmissing > 0
         kind, levels = _classify_column(name, column, categorical_names, ordered_spec)
         first_column = length(column_names) + 1
@@ -373,13 +443,15 @@ function PredictorMap(table; missing_values = :error, impute = :median,
         impute_level = 0
         quantiles = Float64[]
         if kind === :numeric
-            values = Float64[_numeric_value(name, x, i) for (i, x) in enumerate(column)
-                             if !ismissing(x)]
+            values = Float64[
+                _numeric_value(name, x, i) for (i, x) in enumerate(column)
+                    if !ismissing(x)
+            ]
             sorted = sort(values)
             quantiles = _percentiles(sorted)
             if missing_policy === :impute || has_indicator
                 impute_value = statistic === :median ? _sorted_quantile(sorted, 0.5) :
-                               sum(values) / length(values)
+                    sum(values) / length(values)
             end
             push!(column_names, name)
             push!(column_role, :numeric)
@@ -390,9 +462,12 @@ function PredictorMap(table; missing_values = :error, impute = :median,
             for x in column
                 ismissing(x) && continue
                 k = get(index, _level_string(x), 0)
-                k == 0 && throw(ArgumentError(
-                    "column $name has the value $(repr(_level_string(x))), which is not one " *
-                    "of its levels $(repr(levels))"))
+                k == 0 && throw(
+                    ArgumentError(
+                        "column $name has the value $(repr(_level_string(x))), which is not one " *
+                            "of its levels $(repr(levels))"
+                    )
+                )
                 counts[k] += 1
             end
             if kind === :ordered
@@ -422,20 +497,32 @@ function PredictorMap(table; missing_values = :error, impute = :median,
             indicator = length(column_names)
         end
         append!(column_variable, fill(v, length(column_names) - first_column + 1))
-        push!(variables, PredictorVariable(name, kind, kind === :numeric ? String[] : levels,
-            first_column:length(column_names), indicator, impute_value, impute_level,
-            quantiles))
+        push!(
+            variables, PredictorVariable(
+                name, kind, kind === :numeric ? String[] : levels,
+                first_column:length(column_names), indicator, impute_value, impute_level,
+                quantiles
+            )
+        )
     end
-    allunique(column_names) || throw(ArgumentError(
-        "the model column names derived from the table are not unique, got " *
-        "$(repr(column_names)); rename the columns or levels that collide"))
-    return PredictorMap(variables, column_names, column_variable, column_role, column_level,
-        missing_policy, statistic, unseen)
+    allunique(column_names) || throw(
+        ArgumentError(
+            "the model column names derived from the table are not unique, got " *
+                "$(repr(column_names)); rename the columns or levels that collide"
+        )
+    )
+    return PredictorMap(
+        variables, column_names, column_variable, column_role, column_level,
+        missing_policy, statistic, unseen
+    )
 end
 
-PredictorMap(table::AbstractMatrix; kwargs...) = throw(ArgumentError(
-    "PredictorMap needs a Tables.jl table, got a matrix of type $(typeof(table)); wrap a " *
-    "matrix with Tables.table to give its columns names"))
+PredictorMap(table::AbstractMatrix; kwargs...) = throw(
+    ArgumentError(
+        "PredictorMap needs a Tables.jl table, got a matrix of type $(typeof(table)); wrap a " *
+            "matrix with Tables.table to give its columns names"
+    )
+)
 
 # The lower median of a variable with level counts `counts`: the smallest
 # code whose cumulative count reaches half the total.
@@ -450,13 +537,19 @@ function _lower_median_code(counts::Vector{Int})
 end
 
 function _numeric_value(name::AbstractString, x, row)
-    (x isa Real && !(x isa Bool)) || throw(ArgumentError(
-        "column $name must contain real numbers, got $(repr(x)) of type $(typeof(x)) at " *
-        "row $row"))
+    (x isa Real && !(x isa Bool)) || throw(
+        ArgumentError(
+            "column $name must contain real numbers, got $(repr(x)) of type $(typeof(x)) at " *
+                "row $row"
+        )
+    )
     value = Float64(x)
-    isfinite(value) || throw(ArgumentError(
-        "column $name must be finite, got $(repr(x)) at row $row (missing data must be " *
-        "`missing`, not NaN)"))
+    isfinite(value) || throw(
+        ArgumentError(
+            "column $name must be finite, got $(repr(x)) at row $row (missing data must be " *
+                "`missing`, not NaN)"
+        )
+    )
     return value
 end
 
@@ -495,14 +588,20 @@ function encode_predictors(map::PredictorMap, table)
     columns, names = _table_columns(table, "the new predictor table")
     nrows = nothing
     for variable in map.variables
-        variable.name in names || throw(ArgumentError(
-            "the table has no column $(variable.name), which the fit uses; its columns are " *
-            "$(repr(names))"))
+        variable.name in names || throw(
+            ArgumentError(
+                "the table has no column $(variable.name), which the fit uses; its columns are " *
+                    "$(repr(names))"
+            )
+        )
         n = length(Tables.getcolumn(columns, Symbol(variable.name)))
         nrows === nothing && (nrows = n)
-        n == nrows || throw(ArgumentError(
-            "column $(variable.name) has $n rows, but column $(map.variables[1].name) has " *
-            "$nrows"))
+        n == nrows || throw(
+            ArgumentError(
+                "column $(variable.name) has $n rows, but column $(map.variables[1].name) has " *
+                    "$nrows"
+            )
+        )
     end
     nrows === nothing && (nrows = 0)
     X = zeros(Float64, nrows, length(map.column_names))
@@ -512,8 +611,10 @@ function encode_predictors(map::PredictorMap, table)
     return X
 end
 
-function _encode_variable!(X::Matrix{Float64}, map::PredictorMap, variable::PredictorVariable,
-    column)
+function _encode_variable!(
+        X::Matrix{Float64}, map::PredictorMap, variable::PredictorVariable,
+        column
+    )
     name = variable.name
     first_column = first(variable.columns)
     if variable.kind === :numeric
@@ -537,9 +638,12 @@ function _encode_variable!(X::Matrix{Float64}, map::PredictorMap, variable::Pred
                 variable.indicator == 0 || (X[i, variable.indicator] = 1.0)
             else
                 k = get(index, _level_string(x), 0)
-                k == 0 && throw(ArgumentError(
-                    "column $name has the level $(repr(_level_string(x))) at row $i, which " *
-                    "is not one of its ordered training levels $(repr(variable.levels))"))
+                k == 0 && throw(
+                    ArgumentError(
+                        "column $name has the level $(repr(_level_string(x))) at row $i, which " *
+                            "is not one of its ordered training levels $(repr(variable.levels))"
+                    )
+                )
                 X[i, first_column] = k
             end
         end
@@ -563,10 +667,13 @@ function _encode_variable!(X::Matrix{Float64}, map::PredictorMap, variable::Pred
         else
             level = get(index, _level_string(x), 0)
             if level == 0 && map.unseen_levels === :error
-                throw(ArgumentError(
-                    "column $name has the level $(repr(_level_string(x))) at row $i, which " *
-                    "was not seen in training (levels $(repr(variable.levels))); fit with " *
-                    "unseen_levels = :other to map unseen levels to an OTHER level"))
+                throw(
+                    ArgumentError(
+                        "column $name has the level $(repr(_level_string(x))) at row $i, which " *
+                            "was not seen in training (levels $(repr(variable.levels))); fit with " *
+                            "unseen_levels = :other to map unseen levels to an OTHER level"
+                    )
+                )
             end
             level
         end
@@ -577,9 +684,9 @@ end
 
 @noinline function _throw_unexpected_missing(map::PredictorMap, name::AbstractString, row)
     reason = map.missing_values === :error ?
-             "the fit rejects missing values (missing_values = :error)" :
-             "the column had no missing value in training, so the fit has no indicator for " *
-             "it (missing_values = :indicator)"
+        "the fit rejects missing values (missing_values = :error)" :
+        "the column had no missing value in training, so the fit has no indicator for " *
+        "it (missing_values = :indicator)"
     throw(ArgumentError("column $name has a missing value at row $row, but $reason"))
 end
 
@@ -613,7 +720,7 @@ function _preprocessing_canonical_string(map::PredictorMap)
         print(io, "],\"impute_value\":")
         # Shortest round-trip decimal, or the string "none".
         isnan(variable.impute_value) ? _write_json_string(io, "none") :
-        print(io, variable.impute_value + 0.0)
+            print(io, variable.impute_value + 0.0)
         print(io, ",\"impute_level\":", variable.impute_level, "}")
     end
     print(io, "],\"columns\":[")
@@ -642,32 +749,47 @@ _categorical_predictors_option(map::PredictorMap) =
 
 # ─── Table input to `bart` ──────────────────────────────────────────────────
 
-const _PREPROCESSING_KEYWORDS = (:missing_values, :impute, :unseen_levels, :categorical,
-    :ordered)
+const _PREPROCESSING_KEYWORDS = (
+    :missing_values, :impute, :unseen_levels, :categorical,
+    :ordered,
+)
 
 # Called by the non-matrix method of `bart` (fit.jl): a table is encoded by a
 # map fitted on it and the matrix method does the rest.
 function _bart_nonmatrix(X, y; kwargs...)
     if !(X isa AbstractMatrix) && Tables.istable(X) && y isa AbstractVector
-        get(kwargs, :missing_values, nothing) === :hotdeck && throw(NotImplementedError(
-            "missing_values = :hotdeck", "a Tables.jl table (its missing values are " *
-            "handled by its PredictorMap: :error, :impute or :indicator)",
-            "a matrix with missing or NaN entries"))
+        get(kwargs, :missing_values, nothing) === :hotdeck && throw(
+            NotImplementedError(
+                "missing_values = :hotdeck", "a Tables.jl table (its missing values are " *
+                    "handled by its PredictorMap: :error, :impute or :indicator)",
+                "a matrix with missing or NaN entries"
+            )
+        )
         for key in (:feature_names, :preprocessing)
-            haskey(kwargs, key) && throw(ArgumentError(
-                "$key cannot be passed with a table, whose map is fitted from its columns; " *
-                "got $key = $(repr(kwargs[key]))"))
+            haskey(kwargs, key) && throw(
+                ArgumentError(
+                    "$key cannot be passed with a table, whose map is fitted from its columns; " *
+                        "got $key = $(repr(kwargs[key]))"
+                )
+            )
         end
-        map_kwargs = (key => kwargs[key] for key in keys(kwargs)
-                      if key in _PREPROCESSING_KEYWORDS)
-        rest = (key => kwargs[key] for key in keys(kwargs)
-                if !(key in _PREPROCESSING_KEYWORDS))
+        map_kwargs = (
+            key => kwargs[key] for key in keys(kwargs)
+                if key in _PREPROCESSING_KEYWORDS
+        )
+        rest = (
+            key => kwargs[key] for key in keys(kwargs)
+                if !(key in _PREPROCESSING_KEYWORDS)
+        )
         map = PredictorMap(X; map_kwargs...)
         return bart(encode_predictors(map, X), y; preprocessing = map, rest...)
     end
-    throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-        "$(typeof(X)) and $(typeof(y)); a Tables.jl table is also accepted for X"))
+    throw(
+        ArgumentError(
+            "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
+                "$(typeof(X)) and $(typeof(y)); a Tables.jl table is also accepted for X"
+        )
+    )
 end
 
 # New predictors for prediction: a table is encoded with the fit's map; a
@@ -677,15 +799,21 @@ end
 function _model_matrix(data, X)
     map = data.preprocessing
     if X isa AbstractMatrix
-        _is_plain(map) || throw(ArgumentError(
-            "this fit was made from a table with categorical or missing-value encoding, so " *
-            "new predictors must be a table with the columns " *
-            "$(repr([v.name for v in map.variables])); to pass an already encoded matrix use " *
-            "encode_predictors on a table, got a matrix of size $(size(X))"))
+        _is_plain(map) || throw(
+            ArgumentError(
+                "this fit was made from a table with categorical or missing-value encoding, so " *
+                    "new predictors must be a table with the columns " *
+                    "$(repr([v.name for v in map.variables])); to pass an already encoded matrix use " *
+                    "encode_predictors on a table, got a matrix of size $(size(X))"
+            )
+        )
         return X
     end
-    Tables.istable(X) || throw(ArgumentError(
-        "Xnew must be an AbstractMatrix (rows are observations) or a Tables.jl table, got " *
-        "$(typeof(X))"))
+    Tables.istable(X) || throw(
+        ArgumentError(
+            "Xnew must be an AbstractMatrix (rows are observations) or a Tables.jl table, got " *
+                "$(typeof(X))"
+        )
+    )
     return encode_predictors(map, X)
 end

@@ -28,7 +28,7 @@ end
 
     @testset "construction and fields" begin
         data = BARTData(X4, y4)
-        @test data isa BARTData{Float64,UInt8}
+        @test data isa BARTData{Float64, UInt8}
         @test !ismutabletype(typeof(data))
         @test data.y == [-0.5, -0.25, 0.25, 0.5]
         @test data.cutpoints == [[0.5, 1.5, 2.5], Float64[]]
@@ -38,11 +38,13 @@ end
         @test data.feature_names == ["x1", "x2"]
         @test data.cutpoint_source === :training_midpoints
         @test sprint(show, data) ==
-              "BARTData{Float64, UInt8}(4 observations, 2 predictors, 3 cutpoints)"
+            "BARTData{Float64, UInt8}(4 observations, 2 predictors, 3 cutpoints)"
 
         # Any real element type is materialized once as the float type.
-        for X in (Int[0 5; 1 5; 2 5; 3 5], Float32.(X4), Rational{Int}.(X4), big.(X4),
-            view(X4, :, :), Real[0 5.0; 1 5; 2//1 5; 3 5])
+        for X in (
+                Int[0 5; 1 5; 2 5; 3 5], Float32.(X4), Rational{Int}.(X4), big.(X4),
+                view(X4, :, :), Real[0 5.0; 1 5; 2 // 1 5; 3 5],
+            )
             other = BARTData(X, Int[1, 2, 4, 5])
             @test other.cutpoints == data.cutpoints
             @test other.bins == data.bins
@@ -73,85 +75,132 @@ end
         end
 
         # Zero rows.
-        @test occursin("at least one row, got size (0, 2)",
-            message_of(() -> BARTData(zeros(0, 2), Float64[])))
-        @test occursin("at least one row, got size (0, 0)",
-            message_of(() -> BARTData(zeros(0, 0), Float64[])))
+        @test occursin(
+            "at least one row, got size (0, 2)",
+            message_of(() -> BARTData(zeros(0, 2), Float64[]))
+        )
+        @test occursin(
+            "at least one row, got size (0, 0)",
+            message_of(() -> BARTData(zeros(0, 0), Float64[]))
+        )
         # Dimension mismatch.
-        @test occursin("one element per row of X (4), got length 3",
-            message_of(() -> BARTData(X4, [1.0, 2.0, 3.0])))
+        @test occursin(
+            "one element per row of X (4), got length 3",
+            message_of(() -> BARTData(X4, [1.0, 2.0, 3.0]))
+        )
         @test occursin("got length 5", message_of(() -> BARTData(X4, ones(5))))
         # Nonfinite values, with their position.
         for bad in (NaN, Inf, -Inf)
             X = copy(X4)
             X[3, 2] = bad
-            @test occursin("X must be finite as Float64, got $bad at (3, 2)",
-                message_of(() -> BARTData(X, y4)))
+            @test occursin(
+                "X must be finite as Float64, got $bad at (3, 2)",
+                message_of(() -> BARTData(X, y4))
+            )
             y = copy(y4)
             y[2] = bad
-            @test occursin("y must be finite as Float64, got $bad at 2",
-                message_of(() -> BARTData(X4, y)))
+            @test occursin(
+                "y must be finite as Float64, got $bad at 2",
+                message_of(() -> BARTData(X4, y))
+            )
         end
         # Missing values: by element type, whether or not one is present.
-        Xm = Matrix{Union{Missing,Float64}}(X4)
-        @test occursin("must not allow missing values",
-            message_of(() -> BARTData(Xm, y4)))
+        Xm = Matrix{Union{Missing, Float64}}(X4)
+        @test occursin(
+            "must not allow missing values",
+            message_of(() -> BARTData(Xm, y4))
+        )
         @test occursin("Union{Missing, Float64}", message_of(() -> BARTData(Xm, y4)))
-        ym = Vector{Union{Missing,Float64}}(y4)
+        ym = Vector{Union{Missing, Float64}}(y4)
         @test occursin("y must not allow missing values", message_of(() -> BARTData(X4, ym)))
         Xm[1, 1] = missing
         @test_throws ArgumentError BARTData(Xm, y4)
         # Non-real element types.
-        @test occursin("real, non-Bool element type, got element type String",
-            message_of(() -> BARTData(fill("a", 4, 2), y4)))
-        @test occursin("got element type ComplexF64",
-            message_of(() -> BARTData(complex.(X4), y4)))
-        @test occursin("got element type Bool",
-            message_of(() -> BARTData(X4 .> 1, y4)))
-        @test occursin("y must have a real, non-Bool element type, got element type Bool",
-            message_of(() -> BARTData(X4, y4 .> 2)))
+        @test occursin(
+            "real, non-Bool element type, got element type String",
+            message_of(() -> BARTData(fill("a", 4, 2), y4))
+        )
+        @test occursin(
+            "got element type ComplexF64",
+            message_of(() -> BARTData(complex.(X4), y4))
+        )
+        @test occursin(
+            "got element type Bool",
+            message_of(() -> BARTData(X4 .> 1, y4))
+        )
+        @test occursin(
+            "y must have a real, non-Bool element type, got element type Bool",
+            message_of(() -> BARTData(X4, y4 .> 2))
+        )
         @test occursin("got element type Any", message_of(() -> BARTData(Matrix{Any}(X4), y4)))
         @test occursin("got element type Char", message_of(() -> BARTData(X4, ['a', 'b', 'c', 'd'])))
         # A Bool hidden in an abstractly typed container is still rejected.
-        @test occursin("got true of type Bool at (1, 1)",
-            message_of(() -> BARTData(Real[true 5.0; 1 5; 2 5; 3 5], y4)))
+        @test occursin(
+            "got true of type Bool at (1, 1)",
+            message_of(() -> BARTData(Real[true 5.0; 1 5; 2 5; 3 5], y4))
+        )
         # Wrong container shapes.
-        @test occursin("X must be an AbstractMatrix",
-            message_of(() -> BARTData([0.0, 1.0, 2.0, 3.0], y4)))
-        @test occursin("X must be an AbstractMatrix",
-            message_of(() -> BARTData(X4, reshape(y4, 4, 1))))
+        @test occursin(
+            "X must be an AbstractMatrix",
+            message_of(() -> BARTData([0.0, 1.0, 2.0, 3.0], y4))
+        )
+        @test occursin(
+            "X must be an AbstractMatrix",
+            message_of(() -> BARTData(X4, reshape(y4, 4, 1)))
+        )
         @test occursin("X must be an AbstractMatrix", message_of(() -> BARTData(X4, 1.0)))
         # Options.
-        @test occursin("float_type must be one of Float64, Float32, got Float16",
-            message_of(() -> BARTData(X4, y4; float_type = Float16)))
+        @test occursin(
+            "float_type must be one of Float64, Float32, got Float16",
+            message_of(() -> BARTData(X4, y4; float_type = Float16))
+        )
         @test_throws ArgumentError BARTData(X4, y4; float_type = BigFloat)
         @test_throws ArgumentError BARTData(X4, y4; float_type = 64)
-        @test occursin("one name per column of X (2), got 3",
-            message_of(() -> BARTData(X4, y4; feature_names = ["a", "b", "c"])))
-        @test occursin("must be unique",
-            message_of(() -> BARTData(X4, y4; feature_names = ["a", "a"])))
+        @test occursin(
+            "one name per column of X (2), got 3",
+            message_of(() -> BARTData(X4, y4; feature_names = ["a", "b", "c"]))
+        )
+        @test occursin(
+            "must be unique",
+            message_of(() -> BARTData(X4, y4; feature_names = ["a", "a"]))
+        )
         @test_throws ArgumentError BARTData(X4, y4; feature_names = ["a", ""])
         @test_throws ArgumentError BARTData(X4, y4; feature_names = "ab")
         @test_throws ArgumentError BARTData(X4, y4; feature_names = [1, 2])
-        @test occursin("response_transform must be nothing or a ResponseTransform",
-            message_of(() -> BARTData(X4, y4; response_transform = (3.0, 4.0))))
+        @test occursin(
+            "response_transform must be nothing or a ResponseTransform",
+            message_of(() -> BARTData(X4, y4; response_transform = (3.0, 4.0)))
+        )
         # Supplied grids.
-        @test occursin("one vector per column of X (2), got 1",
-            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5]])))
-        @test occursin("cutpoints[1] must be strictly increasing as Float64, got 1.5 followed by 1.5",
-            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5, 1.5, 1.5], Float64[]])))
-        @test occursin("strictly increasing",
-            message_of(() -> BARTData(X4, y4; cutpoints = [[2.5, 1.5], Float64[]])))
-        @test occursin("cutpoints[2] must be finite as Float64, got NaN at 1",
-            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5], [NaN]])))
-        @test occursin("cutpoints[1] must be finite", message_of(
-            () -> BARTData(X4, y4; cutpoints = [[0.5, Inf], Float64[]])))
+        @test occursin(
+            "one vector per column of X (2), got 1",
+            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5]]))
+        )
+        @test occursin(
+            "cutpoints[1] must be strictly increasing as Float64, got 1.5 followed by 1.5",
+            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5, 1.5, 1.5], Float64[]]))
+        )
+        @test occursin(
+            "strictly increasing",
+            message_of(() -> BARTData(X4, y4; cutpoints = [[2.5, 1.5], Float64[]]))
+        )
+        @test occursin(
+            "cutpoints[2] must be finite as Float64, got NaN at 1",
+            message_of(() -> BARTData(X4, y4; cutpoints = [[0.5], [NaN]]))
+        )
+        @test occursin(
+            "cutpoints[1] must be finite", message_of(
+                () -> BARTData(X4, y4; cutpoints = [[0.5, Inf], Float64[]])
+            )
+        )
         @test_throws ArgumentError BARTData(X4, y4; cutpoints = [0.5, 1.5])
         @test_throws ArgumentError BARTData(X4, y4; cutpoints = 0.5)
         @test_throws ArgumentError BARTData(X4, y4; cutpoints = [[missing, 1.0], Float64[]])
         # -0.0 and 0.0 are one cutpoint.
-        @test occursin("strictly increasing",
-            message_of(() -> BARTData(X4, y4; cutpoints = [[-0.0, 0.0], Float64[]])))
+        @test occursin(
+            "strictly increasing",
+            message_of(() -> BARTData(X4, y4; cutpoints = [[-0.0, 0.0], Float64[]]))
+        )
     end
 
     @testset "response transform: fit, round trips and scales" begin
@@ -176,8 +225,12 @@ end
             # Forward then inverse recovers y to rounding of the larger of
             # |y| and the range.
             back = mean_to_original.(Ref(transform), data.y)
-            @test all(abs.(back .- y) .<= 4 * eps() .* max.(abs.(y), transform.scale,
-                abs(transform.offset)))
+            @test all(
+                abs.(back .- y) .<= 4 * eps() .* max.(
+                    abs.(y), transform.scale,
+                    abs(transform.offset)
+                )
+            )
         end
 
         transform = ResponseTransform(10.0, 4.0)
@@ -192,7 +245,7 @@ end
         @test sigma_to_original(transform, 0.3)^2 ≈ variance_to_original(transform, 0.3^2)
         @test sigma_to_transformed(transform, sigma_to_original(transform, 0.3)) ≈ 0.3
         @test sprint(show, transform) ==
-              "ResponseTransform{Float64}(offset = 10.0, scale = 4.0, kind = :supplied_affine)"
+            "ResponseTransform{Float64}(offset = 10.0, scale = 4.0, kind = :supplied_affine)"
 
         @testset "log-likelihood Jacobian" begin
             # Direct check: the Gaussian log density of y on the original
@@ -201,17 +254,21 @@ end
             rng = StableRNG(2)
             gaussian_loglik(obs, mean, sd) =
                 sum(-(log(2 * pi * sd^2) .+ ((obs .- mean) ./ sd) .^ 2) ./ 2)
-            for scale in (0.01, 1.0, 37.5), offset in (-3.0, 0.0, 1e3)
+            for scale in (0.01, 1.0, 37.5), offset in (-3.0, 0.0, 1.0e3)
                 tr = ResponseTransform(offset, scale)
                 n = 17
                 y = offset .+ scale .* randn(rng, n)
                 f_star = 0.1 .* randn(rng, n)
                 sigma_star = 0.3
                 transformed = gaussian_loglik(transform_response.(Ref(tr), y), f_star, sigma_star)
-                original = gaussian_loglik(y, mean_to_original.(Ref(tr), f_star),
-                    sigma_to_original(tr, sigma_star))
-                @test isapprox(loglikelihood_to_original(tr, transformed, n), original;
-                    rtol = 1e-9, atol = 1e-9)
+                original = gaussian_loglik(
+                    y, mean_to_original.(Ref(tr), f_star),
+                    sigma_to_original(tr, sigma_star)
+                )
+                @test isapprox(
+                    loglikelihood_to_original(tr, transformed, n), original;
+                    rtol = 1.0e-9, atol = 1.0e-9
+                )
             end
             @test loglikelihood_to_original(ResponseTransform(0.0, 1.0), -3.5, 10) == -3.5
             @test loglikelihood_to_original(transform, -3.5, 0) == -3.5
@@ -226,7 +283,7 @@ end
             @test_throws ArgumentError ResponseTransform(0.0, Inf)
             @test_throws ArgumentError ResponseTransform(0.0, NaN)
             @test_throws ArgumentError ResponseTransform(true, 1.0)
-            @test_throws ArgumentError ResponseTransform{Float32}(0.0, 1e39)
+            @test_throws ArgumentError ResponseTransform{Float32}(0.0, 1.0e39)
             @test_throws ArgumentError ResponseTransform{Float64}(0.0, 1.0, :unknown_kind)
             @test ResponseTransform(1, 2) === ResponseTransform(1.0, 2.0)
             @test ResponseTransform{Float32}(1, 2) isa ResponseTransform{Float32}
@@ -243,20 +300,26 @@ end
             @test again.transform.kind === :supplied_affine
             @test (again.transform.offset, again.transform.scale) == (3.0, 4.0)
             # It is converted to the float type of the data.
-            data32 = BARTData(X4, y4; float_type = Float32,
-                response_transform = ResponseTransform(1.0, 2.0))
+            data32 = BARTData(
+                X4, y4; float_type = Float32,
+                response_transform = ResponseTransform(1.0, 2.0)
+            )
             @test data32.transform isa ResponseTransform{Float32}
             # A supplied transform that overflows the response is rejected.
-            @test_throws ArgumentError BARTData(X4, [1e300, 0.0, 0.0, -1e300];
-                response_transform = ResponseTransform(0.0, 1e-10))
+            @test_throws ArgumentError BARTData(
+                X4, [1.0e300, 0.0, 0.0, -1.0e300];
+                response_transform = ResponseTransform(0.0, 1.0e-10)
+            )
         end
     end
 
     @testset "constant response fallback" begin
-        for value in (7.5, 0.0, -3.0, 1e300)
+        for value in (7.5, 0.0, -3.0, 1.0e300)
             data = BARTData(X4, fill(value, 4))
-            @test data.transform === ResponseTransform{Float64}(value, 1.0,
-                :constant_response_unit_scale)
+            @test data.transform === ResponseTransform{Float64}(
+                value, 1.0,
+                :constant_response_unit_scale
+            )
             @test data.y == zeros(4)
             @test mean_to_original(data.transform, 0.0) == value
             # One original unit: sigma is unchanged by the transform.
@@ -295,9 +358,9 @@ end
         @test isapprox(minimum(data.y), -0.5; atol = 8 * eps())
         @test isapprox(maximum(data.y), 0.5; atol = 8 * eps())
         # Values finite in Float64 that overflow Float32.
-        @test_throws ArgumentError BARTData(X4, [1e39, 0.0, 0.0, 1.0]; float_type = Float32)
+        @test_throws ArgumentError BARTData(X4, [1.0e39, 0.0, 0.0, 1.0]; float_type = Float32)
         X = copy(X4)
-        X[2, 1] = -1e39
+        X[2, 1] = -1.0e39
         message = try
             BARTData(X, y4; float_type = Float32)
         catch err
@@ -319,7 +382,7 @@ end
         # Row order and multiplicity do not change the grid.
         @test BARTData(reshape([1.0, 2.0, 3.0], :, 1), [1.0, 2.0, 3.0]).cutpoints == [[1.5, 2.5]]
         @test BARTData(reshape(reverse(x), :, 1), collect(1.0:8.0)).cutpoints_sha256 ==
-              data.cutpoints_sha256
+            data.cutpoints_sha256
         # One cutpoint between each adjacent pair of distinct values.
         rng = StableRNG(3)
         for trial in 1:50
@@ -328,7 +391,7 @@ end
             distinct = sort(unique(column .+ 0.0))
             @test length(grid) == length(distinct) - 1
             @test issorted(grid; lt = <=)
-            @test all(distinct[k] <= grid[k] < distinct[k+1] for k in eachindex(grid))
+            @test all(distinct[k] <= grid[k] < distinct[k + 1] for k in eachindex(grid))
         end
     end
 
@@ -340,7 +403,7 @@ end
         @test BARTData(reshape([0.0, -0.0, 0.0], :, 1), [1.0, 2.0, 3.0]).cutpoints == [Float64[]]
 
         intercept_only = BARTData(zeros(5, 0), collect(1.0:5.0))
-        @test intercept_only isa BARTData{Float64,UInt8}
+        @test intercept_only isa BARTData{Float64, UInt8}
         @test size(intercept_only.bins) == (5, 0)
         @test intercept_only.cutpoints == Vector{Float64}[]
         @test intercept_only.lower_endpoint_cutpoints == Vector{Int}[]
@@ -355,8 +418,10 @@ end
 
     @testset "cutpoints: adjacent floats use the lower endpoint" begin
         for T in (Float64, Float32)
-            for a in T[1.0, 0.1, -1.0, 1e10, 4.0, prevfloat(T(2.0)), 0.0, floatmin(T),
-                prevfloat(floatmax(T)), -floatmax(T), -nextfloat(zero(T))]
+            for a in T[
+                    1.0, 0.1, -1.0, 1.0e10, 4.0, prevfloat(T(2.0)), 0.0, floatmin(T),
+                    prevfloat(floatmax(T)), -floatmax(T), -nextfloat(zero(T)),
+                ]
                 b = nextfloat(a)
                 grid, lower = BART._midpoint_cutpoints(T[a, b])
                 # No representable value lies strictly between a and b: the
@@ -438,11 +503,13 @@ end
         data = BARTData(X4, y4; cutpoints = [[0, 1, 2], [1 // 2]])
         @test data.cutpoints == [[0.0, 1.0, 2.0], [0.5]]
         # Distinct Float64 cutpoints that collapse in Float32 are rejected.
-        @test_throws ArgumentError BARTData(X4, y4; float_type = Float32,
-            cutpoints = [[1.0, 1.0 + 1e-12], Float64[]])
+        @test_throws ArgumentError BARTData(
+            X4, y4; float_type = Float32,
+            cutpoints = [[1.0, 1.0 + 1.0e-12], Float64[]]
+        )
         # Same values as the midpoint grid give the same digest.
         @test BARTData(X4, y4; cutpoints = [[0.5, 1.5, 2.5], Float64[]]).cutpoints_sha256 ==
-              BARTData(X4, y4).cutpoints_sha256
+            BARTData(X4, y4).cutpoints_sha256
     end
 
     @testset "bins reproduce x <= c exactly" begin
@@ -465,8 +532,10 @@ end
             total += compared
             @test mismatches == 0
             # Bins are the count of cutpoints strictly below the value.
-            @test all(data.bins[i, j] == count(<(XT[i, j]), data.cutpoints[j])
-                      for i in 1:n, j in 1:p)
+            @test all(
+                data.bins[i, j] == count(<(XT[i, j]), data.cutpoints[j])
+                    for i in 1:n, j in 1:p
+            )
             @test all(maximum(data.bins[:, j]) == length(data.cutpoints[j]) for j in 1:p)
             @test all(minimum(data.bins[:, j]) == 0 for j in 1:p)
             # Training rows binned again as new data give the same bins.
@@ -477,9 +546,11 @@ end
             columns = Vector{Vector{T}}(undef, p)
             for j in 1:p
                 grid = data.cutpoints[j]
-                column = T[-floatmax(T), floatmax(T), minimum(XT[:, j]) - 1,
+                column = T[
+                    -floatmax(T), floatmax(T), minimum(XT[:, j]) - 1,
                     maximum(XT[:, j]) + 1, prevfloat(minimum(XT[:, j])),
-                    nextfloat(maximum(XT[:, j])), 0, -0.0]
+                    nextfloat(maximum(XT[:, j])), 0, -0.0,
+                ]
                 append!(column, grid)
                 append!(column, prevfloat.(grid))
                 append!(column, nextfloat.(grid))
@@ -538,39 +609,43 @@ end
         y = zeros(256)
         at_limit = BARTData(reshape(collect(1.0:256.0), :, 1), y)    # 255 cutpoints
         @test length(at_limit.cutpoints[1]) == 255
-        @test at_limit isa BARTData{Float64,UInt8}
+        @test at_limit isa BARTData{Float64, UInt8}
         @test at_limit.bins[:, 1] == 0x00:0xff      # every UInt8 value, no wraparound
         @test maximum(at_limit.bins) == typemax(UInt8)
 
         over_limit = BARTData(reshape(collect(1.0:257.0), :, 1), zeros(257))   # 256 cutpoints
         @test length(over_limit.cutpoints[1]) == 256
-        @test over_limit isa BARTData{Float64,UInt16}
+        @test over_limit isa BARTData{Float64, UInt16}
         @test over_limit.bins[:, 1] == 0:256
-        compared, mismatches = m1_check_routing(over_limit.bins,
-            reshape(collect(1.0:257.0), :, 1), over_limit.cutpoints)
+        compared, mismatches = m1_check_routing(
+            over_limit.bins,
+            reshape(collect(1.0:257.0), :, 1), over_limit.cutpoints
+        )
         @test (compared, mismatches) == (257 * 256, 0)
 
         # The widest column decides for the whole matrix.
         mixed = BARTData(hcat(collect(1.0:257.0), repeat([1.0, 2.0, 3.0], 86)[1:257]), zeros(257))
         @test length.(mixed.cutpoints) == [256, 2]
         @test eltype(mixed.bins) === UInt16
-        narrow = BARTData(hcat(mod.(collect(1.0:257.0), 256), repeat([1.0, 2.0], 129)[1:257]),
-            zeros(257))
+        narrow = BARTData(
+            hcat(mod.(collect(1.0:257.0), 256), repeat([1.0, 2.0], 129)[1:257]),
+            zeros(257)
+        )
         @test length.(narrow.cutpoints) == [255, 1]
         @test eltype(narrow.bins) === UInt8
 
         # The same boundary one size up: 65535 cutpoints fit a UInt16.
         column = collect(1.0:65536.0)
         wide = BARTData(reshape(column, :, 1), zeros(65536))
-        @test wide isa BARTData{Float64,UInt16}
+        @test wide isa BARTData{Float64, UInt16}
         @test wide.bins[end, 1] == typemax(UInt16)
         @test wide.bins[:, 1] == 0:65535
         wider = BARTData(reshape(collect(1.0:65537.0), :, 1), zeros(65537))
-        @test wider isa BARTData{Float64,UInt32}
+        @test wider isa BARTData{Float64, UInt32}
         @test wider.bins[end, 1] == 65536
         # New data keeps the training type and cannot exceed K.
-        @test eltype(bin_predictors(at_limit, reshape([1e9], 1, 1))) === UInt8
-        @test bin_predictors(at_limit, reshape([1e9], 1, 1))[1] == 0xff
+        @test eltype(bin_predictors(at_limit, reshape([1.0e9], 1, 1))) === UInt8
+        @test bin_predictors(at_limit, reshape([1.0e9], 1, 1))[1] == 0xff
         # A supplied grid sets the type too.
         supplied = BARTData(X4, y4; cutpoints = [collect(1.0:300.0), Float64[]])
         @test eltype(supplied.bins) === UInt16
@@ -591,9 +666,9 @@ end
         @test BART._cutpoints_canonical_string(data.cutpoints) == cutpoint_string
         @test BART._features_canonical_string(data.feature_names) == feature_string
         @test data.cutpoints_sha256 ==
-              "cffcfcb3761bbd50f374f3be9ac9a333fc1f15c58ecf7267335e4a8a38a3f804"
+            "cffcfcb3761bbd50f374f3be9ac9a333fc1f15c58ecf7267335e4a8a38a3f804"
         @test data.features_sha256 ==
-              "b3fe5dec2ec9433379ed71c0b3fc29714aaad11a87a77e4778f7c120e4d591bf"
+            "b3fe5dec2ec9433379ed71c0b3fc29714aaad11a87a77e4778f7c120e4d591bf"
         @test data.cutpoints_sha256 == bytes2hex(sha256(cutpoint_string))
         @test data.features_sha256 == bytes2hex(sha256(feature_string))
         @test JSON.parse(cutpoint_string)["cutpoints"] == [[0.5, 1.5, 2.5], []]
@@ -602,28 +677,28 @@ end
         # Float32 and the empty layouts.
         data32 = BARTData(X4, y4; float_type = Float32)
         @test BART._cutpoints_canonical_string(data32.cutpoints) ==
-              "{\"format\":\"bart-cutpoints/1\",\"float_type\":\"Float32\"," *
-              "\"cutpoints\":[[0.5,1.5,2.5],[]]}"
+            "{\"format\":\"bart-cutpoints/1\",\"float_type\":\"Float32\"," *
+            "\"cutpoints\":[[0.5,1.5,2.5],[]]}"
         @test data32.cutpoints_sha256 == "2dbfaf75de43ec281d9d43b808a6f522ac2d6ba207d142be4d6ae538bb4c2807"
         empty = BARTData(zeros(4, 0), y4)
         @test BART._cutpoints_canonical_string(empty.cutpoints) ==
-              "{\"format\":\"bart-cutpoints/1\",\"float_type\":\"Float64\",\"cutpoints\":[]}"
+            "{\"format\":\"bart-cutpoints/1\",\"float_type\":\"Float64\",\"cutpoints\":[]}"
         @test BART._features_canonical_string(empty.feature_names) ==
-              "{\"format\":\"bart-features/1\",\"features\":[]}"
+            "{\"format\":\"bart-features/1\",\"features\":[]}"
         @test empty.cutpoints_sha256 == "6f10c8bcbcab0508e664bdf014206cc5e6d694c41ce231b834309e203e81d427"
         @test empty.features_sha256 == "5164b5979c25052a680d4f82ec0542115950cb9018a3d21bb4b780767602fd8e"
 
         # Floats are written in their shortest round-trip form, and the bytes
         # parse back to the same numbers.
-        awkward = BARTData(reshape([0.1, 0.5, 1e22, 1e-7], :, 1), y4)
+        awkward = BARTData(reshape([0.1, 0.5, 1.0e22, 1.0e-7], :, 1), y4)
         s = BART._cutpoints_canonical_string(awkward.cutpoints)
         @test s == "{\"format\":\"bart-cutpoints/1\",\"float_type\":\"Float64\"," *
-                   "\"cutpoints\":[[0.050000050000000004,0.3,5.0e21]]}"
+            "\"cutpoints\":[[0.050000050000000004,0.3,5.0e21]]}"
         @test Float64.(JSON.parse(s)["cutpoints"][1]) == awkward.cutpoints[1]
         # Feature names are escaped.
         quoted = BARTData(X4, y4; feature_names = ["a\"b", "c\\d é"])
         @test JSON.parse(BART._features_canonical_string(quoted.feature_names))["features"][1]["name"] ==
-              "a\"b"
+            "a\"b"
 
         # Stable: the same data give the same digests, whatever the element
         # type or row order they arrive in.
@@ -639,8 +714,12 @@ end
         X = copy(X4)
         X[4, 1] = 3.5
         push!(digests, BARTData(X, y4).cutpoints_sha256)                 # one value moved
-        push!(digests, BARTData(X4, y4;                                  # by one ulp
-            cutpoints = [[0.5, 1.5, nextfloat(2.5)], Float64[]]).cutpoints_sha256)
+        push!(
+            digests, BARTData(
+                X4, y4;                                  # by one ulp
+                cutpoints = [[0.5, 1.5, nextfloat(2.5)], Float64[]]
+            ).cutpoints_sha256
+        )
         # (Moving a training value by one ulp need not move a midpoint: the
         # digest is of the grid, and (2 + nextfloat(3.0)) / 2 rounds to 2.5.)
         X = copy(X4)
@@ -651,11 +730,13 @@ end
         push!(digests, BARTData(X4[1:3, :], y4[1:3]).cutpoints_sha256)   # a cutpoint lost
         push!(digests, BARTData(X4, y4; cutpoints = [[0.5, 1.5], [2.5]]).cutpoints_sha256)
         @test allunique(digests)
-        feature_digests = String[data.features_sha256, empty.features_sha256,
+        feature_digests = String[
+            data.features_sha256, empty.features_sha256,
             BARTData(X4, y4; feature_names = ["x2", "x1"]).features_sha256,
             BARTData(X4, y4; feature_names = ["x1", "X2"]).features_sha256,
             BARTData(X4[:, [1]], y4).features_sha256,
-            BARTData(hcat(X4, X4[:, 1]), y4).features_sha256]
+            BARTData(hcat(X4, X4[:, 1]), y4).features_sha256,
+        ]
         @test allunique(feature_digests)
         @test all(d -> occursin(r"^[0-9a-f]{64}$", d), vcat(digests, feature_digests))
         @test data.cutpoints_sha256 != data.features_sha256
@@ -666,7 +747,7 @@ end
         X = randn(rng, 60, 3)
         y = 5 .+ 2 .* randn(rng, 60)
         data = BARTData(X, y; float_type = Float32)
-        @test data isa BARTData{Float32,UInt8}
+        @test data isa BARTData{Float32, UInt8}
         @test eltype(data.y) === Float32
         @test all(grid -> eltype(grid) === Float32, data.cutpoints)
         @test data.transform isa ResponseTransform{Float32}
@@ -681,13 +762,15 @@ end
         @test mismatches == 0
         for j in 1:3
             distinct = sort(unique(X32[:, j]))
-            @test all(distinct[k] <= data.cutpoints[j][k] < distinct[k+1]
-                      for k in eachindex(data.cutpoints[j]))
+            @test all(
+                distinct[k] <= data.cutpoints[j][k] < distinct[k + 1]
+                    for k in eachindex(data.cutpoints[j])
+            )
         end
         # Two Float64 values that are one Float32 value give no cutpoint.
-        close = BARTData(reshape([1.0, 1.0 + 1e-12, 2.0], :, 1), zeros(3); float_type = Float32)
+        close = BARTData(reshape([1.0, 1.0 + 1.0e-12, 2.0], :, 1), zeros(3); float_type = Float32)
         @test close.cutpoints == [Float32[1.5]]
-        @test BARTData(reshape([1.0, 1.0 + 1e-12, 2.0], :, 1), zeros(3)).cutpoints[1] |> length == 2
+        @test BARTData(reshape([1.0, 1.0 + 1.0e-12, 2.0], :, 1), zeros(3)).cutpoints[1] |> length == 2
         # The transform helpers return the float type of the transform.
         @test transform_response(data.transform, 5.0) isa Float32
         @test mean_to_original(data.transform, 0.1) isa Float32
@@ -710,7 +793,7 @@ end
         @test (@inferred bin_predictors(data, X4)) isa Matrix{UInt8}
         @test (@inferred BART._bin_index(data.cutpoints[1], 1.2)) isa Int
         @test (@inferred BART._routes_left(0x01, 2)) isa Bool
-        @test (@inferred BART._midpoint_cutpoints([1.0, 2.0])) isa Tuple{Vector{Float64},Vector{Int}}
+        @test (@inferred BART._midpoint_cutpoints([1.0, 2.0])) isa Tuple{Vector{Float64}, Vector{Int}}
         # Routing on bins is an integer comparison and allocates nothing.
         route_allocations(bins, k) = @allocated BART._routes_left(bins[2, 1], k)
         route_allocations(data.bins, 2)

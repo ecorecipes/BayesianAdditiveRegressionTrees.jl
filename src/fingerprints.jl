@@ -21,21 +21,35 @@ const _MODEL_OPTIONS = (
     routing = ((:hard_le_left_gt_right,), (:soft,)),
     # The three kinds a `ResponseTransform` records and the two cutpoint
     # sources a `BARTData` records (data.jl).
-    response_transform = ((:training_range_half_unit, :constant_response_unit_scale,
-            :supplied_affine), ()),
-    cutpoints = ((:training_midpoints, :training_quantiles, :training_uniform, :supplied_grid),
-        (:equally_spaced,)),
-    variable_mass = ((:uniform_eligible_variables, :uniform_all_variables),
-        (:fixed_eligible_weights, :explicit_profile)),
+    response_transform = (
+        (
+            :training_range_half_unit, :constant_response_unit_scale,
+            :supplied_affine,
+        ), (),
+    ),
+    cutpoints = (
+        (:training_midpoints, :training_quantiles, :training_uniform, :supplied_grid),
+        (:equally_spaced,),
+    ),
+    variable_mass = (
+        (:uniform_eligible_variables, :uniform_all_variables),
+        (:fixed_eligible_weights, :explicit_profile),
+    ),
     cutpoint_mass = ((:uniform_eligible_cuts,), (:explicit_profile,)),
     labelled_rule_multiplicity = ((:retain_labelled_rules,), ()),
     forced_terminal_policy = ((:no_legal_rule_or_max_depth, :no_grid_rule_or_max_depth), ()),
-    constraint_policy = ((:local_legal_rule_prior, :globally_conditioned_prior),
-        (:proposal_only_constraints,)),
+    constraint_policy = (
+        (:local_legal_rule_prior, :globally_conditioned_prior),
+        (:proposal_only_constraints,),
+    ),
     # The preprocessing map of preprocessing.jl (M5 interface strand).
     # Backlog gap 6: R BART's hot deck, once per chain, inside `bart`.
-    missing_predictors = ((:reject, :impute_train_fitted, :indicator_and_impute_train_fitted,
-            :hotdeck_per_chain), (:explicit_missing_level, :missing_in_attributes)),
+    missing_predictors = (
+        (
+            :reject, :impute_train_fitted, :indicator_and_impute_train_fitted,
+            :hotdeck_per_chain,
+        ), (:explicit_missing_level, :missing_in_attributes),
+    ),
     categorical_predictors = ((:reject, :one_hot_train_fitted), (:subset_rules,)),
     # M5: known observation weights, as precision weights (variance
     # sigma2 / w) or standard-deviation multipliers (standard deviation
@@ -51,8 +65,10 @@ const _MODEL_OPTIONS = (
 )
 
 const _TRANSITION_OPTIONS = (
-    algorithm = ((:local_mh_gibbs,),
-        (:particle_gibbs, :grow_from_root_approximate, :greedy_model_averaging)),
+    algorithm = (
+        (:local_mh_gibbs,),
+        (:particle_gibbs, :grow_from_root_approximate, :greedy_model_averaging),
+    ),
     unavailable_moves = ((:renormalize_available,), (:retain_as_self_loop,)),
     grow_node_selection = ((:uniform_legal_grow_leaves,), ()),
     prune_node_selection = ((:uniform_cherry_parents,), ()),
@@ -74,31 +90,48 @@ _transition_option(name::Symbol, value) =
 # must agree. The forced-terminal convention follows the constraint policy,
 # and the two policies that refer to the grid (the all-variables mass and the
 # small-node factor) exist only under the globally conditioned prior.
-function _check_tree_policies(constraint_policy::Symbol, forced_terminal_policy::Symbol,
-    variable_mass::Symbol, small_node_n, small_node_split_factor)
+function _check_tree_policies(
+        constraint_policy::Symbol, forced_terminal_policy::Symbol,
+        variable_mass::Symbol, small_node_n, small_node_split_factor
+    )
     expected = constraint_policy === :globally_conditioned_prior ?
-               :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
-    forced_terminal_policy === expected || throw(ArgumentError(
-        "forced_terminal_policy must be $(repr(expected)) with constraint_policy = " *
-        "$(repr(constraint_policy)), got $(repr(forced_terminal_policy))"))
+        :no_grid_rule_or_max_depth : :no_legal_rule_or_max_depth
+    forced_terminal_policy === expected || throw(
+        ArgumentError(
+            "forced_terminal_policy must be $(repr(expected)) with constraint_policy = " *
+                "$(repr(constraint_policy)), got $(repr(forced_terminal_policy))"
+        )
+    )
     conditioned = constraint_policy === :globally_conditioned_prior
-    (variable_mass === :uniform_all_variables && !conditioned) && throw(ArgumentError(
-        "variable_mass = :uniform_all_variables requires constraint_policy = " *
-        ":globally_conditioned_prior, got constraint_policy = $(repr(constraint_policy))"))
+    (variable_mass === :uniform_all_variables && !conditioned) && throw(
+        ArgumentError(
+            "variable_mass = :uniform_all_variables requires constraint_policy = " *
+                ":globally_conditioned_prior, got constraint_policy = $(repr(constraint_policy))"
+        )
+    )
     small_n = _check_integer("small_node_n", small_node_n; min = 0)
     factor = _check_positive("small_node_split_factor", small_node_split_factor)
-    factor <= 1 || throw(ArgumentError(
-        "small_node_split_factor must satisfy 0 < factor <= 1, got " *
-        "$(repr(small_node_split_factor))"))
-    (small_n > 0 && !conditioned) && throw(ArgumentError(
-        "small_node_n > 0 requires constraint_policy = :globally_conditioned_prior, got " *
-        "small_node_n = $(repr(small_node_n)) with constraint_policy = " *
-        "$(repr(constraint_policy))"))
-    (small_n > 0) == (factor < 1) || throw(ArgumentError(
-        "small_node_n and small_node_split_factor must be given together (a positive " *
-        "small_node_n with a factor below one) or both left at their defaults, got " *
-        "small_node_n = $(repr(small_node_n)) and small_node_split_factor = " *
-        "$(repr(small_node_split_factor))"))
+    factor <= 1 || throw(
+        ArgumentError(
+            "small_node_split_factor must satisfy 0 < factor <= 1, got " *
+                "$(repr(small_node_split_factor))"
+        )
+    )
+    (small_n > 0 && !conditioned) && throw(
+        ArgumentError(
+            "small_node_n > 0 requires constraint_policy = :globally_conditioned_prior, got " *
+                "small_node_n = $(repr(small_node_n)) with constraint_policy = " *
+                "$(repr(constraint_policy))"
+        )
+    )
+    (small_n > 0) == (factor < 1) || throw(
+        ArgumentError(
+            "small_node_n and small_node_split_factor must be given together (a positive " *
+                "small_node_n with a factor below one) or both left at their defaults, got " *
+                "small_node_n = $(repr(small_node_n)) and small_node_split_factor = " *
+                "$(repr(small_node_split_factor))"
+        )
+    )
     return (small_n, factor)
 end
 
@@ -305,7 +338,7 @@ struct GaussianModelConfig <: AbstractModelConfig
     cutpoint_mass::Symbol
     labelled_rule_multiplicity::Symbol
     min_leaf_n::Int
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     forced_terminal_policy::Symbol
     constraint_policy::Symbol
     small_node_n::Int
@@ -316,68 +349,74 @@ struct GaussianModelConfig <: AbstractModelConfig
     sparsity::Symbol
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
-    weights_sha256::Union{Nothing,String}
+    weights_sha256::Union{Nothing, String}
     # Superset gap 18: the digest of per-row offsets, or `nothing`.
-    offset_sha256::Union{Nothing,String}
+    offset_sha256::Union{Nothing, String}
     leaf_variance_prior::Symbol
-    leaf_variance_shape::Union{Nothing,Float64}
-    leaf_variance_scale::Union{Nothing,Float64}
+    leaf_variance_shape::Union{Nothing, Float64}
+    leaf_variance_scale::Union{Nothing, Float64}
 
     # The only constructor: an instance cannot exist without passing
     # validation.
     function GaussianModelConfig(;
-        response_offset,
-        response_scale,
-        sigest_transformed,
-        lambda,
-        cutpoints_sha256,
-        features_sha256,
-        model_id = "julia_mvp_local_legal_finite_grid",
-        likelihood = :gaussian_identity,
-        routing = :hard_le_left_gt_right,
-        ntrees = 200,
-        alpha = 0.95,
-        beta = 2.0,
-        k = 2.0,
-        nu = 3.0,
-        calibration_q = 0.9,
-        response_transform = :training_range_half_unit,
-        cutpoints = :training_midpoints,
-        variable_mass = :uniform_eligible_variables,
-        cutpoint_mass = :uniform_eligible_cuts,
-        labelled_rule_multiplicity = :retain_labelled_rules,
-        min_leaf_n = 1,
-        max_depth = nothing,
-        forced_terminal_policy = :no_legal_rule_or_max_depth,
-        constraint_policy = :local_legal_rule_prior,
-        small_node_n = 0,
-        small_node_split_factor = 1.0,
-        missing_predictors = :reject,
-        categorical_predictors = :reject,
-        weights = :none,
-        sparsity = nothing,
-        leaf_model = :constant,
-        split_prior = UniformSplitPrior(),
-        weights_sha256 = nothing,
-        offset_sha256 = nothing,
-        leaf_variance_prior = :fixed,
-        leaf_variance_shape = nothing,
-        leaf_variance_scale = nothing,
-    )
+            response_offset,
+            response_scale,
+            sigest_transformed,
+            lambda,
+            cutpoints_sha256,
+            features_sha256,
+            model_id = "julia_mvp_local_legal_finite_grid",
+            likelihood = :gaussian_identity,
+            routing = :hard_le_left_gt_right,
+            ntrees = 200,
+            alpha = 0.95,
+            beta = 2.0,
+            k = 2.0,
+            nu = 3.0,
+            calibration_q = 0.9,
+            response_transform = :training_range_half_unit,
+            cutpoints = :training_midpoints,
+            variable_mass = :uniform_eligible_variables,
+            cutpoint_mass = :uniform_eligible_cuts,
+            labelled_rule_multiplicity = :retain_labelled_rules,
+            min_leaf_n = 1,
+            max_depth = nothing,
+            forced_terminal_policy = :no_legal_rule_or_max_depth,
+            constraint_policy = :local_legal_rule_prior,
+            small_node_n = 0,
+            small_node_split_factor = 1.0,
+            missing_predictors = :reject,
+            categorical_predictors = :reject,
+            weights = :none,
+            sparsity = nothing,
+            leaf_model = :constant,
+            split_prior = UniformSplitPrior(),
+            weights_sha256 = nothing,
+            offset_sha256 = nothing,
+            leaf_variance_prior = :fixed,
+            leaf_variance_shape = nothing,
+            leaf_variance_scale = nothing,
+        )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
         # A very large `k` or `ntrees` underflows the leaf variance to zero,
         # which is a degenerate prior and not the model that was asked for.
         leaf_var = 0.25 / (k_checked * k_checked * ntrees_checked)
-        (isfinite(leaf_var) && leaf_var > 0) || throw(ArgumentError(
-            "k and ntrees must give a positive finite leaf variance 0.25 / (k^2 * ntrees), " *
-            "got k = $(repr(k)), ntrees = $(repr(ntrees))"))
+        (isfinite(leaf_var) && leaf_var > 0) || throw(
+            ArgumentError(
+                "k and ntrees must give a positive finite leaf variance 0.25 / (k^2 * ntrees), " *
+                    "got k = $(repr(k)), ntrees = $(repr(ntrees))"
+            )
+        )
         nu_checked = _check_positive("nu", nu)
         lambda_checked = _check_positive("lambda", lambda)
         noise_scale = nu_checked * lambda_checked / 2
-        (isfinite(noise_scale) && noise_scale > 0) || throw(ArgumentError(
-            "nu and lambda must give a positive finite noise scale nu * lambda / 2, " *
-            "got nu = $(repr(nu)), lambda = $(repr(lambda))"))
+        (isfinite(noise_scale) && noise_scale > 0) || throw(
+            ArgumentError(
+                "nu and lambda must give a positive finite noise scale nu * lambda / 2, " *
+                    "got nu = $(repr(nu)), lambda = $(repr(lambda))"
+            )
+        )
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
         max_depth_checked =
             max_depth === nothing ? nothing : _check_integer("max_depth", max_depth; min = 0)
@@ -393,16 +432,23 @@ struct GaussianModelConfig <: AbstractModelConfig
         # weight vector. The pointer-based samplers refuse it (`TreePrior`).
         min_leaf_checked >= 1 || constraint_checked === :globally_conditioned_prior ||
             throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
-        small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
-            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
+        small_n_checked, small_factor_checked = _check_tree_policies(
+            constraint_checked,
+            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor
+        )
         split_prior_checked, sparsity_checked, weights_checked, weights_digest =
-            _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
-                constraint_checked; min_leaf_n = min_leaf_checked,
-                variable_mass = variable_mass_checked, small_node_n = small_n_checked)
-        _model_option(:likelihood, likelihood) === :gaussian_identity || throw(ArgumentError(
-            "a GaussianModelConfig has likelihood = :gaussian_identity, got " *
-            "$(repr(likelihood)); a probit model is a ProbitModelConfig and a logit model a " *
-            "LogitModelConfig"))
+            _check_split_and_weights(
+            split_prior, sparsity, weights, weights_sha256,
+            constraint_checked; min_leaf_n = min_leaf_checked,
+            variable_mass = variable_mass_checked, small_node_n = small_n_checked
+        )
+        _model_option(:likelihood, likelihood) === :gaussian_identity || throw(
+            ArgumentError(
+                "a GaussianModelConfig has likelihood = :gaussian_identity, got " *
+                    "$(repr(likelihood)); a probit model is a ProbitModelConfig and a logit model a " *
+                    "LogitModelConfig"
+            )
+        )
         return new(
             _check_label("model_id", model_id),
             _model_option(:likelihood, likelihood),
@@ -438,9 +484,11 @@ struct GaussianModelConfig <: AbstractModelConfig
             split_prior_checked,
             weights_digest,
             offset_sha256 === nothing ? nothing :
-            _check_sha256_hex("offset_sha256", offset_sha256),
-            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
-                leaf_variance_scale)...,
+                _check_sha256_hex("offset_sha256", offset_sha256),
+            _check_leaf_variance_prior(
+                leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale
+            )...,
         )
     end
 end
@@ -452,38 +500,56 @@ end
 function _check_leaf_variance_prior(prior, shape, scale)
     checked = _model_option(:leaf_variance_prior, prior)
     if checked === :fixed
-        (shape === nothing && scale === nothing) || throw(ArgumentError(
-            "leaf_variance_shape and leaf_variance_scale must be nothing with " *
-            "leaf_variance_prior = :fixed, got $(repr(shape)) and $(repr(scale))"))
+        (shape === nothing && scale === nothing) || throw(
+            ArgumentError(
+                "leaf_variance_shape and leaf_variance_scale must be nothing with " *
+                    "leaf_variance_prior = :fixed, got $(repr(shape)) and $(repr(scale))"
+            )
+        )
         return (checked, nothing, nothing)
     end
-    (shape === nothing || scale === nothing) && throw(ArgumentError(
-        "leaf_variance_prior = :inverse_gamma needs a realized leaf_variance_shape and " *
-        "leaf_variance_scale, got $(repr(shape)) and $(repr(scale))"))
-    return (checked, _check_positive("leaf_variance_shape", shape),
-        _check_positive("leaf_variance_scale", scale))
+    (shape === nothing || scale === nothing) && throw(
+        ArgumentError(
+            "leaf_variance_prior = :inverse_gamma needs a realized leaf_variance_shape and " *
+                "leaf_variance_scale, got $(repr(shape)) and $(repr(scale))"
+        )
+    )
+    return (
+        checked, _check_positive("leaf_variance_shape", shape),
+        _check_positive("leaf_variance_scale", scale),
+    )
 end
 
 # The keys of a sampled leaf variance, appended to the canonical string of a
 # configuration that has one.
-_leaf_variance_entries(c) = ("leaf_variance_prior" => c.leaf_variance_prior,
+_leaf_variance_entries(c) = (
+    "leaf_variance_prior" => c.leaf_variance_prior,
     "leaf_variance_shape" => c.leaf_variance_shape,
-    "leaf_variance_scale" => c.leaf_variance_scale)
+    "leaf_variance_scale" => c.leaf_variance_scale,
+)
 
 _samples_leaf_variance(c::AbstractModelConfig) = c.leaf_variance_prior !== :fixed
 
 # The split prior, the sparsity flag that follows it, and the weights with
 # their digest, checked together. Shared by the Gaussian and probit
 # configurations.
-function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256,
-    constraint_policy::Symbol; min_leaf_n::Int = 1,
-    variable_mass::Symbol = :uniform_eligible_variables, small_node_n::Int = 0)
-    split_prior isa AbstractSplitPrior || throw(ArgumentError(
-        "split_prior must be an AbstractSplitPrior, got $(repr(split_prior))"))
+function _check_split_and_weights(
+        split_prior, sparsity, weights, weights_sha256,
+        constraint_policy::Symbol; min_leaf_n::Int = 1,
+        variable_mass::Symbol = :uniform_eligible_variables, small_node_n::Int = 0
+    )
+    split_prior isa AbstractSplitPrior || throw(
+        ArgumentError(
+            "split_prior must be an AbstractSplitPrior, got $(repr(split_prior))"
+        )
+    )
     if split_prior isa DirichletSplitPrior
-        (split_prior.groups !== nothing && split_prior.rho !== nothing) || throw(ArgumentError(
-            "a DirichletSplitPrior in a model configuration must be realized (groups and " *
-            "rho given), got $(repr(split_prior))"))
+        (split_prior.groups !== nothing && split_prior.rho !== nothing) || throw(
+            ArgumentError(
+                "a DirichletSplitPrior in a model configuration must be realized (groups and " *
+                    "rho given), got $(repr(split_prior))"
+            )
+        )
         # Under the globally conditioned prior the tree prior is normalized
         # by `Z(s)`, the prior probability that every leaf holds `min_leaf_n`
         # rows, which depends on the split weights and is not computable; with
@@ -491,33 +557,47 @@ function _check_split_and_weights(split_prior, sparsity, weights, weights_sha256
         # mass) there is no such indicator and `Z(s) = 1` exactly
         # (design note specs/dirichlet-split-prior, addendum of backlog gap 7).
         exact_grid = constraint_policy === :globally_conditioned_prior && min_leaf_n == 0 &&
-                     variable_mass === :uniform_eligible_variables && small_node_n == 0
+            variable_mass === :uniform_eligible_variables && small_node_n == 0
         (constraint_policy === :local_legal_rule_prior || exact_grid) ||
-            throw(NotImplementedError("split_prior",
+            throw(
+            NotImplementedError(
+                "split_prior",
                 "DirichletSplitPrior with constraint_policy = $(repr(constraint_policy)), " *
-                "min_leaf_n = $min_leaf_n, variable_mass = $(repr(variable_mass)) and " *
-                "small_node_n = $small_node_n (the tree prior's normalizing constant " *
-                "depends on the split probabilities)",
+                    "min_leaf_n = $min_leaf_n, variable_mass = $(repr(variable_mass)) and " *
+                    "small_node_n = $small_node_n (the tree prior's normalizing constant " *
+                    "depends on the split probabilities)",
                 "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior, or " *
-                "with :globally_conditioned_prior and min_leaf_n = 0"))
+                    "with :globally_conditioned_prior and min_leaf_n = 0"
+            )
+        )
         # Backlog gap 24: `augment` chooses between the two updates of `s`
         # under the default tree prior. The grid prior's (fixed-depth) update
         # is always bartz's data augmentation, so there is nothing to choose.
         constraint_policy === :globally_conditioned_prior && split_prior.augment &&
-            throw(ArgumentError("augment = true is not an option of DirichletSplitPrior " *
-                "with constraint_policy = :globally_conditioned_prior (the fixed-depth " *
-                "model), whose update of the split probabilities is always a data " *
-                "augmentation; use DirichletSplitPrior(; augment = false) there"))
+            throw(
+            ArgumentError(
+                "augment = true is not an option of DirichletSplitPrior " *
+                    "with constraint_policy = :globally_conditioned_prior (the fixed-depth " *
+                    "model), whose update of the split probabilities is always a data " *
+                    "augmentation; use DirichletSplitPrior(; augment = false) there"
+            )
+        )
     end
     expected = split_prior isa DirichletSplitPrior ? :dirichlet : :off
     sparsity_checked = sparsity === nothing ? expected : _model_option(:sparsity, sparsity)
-    sparsity_checked === expected || throw(ArgumentError(
-        "sparsity must be $(repr(expected)) with split_prior = $(repr(split_prior)), got " *
-        "$(repr(sparsity))"))
+    sparsity_checked === expected || throw(
+        ArgumentError(
+            "sparsity must be $(repr(expected)) with split_prior = $(repr(split_prior)), got " *
+                "$(repr(sparsity))"
+        )
+    )
     weights_checked = _model_option(:weights, weights)
     digest = if weights_checked === :none
-        weights_sha256 === nothing || throw(ArgumentError(
-            "weights_sha256 must be nothing with weights = :none, got $(repr(weights_sha256))"))
+        weights_sha256 === nothing || throw(
+            ArgumentError(
+                "weights_sha256 must be nothing with weights = :none, got $(repr(weights_sha256))"
+            )
+        )
         nothing
     else
         _check_sha256_hex("weights_sha256", weights_sha256)
@@ -608,7 +688,7 @@ struct ProbitModelConfig <: AbstractModelConfig
     cutpoint_mass::Symbol
     labelled_rule_multiplicity::Symbol
     min_leaf_n::Int
-    max_depth::Union{Nothing,Int}
+    max_depth::Union{Nothing, Int}
     forced_terminal_policy::Symbol
     constraint_policy::Symbol
     small_node_n::Int
@@ -619,35 +699,49 @@ struct ProbitModelConfig <: AbstractModelConfig
     leaf_model::Symbol
     split_prior::AbstractSplitPrior
     leaf_variance_prior::Symbol
-    leaf_variance_shape::Union{Nothing,Float64}
-    leaf_variance_scale::Union{Nothing,Float64}
+    leaf_variance_shape::Union{Nothing, Float64}
+    leaf_variance_scale::Union{Nothing, Float64}
 
-    function ProbitModelConfig(; offset, cutpoints_sha256, features_sha256,
-        model_id = "julia_probit_local_legal_finite_grid", likelihood = :probit_bernoulli,
-        routing = :hard_le_left_gt_right, ntrees = 50, alpha = 0.95, beta = 2.0, k = 2.0,
-        leaf_scale = :three_over_k_sqrt_ntrees, offset_source = :supplied,
-        cutpoints = :training_midpoints, variable_mass = :uniform_eligible_variables,
-        cutpoint_mass = :uniform_eligible_cuts,
-        labelled_rule_multiplicity = :retain_labelled_rules, min_leaf_n = 1,
-        max_depth = nothing, forced_terminal_policy = :no_legal_rule_or_max_depth,
-        constraint_policy = :local_legal_rule_prior, small_node_n = 0,
-        small_node_split_factor = 1.0, missing_predictors = :reject,
-        categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
-        split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
-        leaf_variance_shape = nothing, leaf_variance_scale = nothing)
-        _model_option(:likelihood, likelihood) === :probit_bernoulli || throw(ArgumentError(
-            "a ProbitModelConfig has likelihood = :probit_bernoulli, got $(repr(likelihood))"))
+    function ProbitModelConfig(;
+            offset, cutpoints_sha256, features_sha256,
+            model_id = "julia_probit_local_legal_finite_grid", likelihood = :probit_bernoulli,
+            routing = :hard_le_left_gt_right, ntrees = 50, alpha = 0.95, beta = 2.0, k = 2.0,
+            leaf_scale = :three_over_k_sqrt_ntrees, offset_source = :supplied,
+            cutpoints = :training_midpoints, variable_mass = :uniform_eligible_variables,
+            cutpoint_mass = :uniform_eligible_cuts,
+            labelled_rule_multiplicity = :retain_labelled_rules, min_leaf_n = 1,
+            max_depth = nothing, forced_terminal_policy = :no_legal_rule_or_max_depth,
+            constraint_policy = :local_legal_rule_prior, small_node_n = 0,
+            small_node_split_factor = 1.0, missing_predictors = :reject,
+            categorical_predictors = :reject, sparsity = nothing, leaf_model = :constant,
+            split_prior = UniformSplitPrior(), leaf_variance_prior = :fixed,
+            leaf_variance_shape = nothing, leaf_variance_scale = nothing
+        )
+        _model_option(:likelihood, likelihood) === :probit_bernoulli || throw(
+            ArgumentError(
+                "a ProbitModelConfig has likelihood = :probit_bernoulli, got $(repr(likelihood))"
+            )
+        )
         ntrees_checked = _check_integer("ntrees", ntrees; min = 1)
         k_checked = _check_positive("k", k)
         leaf_sd = 3 / (k_checked * sqrt(ntrees_checked))
-        (isfinite(leaf_sd) && leaf_sd * leaf_sd > 0) || throw(ArgumentError(
-            "k and ntrees must give a positive finite leaf variance (3 / (k sqrt(ntrees)))^2, " *
-            "got k = $(repr(k)), ntrees = $(repr(ntrees))"))
-        leaf_scale === :three_over_k_sqrt_ntrees || throw(ArgumentError(
-            "leaf_scale must be :three_over_k_sqrt_ntrees, got $(repr(leaf_scale))"))
-        offset_source in (:supplied, :normal_quantile_of_mean) || throw(ArgumentError(
-            "offset_source must be :supplied or :normal_quantile_of_mean, got " *
-            "$(repr(offset_source))"))
+        (isfinite(leaf_sd) && leaf_sd * leaf_sd > 0) || throw(
+            ArgumentError(
+                "k and ntrees must give a positive finite leaf variance (3 / (k sqrt(ntrees)))^2, " *
+                    "got k = $(repr(k)), ntrees = $(repr(ntrees))"
+            )
+        )
+        leaf_scale === :three_over_k_sqrt_ntrees || throw(
+            ArgumentError(
+                "leaf_scale must be :three_over_k_sqrt_ntrees, got $(repr(leaf_scale))"
+            )
+        )
+        offset_source in (:supplied, :normal_quantile_of_mean) || throw(
+            ArgumentError(
+                "offset_source must be :supplied or :normal_quantile_of_mean, got " *
+                    "$(repr(offset_source))"
+            )
+        )
         min_leaf_checked = _check_integer("min_leaf_n", min_leaf_n; min = 0)
         min_leaf_checked >= 1 ||
             throw(NotImplementedError("min_leaf_n", repr(min_leaf_n), "integers >= 1"))
@@ -656,11 +750,16 @@ struct ProbitModelConfig <: AbstractModelConfig
         variable_mass_checked = _model_option(:variable_mass, variable_mass)
         forced_checked = _model_option(:forced_terminal_policy, forced_terminal_policy)
         constraint_checked = _model_option(:constraint_policy, constraint_policy)
-        small_n_checked, small_factor_checked = _check_tree_policies(constraint_checked,
-            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor)
-        split_checked, sparsity_checked, _, _ = _check_split_and_weights(split_prior,
-            sparsity, :none, nothing, constraint_checked)
-        return new(_check_label("model_id", model_id), :probit_bernoulli,
+        small_n_checked, small_factor_checked = _check_tree_policies(
+            constraint_checked,
+            forced_checked, variable_mass_checked, small_node_n, small_node_split_factor
+        )
+        split_checked, sparsity_checked, _, _ = _check_split_and_weights(
+            split_prior,
+            sparsity, :none, nothing, constraint_checked
+        )
+        return new(
+            _check_label("model_id", model_id), :probit_bernoulli,
             _model_option(:routing, routing), ntrees_checked, _check_open_unit("alpha", alpha),
             _check_nonnegative("beta", beta), k_checked, leaf_scale,
             _check_finite("offset", offset), offset_source, _model_option(:cutpoints, cutpoints),
@@ -673,8 +772,11 @@ struct ProbitModelConfig <: AbstractModelConfig
             _model_option(:missing_predictors, missing_predictors),
             _model_option(:categorical_predictors, categorical_predictors), sparsity_checked,
             _model_option(:leaf_model, leaf_model), split_checked,
-            _check_leaf_variance_prior(leaf_variance_prior, leaf_variance_shape,
-                leaf_variance_scale)...)
+            _check_leaf_variance_prior(
+                leaf_variance_prior, leaf_variance_shape,
+                leaf_variance_scale
+            )...
+        )
     end
 end
 
@@ -822,17 +924,17 @@ struct TransitionConfig
     # Gap 15 of the superset audit: the digest of a supplied starting
     # ensemble (`initialization = :supplied_ensemble`), or `nothing`. Written
     # to the canonical string (format 3) only when set.
-    initial_trees_sha256::Union{Nothing,String}
+    initial_trees_sha256::Union{Nothing, String}
     # Gap 12 (design note plan/resume-from-fit): with `initialization =
     # :resumed`, the parent's transition fingerprint and the digest of the
     # starting states; `nothing` otherwise. Written to the canonical string
     # (format `bart-transition/4`) only when set.
-    parent_transition_sha256::Union{Nothing,String}
-    initial_state_sha256::Union{Nothing,String}
+    parent_transition_sha256::Union{Nothing, String}
+    initial_state_sha256::Union{Nothing, String}
     # Backlog gap 11: the feature subsample of the grow-from-root sweeps, or
     # `nothing`. Written to the canonical string (format `bart-transition/5`)
     # only when set.
-    num_features_subsample::Union{Nothing,Int}
+    num_features_subsample::Union{Nothing, Int}
     # Backlog gap 22: XBART's multiplier of the "no split" weight of the
     # grow-from-root sweeps; 1.0 without one. Written to the canonical string
     # (format `bart-transition/6`) only when it is not 1.0.
@@ -840,97 +942,130 @@ struct TransitionConfig
     # Backlog gap 9: the row block of within-chain threading, or `nothing`.
     # Written to the canonical string (format suffix `+row-block-1`) only
     # when set.
-    row_block::Union{Nothing,Int}
+    row_block::Union{Nothing, Int}
     # Backlog gap 24: the split probabilities of a Dirichlet split prior are
     # updated by data augmentation. Written to the canonical string (format
     # suffix `+sparse-augment-1`) only when true.
     sparse_augment::Bool
 
     function TransitionConfig(;
-        seed,
-        initial_sigma2,
-        algorithm = :local_mh_gibbs,
-        grow_weight = 0.5,
-        prune_weight = 0.5,
-        change_weight = 0.0,
-        swap_weight = 0.0,
-        unavailable_moves = :renormalize_available,
-        grow_node_selection = :uniform_legal_grow_leaves,
-        prune_node_selection = :uniform_cherry_parents,
-        rule_proposal = :prior_rule_mass,
-        tree_update_order = :fixed_sequential,
-        leaf_update = :conditional_after_structure_attempt,
-        variance_update = :inverse_gamma_after_sweep,
-        initialization = :root_only,
-        adaptation = nothing,
-        nburn = 1000,
-        nsave = 1000,
-        nthin = 1,
-        save_schedule = :burn_then_thin_times_nsave,
-        nchains = 1,
-        ngfr = 0,
-        initial_trees_sha256 = nothing,
-        parent_transition_sha256 = nothing,
-        initial_state_sha256 = nothing,
-        num_features_subsample = nothing,
-        nosplit_penalty = 1.0,
-        row_block = nothing,
-        sparse_augment = false,
-    )
+            seed,
+            initial_sigma2,
+            algorithm = :local_mh_gibbs,
+            grow_weight = 0.5,
+            prune_weight = 0.5,
+            change_weight = 0.0,
+            swap_weight = 0.0,
+            unavailable_moves = :renormalize_available,
+            grow_node_selection = :uniform_legal_grow_leaves,
+            prune_node_selection = :uniform_cherry_parents,
+            rule_proposal = :prior_rule_mass,
+            tree_update_order = :fixed_sequential,
+            leaf_update = :conditional_after_structure_attempt,
+            variance_update = :inverse_gamma_after_sweep,
+            initialization = :root_only,
+            adaptation = nothing,
+            nburn = 1000,
+            nsave = 1000,
+            nthin = 1,
+            save_schedule = :burn_then_thin_times_nsave,
+            nchains = 1,
+            ngfr = 0,
+            initial_trees_sha256 = nothing,
+            parent_transition_sha256 = nothing,
+            initial_state_sha256 = nothing,
+            num_features_subsample = nothing,
+            nosplit_penalty = 1.0,
+            row_block = nothing,
+            sparse_augment = false,
+        )
         ngfr_checked = _check_integer("ngfr", ngfr; min = 0)
         penalty_checked = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
         _check_penalty_needs_gfr("nosplit_penalty", penalty_checked, ngfr_checked)
         subsample_checked = num_features_subsample === nothing ? nothing :
-                            _check_integer("num_features_subsample", num_features_subsample;
-            min = 1)
-        subsample_checked === nothing || ngfr_checked > 0 || throw(ArgumentError(
-            "num_features_subsample applies to grow-from-root sweeps only and needs " *
-            "ngfr > 0, got num_features_subsample = $subsample_checked with ngfr = 0"))
+            _check_integer(
+                "num_features_subsample", num_features_subsample;
+                min = 1
+            )
+        subsample_checked === nothing || ngfr_checked > 0 || throw(
+            ArgumentError(
+                "num_features_subsample applies to grow-from-root sweeps only and needs " *
+                    "ngfr > 0, got num_features_subsample = $subsample_checked with ngfr = 0"
+            )
+        )
         initialization_checked = _transition_option(:initialization, initialization)
         parent_digest, state_digest = if initialization_checked === :resumed
             (parent_transition_sha256 === nothing || initial_state_sha256 === nothing) &&
-                throw(ArgumentError("initialization = :resumed needs " *
-                    "parent_transition_sha256 and initial_state_sha256, got " *
-                    "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"))
-            ngfr_checked > 0 && throw(ArgumentError(
-                "a resumed run cannot be combined with grow-from-root sweeps, got ngfr = " *
-                "$ngfr_checked"))
-            (_check_sha256_hex("parent_transition_sha256", parent_transition_sha256),
-                _check_sha256_hex("initial_state_sha256", initial_state_sha256))
+                throw(
+                ArgumentError(
+                    "initialization = :resumed needs " *
+                        "parent_transition_sha256 and initial_state_sha256, got " *
+                        "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"
+                )
+            )
+            ngfr_checked > 0 && throw(
+                ArgumentError(
+                    "a resumed run cannot be combined with grow-from-root sweeps, got ngfr = " *
+                        "$ngfr_checked"
+                )
+            )
+            (
+                _check_sha256_hex("parent_transition_sha256", parent_transition_sha256),
+                _check_sha256_hex("initial_state_sha256", initial_state_sha256),
+            )
         else
             (parent_transition_sha256 === nothing && initial_state_sha256 === nothing) ||
-                throw(ArgumentError("parent_transition_sha256 and initial_state_sha256 " *
-                    "must be nothing with initialization = " *
-                    "$(repr(initialization_checked)), got " *
-                    "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"))
+                throw(
+                ArgumentError(
+                    "parent_transition_sha256 and initial_state_sha256 " *
+                        "must be nothing with initialization = " *
+                        "$(repr(initialization_checked)), got " *
+                        "$(repr(parent_transition_sha256)) and $(repr(initial_state_sha256))"
+                )
+            )
             (nothing, nothing)
         end
         trees_digest = if initialization_checked === :supplied_ensemble
-            initial_trees_sha256 === nothing && throw(ArgumentError(
-                "initialization = :supplied_ensemble needs initial_trees_sha256, got nothing"))
-            ngfr_checked > 0 && throw(ArgumentError(
-                "a supplied starting ensemble cannot be combined with grow-from-root sweeps, " *
-                "got ngfr = $ngfr_checked"))
+            initial_trees_sha256 === nothing && throw(
+                ArgumentError(
+                    "initialization = :supplied_ensemble needs initial_trees_sha256, got nothing"
+                )
+            )
+            ngfr_checked > 0 && throw(
+                ArgumentError(
+                    "a supplied starting ensemble cannot be combined with grow-from-root sweeps, " *
+                        "got ngfr = $ngfr_checked"
+                )
+            )
             _check_sha256_hex("initial_trees_sha256", initial_trees_sha256)
         else
-            initial_trees_sha256 === nothing || throw(ArgumentError(
-                "initial_trees_sha256 must be nothing with initialization = " *
-                "$(repr(initialization_checked)), got $(repr(initial_trees_sha256))"))
+            initial_trees_sha256 === nothing || throw(
+                ArgumentError(
+                    "initial_trees_sha256 must be nothing with initialization = " *
+                        "$(repr(initialization_checked)), got $(repr(initial_trees_sha256))"
+                )
+            )
             nothing
         end
         implied = ngfr_checked > 0 ? :grow_from_root_warm_start : :none
         adaptation_checked = adaptation === nothing ? implied :
-                             _transition_option(:adaptation, adaptation)
-        adaptation_checked === implied || throw(ArgumentError(
-            "adaptation = $(repr(adaptation_checked)) contradicts ngfr = $ngfr_checked; " *
-            "adaptation is :grow_from_root_warm_start exactly when ngfr > 0"))
+            _transition_option(:adaptation, adaptation)
+        adaptation_checked === implied || throw(
+            ArgumentError(
+                "adaptation = $(repr(adaptation_checked)) contradicts ngfr = $ngfr_checked; " *
+                    "adaptation is :grow_from_root_warm_start exactly when ngfr > 0"
+            )
+        )
         change_checked = _check_nonnegative("change_weight", change_weight)
         swap_checked = _check_nonnegative("swap_weight", swap_weight)
         nsave_checked = _check_integer("nsave", nsave; min = 1)
         nthin_checked = _check_integer("nthin", nthin; min = 1)
         _, overflowed = Base.Checked.mul_with_overflow(nsave_checked, nthin_checked)
-        overflowed && throw(ArgumentError(
-            "nthin * nsave must not overflow Int, got nthin = $(repr(nthin)), nsave = $(repr(nsave))"))
+        overflowed && throw(
+            ArgumentError(
+                "nthin * nsave must not overflow Int, got nthin = $(repr(nthin)), nsave = $(repr(nsave))"
+            )
+        )
         return new(
             _transition_option(:algorithm, algorithm),
             _check_positive("grow_weight", grow_weight),
@@ -960,8 +1095,11 @@ struct TransitionConfig
             subsample_checked,
             penalty_checked,
             row_block === nothing ? nothing : _check_integer("row_block", row_block; min = 1),
-            sparse_augment isa Bool ? sparse_augment : throw(ArgumentError(
-                "sparse_augment must be true or false, got $(repr(sparse_augment))")),
+            sparse_augment isa Bool ? sparse_augment : throw(
+                    ArgumentError(
+                        "sparse_augment must be true or false, got $(repr(sparse_augment))"
+                    )
+                ),
         )
     end
 end
@@ -1060,7 +1198,7 @@ _write_json_value(io::IO, x::Symbol) = _write_json_string(io, String(x))
 _write_json_value(io::IO, ::Nothing) = (print(io, "null"); nothing)
 _write_json_value(io::IO, x::Int) = (print(io, x); nothing)
 _write_json_value(io::IO, x::Bool) = (print(io, x ? "true" : "false"); nothing)
-function _write_json_value(io::IO, x::Vector{<:Union{Int,Float64}})
+function _write_json_value(io::IO, x::Vector{<:Union{Int, Float64}})
     print(io, '[')
     for (i, value) in enumerate(x)
         i > 1 && print(io, ',')
@@ -1139,11 +1277,19 @@ function _canonical_string(c::GaussianModelConfig)
         "leaf_model" => c.leaf_model,
     )
     v3 || return _canonical_json(entries)
-    v4 || return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
-        "weights_sha256" => c.weights_sha256))
-    return _canonical_json((entries..., _split_prior_entries(c.split_prior)...,
-        "weights_sha256" => c.weights_sha256, "offset_sha256" => c.offset_sha256,
-        _leaf_variance_entries(c)...))
+    v4 || return _canonical_json(
+        (
+            entries..., _split_prior_entries(c.split_prior)...,
+            "weights_sha256" => c.weights_sha256,
+        )
+    )
+    return _canonical_json(
+        (
+            entries..., _split_prior_entries(c.split_prior)...,
+            "weights_sha256" => c.weights_sha256, "offset_sha256" => c.offset_sha256,
+            _leaf_variance_entries(c)...,
+        )
+    )
 end
 
 # The keys that describe a split prior, the same for every prior so that the
@@ -1151,49 +1297,53 @@ end
 function _split_prior_entries(prior::AbstractSplitPrior)
     fixed = prior isa FixedSplitPrior
     sparse = prior isa DirichletSplitPrior
-    return ("split_prior" => _split_prior_kind(prior),
+    return (
+        "split_prior" => _split_prior_kind(prior),
         "split_weights" => fixed ? prior.weights : nothing,
         "sparse_a" => sparse ? prior.a : nothing,
         "sparse_b" => sparse ? prior.b : nothing,
         "sparse_rho" => sparse ? prior.rho : nothing,
         "sparse_concentration" => sparse ? prior.concentration : nothing,
-        "split_groups" => sparse ? prior.groups : nothing)
+        "split_groups" => sparse ? prior.groups : nothing,
+    )
 end
 
 function _canonical_string(c::ProbitModelConfig)
     sampled = _samples_leaf_variance(c)
-    return _canonical_json((
-        "format" => sampled ? _PROBIT_FORMAT_V2 : _PROBIT_FORMAT,
-        "model_id" => c.model_id,
-        "likelihood" => c.likelihood,
-        "routing" => c.routing,
-        "m" => c.ntrees,
-        "alpha" => c.alpha,
-        "beta" => c.beta,
-        "k" => c.k,
-        "leaf_scale" => c.leaf_scale,
-        "leaf_variance" => _leaf_variance(c),
-        "offset" => c.offset,
-        "offset_source" => c.offset_source,
-        "cutpoints" => c.cutpoints,
-        "cutpoints_sha256" => c.cutpoints_sha256,
-        "features_sha256" => c.features_sha256,
-        "variable_mass" => c.variable_mass,
-        "cutpoint_mass" => c.cutpoint_mass,
-        "labelled_rule_multiplicity" => c.labelled_rule_multiplicity,
-        "min_leaf_n" => c.min_leaf_n,
-        "max_depth" => c.max_depth,
-        "forced_terminal_policy" => c.forced_terminal_policy,
-        "constraint_policy" => c.constraint_policy,
-        "small_node_n" => c.small_node_n,
-        "small_node_split_factor" => c.small_node_split_factor,
-        "missing_predictors" => c.missing_predictors,
-        "categorical_predictors" => c.categorical_predictors,
-        "sparsity" => c.sparsity,
-        "leaf_model" => c.leaf_model,
-        _split_prior_entries(c.split_prior)...,
-        (sampled ? _leaf_variance_entries(c) : ())...,
-    ))
+    return _canonical_json(
+        (
+            "format" => sampled ? _PROBIT_FORMAT_V2 : _PROBIT_FORMAT,
+            "model_id" => c.model_id,
+            "likelihood" => c.likelihood,
+            "routing" => c.routing,
+            "m" => c.ntrees,
+            "alpha" => c.alpha,
+            "beta" => c.beta,
+            "k" => c.k,
+            "leaf_scale" => c.leaf_scale,
+            "leaf_variance" => _leaf_variance(c),
+            "offset" => c.offset,
+            "offset_source" => c.offset_source,
+            "cutpoints" => c.cutpoints,
+            "cutpoints_sha256" => c.cutpoints_sha256,
+            "features_sha256" => c.features_sha256,
+            "variable_mass" => c.variable_mass,
+            "cutpoint_mass" => c.cutpoint_mass,
+            "labelled_rule_multiplicity" => c.labelled_rule_multiplicity,
+            "min_leaf_n" => c.min_leaf_n,
+            "max_depth" => c.max_depth,
+            "forced_terminal_policy" => c.forced_terminal_policy,
+            "constraint_policy" => c.constraint_policy,
+            "small_node_n" => c.small_node_n,
+            "small_node_split_factor" => c.small_node_split_factor,
+            "missing_predictors" => c.missing_predictors,
+            "categorical_predictors" => c.categorical_predictors,
+            "sparsity" => c.sparsity,
+            "leaf_model" => c.leaf_model,
+            _split_prior_entries(c.split_prior)...,
+            (sampled ? _leaf_variance_entries(c) : ())...,
+        )
+    )
 end
 
 function _canonical_string(t::TransitionConfig)
@@ -1221,43 +1371,49 @@ function _canonical_entries(t::TransitionConfig)
     subsampled = t.num_features_subsample !== nothing
     penalized = t.nosplit_penalty != 1.0
     warm = (t.ngfr > 0 || supplied || resumed) ? ("ngfr" => t.ngfr,) : ()
-    subsample = penalized ? ("num_features_subsample" => t.num_features_subsample,
-        "nosplit_penalty" => t.nosplit_penalty) :
-                subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
+    subsample = penalized ? (
+            "num_features_subsample" => t.num_features_subsample,
+            "nosplit_penalty" => t.nosplit_penalty,
+        ) :
+        subsampled ? ("num_features_subsample" => t.num_features_subsample,) : ()
     start = supplied ? ("initial_trees_sha256" => t.initial_trees_sha256,) :
-            resumed ? ("parent_transition_sha256" => t.parent_transition_sha256,
-        "initial_state_sha256" => t.initial_state_sha256) : ()
-    return ((
-        "format" => supplied ? _TRANSITION_FORMAT_V3 :
-                    resumed ? _TRANSITION_FORMAT_V4 :
-                    penalized ? _TRANSITION_FORMAT_V6 :
-                    subsampled ? _TRANSITION_FORMAT_V5 :
-                    t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
-        "algorithm" => t.algorithm,
-        "grow_weight" => t.grow_weight,
-        "prune_weight" => t.prune_weight,
-        "change_weight" => t.change_weight,
-        "swap_weight" => t.swap_weight,
-        "unavailable_moves" => t.unavailable_moves,
-        "grow_node_selection" => t.grow_node_selection,
-        "prune_node_selection" => t.prune_node_selection,
-        "rule_proposal" => t.rule_proposal,
-        "tree_update_order" => t.tree_update_order,
-        "leaf_update" => t.leaf_update,
-        "variance_update" => t.variance_update,
-        "initialization" => t.initialization,
-        start...,
-        "initial_sigma2" => t.initial_sigma2,
-        "adaptation" => t.adaptation,
-        warm...,
-        subsample...,
-        "nburn" => t.nburn,
-        "nsave" => t.nsave,
-        "nthin" => t.nthin,
-        "save_schedule" => t.save_schedule,
-        "nchains" => t.nchains,
-        "seed" => t.seed,
-    ))
+        resumed ? (
+            "parent_transition_sha256" => t.parent_transition_sha256,
+            "initial_state_sha256" => t.initial_state_sha256,
+        ) : ()
+    return (
+        (
+            "format" => supplied ? _TRANSITION_FORMAT_V3 :
+                resumed ? _TRANSITION_FORMAT_V4 :
+                penalized ? _TRANSITION_FORMAT_V6 :
+                subsampled ? _TRANSITION_FORMAT_V5 :
+                t.ngfr > 0 ? _TRANSITION_FORMAT_V2 : _TRANSITION_FORMAT,
+            "algorithm" => t.algorithm,
+            "grow_weight" => t.grow_weight,
+            "prune_weight" => t.prune_weight,
+            "change_weight" => t.change_weight,
+            "swap_weight" => t.swap_weight,
+            "unavailable_moves" => t.unavailable_moves,
+            "grow_node_selection" => t.grow_node_selection,
+            "prune_node_selection" => t.prune_node_selection,
+            "rule_proposal" => t.rule_proposal,
+            "tree_update_order" => t.tree_update_order,
+            "leaf_update" => t.leaf_update,
+            "variance_update" => t.variance_update,
+            "initialization" => t.initialization,
+            start...,
+            "initial_sigma2" => t.initial_sigma2,
+            "adaptation" => t.adaptation,
+            warm...,
+            subsample...,
+            "nburn" => t.nburn,
+            "nsave" => t.nsave,
+            "nthin" => t.nthin,
+            "save_schedule" => t.save_schedule,
+            "nchains" => t.nchains,
+            "seed" => t.seed,
+        )
+    )
 end
 
 """

@@ -39,7 +39,7 @@ function cl_leaf_rows(support, tree)
         variable, k, left, right = t
         l, r = TreeReference.split_rows(support, rows, variable, k)
         walk(left, l)
-        walk(right, r)
+        return walk(right, r)
     end
     walk(tree, collect(axes(support.X, 1)))
     return out
@@ -60,7 +60,7 @@ function cl_ordinal_leaf(n0, n1, n2, c, a, b)
     total = 0.0
     for j in 0:n0, l in 0:n1
         total += binomial(n0, j) * binomial(n1, l) * (-1)^(j + l) *
-                 (b / (b + j + n1 + l * c + n2 * (1 + c)))^a
+            (b / (b + j + n1 + l * c + n2 * (1 + c)))^a
     end
     return log(total)
 end
@@ -97,28 +97,38 @@ end
         X = reshape(collect(0.0:7.0), 8, 1)
         y = [0, 0, 1, 2, 1, 2, 2, 0]
         fit = bart_cloglog(X, y; ntrees = 2, nsave = 1, nburn = 0, seed = 1)
-        st = BART._CloglogState(fit.data, BART.TreePrior(), BART.GrowPruneProposal(),
+        st = BART._CloglogState(
+            fit.data, BART.TreePrior(), BART.GrowPruneProposal(),
             [BART.TreeState(fit.data, BART.TreePrior()) for _ in 1:2],
             BART.ProposalWorkspace(fit.data), zeros(8), y, 3, 2.0, 3.0, 1.5, 2.5,
             [0.3, -0.2, 0.1, 0.0, 0.4, -0.5, 0.2, 0.1], [0.2, 0.7, 0.5, 1.0, 0.1, 1.0, 1.0, 0.9],
-            [0.0, 0.4], zeros(3), zeros(8), zeros(8), StableRNG(6))
+            [0.0, 0.4], zeros(3), zeros(8), zeros(8), StableRNG(6)
+        )
         foreach(t -> BART.refresh_leaf_stats!(t, zeros(8)), st.trees)
         BART._cloglog_seg!(st)
         @test st.seg ≈ [0.0, 1.0, 1.0 + exp(0.4)]
         # Tree 1 is a root at zero, so eta_{-1} = eta.
-        w = [exp(st.eta[i]) * ((y[i] < 2 ? st.z[i] * exp(st.gamma[y[i]+1]) : 0.0) +
-                               st.seg[y[i]+1]) for i in 1:8]
+        w = [
+            exp(st.eta[i]) * (
+                (y[i] < 2 ? st.z[i] * exp(st.gamma[y[i] + 1]) : 0.0) +
+                    st.seg[y[i] + 1]
+            ) for i in 1:8
+        ]
         S_s, S_w = count(<(2), y), sum(w)
         # Integrated likelihood of the root against quadrature over theta of
         # theta^S_s exp(-theta S_w) Gamma(theta; a, b).
         st.w .= w
         st.s .= Float64.(y .< 2)
         got = BART._cloglog_leaf_log_marginal(st, 1:8)
-        grid = range(1e-6, 12.0; length = 200_001)
-        f = [exp(S_s * log(t) - t * S_w + 2.0 * log(3.0) - loggamma(2.0) + (2.0 - 1) * log(t) -
-                 3.0 * t) for t in grid]
+        grid = range(1.0e-6, 12.0; length = 200_001)
+        f = [
+            exp(
+                S_s * log(t) - t * S_w + 2.0 * log(3.0) - loggamma(2.0) + (2.0 - 1) * log(t) -
+                    3.0 * t
+            ) for t in grid
+        ]
         quad = log((sum(f) - (f[1] + f[end]) / 2) * step(grid))
-        @test got ≈ quad rtol = 1e-7
+        @test got ≈ quad rtol = 1.0e-7
         draws = Float64[]
         for _ in 1:40_000
             BART._cloglog_draw_leaves!(st, 1)
@@ -129,7 +139,7 @@ end
         # The variance of a sample variance is sigma^4 (2 + excess kurtosis) / n,
         # and a gamma variate's excess kurtosis is 6 / shape.
         @test abs(var(draws) - shape / rate^2) /
-              (shape / rate^2 * sqrt((2 + 6 / shape) / 40_000)) < CL_Z
+            (shape / rate^2 * sqrt((2 + 6 / shape) / 40_000)) < CL_Z
         # The increment of category 1: A = #{y = 1}, B = sum_{y=1} z e^eta + sum_{y=2} e^eta.
         A = count(==(1), y)
         B = sum(st.z[i] * exp(st.eta[i]) for i in 1:8 if y[i] == 1) +
@@ -151,54 +161,68 @@ end
         y = [0, 0, 1, 0, 1, 1, 1]
         a, b = 2.0, 2.0
         data = BARTData(X, Float64.(y))
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0,
-            2, 1, ones(1))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0,
+            2, 1, ones(1)
+        )
         trees = TreeReference.enumerate_trees(support)
         logpost = map(trees) do (tree, prior)
-            log(prior) + sum(cl_binary_leaf(count(==(0), y[rows]), count(==(1), y[rows]), a, b)
-                             for rows in cl_leaf_rows(support, tree))
+            log(prior) + sum(
+                cl_binary_leaf(count(==(0), y[rows]), count(==(1), y[rows]), a, b)
+                    for rows in cl_leaf_rows(support, tree)
+            )
         end
         exact = exp.(logpost .- maximum(logpost))
         exact ./= sum(exact)
         @test count(>(0.02), exact) >= 4
         index = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees))
         got, se, _ = cl_chain_stats(length(trees), 40) do c
-            fit = bart_cloglog(X, y; ntrees = 1, max_depth = 2, leaf_shape = a, leaf_rate = b,
-                nsave = 10_000, nburn = 500, seed = 700 + c)
+            fit = bart_cloglog(
+                X, y; ntrees = 1, max_depth = 2, leaf_shape = a, leaf_rate = b,
+                nsave = 10_000, nburn = 500, seed = 700 + c
+            )
             ([index[tree_key(fit.trees[d][1])] for d in 1:fit.nsave], 0.0)
         end
-        z = abs.(got .- exact) ./ max.(se, 1e-12)
-        @test maximum(z[exact .> 1e-3]) < CL_Z
-        @test all(got[exact .<= 1e-3] .< 5e-3)
+        z = abs.(got .- exact) ./ max.(se, 1.0e-12)
+        @test maximum(z[exact .> 1.0e-3]) < CL_Z
+        @test all(got[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  cloglog binary, exact posterior: worst |z| = ",
-                round(maximum(z[exact .> 1e-3]); digits = 2), ", largest se = ",
-                round(maximum(se); digits = 4))
+            println(
+            "  cloglog binary, exact posterior: worst |z| = ",
+            round(maximum(z[exact .> 1.0e-3]); digits = 2), ", largest se = ",
+            round(maximum(se); digits = 4)
+        )
         # The same frequencies are far from the posterior with the roles of the
         # two labels exchanged: a check that the test can fail.
         wrong = map(trees) do (tree, prior)
-            log(prior) + sum(cl_binary_leaf(count(==(1), y[rows]), count(==(0), y[rows]), a, b)
-                             for rows in cl_leaf_rows(support, tree))
+            log(prior) + sum(
+                cl_binary_leaf(count(==(1), y[rows]), count(==(0), y[rows]), a, b)
+                    for rows in cl_leaf_rows(support, tree)
+            )
         end
         wrong = exp.(wrong .- maximum(wrong))
         wrong ./= sum(wrong)
-        @test maximum(abs.(got .- wrong) ./ max.(se, 1e-12)) > CL_Z
+        @test maximum(abs.(got .- wrong) ./ max.(se, 1.0e-12)) > CL_Z
 
         # Backlog gap 11: chains started by five grow-from-root sweeps and
         # no other burn-in target the same posterior.
         got_w, se_w, _ = cl_chain_stats(length(trees), 40) do c
-            fit = bart_cloglog(X, y; ntrees = 1, max_depth = 2, leaf_shape = a, leaf_rate = b,
-                nsave = 10_000, nburn = 0, ngfr = 5, seed = 1700 + c)
+            fit = bart_cloglog(
+                X, y; ntrees = 1, max_depth = 2, leaf_shape = a, leaf_rate = b,
+                nsave = 10_000, nburn = 0, ngfr = 5, seed = 1700 + c
+            )
             ([index[tree_key(fit.trees[d][1])] for d in 1:fit.nsave], 0.0)
         end
-        z_w = abs.(got_w .- exact) ./ max.(se_w, 1e-12)
-        @test maximum(z_w[exact .> 1e-3]) < CL_Z
-        @test all(got_w[exact .<= 1e-3] .< 5e-3)
+        z_w = abs.(got_w .- exact) ./ max.(se_w, 1.0e-12)
+        @test maximum(z_w[exact .> 1.0e-3]) < CL_Z
+        @test all(got_w[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se_w) < 0.01
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  cloglog binary after grow-from-root: worst |z| = ",
-                round(maximum(z_w[exact .> 1e-3]); digits = 2))
+            println(
+            "  cloglog binary after grow-from-root: worst |z| = ",
+            round(maximum(z_w[exact .> 1.0e-3]); digits = 2)
+        )
     end
 
     @testset "exact posterior of one tree and the cutpoint, three categories" begin
@@ -206,23 +230,33 @@ end
         y = [0, 1, 0, 2, 1, 2, 2]
         a, b, ag, bg = 2.0, 2.0, 2.0, 2.0
         data = BARTData(X, Float64.(y))
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0,
-            1, 1, ones(1))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(data.cutpoints), 0.95, 2.0,
+            1, 1, ones(1)
+        )
         trees = TreeReference.enumerate_trees(support)
         intervals = 2000
         u = range(-12.0, 8.0; length = intervals + 1)        # u = log c
         h = step(u)
-        weights = [i == 1 || i == intervals + 1 ? 1.0 : (iseven(i) ? 4.0 : 2.0)
-                   for i in 1:intervals+1] .* (h / 3)
+        weights = [
+            i == 1 || i == intervals + 1 ? 1.0 : (iseven(i) ? 4.0 : 2.0)
+                for i in 1:(intervals + 1)
+        ] .* (h / 3)
         # log of Gamma(c; ag, bg) dc/du.
         log_prior_c = ag * log(bg) - loggamma(ag) .+ ag .* u .- bg .* exp.(u)
         logpost = zeros(length(trees))
         mean_gamma = zeros(length(trees))
         for (k, (tree, prior)) in enumerate(trees)
             leaves = cl_leaf_rows(support, tree)
-            lw = [log_prior_c[g] + sum(cl_ordinal_leaf(count(==(0), y[r]), count(==(1), y[r]),
-                                           count(==(2), y[r]), exp(u[g]), a, b) for r in leaves)
-                  for g in eachindex(u)]
+            lw = [
+                log_prior_c[g] + sum(
+                    cl_ordinal_leaf(
+                        count(==(0), y[r]), count(==(1), y[r]),
+                        count(==(2), y[r]), exp(u[g]), a, b
+                    ) for r in leaves
+                )
+                    for g in eachindex(u)
+            ]
             top = maximum(lw)
             dens = exp.(lw .- top) .* weights
             logpost[k] = log(prior) + top + log(sum(dens))
@@ -234,23 +268,27 @@ end
         @test count(>(0.02), exact) >= 3
         index = Dict(TreeReference.key(t) => i for (i, (t, _)) in enumerate(trees))
         got, se, gammas = cl_chain_stats(length(trees), 40) do c
-            fit = bart_cloglog(X, y; ntrees = 1, max_depth = 1, leaf_shape = a, leaf_rate = b,
+            fit = bart_cloglog(
+                X, y; ntrees = 1, max_depth = 1, leaf_shape = a, leaf_rate = b,
                 cutpoint_shape = ag, cutpoint_rate = bg, nsave = 10_000, nburn = 500,
-                seed = 800 + c)
+                seed = 800 + c
+            )
             ([index[tree_key(fit.trees[d][1])] for d in 1:fit.nsave], mean(fit.gamma[2, :]))
         end
-        z = abs.(got .- exact) ./ max.(se, 1e-12)
-        @test maximum(z[exact .> 1e-3]) < CL_Z
-        @test all(got[exact .<= 1e-3] .< 5e-3)
+        z = abs.(got .- exact) ./ max.(se, 1.0e-12)
+        @test maximum(z[exact .> 1.0e-3]) < CL_Z
+        @test all(got[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
         se_g = std(gammas) / sqrt(length(gammas))
         zg = abs(mean(gammas) - want_gamma) / se_g
         @test zg < CL_Z
         @test se_g < 0.05
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  cloglog ordinal, exact posterior: worst |z| = ",
-                round(maximum(z[exact .> 1e-3]); digits = 2), ", largest se = ",
-                round(maximum(se); digits = 4), ", |z| of E[gamma_1] = ", round(zg; digits = 2))
+            println(
+            "  cloglog ordinal, exact posterior: worst |z| = ",
+            round(maximum(z[exact .> 1.0e-3]); digits = 2), ", largest se = ",
+            round(maximum(se); digits = 4), ", |z| of E[gamma_1] = ", round(zg; digits = 2)
+        )
     end
 
     @testset "recovery, labels and refusals" begin
@@ -266,7 +304,7 @@ end
         @test fit.labels == [2, 3, 4, 5]
         p = fitted(fit)
         @test size(p) == (n, 4)
-        @test all(row -> isapprox(sum(row), 1; atol = 1e-12), eachrow(p))
+        @test all(row -> isapprox(sum(row), 1; atol = 1.0e-12), eachrow(p))
         @test mean(abs.(p .- truth)) < 0.05
         # The increments' posterior means are near the truth (log c_k - log c_{k-1}).
         @test abs(mean(fit.gamma[2, :]) - 0.5) < 0.35
@@ -290,12 +328,14 @@ end
         f3 = bart_cloglog(Xs, ys; ntrees = 3, nsave = 10, nburn = 5)
         @test f3.seed isa UInt64
         @test fitted(bart_cloglog(Xs, ys; ntrees = 3, nsave = 10, nburn = 5, seed = f3.seed)) ==
-              fitted(f3)
+            fitted(f3)
         @test sprint(show, f1) == "CloglogFit(10 draws, 3 trees, 2 categories)"
         # The default leaf prior: shape m / c^2 + 1/2 and rate m / c^2.
         @test (f1.leaf_shape, f1.leaf_rate) == (3 / 1.5^2 + 0.5, 3 / 1.5^2)
-        f4 = bart_cloglog(Xs, ys; ntrees = 3, leaf_shape = 2.0, leaf_rate = 2.0, nsave = 2,
-            nburn = 0, seed = 1)
+        f4 = bart_cloglog(
+            Xs, ys; ntrees = 3, leaf_shape = 2.0, leaf_rate = 2.0, nsave = 2,
+            nburn = 0, seed = 1
+        )
         @test (f4.leaf_shape, f4.leaf_rate) == (2.0, 2.0)
         @test_throws ArgumentError bart_cloglog(Xs, ys; leaf_prior_calibration = 0.0, nsave = 2)
         # Refusals: non-integer, non-consecutive, single category, bad priors.

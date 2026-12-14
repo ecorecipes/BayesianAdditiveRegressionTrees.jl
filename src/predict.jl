@@ -9,20 +9,32 @@
 # cutpoint goes left, and a value outside the training range is routed like
 # any other. Nothing is clamped or extrapolated.
 
-@noinline _throw_no_trees(fit::BARTFit) = throw(ArgumentError(
-    "prediction at new points needs retained trees, but this fit retained " *
-    "$(fit.retain); refit with retain = :trees (or a tuple that contains :trees)"))
+@noinline _throw_no_trees(fit::BARTFit) = throw(
+    ArgumentError(
+        "prediction at new points needs retained trees, but this fit retained " *
+            "$(fit.retain); refit with retain = :trees (or a tuple that contains :trees)"
+    )
+)
 
 function _check_new_matrix(fit::BARTFit, X)
-    X isa AbstractMatrix || throw(ArgumentError(
-        "Xnew must be an AbstractMatrix (rows are observations), got $(typeof(X))"))
+    X isa AbstractMatrix || throw(
+        ArgumentError(
+            "Xnew must be an AbstractMatrix (rows are observations), got $(typeof(X))"
+        )
+    )
     p = length(fit.data.cutpoints)
-    size(X, 2) == p || throw(ArgumentError(
-        "Xnew must have the $p columns of the training data, got size $(size(X))"))
-    (fit.imputation !== nothing && any(_is_absent, X)) && throw(ArgumentError(
-        "Xnew has a missing value; this fit imputed its training predictors by the hot " *
-        "deck, but prediction does not impute (complete Xnew first, for example with " *
-        "hotdeck_impute, or pass the rows as probes to bart)"))
+    size(X, 2) == p || throw(
+        ArgumentError(
+            "Xnew must have the $p columns of the training data, got size $(size(X))"
+        )
+    )
+    (fit.imputation !== nothing && any(_is_absent, X)) && throw(
+        ArgumentError(
+            "Xnew has a missing value; this fit imputed its training predictors by the hot " *
+                "deck, but prediction does not impute (complete Xnew first, for example with " *
+                "hotdeck_impute, or pass the rows as probes to bart)"
+        )
+    )
     return size(X, 1)
 end
 
@@ -40,12 +52,20 @@ end
 function _prediction_offsets(fit::BARTFit{T}, offset, nrows::Int) where {T}
     if offset === nothing
         fit.offset === nothing && return nothing
-        throw(ArgumentError("this fit was made with per-row offsets, so a prediction at " *
-            "new rows needs offset = one value per row of Xnew (zeros give the tree " *
-            "ensemble c + s f(x) alone)"))
+        throw(
+            ArgumentError(
+                "this fit was made with per-row offsets, so a prediction at " *
+                    "new rows needs offset = one value per row of Xnew (zeros give the tree " *
+                    "ensemble c + s f(x) alone)"
+            )
+        )
     end
-    fit.model isa _BinaryConfig && throw(ArgumentError("offset at prediction applies to a " *
-        "Gaussian fit; a $(_link_name(fit.model)) fit predicts probabilities, got an offset"))
+    fit.model isa _BinaryConfig && throw(
+        ArgumentError(
+            "offset at prediction applies to a " *
+                "Gaussian fit; a $(_link_name(fit.model)) fit predicts probabilities, got an offset"
+        )
+    )
     return _check_offsets(T, offset, nrows, "row of Xnew")
 end
 
@@ -63,16 +83,18 @@ end
 
 # Draws of the regression function, original units, for the rows of one
 # chunk: `dest[draw, chain, first_row + i - 1]` for row `i` of `bins`.
-function _predict_draws_chunk!(dest::AbstractArray{<:Any,3}, fit::BARTFit{T},
-    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
-    acc::Vector{T}) where {T}
+function _predict_draws_chunk!(
+        dest::AbstractArray{<:Any, 3}, fit::BARTFit{T},
+        forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
+        acc::Vector{T}
+    ) where {T}
     nsave = fit.transition.nsave
     for (chain, forest) in enumerate(forests)
         for draw in 1:nsave
             _retained_fits!(acc, forest, draw, bins)
             for i in axes(bins, 1)
                 # Original units, or the probability for probit (outcome_predict.jl).
-                dest[draw, chain, first_row+i-1] = _draw_value(fit, acc[i])
+                dest[draw, chain, first_row + i - 1] = _draw_value(fit, acc[i])
             end
         end
     end
@@ -86,9 +108,11 @@ end
 # order, whether the rows are visited one at a time or, as here, a block at a
 # time (the block form is milestone M6's; the totals are the same bit for
 # bit).
-function _predict_mean_chunk!(dest::AbstractVector, fit::BARTFit{T},
-    forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
-    acc::Vector{T}, totals::Vector{Float64}) where {T}
+function _predict_mean_chunk!(
+        dest::AbstractVector, fit::BARTFit{T},
+        forests::Vector{_ForestDraws{T}}, bins::AbstractMatrix, first_row::Int,
+        acc::Vector{T}, totals::Vector{Float64}
+    ) where {T}
     nsave = fit.transition.nsave
     ndraws = nsave * length(forests)
     nrows = size(bins, 1)
@@ -100,7 +124,7 @@ function _predict_mean_chunk!(dest::AbstractVector, fit::BARTFit{T},
         end
     end
     for i in 1:nrows
-        dest[first_row+i-1] = _mean_value(fit, totals[i] / ndraws)
+        dest[first_row + i - 1] = _mean_value(fit, totals[i] / ndraws)
     end
     return dest
 end
@@ -139,11 +163,15 @@ true
 ```
 """
 predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024, offset = nothing) =
-    _predict!(dest, fit, _model_matrix(fit.data, Xnew); chunk_size = chunk_size,
-        offset = offset)
+    _predict!(
+    dest, fit, _model_matrix(fit.data, Xnew); chunk_size = chunk_size,
+    offset = offset
+)
 
-function _predict!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024,
-    offset = nothing)
+function _predict!(
+        dest::AbstractArray, fit::BARTFit, Xnew; chunk_size = 1024,
+        offset = nothing
+    )
     offsets = _prediction_offsets(fit, offset, _check_new_matrix(fit, Xnew))
     _predict_ensemble!(dest, fit, Xnew; chunk_size = chunk_size)
     return _add_prediction_offsets!(dest, offsets)
@@ -156,16 +184,25 @@ function _predict_ensemble!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size 
     forests = _forests(fit)
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
     if ndims(dest) == 1
-        length(dest) == nrows || throw(ArgumentError(
-            "dest must have one element per row of Xnew ($nrows), got length $(length(dest))"))
+        length(dest) == nrows || throw(
+            ArgumentError(
+                "dest must have one element per row of Xnew ($nrows), got length $(length(dest))"
+            )
+        )
     elseif ndims(dest) == 3
-        size(dest) == (nsave, nchains, nrows) || throw(ArgumentError(
-            "dest must have size (nsave, nchains, nrows) = $((nsave, nchains, nrows)), got " *
-            "$(size(dest))"))
+        size(dest) == (nsave, nchains, nrows) || throw(
+            ArgumentError(
+                "dest must have size (nsave, nchains, nrows) = $((nsave, nchains, nrows)), got " *
+                    "$(size(dest))"
+            )
+        )
     else
-        throw(ArgumentError(
-            "dest must be a vector (posterior mean) or a three-dimensional array (draws), " *
-            "got an array with $(ndims(dest)) dimensions"))
+        throw(
+            ArgumentError(
+                "dest must be a vector (posterior mean) or a three-dimensional array (draws), " *
+                    "got an array with $(ndims(dest)) dimensions"
+            )
+        )
     end
     Base.require_one_based_indexing(dest)
     T = eltype(fit.sigma)
@@ -175,8 +212,10 @@ function _predict_ensemble!(dest::AbstractArray, fit::BARTFit, Xnew; chunk_size 
         rows = first_row:min(first_row + chunk - 1, nrows)
         bins = bin_predictors(fit.data, view(Xnew, rows, :))
         if ndims(dest) == 1
-            _predict_mean_chunk!(dest, fit, forests, bins, first_row, acc,
-                resize!(totals, length(rows)))
+            _predict_mean_chunk!(
+                dest, fit, forests, bins, first_row, acc,
+                resize!(totals, length(rows))
+            )
         else
             _predict_draws_chunk!(dest, fit, forests, bins, first_row, acc)
         end
@@ -242,13 +281,15 @@ ERROR: ArgumentError: prediction at new points needs retained trees, but this fi
 [...]
 ```
 """
-function predict(fit::BARTFit{T}, Xnew; draws::Bool = false, chunk_size = 1024,
-    offset = nothing) where {T}
+function predict(
+        fit::BARTFit{T}, Xnew; draws::Bool = false, chunk_size = 1024,
+        offset = nothing
+    ) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
-    dest = draws ? Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows) :
-           Vector{T}(undef, nrows)
+    dest = draws ? Array{T, 3}(undef, fit.transition.nsave, fit.transition.nchains, nrows) :
+        Vector{T}(undef, nrows)
     return _predict!(dest, fit, Xnew; chunk_size = chunk_size, offset = offset)
 end
 
@@ -278,16 +319,25 @@ julia> posterior_predictive!(dest, fit, X[1:2, :]; rng = Xoshiro(1)) ==
 true
 ```
 """
-posterior_predictive!(dest::AbstractArray, fit::BARTFit, Xnew;
-    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing) =
-    _posterior_predictive!(dest, fit, _model_matrix(fit.data, Xnew); rng = rng,
-        chunk_size = chunk_size, offset = offset)
+posterior_predictive!(
+    dest::AbstractArray, fit::BARTFit, Xnew;
+    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing
+) =
+    _posterior_predictive!(
+    dest, fit, _model_matrix(fit.data, Xnew); rng = rng,
+    chunk_size = chunk_size, offset = offset
+)
 
-function _posterior_predictive!(dest::AbstractArray, fit::BARTFit{T}, Xnew;
-    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing) where {T}
-    ndims(dest) == 3 || throw(ArgumentError(
-        "dest must be a three-dimensional array of size (nsave, nchains, nrows), got an " *
-        "array with $(ndims(dest)) dimensions"))
+function _posterior_predictive!(
+        dest::AbstractArray, fit::BARTFit{T}, Xnew;
+        rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing
+    ) where {T}
+    ndims(dest) == 3 || throw(
+        ArgumentError(
+            "dest must be a three-dimensional array of size (nsave, nchains, nrows), got an " *
+                "array with $(ndims(dest)) dimensions"
+        )
+    )
     offsets = _prediction_offsets(fit, offset, _check_new_matrix(fit, Xnew))
     _predict_ensemble!(dest, fit, Xnew; chunk_size = chunk_size)
     # Probit: Bernoulli outcomes from the predicted probabilities.
@@ -337,14 +387,18 @@ julia> outcomes != predict(fit, X[1:2, :]; draws = true)
 true
 ```
 """
-function posterior_predictive(fit::BARTFit{T}, Xnew; rng::AbstractRNG = default_rng(),
-    chunk_size = 1024, offset = nothing) where {T}
+function posterior_predictive(
+        fit::BARTFit{T}, Xnew; rng::AbstractRNG = default_rng(),
+        chunk_size = 1024, offset = nothing
+    ) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     _forests(fit)
-    dest = Array{T,3}(undef, fit.transition.nsave, fit.transition.nchains, nrows)
-    return _posterior_predictive!(dest, fit, Xnew; rng = rng, chunk_size = chunk_size,
-        offset = offset)
+    dest = Array{T, 3}(undef, fit.transition.nsave, fit.transition.nchains, nrows)
+    return _posterior_predictive!(
+        dest, fit, Xnew; rng = rng, chunk_size = chunk_size,
+        offset = offset
+    )
 end
 
 """
@@ -370,8 +424,12 @@ julia> size(sigma(fit)), all(>(0), sigma(fit))
 ```
 """
 function sigma(fit::BARTFit)
-    fit.model isa _BinaryConfig && throw(ArgumentError("a $(_link_name(fit.model)) model " *
-        "has no noise standard deviation"))
+    fit.model isa _BinaryConfig && throw(
+        ArgumentError(
+            "a $(_link_name(fit.model)) model " *
+                "has no noise standard deviation"
+        )
+    )
     return copy(fit.sigma)
 end
 
@@ -392,11 +450,13 @@ function _sorted_quantile(sorted::AbstractVector{T}, p::Float64) where {T}
     lower = floor(Int, position)
     lower >= n - 1 && return sorted[n]
     weight = T(position - lower)
-    return sorted[lower+1] + weight * (sorted[lower+2] - sorted[lower+1])
+    return sorted[lower + 1] + weight * (sorted[lower + 2] - sorted[lower + 1])
 end
 
-function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng,
-    offset = nothing) where {T}
+function _interval(
+        fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng,
+        offset = nothing
+    ) where {T}
     Xnew = _model_matrix(fit.data, Xnew)
     nrows = _check_new_matrix(fit, Xnew)
     offsets = _prediction_offsets(fit, offset, nrows)
@@ -406,7 +466,7 @@ function _interval(fit::BARTFit{T}, Xnew, level, chunk_size, noise_rng,
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
     lower = Vector{T}(undef, nrows)
     upper = Vector{T}(undef, nrows)
-    buffer = Array{T,3}(undef, nsave, nchains, min(chunk, nrows))
+    buffer = Array{T, 3}(undef, nsave, nchains, min(chunk, nrows))
     column = Vector{T}(undef, nsave * nchains)
     acc = Vector{T}(undef, min(chunk, nrows))
     tail = (1 - probability) / 2
@@ -499,10 +559,15 @@ julia> sum(noisy.upper .- noisy.lower) > sum(smooth.upper .- smooth.lower)
 true
 ```
 """
-function predictive_interval(fit::BARTFit, Xnew; level = 0.95,
-    rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing)
-    fit.model isa _BinaryConfig && throw(ArgumentError(
-        "a predictive interval of a 0/1 outcome is not informative; use " *
-        "class_probabilities or credible_interval of the probability"))
+function predictive_interval(
+        fit::BARTFit, Xnew; level = 0.95,
+        rng::AbstractRNG = default_rng(), chunk_size = 1024, offset = nothing
+    )
+    fit.model isa _BinaryConfig && throw(
+        ArgumentError(
+            "a predictive interval of a 0/1 outcome is not informative; use " *
+                "class_probabilities or credible_interval of the probability"
+        )
+    )
     return _interval(fit, Xnew, level, chunk_size, rng, offset)
 end

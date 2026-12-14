@@ -33,15 +33,17 @@ const SBR = M9SoftReference
         return S._soft_compact!(t)
     end
 
-    ref3 = SBR.branch(1, 0.5, SBR.branch(2, 0.3, SBR.leaf(), SBR.leaf()),
-        SBR.branch(1, 0.8, SBR.leaf(), SBR.branch(2, 0.6, SBR.leaf(), SBR.leaf())))
+    ref3 = SBR.branch(
+        1, 0.5, SBR.branch(2, 0.3, SBR.leaf(), SBR.leaf()),
+        SBR.branch(1, 0.8, SBR.leaf(), SBR.branch(2, 0.6, SBR.leaf(), SBR.leaf()))
+    )
 
     # Batch-means mean and standard error of draws pooled over chains
     # (`chains x draws`), 25 batches per chain.
     function batch_mean(x::AbstractMatrix)
         nb = 25
         len = size(x, 2) ÷ nb
-        means = [mean(x[c, (b-1)*len+1:b*len]) for c in axes(x, 1) for b in 1:nb]
+        means = [mean(x[c, ((b - 1) * len + 1):(b * len)]) for c in axes(x, 1) for b in 1:nb]
         return mean(means), std(means) / sqrt(length(means))
     end
 
@@ -51,8 +53,8 @@ const SBR = M9SoftReference
         X = rand(rng, 30, 2)
         Phi = S._soft_phi(tree, X)
         @test size(Phi) == (30, 5)
-        @test all(abs.(sum(Phi; dims = 2) .- 1) .< 1e-14)
-        @test isapprox(Phi, SBR.weight_matrix(ref3, X, 0.1); atol = 1e-14, rtol = 1e-12)
+        @test all(abs.(sum(Phi; dims = 2) .- 1) .< 1.0e-14)
+        @test isapprox(Phi, SBR.weight_matrix(ref3, X, 0.1); atol = 1.0e-14, rtol = 1.0e-12)
         # Small values go left; the gate is one half at the cutpoint.
         stump = package_tree(SBR.branch(1, 0.4, SBR.leaf(), SBR.leaf()), 0.05)
         P = S._soft_phi(stump, [0.0 0.0; 0.4 0.0; 1.0 0.0])
@@ -61,8 +63,10 @@ const SBR = M9SoftReference
         # Predictors are not clipped: the gate is defined for any real x.
         @test all(isfinite, S._soft_phi(stump, [-3.0 0.0; 7.0 0.0]))
         # Extreme ratios do not overflow.
-        far = S._soft_phi(package_tree(SBR.branch(1, 0.5, SBR.leaf(), SBR.leaf()), 1e-9),
-            [0.0 0.0; 1.0 0.0])
+        far = S._soft_phi(
+            package_tree(SBR.branch(1, 0.5, SBR.leaf(), SBR.leaf()), 1.0e-9),
+            [0.0 0.0; 1.0 0.0]
+        )
         @test far == [1.0 0.0; 0.0 1.0]
     end
 
@@ -90,18 +94,24 @@ const SBR = M9SoftReference
             r = randn(rng, n)
             tau = 0.02 + 0.3 * rand(rng)
             sigma, sigma_mu = 0.3 + rand(rng), 0.1 + rand(rng)
-            tree = package_tree(trial <= 4 ? ref3 : SBR.branch(2, rand(rng), SBR.leaf(),
-                    SBR.leaf()), tau)
+            tree = package_tree(
+                trial <= 4 ? ref3 : SBR.branch(
+                        2, rand(rng), SBR.leaf(),
+                        SBR.leaf()
+                    ), tau
+            )
             Phi = S._soft_phi(tree, X)
             got = S._soft_marginal(Phi, r, sigma, sigma_mu)
-            @test isapprox(got.logm, SBR.log_marginal(Phi, r, sigma, sigma_mu); rtol = 1e-11)
+            @test isapprox(got.logm, SBR.log_marginal(Phi, r, sigma, sigma_mu); rtol = 1.0e-11)
             # Conditional mean C' \ v.
             C = LowerTriangular(got.C)
             muhat = C' \ got.v
-            @test isapprox(muhat, SBR.leaf_mean(Phi, r, sigma, sigma_mu); rtol = 1e-10,
-                atol = 1e-12)
+            @test isapprox(
+                muhat, SBR.leaf_mean(Phi, r, sigma, sigma_mu); rtol = 1.0e-10,
+                atol = 1.0e-12
+            )
             # Precision C C' equals Phi'Phi / sigma^2 + I / sigma_mu^2.
-            @test isapprox(C * C', Phi' * Phi / sigma^2 + I / sigma_mu^2; rtol = 1e-12)
+            @test isapprox(C * C', Phi' * Phi / sigma^2 + I / sigma_mu^2; rtol = 1.0e-12)
         end
         # The leaf draws have the conditional mean and covariance.
         X = rand(StableRNG(3), 25, 2)
@@ -126,28 +136,40 @@ const SBR = M9SoftReference
         rng = StableRNG(6)
         X = rand(rng, 40, 2)
         r = randn(rng, 40)
-        hard = package_tree(ref3, 1e-10)
+        hard = package_tree(ref3, 1.0e-10)
         Phi = S._soft_phi(hard, X)
         @test all(x -> x == 0 || x == 1, Phi)
         @test all(sum(Phi; dims = 2) .== 1)
         sigma, sigma_mu = 0.7, 0.4
         # The soft marginal is the product of the hard leaves' marginals, each
         # the package's hard-tree reference kernel.
-        hard_total = sum(leaf_log_marginal_reference(r[Phi[:, l].==1], sigma^2, sigma_mu^2)
-                         for l in 1:5 if any(==(1), Phi[:, l]))
-        @test isapprox(S._soft_marginal(Phi, r, sigma, sigma_mu).logm, hard_total; rtol = 1e-10)
+        hard_total = sum(
+            leaf_log_marginal_reference(r[Phi[:, l] .== 1], sigma^2, sigma_mu^2)
+                for l in 1:5 if any(==(1), Phi[:, l])
+        )
+        @test isapprox(S._soft_marginal(Phi, r, sigma, sigma_mu).logm, hard_total; rtol = 1.0e-10)
         # And the soft marginal converges to it as tau decreases.
-        gaps = [abs(S._soft_marginal(S._soft_phi(package_tree(ref3, t), X), r, sigma,
-            sigma_mu).logm - hard_total) for t in (1e-2, 1e-3, 1e-4)]
+        gaps = [
+            abs(
+                S._soft_marginal(
+                    S._soft_phi(package_tree(ref3, t), X), r, sigma,
+                    sigma_mu
+                ).logm - hard_total
+            ) for t in (1.0e-2, 1.0e-3, 1.0e-4)
+        ]
         @test gaps[1] > gaps[2] > gaps[3]
-        @test gaps[3] < 1e-3
+        @test gaps[3] < 1.0e-3
     end
 
     @testset "tree prior draws" begin
-        settings = S._SoftSettings(1, 0.95, 1.0, 0.4, 0.7, log(5.0), 0.1, 10.0, true, true,
-            true, false, 1, 2.0, (0.5, 1.0), 1.0, 1.0)
-        s = S._SoftSampler(rand(StableRNG(7), 5, 2), zeros(5), nothing, 0.0, [1, 2], settings,
-            Xoshiro(8))
+        settings = S._SoftSettings(
+            1, 0.95, 1.0, 0.4, 0.7, log(5.0), 0.1, 10.0, true, true,
+            true, false, 1, 2.0, (0.5, 1.0), 1.0, 1.0
+        )
+        s = S._SoftSampler(
+            rand(StableRNG(7), 5, 2), zeros(5), nothing, 0.0, [1, 2], settings,
+            Xoshiro(8)
+        )
         N = 40_000
         trees = [S._soft_draw_tree(s, 0.1) for _ in 1:N]
         # E[leaves] by the recursion E_d = (1 - q_d) + 2 q_d E_{d+1}, truncated
@@ -161,19 +183,23 @@ const SBR = M9SoftReference
         @test abs(mean(leaves) - E) < 4.5 * std(leaves) / sqrt(N)
         @test abs(mean(==(1), leaves) - 0.05) < 4.5 * sqrt(0.05 * 0.95 / N)
         # Every cutpoint lies in its cell, and a root cutpoint is uniform.
-        @test all(all(t.cut[b] >= S._soft_range(t, b, t.var[b])[1] &&
-                      t.cut[b] <= S._soft_range(t, b, t.var[b])[2]
-                      for b in S._soft_branches(t)) for t in trees)
+        @test all(
+            all(
+                t.cut[b] >= S._soft_range(t, b, t.var[b])[1] &&
+                    t.cut[b] <= S._soft_range(t, b, t.var[b])[2]
+                    for b in S._soft_branches(t)
+            ) for t in trees
+        )
         roots = [t.cut[1] for t in trees if t.var[1] != 0]
         @test abs(mean(roots) - 0.5) < 4.5 * sqrt(1 / 12 / length(roots))
         @test abs(mean(t.var[1] == 1 for t in trees if t.var[1] != 0) - 0.5) <
-              4.5 * sqrt(0.25 / length(roots))
+            4.5 * sqrt(0.25 / length(roots))
     end
 
     @testset "scale step leaves its conditional invariant" begin
         # sigma | ss ~ sigma^-n exp(-ss / (2 sigma^2)) Cauchy+(sigma; 0, A).
         n, ss, A = 7, 3.0, 0.4
-        grid = range(1e-4, 10; length = 400_000)
+        grid = range(1.0e-4, 10; length = 400_000)
         logp = @. -n * log(grid) - ss / (2 * grid^2) - log1p((grid / A)^2)
         w = exp.(logp .- maximum(logp))
         exact = sum(w .* grid) / sum(w)
@@ -196,10 +222,14 @@ const SBR = M9SoftReference
         # prod Gamma(a/G + n_g) / Gamma(a + N).
         counts = [5, 1, 0]
         G, A = 3, 3.0
-        settings = S._SoftSettings(3, 0.95, 2.0, 0.4, 0.7, log(5.0), 0.1, 10.0, false,
-            false, false, true, 0, A, (0.5, 1.0), 1.0, 1.0)
-        s = S._SoftSampler(rand(StableRNG(10), 5, 3), zeros(5), nothing, 0.0, [1, 2, 3],
-            settings, Xoshiro(11))
+        settings = S._SoftSettings(
+            3, 0.95, 2.0, 0.4, 0.7, log(5.0), 0.1, 10.0, false,
+            false, false, true, 0, A, (0.5, 1.0), 1.0, 1.0
+        )
+        s = S._SoftSampler(
+            rand(StableRNG(10), 5, 3), zeros(5), nothing, 0.0, [1, 2, 3],
+            settings, Xoshiro(11)
+        )
         # A chain of left splits with columns (1, 1, 1, 1, 1, 2).
         t = S._soft_stump(0.1)
         node = 1
@@ -215,15 +245,15 @@ const SBR = M9SoftReference
         logmarg(rho) = begin
             a = A * rho / (1 - rho)
             -0.5 * log(rho) + S.loggamma(a) - G * S.loggamma(a / G) +
-            sum(S.loggamma(a / G + c) for c in counts) - S.loggamma(a + sum(counts))
+                sum(S.loggamma(a / G + c) for c in counts) - S.loggamma(a + sum(counts))
         end
-        grid = range(1e-7, 1 - 1e-7; length = 400_001)
+        grid = range(1.0e-7, 1 - 1.0e-7; length = 400_001)
         lp = logmarg.(grid)
         w = exp.(lp .- maximum(lp))
         exact_rho = sum(w .* grid) / sum(w)
         # E[s_1] = E[(a/G + 5) / (a + 6)].
         exact_s1 = sum(w .* [(A * r / (1 - r) / G + 5) / (A * r / (1 - r) + 6) for r in grid]) /
-                   sum(w)
+            sum(w)
         rho = zeros(4, 20_000)
         s1 = zeros(4, 20_000)
         for c in 1:4, k in 1:20_000
@@ -245,16 +275,27 @@ const SBR = M9SoftReference
         X = rand(rng, n, 2)
         y = 0.2 .* (X[:, 1] .> 0.5) .+ 0.3 .* randn(rng, n)
         probes = [0.2 0.5; 0.5 0.5; 0.8 0.5]
-        common = (ntrees = 1, alpha = 0.2, beta = 50.0, sparse = false, update_sigma = false,
+        common = (
+            ntrees = 1, alpha = 0.2, beta = 50.0, sparse = false, update_sigma = false,
             update_sigma_mu = false, sigma_hat = 0.3, sigma_mu = 0.5, predictors = :identity,
-            standardize = false, nchains = 4, nburn = 500, nsave = 25_000)
+            standardize = false, nchains = 4, nburn = 500, nsave = 25_000,
+        )
         for (label, kw, exact) in (
-            ("fixed bandwidth", (update_bandwidth = false, width = 0.1),
-                SBR.one_tree_posterior(X, y, probes; sigma = 0.3, sigma_mu = 0.5,
-                    alpha = 0.2, beta = 50.0, tau = 0.1, nc = 2000)),
-            ("learned bandwidth", (update_bandwidth = true, bandwidth_rate = 10.0),
-                SBR.one_tree_posterior(X, y, probes; sigma = 0.3, sigma_mu = 0.5,
-                    alpha = 0.2, beta = 50.0, rate = 10.0, nc = 1000, nu = 100)))
+                (
+                    "fixed bandwidth", (update_bandwidth = false, width = 0.1),
+                    SBR.one_tree_posterior(
+                        X, y, probes; sigma = 0.3, sigma_mu = 0.5,
+                        alpha = 0.2, beta = 50.0, tau = 0.1, nc = 2000
+                    ),
+                ),
+                (
+                    "learned bandwidth", (update_bandwidth = true, bandwidth_rate = 10.0),
+                    SBR.one_tree_posterior(
+                        X, y, probes; sigma = 0.3, sigma_mu = 0.5,
+                        alpha = 0.2, beta = 50.0, rate = 10.0, nc = 1000, nu = 100
+                    ),
+                ),
+            )
             @testset "$label" begin
                 # The leaf and the stump both have substantial mass, so the
                 # birth-death balance is tested, not only the stump's interior.
@@ -284,13 +325,19 @@ const SBR = M9SoftReference
         smu = 0.8
         a = S._normal_quantile(0.7)
         grid = range(-8, 8; length = 200_001)
-        lp = [-(m / smu)^2 / 2 + sum(yi == 1 ? log(S._normal_cdf(a + m)) :
-                                     log(S._normal_cdf(-(a + m))) for yi in y) for m in grid]
+        lp = [
+            -(m / smu)^2 / 2 + sum(
+                yi == 1 ? log(S._normal_cdf(a + m)) :
+                    log(S._normal_cdf(-(a + m))) for yi in y
+            ) for m in grid
+        ]
         w = exp.(lp .- maximum(lp))
         exact = sum(w .* S._normal_cdf.(a .+ grid)) / sum(w)
-        fit = bart_soft(X, y; outcome = ProbitOutcome(), ntrees = 1, alpha = 1e-12, sparse = false,
+        fit = bart_soft(
+            X, y; outcome = ProbitOutcome(), ntrees = 1, alpha = 1.0e-12, sparse = false,
             update_sigma_mu = false, sigma_mu = smu, nchains = 4, nburn = 200, nsave = 10_000,
-            seed = 14)
+            seed = 14
+        )
         @test fit.probit_offset ≈ a
         @test all(==(1), fit.nleaves)
         draws = predict(fit, [0.5;;]; draws = true)
@@ -321,8 +368,10 @@ const SBR = M9SoftReference
             L
         end
         X = rand(StableRNG(3), n, p)
-        settings = S._SoftSettings(T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, true, false,
-            false, false, 1, Float64(p), (0.5, 1.0), sigma, sigma_mu)
+        settings = S._SoftSettings(
+            T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, true, false,
+            false, false, 1, Float64(p), (0.5, 1.0), sigma, sigma_mu
+        )
         nchains, nsave, thin, warm = 4, 15_000, 3, 500
         leaves, tau, mu2 = (zeros(nchains, nsave) for _ in 1:3)
         for c in 1:nchains
@@ -340,8 +389,10 @@ const SBR = M9SoftReference
                 end
             end
         end
-        for (draws, exact, bound) in ((leaves, leaves_exact, 0.02), (tau, 1 / rate, 0.001),
-                                      (mu2, sigma_mu^2, 0.004))
+        for (draws, exact, bound) in (
+                (leaves, leaves_exact, 0.02), (tau, 1 / rate, 0.001),
+                (mu2, sigma_mu^2, 0.004),
+            )
             est, se = batch_mean(draws)
             @test se < bound
             @test abs(est - exact) < 4.5 * se
@@ -362,7 +413,7 @@ const SBR = M9SoftReference
         @test size(predict(fit, X; draws = true)) == (10, 2, 60)
         @test length(fitted(fit)) == 60
         @test size(fit.split_proportions) == (10, 2, 3)
-        @test all(isapprox.(sum(fit.split_proportions; dims = 3), 1; atol = 1e-12))
+        @test all(isapprox.(sum(fit.split_proportions; dims = 3), 1; atol = 1.0e-12))
         @test length(posterior_inclusion_probabilities(fit)) == 3
         @test fit.seed == 16
         @test sprint(show, fit) == "SoftFit(gaussian, 10 draws x 2 chains, 20 soft trees)"
@@ -373,25 +424,31 @@ const SBR = M9SoftReference
         # Predictor maps fitted on the training rows.
         m = BART._soft_column_map([3.0, 1.0, 2.0, 2.0], :ecdf)
         @test BART._soft_apply.(Ref(m), [0.0, 1.0, 2.0, 2.5, 3.0, 9.0]) ==
-              [0.0, 0.25, 0.75, 0.75, 1.0, 1.0]
+            [0.0, 0.25, 0.75, 0.75, 1.0, 1.0]
         m2 = BART._soft_column_map([5.0, 7.0, 5.0], :ecdf)
         @test BART._soft_apply.(Ref(m2), [5.0, 7.0, 9.0]) == [0.0, 1.0, 2.0]
         @test BART._soft_apply(BART._soft_column_map([4.0, 4.0], :ecdf), 4.0) == 4.0
         # Refusals.
         @test_throws ArgumentError bart_soft(X, y; outcome = LogitOutcome())
         @test_throws TypeError bart_soft(X, y; outcome = :probit)
-        fixed = bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(; offset = 0.25),
-            ntrees = 2, nburn = 2, nsave = 2, seed = 1)
+        fixed = bart_soft(
+            X, Int.(y .> 0.5); outcome = ProbitOutcome(; offset = 0.25),
+            ntrees = 2, nburn = 2, nsave = 2, seed = 1
+        )
         @test fixed.probit_offset == 0.25
         @test_throws ArgumentError bart_soft(X, y; predictors = :ranks)
         @test_throws ArgumentError bart_soft(X, y; alpha = 1.0)
         @test_throws ArgumentError bart_soft(X, [y; 1.0])
         @test_throws ArgumentError bart_soft(X, fill(2.0, 60))
         @test_throws ArgumentError bart_soft(X, ones(Int, 60); outcome = ProbitOutcome())
-        @test_throws ArgumentError bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(),
-            sigma_hat = 1.0)
-        @test_throws ArgumentError bart_soft(X, Int.(y .> 0.5); outcome = ProbitOutcome(),
-            update_sigma = true)
+        @test_throws ArgumentError bart_soft(
+            X, Int.(y .> 0.5); outcome = ProbitOutcome(),
+            sigma_hat = 1.0
+        )
+        @test_throws ArgumentError bart_soft(
+            X, Int.(y .> 0.5); outcome = ProbitOutcome(),
+            update_sigma = true
+        )
         @test_throws ArgumentError bart_soft(X, y; seed = 1, rng = Xoshiro(1))
         @test_throws ArgumentError bart_soft([X[:, 1:2] fill(NaN, 60)], y)
         @test_throws ArgumentError predict(fit, X[:, 1:2])

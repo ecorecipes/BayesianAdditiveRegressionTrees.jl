@@ -26,9 +26,13 @@ let problem = merge(M4Tiny.P1, (ntrees = 1,))
     reference = m4_tiny_exact(problem, :bart_r, lambda).reference
     output = tempname()
     script = joinpath(@__DIR__, "wbart_tree_frequencies.R")
-    run(setenv(`$(OracleRunner.rscript()) --no-save --no-restore $script $output`,
-        OracleRunner.adapter_environment()))
-    observed = Dict{String,Tuple{Float64,Float64}}()
+    run(
+        setenv(
+            `$(OracleRunner.rscript()) --no-save --no-restore $script $output`,
+            OracleRunner.adapter_environment()
+        )
+    )
+    observed = Dict{String, Tuple{Float64, Float64}}()
     for line in readlines(output)
         key, frequency, se = split(line, '\t')
         observed[key] = (parse(Float64, frequency), parse(Float64, se))
@@ -38,8 +42,10 @@ let problem = merge(M4Tiny.P1, (ntrees = 1,))
         key = TreeReference.key(reference.trees[reference.states[i][1]])
         frequency, se = get(observed, key, (0.0, 0.0))
         exact = reference.probabilities[i]
-        println(rpad(key, 30), "  ", rpad(round(exact; digits = 5), 8), "  ",
+        println(
+            rpad(key, 30), "  ", rpad(round(exact; digits = 5), 8), "  ",
             rpad(round(frequency; digits = 5), 8), "  ", rpad(round(se; digits = 5), 7), "  ",
-            round(frequency / exact; digits = 3))
+            round(frequency / exact; digits = 3)
+        )
     end
 end

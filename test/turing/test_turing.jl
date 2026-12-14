@@ -52,11 +52,15 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
     n = length(y1)
     m = 2
     tau2 = 0.25 / (P1.k^2 * m)
-    bs = BARTSampler(X1, P1.y; ntrees = m, k = P1.k, sigest = P1.sigest, alpha = P1.alpha,
-        beta = P1.beta, seed = 0)
+    bs = BARTSampler(
+        X1, P1.y; ntrees = m, k = P1.k, sigest = P1.sigest, alpha = P1.alpha,
+        beta = P1.beta, seed = 0
+    )
     nu, lambda = bs.model.nu, bs.model.lambda
-    prior = bart_prior(X1; leaf_sd = sqrt(tau2), ntrees = m, alpha = P1.alpha,
-        beta = P1.beta)
+    prior = bart_prior(
+        X1; leaf_sd = sqrt(tau2), ntrees = m, alpha = P1.alpha,
+        beta = P1.beta
+    )
     @test length(prior) == n
     @test occursin("bart_prior(20 rows, 1 predictors, 2 trees", sprint(show, prior))
 
@@ -73,20 +77,24 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
     sampler = Gibbs(:f => externalsampler(PGBART(prior)), :v => GibbsConditional(conditional_v))
 
     @testset "Gibbs with the noise variance: exact posterior" begin
-        support = TreeReference.Support(X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta,
-            nothing, 1, ones(1))
+        support = TreeReference.Support(
+            X1, M4Tiny.midpoints(X1), P1.alpha, P1.beta,
+            nothing, 1, ones(1)
+        )
         probes = Matrix{Float64}(P1.probes)
         reference = EnsembleReference.posterior(support, y1, m, tau2, nu, lambda, probes)
         # The probes lie in the leaves of rows 1 (x = 0), 6 (x = 1) and 16
         # (x = 3) in every tree of the support, so f there is f at a probe.
         rows = [1, 6, 16]
         nbatches, nlength = 40, 1_000
-        chain = Turing.sample(Xoshiro(2026112911), model, sampler, 500 + nbatches * nlength;
-            progress = false)
+        chain = Turing.sample(
+            Xoshiro(2026112911), model, sampler, 500 + nbatches * nlength;
+            progress = false
+        )
         fs = vec(chain[@varname(f)])[501:end]
         vs = vec(chain[@varname(v)])[501:end]
         bm = zeros(nbatches, 2 * length(rows) + 1)
-        for b in 1:nbatches, t in (b-1)*nlength+1:b*nlength
+        for b in 1:nbatches, t in ((b - 1) * nlength + 1):(b * nlength)
             f = fs[t]
             bm[b, 1:3] .+= f[rows]
             bm[b, 4:6] .+= f[rows] .^ 2
@@ -97,14 +105,16 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
         target = vcat(reference.probe_mean, reference.probe_second, reference.mean_precision)
         z = abs.(estimate .- target) ./ mcse
         if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
-            println(stderr, "  PGBART in Turing's Gibbs: |z| ", round.(z; digits = 2),
-                ", se ", round.(mcse; digits = 4))
+            println(
+                stderr, "  PGBART in Turing's Gibbs: |z| ", round.(z; digits = 2),
+                ", se ", round.(mcse; digits = 4)
+            )
         end
         @test maximum(z) <= 5
         @test all(mcse[1:6] .<= 0.01)
         @test mcse[7] <= 0.02 * reference.mean_precision
         # Every draw of f is a sum of trees: constant on each value of x.
-        @test all(f -> all(f[i] == f[5*((i-1)÷5)+1] for i in 1:n), fs[1:100])
+        @test all(f -> all(f[i] == f[5 * ((i - 1) ÷ 5) + 1] for i in 1:n), fs[1:100])
     end
 
     @testset "reproducibility, initialization and refusals" begin
@@ -119,13 +129,17 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
             f ~ prior
             y ~ product_distribution(Poisson.(exp.(f)))
         end
-        chain = Turing.sample(Xoshiro(6), poisson(counts, prior),
-            externalsampler(PGBART(prior; nparticles = 5, batch = 1)), 50; progress = false)
+        chain = Turing.sample(
+            Xoshiro(6), poisson(counts, prior),
+            externalsampler(PGBART(prior; nparticles = 5, batch = 1)), 50; progress = false
+        )
         @test length(vec(chain[@varname(f)])) == 50
 
         spl = PGBART(prior; nparticles = 4)
-        @test occursin("nparticles = 4, batch = 2, leaf_refresh = :elliptical_slice",
-            sprint(show, spl))
+        @test occursin(
+            "nparticles = 4, batch = 2, leaf_refresh = :elliptical_slice",
+            sprint(show, spl)
+        )
         @test_throws ArgumentError PGBART(InverseGamma(1, 1))
         @test_throws ArgumentError PGBART(prior; nparticles = 1)
         @test_throws ArgumentError PGBART(prior; batch = 3)
@@ -134,10 +148,12 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
         # Initial trees: a cached prior draw, a constant, nothing else.
         x = rand(Xoshiro(7), prior)
         trees = ext._initial_trees(spl, x)
-        g = sum(begin
-            v = zeros(n)
-            BART._pg_tree_values!(v, state)
-        end for state in trees)
+        g = sum(
+            begin
+                v = zeros(n)
+                BART._pg_tree_values!(v, state)
+            end for state in trees
+        )
         @test g ≈ x
         constant = ext._initial_trees(spl, fill(0.6, n))
         @test all(state -> state.tree.value[1] == 0.3 && state.tree.nleaves == 1, constant)
@@ -149,13 +165,19 @@ PG_EXT.LogDensityProblems.capabilities(::Type{PGTestDensity}) =
         @test AbstractMCMC.getparams(state) == zeros(n)
         _, state = AbstractMCMC.step(Xoshiro(8), density, spl, state)
         @test AbstractMCMC.setparams!!(density, state, AbstractMCMC.getparams(state)) === state
-        @test_throws ArgumentError AbstractMCMC.setparams!!(density, state,
-            AbstractMCMC.getparams(state) .+ 1)
-        @test_throws ArgumentError AbstractMCMC.step(Xoshiro(8),
-            AbstractMCMC.LogDensityModel(PGTestDensity(n + 1)), spl)
+        @test_throws ArgumentError AbstractMCMC.setparams!!(
+            density, state,
+            AbstractMCMC.getparams(state) .+ 1
+        )
+        @test_throws ArgumentError AbstractMCMC.step(
+            Xoshiro(8),
+            AbstractMCMC.LogDensityModel(PGTestDensity(n + 1)), spl
+        )
         @test ext.Distributions.logpdf(prior, x) == 0
         # Two variables in the PGBART block are refused.
-        @test_throws Exception Turing.sample(Xoshiro(9), model,
-            Gibbs((:f, :v) => externalsampler(PGBART(prior))), 2; progress = false)
+        @test_throws Exception Turing.sample(
+            Xoshiro(9), model,
+            Gibbs((:f, :v) => externalsampler(PGBART(prior))), 2; progress = false
+        )
     end
 end

@@ -92,13 +92,17 @@ end
 function write_workload(dir, entry, data)
     mkpath(dir)
     names = ["x$j" for j in axes(data.X, 2)]
-    hashes = Dict("X" => _write(joinpath(dir, "X.tsv"), names, data.X),
+    hashes = Dict(
+        "X" => _write(joinpath(dir, "X.tsv"), names, data.X),
         "y" => _write(joinpath(dir, "y.tsv"), ["y"], reshape(data.y, :, 1)),
-        "probes" => _write(joinpath(dir, "probes.tsv"), names, data.probes))
+        "probes" => _write(joinpath(dir, "probes.tsv"), names, data.probes)
+    )
     declared = entry["data_sha256"]
     for (k, v) in hashes
-        v == declared[k] || error("$k of $(entry["id"]) does not have the SHA-256 the " *
-                                  "manifest declares ($v, declared $(declared[k]))")
+        v == declared[k] || error(
+            "$k of $(entry["id"]) does not have the SHA-256 the " *
+                "manifest declares ($v, declared $(declared[k]))"
+        )
     end
     return hashes
 end
@@ -119,8 +123,12 @@ function engine_version()
     exe = OracleRunner.rscript()
     exe === nothing && return nothing
     out = try
-        read(setenv(`$exe --no-save --no-restore -e "cat(tryCatch(as.character(utils::packageVersion('bartMachine')), error = function(e) 'NA'))"`,
-            environment()), String)
+        read(
+            setenv(
+                `$exe --no-save --no-restore -e "cat(tryCatch(as.character(utils::packageVersion('bartMachine')), error = function(e) 'NA'))"`,
+                environment()
+            ), String
+        )
     catch
         return nothing
     end
@@ -137,11 +145,19 @@ function run_engine(dir, settings::Vector{<:Pair})
     end
     exe = OracleRunner.rscript()
     log = IOBuffer()
-    process = run(pipeline(ignorestatus(setenv(`$exe --no-save --no-restore $ADAPTER $dir`,
-            environment())); stdout = log, stderr = log))
+    process = run(
+        pipeline(
+            ignorestatus(
+                setenv(
+                    `$exe --no-save --no-restore $ADAPTER $dir`,
+                    environment()
+                )
+            ); stdout = log, stderr = log
+        )
+    )
     text = String(take!(log))
     success(process) || error("the bartMachine adapter failed:\n$text")
-    realized = Dict{String,String}()
+    realized = Dict{String, String}()
     for line in eachline(joinpath(dir, "realized.tsv"))
         k, v = split(line, '\t'; limit = 2)
         realized[k] = v
@@ -156,10 +172,14 @@ function _read_table(path)
     return header, rows
 end
 
-_model_settings(entry) = (m = entry["model"];
-    ["alpha" => m["alpha"], "beta" => m["beta"], "k" => m["k"], "q" => m["q"],
-     "nu" => m["nu"], "ntrees" => m["ntrees"], "indicators" => m["indicators"] ? "true" : "false",
-     "xoshiro" => m["use_xoshiro"] ? "true" : "false"])
+_model_settings(entry) = (
+    m = entry["model"];
+    [
+        "alpha" => m["alpha"], "beta" => m["beta"], "k" => m["k"], "q" => m["q"],
+        "nu" => m["nu"], "ntrees" => m["ntrees"], "indicators" => m["indicators"] ? "true" : "false",
+        "xoshiro" => m["use_xoshiro"] ? "true" : "false",
+    ]
+)
 
 # Named series (chains × draws) of the engine's draws.
 function engine_series(dir, nprobes)
@@ -169,7 +189,7 @@ function engine_series(dir, nprobes)
     chains = maximum(chain)
     ndraw = count(==(1), chain)
     series(col) = permutedims(reshape(data[:, col], ndraw, chains))
-    out = Pair{String,Matrix{Float64}}[]
+    out = Pair{String, Matrix{Float64}}[]
     for q in 1:nprobes
         push!(out, "f(probe:$q)" => series(findfirst(==("f$q"), header)))
     end
@@ -184,7 +204,7 @@ end
 
 function julia_series(fit, probes)
     draws = predict(fit, [isnan(x) ? missing : x for x in probes]; draws = true)
-    out = Pair{String,Matrix{Float64}}[]
+    out = Pair{String, Matrix{Float64}}[]
     for q in axes(probes, 1)
         push!(out, "f(probe:$q)" => permutedims(draws[:, :, q]))
     end
@@ -201,11 +221,13 @@ _input(X) = [isnan(x) ? missing : x for x in X]
 
 function julia_fit(entry, data, chains, burn, nsave, seed; thin = 1)
     m = entry["model"]
-    return bart_mia(_input(data.X), data.y; ntrees = Int(m["ntrees"]), nburn = burn,
+    return bart_mia(
+        _input(data.X), data.y; ntrees = Int(m["ntrees"]), nburn = burn,
         nsave = nsave, nthin = thin, nchains = chains, seed = seed,
         missing_indicators = m["indicators"],
         k = Float64(m["k"]), alpha = Float64(m["alpha"]), beta = Float64(m["beta"]),
-        nu = Float64(m["nu"]), calibration_q = Float64(m["q"]))
+        nu = Float64(m["nu"]), calibration_q = Float64(m["q"])
+    )
 end
 
 """
@@ -223,11 +245,15 @@ function compare_workload(entry, plan_name, seed_label, outdir; manifest = manif
     dir = joinpath(outdir, "$(entry["id"])__$(plan_name)__$(seed_label)")
     data = workload(entry)
     write_workload(dir, entry, data)
-    settings = vcat(Pair{String,Any}["task" => "draws", "seed_label" => seed_label,
-        "chains" => chains, "burn" => burn, "nsave" => nsave],
-        thin == 1 ? Pair{String,Any}[] : Pair{String,Any}["thin" => thin],
-        haskey(plan, "java_heap") ? Pair{String,Any}["java_heap" => plan["java_heap"]] :
-        Pair{String,Any}[], _model_settings(entry))
+    settings = vcat(
+        Pair{String, Any}[
+            "task" => "draws", "seed_label" => seed_label,
+            "chains" => chains, "burn" => burn, "nsave" => nsave,
+        ],
+        thin == 1 ? Pair{String, Any}[] : Pair{String, Any}["thin" => thin],
+        haskey(plan, "java_heap") ? Pair{String, Any}["java_heap" => plan["java_heap"]] :
+            Pair{String, Any}[], _model_settings(entry)
+    )
     started = time()
     realized = run_engine(dir, settings)
     engine_seconds = time() - started
@@ -241,14 +267,18 @@ function compare_workload(entry, plan_name, seed_label, outdir; manifest = manif
     push!(eseries, "tree_size" => 1 .+ esplits ./ m)
     push!(jseries, "tree_size" => 1 .+ jsplits ./ m)
     policy = manifest["policy"]
-    comparison = OracleRunner.compare(jseries, eseries, entry["margins"], policy;
-        label_a = "julia", label_b = "bartmachine")
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    comparison = OracleRunner.compare(
+        jseries, eseries, entry["margins"], policy;
+        label_a = "julia", label_b = "bartmachine"
+    )
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => chains, "burn" => burn, "nsave" => nsave,
         "thin" => thin, "realized" => realized, "julia_columns" => fit.names,
         "julia_acceptance" => Dict(String(k) => v for (k, v) in pairs(acceptance_rates(fit))),
         "engine_seconds" => engine_seconds, "julia_seconds" => julia_seconds,
-        "comparison" => comparison)
+        "comparison" => comparison
+    )
 end
 
 # One run of each side's permutation selection with the settings of a
@@ -257,10 +287,14 @@ end
 const SELECTION_METHODS = ("local", "global_max", "global_se")
 
 function engine_selection(entry, spec, seed_label, dir)
-    settings = vcat(["task" => "selection", "seed_label" => seed_label,
-        "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
-        "npermutations" => spec["npermutations"], "ntrees_permute" => spec["ntrees_permute"],
-        "sel_alpha" => spec["alpha"]], _model_settings(entry))
+    settings = vcat(
+        [
+            "task" => "selection", "seed_label" => seed_label,
+            "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
+            "npermutations" => spec["npermutations"], "ntrees_permute" => spec["ntrees_permute"],
+            "sel_alpha" => spec["alpha"],
+        ], _model_settings(entry)
+    )
     run_engine(dir, settings)
     _, rows = _read_table(joinpath(dir, "selection.tsv"))
     selected = Dict(t => sort([String(r[2]) for r in rows if r[1] == t]) for t in SELECTION_METHODS)
@@ -274,14 +308,18 @@ function julia_selection(entry, data, spec, seed::Integer)
     m = entry["model"]
     # The engine's regression refits keep min(burn, 250) and max(100, nsave)
     # of the original fit (specification, "Settings of the refits").
-    sel = permutation_selection(_input(data.X), data.y;
+    sel = permutation_selection(
+        _input(data.X), data.y;
         nreplicates = Int(spec["nreplicates"]), npermutations = Int(spec["npermutations"]),
         ntrees = Int(spec["ntrees_permute"]), alpha = Float64(spec["alpha"]),
         nburn = min(Int(spec["burn"]), 250), nsave = max(100, Int(spec["nsave"])),
         missing_indicators = m["indicators"], k = Float64(m["k"]), beta = Float64(m["beta"]),
-        nu = Float64(m["nu"]), calibration_q = Float64(m["q"]), seed = seed)
-    selected = Dict("local" => sort(sel.var"local"), "global_max" => sort(sel.global_max),
-        "global_se" => sort(sel.global_se))
+        nu = Float64(m["nu"]), calibration_q = Float64(m["q"]), seed = seed
+    )
+    selected = Dict(
+        "local" => sort(sel.var"local"), "global_max" => sort(sel.global_max),
+        "global_se" => sort(sel.global_se)
+    )
     return selected, sel
 end
 
@@ -299,10 +337,12 @@ function selection_check(entry, seed_label, outdir; manifest = manifest())
     write_workload(dir, entry, data)
     engine, _ = engine_selection(entry, spec, seed_label, dir)
     julia, sel = julia_selection(entry, data, spec, parse(Int, seed_label))
-    return Dict{String,Any}("workload" => entry["id"], "engine" => engine, "julia" => julia,
+    return Dict{String, Any}(
+        "workload" => entry["id"], "engine" => engine, "julia" => julia,
         "agree" => Dict(t => engine[t] == julia[t] for t in keys(engine)),
         "julia_observed" => Dict(zip(sel.names, sel.observed)),
-        "julia_multiplier" => sel.global_se_multiplier)
+        "julia_multiplier" => sel.global_se_multiplier
+    )
 end
 
 # ─── Selection frequency (amendment 3) ──────────────────────────────────────
@@ -369,15 +409,19 @@ the declared interval rule on the difference of proportions (package minus
 engine). `sides` limits the runs to "engine" or "julia" (both by default);
 the comparison is made only when both sides ran.
 """
-function selection_frequency(entry, outdir; manifest = manifest(), sides = ("engine", "julia"),
-    log = stderr)
+function selection_frequency(
+        entry, outdir; manifest = manifest(), sides = ("engine", "julia"),
+        log = stderr
+    )
     spec = manifest["selection_frequency"]
     labels = frequency_seed_labels(spec)
     R = length(labels)
     data = workload(entry)
     names = ["x$j" for j in axes(data.X, 2)]
-    counts = Dict(side => Dict(t => Dict(c => 0 for c in names) for t in SELECTION_METHODS)
-                  for side in sides)
+    counts = Dict(
+        side => Dict(t => Dict(c => 0 for c in names) for t in SELECTION_METHODS)
+            for side in sides
+    )
     observed = Dict(side => Dict(c => 0.0 for c in names) for side in sides)
     seconds = Dict(side => 0.0 for side in sides)
     runs = Dict(side => Any[] for side in sides)
@@ -399,32 +443,44 @@ function selection_frequency(entry, outdir; manifest = manifest(), sides = ("eng
             observed[side][c] += obs[c] / R
         end
         push!(runs[side], Dict("seed_label" => label, "selected" => selected))
-        r % 25 == 0 && println(log, "  ", side, " repetition ", r, " of ", R, " (",
-            round(seconds[side]; digits = 1), " s)")
+        r % 25 == 0 && println(
+            log, "  ", side, " repetition ", r, " of ", R, " (",
+            round(seconds[side]; digits = 1), " s)"
+        )
     end
-    out = Dict{String,Any}("workload" => entry["id"], "repetitions" => R,
+    out = Dict{String, Any}(
+        "workload" => entry["id"], "repetitions" => R,
         "seed_labels" => [first(labels), last(labels)], "counts" => counts,
-        "mean_observed_proportion" => observed, "seconds" => seconds, "runs" => runs)
+        "mean_observed_proportion" => observed, "seconds" => seconds, "runs" => runs
+    )
     if all(in(sides), ("engine", "julia"))
         z, margin = Float64(spec["z"]), Float64(spec["margin"])
         rows = Any[]
         for t in SELECTION_METHODS, c in names
             xj, xe = counts["julia"][t][c], counts["engine"][t][c]
             lo, hi = newcombe(xj, R, xe, R, z)
-            push!(rows, Dict("method" => t, "column" => c, "julia" => xj / R,
-                "engine" => xe / R, "difference" => (xj - xe) / R, "lower" => lo,
-                "upper" => hi, "verdict" => frequency_verdict(lo, hi, margin)))
+            push!(
+                rows, Dict(
+                    "method" => t, "column" => c, "julia" => xj / R,
+                    "engine" => xe / R, "difference" => (xj - xe) / R, "lower" => lo,
+                    "upper" => hi, "verdict" => frequency_verdict(lo, hi, margin)
+                )
+            )
         end
-        methods = Dict{String,Any}()
+        methods = Dict{String, Any}()
         for t in SELECTION_METHODS
             v = [row["verdict"] for row in rows if row["method"] == t]
-            methods[t] = Dict("verdict" => any(==("fail"), v) ? "fail" :
-                                          all(==("pass"), v) ? "pass" : "inconclusive",
+            methods[t] = Dict(
+                "verdict" => any(==("fail"), v) ? "fail" :
+                    all(==("pass"), v) ? "pass" : "inconclusive",
                 "counts" => Dict(k => count(==(k), v) for k in ("pass", "fail", "inconclusive")),
-                "expected" => spec["expected"][t])
+                "expected" => spec["expected"][t]
+            )
         end
-        out["comparison"] = Dict("margin" => margin, "z" => z, "rows" => rows,
-            "methods" => methods)
+        out["comparison"] = Dict(
+            "margin" => margin, "z" => z, "rows" => rows,
+            "methods" => methods
+        )
     end
     return out
 end
@@ -441,35 +497,45 @@ function interaction_check(entry, seed_label, outdir; manifest = manifest())
     dir = joinpath(outdir, "$(entry["id"])__interaction__$(seed_label)")
     data = workload(entry)
     write_workload(dir, entry, data)
-    settings = vcat(["task" => "interaction", "seed_label" => seed_label,
-        "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
-        "ntrees_bottleneck" => spec["ntrees_bottleneck"]], _model_settings(entry))
+    settings = vcat(
+        [
+            "task" => "interaction", "seed_label" => seed_label,
+            "burn" => spec["burn"], "nsave" => spec["nsave"], "nreplicates" => spec["nreplicates"],
+            "ntrees_bottleneck" => spec["ntrees_bottleneck"],
+        ], _model_settings(entry)
+    )
     run_engine(dir, settings)
     _, rows = _read_table(joinpath(dir, "interaction.tsv"))
     reps = Int(spec["nreplicates"])
     # The engine stores each unordered pair in one cell; the sum of the two
     # cells of a pair is its count.
-    engine = Dict{Tuple{String,String},Float64}()
+    engine = Dict{Tuple{String, String}, Float64}()
     for r in rows
         a, b = String(r[2]), String(r[3])
         key = a <= b ? (a, b) : (b, a)
         engine[key] = get(engine, key, 0.0) + parse(Float64, r[4]) / reps
     end
     m = entry["model"]
-    res = interaction_detection(_input(data.X), data.y; nreplicates = reps,
+    res = interaction_detection(
+        _input(data.X), data.y; nreplicates = reps,
         ntrees = Int(spec["ntrees_bottleneck"]), nburn = Int(spec["burn"]),
         nsave = Int(spec["nsave"]), missing_indicators = m["indicators"],
-        seed = parse(Int, seed_label))
-    julia = Dict{Tuple{String,String},Float64}()
+        seed = parse(Int, seed_label)
+    )
+    julia = Dict{Tuple{String, String}, Float64}()
     for r in res.ranking
         key = r.a <= r.b ? (r.a, r.b) : (r.b, r.a)
         julia[key] = r.mean
     end
     top(d) = first(sort([(k, v) for (k, v) in d if k[1] != k[2]]; by = x -> -x[2]))[1]
-    return Dict{String,Any}("workload" => entry["id"], "engine_top" => collect(top(engine)),
+    return Dict{String, Any}(
+        "workload" => entry["id"], "engine_top" => collect(top(engine)),
         "julia_top" => collect(top(julia)), "agree" => top(engine) == top(julia),
-        "pairs" => [Dict("pair" => collect(k), "engine" => v, "julia" => get(julia, k, NaN))
-                    for (k, v) in sort(collect(engine); by = x -> -x[2])])
+        "pairs" => [
+            Dict("pair" => collect(k), "engine" => v, "julia" => get(julia, k, NaN))
+                for (k, v) in sort(collect(engine); by = x -> -x[2])
+        ]
+    )
 end
 
 end # module BMEquivalence

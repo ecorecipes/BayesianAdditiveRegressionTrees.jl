@@ -31,7 +31,7 @@ const M5P_Z = 5.0
 # error is below the first omitted term (below 1e-40 relative at a = 30
 # with 12 terms).
 function m5p_truncated_moments(a::Float64)
-    setprecision(BigFloat, 256) do
+    return setprecision(BigFloat, 256) do
         A = big(a)
         h = if a < 30
             phi = exp(-A^2 / 2) / sqrt(2 * big(pi))
@@ -50,12 +50,18 @@ function m5p_truncated_moments(a::Float64)
     end
 end
 
-function m5p_probit_case(name, X, labels, probes; m, offset, k = 2.0, max_depth = nothing,
-    alpha = 0.95, beta = 1.0)
-    sampler = BARTSampler(X, labels; outcome = ProbitOutcome(; offset = offset),
-        ntrees = m, k = k, max_depth = max_depth, alpha = alpha, beta = beta, seed = 0)
-    support = TreeReference.Support(Matrix{Float64}(X), deepcopy(sampler.data.cutpoints),
-        alpha, beta, max_depth, 1, ones(size(X, 2)))
+function m5p_probit_case(
+        name, X, labels, probes; m, offset, k = 2.0, max_depth = nothing,
+        alpha = 0.95, beta = 1.0
+    )
+    sampler = BARTSampler(
+        X, labels; outcome = ProbitOutcome(; offset = offset),
+        ntrees = m, k = k, max_depth = max_depth, alpha = alpha, beta = beta, seed = 0
+    )
+    support = TreeReference.Support(
+        Matrix{Float64}(X), deepcopy(sampler.data.cutpoints),
+        alpha, beta, max_depth, 1, ones(size(X, 2))
+    )
     tau2 = (3 / (k * sqrt(m)))^2
     bits = Bool.(labels)
     # Quadrature panels (16 nodes each); the finer rule must agree.
@@ -65,20 +71,28 @@ function m5p_probit_case(name, X, labels, probes; m, offset, k = 2.0, max_depth 
     # reference error under 1e-6 moves a comparison by less than 0.001 of a
     # standard error.
     panels = m == 1 ? (40, 80) : (8, 12)
-    reference = ProbitReference.posterior(support, bits, offset, tau2, m, probes;
-        nodes = panels[1])
-    fine = ProbitReference.posterior(support, bits, offset, tau2, m, probes;
-        nodes = panels[2])
-    quadrature_tol = m == 1 ? 1e-12 : 1e-6
-    return (name = name, X = X, labels = labels, probes = probes, m = m, offset = offset,
+    reference = ProbitReference.posterior(
+        support, bits, offset, tau2, m, probes;
+        nodes = panels[1]
+    )
+    fine = ProbitReference.posterior(
+        support, bits, offset, tau2, m, probes;
+        nodes = panels[2]
+    )
+    quadrature_tol = m == 1 ? 1.0e-12 : 1.0e-6
+    return (
+        name = name, X = X, labels = labels, probes = probes, m = m, offset = offset,
         k = k, max_depth = max_depth, alpha = alpha, beta = beta, reference = reference,
-        fine = fine, tau2 = tau2, quadrature_tol = quadrature_tol)
+        fine = fine, tau2 = tau2, quadrature_tol = quadrature_tol,
+    )
 end
 
 function m5p_chain(case, seed; batch_length)
-    sampler = BARTSampler(case.X, case.labels; outcome = ProbitOutcome(; offset = case.offset),
+    sampler = BARTSampler(
+        case.X, case.labels; outcome = ProbitOutcome(; offset = case.offset),
         ntrees = case.m, k = case.k, max_depth = case.max_depth, alpha = case.alpha,
-        beta = case.beta, seed = seed)
+        beta = case.beta, seed = seed
+    )
     reference = case.reference
     tree_index = Dict(TreeReference.key(tree) => i for (i, tree) in enumerate(reference.trees))
     state_index = Dict(state => i for (i, state) in enumerate(reference.states))
@@ -93,7 +107,7 @@ function m5p_chain(case, seed; batch_length)
             means[batch, state_index[state]] += 1
             f = predict(sampler, case.probes)
             for q in 1:nprobes
-                means[batch, nstates+q] += ProbitReference.normal_cdf(case.offset + f[q])
+                means[batch, nstates + q] += ProbitReference.normal_cdf(case.offset + f[q])
             end
         end
     end
@@ -103,15 +117,17 @@ function m5p_chain(case, seed; batch_length)
 end
 
 function m5p_logloss(p, y)
-    return -sum(yi == 1 ? log(max(pi, 1e-15)) : log(max(1 - pi, 1e-15))
-                for (pi, yi) in zip(p, y)) / length(y)
+    return -sum(
+        yi == 1 ? log(max(pi, 1.0e-15)) : log(max(1 - pi, 1.0e-15))
+            for (pi, yi) in zip(p, y)
+    ) / length(y)
 end
 
 @testset "Probit outcome" begin
 
     @testset "truncated normal: analytic moments and far tails" begin
         n = 200_000
-        for (index, a) in enumerate((-6.0, -1.0, 0.0, 0.3, 1.0, 3.0, 8.0, 40.0, 1e3, 1e8))
+        for (index, a) in enumerate((-6.0, -1.0, 0.0, 0.3, 1.0, 3.0, 8.0, 40.0, 1.0e3, 1.0e8))
             rng = StableRNG(100 + index)
             # The excess over `a` is drawn directly, so that the far-tail
             # draws keep their digits (a + excess rounds to a at a = 1e8).
@@ -122,15 +138,15 @@ end
             moments = m3_moments(d)
             expected_mean = Float64(exact.mean - big(a))
             @test abs(moments.mean - expected_mean) <= M5P_Z * moments.mean_se
-            @test moments.mean_se <= 0.01 * max(expected_mean, 1e-300) + 1e-3 * (a <= 0)
+            @test moments.mean_se <= 0.01 * max(expected_mean, 1.0e-300) + 1.0e-3 * (a <= 0)
             @test abs(moments.variance - Float64(exact.variance)) <=
-                  M5P_Z * moments.variance_se
+                M5P_Z * moments.variance_se
         end
         # The latent of a label: above zero for one, at or below zero for zero.
         rng = StableRNG(7)
         @test all(BART._draw_probit_latent(rng, true, -40.0) > 0 for _ in 1:1000)
         @test all(BART._draw_probit_latent(rng, false, 40.0) <= 0 for _ in 1:1000)
-        @test all(BART._draw_probit_latent(rng, false, 1e9) <= 0 for _ in 1:1000)
+        @test all(BART._draw_probit_latent(rng, false, 1.0e9) <= 0 for _ in 1:1000)
     end
 
     @testset "configuration, labels and offset" begin
@@ -144,14 +160,20 @@ end
         @test sampler.tau2 ≈ (3 / (2 * sqrt(50)))^2
         @test sampler.sigma2 == 1
         @test isnan(sampler.sigest) && sampler.sigest_method === :not_applicable
-        @test BARTSampler(X, Bool.(y); outcome = ProbitOutcome(; offset = 0.2),
-            seed = 1).model.offset == 0.2
-        @test_throws ArgumentError BARTSampler(X, [0, 1, 2, 0, 1, 1, 0, 0, 1, 1];
-            outcome = ProbitOutcome())
+        @test BARTSampler(
+            X, Bool.(y); outcome = ProbitOutcome(; offset = 0.2),
+            seed = 1
+        ).model.offset == 0.2
+        @test_throws ArgumentError BARTSampler(
+            X, [0, 1, 2, 0, 1, 1, 0, 0, 1, 1];
+            outcome = ProbitOutcome()
+        )
         @test_throws ArgumentError BARTSampler(X, fill(1, 10); outcome = ProbitOutcome())
         @test_throws ArgumentError BARTSampler(X, y; outcome = ProbitOutcome(), sigest = 1.0)
-        @test_throws BART.NotImplementedError BARTSampler(X, y; outcome = ProbitOutcome(),
-            weights = ones(10))
+        @test_throws BART.NotImplementedError BARTSampler(
+            X, y; outcome = ProbitOutcome(),
+            weights = ones(10)
+        )
         # The latent variance is never sampled.
         sample!(sampler, 20)
         @test sampler.sigma2 == 1 && validate_sampler(sampler)
@@ -160,13 +182,17 @@ end
         @test startswith(BART._canonical_string(config), "{\"format\":\"bart-probit-model/1\"")
         other = BARTSampler(X, y; outcome = ProbitOutcome(; offset = 0.0), seed = 1).model
         @test model_fingerprint(config) != model_fingerprint(other)
-        @test_throws ArgumentError GaussianModelConfig(; response_offset = 0.0,
+        @test_throws ArgumentError GaussianModelConfig(;
+            response_offset = 0.0,
             response_scale = 1.0, sigest_transformed = 0.25, lambda = 0.012,
             cutpoints_sha256 = "0"^64, features_sha256 = "f"^64,
-            likelihood = :probit_bernoulli)
+            likelihood = :probit_bernoulli
+        )
 
-        fit = bart(X, y; outcome = ProbitOutcome(), ntrees = 5, nburn = 10, nsave = 20, seed = 3,
-            retain = (:trees, :fitted))
+        fit = bart(
+            X, y; outcome = ProbitOutcome(), ntrees = 5, nburn = 10, nsave = 20, seed = 3,
+            retain = (:trees, :fitted)
+        )
         @test fit.model isa ProbitModelConfig
         @test_throws ArgumentError sigma(fit)
         @test size(fit.sigma) == (0, 0)
@@ -192,19 +218,23 @@ end
     labels9 = [0, 0, 1, 0, 1, 1, 1, 1, 0]
     probes9 = reshape([-1.0, 1.2, 5.0], 3, 1)
     cases = [
-        m5p_probit_case("one tree, no depth limit", X9, labels9, probes9; m = 1,
-            offset = 0.3, k = 1.0),
-        m5p_probit_case("two trees, max_depth = 1", X9, labels9, probes9; m = 2,
-            offset = -0.2, k = 1.0, max_depth = 1),
+        m5p_probit_case(
+            "one tree, no depth limit", X9, labels9, probes9; m = 1,
+            offset = 0.3, k = 1.0
+        ),
+        m5p_probit_case(
+            "two trees, max_depth = 1", X9, labels9, probes9; m = 2,
+            offset = -0.2, k = 1.0, max_depth = 1
+        ),
     ]
 
     @testset "exact reference: $(case.name)" for case in cases
         # The quadrature has converged: doubling the panels changes nothing.
         @test maximum(abs, case.reference.probabilities .- case.fine.probabilities) <=
-              case.quadrature_tol
+            case.quadrature_tol
         @test maximum(abs, case.reference.probe_mean .- case.fine.probe_mean) <=
-              case.quadrature_tol
-        @test isapprox(sum(case.reference.probabilities), 1.0; atol = 1e-12)
+            case.quadrature_tol
+        @test isapprox(sum(case.reference.probabilities), 1.0; atol = 1.0e-12)
         exact = vcat(case.reference.probabilities, case.reference.probe_mean)
         worst = 0.0
         for seed in 1:2
@@ -212,14 +242,16 @@ end
             estimate, mcse = m3_batch_summary(means)
             for j in eachindex(exact)
                 @test mcse[j] < 0.01
-                exact[j] > 1e-3 && @test mcse[j] > 0
-                z = abs(estimate[j] - exact[j]) / max(mcse[j], 1e-12)
+                exact[j] > 1.0e-3 && @test mcse[j] > 0
+                z = abs(estimate[j] - exact[j]) / max(mcse[j], 1.0e-12)
                 worst = max(worst, z)
                 @test abs(estimate[j] - exact[j]) <= M5P_Z * mcse[j]
             end
         end
-        REFERENCE_MODE.progress && println(stderr, "  probit exact, ", case.name,
-            ": worst |z| ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  probit exact, ", case.name,
+            ": worst |z| ", round(worst; digits = 2)
+        )
     end
 
     @testset "simulated data: log loss and calibration" begin
@@ -234,8 +266,10 @@ end
             truth_test = [ProbitReference.normal_cdf(latent(view(Xtest, i, :))) for i in 1:ntest]
             y = Int.(rand(rng, n) .< truth)
             ytest = Int.(rand(rng, ntest) .< truth_test)
-            fit = bart(X, y; outcome = ProbitOutcome(), ntrees = 50, nburn = 300, nsave = 300,
-                seed = seed)
+            fit = bart(
+                X, y; outcome = ProbitOutcome(), ntrees = 50, nburn = 300, nsave = 300,
+                seed = seed
+            )
             estimate = predict(fit, Xtest)
             model_loss = m5p_logloss(estimate, ytest)
             base = sum(y) / n
@@ -251,18 +285,22 @@ end
             # mean estimate (about 4e-5 two-sided per bin under calibration).
             edges = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
             for b in 1:5
-                members = findall(p -> edges[b] <= p < edges[b+1] || (b == 5 && p == 1.0),
-                    estimate)
+                members = findall(
+                    p -> edges[b] <= p < edges[b + 1] || (b == 5 && p == 1.0),
+                    estimate
+                )
                 length(members) >= 50 || continue
                 predicted = sum(estimate[members]) / length(members)
                 observed = sum(ytest[members]) / length(members)
                 se = sqrt(predicted * (1 - predicted) / length(members))
                 @test abs(observed - predicted) <= 4.5 * se
             end
-            REFERENCE_MODE.progress && println(stderr, "  probit simulation seed ", seed,
+            REFERENCE_MODE.progress && println(
+                stderr, "  probit simulation seed ", seed,
                 ": log loss ", round(model_loss; digits = 4), " (oracle ",
                 round(oracle_loss; digits = 4), ", base rate ", round(base_loss; digits = 4),
-                ")")
+                ")"
+            )
         end
     end
 end

@@ -59,20 +59,27 @@ ERROR: ArgumentError: response scale must be positive, got 0.0
 [...]
 ```
 """
-struct ResponseTransform{T<:AbstractFloat}
+struct ResponseTransform{T <: AbstractFloat}
     offset::T
     scale::T
     kind::Symbol
 
     # The three-argument form is for the data layer, which records the kind
     # of a transform it fitted. Callers use the two-argument methods.
-    function ResponseTransform{T}(offset::Real, scale::Real, kind::Symbol) where {T<:AbstractFloat}
+    function ResponseTransform{T}(offset::Real, scale::Real, kind::Symbol) where {T <: AbstractFloat}
         kind in _TRANSFORM_KINDS ||
-            throw(ArgumentError("response transform kind must be one of " *
-                                "$(_list_options(_TRANSFORM_KINDS)), got $(repr(kind))"))
-        (offset isa Bool || scale isa Bool) && throw(ArgumentError(
-            "response offset and scale must be real numbers, got " *
-            "$(repr(offset)) and $(repr(scale))"))
+            throw(
+            ArgumentError(
+                "response transform kind must be one of " *
+                    "$(_list_options(_TRANSFORM_KINDS)), got $(repr(kind))"
+            )
+        )
+        (offset isa Bool || scale isa Bool) && throw(
+            ArgumentError(
+                "response offset and scale must be real numbers, got " *
+                    "$(repr(offset)) and $(repr(scale))"
+            )
+        )
         offset_t = T(offset) + zero(T)
         scale_t = T(scale)
         isfinite(offset_t) ||
@@ -85,13 +92,15 @@ struct ResponseTransform{T<:AbstractFloat}
     end
 end
 
-ResponseTransform{T}(offset::Real, scale::Real) where {T<:AbstractFloat} =
+ResponseTransform{T}(offset::Real, scale::Real) where {T <: AbstractFloat} =
     ResponseTransform{T}(offset, scale, :supplied_affine)
 ResponseTransform(offset::Real, scale::Real) = ResponseTransform{Float64}(offset, scale)
 
 function Base.show(io::IO, transform::ResponseTransform{T}) where {T}
-    print(io, "ResponseTransform{", T, "}(offset = ", transform.offset, ", scale = ",
-        transform.scale, ", kind = ", repr(transform.kind), ")")
+    print(
+        io, "ResponseTransform{", T, "}(offset = ", transform.offset, ", scale = ",
+        transform.scale, ", kind = ", repr(transform.kind), ")"
+    )
     return nothing
 end
 
@@ -206,7 +215,8 @@ julia> loglikelihood_to_original(ResponseTransform(0.0, exp(1.0)), -3.5, 10)
 ```
 """
 @inline function loglikelihood_to_original(
-    transform::ResponseTransform{T}, loglik::Real, n::Integer) where {T}
+        transform::ResponseTransform{T}, loglik::Real, n::Integer
+    ) where {T}
     n >= 0 || throw(ArgumentError("n must be nonnegative, got $(repr(n))"))
     return T(loglik) - T(n) * log(transform.scale)
 end
@@ -214,7 +224,7 @@ end
 # AGENTS.md, "Model, transformation and prior calibration": midpoint and range
 # are computed safely and an overflow is rejected, not replaced by another
 # transform. `y` is already finite.
-function _fit_response_transform(y::Vector{T}) where {T<:AbstractFloat}
+function _fit_response_transform(y::Vector{T}) where {T <: AbstractFloat}
     lo, hi = extrema(y)
     if lo == hi
         # Constant response: the offset is `y[1]` and the scale is one
@@ -224,9 +234,12 @@ function _fit_response_transform(y::Vector{T}) where {T<:AbstractFloat}
         return ResponseTransform{T}(y[1], one(T), :constant_response_unit_scale)
     end
     scale = hi - lo
-    isfinite(scale) || throw(ArgumentError(
-        "the range of y overflows $T: max(y) - min(y) is not finite for " *
-        "min(y) = $lo, max(y) = $hi; rescale the response or supply a response transform"))
+    isfinite(scale) || throw(
+        ArgumentError(
+            "the range of y overflows $T: max(y) - min(y) is not finite for " *
+                "min(y) = $lo, max(y) = $hi; rescale the response or supply a response transform"
+        )
+    )
     # `lo + hi` overflows only when both have the same sign and are huge; the
     # halved form is exact there. Otherwise the sum is the better-rounded form
     # (halving first would lose a bit for subnormal values).
@@ -242,30 +255,44 @@ function _check_real_eltype(name::AbstractString, E::Type)
     # than being routed or numerically encoded. `Bool <: Real`, and a Bool
     # column is a category, not a measurement.
     if Missing <: E
-        throw(ArgumentError(
-            "$name must not allow missing values, got element type $E" *
-            (name == "X" ? " (a matrix cannot carry the missing-value options; pass the " *
-                           "predictors as a Tables.jl table with missing_values = :impute " *
-                           "or :indicator, see PredictorMap, or use bart(X, y; " *
-                           "missing_values = :hotdeck))" : "")))
+        throw(
+            ArgumentError(
+                "$name must not allow missing values, got element type $E" *
+                    (
+                    name == "X" ? " (a matrix cannot carry the missing-value options; pass the " *
+                        "predictors as a Tables.jl table with missing_values = :impute " *
+                        "or :indicator, see PredictorMap, or use bart(X, y; " *
+                        "missing_values = :hotdeck))" : ""
+                )
+            )
+        )
     end
-    (E <: Real && E !== Bool) || throw(ArgumentError(
-        "$name must have a real, non-Bool element type, got element type $E"))
+    (E <: Real && E !== Bool) || throw(
+        ArgumentError(
+            "$name must have a real, non-Bool element type, got element type $E"
+        )
+    )
     return nothing
 end
 
 # Convert to `T`, normalize negative zero and reject anything nonfinite. A
 # value that is finite in its own type but overflows `T` is rejected too.
 @inline function _to_finite(::Type{T}, name::AbstractString, value, position) where {T}
-    (value isa Real && !(value isa Bool)) || throw(ArgumentError(
-        "$name must contain real numbers, got $(repr(value)) of type $(typeof(value)) " *
-        "at $position"))
+    (value isa Real && !(value isa Bool)) || throw(
+        ArgumentError(
+            "$name must contain real numbers, got $(repr(value)) of type $(typeof(value)) " *
+                "at $position"
+        )
+    )
     # `+ zero(T)` maps -0.0 to 0.0, so that two values that compare equal have
     # one representation: distinct-value detection and the cutpoint hash then
     # cannot tell them apart either.
     x = T(value) + zero(T)
-    isfinite(x) || throw(ArgumentError(
-        "$name must be finite as $T, got $(repr(value)) at $position"))
+    isfinite(x) || throw(
+        ArgumentError(
+            "$name must be finite as $T, got $(repr(value)) at $position"
+        )
+    )
     return x
 end
 
@@ -291,20 +318,31 @@ function _materialize_vector(::Type{T}, name::AbstractString, y::AbstractVector)
 end
 
 function _check_float_type(float_type)
-    float_type in _DATA_FLOAT_TYPES || throw(ArgumentError(
-        "float_type must be one of $(join(_DATA_FLOAT_TYPES, ", ")), got $(repr(float_type))"))
+    float_type in _DATA_FLOAT_TYPES || throw(
+        ArgumentError(
+            "float_type must be one of $(join(_DATA_FLOAT_TYPES, ", ")), got $(repr(float_type))"
+        )
+    )
     return float_type
 end
 
 function _check_feature_names(feature_names, p::Int)
     feature_names === nothing && return String["x$j" for j in 1:p]
-    feature_names isa AbstractVector || throw(ArgumentError(
-        "feature_names must be a vector of strings, got $(repr(feature_names)) " *
-        "of type $(typeof(feature_names))"))
-    length(feature_names) == p || throw(ArgumentError(
-        "feature_names must have one name per column of X ($p), got $(length(feature_names))"))
-    names = String[_check_label("feature name", name isa Symbol ? String(name) : name)
-                   for name in feature_names]
+    feature_names isa AbstractVector || throw(
+        ArgumentError(
+            "feature_names must be a vector of strings, got $(repr(feature_names)) " *
+                "of type $(typeof(feature_names))"
+        )
+    )
+    length(feature_names) == p || throw(
+        ArgumentError(
+            "feature_names must have one name per column of X ($p), got $(length(feature_names))"
+        )
+    )
+    names = String[
+        _check_label("feature name", name isa Symbol ? String(name) : name)
+            for name in feature_names
+    ]
     allunique(names) ||
         throw(ArgumentError("feature_names must be unique, got $(repr(names))"))
     return names
@@ -320,12 +358,12 @@ end
 # exactly when `b == nextfloat(a)` and no representable interior value
 # exists, the lower endpoint `a` is the threshold and its index is recorded.
 # A constant column yields no cutpoint and therefore no rule.
-function _midpoint_cutpoints(column::AbstractVector{T}) where {T<:AbstractFloat}
+function _midpoint_cutpoints(column::AbstractVector{T}) where {T <: AbstractFloat}
     values = sort(column)
     cutpoints = T[]
     lower_endpoint = Int[]
     for i in 2:length(values)
-        a, b = values[i-1], values[i]
+        a, b = values[i - 1], values[i]
         a == b && continue
         # `a + b` overflows only for two huge values of the same sign, where
         # halving first is exact.
@@ -345,21 +383,33 @@ end
 # predictor. Order is checked after conversion to `T`, because two distinct
 # `Float64` values can collapse to one `Float32`.
 function _supplied_cutpoints(::Type{T}, cutpoints, p::Int) where {T}
-    cutpoints isa AbstractVector || throw(ArgumentError(
-        "cutpoints must be a vector with one vector of cutpoints per column of X, " *
-        "got $(typeof(cutpoints))"))
-    length(cutpoints) == p || throw(ArgumentError(
-        "cutpoints must have one vector per column of X ($p), got $(length(cutpoints))"))
+    cutpoints isa AbstractVector || throw(
+        ArgumentError(
+            "cutpoints must be a vector with one vector of cutpoints per column of X, " *
+                "got $(typeof(cutpoints))"
+        )
+    )
+    length(cutpoints) == p || throw(
+        ArgumentError(
+            "cutpoints must have one vector per column of X ($p), got $(length(cutpoints))"
+        )
+    )
     grids = Vector{Vector{T}}(undef, p)
     for j in 1:p
         grid = cutpoints[j]
-        grid isa AbstractVector || throw(ArgumentError(
-            "cutpoints[$j] must be a vector of real numbers, got $(typeof(grid))"))
+        grid isa AbstractVector || throw(
+            ArgumentError(
+                "cutpoints[$j] must be a vector of real numbers, got $(typeof(grid))"
+            )
+        )
         converted = _materialize_vector(T, "cutpoints[$j]", grid)
         for k in 2:length(converted)
-            converted[k-1] < converted[k] || throw(ArgumentError(
-                "cutpoints[$j] must be strictly increasing as $T, got $(converted[k-1]) " *
-                "followed by $(converted[k]) at position $k"))
+            converted[k - 1] < converted[k] || throw(
+                ArgumentError(
+                    "cutpoints[$j] must be strictly increasing as $T, got $(converted[k - 1]) " *
+                        "followed by $(converted[k]) at position $k"
+                )
+            )
         end
         grids[j] = converted
     end
@@ -432,8 +482,11 @@ struct QuantileGrid
         return new(_check_integer("max_cutpoints", max_cutpoints; min = 1))
     end
 end
-QuantileGrid(max_cutpoints) = throw(ArgumentError(
-    "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"))
+QuantileGrid(max_cutpoints) = throw(
+    ArgumentError(
+        "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"
+    )
+)
 
 """
     UniformGrid(max_cutpoints)
@@ -467,10 +520,13 @@ struct UniformGrid
         return new(_check_integer("max_cutpoints", max_cutpoints; min = 1))
     end
 end
-UniformGrid(max_cutpoints) = throw(ArgumentError(
-    "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"))
+UniformGrid(max_cutpoints) = throw(
+    ArgumentError(
+        "max_cutpoints must be a positive integer, got $(repr(max_cutpoints))"
+    )
+)
 
-function _quantile_cutpoints(column::AbstractVector{T}, m::Int) where {T<:AbstractFloat}
+function _quantile_cutpoints(column::AbstractVector{T}, m::Int) where {T <: AbstractFloat}
     midpoints, lower_endpoint = _midpoint_cutpoints(column)
     length(midpoints) <= m && return midpoints, lower_endpoint
     sorted = sort(column)
@@ -489,7 +545,7 @@ function _quantile_cutpoints(column::AbstractVector{T}, m::Int) where {T<:Abstra
     return midpoints[selected], lower
 end
 
-function _uniform_cutpoints(column::AbstractVector{T}, m::Int) where {T<:AbstractFloat}
+function _uniform_cutpoints(column::AbstractVector{T}, m::Int) where {T <: AbstractFloat}
     midpoints, lower_endpoint = _midpoint_cutpoints(column)
     length(midpoints) <= m && return midpoints, lower_endpoint
     lo, hi = extrema(column)
@@ -522,7 +578,7 @@ function _training_cutpoints(X::Matrix{T}, rule) where {T}
         end
     end
     source = rule isa QuantileGrid ? :training_quantiles :
-             rule isa UniformGrid ? :training_uniform : :training_midpoints
+        rule isa UniformGrid ? :training_uniform : :training_midpoints
     return grids, lower_endpoint, source
 end
 
@@ -556,7 +612,7 @@ function _bin_type(max_cutpoints::Integer)
     return UInt64
 end
 
-function _bin_matrix(::Type{B}, X::Matrix{T}, grids::Vector{Vector{T}}) where {B,T}
+function _bin_matrix(::Type{B}, X::Matrix{T}, grids::Vector{Vector{T}}) where {B, T}
     n, p = size(X)
     bins = Matrix{B}(undef, n, p)
     for j in 1:p
@@ -728,7 +784,7 @@ ERROR: ArgumentError: y must be finite as Float64, got NaN at 3
 [...]
 ```
 """
-struct BARTData{T<:AbstractFloat,B<:Unsigned}
+struct BARTData{T <: AbstractFloat, B <: Unsigned}
     y::Vector{T}
     bins::Matrix{B}
     cutpoints::Vector{Vector{T}}
@@ -740,31 +796,48 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
     features_sha256::String
     preprocessing::PredictorMap
 
-    function BARTData(X::AbstractMatrix, y::AbstractVector;
-        float_type = Float64, cutpoints = nothing, response_transform = nothing,
-        feature_names = nothing, preprocessing = nothing)
+    function BARTData(
+            X::AbstractMatrix, y::AbstractVector;
+            float_type = Float64, cutpoints = nothing, response_transform = nothing,
+            feature_names = nothing, preprocessing = nothing
+        )
         T = _check_float_type(float_type)
         n, p = size(X)
-        n >= 1 || throw(ArgumentError(
-            "X must have at least one row, got size $(size(X))"))
-        length(y) == n || throw(ArgumentError(
-            "y must have one element per row of X ($n), got length $(length(y))"))
+        n >= 1 || throw(
+            ArgumentError(
+                "X must have at least one row, got size $(size(X))"
+            )
+        )
+        length(y) == n || throw(
+            ArgumentError(
+                "y must have one element per row of X ($n), got length $(length(y))"
+            )
+        )
         X_t = _materialize_matrix(T, "X", X)
         y_t = _materialize_vector(T, "y", y)
         map = if preprocessing === nothing
             _plain_predictor_map(_check_feature_names(feature_names, p), X_t)
         elseif preprocessing isa PredictorMap
-            feature_names === nothing || throw(ArgumentError(
-                "feature_names must be nothing when a preprocessing map is supplied, whose " *
-                "column names are the feature names; got $(repr(feature_names))"))
-            length(preprocessing.column_names) == p || throw(ArgumentError(
-                "the preprocessing map has $(length(preprocessing.column_names)) model " *
-                "columns, but X has $p"))
+            feature_names === nothing || throw(
+                ArgumentError(
+                    "feature_names must be nothing when a preprocessing map is supplied, whose " *
+                        "column names are the feature names; got $(repr(feature_names))"
+                )
+            )
+            length(preprocessing.column_names) == p || throw(
+                ArgumentError(
+                    "the preprocessing map has $(length(preprocessing.column_names)) model " *
+                        "columns, but X has $p"
+                )
+            )
             preprocessing
         else
-            throw(ArgumentError(
-                "preprocessing must be nothing or a PredictorMap, got " *
-                "$(repr(preprocessing)) of type $(typeof(preprocessing))"))
+            throw(
+                ArgumentError(
+                    "preprocessing must be nothing or a PredictorMap, got " *
+                        "$(repr(preprocessing)) of type $(typeof(preprocessing))"
+                )
+            )
         end
         names = copy(map.column_names)
 
@@ -773,23 +846,31 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
         elseif response_transform isa ResponseTransform
             # Whatever its history, a transform passed in was not fitted to
             # this response, so it is recorded as supplied.
-            ResponseTransform{T}(response_transform.offset, response_transform.scale,
-                :supplied_affine)
+            ResponseTransform{T}(
+                response_transform.offset, response_transform.scale,
+                :supplied_affine
+            )
         else
-            throw(ArgumentError(
-                "response_transform must be nothing or a ResponseTransform, got " *
-                "$(repr(response_transform)) of type $(typeof(response_transform))"))
+            throw(
+                ArgumentError(
+                    "response_transform must be nothing or a ResponseTransform, got " *
+                        "$(repr(response_transform)) of type $(typeof(response_transform))"
+                )
+            )
         end
         y_star = Vector{T}(undef, n)
         for i in 1:n
             value = transform_response(transform, y_t[i])
-            isfinite(value) || throw(ArgumentError(
-                "the transformed response is not finite as $T for y = $(y_t[i]) at $i " *
-                "with offset $(transform.offset) and scale $(transform.scale)"))
+            isfinite(value) || throw(
+                ArgumentError(
+                    "the transformed response is not finite as $T for y = $(y_t[i]) at $i " *
+                        "with offset $(transform.offset) and scale $(transform.scale)"
+                )
+            )
             y_star[i] = value
         end
 
-        if cutpoints === nothing || cutpoints isa Union{MidpointGrid,QuantileGrid,UniformGrid}
+        if cutpoints === nothing || cutpoints isa Union{MidpointGrid, QuantileGrid, UniformGrid}
             grids, lower_endpoint, source = _training_cutpoints(X_t, cutpoints)
         else
             grids = _supplied_cutpoints(T, cutpoints, p)
@@ -799,58 +880,90 @@ struct BARTData{T<:AbstractFloat,B<:Unsigned}
 
         B = _bin_type(maximum(length, grids; init = 0))
         bins = _bin_matrix(B, X_t, grids)
-        return new{T,B}(y_star, bins, grids, lower_endpoint, transform, names, source,
+        return new{T, B}(
+            y_star, bins, grids, lower_endpoint, transform, names, source,
             bytes2hex(sha256(_cutpoints_canonical_string(grids))),
-            _features_sha256(map), map)
+            _features_sha256(map), map
+        )
     end
 
     # Reassembly from stored fields (serialization.jl). The digests are
     # recomputed and must equal the stored ones, so a damaged or edited
     # record is rejected instead of loaded.
-    function BARTData{T,B}(::Val{:restore}, y::Vector{T}, bins::Matrix{B},
-        cutpoints::Vector{Vector{T}}, lower_endpoint::Vector{Vector{Int}},
-        transform::ResponseTransform{T}, names::Vector{String}, source::Symbol,
-        cutpoints_sha256::String, features_sha256::String,
-        map::PredictorMap) where {T<:AbstractFloat,B<:Unsigned}
+    function BARTData{T, B}(
+            ::Val{:restore}, y::Vector{T}, bins::Matrix{B},
+            cutpoints::Vector{Vector{T}}, lower_endpoint::Vector{Vector{Int}},
+            transform::ResponseTransform{T}, names::Vector{String}, source::Symbol,
+            cutpoints_sha256::String, features_sha256::String,
+            map::PredictorMap
+        ) where {T <: AbstractFloat, B <: Unsigned}
         size(bins, 1) == length(y) && size(bins, 2) == length(cutpoints) ==
             length(lower_endpoint) == length(names) == length(map.column_names) ||
             throw(ArgumentError("stored training data have inconsistent sizes"))
-        names == map.column_names || throw(ArgumentError(
-            "stored feature names differ from the stored preprocessing map"))
+        names == map.column_names || throw(
+            ArgumentError(
+                "stored feature names differ from the stored preprocessing map"
+            )
+        )
         bytes2hex(sha256(_cutpoints_canonical_string(cutpoints))) == cutpoints_sha256 ||
             throw(ArgumentError("stored cutpoints do not match their recorded digest"))
-        _features_sha256(map) == features_sha256 || throw(ArgumentError(
-            "stored preprocessing map does not match its recorded feature digest"))
-        return new{T,B}(y, bins, cutpoints, lower_endpoint, transform, names, source,
-            cutpoints_sha256, features_sha256, map)
+        _features_sha256(map) == features_sha256 || throw(
+            ArgumentError(
+                "stored preprocessing map does not match its recorded feature digest"
+            )
+        )
+        return new{T, B}(
+            y, bins, cutpoints, lower_endpoint, transform, names, source,
+            cutpoints_sha256, features_sha256, map
+        )
     end
 end
 
-_features_sha256(map::PredictorMap) = bytes2hex(sha256(_is_plain(map) ?
-    _features_canonical_string(map.column_names) : _preprocessing_canonical_string(map)))
+_features_sha256(map::PredictorMap) = bytes2hex(
+    sha256(
+        _is_plain(map) ?
+            _features_canonical_string(map.column_names) : _preprocessing_canonical_string(map)
+    )
+)
 
 # A table is encoded by a map fitted on it. Anything else gets a clear message
 # instead of a `MethodError` (a vector of vectors, a scalar response).
 function BARTData(X, y; kwargs...)
     if !(X isa AbstractMatrix) && Tables.istable(X) && y isa AbstractVector
-        haskey(kwargs, :preprocessing) && throw(ArgumentError(
-            "preprocessing cannot be passed with a table, whose map is fitted from its " *
-            "columns"))
-        map = PredictorMap(X; (key => kwargs[key] for key in keys(kwargs)
-                               if key in _PREPROCESSING_KEYWORDS)...)
-        return BARTData(encode_predictors(map, X), y; preprocessing = map,
-            (key => kwargs[key] for key in keys(kwargs)
-             if !(key in _PREPROCESSING_KEYWORDS))...)
+        haskey(kwargs, :preprocessing) && throw(
+            ArgumentError(
+                "preprocessing cannot be passed with a table, whose map is fitted from its " *
+                    "columns"
+            )
+        )
+        map = PredictorMap(
+            X; (
+                key => kwargs[key] for key in keys(kwargs)
+                    if key in _PREPROCESSING_KEYWORDS
+            )...
+        )
+        return BARTData(
+            encode_predictors(map, X), y; preprocessing = map,
+            (
+                key => kwargs[key] for key in keys(kwargs)
+                    if !(key in _PREPROCESSING_KEYWORDS)
+            )...
+        )
     end
-    throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
-        "$(typeof(X)) and $(typeof(y))"))
+    throw(
+        ArgumentError(
+            "X must be an AbstractMatrix (rows are observations) and y an AbstractVector, got " *
+                "$(typeof(X)) and $(typeof(y))"
+        )
+    )
 end
 
-function Base.show(io::IO, data::BARTData{T,B}) where {T,B}
+function Base.show(io::IO, data::BARTData{T, B}) where {T, B}
     n, p = size(data.bins)
-    print(io, "BARTData{", T, ", ", B, "}(", n, " observations, ", p, " predictors, ",
-        sum(length, data.cutpoints; init = 0), " cutpoints)")
+    print(
+        io, "BARTData{", T, ", ", B, "}(", n, " observations, ", p, " predictors, ",
+        sum(length, data.cutpoints; init = 0), " cutpoints)"
+    )
     return nothing
 end
 
@@ -891,14 +1004,20 @@ julia> bin_predictors(data, reshape([-10.0, 0.5, 0.6, 99.0], 4, 1))
 function bin_predictors(data::BARTData, X)
     # One method for every `X`, so that a non-matrix gets a clear message and
     # no second method can be ambiguous with this one.
-    X isa AbstractMatrix || throw(ArgumentError(
-        "X must be an AbstractMatrix (rows are observations), got $(typeof(X))"))
+    X isa AbstractMatrix || throw(
+        ArgumentError(
+            "X must be an AbstractMatrix (rows are observations), got $(typeof(X))"
+        )
+    )
     return _bin_new_predictors(data, X)
 end
 
-function _bin_new_predictors(data::BARTData{T,B}, X::AbstractMatrix) where {T,B}
+function _bin_new_predictors(data::BARTData{T, B}, X::AbstractMatrix) where {T, B}
     p = length(data.cutpoints)
-    size(X, 2) == p || throw(ArgumentError(
-        "X must have the $p columns of the training data, got size $(size(X))"))
+    size(X, 2) == p || throw(
+        ArgumentError(
+            "X must have the $p columns of the training data, got size $(size(X))"
+        )
+    )
     return _bin_matrix(B, _materialize_matrix(T, "X", X), data.cutpoints)
 end

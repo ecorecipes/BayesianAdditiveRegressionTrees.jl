@@ -9,8 +9,10 @@ _rate(accepted::Int, proposed::Int) = proposed == 0 ? NaN : accepted / proposed
 const _MOVE_KINDS = (:grow, :prune, :change, :swap)
 
 _move_kinds(names::Tuple) =
-    Tuple(kind for kind in _MOVE_KINDS
-          if Symbol(kind, :_proposed) in names && Symbol(kind, :_accepted) in names)
+    Tuple(
+    kind for kind in _MOVE_KINDS
+        if Symbol(kind, :_proposed) in names && Symbol(kind, :_accepted) in names
+)
 _move_kinds(counts::NamedTuple) = _move_kinds(keys(counts))
 
 # Generated so that the result type follows from the field names alone and
@@ -22,8 +24,14 @@ _move_kinds(counts::NamedTuple) = _move_kinds(keys(counts))
     rates = [:(_rate.($a, $p)) for (a, p) in zip(accepted, proposed)]
     total_accepted = foldl((a, b) -> :($a .+ $b), accepted)
     total_proposed = foldl((a, b) -> :($a .+ $b), proposed)
-    return :(NamedTuple{$((kinds..., :overall))}(($(rates...),
-        _rate.($total_accepted, $total_proposed))))
+    return :(
+        NamedTuple{$((kinds..., :overall))}(
+            (
+                $(rates...),
+                _rate.($total_accepted, $total_proposed),
+            )
+        )
+    )
 end
 
 """
@@ -198,41 +206,61 @@ julia> isequal(diagnostics.acceptance, acceptance_rates(fit))
 true
 ```
 """
-function convergence_diagnostics(fit::BARTFit; rhat_threshold = _RHAT_THRESHOLD,
-    ess_threshold = _ESS_THRESHOLD)
+function convergence_diagnostics(
+        fit::BARTFit; rhat_threshold = _RHAT_THRESHOLD,
+        ess_threshold = _ESS_THRESHOLD
+    )
     rhat_limit = _check_positive("rhat_threshold", rhat_threshold)
     ess_limit = _check_positive("ess_threshold", ess_threshold)
     acceptance = acceptance_rates(fit)
     draws = Float64.(fit.sigma)
     warnings = String[]
     if isempty(draws)
-        push!(warnings, "This model has no noise standard deviation, so the checks on sigma " *
-                        "do not apply; check functionals such as the predictions at fixed " *
-                        "probes (retain = :probes) across chains, for example with MCMCChains.")
-        return (computed = false, rhat = NaN, ess_bulk = NaN, ess_tail = NaN,
-            acceptance = acceptance, warnings = warnings)
+        push!(
+            warnings, "This model has no noise standard deviation, so the checks on sigma " *
+                "do not apply; check functionals such as the predictions at fixed " *
+                "probes (retain = :probes) across chains, for example with MCMCChains."
+        )
+        return (
+            computed = false, rhat = NaN, ess_bulk = NaN, ess_tail = NaN,
+            acceptance = acceptance, warnings = warnings,
+        )
     end
     if !applicable(_rhat_ess, draws)
-        push!(warnings, "R-hat and effective sample sizes were not computed: load " *
-                        "MCMCDiagnosticTools (`using MCMCDiagnosticTools`) to compute them.")
-        return (computed = false, rhat = NaN, ess_bulk = NaN, ess_tail = NaN,
-            acceptance = acceptance, warnings = warnings)
+        push!(
+            warnings, "R-hat and effective sample sizes were not computed: load " *
+                "MCMCDiagnosticTools (`using MCMCDiagnosticTools`) to compute them."
+        )
+        return (
+            computed = false, rhat = NaN, ess_bulk = NaN, ess_tail = NaN,
+            acceptance = acceptance, warnings = warnings,
+        )
     end
     rhat, ess_bulk, ess_tail = _rhat_ess(draws)
     if !(isfinite(rhat) && isfinite(ess_bulk) && isfinite(ess_tail))
-        push!(warnings, "R-hat or the effective sample sizes of sigma could not be computed " *
-                        "from $(size(draws, 1)) draws in $(size(draws, 2)) chain(s); save more " *
-                        "draws.")
+        push!(
+            warnings, "R-hat or the effective sample sizes of sigma could not be computed " *
+                "from $(size(draws, 1)) draws in $(size(draws, 2)) chain(s); save more " *
+                "draws."
+        )
     end
-    isfinite(rhat) && rhat > rhat_limit && push!(warnings,
+    isfinite(rhat) && rhat > rhat_limit && push!(
+        warnings,
         "R-hat of sigma is $(round(rhat; digits = 3)), above $rhat_limit: the chains " *
-        "disagree or have not mixed; run longer chains or more of them before using the fit.")
-    isfinite(ess_bulk) && ess_bulk < ess_limit && push!(warnings,
+            "disagree or have not mixed; run longer chains or more of them before using the fit."
+    )
+    isfinite(ess_bulk) && ess_bulk < ess_limit && push!(
+        warnings,
         "The bulk effective sample size of sigma is $(round(ess_bulk; digits = 1)), below " *
-        "$ess_limit: posterior means and intervals are imprecise; save more draws.")
-    isfinite(ess_tail) && ess_tail < ess_limit && push!(warnings,
+            "$ess_limit: posterior means and intervals are imprecise; save more draws."
+    )
+    isfinite(ess_tail) && ess_tail < ess_limit && push!(
+        warnings,
         "The tail effective sample size of sigma is $(round(ess_tail; digits = 1)), below " *
-        "$ess_limit: interval endpoints are imprecise; save more draws.")
-    return (computed = true, rhat = rhat, ess_bulk = ess_bulk, ess_tail = ess_tail,
-        acceptance = acceptance, warnings = warnings)
+            "$ess_limit: interval endpoints are imprecise; save more draws."
+    )
+    return (
+        computed = true, rhat = rhat, ess_bulk = ess_bulk, ess_tail = ess_tail,
+        acceptance = acceptance, warnings = warnings,
+    )
 end

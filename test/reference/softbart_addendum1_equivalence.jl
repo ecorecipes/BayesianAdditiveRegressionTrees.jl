@@ -35,10 +35,14 @@ function engine_version()
     executable = OracleRunner.rscript()
     executable === nothing && return nothing
     script = "cat(tryCatch(as.character(utils::packageVersion('SoftBart')), " *
-             "error = function(e) 'NA'))"
+        "error = function(e) 'NA'))"
     out = try
-        read(setenv(`$executable --no-save --no-restore -e $script`,
-                OracleRunner.adapter_environment()), String)
+        read(
+            setenv(
+                `$executable --no-save --no-restore -e $script`,
+                OracleRunner.adapter_environment()
+            ), String
+        )
     catch
         return nothing
     end
@@ -124,10 +128,14 @@ function workload(entry; check::Bool = true)
     else
         error("unknown generator $gen")
     end
-    check && d != entry["data_sha256"] && error("the generated data of $(entry["id"]) have " *
-        "digest $d, the manifest declares $(entry["data_sha256"])")
-    return (X = X, y = y, probes = probes, w = w, Z = Z, Zp = Zp, digest = d,
-        model = entry["model"], mode = entry["mode"])
+    check && d != entry["data_sha256"] && error(
+        "the generated data of $(entry["id"]) have " *
+            "digest $d, the manifest declares $(entry["data_sha256"])"
+    )
+    return (
+        X = X, y = y, probes = probes, w = w, Z = Z, Zp = Zp, digest = d,
+        model = entry["model"], mode = entry["mode"],
+    )
 end
 
 # The response the engine's softbart() samples on (its min/max map), which the
@@ -163,21 +171,29 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
     T = Int(m["ntrees"])
     u = unit(data)
     sh = sigma_hat(data)
-    tree = (ntrees = T, alpha = Float64(m["gamma"]), beta = Float64(m["beta"]),
+    tree = (
+        ntrees = T, alpha = Float64(m["gamma"]), beta = Float64(m["beta"]),
         width = Float64(m["width"]), bandwidth_rate = Float64(m["tau_rate"]),
-        update_bandwidth = m["update_tau"], sparse = true, sigma_hat = sh, proposal_max_leaves)
-    series = Dict{String,Matrix{Float64}}()
+        update_bandwidth = m["update_tau"], sparse = true, sigma_hat = sh, proposal_max_leaves,
+    )
+    series = Dict{String, Matrix{Float64}}()
     nq = size(data.probes, 1)
     if data.mode in ("softbart", "forest_ntrees")
         ys = engine_scaled(data.y)
         extra = data.mode == "softbart" ?
-            (weights = m["weighted"] ? data.w : nothing, temperature = Float64(m["temperature"]),
-             update_alpha = m["update_gamma"], update_beta = m["update_beta"],
-             update_bandwidth_rate = m["update_tau_mean"], update_sigma_mu = true) :
-            (update_ntrees = true, ntrees_probability = Float64(m["num_tree_prob"]),
-             update_sigma_mu = false)
-        fit = bart_soft(data.X, ys; tree..., sigma_mu = Float64(m["sigma_mu"]),
-            predictors = :identity, standardize = false, extra..., run...)
+            (
+                weights = m["weighted"] ? data.w : nothing, temperature = Float64(m["temperature"]),
+                update_alpha = m["update_gamma"], update_beta = m["update_beta"],
+                update_bandwidth_rate = m["update_tau_mean"], update_sigma_mu = true,
+            ) :
+            (
+                update_ntrees = true, ntrees_probability = Float64(m["num_tree_prob"]),
+                update_sigma_mu = false,
+            )
+        fit = bart_soft(
+            data.X, ys; tree..., sigma_mu = Float64(m["sigma_mu"]),
+            predictors = :identity, standardize = false, extra..., run...
+        )
         f = predict(fit, data.probes; draws = true)
         for q in 1:nq
             series["f(probe $q)"] = chains_by_draws(f[:, :, q]) ./ u
@@ -195,7 +211,7 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
         else
             series["ntrees"] = chains_by_draws(Float64.(fit.ntrees))
         end
-        return series, Dict{String,Any}(String(k) => v for (k, v) in fit.acceptance),
+        return series, Dict{String, Any}(String(k) => v for (k, v) in fit.acceptance),
             _caps(proposal_cap_events(fit))
     elseif data.mode == "embedded_weighted"
         # The embeddable forest: a SoftSampler driven one sweep per call, its
@@ -204,11 +220,13 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
         ys = engine_scaled(data.y)
         F = zeros(nchains, nsave, nq)
         S = zeros(nchains, nsave)
-        caps = Vector{Dict{Symbol,Int}}(undef, nchains)
+        caps = Vector{Dict{Symbol, Int}}(undef, nchains)
         Threads.@threads for c in 1:nchains
-            s = SoftSampler(data.X, ys; tree..., sigma_mu = Float64(m["sigma_mu"]),
+            s = SoftSampler(
+                data.X, ys; tree..., sigma_mu = Float64(m["sigma_mu"]),
                 predictors = :identity, standardize = false, seed = seed_label, chain = c,
-                sparse_start = nburn ÷ 2 + 1)
+                sparse_start = nburn ÷ 2 + 1
+            )
             for it in 1:(nburn + nthin * nsave)
                 set_response!(s, ys)
                 set_weights!(s, data.w; weight_convention = :precision)
@@ -225,8 +243,8 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
             series["f(probe $q)"] = F[:, :, q] ./ u
         end
         series["sigma2"] = S ./ u^2
-        return series, Dict{String,Any}(),
-            Dict{String,Any}(String(k) => [caps[c][k] for c in 1:nchains] for k in keys(caps[1]))
+        return series, Dict{String, Any}(),
+            Dict{String, Any}(String(k) => [caps[c][k] for c in 1:nchains] for k in keys(caps[1]))
     elseif data.mode == "vc"
         fit = bart_soft_varying(data.X, vec(data.Z), data.y; tree..., k = Float64(m["k"]), run...)
         V = varying_coefficients(fit, data.probes)
@@ -235,8 +253,12 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
             series["f(beta, probe $q)"] = permutedims(reshape(V[:, q, 2], nsave, nchains)) ./ u
         end
         series["sigma2"] = chains_by_draws(fit.sigma .^ 2) ./ u^2
-        return series, Dict{String,Any}("intercept" => Dict(String(k) => v
-            for (k, v) in fit.intercept.acceptance)), _caps(proposal_cap_events(fit))
+        return series, Dict{String, Any}(
+                "intercept" => Dict(
+                    String(k) => v
+                    for (k, v) in fit.intercept.acceptance
+                )
+            ), _caps(proposal_cap_events(fit))
     elseif data.mode == "gs"
         fit = bart_soft_partial_linear(data.X, data.Z, data.y; tree..., k = Float64(m["k"]), run...)
         mu = predict(fit, data.probes, data.Zp; draws = true)
@@ -247,7 +269,7 @@ function run_package(data, plan, seed_label; proposal_max_leaves = 256)
         for j in axes(data.Z, 2)
             series["coefficient[z$j]"] = chains_by_draws(fit.coefficients[:, :, j])
         end
-        return series, Dict{String,Any}(String(k) => v for (k, v) in fit.forest.acceptance),
+        return series, Dict{String, Any}(String(k) => v for (k, v) in fit.forest.acceptance),
             _caps(proposal_cap_events(fit))
     end
     error("unknown mode $(data.mode)")
@@ -255,13 +277,13 @@ end
 
 # Cap events as JSON: by kind, one count per chain (and by ensemble for the
 # varying-coefficient model).
-_caps(e::AbstractDict) = Dict{String,Any}(String(k) => v for (k, v) in e)
-_caps(e::NamedTuple) = Dict{String,Any}(String(k) => _caps(v) for (k, v) in pairs(e))
+_caps(e::AbstractDict) = Dict{String, Any}(String(k) => v for (k, v) in e)
+_caps(e::NamedTuple) = Dict{String, Any}(String(k) => _caps(v) for (k, v) in pairs(e))
 
 # ─── The engine's side ──────────────────────────────────────────────────────
 
 function _tsv(path, A)
-    open(path, "w") do io
+    return open(path, "w") do io
         for row in eachrow(A)
             println(io, join((repr(Float64(x)) for x in row), '\t'))
         end
@@ -297,11 +319,15 @@ function prepare_engine(data, plan, seed_label, dir)
         _tsv(joinpath(dir, "zprobes.tsv"), data.Zp)
     end
     mode = data.mode == "embedded_weighted" ? "forest_weighted" : data.mode
-    settings = Pair{String,Any}["mode" => mode, "burn" => plan["burn"],
+    settings = Pair{String, Any}[
+        "mode" => mode, "burn" => plan["burn"],
         "thin" => plan["thin"], "nsave" => plan["nsave"], "seed_label" => seed_label,
-        "ntrees" => m["ntrees"], "sigma_hat" => repr(sigma_hat(data))]
-    for key in ("gamma", "beta", "width", "tau_rate", "sigma_mu", "temperature", "k",
-        "num_tree_prob")
+        "ntrees" => m["ntrees"], "sigma_hat" => repr(sigma_hat(data)),
+    ]
+    for key in (
+            "gamma", "beta", "width", "tau_rate", "sigma_mu", "temperature", "k",
+            "num_tree_prob",
+        )
         haskey(m, key) && push!(settings, key => repr(Float64(m[key])))
     end
     for key in ("update_tau", "update_tau_mean", "update_beta", "update_gamma", "weighted")
@@ -323,10 +349,14 @@ it writes `draws_<a>.tsv` and `realized_<a>.tsv` there.
 function launch_engine(dir, a::Int, b::Int)
     executable = OracleRunner.rscript()
     log = joinpath(dir, "log_$a.txt")
-    command = setenv(`$executable --no-save --no-restore $SCRIPT $dir $a $b`,
-        OracleRunner.adapter_environment())
-    process = Base.run(pipeline(ignorestatus(command); stdout = log, stderr = log);
-        wait = false)
+    command = setenv(
+        `$executable --no-save --no-restore $SCRIPT $dir $a $b`,
+        OracleRunner.adapter_environment()
+    )
+    process = Base.run(
+        pipeline(ignorestatus(command); stdout = log, stderr = log);
+        wait = false
+    )
     return (process = process, first = a, log = log)
 end
 
@@ -345,7 +375,7 @@ which together hold `chains` chains (rows of the series in file order).
 function read_engine(data, plan, dir, firsts, chains::Int)
     header = nothing
     values = Vector{Vector{Float64}}()
-    realized = Dict{String,String}()
+    realized = Dict{String, String}()
     for first in sort(firsts)
         lines = readlines(joinpath(dir, "draws_$first.tsv"))
         header = split(lines[1], '\t')
@@ -359,12 +389,14 @@ function read_engine(data, plan, dir, firsts, chains::Int)
     end
     nsave = Int(plan["nsave"])
     length(values) == chains * nsave || error("the engine returned $(length(values)) draws")
-    col(name) = (c = findfirst(==(name), header); c === nothing && error("no column $name");
-        permutedims(reshape([row[c] for row in values], nsave, chains)))
+    col(name) = (
+        c = findfirst(==(name), header); c === nothing && error("no column $name");
+        permutedims(reshape([row[c] for row in values], nsave, chains))
+    )
     m = data.model
     u = unit(data)
     nq = size(data.probes, 1)
-    series = Dict{String,Matrix{Float64}}()
+    series = Dict{String, Matrix{Float64}}()
     if data.mode in ("softbart", "forest_ntrees", "embedded_weighted")
         for q in 1:nq
             series["f(probe $q)"] = col("probe_$q") ./ u
@@ -409,11 +441,13 @@ end
 # ─── The screen ─────────────────────────────────────────────────────────────
 
 function margin_for(name::AbstractString, margins::AbstractDict)
-    for (prefix, key) in (("sigma2", "sigma2"), ("f(", "mean_function_probe"),
-        ("tree_size", "tree_size"), ("variable_count", "variable_counts"),
-        ("tree_alpha", "tree_alpha"), ("tree_beta", "tree_beta"),
-        ("bandwidth_rate", "bandwidth_rate"), ("ntrees", "ntrees"),
-        ("coefficient", "coefficient"))
+    for (prefix, key) in (
+            ("sigma2", "sigma2"), ("f(", "mean_function_probe"),
+            ("tree_size", "tree_size"), ("variable_count", "variable_counts"),
+            ("tree_alpha", "tree_alpha"), ("tree_beta", "tree_beta"),
+            ("bandwidth_rate", "bandwidth_rate"), ("ntrees", "ntrees"),
+            ("coefficient", "coefficient"),
+        )
         startswith(name, prefix) && return Float64(margins[key])
     end
     error("no margin is declared for the functional $name")
@@ -426,33 +460,41 @@ function compare(a, b, margins, policy)
         sa = OracleRunner.summarize(a[name])
         sb = OracleRunner.summarize(b[name])
         r = OracleRunner.screen(sa, sb, margin_for(name, margins), policy)
-        push!(rows, Dict{String,Any}("functional" => name,
-            "delta" => OracleRunner._json_number(r.delta),
-            "combined_mcse" => OracleRunner._json_number(r.se), "margin" => r.margin,
-            "bound" => OracleRunner._json_number(r.bound),
-            "statistic" => OracleRunner._json_number(r.statistic), "verdict" => r.verdict,
-            "package" => OracleRunner._summary_dict(sa),
-            "softbart" => OracleRunner._summary_dict(sb)))
+        push!(
+            rows, Dict{String, Any}(
+                "functional" => name,
+                "delta" => OracleRunner._json_number(r.delta),
+                "combined_mcse" => OracleRunner._json_number(r.se), "margin" => r.margin,
+                "bound" => OracleRunner._json_number(r.bound),
+                "statistic" => OracleRunner._json_number(r.statistic), "verdict" => r.verdict,
+                "package" => OracleRunner._summary_dict(sa),
+                "softbart" => OracleRunner._summary_dict(sb)
+            )
+        )
     end
     verdicts = [row["verdict"] for row in rows]
     overall = isempty(rows) ? "inconclusive" : "fail" in verdicts ? "fail" :
-              all(==("pass"), verdicts) ? "pass" : "inconclusive"
-    return Dict{String,Any}("a" => "package", "b" => "softbart", "verdict" => overall,
+        all(==("pass"), verdicts) ? "pass" : "inconclusive"
+    return Dict{String, Any}(
+        "a" => "package", "b" => "softbart", "verdict" => overall,
         "functionals" => rows,
-        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts)))
+        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts))
+    )
 end
 
 """
 Run one workload with one plan: both sides (the engine's R processes run
 while the package samples), the screen and the realized settings.
 """
-function compare_workload(entry, plan_name, seed_label, dir; manifest = manifest(),
-    processes::Int = 4)
+function compare_workload(
+        entry, plan_name, seed_label, dir; manifest = manifest(),
+        processes::Int = 4
+    )
     plan = merge(manifest[plan_name], get(get(entry, "plans", Dict()), plan_name, Dict()))
-    margins = Dict{String,Any}(manifest["margins"])
+    margins = Dict{String, Any}(manifest["margins"])
     haskey(entry, "margins") && merge!(margins, entry["margins"])
     data = workload(entry)
-    policy = Dict{String,Any}(manifest["policy"])
+    policy = Dict{String, Any}(manifest["policy"])
     wdir = joinpath(dir, entry["id"])
     t0 = time()
     jobs = start_engine(data, plan, seed_label, wdir; processes)
@@ -460,14 +502,16 @@ function compare_workload(entry, plan_name, seed_label, dir; manifest = manifest
     t_package = time() - t0
     engine, realized = collect_engine(data, plan, wdir, jobs)
     t_all = time() - t0
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => plan["chains"], "burn" => plan["burn"],
         "thin" => plan["thin"], "nsave" => plan["nsave"], "data_sha256" => data.digest,
         "sigma_hat" => sigma_hat(data), "unit" => unit(data), "realized" => realized,
         "package_acceptance" => accept, "package_proposal_cap_events" => caps,
         "comparisons" => Dict("package_vs_engine" => compare(package, engine, margins, policy)),
         "expected" => entry["expected"], "package_seconds" => round(t_package; digits = 1),
-        "seconds" => round(t_all; digits = 1))
+        "seconds" => round(t_all; digits = 1)
+    )
 end
 
 end # module

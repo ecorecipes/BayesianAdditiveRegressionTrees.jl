@@ -59,34 +59,49 @@ struct StochTreeBCFConfig
     propensity_covariate::Symbol
 end
 
-function StochTreeBCFConfig(; num_trees_mu::Integer = 250, alpha_mu::Real = 0.95,
-    beta_mu::Real = 2.0, min_samples_leaf_mu::Integer = 5, max_depth_mu::Integer = 10,
-    sample_sigma2_leaf_mu::Bool = true, sigma2_leaf_shape_mu::Real = 3.0,
-    num_trees_tau::Integer = 100, alpha_tau::Real = 0.25, beta_tau::Real = 3.0,
-    min_samples_leaf_tau::Integer = 5, max_depth_tau::Integer = 5,
-    sample_sigma2_leaf_tau::Bool = false, sigma2_leaf_shape_tau::Real = 3.0,
-    standardize::Bool = true, sample_sigma2_global::Bool = true,
-    sigma2_global_shape::Real = 0.0, sigma2_global_scale::Real = 0.0,
-    propensity_covariate::Symbol = :prognostic, sample_intercept::Bool = false,
-    adaptive_coding::Bool = false)
-    sample_intercept && throw(ArgumentError(
-        "the profile covers sample_intercept = FALSE only: the engine draws the treatment " *
-        "intercept with R's rnorm, which the profile does not reproduce"))
-    adaptive_coding && throw(ArgumentError(
-        "the profile covers adaptive_coding = FALSE only: the engine draws the codings with " *
-        "R's rnorm, which the profile does not reproduce"))
-    propensity_covariate in (:prognostic, :none) || throw(ArgumentError(
-        "the profile covers propensity_covariate = :prognostic or :none, got " *
-        "$(repr(propensity_covariate))"))
+function StochTreeBCFConfig(;
+        num_trees_mu::Integer = 250, alpha_mu::Real = 0.95,
+        beta_mu::Real = 2.0, min_samples_leaf_mu::Integer = 5, max_depth_mu::Integer = 10,
+        sample_sigma2_leaf_mu::Bool = true, sigma2_leaf_shape_mu::Real = 3.0,
+        num_trees_tau::Integer = 100, alpha_tau::Real = 0.25, beta_tau::Real = 3.0,
+        min_samples_leaf_tau::Integer = 5, max_depth_tau::Integer = 5,
+        sample_sigma2_leaf_tau::Bool = false, sigma2_leaf_shape_tau::Real = 3.0,
+        standardize::Bool = true, sample_sigma2_global::Bool = true,
+        sigma2_global_shape::Real = 0.0, sigma2_global_scale::Real = 0.0,
+        propensity_covariate::Symbol = :prognostic, sample_intercept::Bool = false,
+        adaptive_coding::Bool = false
+    )
+    sample_intercept && throw(
+        ArgumentError(
+            "the profile covers sample_intercept = FALSE only: the engine draws the treatment " *
+                "intercept with R's rnorm, which the profile does not reproduce"
+        )
+    )
+    adaptive_coding && throw(
+        ArgumentError(
+            "the profile covers adaptive_coding = FALSE only: the engine draws the codings with " *
+                "R's rnorm, which the profile does not reproduce"
+        )
+    )
+    propensity_covariate in (:prognostic, :none) || throw(
+        ArgumentError(
+            "the profile covers propensity_covariate = :prognostic or :none, got " *
+                "$(repr(propensity_covariate))"
+        )
+    )
     general = (; standardize, sample_sigma2_global, sigma2_global_shape, sigma2_global_scale)
-    mu = StochTreeConfig(; num_trees = num_trees_mu, alpha = alpha_mu, beta = beta_mu,
+    mu = StochTreeConfig(;
+        num_trees = num_trees_mu, alpha = alpha_mu, beta = beta_mu,
         min_samples_leaf = min_samples_leaf_mu, max_depth = max_depth_mu,
         sample_sigma2_leaf = sample_sigma2_leaf_mu, sigma2_leaf_shape = sigma2_leaf_shape_mu,
-        general...)
-    tau = StochTreeConfig(; num_trees = num_trees_tau, alpha = alpha_tau, beta = beta_tau,
+        general...
+    )
+    tau = StochTreeConfig(;
+        num_trees = num_trees_tau, alpha = alpha_tau, beta = beta_tau,
         min_samples_leaf = min_samples_leaf_tau, max_depth = max_depth_tau,
         sample_sigma2_leaf = sample_sigma2_leaf_tau, sigma2_leaf_shape = sigma2_leaf_shape_tau,
-        general...)
+        general...
+    )
     return StochTreeBCFConfig(mu, tau, propensity_covariate)
 end
 
@@ -97,7 +112,8 @@ _with_weights(c::StochTreeConfig, w::Vector{Float64}) = StochTreeConfig(
     standardize = c.standardize, sample_sigma2_global = c.sample_sigma2_global,
     sigma2_global_shape = c.sigma2_global_shape, sigma2_global_scale = c.sigma2_global_scale,
     sample_sigma2_leaf = c.sample_sigma2_leaf, sigma2_leaf_shape = c.sigma2_leaf_shape,
-    variable_weights = w)
+    variable_weights = w
+)
 
 """
     stochtree_bcf_variable_weights(p, propensity_covariate)
@@ -131,16 +147,22 @@ response. The prognostic forest's leaf scale starts at `2v / m_mu` with prior
 scale `v / m_mu`; the treatment forest's at `0.5 v / m_tau` with prior scale
 `v / (2 m_tau)`; its starting value is zero.
 """
-function stochtree_bcf_calibrate(profile::StochTree, config::StochTreeBCFConfig,
-    y::AbstractVector{<:Real})
+function stochtree_bcf_calibrate(
+        profile::StochTree, config::StochTreeBCFConfig,
+        y::AbstractVector{<:Real}
+    )
     base = stochtree_calibrate(profile, config.mu, y)
     v = _stochtree_var(base.resid)
     m_mu = config.mu.num_trees
     m_tau = config.tau.num_trees
-    mu = StochTreeCalibration(base.outcome_mean, base.outcome_scale, base.resid,
-        base.init_value, 1.0 * v, 2.0 * v / m_mu, config.mu.sigma2_leaf_shape, v / m_mu)
-    tau = StochTreeCalibration(base.outcome_mean, base.outcome_scale, base.resid, 0.0,
-        1.0 * v, 0.5 * v / m_tau, config.tau.sigma2_leaf_shape, v / (2 * m_tau))
+    mu = StochTreeCalibration(
+        base.outcome_mean, base.outcome_scale, base.resid,
+        base.init_value, 1.0 * v, 2.0 * v / m_mu, config.mu.sigma2_leaf_shape, v / m_mu
+    )
+    tau = StochTreeCalibration(
+        base.outcome_mean, base.outcome_scale, base.resid, 0.0,
+        1.0 * v, 0.5 * v / m_tau, config.tau.sigma2_leaf_shape, v / (2 * m_tau)
+    )
     return (mu, tau)
 end
 
@@ -228,23 +250,31 @@ function stochtree_adjust_residual!(state::StochTreeState)
     return state
 end
 
-function _stochtree_gfr_trees!(profile::StochTree, config::StochTreeConfig,
-    gfr::StochTreeGFRConfig, state::StochTreeState, presort::StochTreePresort,
-    source::VariateSource)
+function _stochtree_gfr_trees!(
+        profile::StochTree, config::StochTreeConfig,
+        gfr::StochTreeGFRConfig, state::StochTreeState, presort::StochTreePresort,
+        source::VariateSource
+    )
     begin_block!(source)
     for j in eachindex(state.trees)
-        tree, _ = stochtree_gfr_tree_update!(profile, config, gfr, state.X, presort,
+        tree, _ = stochtree_gfr_tree_update!(
+            profile, config, gfr, state.X, presort,
             state.residual, view(state.tree_prediction, :, j), state.forest_prediction,
-            state.weights, state.sigma2, state.tau, source; model = state.model)
+            state.weights, state.sigma2, state.tau, source; model = state.model
+        )
         state.trees[j] = tree
     end
     return state
 end
 
-function _stochtree_leaf_scale!(state::StochTreeState, calibration::StochTreeCalibration,
-    source::VariateSource)
-    shape, scale, _, _ = stochtree_leaf_scale_parameters((_leaf_values(t) for t in state.trees),
-        calibration.a_leaf, calibration.b_leaf)
+function _stochtree_leaf_scale!(
+        state::StochTreeState, calibration::StochTreeCalibration,
+        source::VariateSource
+    )
+    shape, scale, _, _ = stochtree_leaf_scale_parameters(
+        (_leaf_values(t) for t in state.trees),
+        calibration.a_leaf, calibration.b_leaf
+    )
     return stochtree_inverse_gamma(source, shape, scale)
 end
 
@@ -294,10 +324,12 @@ julia> size(chain.tau_hat), length(chain.sigma2)
 ((20, 3), 3)
 ```
 """
-function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVector{<:Real},
-    y::AbstractVector{<:Real}; propensity, num_mcmc::Integer, source::VariateSource,
-    config::StochTreeBCFConfig = StochTreeBCFConfig(), num_gfr::Integer = 0,
-    gfr::StochTreeGFRConfig = StochTreeGFRConfig(), callback = nothing)
+function sample_bcf(
+        profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVector{<:Real},
+        y::AbstractVector{<:Real}; propensity, num_mcmc::Integer, source::VariateSource,
+        config::StochTreeBCFConfig = StochTreeBCFConfig(), num_gfr::Integer = 0,
+        gfr::StochTreeGFRConfig = StochTreeGFRConfig(), callback = nothing
+    )
     num_mcmc >= 0 || throw(ArgumentError("num_mcmc must be nonnegative, got $num_mcmc"))
     num_gfr >= 0 || throw(ArgumentError("num_gfr must be nonnegative, got $num_gfr"))
     n, p = size(X)
@@ -306,16 +338,25 @@ function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVe
     all(isfinite, Z) || throw(ArgumentError("Z must be finite"))
     z = collect(Float64, Z)
     Xf = if config.propensity_covariate === :prognostic
-        propensity === nothing && throw(ArgumentError(
-            "propensity_covariate = :prognostic needs the propensity: the engine would fit " *
-            "it with an internal bart(), which the profile does not reproduce"))
-        length(propensity) == n || throw(ArgumentError(
-            "propensity has $(length(propensity)) elements for $n rows"))
+        propensity === nothing && throw(
+            ArgumentError(
+                "propensity_covariate = :prognostic needs the propensity: the engine would fit " *
+                    "it with an internal bart(), which the profile does not reproduce"
+            )
+        )
+        length(propensity) == n || throw(
+            ArgumentError(
+                "propensity has $(length(propensity)) elements for $n rows"
+            )
+        )
         all(isfinite, propensity) || throw(ArgumentError("propensity must be finite"))
         hcat(collect(Float64, X), collect(Float64, propensity))
     else
-        propensity === nothing || throw(ArgumentError(
-            "propensity_covariate = :none takes no propensity (propensity = nothing)"))
+        propensity === nothing || throw(
+            ArgumentError(
+                "propensity_covariate = :none takes no propensity (propensity = nothing)"
+            )
+        )
         collect(Float64, X)
     end
     w_mu, w_tau = stochtree_bcf_variable_weights(p, config.propensity_covariate)
@@ -338,14 +379,18 @@ function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVe
     for i in 1:n
         total = 0.0
         for j in 1:m_tau
-            tree_prediction[i, j] = _stochtree_leaf_prediction(trees_tau[j], model_tau,
-                ROOT_NODE, i)
+            tree_prediction[i, j] = _stochtree_leaf_prediction(
+                trees_tau[j], model_tau,
+                ROOT_NODE, i
+            )
             total += tree_prediction[i, j]
         end
         forest_prediction[i] = total
     end
-    tau = StochTreeState(Xf, mu.residual, trees_tau, tree_prediction, forest_prediction,
-        copy(w_tau), cal_mu.sigma2_init, cal_tau.sigma2_leaf_init, model_tau)
+    tau = StochTreeState(
+        Xf, mu.residual, trees_tau, tree_prediction, forest_prediction,
+        copy(w_tau), cal_mu.sigma2_init, cal_tau.sigma2_leaf_init, model_tau
+    )
     stochtree_adjust_residual!(tau)
 
     total = num_gfr + num_mcmc
@@ -359,7 +404,7 @@ function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVe
     a_global, b_global = config.mu.sigma2_global_shape, config.mu.sigma2_global_scale
     function sigma2_draw!()
         shape, rate = stochtree_global_variance_parameters(mu.residual, a_global, b_global)
-        mu.sigma2 = tau.sigma2 = stochtree_inverse_gamma(source, shape, rate)
+        return mu.sigma2 = tau.sigma2 = stochtree_inverse_gamma(source, shape, rate)
     end
     function record!(sweep)
         cmu.sample_sigma2_global && (sigma2[sweep] = mu.sigma2 * (scale * scale))
@@ -369,6 +414,7 @@ function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVe
             tau_hat[i, sweep] = raw[i] * scale
             y_hat[i, sweep] = mu_hat[i, sweep] + tau_hat[i, sweep] * z[i]
         end
+        return
     end
     if num_gfr > 0
         presort = StochTreePresort(Xf)
@@ -402,18 +448,20 @@ function sample_bcf(profile::StochTree, X::AbstractMatrix{<:Real}, Z::AbstractVe
         cmu.sample_sigma2_global && sigma2_draw!()
         if cmu.sample_sigma2_leaf
             mu.tau = _stochtree_leaf_scale!(mu, cal_mu, source)
-            leaf_mu[num_gfr+sweep] = mu.tau
+            leaf_mu[num_gfr + sweep] = mu.tau
         end
         begin_block!(source)
         stochtree_tree_sweep!(profile, ctau, tau, source)
         cmu.sample_sigma2_global && sigma2_draw!()
         if ctau.sample_sigma2_leaf
             tau.tau = _stochtree_leaf_scale!(tau, cal_tau, source)
-            leaf_tau[num_gfr+sweep] = tau.tau
+            leaf_tau[num_gfr + sweep] = tau.tau
         end
         record!(num_gfr + sweep)
         callback === nothing || callback(num_gfr + sweep, mu, tau)
     end
-    return StochTreeBCFChain(cal_mu, cal_tau, mu, tau, num_gfr, sigma2, leaf_mu, leaf_tau,
-        mu_hat, tau_hat, y_hat)
+    return StochTreeBCFChain(
+        cal_mu, cal_tau, mu, tau, num_gfr, sigma2, leaf_mu, leaf_tau,
+        mu_hat, tau_hat, y_hat
+    )
 end

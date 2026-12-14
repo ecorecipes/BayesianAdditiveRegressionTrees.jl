@@ -188,7 +188,11 @@ threads
 ```
 
 The draws are the same; the four-thread run took less time.
-Threads are used across chains only: a single chain runs on one thread.
+By default each chain runs on one thread; for large datasets where tree nodes
+hold many thousands of rows, passing `row_block = B` shares each tree's row
+passes across threads in blocks of `B` rows while remaining deterministic for
+a given `B` regardless of thread count — see
+[Threads Within a Chain](../../docs/src/threading.md).
 
 ## The recorded benchmark
 

@@ -32,7 +32,7 @@ const SEEDS = 1:8
 # Amendment 1 of the manifest: nsave 1000 -> 8000 for two workloads.
 const NBURN, NSAVE, NCHAINS = 500, LABEL == "amendment1" ? 8000 : 1000, 8
 const LABEL_WORKLOADS = LABEL == "amendment1" ? ["treatment_matrix", "variance_forest"] :
-                        nothing
+    nothing
 const NTREES_MU, NTREES_TAU, NTREES_VARIANCE = 50, 20, 20
 
 reference_library() = joinpath(get(ENV, "BART_REFERENCE_DIR", joinpath(HERE, ".env")), "r-lib")
@@ -61,7 +61,7 @@ function workload_data(id, seed)
     elseif id in ("treatment_matrix", "treatment_matrix_intercept")
         n = 400
         x1, x2, z1, z2, e = rand(rng, n), rand(rng, n), rand(rng, n), randn(rng, n),
-        randn(rng, n)
+            randn(rng, n)
         y = 2 .* sin.(2pi .* x1) .+ (1 .+ x1) .* z1 .+ (x2 .- 1) .* z2 .+ 0.5 .* e
         return (; x1, x2, z1, z2, y, pi = fill(NaN, n), g = zeros(Int, n))
     elseif id == "random_effects"
@@ -88,7 +88,7 @@ end
 # (id, kind, treatment column, x1, x2) for every functional at a probe.
 function workload_probes(workload)
     ids = [f["id"] for f in workload["functionals"]]
-    probes = Tuple{String,String,Int,Float64,Float64}[]
+    probes = Tuple{String, String, Int, Float64, Float64}[]
     for id in ids
         m = match(r"^(mu|cate|cate1|cate2|p0|p1|csd)_x([0-9.]+)$", id)
         m === nothing && continue
@@ -122,21 +122,27 @@ prognostic_covariates(w, data) = has_pi(w) ? hcat(data.x1, data.x2, data.pi) : c
 # sigest chosen so that lambda s^2 / var(y) = 1 (manifest, conversion).
 function variance_noise(w, data)
     X = prognostic_covariates(w, data)
-    nu = 1e6
-    first = BARTSampler(X, data.y; ntrees = NTREES_MU, k = 2.0, nu = nu, sigest = std(data.y),
-        seed = 1)
+    nu = 1.0e6
+    first = BARTSampler(
+        X, data.y; ntrees = NTREES_MU, k = 2.0, nu = nu, sigest = std(data.y),
+        seed = 1
+    )
     r = first.model.lambda * Float64(first.data.transform.scale)^2 / var(data.y)
     sigest = std(data.y) / sqrt(r)
-    second = BARTSampler(X, data.y; ntrees = NTREES_MU, k = 2.0, nu = nu, sigest = sigest,
-        seed = 1)
+    second = BARTSampler(
+        X, data.y; ntrees = NTREES_MU, k = 2.0, nu = nu, sigest = sigest,
+        seed = 1
+    )
     r2 = second.model.lambda * Float64(second.data.transform.scale)^2 / var(data.y)
-    abs(r2 - 1) < 1e-8 || error("variance-forest noise calibration: lambda s^2 / var(y) = $r2")
+    abs(r2 - 1) < 1.0e-8 || error("variance-forest noise calibration: lambda s^2 / var(y) = $r2")
     return (; nu, sigest, sigma2_init = r2)
 end
 
 function package_fit(w, data)
-    kw = Dict{Symbol,Any}(:ntrees_mu => NTREES_MU, :ntrees_tau => NTREES_TAU, :nburn => NBURN,
-        :nsave => NSAVE, :nchains => NCHAINS, :seed => w["package_seed"])
+    kw = Dict{Symbol, Any}(
+        :ntrees_mu => NTREES_MU, :ntrees_tau => NTREES_TAU, :nburn => NBURN,
+        :nsave => NSAVE, :nchains => NCHAINS, :seed => w["package_seed"]
+    )
     is_probit(w) && (kw[:outcome] = ProbitOutcome())
     has_tau0(w) && (kw[:treatment_intercept] = true)
     has_rfx(w) && (kw[:groups] = data.g)
@@ -146,8 +152,10 @@ function package_fit(w, data)
         kw[:nu] = noise.nu
         kw[:sigest] = noise.sigest
     end
-    return bcf(covariates(data), treatment(w, data), data.y;
-        propensity = has_pi(w) ? data.pi : nothing, kw...)
+    return bcf(
+        covariates(data), treatment(w, data), data.y;
+        propensity = has_pi(w) ? data.pi : nothing, kw...
+    )
 end
 
 # The engine's matched settings (manifest, conversion), from the package's
@@ -155,20 +163,26 @@ end
 function engine_settings(w, data, fit)
     X = prognostic_covariates(w, data)
     vy = var(data.y)
-    S = Pair{String,Any}["outcome" => settings_of(w)["outcome"],
+    S = Pair{String, Any}[
+        "outcome" => settings_of(w)["outcome"],
         "propensity" => settings_of(w)["propensity"], "treatment_columns" => ncols(w),
         "ntrees_mu" => NTREES_MU, "ntrees_tau" => NTREES_TAU,
         "tau0" => has_tau0(w) ? "true" : "false", "rfx" => has_rfx(w) ? "true" : "false",
-        "ntrees_variance" => has_variance(w) ? NTREES_VARIANCE : 0]
+        "ntrees_variance" => has_variance(w) ? NTREES_VARIANCE : 0,
+    ]
     if is_probit(w)
-        mu = BARTSampler(X, data.y; ntrees = NTREES_MU, k = 2.0, outcome = ProbitOutcome(),
-            seed = 1)
+        mu = BARTSampler(
+            X, data.y; ntrees = NTREES_MU, k = 2.0, outcome = ProbitOutcome(),
+            seed = 1
+        )
         Float64(mu.data.transform.scale) == 1.0 || error("probit transform scale is not one")
-        push!(S, "leaf_mu" => Float64(mu.tau2), "leaf_tau" => "delta_max_default",
-            "package_leaf_tau" => BART._bcf_delta_max_leaf_variance(0.9, NTREES_TAU))
+        push!(
+            S, "leaf_mu" => Float64(mu.tau2), "leaf_tau" => "delta_max_default",
+            "package_leaf_tau" => BART._bcf_delta_max_leaf_variance(0.9, NTREES_TAU)
+        )
         if has_tau0(w)
             V0 = BART._bcf_tau0_default_variance(data.y)
-            isapprox(fit.tau0_prior_variance, V0; rtol = 1e-12) ||
+            isapprox(fit.tau0_prior_variance, V0; rtol = 1.0e-12) ||
                 error("tau0 prior variance $(fit.tau0_prior_variance) != $V0")
             push!(S, "tau0_prior_var" => V0)
         end
@@ -183,22 +197,26 @@ function engine_settings(w, data, fit)
     s = Float64(mu.data.transform.scale)
     s == Float64(fit.mu_data.transform.scale) || error("the fit's response scale differs")
     conv = s^2 / vy
-    tau = BasisSampler(covariates(data), data.y, treatment(w, data); ntrees = NTREES_TAU,
-        k = 2.0, alpha = 0.25, beta = 3.0, sigest = mu.sigest, seed = 1)
+    tau = BasisSampler(
+        covariates(data), data.y, treatment(w, data); ntrees = NTREES_TAU,
+        k = 2.0, alpha = 0.25, beta = 3.0, sigest = mu.sigest, seed = 1
+    )
     L = tau.leaf_covariance
     all(L[i, j] == (i == j ? L[1, 1] : 0.0) for i in axes(L, 1), j in axes(L, 2)) ||
         error("the treatment leaf covariance is not a multiple of the identity")
     push!(S, "leaf_mu" => Float64(mu.tau2) * conv, "leaf_tau" => L[1, 1] * conv)
     nu, lambda = mu.model.nu, mu.model.lambda
     if has_variance(w)
-        push!(S, "sigma2_init" => lambda * conv, "variance_shape" => fit.variance_prior[1],
-            "variance_scale" => fit.variance_prior[2])
+        push!(
+            S, "sigma2_init" => lambda * conv, "variance_shape" => fit.variance_prior[1],
+            "variance_scale" => fit.variance_prior[2]
+        )
     else
         push!(S, "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * conv / 2)
     end
     if has_tau0(w)
         V0 = BART._bcf_tau0_default_variance(data.y)
-        isapprox(fit.tau0_prior_variance * s^2, V0; rtol = 1e-12) ||
+        isapprox(fit.tau0_prior_variance * s^2, V0; rtol = 1.0e-12) ||
             error("tau0 prior variance $(fit.tau0_prior_variance * s^2) != $V0")
         push!(S, "tau0_prior_var" => V0 / vy)
     end
@@ -212,7 +230,7 @@ chain_means(draws::AbstractVector) = vec(mean(reshape(draws, NSAVE, NCHAINS); di
 chain_means(draws::AbstractMatrix) = vec(mean(draws; dims = 1))   # nsave x nchains
 
 function package_values(w, data, fit)
-    V = Dict{String,Vector{Float64}}()
+    V = Dict{String, Vector{Float64}}()
     q = ncols(w)
     probes = workload_probes(w)
     for (id, kind, col, x1, x2) in probes
@@ -285,16 +303,28 @@ function run_engine(work, w, data, settings)
     open(joinpath(work, "data.tsv"), "w") do io
         println(io, "x1\tx2\tz1\tz2\ty\tpi\tg")
         for i in eachindex(data.y)
-            println(io, join((repr(data.x1[i]), repr(data.x2[i]), repr(data.z1[i]),
-                    repr(data.z2[i]), repr(data.y[i]), isnan(data.pi[i]) ? "NA" : repr(data.pi[i]),
-                    data.g[i]), '\t'))
+            println(
+                io, join(
+                    (
+                        repr(data.x1[i]), repr(data.x2[i]), repr(data.z1[i]),
+                        repr(data.z2[i]), repr(data.y[i]), isnan(data.pi[i]) ? "NA" : repr(data.pi[i]),
+                        data.g[i],
+                    ), '\t'
+                )
+            )
         end
     end
     open(joinpath(work, "probes.tsv"), "w") do io
         println(io, "id\tkind\tcol\tx1\tx2\tpi")
         for (id, kind, col, x1, x2) in workload_probes(w)
-            println(io, join((id, kind, col, repr(x1), repr(x2),
-                    has_pi(w) ? repr(only(propensity_of([x1]))) : "NA"), '\t'))
+            println(
+                io, join(
+                    (
+                        id, kind, col, repr(x1), repr(x2),
+                        has_pi(w) ? repr(only(propensity_of([x1]))) : "NA",
+                    ), '\t'
+                )
+            )
         end
     end
     out = joinpath(work, "engine.tsv")
@@ -304,7 +334,7 @@ function run_engine(work, w, data, settings)
     delete!(env, "R_LIBS")
     env["OMP_NUM_THREADS"] = "1"
     run(setenv(`Rscript $(joinpath(HERE, "adapters", "stochtree_bcf.R")) $work $out`, env))
-    values = Dict{String,Vector{Float64}}()
+    values = Dict{String, Vector{Float64}}()
     for line in readlines(out)[2:end]
         _, f, v = split(line, '\t')
         push!(get!(values, String(f), Float64[]), parse(Float64, v))
@@ -326,21 +356,25 @@ function compare(p::Vector{Float64}, e::Vector{Float64}, m::Float64)
     d = mean(p) - mean(e)
     se = sqrt(var(p) / length(p) + var(e) / length(e))
     verdict = (abs(d) + 2se <= m && se <= m / 4) ? "pass" :
-              (abs(d) - 2se > m ? "fail" : "inconclusive")
-    return Dict("package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
-        "margin" => m, "verdict" => verdict)
+        (abs(d) - 2se > m ? "fail" : "inconclusive")
+    return Dict(
+        "package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
+        "margin" => m, "verdict" => verdict
+    )
 end
 
 function main()
     isdir(reference_library()) || error("no reference R library at $(reference_library())")
     label = LABEL
     only_ids = haskey(ENV, "BCF_SCREEN_WORKLOADS") ?
-               split(ENV["BCF_SCREEN_WORKLOADS"], ",") : LABEL_WORKLOADS
+        split(ENV["BCF_SCREEN_WORKLOADS"], ",") : LABEL_WORKLOADS
     records = joinpath(HERE, "results", "records", "bcf-stochtree", label)
-    summary = Dict{String,Any}("manifest" => "test/reference/bcf-stochtree-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/bcf-stochtree-manifest.json",
         "label" => label, "engine" => "stochtree 0.4.5", "julia" => string(VERSION),
         "threads" => Threads.nthreads(), "nburn" => NBURN, "nsave" => NSAVE,
-        "nchains" => NCHAINS, "engine_seeds" => collect(SEEDS), "workloads" => Any[])
+        "nchains" => NCHAINS, "engine_seeds" => collect(SEEDS), "workloads" => Any[]
+    )
     byid = Dict(c["workload"] => c for c in MANIFEST["comparisons"])
     for w in MANIFEST["workloads"]
         id = w["id"]
@@ -355,32 +389,40 @@ function main()
         E = run_engine(joinpath(records, id), w, data, settings)
         te = time() - t1
         rows = Any[]
-        println(stderr, id, " (package ", round(tp; digits = 1), " s, engine ",
-            round(te; digits = 1), " s)")
+        println(
+            stderr, id, " (package ", round(tp; digits = 1), " s, engine ",
+            round(te; digits = 1), " s)"
+        )
         for f in w["functionals"]
             fid = f["id"]
             (haskey(P, fid) && haskey(E, fid)) || error("functional $fid missing in an arm")
             r = compare(P[fid], E[fid], margin(f["margin"], mean(P[fid])))
             r["functional"] = fid
             push!(rows, r)
-            println(stderr, "    ", rpad(fid, 12), " package ", round(r["package"]; digits = 4),
+            println(
+                stderr, "    ", rpad(fid, 12), " package ", round(r["package"]; digits = 4),
                 " engine ", round(r["engine"]; digits = 4), " D ",
                 round(r["difference"]; digits = 4), " SE ", round(r["se"]; digits = 4),
-                " margin ", round(r["margin"]; digits = 4), " ", r["verdict"])
+                " margin ", round(r["margin"]; digits = 4), " ", r["verdict"]
+            )
         end
         verdicts = [r["verdict"] for r in rows]
         verdict = any(==("fail"), verdicts) ? "fail" :
-                  all(==("pass"), verdicts) ? "pass" : "inconclusive"
+            all(==("pass"), verdicts) ? "pass" : "inconclusive"
         c = byid[id]
         println(stderr, id, ": ", verdict, " (predicted ", c["predicted"], ")")
-        push!(summary["workloads"], Dict("id" => id, "predicted" => c["predicted"],
-            "verdict" => verdict, "engine_settings" => Dict(settings),
-            "package_seconds" => tp, "engine_seconds" => te,
-            "arms" => Dict("P" => P, "E" => E), "functionals" => rows))
+        push!(
+            summary["workloads"], Dict(
+                "id" => id, "predicted" => c["predicted"],
+                "verdict" => verdict, "engine_settings" => Dict(settings),
+                "package_seconds" => tp, "engine_seconds" => te,
+                "arms" => Dict("P" => P, "E" => E), "functionals" => rows
+            )
+        )
     end
     path = joinpath(HERE, "results", "summary-bcf-stochtree-$label.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 main()

@@ -43,8 +43,10 @@ Friedman’s test function on ten independent uniform predictors, of which
 the first five matter, with unit Gaussian noise; 1000 training rows and
 a test set of 500 rows with the true function:
 
-$$f(x) = 10 \sin(\pi x_1 x_2) + 20 (x_3 - 0.5)^2 + 10 x_4 + 5 x_5, \qquad
-y_i = f(x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 1).$$
+$$
+f(x) = 10 \sin(\pi x_1 x_2) + 20 (x_3 - 0.5)^2 + 10 x_4 + 5 x_5, \qquad
+y_i = f(x_i) + \varepsilon_i, \quad \varepsilon_i \sim \mathcal{N}(0, 1).
+$$
 
 ``` julia
 df = CSV.read("data.csv", DataFrame)
@@ -159,24 +161,23 @@ end
 ## What to keep
 
 Draws are kept only from the exact sweeps, after a burn-in that the warm
-start shortens but does not remove. `bart` does not yet take a number of
-grow-from-root sweeps; with the sampler object the schedule is explicit:
+start shortens but does not remove. `bart` accepts `ngfr` directly to
+run grow-from-root warm-start sweeps before the `nburn` exact burn-in
+sweeps (with optional `num_features_subsample` and `nosplit_penalty`
+keywords):
 
 ``` julia
-sampler = BARTSampler(X, y; ntrees = 200, seed = 99)
-grow_from_root!(sampler, 5)     # approximate: discarded
-sample!(sampler, 100)           # exact burn-in: discarded
-draws = Vector{Vector{Float64}}()
-for _ in 1:200
-    sample!(sampler, 1)
-    push!(draws, predict(sampler, Xtest))
-end
-posterior_mean = mean(draws)
+fit = bart(X, y; ntrees = 200, ngfr = 5, nburn = 100, nsave = 200, seed = 99)
+posterior_mean = predict(fit, Xtest)
 @printf("RMSE of the posterior mean against f: %.3f\n",
     sqrt(mean(abs2, posterior_mean .- ftest)))
 ```
 
     RMSE of the posterior mean against f: 0.761
+
+For explicit step-by-step control over the schedule, the low-level
+`BARTSampler` + `grow_from_root!` interface remains available
+(`grow_from_root!(sampler, 5)` followed by `sample!(sampler, 100)`).
 
 ## Notes
 

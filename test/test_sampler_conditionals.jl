@@ -31,8 +31,10 @@ end
 # Repeat the leaf-draw step of one tree from the same partial residual.
 # Returns one row of leaf values per repetition (columns in increasing node
 # id) and whether every repetition left `partial - value[leaf(i)]` behind.
-function m3_repeat_leaf_draws(sampler::BARTSampler{T}, j::Int, partial::Vector{T},
-    leaf_of_row::Vector{Int32}, leaf_ids::Vector{Int32}, ndraws::Int) where {T}
+function m3_repeat_leaf_draws(
+        sampler::BARTSampler{T}, j::Int, partial::Vector{T},
+        leaf_of_row::Vector{Int32}, leaf_ids::Vector{Int32}, ndraws::Int
+    ) where {T}
     state = sampler.trees[j]
     draws = zeros(T, ndraws, length(leaf_ids))
     work = similar(partial)
@@ -67,8 +69,10 @@ end
 
     for (T, seed) in ((Float64, 5), (Float32, 6))
         @testset "$T" begin
-            sampler = BARTSampler(X, y; ntrees = 3, k = 1.0, seed = seed, float_type = T,
-                check_every = 0)
+            sampler = BARTSampler(
+                X, y; ntrees = 3, k = 1.0, seed = seed, float_type = T,
+                check_every = 0
+            )
             sample!(sampler, 200)
             @test sum(state.tree.nleaves for state in sampler.trees) > 3
             v = Float64(sampler.sigma2)
@@ -89,8 +93,10 @@ end
                 @test validate_state(state, data, sampler.prior, partial)
 
                 leaf_ids = collect(leaves(tree))
-                draws, subtraction_exact = m3_repeat_leaf_draws(sampler, j, partial,
-                    leaf_of_row, leaf_ids, ndraws)
+                draws, subtraction_exact = m3_repeat_leaf_draws(
+                    sampler, j, partial,
+                    leaf_of_row, leaf_ids, ndraws
+                )
                 @test subtraction_exact
                 for (column, leaf) in enumerate(leaf_ids)
                     rows = findall(==(leaf), leaf_of_row)
@@ -99,7 +105,7 @@ end
                     moments = m3_moments(Float64.(draws[:, column]))
                     @test abs(moments.mean - conditional.mean) <= M3C_Z * moments.mean_se
                     @test abs(moments.variance - conditional.variance) <=
-                          M3C_Z * moments.variance_se
+                        M3C_Z * moments.variance_se
                     for z in (-1.6448536269514722, 0.0, 0.6744897501960817)
                         threshold = conditional.mean + z * sqrt(conditional.variance)
                         fraction, se = m3_fraction_below(draws[:, column], threshold)
@@ -108,8 +114,10 @@ end
                 end
                 # Put the tree's values and the cache back in agreement.
                 copyto!(sampler.residual, partial)
-                BART._draw_leaves!(sampler.rng, sampler.residual, state, sampler.sigma2,
-                    sampler.tau2, false)
+                BART._draw_leaves!(
+                    sampler.rng, sampler.residual, state, sampler.sigma2,
+                    sampler.tau2, false
+                )
                 @test validate_sampler(sampler)
             end
 
@@ -156,8 +164,10 @@ end
                 tree_key(state.tree) == keys_before[j] || continue
                 unchanged_structure_sweeps += 1
                 @test collect(leaves(state.tree)) == ids_before[j]
-                @test all(state.tree.value[leaf] != values_before[j][leaf]
-                          for leaf in ids_before[j])
+                @test all(
+                    state.tree.value[leaf] != values_before[j][leaf]
+                        for leaf in ids_before[j]
+                )
             end
         end
         @test unchanged_structure_sweeps > 1_000
@@ -168,8 +178,10 @@ end
         for _ in 1:50
             before = [state.tree.value[1] for state in constant.trees]
             sample!(constant, 1)
-            @test all(state.tree.value[1] != before[j]
-                      for (j, state) in enumerate(constant.trees))
+            @test all(
+                state.tree.value[1] != before[j]
+                    for (j, state) in enumerate(constant.trees)
+            )
             @test all(state.tree.nleaves == 1 for state in constant.trees)
         end
         counts = move_counts(constant)

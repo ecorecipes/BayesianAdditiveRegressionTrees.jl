@@ -412,40 +412,40 @@ struct BCFFit
     sigma::Matrix{Float64}
     weights::Vector{Float64}
     weight_convention::Symbol
-    seed::Union{Nothing,UInt64}
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
     nchains::Int
-    mu_leaf_prior::Union{Nothing,Tuple{Float64,Float64}}
-    tau_leaf_prior::Union{Nothing,Tuple{Float64,Float64}}
-    mu_leaf_variance::Union{Nothing,Matrix{Float64}}
-    tau_leaf_variance::Union{Nothing,Matrix{Float64}}
+    mu_leaf_prior::Union{Nothing, Tuple{Float64, Float64}}
+    tau_leaf_prior::Union{Nothing, Tuple{Float64, Float64}}
+    mu_leaf_variance::Union{Nothing, Matrix{Float64}}
+    tau_leaf_variance::Union{Nothing, Matrix{Float64}}
     # Grow-from-root warm-start sweeps per chain and the feature subsamples
     # of the two forests (fit format 5).
     ngfr::Int
-    num_features_subsample_mu::Union{Nothing,Int}
-    num_features_subsample_tau::Union{Nothing,Int}
+    num_features_subsample_mu::Union{Nothing, Int}
+    num_features_subsample_tau::Union{Nothing, Int}
     # Backlog gap 22 (fit format 6): XBART's no-split multipliers of the two
     # forests' grow-from-root sweeps, and the adaptive treatment coding with
     # its draws of b0 and b1.
     nosplit_penalty_mu::Float64
     nosplit_penalty_tau::Float64
     adaptive_coding::Bool
-    b0::Union{Nothing,Matrix{Float64}}
-    b1::Union{Nothing,Matrix{Float64}}
+    b0::Union{Nothing, Matrix{Float64}}
+    b1::Union{Nothing, Matrix{Float64}}
     # Gap 22 (fit format 6): one noise variance per arm; `sigma` then holds
     # the control arm's draws and `sigma1` the treated arm's.
     arm_variances::Bool
-    sigma1::Union{Nothing,Matrix{Float64}}
+    sigma1::Union{Nothing, Matrix{Float64}}
     # Gaps 1 and 3 (fit format 9): the propensity in the treatment forest,
     # separate covariates of the treatment forest, and the half-Cauchy and
     # half-normal scales with the draws of the parameter expansion.
     propensity_in_tau::Bool
     separate_moderate::Bool
     half_cauchy_update::Symbol
-    mu_multiplier::Union{Nothing,Matrix{Float64}}
-    mu_precision::Union{Nothing,Matrix{Float64}}
+    mu_multiplier::Union{Nothing, Matrix{Float64}}
+    mu_precision::Union{Nothing, Matrix{Float64}}
     half_normal_tau::Bool
     # Gap 3, decision 0021 (fit format 11): the outcome and probit offset,
     # several treatment columns, the treatment intercept, random effects and
@@ -453,19 +453,19 @@ struct BCFFit
     outcome::Symbol
     latent_offset::Float64
     treatment_columns::Int
-    tau0::Union{Nothing,Matrix{Float64}}
-    tau0_prior_variance::Union{Nothing,Float64}
-    rfx_effects::Union{Nothing,Array{Float64,3}}
-    rfx_group_variance::Union{Nothing,Matrix{Float64}}
-    rfx_labels::Union{Nothing,Vector{Any}}
-    rfx_groups::Union{Nothing,Vector{Int}}
-    rfx_basis::Union{Nothing,Matrix{Float64}}
-    variance_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
-    variance_prior::Union{Nothing,Tuple{Float64,Float64}}
+    tau0::Union{Nothing, Matrix{Float64}}
+    tau0_prior_variance::Union{Nothing, Float64}
+    rfx_effects::Union{Nothing, Array{Float64, 3}}
+    rfx_group_variance::Union{Nothing, Matrix{Float64}}
+    rfx_labels::Union{Nothing, Vector{Any}}
+    rfx_groups::Union{Nothing, Vector{Int}}
+    rfx_basis::Union{Nothing, Matrix{Float64}}
+    variance_trees::Union{Nothing, Vector{Vector{Tree{Float64}}}}
+    variance_prior::Union{Nothing, Tuple{Float64, Float64}}
     # Gap 22 item 4, decision 0021 (fit format 11): the treated variance
     # forest and the no-split multipliers of both variance forests.
-    variance_tau_trees::Union{Nothing,Vector{Vector{Tree{Float64}}}}
-    variance_tau_prior::Union{Nothing,Tuple{Float64,Float64}}
+    variance_tau_trees::Union{Nothing, Vector{Vector{Tree{Float64}}}}
+    variance_tau_prior::Union{Nothing, Tuple{Float64, Float64}}
     variance_nosplit_penalty::Float64
     variance_nosplit_penalty_tau::Float64
     # Gap 22 item 5, XBCF-GP (fit format 11): the arm-count rule of the
@@ -503,22 +503,33 @@ struct BCFFit
 end
 
 function Base.show(io::IO, fit::BCFFit)
-    print(io, "BCFFit(", fit.outcome === :probit ? "probit, " : "",
+    print(
+        io, "BCFFit(", fit.outcome === :probit ? "probit, " : "",
         _draws_label(fit.nsave, fit.nchains), ", ",
         length(first(fit.mu_trees)),
-        " prognostic trees, ", length(first(fit.tau_trees)), " treatment trees)")
+        " prognostic trees, ", length(first(fit.tau_trees)), " treatment trees)"
+    )
     return nothing
 end
 
 function _bcf_vector(name::AbstractString, values, n::Int)
-    values isa AbstractVector || throw(ArgumentError(
-        "$name must be a vector with one element per row, got $(typeof(values))"))
-    length(values) == n || throw(ArgumentError(
-        "$name must have one element per row ($n), got $(length(values))"))
+    values isa AbstractVector || throw(
+        ArgumentError(
+            "$name must be a vector with one element per row, got $(typeof(values))"
+        )
+    )
+    length(values) == n || throw(
+        ArgumentError(
+            "$name must have one element per row ($n), got $(length(values))"
+        )
+    )
     out = Vector{Float64}(undef, n)
     for (i, v) in enumerate(values)
-        (v isa Real && !(v isa Bool) && isfinite(v)) || throw(ArgumentError(
-            "$name must hold finite real numbers, got $(repr(v)) at $i"))
+        (v isa Real && !(v isa Bool) && isfinite(v)) || throw(
+            ArgumentError(
+                "$name must hold finite real numbers, got $(repr(v)) at $i"
+            )
+        )
         out[i] = Float64(v)
     end
     return out
@@ -528,8 +539,11 @@ end
 # binary treatment, as 0/1 (bcf accepts a logical treatment).
 function _bcf_treatment(Z, n::Int)
     Z isa AbstractVector{Bool} || return _bcf_vector("Z", Z, n)
-    length(Z) == n || throw(ArgumentError(
-        "Z must have one element per row ($n), got $(length(Z))"))
+    length(Z) == n || throw(
+        ArgumentError(
+            "Z must have one element per row ($n), got $(length(Z))"
+        )
+    )
     return Float64.(Z)
 end
 
@@ -541,9 +555,12 @@ const _HALF_NORMAL_MEDIAN = 0.6744897501960817
 # any other symbol is refused here, the rest by the sampler.
 function _bcf_leaf_scale_option(name::AbstractString, value, special::Symbol)
     value === special && return false
-    value isa Symbol && throw(ArgumentError(
-        "$name must be true, false, an InverseGammaLeafScale or $(repr(special)), got " *
-        "$(repr(value))"))
+    value isa Symbol && throw(
+        ArgumentError(
+            "$name must be true, false, an InverseGammaLeafScale or $(repr(special)), got " *
+                "$(repr(value))"
+        )
+    )
     return value
 end
 
@@ -552,12 +569,18 @@ end
 function _bcf_include_pi(include_pi, propensity)
     choice = _check_choice("include_pi", include_pi, (:control, :moderate, :both, :none))
     if propensity === nothing
-        choice === :none || throw(ArgumentError(
-            "include_pi = $(repr(choice)) needs a propensity, got propensity = nothing"))
+        choice === :none || throw(
+            ArgumentError(
+                "include_pi = $(repr(choice)) needs a propensity, got propensity = nothing"
+            )
+        )
     else
-        choice === :none && throw(ArgumentError(
-            "include_pi = :none uses no propensity: pass propensity = nothing, or place it " *
-            "with include_pi = :control, :moderate or :both"))
+        choice === :none && throw(
+            ArgumentError(
+                "include_pi = :none uses no propensity: pass propensity = nothing, or place it " *
+                    "with include_pi = :control, :moderate or :both"
+            )
+        )
     end
     return choice
 end
@@ -565,11 +588,17 @@ end
 # The treatment forest's own covariates (`x_moderate`), or `nothing` for `X`.
 function _bcf_moderate(x_moderate, n::Int)
     x_moderate === nothing && return nothing
-    x_moderate isa AbstractMatrix || throw(ArgumentError(
-        "x_moderate must be a matrix with one row per row of X (a single covariate as an " *
-        "n x 1 matrix), got $(typeof(x_moderate))"))
-    size(x_moderate, 1) == n || throw(ArgumentError(
-        "x_moderate must have one row per row of X ($n), got $(size(x_moderate, 1))"))
+    x_moderate isa AbstractMatrix || throw(
+        ArgumentError(
+            "x_moderate must be a matrix with one row per row of X (a single covariate as an " *
+                "n x 1 matrix), got $(typeof(x_moderate))"
+        )
+    )
+    size(x_moderate, 1) == n || throw(
+        ArgumentError(
+            "x_moderate must have one row per row of X ($n), got $(size(x_moderate, 1))"
+        )
+    )
     return x_moderate
 end
 
@@ -579,8 +608,10 @@ end
 # one) and the noise variance `v`: the regression of `r` on `f` without
 # intercept, `precision = 1 + sum(w f^2) / v` and
 # `mean = (sum(w f r) / v) / precision`, returned as `(mean, precision)`.
-function _half_cauchy_multiplier_conditional(f::AbstractVector, r::AbstractVector,
-    w::AbstractVector, v::Real)
+function _half_cauchy_multiplier_conditional(
+        f::AbstractVector, r::AbstractVector,
+        w::AbstractVector, v::Real
+    )
     P = 1.0
     S = 0.0
     for i in eachindex(f)
@@ -599,8 +630,10 @@ end
 # `Gamma((1 + L)/2, rate (1 + S)/2)` under `delta ~ Gamma(1/2, rate 1/2)`;
 # `rule = :bcf` gives bcf 2.0.2's update, `rate (1 + delta S)/2`, which is not
 # that conditional unless `delta = 1` (design note specs/bcf-note, D5).
-function _half_cauchy_precision_conditional(nleaves::Integer, S::Real, delta::Real,
-    rule::Symbol)
+function _half_cauchy_precision_conditional(
+        nleaves::Integer, S::Real, delta::Real,
+        rule::Symbol
+    )
     shape = (1 + nleaves) / 2
     rule === :exact && return (shape, (1 + Float64(S)) / 2)
     rule === :bcf && return (shape, (1 + Float64(delta) * Float64(S)) / 2)
@@ -621,9 +654,11 @@ end
 # `other` (empty: none) holds further terms of the mean that are not the
 # prognostic forest's, the random effects (gap 3); r is then y* - tau_fit -
 # other.
-function _bcf_draw_expansion!(expansion::Vector{Float64}, mu::BARTSampler{T},
-    ystar::AbstractVector, tau_fit::Vector{Float64}, base_tau2::Float64,
-    rule::Symbol, other::Vector{Float64} = Float64[]) where {T}
+function _bcf_draw_expansion!(
+        expansion::Vector{Float64}, mu::BARTSampler{T},
+        ystar::AbstractVector, tau_fit::Vector{Float64}, base_tau2::Float64,
+        rule::Symbol, other::Vector{Float64} = Float64[]
+    ) where {T}
     m_old, delta_old = expansion
     n = length(tau_fit)
     f = Vector{Float64}(undef, n)
@@ -633,11 +668,16 @@ function _bcf_draw_expansion!(expansion::Vector{Float64}, mu::BARTSampler{T},
         r[i] = Float64(ystar[i]) - tau_fit[i]
         isempty(other) || (r[i] -= other[i])
     end
-    mean, P = _half_cauchy_multiplier_conditional(f, r, mu.workspace.weights,
-        Float64(mu.sigma2))
+    mean, P = _half_cauchy_multiplier_conditional(
+        f, r, mu.workspace.weights,
+        Float64(mu.sigma2)
+    )
     m = mean + randn(mu.rng) / sqrt(P)
-    (isfinite(m) && m != 0) || throw(NumericalStateError(
-        "the half-Cauchy multiplier draw $m is not a nonzero finite number"))
+    (isfinite(m) && m != 0) || throw(
+        NumericalStateError(
+            "the half-Cauchy multiplier draw $m is not a nonzero finite number"
+        )
+    )
     ratio = m / m_old
     count = 0
     sumsq = 0.0
@@ -660,14 +700,22 @@ function _bcf_draw_expansion!(expansion::Vector{Float64}, mu::BARTSampler{T},
     end
     mu.sweeps_since_check = 0
     mu.magnitude = largest
-    shape, rate = _half_cauchy_precision_conditional(count, sumsq / base_tau2, delta_old,
-        rule)
+    shape, rate = _half_cauchy_precision_conditional(
+        count, sumsq / base_tau2, delta_old,
+        rule
+    )
     delta = _rand_gamma(mu.rng, shape) / rate
-    (isfinite(delta) && delta > 0) || throw(NumericalStateError(
-        "the half-Cauchy precision draw $delta is not a positive finite number"))
+    (isfinite(delta) && delta > 0) || throw(
+        NumericalStateError(
+            "the half-Cauchy precision draw $delta is not a positive finite number"
+        )
+    )
     tau2 = T(m * m * base_tau2 / delta)
-    (isfinite(tau2) && tau2 > 0) || throw(NumericalStateError(
-        "the prognostic leaf variance $tau2 is not a positive finite number"))
+    (isfinite(tau2) && tau2 > 0) || throw(
+        NumericalStateError(
+            "the prognostic leaf variance $tau2 is not a positive finite number"
+        )
+    )
     mu.tau2 = tau2
     expansion[1] = m
     expansion[2] = delta
@@ -961,32 +1009,52 @@ julia> hc.adaptive_coding, hc.half_cauchy_update, size(hc.mu_multiplier)
 (true, :exact, (50, 1))
 ```
 """
-function bcf(X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensity,
-    kwargs...)
-    haskey(kwargs, :_tau0_update) && throw(ArgumentError(
-        "_tau0_update is an internal switch of the tests, not a keyword of bcf, got " *
-        "_tau0_update = $(repr(kwargs[:_tau0_update])); the treatment intercept is always " *
-        "drawn by its conditional followed by the translation move"))
-    haskey(kwargs, :_rfx_translation) && throw(ArgumentError(
-        "_rfx_translation is an internal switch of the tests, not a keyword of bcf, got " *
-        "_rfx_translation = $(repr(kwargs[:_rfx_translation])); the ridge translation " *
-        "with random slopes on the treatment always runs when a direction exists"))
-    haskey(kwargs, :_level_translation) && throw(ArgumentError(
-        "_level_translation is an internal switch of the tests, not a keyword of bcf, got " *
-        "_level_translation = $(repr(kwargs[:_level_translation])); the level translation " *
-        "always runs when the random-effects basis has an all-ones column"))
-    haskey(kwargs, :_coding_update) && throw(ArgumentError(
-        "_coding_update is an internal switch of the tests, not a keyword of bcf, got " *
-        "_coding_update = $(repr(kwargs[:_coding_update])); with adaptive coding the " *
-        "coding scale and shift moves always follow the coding's conditional draw"))
-    haskey(kwargs, :_ridge_detection) && throw(ArgumentError(
-        "_ridge_detection is an internal switch of the tests, not a keyword of bcf, got " *
-        "_ridge_detection = $(repr(kwargs[:_ridge_detection])); the ridge directions are " *
-        "always detected by the column span of the random-effects basis"))
-    haskey(kwargs, :_rfx_scale_move) && throw(ArgumentError(
-        "_rfx_scale_move is an internal switch of the tests, not a keyword of bcf, got " *
-        "_rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the scale move of the random " *
-        "effects' working parameter always runs with groups"))
+function bcf(
+        X::AbstractMatrix, Z::AbstractVecOrMat, y::AbstractVector; propensity,
+        kwargs...
+    )
+    haskey(kwargs, :_tau0_update) && throw(
+        ArgumentError(
+            "_tau0_update is an internal switch of the tests, not a keyword of bcf, got " *
+                "_tau0_update = $(repr(kwargs[:_tau0_update])); the treatment intercept is always " *
+                "drawn by its conditional followed by the translation move"
+        )
+    )
+    haskey(kwargs, :_rfx_translation) && throw(
+        ArgumentError(
+            "_rfx_translation is an internal switch of the tests, not a keyword of bcf, got " *
+                "_rfx_translation = $(repr(kwargs[:_rfx_translation])); the ridge translation " *
+                "with random slopes on the treatment always runs when a direction exists"
+        )
+    )
+    haskey(kwargs, :_level_translation) && throw(
+        ArgumentError(
+            "_level_translation is an internal switch of the tests, not a keyword of bcf, got " *
+                "_level_translation = $(repr(kwargs[:_level_translation])); the level translation " *
+                "always runs when the random-effects basis has an all-ones column"
+        )
+    )
+    haskey(kwargs, :_coding_update) && throw(
+        ArgumentError(
+            "_coding_update is an internal switch of the tests, not a keyword of bcf, got " *
+                "_coding_update = $(repr(kwargs[:_coding_update])); with adaptive coding the " *
+                "coding scale and shift moves always follow the coding's conditional draw"
+        )
+    )
+    haskey(kwargs, :_ridge_detection) && throw(
+        ArgumentError(
+            "_ridge_detection is an internal switch of the tests, not a keyword of bcf, got " *
+                "_ridge_detection = $(repr(kwargs[:_ridge_detection])); the ridge directions are " *
+                "always detected by the column span of the random-effects basis"
+        )
+    )
+    haskey(kwargs, :_rfx_scale_move) && throw(
+        ArgumentError(
+            "_rfx_scale_move is an internal switch of the tests, not a keyword of bcf, got " *
+                "_rfx_scale_move = $(repr(kwargs[:_rfx_scale_move])); the scale move of the random " *
+                "effects' working parameter always runs with groups"
+        )
+    )
     prep = _bcf_prepare(X, Z, y; propensity = propensity, kwargs...)
     parts = _run_chains(c -> _bcf_run_chain(prep, c), prep.nchains)
     return _bcf_assemble(prep, parts)
@@ -998,14 +1066,23 @@ end
 # `ncols`.
 function _bcf_treatment_input(Z, n::Int)
     Z isa AbstractVector && (z = _bcf_treatment(Z, n); return (z, z, 0))
-    Z isa AbstractMatrix || throw(ArgumentError(
-        "Z must be a vector (one treatment) or a matrix (one column per treatment), got " *
-        "$(typeof(Z))"))
-    size(Z, 1) == n || throw(ArgumentError(
-        "Z must have one row per row of X ($n), got $(size(Z, 1))"))
-    eltype(Z) === Bool && throw(ArgumentError(
-        "a treatment matrix must hold real numbers (code a logical treatment as 0/1), got " *
-        "a matrix of Bool"))
+    Z isa AbstractMatrix || throw(
+        ArgumentError(
+            "Z must be a vector (one treatment) or a matrix (one column per treatment), got " *
+                "$(typeof(Z))"
+        )
+    )
+    size(Z, 1) == n || throw(
+        ArgumentError(
+            "Z must have one row per row of X ($n), got $(size(Z, 1))"
+        )
+    )
+    eltype(Z) === Bool && throw(
+        ArgumentError(
+            "a treatment matrix must hold real numbers (code a logical treatment as 0/1), got " *
+                "a matrix of Bool"
+        )
+    )
     W = _basis_matrix(Z, n)
     return (W, Float64[], size(W, 2))
 end
@@ -1022,41 +1099,47 @@ function _bcf_check_treatment_varies(Z, basis::AbstractVecOrMat{Float64})
         col = view(basis, :, j)
         all(==(col[1]), col) || continue
         value = Z isa AbstractVector ? Z[firstindex(Z)] :
-                Z[firstindex(Z, 1), firstindex(Z, 2) + j - 1]
+            Z[firstindex(Z, 1), firstindex(Z, 2) + j - 1]
         what = Z isa AbstractVector ? "the treatment Z" : "treatment column $j of Z"
-        throw(ArgumentError("$what is constant over the $(size(basis, 1)) training rows " *
-            "(every row is $(repr(value))); the treatment effect cannot be estimated from " *
-            "data in which the treatment never varies"))
+        throw(
+            ArgumentError(
+                "$what is constant over the $(size(basis, 1)) training rows " *
+                    "(every row is $(repr(value))); the treatment effect cannot be estimated from " *
+                    "data in which the treatment never varies"
+            )
+        )
     end
     return nothing
 end
 
 # Resolve and check every option of `bcf`, and build the first chain's
 # samplers; everything a chain needs, as a named tuple.
-function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
-    ntrees_mu = 200, ntrees_tau = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
-    k_mu = 2.0, alpha_mu = 0.95, beta_mu = 2.0, k_tau = nothing, alpha_tau = 0.25,
-    beta_tau = 3.0, min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing,
-    nu = nothing, calibration_q = nothing, sigest = nothing, weights = nothing,
-    weight_convention = :precision, sample_leaf_scale_mu = false,
-    sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
-    num_features_subsample_tau = nothing, nosplit_penalty_mu = 1.0, nosplit_penalty_tau = 1.0,
-    adaptive_coding = sample_leaf_scale_tau === :half_normal, arm_variances = false,
-    x_moderate = nothing, include_pi = propensity === nothing ? :none : :control,
-    half_cauchy_update = :exact, outcome = GaussianOutcome(), delta_max = nothing,
-    treatment_intercept = false, tau0_prior_variance = nothing, groups = nothing,
-    rfx_basis = nothing, rfx_shape = 1.0, rfx_scale = 1.0, working_variance = 1.0,
-    ntrees_variance = 0, variance_calibration = 1.5, variance_shape = nothing,
-    variance_scale = nothing, variance_alpha = 0.95, variance_beta = 2.0,
-    variance_min_leaf_n = 5, variance_max_depth = nothing,
-    variance_num_features_subsample = nothing, variance_nosplit_penalty = 1.0,
-    ntrees_variance_tau = 0, variance_calibration_tau = 1.5, variance_shape_tau = nothing,
-    variance_scale_tau = nothing, variance_alpha_tau = 0.95, variance_beta_tau = 2.0,
-    variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
-    variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
-    min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
-    _rfx_translation = :translation, _level_translation = :translation,
-    _coding_update = nothing, _ridge_detection = :span, _rfx_scale_move = :composed)
+function _bcf_prepare(
+        X::AbstractMatrix, Z, y::AbstractVector; propensity,
+        ntrees_mu = 200, ntrees_tau = 50, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
+        k_mu = 2.0, alpha_mu = 0.95, beta_mu = 2.0, k_tau = nothing, alpha_tau = 0.25,
+        beta_tau = 3.0, min_leaf_n = 1, max_depth_mu = nothing, max_depth_tau = nothing,
+        nu = nothing, calibration_q = nothing, sigest = nothing, weights = nothing,
+        weight_convention = :precision, sample_leaf_scale_mu = false,
+        sample_leaf_scale_tau = false, ngfr = 0, num_features_subsample_mu = nothing,
+        num_features_subsample_tau = nothing, nosplit_penalty_mu = 1.0, nosplit_penalty_tau = 1.0,
+        adaptive_coding = sample_leaf_scale_tau === :half_normal, arm_variances = false,
+        x_moderate = nothing, include_pi = propensity === nothing ? :none : :control,
+        half_cauchy_update = :exact, outcome = GaussianOutcome(), delta_max = nothing,
+        treatment_intercept = false, tau0_prior_variance = nothing, groups = nothing,
+        rfx_basis = nothing, rfx_shape = 1.0, rfx_scale = 1.0, working_variance = 1.0,
+        ntrees_variance = 0, variance_calibration = 1.5, variance_shape = nothing,
+        variance_scale = nothing, variance_alpha = 0.95, variance_beta = 2.0,
+        variance_min_leaf_n = 5, variance_max_depth = nothing,
+        variance_num_features_subsample = nothing, variance_nosplit_penalty = 1.0,
+        ntrees_variance_tau = 0, variance_calibration_tau = 1.5, variance_shape_tau = nothing,
+        variance_scale_tau = nothing, variance_alpha_tau = 0.95, variance_beta_tau = 2.0,
+        variance_min_leaf_n_tau = 5, variance_max_depth_tau = nothing,
+        variance_num_features_subsample_tau = nothing, variance_nosplit_penalty_tau = 1.0,
+        min_arm_n = nothing, seed = nothing, rng = nothing, _tau0_update = :translation,
+        _rfx_translation = :translation, _level_translation = :translation,
+        _coding_update = nothing, _ridge_detection = :span, _rfx_scale_move = :composed
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -1064,87 +1147,163 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     n = size(X, 1)
     basis_in, z, tcols = _bcf_treatment_input(Z, n)
     _bcf_check_treatment_varies(Z, basis_in)
-    adaptive_coding isa Bool || throw(ArgumentError(
-        "adaptive_coding must be true or false, got $(repr(adaptive_coding))"))
+    adaptive_coding isa Bool || throw(
+        ArgumentError(
+            "adaptive_coding must be true or false, got $(repr(adaptive_coding))"
+        )
+    )
     # The outcome (gap 3): Gaussian or probit.
-    (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(NotImplementedError(
-        "outcome of bcf", repr(outcome), "GaussianOutcome() or ProbitOutcome()"))
+    (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(
+        NotImplementedError(
+            "outcome of bcf", repr(outcome), "GaussianOutcome() or ProbitOutcome()"
+        )
+    )
     probit = outcome isa ProbitOutcome
     # The learned scales (gap 1): the half-Cauchy prognostic scale and the
     # half-normal treatment scale are values of the leaf-scale keywords.
     half_cauchy = sample_leaf_scale_mu === :half_cauchy
     half_normal = sample_leaf_scale_tau === :half_normal
-    leaf_mu = _bcf_leaf_scale_option("sample_leaf_scale_mu", sample_leaf_scale_mu,
-        :half_cauchy)
-    leaf_tau = _bcf_leaf_scale_option("sample_leaf_scale_tau", sample_leaf_scale_tau,
-        :half_normal)
-    half_normal && !adaptive_coding && throw(ArgumentError(
-        "sample_leaf_scale_tau = :half_normal is the learned coding b0, b1 with a " *
-        "calibrated leaf scale; it cannot be combined with adaptive_coding = false"))
+    leaf_mu = _bcf_leaf_scale_option(
+        "sample_leaf_scale_mu", sample_leaf_scale_mu,
+        :half_cauchy
+    )
+    leaf_tau = _bcf_leaf_scale_option(
+        "sample_leaf_scale_tau", sample_leaf_scale_tau,
+        :half_normal
+    )
+    half_normal && !adaptive_coding && throw(
+        ArgumentError(
+            "sample_leaf_scale_tau = :half_normal is the learned coding b0, b1 with a " *
+                "calibrated leaf scale; it cannot be combined with adaptive_coding = false"
+        )
+    )
     hc_rule = _check_choice("half_cauchy_update", half_cauchy_update, (:exact, :bcf))
-    (hc_rule === :exact || half_cauchy) || throw(ArgumentError(
-        "half_cauchy_update = $(repr(hc_rule)) applies only with sample_leaf_scale_mu = " *
-        ":half_cauchy, got sample_leaf_scale_mu = $(repr(sample_leaf_scale_mu))"))
-    arm_variances isa Bool || throw(ArgumentError(
-        "arm_variances must be true or false, got $(repr(arm_variances))"))
+    (hc_rule === :exact || half_cauchy) || throw(
+        ArgumentError(
+            "half_cauchy_update = $(repr(hc_rule)) applies only with sample_leaf_scale_mu = " *
+                ":half_cauchy, got sample_leaf_scale_mu = $(repr(sample_leaf_scale_mu))"
+        )
+    )
+    arm_variances isa Bool || throw(
+        ArgumentError(
+            "arm_variances must be true or false, got $(repr(arm_variances))"
+        )
+    )
     # Several treatment columns (gap 3): the options of one binary treatment
     # are refused.
     if tcols > 0
-        for (flag, name) in ((adaptive_coding, "adaptive_coding"),
-            (arm_variances, "arm_variances"))
-            flag && throw(NotImplementedError(name, "true with a treatment matrix of " *
-                "$tcols columns", "$name = false, or one treatment vector"))
+        for (flag, name) in (
+                (adaptive_coding, "adaptive_coding"),
+                (arm_variances, "arm_variances"),
+            )
+            flag && throw(
+                NotImplementedError(
+                    name, "true with a treatment matrix of " *
+                        "$tcols columns", "$name = false, or one treatment vector"
+                )
+            )
         end
-        leaf_tau === false || throw(NotImplementedError("sample_leaf_scale_tau",
-            "$(repr(sample_leaf_scale_tau)) with a treatment matrix of $tcols columns",
-            "sample_leaf_scale_tau = false, or one treatment vector"))
+        leaf_tau === false || throw(
+            NotImplementedError(
+                "sample_leaf_scale_tau",
+                "$(repr(sample_leaf_scale_tau)) with a treatment matrix of $tcols columns",
+                "sample_leaf_scale_tau = false, or one treatment vector"
+            )
+        )
     end
     for (flag, name) in ((adaptive_coding, "adaptive_coding"), (arm_variances, "arm_variances"))
         flag || continue
         bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-        bad === nothing || throw(ArgumentError("$name needs a binary (0/1) " *
-            "treatment, got Z[$bad] = $(z[bad])"))
+        bad === nothing || throw(
+            ArgumentError(
+                "$name needs a binary (0/1) " *
+                    "treatment, got Z[$bad] = $(z[bad])"
+            )
+        )
     end
     # XBCF-GP's arm-count rule (gap 22 item 5): a binary treatment vector.
     arm_n = min_arm_n === nothing ? 0 : _check_integer("min_arm_n", min_arm_n; min = 1)
     if arm_n > 0
-        tcols == 0 || throw(NotImplementedError("min_arm_n", "$arm_n with a treatment " *
-            "matrix of $tcols columns", "min_arm_n = nothing, or one binary treatment vector"))
+        tcols == 0 || throw(
+            NotImplementedError(
+                "min_arm_n", "$arm_n with a treatment " *
+                    "matrix of $tcols columns", "min_arm_n = nothing, or one binary treatment vector"
+            )
+        )
         bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-        bad === nothing || throw(ArgumentError("min_arm_n needs a binary (0/1) treatment, " *
-            "got Z[$bad] = $(z[bad])"))
+        bad === nothing || throw(
+            ArgumentError(
+                "min_arm_n needs a binary (0/1) treatment, " *
+                    "got Z[$bad] = $(z[bad])"
+            )
+        )
     end
     arm_rule = arm_n == 0 ? nothing : _ArmRule(Bool[t == 1.0 for t in z], arm_n)
-    treatment_intercept isa Bool || throw(ArgumentError(
-        "treatment_intercept must be true or false, got $(repr(treatment_intercept))"))
-    (tau0_prior_variance === nothing || treatment_intercept) || throw(ArgumentError(
-        "tau0_prior_variance applies only with treatment_intercept = true, got " *
-        "tau0_prior_variance = $(repr(tau0_prior_variance))"))
+    treatment_intercept isa Bool || throw(
+        ArgumentError(
+            "treatment_intercept must be true or false, got $(repr(treatment_intercept))"
+        )
+    )
+    (tau0_prior_variance === nothing || treatment_intercept) || throw(
+        ArgumentError(
+            "tau0_prior_variance applies only with treatment_intercept = true, got " *
+                "tau0_prior_variance = $(repr(tau0_prior_variance))"
+        )
+    )
     # Probit (gap 3): the latent variance is one.
     if probit
-        weights === nothing || throw(NotImplementedError("weights",
-            "observation weights with a probit outcome", "weights = nothing"))
-        arm_variances && throw(NotImplementedError("arm_variances",
-            "true with a probit outcome (its latent variance is one)", "arm_variances = false"))
+        weights === nothing || throw(
+            NotImplementedError(
+                "weights",
+                "observation weights with a probit outcome", "weights = nothing"
+            )
+        )
+        arm_variances && throw(
+            NotImplementedError(
+                "arm_variances",
+                "true with a probit outcome (its latent variance is one)", "arm_variances = false"
+            )
+        )
         for (value, name) in ((sigest, "sigest"), (nu, "nu"), (calibration_q, "calibration_q"))
-            value === nothing || throw(ArgumentError(
-                "a probit outcome has latent variance one and no noise prior; $name must " *
-                "not be given, got $name = $(repr(value))"))
+            value === nothing || throw(
+                ArgumentError(
+                    "a probit outcome has latent variance one and no noise prior; $name must " *
+                        "not be given, got $name = $(repr(value))"
+                )
+            )
         end
-        half_cauchy && throw(NotImplementedError("sample_leaf_scale_mu",
-            ":half_cauchy with a probit outcome", "false, true or an InverseGammaLeafScale"))
-        half_normal && throw(NotImplementedError("sample_leaf_scale_tau",
-            ":half_normal with a probit outcome", "sample_leaf_scale_tau = false"))
-        leaf_tau === false || throw(NotImplementedError("sample_leaf_scale_tau",
-            "$(repr(sample_leaf_scale_tau)) with a probit outcome",
-            "sample_leaf_scale_tau = false"))
-        (k_tau === nothing || delta_max === nothing) || throw(ArgumentError(
-            "a probit treatment forest is calibrated by delta_max or by k_tau, not both; " *
-            "got delta_max = $(repr(delta_max)) and k_tau = $(repr(k_tau))"))
+        half_cauchy && throw(
+            NotImplementedError(
+                "sample_leaf_scale_mu",
+                ":half_cauchy with a probit outcome", "false, true or an InverseGammaLeafScale"
+            )
+        )
+        half_normal && throw(
+            NotImplementedError(
+                "sample_leaf_scale_tau",
+                ":half_normal with a probit outcome", "sample_leaf_scale_tau = false"
+            )
+        )
+        leaf_tau === false || throw(
+            NotImplementedError(
+                "sample_leaf_scale_tau",
+                "$(repr(sample_leaf_scale_tau)) with a probit outcome",
+                "sample_leaf_scale_tau = false"
+            )
+        )
+        (k_tau === nothing || delta_max === nothing) || throw(
+            ArgumentError(
+                "a probit treatment forest is calibrated by delta_max or by k_tau, not both; " *
+                    "got delta_max = $(repr(delta_max)) and k_tau = $(repr(k_tau))"
+            )
+        )
     else
-        delta_max === nothing || throw(ArgumentError(
-            "delta_max calibrates the treatment forest of a probit outcome; got delta_max = " *
-            "$(repr(delta_max)) with $(repr(outcome))"))
+        delta_max === nothing || throw(
+            ArgumentError(
+                "delta_max calibrates the treatment forest of a probit outcome; got delta_max = " *
+                    "$(repr(delta_max)) with $(repr(outcome))"
+            )
+        )
     end
     nu_value = nu === nothing ? 3.0 : nu
     q_value = calibration_q === nothing ? 0.9 : calibration_q
@@ -1153,8 +1312,11 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         m_tau = _check_integer("ntrees_tau", ntrees_tau; min = 1)
         if k_tau === nothing
             dmax = delta_max === nothing ? 0.9 : Float64(delta_max)
-            (isfinite(dmax) && 0 < dmax < 1) || throw(ArgumentError(
-                "delta_max must be in (0, 1), got $(repr(delta_max))"))
+            (isfinite(dmax) && 0 < dmax < 1) || throw(
+                ArgumentError(
+                    "delta_max must be in (0, 1), got $(repr(delta_max))"
+                )
+            )
             _bcf_delta_max_leaf_variance(dmax, m_tau)
         else
             (3 / (k_tau_value * sqrt(m_tau)))^2
@@ -1164,56 +1326,95 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     end
     # Random effects (gap 3).
     has_rfx = groups !== nothing
-    has_rfx || rfx_basis === nothing || throw(ArgumentError(
-        "rfx_basis applies only with groups, got rfx_basis without groups"))
+    has_rfx || rfx_basis === nothing || throw(
+        ArgumentError(
+            "rfx_basis applies only with groups, got rfx_basis without groups"
+        )
+    )
     rfx_labels, rfx_group, rfx_W = nothing, nothing, nothing
     if has_rfx
         (isfinite(rfx_shape) && rfx_shape > 0 && isfinite(rfx_scale) && rfx_scale > 0) ||
-            throw(ArgumentError("rfx_shape and rfx_scale must be positive and finite, got " *
-                                "$rfx_shape and $rfx_scale"))
-        (isfinite(working_variance) && working_variance > 0) || throw(ArgumentError(
-            "working_variance must be positive and finite, got $working_variance"))
-        groups isa AbstractVector || throw(ArgumentError(
-            "groups must be a vector with one label per row, got $(typeof(groups))"))
-        length(groups) == n || throw(ArgumentError(
-            "groups must have one label per row ($n), got $(length(groups))"))
+            throw(
+            ArgumentError(
+                "rfx_shape and rfx_scale must be positive and finite, got " *
+                    "$rfx_shape and $rfx_scale"
+            )
+        )
+        (isfinite(working_variance) && working_variance > 0) || throw(
+            ArgumentError(
+                "working_variance must be positive and finite, got $working_variance"
+            )
+        )
+        groups isa AbstractVector || throw(
+            ArgumentError(
+                "groups must be a vector with one label per row, got $(typeof(groups))"
+            )
+        )
+        length(groups) == n || throw(
+            ArgumentError(
+                "groups must have one label per row ($n), got $(length(groups))"
+            )
+        )
         any(ismissing, groups) && throw(ArgumentError("groups must not contain missing values"))
         rfx_labels = Vector{Any}(sort!(unique(collect(groups))))
-        length(rfx_labels) >= 2 || throw(ArgumentError(
-            "random effects need at least two groups, got $(length(rfx_labels))"))
+        length(rfx_labels) >= 2 || throw(
+            ArgumentError(
+                "random effects need at least two groups, got $(length(rfx_labels))"
+            )
+        )
         rfx_W = _rfx_basis_matrix(rfx_basis, n)
         rfx_group = _rfx_group_numbers(groups, rfx_labels)
     end
     # The variance forest (gap 3).
     m_var = _check_integer("ntrees_variance", ntrees_variance; min = 0)
     if m_var == 0
-        for (value, name) in ((variance_shape, "variance_shape"),
-            (variance_scale, "variance_scale"),
-            (variance_num_features_subsample, "variance_num_features_subsample"))
-            value === nothing || throw(ArgumentError(
-                "$name applies only with a variance forest (ntrees_variance > 0), got $name = " *
-                "$(repr(value))"))
+        for (value, name) in (
+                (variance_shape, "variance_shape"),
+                (variance_scale, "variance_scale"),
+                (variance_num_features_subsample, "variance_num_features_subsample"),
+            )
+            value === nothing || throw(
+                ArgumentError(
+                    "$name applies only with a variance forest (ntrees_variance > 0), got $name = " *
+                        "$(repr(value))"
+                )
+            )
         end
     else
-        probit && throw(NotImplementedError("ntrees_variance",
-            "$m_var with a probit outcome (its latent variance is one)", "ntrees_variance = 0"))
-        arm_variances && throw(NotImplementedError("ntrees_variance",
-            "$m_var with arm_variances = true (both model the noise variance)",
-            "one of the two"))
+        probit && throw(
+            NotImplementedError(
+                "ntrees_variance",
+                "$m_var with a probit outcome (its latent variance is one)", "ntrees_variance = 0"
+            )
+        )
+        arm_variances && throw(
+            NotImplementedError(
+                "ntrees_variance",
+                "$m_var with arm_variances = true (both model the noise variance)",
+                "one of the two"
+            )
+        )
     end
-    (isfinite(variance_calibration) && variance_calibration > 0) || throw(ArgumentError(
-        "variance_calibration must be positive and finite, got $variance_calibration"))
+    (isfinite(variance_calibration) && variance_calibration > 0) || throw(
+        ArgumentError(
+            "variance_calibration must be positive and finite, got $variance_calibration"
+        )
+    )
     vshape = variance_shape === nothing ? m_var / variance_calibration^2 + 0.5 :
-             _check_positive("variance_shape", variance_shape)
+        _check_positive("variance_shape", variance_shape)
     vscale = variance_scale === nothing ? m_var / variance_calibration^2 :
-             _check_positive("variance_scale", variance_scale)
+        _check_positive("variance_scale", variance_scale)
     vprior = m_var == 0 ? nothing :
-             TreePrior(; alpha = variance_alpha, beta = variance_beta,
-        min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth)
+        TreePrior(;
+            alpha = variance_alpha, beta = variance_beta,
+            min_leaf_n = variance_min_leaf_n, max_depth = variance_max_depth
+        )
     # The treated variance forest (gap 22 item 4).
-    vtau = _bcf_treated_variance_options(z, tcols, m_var, ntrees_variance_tau,
+    vtau = _bcf_treated_variance_options(
+        z, tcols, m_var, ntrees_variance_tau,
         variance_calibration_tau, variance_shape_tau, variance_scale_tau, variance_alpha_tau,
-        variance_beta_tau, variance_min_leaf_n_tau, variance_max_depth_tau)
+        variance_beta_tau, variance_min_leaf_n_tau, variance_max_depth_tau
+    )
     # The basis of the treatment forest: z, or b_{z_i} from b0 = -1/2,
     # b1 = 1/2 with adaptive coding, or the treatment matrix.
     basis0 = adaptive_coding ? [t == 1.0 ? 0.5 : -0.5 for t in z] : basis_in
@@ -1238,19 +1439,25 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     ytau = probit ? Float64[Float64(v) for v in y] : y
     function make_samplers(stream)
         mu = probit ?
-             BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
-            beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, rng = stream,
-            sample_leaf_scale = leaf_mu, outcome = outcome) :
-             BARTSampler(Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
-            beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu_value,
-            calibration_q = q_value, sigest = sigest, rng = stream,
-            sample_leaf_scale = leaf_mu, weight_kw...)
-        tau = BasisSampler(Xtau, ytau, basis0; ntrees = ntrees_tau, k = k_tau_eff,
+            BARTSampler(
+                Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
+                beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, rng = stream,
+                sample_leaf_scale = leaf_mu, outcome = outcome
+            ) :
+            BARTSampler(
+                Xmu, y; ntrees = ntrees_mu, k = k_mu, alpha = alpha_mu,
+                beta = beta_mu, min_leaf_n = min_leaf_n, max_depth = max_depth_mu, nu = nu_value,
+                calibration_q = q_value, sigest = sigest, rng = stream,
+                sample_leaf_scale = leaf_mu, weight_kw...
+            )
+        tau = BasisSampler(
+            Xtau, ytau, basis0; ntrees = ntrees_tau, k = k_tau_eff,
             alpha = alpha_tau,
             beta = beta_tau, min_leaf_n = min_leaf_n, max_depth = max_depth_tau, nu = nu_value,
             calibration_q = q_value, sigest = probit ? 1.0 : mu.sigest,
             sample_sigma2 = false, initial_sigma2 = probit ? 1.0 : Float64(mu.sigma2),
-            rng = stream, sample_leaf_scale = leaf_tau, weight_kw...)
+            rng = stream, sample_leaf_scale = leaf_tau, weight_kw...
+        )
         # The arm-count rule restricts the treatment trees' legal rules.
         if arm_rule !== nothing
             tau = _basis_with_prior(tau, _with_arm_rule(tau.prior, arm_rule))
@@ -1259,8 +1466,10 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
             _bcf_set_leaf_variance!(tau, tau_leaf_latent)
         else
             transform = mu.data.transform
-            (transform.offset == tau.data.transform.offset &&
-             transform.scale == tau.data.transform.scale) ||
+            (
+                transform.offset == tau.data.transform.offset &&
+                    transform.scale == tau.data.transform.scale
+            ) ||
                 throw(ArgumentError("the two forests transform the response differently"))
         end
         return (mu, tau)
@@ -1293,8 +1502,8 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # that `bcf` refuses.
     rfx_rule = _check_choice("_rfx_translation", _rfx_translation, (:translation, :none))
     rfx_ridge = has_rfx && rfx_rule === :translation ?
-                _bcf_rfx_ridge(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in, adaptive_coding) :
-                nothing
+        _bcf_rfx_ridge(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in, adaptive_coding) :
+        nothing
     rfx_translation = rfx_ridge === nothing ? :none : :translation
     # The level translation (design note specs/bcf-level-and-scale-moves,
     # move A): the smallest all-ones column of the random-effects basis,
@@ -1302,10 +1511,12 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # (moves B1 and B2) after the coding's conditional draw, resolved below
     # once the treatment scale is known. `:none` and the explicit values of
     # `_coding_update` are internal switches of the tests that `bcf` refuses.
-    level_rule = _check_choice("_level_translation", _level_translation,
-        (:translation, :none))
+    level_rule = _check_choice(
+        "_level_translation", _level_translation,
+        (:translation, :none)
+    )
     level_column = has_rfx && level_rule === :translation ? _bcf_level_column(rfx_W) :
-                   nothing
+        nothing
     # The directions the column span of the random-effects basis adds to the
     # exact-column rules above (design note specs/rfx-level-ridge-and-detection,
     # sections 3 and 6; `_bcf_span_directions`), found once from the training
@@ -1317,18 +1528,22 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # treatment part.
     detection = _check_choice("_ridge_detection", _ridge_detection, (:span, :columns))
     span_found = has_rfx ?
-                 _bcf_span_directions(rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in,
-        adaptive_coding, detection) : _RidgeDirection[]
-    span_columns = [(a = d.a, u = d.u) for d in span_found
-                    if (all(iszero, view(d.a, 2:length(d.a))) ? level_rule : rfx_rule) ===
-                       :translation]
+        _bcf_span_directions(
+            rfx_W, tcols == 0 ? reshape(z, :, 1) : basis_in,
+            adaptive_coding, detection
+        ) : _RidgeDirection[]
+    span_columns = [
+        (a = d.a, u = d.u) for d in span_found
+            if (all(iszero, view(d.a, 2:length(d.a))) ? level_rule : rfx_rule) ===
+            :translation
+    ]
     # The span-found level (a = a_L e_1, W u_L = a_L), which B2 moves along.
     span_level = nothing
     for col in span_columns
         all(iszero, view(col.a, 2:length(col.a))) && (span_level = (a = col.a[1], u = col.u))
     end
     level_translation = level_column !== nothing ? :translation :
-                        span_level !== nothing ? :span : :none
+        span_level !== nothing ? :span : :none
     any(col -> any(!iszero, view(col.a, 2:length(col.a))), span_columns) &&
         (rfx_translation = :span)
     # The scale move of the random effects' working parameter (design note
@@ -1337,39 +1552,66 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # refuses; the fit records `:none` without random effects.
     scale_rule = _check_choice("_rfx_scale_move", _rfx_scale_move, _RFX_SCALE_MOVES)
     rfx_scale_move = has_rfx ? scale_rule : :none
-    coding_rule = _check_choice("_coding_update", _coding_update,
-        (nothing, :scale_subspace_composed, :scale_subspace, :scale_shift_composed,
-            :scale_shift, :conditional))
+    coding_rule = _check_choice(
+        "_coding_update", _coding_update,
+        (
+            nothing, :scale_subspace_composed, :scale_subspace, :scale_shift_composed,
+            :scale_shift, :conditional,
+        )
+    )
     warm = _check_integer("ngfr", ngfr; min = 0)
     _check_subsample_needs_gfr("num_features_subsample_mu", num_features_subsample_mu, warm)
     _check_subsample_needs_gfr("num_features_subsample_tau", num_features_subsample_tau, warm)
-    _check_subsample_needs_gfr("variance_num_features_subsample",
-        variance_num_features_subsample, warm)
-    subsample_mu = _check_features_subsample("num_features_subsample_mu",
-        num_features_subsample_mu, size(mu1.data.bins, 2))
-    subsample_tau = _check_features_subsample("num_features_subsample_tau",
-        num_features_subsample_tau, size(tau1.data.bins, 2))
-    vsubsample = _check_features_subsample("variance_num_features_subsample",
-        variance_num_features_subsample, size(mu1.data.bins, 2))
-    _check_subsample_needs_gfr("variance_num_features_subsample_tau",
-        variance_num_features_subsample_tau, warm)
-    (vtau.m == 0 && variance_num_features_subsample_tau !== nothing) && throw(ArgumentError(
-        "variance_num_features_subsample_tau applies only with a treated variance forest " *
-        "(ntrees_variance_tau > 0), got variance_num_features_subsample_tau = " *
-        "$(repr(variance_num_features_subsample_tau))"))
-    vsubsample_tau = _check_features_subsample("variance_num_features_subsample_tau",
-        variance_num_features_subsample_tau, size(tau1.data.bins, 2))
+    _check_subsample_needs_gfr(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, warm
+    )
+    subsample_mu = _check_features_subsample(
+        "num_features_subsample_mu",
+        num_features_subsample_mu, size(mu1.data.bins, 2)
+    )
+    subsample_tau = _check_features_subsample(
+        "num_features_subsample_tau",
+        num_features_subsample_tau, size(tau1.data.bins, 2)
+    )
+    vsubsample = _check_features_subsample(
+        "variance_num_features_subsample",
+        variance_num_features_subsample, size(mu1.data.bins, 2)
+    )
+    _check_subsample_needs_gfr(
+        "variance_num_features_subsample_tau",
+        variance_num_features_subsample_tau, warm
+    )
+    (vtau.m == 0 && variance_num_features_subsample_tau !== nothing) && throw(
+        ArgumentError(
+            "variance_num_features_subsample_tau applies only with a treated variance forest " *
+                "(ntrees_variance_tau > 0), got variance_num_features_subsample_tau = " *
+                "$(repr(variance_num_features_subsample_tau))"
+        )
+    )
+    vsubsample_tau = _check_features_subsample(
+        "variance_num_features_subsample_tau",
+        variance_num_features_subsample_tau, size(tau1.data.bins, 2)
+    )
     penalty_v = _check_nosplit_penalty("variance_nosplit_penalty", variance_nosplit_penalty)
-    penalty_vtau = _check_nosplit_penalty("variance_nosplit_penalty_tau",
-        variance_nosplit_penalty_tau)
+    penalty_vtau = _check_nosplit_penalty(
+        "variance_nosplit_penalty_tau",
+        variance_nosplit_penalty_tau
+    )
     _check_penalty_needs_gfr("variance_nosplit_penalty", penalty_v, warm)
     _check_penalty_needs_gfr("variance_nosplit_penalty_tau", penalty_vtau, warm)
-    (m_var == 0 && penalty_v != 1.0) && throw(ArgumentError(
-        "variance_nosplit_penalty applies only with a variance forest (ntrees_variance > 0), " *
-        "got variance_nosplit_penalty = $penalty_v"))
-    (vtau.m == 0 && penalty_vtau != 1.0) && throw(ArgumentError(
-        "variance_nosplit_penalty_tau applies only with a treated variance forest " *
-        "(ntrees_variance_tau > 0), got variance_nosplit_penalty_tau = $penalty_vtau"))
+    (m_var == 0 && penalty_v != 1.0) && throw(
+        ArgumentError(
+            "variance_nosplit_penalty applies only with a variance forest (ntrees_variance > 0), " *
+                "got variance_nosplit_penalty = $penalty_v"
+        )
+    )
+    (vtau.m == 0 && penalty_vtau != 1.0) && throw(
+        ArgumentError(
+            "variance_nosplit_penalty_tau applies only with a treated variance forest " *
+                "(ntrees_variance_tau > 0), got variance_nosplit_penalty_tau = $penalty_vtau"
+        )
+    )
     penalty_mu = _check_nosplit_penalty("nosplit_penalty_mu", nosplit_penalty_mu)
     penalty_tau = _check_nosplit_penalty("nosplit_penalty_tau", nosplit_penalty_tau)
     _check_penalty_needs_gfr("nosplit_penalty_mu", penalty_mu, warm)
@@ -1377,9 +1619,12 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     if warm > 0
         _check_gfr_sampler(mu1)
         _check_gfr_basis(tau1)
-        half_cauchy && throw(NotImplementedError(
-            "sample_leaf_scale_mu with grow-from-root sweeps (ngfr > 0)", ":half_cauchy",
-            "a fixed or inverse-gamma prognostic leaf scale, or ngfr = 0"))
+        half_cauchy && throw(
+            NotImplementedError(
+                "sample_leaf_scale_mu with grow-from-root sweeps (ngfr > 0)", ":half_cauchy",
+                "a fixed or inverse-gamma prognostic leaf scale, or ngfr = 0"
+            )
+        )
     end
     mu_sampled = _samples_leaf_variance(mu1.model)
     tau_sampled = _samples_leaf_variance(tau1.model)
@@ -1393,17 +1638,22 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
     # with a sampled scale are V-S1, then B2 or B3, when given explicitly;
     # `:none` without adaptive coding.
     if coding_rule in (:scale_shift_composed, :scale_subspace_composed) &&
-       !(adaptive_coding && tau_sampled)
-        throw(ArgumentError("_coding_update = $(repr(coding_rule)) needs adaptive coding " *
-            "with a sampled treatment leaf scale, got adaptive_coding = " *
-            "$(repr(adaptive_coding)) and sample_leaf_scale_tau = " *
-            "$(repr(sample_leaf_scale_tau))"))
+            !(adaptive_coding && tau_sampled)
+        throw(
+            ArgumentError(
+                "_coding_update = $(repr(coding_rule)) needs adaptive coding " *
+                    "with a sampled treatment leaf scale, got adaptive_coding = " *
+                    "$(repr(adaptive_coding)) and sample_leaf_scale_tau = " *
+                    "$(repr(sample_leaf_scale_tau))"
+            )
+        )
     end
     coding_update = !adaptive_coding ? :none :
-                    coding_rule === nothing ?
-                    (tau_sampled ? _BCF_CODING_DEFAULT.composed : _BCF_CODING_DEFAULT.single) :
-                    coding_rule
-    return (; n, z, tcols, q, probit, streams, realized_seed, first_pair, make_samplers,
+        coding_rule === nothing ?
+        (tau_sampled ? _BCF_CODING_DEFAULT.composed : _BCF_CODING_DEFAULT.single) :
+        coding_rule
+    return (;
+        n, z, tcols, q, probit, streams, realized_seed, first_pair, make_samplers,
         draws, warmup, step, nchains = chains, warm, subsample_mu, subsample_tau, vsubsample,
         penalty_mu, penalty_tau, adaptive_coding, arm_variances, half_cauchy, half_normal,
         hc_rule, mu_sampled, tau_sampled, pi_mu, pi_tau, separate = Xmod !== nothing,
@@ -1415,14 +1665,18 @@ function _bcf_prepare(X::AbstractMatrix, Z, y::AbstractVector; propensity,
         working_variance = Float64(working_variance), m_var, vprior,
         vshape = Float64(vshape), vscale = Float64(vscale), vtau, vsubsample_tau, penalty_v,
         penalty_vtau,
-        basis_store = tcols == 0 ? z : vec(Matrix{Float64}(basis_in)), arm_n)
+        basis_store = tcols == 0 ? z : vec(Matrix{Float64}(basis_in)), arm_n,
+    )
 end
 
 # Set the prior covariance of every leaf of a treatment forest to `s2 I` on
 # the sampler's scale (the latent scale of a probit `bcf`).
 function _bcf_set_leaf_variance!(tau::BasisSampler, s2::Float64)
-    (isfinite(s2) && s2 > 0) || throw(ArgumentError(
-        "the treatment forest's leaf variance must be positive and finite, got $s2"))
+    (isfinite(s2) && s2 > 0) || throw(
+        ArgumentError(
+            "the treatment forest's leaf variance must be positive and finite, got $s2"
+        )
+    )
     d = size(tau.basis, 2)
     fill!(tau.leaf_covariance, 0.0)
     fill!(tau.leaf_precision, 0.0)
@@ -1444,45 +1698,72 @@ end
 # Resolve and check the keywords of the treated variance forest: the number
 # of trees `m` (0: none), the realized leaf prior `(shape, scale)` of
 # exp(leaf) ~ InvGamma, its tree prior and the treated rows.
-function _bcf_treated_variance_options(z::Vector{Float64}, tcols::Int, m_var::Int, ntrees,
-    calibration, shape, scale, alpha, beta, min_leaf_n, max_depth)
+function _bcf_treated_variance_options(
+        z::Vector{Float64}, tcols::Int, m_var::Int, ntrees,
+        calibration, shape, scale, alpha, beta, min_leaf_n, max_depth
+    )
     m = _check_integer("ntrees_variance_tau", ntrees; min = 0)
-    (isfinite(calibration) && calibration > 0) || throw(ArgumentError(
-        "variance_calibration_tau must be positive and finite, got $calibration"))
+    (isfinite(calibration) && calibration > 0) || throw(
+        ArgumentError(
+            "variance_calibration_tau must be positive and finite, got $calibration"
+        )
+    )
     if m == 0
         for (value, name) in ((shape, "variance_shape_tau"), (scale, "variance_scale_tau"))
-            value === nothing || throw(ArgumentError(
-                "$name applies only with a treated variance forest (ntrees_variance_tau > " *
-                "0), got $name = $(repr(value))"))
+            value === nothing || throw(
+                ArgumentError(
+                    "$name applies only with a treated variance forest (ntrees_variance_tau > " *
+                        "0), got $name = $(repr(value))"
+                )
+            )
         end
         return (; m, shape = 0.0, scale = 0.0, prior = nothing, rows = Int[])
     end
-    m_var > 0 || throw(NotImplementedError("ntrees_variance_tau",
-        "$m without a variance forest (ntrees_variance = 0)",
-        "a treated variance forest on top of a variance forest (ntrees_variance > 0)"))
-    tcols == 0 || throw(NotImplementedError("ntrees_variance_tau",
-        "$m with a treatment matrix of $tcols columns", "one binary treatment vector"))
+    m_var > 0 || throw(
+        NotImplementedError(
+            "ntrees_variance_tau",
+            "$m without a variance forest (ntrees_variance = 0)",
+            "a treated variance forest on top of a variance forest (ntrees_variance > 0)"
+        )
+    )
+    tcols == 0 || throw(
+        NotImplementedError(
+            "ntrees_variance_tau",
+            "$m with a treatment matrix of $tcols columns", "one binary treatment vector"
+        )
+    )
     bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-    bad === nothing || throw(ArgumentError("ntrees_variance_tau needs a binary (0/1) " *
-        "treatment, got Z[$bad] = $(z[bad])"))
+    bad === nothing || throw(
+        ArgumentError(
+            "ntrees_variance_tau needs a binary (0/1) " *
+                "treatment, got Z[$bad] = $(z[bad])"
+        )
+    )
     rows = findall(==(1.0), z)
-    isempty(rows) && throw(ArgumentError(
-        "ntrees_variance_tau = $m needs at least one treated row (Z = 1), got none"))
+    isempty(rows) && throw(
+        ArgumentError(
+            "ntrees_variance_tau = $m needs at least one treated row (Z = 1), got none"
+        )
+    )
     a = shape === nothing ? m / calibration^2 + 0.5 :
         _check_positive("variance_shape_tau", shape)
     b = scale === nothing ? m / calibration^2 : _check_positive("variance_scale_tau", scale)
-    prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
-        max_depth = max_depth)
+    prior = TreePrior(;
+        alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+        max_depth = max_depth
+    )
     return (; m, shape = Float64(a), scale = Float64(b), prior, rows)
 end
 
 # The training data restricted to `rows`, on the same cutpoints, transform
 # and feature map (the response is not used by a variance forest).
-function _bcf_row_subset(data::BARTData{T,B}, rows::Vector{Int}) where {T,B}
-    return BARTData{T,B}(Val(:restore), data.y[rows], data.bins[rows, :],
+function _bcf_row_subset(data::BARTData{T, B}, rows::Vector{Int}) where {T, B}
+    return BARTData{T, B}(
+        Val(:restore), data.y[rows], data.bins[rows, :],
         data.cutpoints, data.lower_endpoint_cutpoints, data.transform,
         data.feature_names, data.cutpoint_source, data.cutpoints_sha256,
-        data.features_sha256, data.preprocessing)
+        data.features_sha256, data.preprocessing
+    )
 end
 
 # One chain's treated variance forest: the ensemble on the treated rows, those
@@ -1494,9 +1775,9 @@ struct _BCFTreatedVariance
     r::Vector{Float64}
     omega::Vector{Float64}
     omega_g::Vector{Float64}
-    ws::Union{Nothing,_GFRKernelWorkspace}
+    ws::Union{Nothing, _GFRKernelWorkspace}
     ones_::Vector{Float64}
-    subsample::Union{Nothing,Int}
+    subsample::Union{Nothing, Int}
 end
 
 function _BCFTreatedVariance(prep, data::BARTData, warm::Int)
@@ -1504,9 +1785,11 @@ function _BCFTreatedVariance(prep, data::BARTData, warm::Int)
     sub = _bcf_row_subset(data, v.rows)
     n1 = length(v.rows)
     ws = warm > 0 ? _GFRKernelWorkspace(sub, 2; nosplit_penalty = prep.penalty_vtau) : nothing
-    return _BCFTreatedVariance(_VarianceEnsemble(sub, v.prior, v.m, v.shape, v.scale),
+    return _BCFTreatedVariance(
+        _VarianceEnsemble(sub, v.prior, v.m, v.shape, v.scale),
         v.rows, zeros(n1), zeros(n1), zeros(prep.n), ws, warm > 0 ? ones(n1) : Float64[],
-        prep.vsubsample_tau)
+        prep.vsubsample_tau
+    )
 end
 
 # The known precisions of the forest g given h, omega_i exp(-z_i h_i), at
@@ -1542,8 +1825,10 @@ function _bcf_common_variance_step!(ch, sigma2::Float64, gfr::Bool)
     o, mu = ch.opts, ch.mu
     w = _bcf_common_variance_inputs!(ch)
     if gfr
-        _variance_gfr_sweep!(mu.rng, ch.ve, mu.residual, sigma2, w, o.var_ws, o.vsubsample,
-            o.ones_)
+        _variance_gfr_sweep!(
+            mu.rng, ch.ve, mu.residual, sigma2, w, o.var_ws, o.vsubsample,
+            o.ones_
+        )
     else
         _variance_sweep!(mu.rng, ch.ve, mu.residual, sigma2, w)
     end
@@ -1557,8 +1842,10 @@ function _bcf_treated_variance_step!(ch, sigma2::Float64, gfr::Bool)
     vt, mu = ch.vtau, ch.mu
     _bcf_treated_variance_inputs!(ch)
     if gfr
-        _variance_gfr_sweep!(mu.rng, vt.ve, vt.r, sigma2, vt.omega, vt.ws, vt.subsample,
-            vt.ones_)
+        _variance_gfr_sweep!(
+            mu.rng, vt.ve, vt.r, sigma2, vt.omega, vt.ws, vt.subsample,
+            vt.ones_
+        )
     else
         _variance_sweep!(mu.rng, vt.ve, vt.r, sigma2, vt.omega)
     end
@@ -1567,7 +1854,7 @@ end
 
 # One chain's state (file header): the two samplers and the current value of
 # every other block, on the transformed scale (latent for probit).
-struct _BCFChain{M<:BARTSampler,S<:BasisSampler}
+struct _BCFChain{M <: BARTSampler, S <: BasisSampler}
     mu::M
     tau::S
     probit::Bool
@@ -1594,15 +1881,15 @@ struct _BCFChain{M<:BARTSampler,S<:BasisSampler}
     # The treatment intercept (empty without it) and its prior precision.
     tau0::Vector{Float64}
     tau0_precision::Float64
-    rfx::Union{Nothing,_RandomEffectsState}
-    ve::Union{Nothing,_VarianceEnsemble}
+    rfx::Union{Nothing, _RandomEffectsState}
+    ve::Union{Nothing, _VarianceEnsemble}
     # The supplied precisions (empty: none) and the precisions of the current
     # variance forest, omega_i exp(-g_i).
     omega::Vector{Float64}
     lambda::Vector{Float64}
     opts::NamedTuple
     # The treated variance forest (nothing without it).
-    vtau::Union{Nothing,_BCFTreatedVariance}
+    vtau::Union{Nothing, _BCFTreatedVariance}
 end
 
 function _bcf_new_chain(prep, c::Int)
@@ -1615,8 +1902,10 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
     warm = prep.warm
     mu_ws = warm > 0 ? _GFRWorkspace(mu.data; nosplit_penalty = prep.penalty_mu) : nothing
     tau_ws = warm > 0 ?
-             _GFRKernelWorkspace(tau.data, _gfr_nstats(_basis_gfr_kernel(tau));
-        nosplit_penalty = prep.penalty_tau) : nothing
+        _GFRKernelWorkspace(
+            tau.data, _gfr_nstats(_basis_gfr_kernel(tau));
+            nosplit_penalty = prep.penalty_tau
+        ) : nothing
     # Variances by arm: the current (sigma_0^2, sigma_1^2), both starting
     # at the common initial variance, and the supplied precisions; both
     # samplers then carry per-row precisions.
@@ -1629,15 +1918,18 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
     end
     omega = Float64.(mu.workspace.weights)
     rfx = prep.rfx_labels === nothing ? nothing :
-          _RandomEffectsState(prep.rfx_group, prep.rfx_W, length(prep.rfx_labels);
-        working_variance = prep.working_variance, shape = prep.rfx_shape,
-        scale = prep.rfx_scale, precision = Float64[], scale_move = prep.rfx_scale_move)
+        _RandomEffectsState(
+            prep.rfx_group, prep.rfx_W, length(prep.rfx_labels);
+            working_variance = prep.working_variance, shape = prep.rfx_shape,
+            scale = prep.rfx_scale, precision = Float64[], scale_move = prep.rfx_scale_move
+        )
     ve = prep.m_var == 0 ? nothing :
-         _VarianceEnsemble(mu.data, prep.vprior, prep.m_var, prep.vshape, prep.vscale)
+        _VarianceEnsemble(mu.data, prep.vprior, prep.m_var, prep.vshape, prep.vscale)
     var_ws = ve !== nothing && warm > 0 ?
-             _GFRKernelWorkspace(mu.data, 2; nosplit_penalty = prep.penalty_v) : nothing
+        _GFRKernelWorkspace(mu.data, 2; nosplit_penalty = prep.penalty_v) : nothing
     ones_ = ve !== nothing && warm > 0 ? ones(n) : Float64[]
-    opts = (; adaptive_coding = prep.adaptive_coding, arm_variances = prep.arm_variances,
+    opts = (;
+        adaptive_coding = prep.adaptive_coding, arm_variances = prep.arm_variances,
         half_cauchy = prep.half_cauchy, hc_rule = prep.hc_rule, mu_ws, tau_ws, var_ws, ones_,
         subsample_mu = prep.subsample_mu, subsample_tau = prep.subsample_tau,
         vsubsample = prep.vsubsample, tau0_update = prep.tau0_update,
@@ -1645,16 +1937,19 @@ function _bcf_new_chain(prep, mu::BARTSampler, tau::BasisSampler)
         level_translation = prep.level_translation, span_columns = prep.span_columns,
         span_level = prep.span_level, coding_update = prep.coding_update,
         subspace_table = prep.coding_update in (:scale_subspace, :scale_subspace_composed) ?
-                         Matrix{Int32}(undef, length(mu.trees), n) : nothing)
+            Matrix{Int32}(undef, length(mu.trees), n) : nothing,
+    )
     ystar = prep.probit ? zeros(n) : tau.data.y
-    return _BCFChain(mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
+    return _BCFChain(
+        mu, tau, prep.probit, Float64(mu.data.transform.scale), ystar, prep.z,
         zeros(n), zeros(n), zeros(n), zeros(n), zeros(n), zeros(n),
         prep.adaptive_coding ? zeros(n) : Float64[], [-0.5, 0.5], [1.0, 1.0],
         Float64(mu.tau2), arm_sigma2, base,
         prep.tau0_var === nothing ? Float64[] : zeros(prep.q),
         prep.tau0_var === nothing ? 0.0 : 1 / prep.tau0_var, rfx, ve, omega,
         ve === nothing ? Float64[] : zeros(n), opts,
-        prep.vtau.m == 0 ? nothing : _BCFTreatedVariance(prep, tau.data, warm))
+        prep.vtau.m == 0 ? nothing : _BCFTreatedVariance(prep, tau.data, warm)
+    )
 end
 
 # The noise variance the blocks after the prognostic one condition on: the
@@ -1677,8 +1972,10 @@ _bcf_noise(ch::_BCFChain) = ch.probit ? 1.0 : Float64(ch.mu.sigma2)
 # replaces whichever translation move would run (with or without the
 # intercept), and `recode!`, when given, replaces the coding scale and shift
 # moves together when they would run (the tests run each alone through it).
-function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
-    translate! = nothing, recode! = nothing)
+function _bcf_sweep!(
+        ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
+        translate! = nothing, recode! = nothing
+    )
     mu, tau, o = ch.mu, ch.tau, ch.opts
     n = length(ch.offset)
     for i in 1:n
@@ -1705,8 +2002,10 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
             _bcf_common_variance_step!(ch, sigma2, gfr)
             _bcf_treated_variance_step!(ch, sigma2, gfr)
         elseif gfr
-            _variance_gfr_sweep!(mu.rng, ch.ve, mu.residual, sigma2, ch.omega, o.var_ws,
-                o.vsubsample, o.ones_)
+            _variance_gfr_sweep!(
+                mu.rng, ch.ve, mu.residual, sigma2, ch.omega, o.var_ws,
+                o.vsubsample, o.ones_
+            )
         else
             _variance_sweep!(mu.rng, ch.ve, mu.residual, sigma2, ch.omega)
         end
@@ -1735,8 +2034,10 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
         translate! === nothing ? _bcf_translate_intercept!(ch) : translate!(ch)
     end
     if o.adaptive_coding
-        _bcf_draw_coding!(ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
-            ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit)
+        _bcf_draw_coding!(
+            ch.coding, tau, ch.unit_fit, ch.z, ystar, ch.mu_fit, ch.tau_fit,
+            ch.rfx === nothing ? Float64[] : ch.rfx_fit, ch.tau0, ch.icpt_fit
+        )
         rule = o.coding_update
         if rule !== :conditional
             # The scale move (with a sampled leaf scale and the composition,
@@ -1760,8 +2061,10 @@ function _bcf_sweep!(ch::_BCFChain, gfr::Bool = false; after_forest = nothing,
             end
         end
     end
-    o.half_cauchy && _bcf_draw_expansion!(ch.expansion, mu, ystar, ch.tau_fit, ch.base_tau2,
-        o.hc_rule, ch.rfx === nothing ? Float64[] : ch.rfx_fit)
+    o.half_cauchy && _bcf_draw_expansion!(
+        ch.expansion, mu, ystar, ch.tau_fit, ch.base_tau2,
+        o.hc_rule, ch.rfx === nothing ? Float64[] : ch.rfx_fit
+    )
     ch.rfx === nothing || _bcf_draw_random_effects!(ch)
     return ch
 end
@@ -1801,8 +2104,11 @@ function _bcf_draw_intercept!(ch::_BCFChain)
     q = size(W, 2)
     F, mean = _bcf_intercept_conditional(ch)
     draw = mean .+ (F.U \ randn(tau.rng, q))
-    all(isfinite, draw) || throw(NumericalStateError(
-        "the treatment intercept draw $draw is not finite"))
+    all(isfinite, draw) || throw(
+        NumericalStateError(
+            "the treatment intercept draw $draw is not finite"
+        )
+    )
     copyto!(ch.tau0, draw)
     for i in eachindex(ch.tau_fit)
         forest = ch.tau_fit[i] - ch.icpt_fit[i]
@@ -1897,8 +2203,11 @@ function _bcf_translate_intercept!(ch::_BCFChain)
     q = length(ch.tau0)
     F, mean, w = _bcf_translation_conditional(ch)
     c = mean .+ (F.U \ randn(tau.rng, q))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the translation of the treatment intercept, $c, is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the translation of the treatment intercept, $c, is not finite"
+        )
+    )
     ch.tau0 .+= c
     for (t, state) in enumerate(tau.trees)
         beta = tau.coefficients[t]
@@ -1932,10 +2241,15 @@ end
 #   whose coefficients depend on the current coding.
 #
 # `nothing` when there is no direction.
-function _bcf_rfx_ridge(W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
-    adaptive_coding::Bool)
-    size(W, 1) == size(B, 1) || throw(DimensionMismatch(
-        "the random-effects basis has $(size(W, 1)) rows and the treatment $(size(B, 1))"))
+function _bcf_rfx_ridge(
+        W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
+        adaptive_coding::Bool
+    )
+    size(W, 1) == size(B, 1) || throw(
+        DimensionMismatch(
+            "the random-effects basis has $(size(W, 1)) rows and the treatment $(size(B, 1))"
+        )
+    )
     if !adaptive_coding
         treatment, rfx = Int[], Int[]
         for a in axes(B, 2), j in axes(W, 2)
@@ -1947,8 +2261,11 @@ function _bcf_rfx_ridge(W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
         isempty(rfx) && return nothing
         return (coding = false, treatment = treatment, rfx = rfx, pattern = :fixed)
     end
-    size(B, 2) == 1 || throw(ArgumentError(
-        "adaptive coding has one binary treatment column, got $(size(B, 2))"))
+    size(B, 2) == 1 || throw(
+        ArgumentError(
+            "adaptive coding has one binary treatment column, got $(size(B, 2))"
+        )
+    )
     z = view(B, :, 1)
     column(f) = findfirst(j -> all(i -> W[i, j] == f(z[i]), axes(W, 1)), axes(W, 2))
     one = column(_ -> 1.0)
@@ -1976,8 +2293,10 @@ end
 # Then A0 = [I E], Ab = [I 0], U = [0 F] (with c_1); A0 = E, Ab = 0, U = F
 # (the intercept drawn by its conditional alone); A0 empty, Ab = -E, U = F
 # (no intercept).
-function _bcf_ridge_directions(ridge, q::Int, k::Int, coding::AbstractVector{Float64},
-    intercept::Bool, with_c1::Bool)
+function _bcf_ridge_directions(
+        ridge, q::Int, k::Int, coding::AbstractVector{Float64},
+        intercept::Bool, with_c1::Bool
+    )
     if ridge.coding
         b0, b1 = coding[1], coding[2]
         u = ridge.pattern === :one_z ? (b0, b1 - b0) :
@@ -2043,9 +2362,12 @@ function _bcf_ridge_conditional(ch::_BCFChain)
     for j in 1:k
         any(!iszero, view(U, j, :)) || continue
         a, s = st.alpha[j], st.s[j]
-        a == 0 && throw(NumericalStateError(
-            "the ridge translation divides by the working parameter alpha[$j] of the " *
-            "random effects, which is zero"))
+        a == 0 && throw(
+            NumericalStateError(
+                "the ridge translation divides by the working parameter alpha[$j] of the " *
+                    "random effects, which is zero"
+            )
+        )
         Uj = view(U, j, :)
         P .+= (G / (a * a * s)) .* (Uj * Uj')
         r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
@@ -2067,8 +2389,11 @@ function _bcf_translate_ridge!(ch::_BCFChain)
     q = size(W, 2)
     F, mean, w, A0, Ab, U = _bcf_ridge_conditional(ch)
     c = mean .+ (F.U \ randn(tau.rng, length(mean)))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the ridge translation with random slopes on the treatment, $c, is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the ridge translation with random slopes on the treatment, $c, is not finite"
+        )
+    )
     intercept = !isempty(ch.tau0)
     intercept && (ch.tau0 .+= A0 * c)
     db = Ab * c
@@ -2186,8 +2511,10 @@ function _bcf_joint_conditional(ch::_BCFChain)
     intercept = !isempty(ch.tau0)
     with_c1 = intercept && ch.opts.tau0_update === :translation
     if ch.opts.rfx_ridge !== nothing
-        A0, Ab, U = _bcf_ridge_directions(ch.opts.rfx_ridge, q, k, ch.coding, intercept,
-            with_c1)
+        A0, Ab, U = _bcf_ridge_directions(
+            ch.opts.rfx_ridge, q, k, ch.coding, intercept,
+            with_c1
+        )
     elseif with_c1
         A0, Ab, U = Matrix{Float64}(I, q, q), Matrix{Float64}(I, q, q), zeros(k, q)
     else
@@ -2221,9 +2548,12 @@ function _bcf_joint_conditional(ch::_BCFChain)
     for j in 1:k
         any(!iszero, view(U, j, :)) || continue
         a, s = st.alpha[j], st.s[j]
-        a == 0 && throw(NumericalStateError(
-            "the level translation divides by the working parameter alpha[$j] of the " *
-            "random effects, which is zero"))
+        a == 0 && throw(
+            NumericalStateError(
+                "the level translation divides by the working parameter alpha[$j] of the " *
+                    "random effects, which is zero"
+            )
+        )
         Uj = view(U, j, :)
         P .+= (G / (a * a * s)) .* (Uj * Uj')
         r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
@@ -2244,9 +2574,12 @@ end
 function _bcf_translate_joint!(ch::_BCFChain)
     F, mean, w, wm, A0, Ab, Am, U = _bcf_joint_conditional(ch)
     c = mean .+ (F.U \ randn(ch.tau.rng, length(mean)))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the level translation of the prognostic forest and the random effects, $c, is " *
-        "not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the level translation of the prognostic forest and the random effects, $c, is " *
+                "not finite"
+        )
+    )
     return _bcf_apply_joint!(ch, c, w, wm, A0, Ab, Am, U)
 end
 
@@ -2289,7 +2622,7 @@ function _bcf_apply_joint!(ch::_BCFChain, c::Vector{Float64}, w, wm, A0, Ab, Am,
         end
     end
     _rfx_effects!(ch.rfx_fit, st)
-    _bcf_shift_prognostic!(ch, wm, (Am*c)[1])
+    _bcf_shift_prognostic!(ch, wm, (Am * c)[1])
     return c
 end
 
@@ -2401,9 +2734,12 @@ function _bcf_span_conditional(ch::_BCFChain; columns = _bcf_span_columns(ch))
     for j in 1:k
         any(!iszero, view(U, j, :)) || continue
         a, s = st.alpha[j], st.s[j]
-        a == 0 && throw(NumericalStateError(
-            "the ridge translation divides by the working parameter alpha[$j] of the " *
-            "random effects, which is zero"))
+        a == 0 && throw(
+            NumericalStateError(
+                "the ridge translation divides by the working parameter alpha[$j] of the " *
+                    "random effects, which is zero"
+            )
+        )
         Uj = view(U, j, :)
         P .+= (G / (a * a * s)) .* (Uj * Uj')
         r .+= (sum(view(st.xi, j, :)) / (a * s)) .* Uj
@@ -2418,9 +2754,12 @@ end
 function _bcf_translate_span!(ch::_BCFChain)
     F, mean, w, wm, A0, Ab, Am, U = _bcf_span_conditional(ch)
     c = mean .+ (F.U \ randn(ch.tau.rng, length(mean)))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the ridge translation along the column span of the random-effects basis, $c, " *
-        "is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the ridge translation along the column span of the random-effects basis, $c, " *
+                "is not finite"
+        )
+    )
     return _bcf_apply_joint!(ch, c, w, wm, A0, Ab, Am, U)
 end
 
@@ -2514,23 +2853,26 @@ function _bcf_run_chain(prep, c::Int)
         ch.vtau === nothing ||
             (vtau_trees[d] = [deepcopy(t.tree) for t in ch.vtau.ve.trees])
     end
-    return (mu_trees = mu_trees, tau_trees = tau_trees,
+    return (
+        mu_trees = mu_trees, tau_trees = tau_trees,
         tau_coefficients = tau_coefficients, sigma = sigma, mu_leaf = mu_leaf,
         tau_leaf = tau_leaf, b0 = b0, b1 = b1, sigma1 = sigma1, multiplier = multiplier,
         precision = precision, tau0 = tau0, effects = effects,
-        group_variance = group_variance, vtrees = vtrees, vtau_trees = vtau_trees)
+        group_variance = group_variance, vtrees = vtrees, vtau_trees = vtau_trees,
+    )
 end
 
 # The fit from the chains' draws.
 function _bcf_assemble(prep, parts)
     mu1, tau1 = prep.first_pair
     leaf_prior(model) = _samples_leaf_variance(model) ?
-                        (model.leaf_variance_shape, model.leaf_variance_scale) : nothing
+        (model.leaf_variance_shape, model.leaf_variance_scale) : nothing
     mu_sampled, tau_sampled = prep.mu_sampled, prep.tau_sampled
     half_cauchy, half_normal = prep.half_cauchy, prep.half_normal
     adaptive_coding, arm_variances = prep.adaptive_coding, prep.arm_variances
     has_rfx = prep.rfx_labels !== nothing
-    return BCFFit(mu1.data, tau1.data, prep.pi_mu,
+    return BCFFit(
+        mu1.data, tau1.data, prep.pi_mu,
         _pool_chains([p.mu_trees for p in parts]), _pool_chains([p.tau_trees for p in parts]),
         _pool_chains([p.tau_coefficients for p in parts]), prep.basis_store,
         _chain_matrix([p.sigma for p in parts]), prep.raw_weights, prep.convention,
@@ -2558,7 +2900,8 @@ function _bcf_assemble(prep, parts)
         prep.vtau.m == 0 ? nothing : _pool_chains([p.vtau_trees for p in parts]),
         prep.vtau.m == 0 ? nothing : (prep.vtau.shape, prep.vtau.scale), prep.penalty_v,
         prep.penalty_vtau, prep.arm_n, prep.tau0_update, prep.rfx_translation,
-        prep.level_translation, prep.coding_update, prep.rfx_scale_move)
+        prep.level_translation, prep.coding_update, prep.rfx_scale_move
+    )
 end
 
 # The variance block of `arm_variances` (file header), after the prognostic
@@ -2570,8 +2913,10 @@ end
 # for j = 0 then 1 (the conjugate update with the common variance's prior),
 # replacing the common variance the block drew; then run both samplers with
 # sigma2 = sigma_0^2 and precisions w_i sigma_0^2 / sigma_{z_i}^2.
-function _bcf_draw_arm_variances!(arm_sigma2::Vector{Float64}, mu::BARTSampler,
-    tau::BasisSampler, base::Vector{Float64}, z::Vector{Float64})
+function _bcf_draw_arm_variances!(
+        arm_sigma2::Vector{Float64}, mu::BARTSampler,
+        tau::BasisSampler, base::Vector{Float64}, z::Vector{Float64}
+    )
     r = mu.residual
     model = mu.model
     for (j, arm) in ((1, 0.0), (2, 1.0))
@@ -2611,10 +2956,12 @@ end
 # with a treatment intercept `tau0` (empty: none) tau~_i is replaced by
 # tau_0 + tau~_i (the term is b_{z_i} (tau_0 + tau~(x_i))) and `icpt_fit`
 # receives b_{z_i} tau_0.
-function _bcf_draw_coding!(coding::Vector{Float64}, tau::BasisSampler,
-    unit_fit::Vector{Float64}, z::Vector{Float64}, ystar::AbstractVector,
-    mu_fit::Vector{Float64}, tau_fit::Vector{Float64}, rfx::Vector{Float64} = Float64[],
-    tau0::Vector{Float64} = Float64[], icpt_fit::Vector{Float64} = Float64[])
+function _bcf_draw_coding!(
+        coding::Vector{Float64}, tau::BasisSampler,
+        unit_fit::Vector{Float64}, z::Vector{Float64}, ystar::AbstractVector,
+        mu_fit::Vector{Float64}, tau_fit::Vector{Float64}, rfx::Vector{Float64} = Float64[],
+        tau0::Vector{Float64} = Float64[], icpt_fit::Vector{Float64} = Float64[]
+    )
     _bcf_unit_fit!(unit_fit, tau, tau0)
     v = tau.sigma2
     omega = tau.precision
@@ -2647,8 +2994,10 @@ end
 
 # The unit-basis fit of the treatment term with adaptive coding, T_i = tau_0 +
 # tau~(x_i) (tau_0 empty: none), from the treatment forest's leaves.
-function _bcf_unit_fit!(unit_fit::Vector{Float64}, tau::BasisSampler,
-    tau0::Vector{Float64})
+function _bcf_unit_fit!(
+        unit_fit::Vector{Float64}, tau::BasisSampler,
+        tau0::Vector{Float64}
+    )
     fill!(unit_fit, 0.0)
     for (t, state) in enumerate(tau.trees)
         beta = tau.coefficients[t]
@@ -2696,12 +3045,17 @@ end
 # - `:with_scale` (V-S1, a sampled leaf variance scaled with the leaves):
 #   lambda = a_s + 1 - i0/2, chi = tau_0^2 / V0 (0 without the intercept),
 #   psi = 2 (Bs + b_s / s2).
-function _bcf_scale_conditional(coding::AbstractVector{Float64},
-    tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
-    s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN)
-    variant in (:projected, :full, :with_scale) || throw(ArgumentError(
-        "the coding scale move's variant must be :projected, :full or :with_scale, got " *
-        "$(repr(variant))"))
+function _bcf_scale_conditional(
+        coding::AbstractVector{Float64},
+        tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
+        s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN
+    )
+    variant in (:projected, :full, :with_scale) || throw(
+        ArgumentError(
+            "the coding scale move's variant must be :projected, :full or :with_scale, got " *
+                "$(repr(variant))"
+        )
+    )
     i0 = length(tau0)
     b0, b1 = coding[1], coding[2]
     Bs = b0 * b0 + b1 * b1
@@ -2709,21 +3063,28 @@ function _bcf_scale_conditional(coding::AbstractVector{Float64},
     K = sum(length, leaves)
     t0 = i0 == 1 ? tau0[1] : 0.0
     if variant === :with_scale
-        (isfinite(shape) && shape > 0 && isfinite(scale) && scale > 0) || throw(ArgumentError(
-            "the coding scale move with a sampled leaf variance needs its inverse-gamma " *
-            "prior, got shape $shape and scale $scale"))
-        return (; variant, lambda = shape + 1 - i0 / 2, chi = i0 == 1 ? t0 * t0 / V0 : 0.0,
+        (isfinite(shape) && shape > 0 && isfinite(scale) && scale > 0) || throw(
+            ArgumentError(
+                "the coding scale move with a sampled leaf variance needs its inverse-gamma " *
+                    "prior, got shape $shape and scale $scale"
+            )
+        )
+        return (;
+            variant, lambda = shape + 1 - i0 / 2, chi = i0 == 1 ? t0 * t0 / V0 : 0.0,
             psi = 2 * (Bs + scale / s2), Bs, r = K + i0, K, m, i0, astar = Float64[],
-            c0 = 0.0)
+            c0 = 0.0,
+        )
     elseif variant === :full
         sumsq = 0.0
         for l in leaves, v in l
             sumsq += v * v
         end
         r = K + i0
-        return (; variant, lambda = 1 - r / 2,
+        return (;
+            variant, lambda = 1 - r / 2,
             chi = sumsq / s2 + (i0 == 1 ? t0 * t0 / V0 : 0.0), psi = 2 * Bs, Bs, r, K, m, i0,
-            astar = Float64[], c0 = 0.0)
+            astar = Float64[], c0 = 0.0,
+        )
     end
     H = 0.0
     Lbar = 0.0
@@ -2761,13 +3122,19 @@ end
 # psi / 2) for V-S1 without the intercept (chi = 0). b_0 = b_1 = 0, or chi = 0
 # where the GIG needs it positive, has probability zero and is refused.
 function _bcf_scale_draw(rng::AbstractRNG, cond)
-    (isfinite(cond.Bs) && cond.Bs > 0) || throw(NumericalStateError(
-        "the coding scale move needs b0^2 + b1^2 > 0, got $(cond.Bs)"))
+    (isfinite(cond.Bs) && cond.Bs > 0) || throw(
+        NumericalStateError(
+            "the coding scale move needs b0^2 + b1^2 > 0, got $(cond.Bs)"
+        )
+    )
     if cond.variant === :with_scale && cond.i0 == 0
         return _rand_gamma(rng, cond.lambda) / (cond.psi / 2)
     end
-    (isfinite(cond.chi) && cond.chi > 0) || throw(NumericalStateError(
-        "the coding scale move's conditional of c^2 needs chi > 0, got chi = $(cond.chi)"))
+    (isfinite(cond.chi) && cond.chi > 0) || throw(
+        NumericalStateError(
+            "the coding scale move's conditional of c^2 needs chi > 0, got chi = $(cond.chi)"
+        )
+    )
     return exp(_rand_log_gig(rng, cond.lambda, cond.chi / 2, cond.psi / 2))
 end
 
@@ -2777,11 +3144,16 @@ end
 # constant of the tree, so that the treatment function at every row becomes
 # T / c); otherwise every leaf and tau_0 -> / c. Returns c and the new leaf
 # variance (s2 / x for `:with_scale`, else s2).
-function _bcf_scale_apply!(coding::AbstractVector{Float64}, tau0::AbstractVector{Float64},
-    leaves::AbstractVector{<:AbstractVector{Float64}}, x::Float64, cond, s2::Float64)
+function _bcf_scale_apply!(
+        coding::AbstractVector{Float64}, tau0::AbstractVector{Float64},
+        leaves::AbstractVector{<:AbstractVector{Float64}}, x::Float64, cond, s2::Float64
+    )
     c = sqrt(x)
-    (isfinite(c) && c > 0) || throw(NumericalStateError(
-        "the coding scale move's draw c = $c is not a positive finite number"))
+    (isfinite(c) && c > 0) || throw(
+        NumericalStateError(
+            "the coding scale move's draw c = $c is not a positive finite number"
+        )
+    )
     coding[1] *= c
     coding[2] *= c
     if cond.variant === :projected
@@ -2806,11 +3178,15 @@ end
 # coordinates (the coding, the intercept, the leaves by tree), the leaf
 # variance, the intercept's prior variance and the prior parameters: the
 # conditional, the exact draw of x = c^2 and the update, in place.
-function _bcf_coding_scale_kernel!(rng::AbstractRNG, coding::AbstractVector{Float64},
-    tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
-    s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN)
-    cond = _bcf_scale_conditional(coding, tau0, leaves, s2, V0, variant; shape = shape,
-        scale = scale)
+function _bcf_coding_scale_kernel!(
+        rng::AbstractRNG, coding::AbstractVector{Float64},
+        tau0::AbstractVector{Float64}, leaves::AbstractVector{<:AbstractVector{Float64}},
+        s2::Float64, V0::Float64, variant::Symbol; shape::Float64 = NaN, scale::Float64 = NaN
+    )
+    cond = _bcf_scale_conditional(
+        coding, tau0, leaves, s2, V0, variant; shape = shape,
+        scale = scale
+    )
     x = _bcf_scale_draw(rng, cond)
     return _bcf_scale_apply!(coding, tau0, leaves, x, cond, s2)
 end
@@ -2824,8 +3200,10 @@ _bcf_scale_variant(ch::_BCFChain) =
 # The values of the leaves of every treatment tree (not of its node slots), by
 # tree, and their write-back.
 _bcf_leaf_values(tau::BasisSampler) =
-    [Float64[tau.coefficients[t][1, leaf] for leaf in leaves(state.tree)]
-     for (t, state) in enumerate(tau.trees)]
+    [
+    Float64[tau.coefficients[t][1, leaf] for leaf in leaves(state.tree)]
+        for (t, state) in enumerate(tau.trees)
+]
 function _bcf_set_leaf_values!(tau::BasisSampler, values)
     for (t, state) in enumerate(tau.trees)
         beta = tau.coefficients[t]
@@ -2852,8 +3230,10 @@ function _bcf_coding_scale!(ch::_BCFChain; variant::Symbol = _bcf_scale_variant(
     sampled = _samples_leaf_variance(tau.model)
     shape = sampled ? Float64(tau.model.leaf_variance_shape) : NaN
     scale = sampled ? Float64(tau.model.leaf_variance_scale) : NaN
-    c, s2_new = _bcf_coding_scale_kernel!(tau.rng, ch.coding, ch.tau0, values, s2, V0,
-        variant; shape = shape, scale = scale)
+    c, s2_new = _bcf_coding_scale_kernel!(
+        tau.rng, ch.coding, ch.tau0, values, s2, V0,
+        variant; shape = shape, scale = scale
+    )
     _bcf_set_leaf_values!(tau, values)
     variant === :with_scale && _bcf_set_leaf_variance!(tau, s2_new)
     W = tau.basis
@@ -2885,8 +3265,10 @@ end
 # and the mean P^{-1} r, r = (-2 (b_0 + b_1), -Lambda_mu / tau2_mu,
 # -sum_g xi_{j0 g} / (alpha_j0 s_j0)) + sum_i lambda_i X_i res_i / v; the
 # prognostic weights and whether n is a coordinate. T_i is `ch.unit_fit`.
-function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true,
-    span_level = ch.opts.span_level)
+function _bcf_shift_conditional(
+        ch::_BCFChain; with_n::Bool = true,
+        span_level = ch.opts.span_level
+    )
     tau, st = ch.tau, ch.rfx
     j0 = ch.opts.level_column
     # A level found by the column span (no all-ones column): n moves along
@@ -2907,9 +3289,12 @@ function _bcf_shift_conditional(ch::_BCFChain; with_n::Bool = true,
     r[2] = -level / tau2
     if n_on
         a, s = st.alpha[j0], st.s[j0]
-        a == 0 && throw(NumericalStateError(
-            "the coding shift move divides by the working parameter alpha[$j0] of the " *
-            "random effects, which is zero"))
+        a == 0 && throw(
+            NumericalStateError(
+                "the coding shift move divides by the working parameter alpha[$j0] of the " *
+                    "random effects, which is zero"
+            )
+        )
         P[3, 3] = size(st.xi, 2) / (a * a * s)
         r[3] = -sum(view(st.xi, j0, :)) / (a * s)
     end
@@ -2949,9 +3334,12 @@ function _bcf_shift_conditional_span(ch::_BCFChain, level)
     tau, st = ch.tau, ch.rfx
     aL, uL = level.a, level.u
     for j in eachindex(uL)
-        (uL[j] != 0 && st.alpha[j] == 0) && throw(NumericalStateError(
-            "the coding shift move divides by the working parameter alpha[$j] of the " *
-            "random effects, which is zero"))
+        (uL[j] != 0 && st.alpha[j] == 0) && throw(
+            NumericalStateError(
+                "the coding shift move divides by the working parameter alpha[$j] of the " *
+                    "random effects, which is zero"
+            )
+        )
     end
     b0, b1 = ch.coding[1], ch.coding[2]
     wm, hm, lvl = _bcf_prognostic_level(ch.mu)
@@ -2998,13 +3386,18 @@ end
 # A level found by the column span moves xi along its u_L instead
 # (`_bcf_shift_conditional_span`); `span_level` replaces it, for the tests'
 # controls only.
-function _bcf_coding_shift!(ch::_BCFChain; with_n::Bool = true,
-    span_level = ch.opts.span_level)
+function _bcf_coding_shift!(
+        ch::_BCFChain; with_n::Bool = true,
+        span_level = ch.opts.span_level
+    )
     tau, st = ch.tau, ch.rfx
     F, mean, wm, n_on = _bcf_shift_conditional(ch; with_n = with_n, span_level = span_level)
     c = mean .+ (F.U \ randn(tau.rng, length(mean)))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the coding shift move's step $c is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the coding shift move's step $c is not finite"
+        )
+    )
     e = c[1]
     ch.coding[1] += e
     ch.coding[2] += e
@@ -3053,7 +3446,7 @@ end
 # both stages and the cut-off `_BCF_SUBSPACE_CUTOFF`. A change to any of
 # them is a new value of `coding_update`.
 const _BCF_SUBSPACE_K = 8
-const _BCF_SUBSPACE_CUTOFF = 1e-8
+const _BCF_SUBSPACE_CUTOFF = 1.0e-8
 
 # The coding moves `bcf` runs by default with adaptive coding, with a fixed
 # (or half-normal) treatment leaf scale and with a sampled one: B2, not B3
@@ -3066,7 +3459,7 @@ const _BCF_CODING_DEFAULT = (single = :scale_shift, composed = :scale_shift_comp
 # `table[t, i]` the column of row i's leaf in tree t (Phi g as a gather over
 # the rows); Phi' w is a gather over each leaf's rows (`_node_rows`).
 function _bcf_leaf_design(mu::BARTSampler, table::Matrix{Int32})
-    cols = Tuple{Int,Int}[]
+    cols = Tuple{Int, Int}[]
     for (t, state) in enumerate(mu.trees)
         for leaf in leaves(state.tree)
             push!(cols, (t, Int(leaf)))
@@ -3081,19 +3474,21 @@ end
 
 # out = Phi g: row i's sum over the trees of g at its leaf. Four partial sums
 # (trees t = 4l + a, a = 1..4) in a fixed order, then ((s1 + s2) + (s3 + s4)).
-function _bcf_phi!(out::AbstractVector{Float64}, table::Matrix{Int32},
-    g::AbstractVector{Float64})
+function _bcf_phi!(
+        out::AbstractVector{Float64}, table::Matrix{Int32},
+        g::AbstractVector{Float64}
+    )
     m = size(table, 1)
     m4 = m - m % 4
     @inbounds for i in axes(table, 2)
         s1 = s2 = s3 = s4 = 0.0
         for t in 1:4:m4
             s1 += g[table[t, i]]
-            s2 += g[table[t+1, i]]
-            s3 += g[table[t+2, i]]
-            s4 += g[table[t+3, i]]
+            s2 += g[table[t + 1, i]]
+            s3 += g[table[t + 2, i]]
+            s4 += g[table[t + 3, i]]
         end
-        for t in m4+1:m
+        for t in (m4 + 1):m
             s1 += g[table[t, i]]
         end
         out[i] = (s1 + s2) + (s3 + s4)
@@ -3103,8 +3498,10 @@ end
 
 # out = Phi' w: each leaf column's sum of w over its rows, with the four
 # partial sums of `_bcf_phi!` over the leaf's rows in `_node_rows` order.
-function _bcf_phi_t!(out::AbstractVector{Float64}, mu::BARTSampler,
-    cols::Vector{Tuple{Int,Int}}, w::AbstractVector{Float64})
+function _bcf_phi_t!(
+        out::AbstractVector{Float64}, mu::BARTSampler,
+        cols::Vector{Tuple{Int, Int}}, w::AbstractVector{Float64}
+    )
     @inbounds for (j, (t, leaf)) in enumerate(cols)
         rows = _node_rows(mu.trees[t], leaf)
         c = length(rows)
@@ -3112,11 +3509,11 @@ function _bcf_phi_t!(out::AbstractVector{Float64}, mu::BARTSampler,
         s1 = s2 = s3 = s4 = 0.0
         for p in 1:4:c4
             s1 += w[rows[p]]
-            s2 += w[rows[p+1]]
-            s3 += w[rows[p+2]]
-            s4 += w[rows[p+3]]
+            s2 += w[rows[p + 1]]
+            s3 += w[rows[p + 2]]
+            s4 += w[rows[p + 3]]
         end
-        for p in c4+1:c
+        for p in (c4 + 1):c
             s1 += w[rows[p]]
         end
         out[j] = (s1 + s2) + (s3 + s4)
@@ -3127,8 +3524,10 @@ end
 # y -> y minus its projections on the columns `1:p` of V, by modified
 # Gram-Schmidt run twice; the same multiples are taken from `py` with the
 # columns of `PV` (the images under Phi), when given.
-function _bcf_orthogonalise!(y::AbstractVector{Float64}, V::AbstractMatrix{Float64}, p::Int,
-    py = nothing, PV = nothing)
+function _bcf_orthogonalise!(
+        y::AbstractVector{Float64}, V::AbstractMatrix{Float64}, p::Int,
+        py = nothing, PV = nothing
+    )
     for _ in 1:2, j in 1:p
         v = view(V, :, j)
         a = 0.0
@@ -3171,10 +3570,15 @@ end
 # (`nothing`: no n column). `seed = :residual` seeds the recursion from the
 # residual y* - mu - u - b_z T instead, a control of the tests (it reads the
 # moved state).
-function _bcf_subspace_directions(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K,
-    seed::Symbol = :unit, table::Matrix{Int32} = _bcf_subspace_table(ch))
-    seed in (:unit, :residual) || throw(ArgumentError(
-        "the seed of B3's directions must be :unit or :residual, got $(repr(seed))"))
+function _bcf_subspace_directions(
+        ch::_BCFChain; k::Int = _BCF_SUBSPACE_K,
+        seed::Symbol = :unit, table::Matrix{Int32} = _bcf_subspace_table(ch)
+    )
+    seed in (:unit, :residual) || throw(
+        ArgumentError(
+            "the seed of B3's directions must be :unit or :residual, got $(repr(seed))"
+        )
+    )
     mu, tau = ch.mu, ch.tau
     n = length(ch.z)
     cols = _bcf_leaf_design(mu, table)
@@ -3235,8 +3639,10 @@ function _bcf_subspace_directions(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K,
         py ./= ny
         p += 1
     end
-    return (; cols, w, hm, level, Q = Q[:, 2:p], PQ = PQ[:, 2:p], krylov = kept,
-        nlevel = _bcf_subspace_level(ch))
+    return (;
+        cols, w, hm, level, Q = Q[:, 2:p], PQ = PQ[:, 2:p], krylov = kept,
+        nlevel = _bcf_subspace_level(ch),
+    )
 end
 
 # The membership table B3's directions fill (trees x rows).
@@ -3269,8 +3675,10 @@ end
 # leaves, 1/s_j for xi_{j.}; every prior mean 0). For the tests' controls
 # only: `unit` replaces T in the e column, `leaf_prior` multiplies the
 # leaves' prior terms and `level` replaces the level.
-function _bcf_subspace_conditional(ch::_BCFChain, dirs; unit = ch.unit_fit,
-    leaf_prior::Float64 = 1.0, level = dirs.nlevel)
+function _bcf_subspace_conditional(
+        ch::_BCFChain, dirs; unit = ch.unit_fit,
+        leaf_prior::Float64 = 1.0, level = dirs.nlevel
+    )
     mu, tau, st = ch.mu, ch.tau, ch.rfx
     n = length(ch.z)
     Q, PQ, w = dirs.Q, dirs.PQ, dirs.w
@@ -3291,11 +3699,11 @@ function _bcf_subspace_conditional(ch::_BCFChain, dirs; unit = ch.unit_fit,
     r[2] = -f * dirs.level
     for a in 1:kq
         qa = view(Q, :, a)
-        P[2, o+a] = f * dot(w, qa)
+        P[2, o + a] = f * dot(w, qa)
         for c in 1:a
-            P[o+c, o+a] = f * dot(view(Q, :, c), qa)
+            P[o + c, o + a] = f * dot(view(Q, :, c), qa)
         end
-        r[o+a] = -f * dot(qa, theta)
+        r[o + a] = -f * dot(qa, theta)
     end
     if n_on
         uL = level.u
@@ -3317,7 +3725,7 @@ function _bcf_subspace_conditional(ch::_BCFChain, dirs; unit = ch.unit_fit,
         x[2] = 1.0
         n_on && (x[3] = level.a)
         for a in 1:kq
-            x[o+a] = PQ[i, a]
+            x[o + a] = PQ[i, a]
         end
         for a in 1:d
             XD[i, a] = x[a]
@@ -3332,7 +3740,7 @@ function _bcf_subspace_conditional(ch::_BCFChain, dirs; unit = ch.unit_fit,
             end
         end
     end
-    for a in 1:d, c in 1:a-1
+    for a in 1:d, c in 1:(a - 1)
         P[a, c] = P[c, a]
     end
     return (P, r, XD)
@@ -3354,30 +3762,43 @@ end
 # before anything changes, as does a P that is not positive definite or a
 # step that is not finite. The keywords other than `k` are the tests'
 # controls (`unit` also replaces T in the bookkeeping of `tau_fit`).
-function _bcf_coding_subspace!(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K, seed::Symbol = :unit,
-    unit = ch.unit_fit, leaf_prior::Float64 = 1.0, level = :held,
-    table::Matrix{Int32} = _bcf_subspace_workspace(ch))
+function _bcf_coding_subspace!(
+        ch::_BCFChain; k::Int = _BCF_SUBSPACE_K, seed::Symbol = :unit,
+        unit = ch.unit_fit, leaf_prior::Float64 = 1.0, level = :held,
+        table::Matrix{Int32} = _bcf_subspace_workspace(ch)
+    )
     tau, st, mu = ch.tau, ch.rfx, ch.mu
     held = _bcf_subspace_level(ch)
     lv = level === :held ? held : level
     if lv !== nothing
         for j in eachindex(lv.u)
-            (lv.u[j] != 0 && st.alpha[j] == 0) && throw(NumericalStateError(
-                "the coding subspace move divides by the working parameter alpha[$j] of " *
-                "the random effects, which is zero"))
+            (lv.u[j] != 0 && st.alpha[j] == 0) && throw(
+                NumericalStateError(
+                    "the coding subspace move divides by the working parameter alpha[$j] of " *
+                        "the random effects, which is zero"
+                )
+            )
         end
     end
     dirs = _bcf_subspace_directions(ch; k = k, seed = seed, table = table)
-    P, r, XD = _bcf_subspace_conditional(ch, dirs; unit = unit, leaf_prior = leaf_prior,
-        level = lv)
+    P, r, XD = _bcf_subspace_conditional(
+        ch, dirs; unit = unit, leaf_prior = leaf_prior,
+        level = lv
+    )
     d = length(r)
     F = cholesky(Symmetric(P); check = false)
-    issuccess(F) || throw(NumericalStateError(
-        "the coding subspace move's precision matrix (d = $d, with $(size(dirs.Q, 2)) " *
-        "Krylov columns) is not positive definite"))
+    issuccess(F) || throw(
+        NumericalStateError(
+            "the coding subspace move's precision matrix (d = $d, with $(size(dirs.Q, 2)) " *
+                "Krylov columns) is not positive definite"
+        )
+    )
     c = (F \ r) .+ (F.U \ randn(tau.rng, d))
-    all(isfinite, c) || throw(NumericalStateError(
-        "the coding subspace move's step $c is not finite"))
+    all(isfinite, c) || throw(
+        NumericalStateError(
+            "the coding subspace move's step $c is not finite"
+        )
+    )
     o = lv === nothing ? 2 : 3
     kq = size(dirs.Q, 2)
     # The coding.
@@ -3402,7 +3823,7 @@ function _bcf_coding_subspace!(ch::_BCFChain; k::Int = _BCF_SUBSPACE_K, seed::Sy
     for j in eachindex(dtheta)
         step = dirs.w[j] * c[2]
         for a in 1:kq
-            step += dirs.Q[j, a] * c[o+a]
+            step += dirs.Q[j, a] * c[o + a]
         end
         dtheta[j] = step
     end
@@ -3476,11 +3897,18 @@ ERROR: ArgumentError: the tau forest of this fit has a fixed leaf scale (it was 
 ```
 """
 function leaf_scale(fit::BCFFit, forest::Symbol)
-    forest in (:mu, :tau) || throw(ArgumentError(
-        "forest must be :mu (prognostic) or :tau (treatment), got $(repr(forest))"))
+    forest in (:mu, :tau) || throw(
+        ArgumentError(
+            "forest must be :mu (prognostic) or :tau (treatment), got $(repr(forest))"
+        )
+    )
     draws = forest === :mu ? fit.mu_leaf_variance : fit.tau_leaf_variance
-    draws === nothing && throw(ArgumentError("the $forest forest of this fit has a fixed " *
-        "leaf scale (it was made without sample_leaf_scale_$forest)"))
+    draws === nothing && throw(
+        ArgumentError(
+            "the $forest forest of this fit has a fixed " *
+                "leaf scale (it was made without sample_leaf_scale_$forest)"
+        )
+    )
     return sqrt.(draws)
 end
 
@@ -3493,7 +3921,7 @@ function _bcf_tau(fit::BCFFit, d::Int, bins::AbstractMatrix, i::Int, a::Int = 1)
     q = _bcf_q(fit)
     total = 0.0
     for (tree, beta) in zip(fit.tau_trees[d], fit.tau_coefficients[d])
-        total += beta[(leaf_node(tree, bins, i) - 1)*q+a]
+        total += beta[(leaf_node(tree, bins, i) - 1) * q + a]
     end
     return total
 end
@@ -3525,7 +3953,7 @@ function _bcf_tau_draws(fit::BCFFit, bins::AbstractMatrix)
     scale = _bcf_scale(fit)
     q = _bcf_q(fit)
     total = length(fit.mu_trees)
-    out = Array{Float64,3}(undef, size(bins, 1), q, total)
+    out = Array{Float64, 3}(undef, size(bins, 1), q, total)
     for d in 1:total
         b0, b1 = _bcf_coding(fit, d)
         for a in 1:q, i in axes(bins, 1)
@@ -3541,8 +3969,10 @@ end
 # The treatment term of draw d at row i with treatment row `t` (a vector of
 # q values): sum_a t_a (tau_0a + tau_a(x)), or b_t (tau_0 + tau~(x)) with
 # adaptive coding (t is then 0 or 1).
-function _bcf_treatment_term(fit::BCFFit, d::Int, bins::AbstractMatrix, i::Int,
-    t::AbstractVector{Float64})
+function _bcf_treatment_term(
+        fit::BCFFit, d::Int, bins::AbstractMatrix, i::Int,
+        t::AbstractVector{Float64}
+    )
     if fit.adaptive_coding
         tau = _bcf_tau(fit, d, bins, i)
         fit.tau0 === nothing || (tau += _bcf_tau0(fit, d))
@@ -3602,10 +4032,12 @@ julia> size(cate(two, X[1:4, :]))
 ```
 """
 function cate(fit::BCFFit, X::AbstractMatrix; propensity = nothing)
-    _bcf_check_propensity(fit.propensity_in_tau, propensity,
-        "the treatment forest of this fit")
+    _bcf_check_propensity(
+        fit.propensity_in_tau, propensity,
+        "the treatment forest of this fit"
+    )
     Xtau = fit.propensity_in_tau ?
-           hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, size(X, 1))) : X
+        hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, size(X, 1))) : X
     return _bcf_tau_draws(fit, bin_predictors(fit.tau_data, Xtau))
 end
 cate(fit::BCFFit) = _bcf_tau_draws(fit, fit.tau_data.bins)
@@ -3613,9 +4045,13 @@ cate(fit::BCFFit) = _bcf_tau_draws(fit, fit.tau_data.bins)
 # A propensity must be given exactly when `needed` (the forest, or forests,
 # named by `what` use it).
 function _bcf_check_propensity(needed::Bool, propensity, what::AbstractString)
-    needed == (propensity !== nothing) || throw(ArgumentError(needed ?
-        "$what uses the propensity: supply propensity" :
-        "$what uses no propensity: pass propensity = nothing"))
+    needed == (propensity !== nothing) || throw(
+        ArgumentError(
+            needed ?
+                "$what uses the propensity: supply propensity" :
+                "$what uses no propensity: pass propensity = nothing"
+        )
+    )
     return nothing
 end
 
@@ -3660,21 +4096,31 @@ end
 # otherwise.
 function _bcf_treatment_rows(fit::BCFFit, Z, n::Int)
     if fit.treatment_columns == 0
-        Z isa AbstractVector || throw(ArgumentError(
-            "this fit has one treatment: Z must be a vector, got $(typeof(Z))"))
+        Z isa AbstractVector || throw(
+            ArgumentError(
+                "this fit has one treatment: Z must be a vector, got $(typeof(Z))"
+            )
+        )
         z = _bcf_treatment(Z, n)
         if fit.adaptive_coding || fit.arm_variances || fit.variance_tau_trees !== nothing
             bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-            bad === nothing || throw(ArgumentError("this fit has a binary treatment " *
-                "(adaptive coding, variances by arm or a treated variance forest): Z must " *
-                "be 0 or 1, got Z[$bad] = $(z[bad])"))
+            bad === nothing || throw(
+                ArgumentError(
+                    "this fit has a binary treatment " *
+                        "(adaptive coding, variances by arm or a treated variance forest): Z must " *
+                        "be 0 or 1, got Z[$bad] = $(z[bad])"
+                )
+            )
         end
         return reshape(z, n, 1)
     end
     q = fit.treatment_columns
-    (Z isa AbstractMatrix && size(Z, 2) == q) || throw(ArgumentError(
-        "this fit has a treatment matrix of $q columns: Z must be a matrix with $q columns, " *
-        "got $(Z isa AbstractMatrix ? "$(size(Z, 2)) columns" : typeof(Z))"))
+    (Z isa AbstractMatrix && size(Z, 2) == q) || throw(
+        ArgumentError(
+            "this fit has a treatment matrix of $q columns: Z must be a matrix with $q columns, " *
+                "got $(Z isa AbstractMatrix ? "$(size(Z, 2)) columns" : typeof(Z))"
+        )
+    )
     return _bcf_treatment_input(Z, n)[1]
 end
 
@@ -3682,19 +4128,31 @@ end
 # without them.
 function _bcf_rfx_rows(fit::BCFFit, groups, rfx_basis, n::Int)
     if fit.rfx_effects === nothing
-        (groups === nothing && rfx_basis === nothing) || throw(ArgumentError(
-            "this fit has no random effects: pass groups = nothing and rfx_basis = nothing"))
+        (groups === nothing && rfx_basis === nothing) || throw(
+            ArgumentError(
+                "this fit has no random effects: pass groups = nothing and rfx_basis = nothing"
+            )
+        )
         return nothing
     end
-    groups === nothing && throw(ArgumentError(
-        "this fit has random effects: supply groups (one training label per row)"))
-    (groups isa AbstractVector && length(groups) == n) || throw(ArgumentError(
-        "groups must be a vector with one label per row ($n)"))
+    groups === nothing && throw(
+        ArgumentError(
+            "this fit has random effects: supply groups (one training label per row)"
+        )
+    )
+    (groups isa AbstractVector && length(groups) == n) || throw(
+        ArgumentError(
+            "groups must be a vector with one label per row ($n)"
+        )
+    )
     group = _rfx_group_numbers(groups, fit.rfx_labels)
     W = _rfx_basis_matrix(rfx_basis, n)
-    size(W, 2) == size(fit.rfx_basis, 2) || throw(ArgumentError(
-        "rfx_basis must have $(size(fit.rfx_basis, 2)) columns, as in the fit, got " *
-        "$(size(W, 2))"))
+    size(W, 2) == size(fit.rfx_basis, 2) || throw(
+        ArgumentError(
+            "rfx_basis must have $(size(fit.rfx_basis, 2)) columns, as in the fit, got " *
+                "$(size(W, 2))"
+        )
+    )
     return (group, W)
 end
 
@@ -3738,15 +4196,19 @@ julia> length(predict(fit, X[1:3, :], [0.0, 1.0, 1.0]; propensity = fill(0.5, 3)
 3
 ```
 """
-function predict(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
-    x_moderate = nothing, groups = nothing, rfx_basis = nothing, draws::Bool = false)
+function predict(
+        fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
+        x_moderate = nothing, groups = nothing, rfx_basis = nothing, draws::Bool = false
+    )
     rows = _bcf_rows(fit, X, Z, propensity, x_moderate, groups, rfx_basis)
     draws && return _bcf_mean_draws(fit, rows...)
     return _bcf_mean(fit, rows...)
 end
 
-function _bcf_rows(fit::BCFFit, X::AbstractMatrix, Z, propensity, x_moderate,
-    groups = nothing, rfx_basis = nothing)
+function _bcf_rows(
+        fit::BCFFit, X::AbstractMatrix, Z, propensity, x_moderate,
+        groups = nothing, rfx_basis = nothing
+    )
     n = size(X, 1)
     T = _bcf_treatment_rows(fit, Z, n)
     rfx = _bcf_rfx_rows(fit, groups, rfx_basis, n)
@@ -3757,16 +4219,24 @@ end
 # treatment forest, after checking `propensity` and `x_moderate`.
 function _bcf_forest_bins(fit::BCFFit, X::AbstractMatrix, propensity, x_moderate)
     n = size(X, 1)
-    _bcf_check_propensity(fit.with_propensity || fit.propensity_in_tau, propensity,
-        "this fit")
+    _bcf_check_propensity(
+        fit.with_propensity || fit.propensity_in_tau, propensity,
+        "this fit"
+    )
     if fit.separate_moderate
-        x_moderate === nothing && throw(ArgumentError(
-            "this fit was made with x_moderate: supply x_moderate for these rows"))
+        x_moderate === nothing && throw(
+            ArgumentError(
+                "this fit was made with x_moderate: supply x_moderate for these rows"
+            )
+        )
         _bcf_moderate(x_moderate, n)
     else
-        x_moderate === nothing || throw(ArgumentError(
-            "this fit was made without x_moderate (X is the covariates of both forests): " *
-            "pass x_moderate = nothing"))
+        x_moderate === nothing || throw(
+            ArgumentError(
+                "this fit was made without x_moderate (X is the covariates of both forests): " *
+                    "pass x_moderate = nothing"
+            )
+        )
     end
     pihat = propensity === nothing ? nothing : _bcf_vector("propensity", propensity, n)
     Xm = fit.separate_moderate ? x_moderate : X
@@ -3789,8 +4259,10 @@ _bcf_draw_mean(fit::BCFFit, d::Int, mu_bins, tau_bins, T, rfx, i::Int) =
     _bcf_point_mean(fit, d, mu_bins, tau_bins, view(T, i, :), rfx, i)
 
 # The same with the treatment of row i given as `t`.
-function _bcf_point_mean(fit::BCFFit, d::Int, mu_bins, tau_bins, t::AbstractVector{Float64},
-    rfx, i::Int)
+function _bcf_point_mean(
+        fit::BCFFit, d::Int, mu_bins, tau_bins, t::AbstractVector{Float64},
+        rfx, i::Int
+    )
     f = _bcf_mu(fit, d, mu_bins, i) + _bcf_treatment_term(fit, d, tau_bins, i, t)
     u = _bcf_rfx(fit, rfx, d, i)
     fit.outcome === :probit && return _normal_cdf(fit.latent_offset + f + u)
@@ -3809,7 +4281,7 @@ function _bcf_mean(fit::BCFFit, mu_bins, tau_bins, T, rfx)
 end
 
 function _bcf_mean_draws(fit::BCFFit, mu_bins, tau_bins, T, rfx)
-    out = Array{Float64,3}(undef, fit.nsave, fit.nchains, size(T, 1))
+    out = Array{Float64, 3}(undef, fit.nsave, fit.nchains, size(T, 1))
     for i in axes(T, 1), c in 1:fit.nchains, d in 1:fit.nsave
         k = (c - 1) * fit.nsave + d
         out[d, c, i] = _bcf_draw_mean(fit, k, mu_bins, tau_bins, T, rfx, i)
@@ -3865,8 +4337,11 @@ julia> size(sigma(fit))
 ```
 """
 function sigma(fit::BCFFit)
-    fit.outcome === :probit && throw(ArgumentError(
-        "a probit fit has no noise standard deviation (its latent variance is one)"))
+    fit.outcome === :probit && throw(
+        ArgumentError(
+            "a probit fit has no noise standard deviation (its latent variance is one)"
+        )
+    )
     return copy(fit.sigma)
 end
 
@@ -3902,15 +4377,21 @@ julia> size(v), all(>(0), v)
 ```
 """
 function conditional_variance(fit::BCFFit, X::AbstractMatrix; propensity)
-    fit.variance_trees === nothing && throw(ArgumentError(
-        "this fit has no variance forest (it was made with ntrees_variance = 0)"))
-    fit.variance_tau_trees === nothing || throw(ArgumentError(
-        "this fit has a treated variance forest (ntrees_variance_tau > 0), so the variance " *
-        "depends on the treatment: call conditional_variance(fit, X, Z; propensity, " *
-        "x_moderate)"))
+    fit.variance_trees === nothing && throw(
+        ArgumentError(
+            "this fit has no variance forest (it was made with ntrees_variance = 0)"
+        )
+    )
+    fit.variance_tau_trees === nothing || throw(
+        ArgumentError(
+            "this fit has a treated variance forest (ntrees_variance_tau > 0), so the variance " *
+                "depends on the treatment: call conditional_variance(fit, X, Z; propensity, " *
+                "x_moderate)"
+        )
+    )
     _bcf_check_propensity(fit.with_propensity, propensity, "the prognostic forest of this fit")
     Xmu = fit.with_propensity ?
-          hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, size(X, 1))) : X
+        hcat(Matrix{Float64}(X), _bcf_vector("propensity", propensity, size(X, 1))) : X
     return _bcf_variance_draws(fit, bin_predictors(fit.mu_data, Xmu))
 end
 
@@ -3947,13 +4428,21 @@ julia> size(v), all(>(0), v), length(fit.variance_tau_trees[1])
 ((2, 10), true, 2)
 ```
 """
-function conditional_variance(fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
-    x_moderate = nothing)
-    fit.variance_trees === nothing && throw(ArgumentError(
-        "this fit has no variance forest (it was made with ntrees_variance = 0)"))
-    fit.treatment_columns == 0 || throw(ArgumentError(
-        "this fit has a treatment matrix; its variance does not depend on the treatment: " *
-        "call conditional_variance(fit, X; propensity)"))
+function conditional_variance(
+        fit::BCFFit, X::AbstractMatrix, Z::AbstractVector; propensity,
+        x_moderate = nothing
+    )
+    fit.variance_trees === nothing && throw(
+        ArgumentError(
+            "this fit has no variance forest (it was made with ntrees_variance = 0)"
+        )
+    )
+    fit.treatment_columns == 0 || throw(
+        ArgumentError(
+            "this fit has a treatment matrix; its variance does not depend on the treatment: " *
+                "call conditional_variance(fit, X; propensity)"
+        )
+    )
     T = _bcf_treatment_rows(fit, Z, size(X, 1))
     mu_bins, tau_bins = _bcf_forest_bins(fit, X, propensity, x_moderate)
     return _bcf_variance_draws(fit, mu_bins, tau_bins, T)
@@ -3963,8 +4452,10 @@ end
 # with a treated variance forest, sigma^2 exp(g(x) + z h(v)) for the
 # treatments `T` (n x 1; `nothing`: every row under control) and the rows'
 # bins `tau_bins` of the treatment forest.
-function _bcf_variance_draws(fit::BCFFit, bins::AbstractMatrix, tau_bins = nothing,
-    T = nothing)
+function _bcf_variance_draws(
+        fit::BCFFit, bins::AbstractMatrix, tau_bins = nothing,
+        T = nothing
+    )
     sig = vec(fit.sigma)
     treated = fit.variance_tau_trees
     out = Matrix{Float64}(undef, size(bins, 1), length(fit.mu_trees))
@@ -4004,8 +4495,11 @@ julia> size(random_effects(fit)), fit.rfx_labels[1]
 ```
 """
 function random_effects(fit::BCFFit)
-    fit.rfx_effects === nothing && throw(ArgumentError(
-        "this fit has no random effects (it was made without groups)"))
+    fit.rfx_effects === nothing && throw(
+        ArgumentError(
+            "this fit has no random effects (it was made without groups)"
+        )
+    )
     return copy(fit.rfx_effects)
 end
 
@@ -4036,10 +4530,16 @@ julia> all(ci.lower .<= ci.upper)
 true
 ```
 """
-credible_interval(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
-    x_moderate = nothing, groups = nothing, rfx_basis = nothing, level = 0.95) =
-    _draws_interval(_bcf_mean_draws(fit,
-            _bcf_rows(fit, X, Z, propensity, x_moderate, groups, rfx_basis)...), level)
+credible_interval(
+    fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
+    x_moderate = nothing, groups = nothing, rfx_basis = nothing, level = 0.95
+) =
+    _draws_interval(
+    _bcf_mean_draws(
+        fit,
+        _bcf_rows(fit, X, Z, propensity, x_moderate, groups, rfx_basis)...
+    ), level
+)
 
 """
     posterior_predictive(fit::BCFFit, X, Z; propensity, x_moderate = nothing,
@@ -4069,9 +4569,11 @@ julia> size(posterior_predictive(fit, X[1:2, :], [0.0, 1.0]; propensity = nothin
 (20, 1, 2)
 ```
 """
-function posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
-    x_moderate = nothing, groups = nothing, rfx_basis = nothing,
-    rng::AbstractRNG = default_rng())
+function posterior_predictive(
+        fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
+        x_moderate = nothing, groups = nothing, rfx_basis = nothing,
+        rng::AbstractRNG = default_rng()
+    )
     rows = _bcf_rows(fit, X, Z, propensity, x_moderate, groups, rfx_basis)
     draws = _bcf_mean_draws(fit, rows...)
     if fit.outcome === :probit
@@ -4086,11 +4588,11 @@ function posterior_predictive(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMa
     # variance forest (gap 3): each row's.
     T = rows[3]
     variance = fit.variance_trees === nothing ? nothing :
-               _bcf_variance_draws(fit, rows[1], rows[2], T)
-    sd = Array{Float64,3}(undef, size(draws))
+        _bcf_variance_draws(fit, rows[1], rows[2], T)
+    sd = Array{Float64, 3}(undef, size(draws))
     for i in axes(T, 1), c in 1:fit.nchains, d in 1:fit.nsave
         sd[d, c, i] = if variance !== nothing
-            sqrt(variance[i, (c-1)*fit.nsave+d])
+            sqrt(variance[i, (c - 1) * fit.nsave + d])
         else
             T[i, 1] == 1.0 ? fit.sigma1[d, c] : fit.sigma[d, c]
         end
@@ -4125,14 +4627,23 @@ julia> all(band.lower .< band.upper)
 true
 ```
 """
-function predictive_interval(fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
-    x_moderate = nothing, groups = nothing, rfx_basis = nothing, level = 0.95,
-    rng::AbstractRNG = default_rng())
-    fit.outcome === :probit && throw(ArgumentError(
-        "the predictive draws of a probit fit are 0/1 labels; use posterior_predictive, or " *
-        "credible_interval for the probability"))
-    return _draws_interval(posterior_predictive(fit, X, Z; propensity = propensity,
-            x_moderate = x_moderate, groups = groups, rfx_basis = rfx_basis, rng = rng), level)
+function predictive_interval(
+        fit::BCFFit, X::AbstractMatrix, Z::AbstractVecOrMat; propensity,
+        x_moderate = nothing, groups = nothing, rfx_basis = nothing, level = 0.95,
+        rng::AbstractRNG = default_rng()
+    )
+    fit.outcome === :probit && throw(
+        ArgumentError(
+            "the predictive draws of a probit fit are 0/1 labels; use posterior_predictive, or " *
+                "credible_interval for the probability"
+        )
+    )
+    return _draws_interval(
+        posterior_predictive(
+            fit, X, Z; propensity = propensity,
+            x_moderate = x_moderate, groups = groups, rfx_basis = rfx_basis, rng = rng
+        ), level
+    )
 end
 
 """
@@ -4188,21 +4699,40 @@ julia> size(po.ite), po.y1[2, 1] ≈ y[2], po.y0[1, 1] ≈ y[1]   # the observed
 ```
 """
 function potential_outcomes(fit::BCFFit; rho, rng::AbstractRNG = default_rng())
-    (rho isa Real && isfinite(rho) && -1 <= rho <= 1) || throw(ArgumentError(
-        "rho must be a number in [-1, 1], got $(repr(rho))"))
-    fit.outcome === :probit && throw(NotImplementedError("potential_outcomes",
-        "a probit fit", "a Gaussian fit"))
-    fit.treatment_columns == 0 || throw(NotImplementedError("potential_outcomes",
-        "a fit with a treatment matrix of $(fit.treatment_columns) columns",
-        "one binary treatment"))
+    (rho isa Real && isfinite(rho) && -1 <= rho <= 1) || throw(
+        ArgumentError(
+            "rho must be a number in [-1, 1], got $(repr(rho))"
+        )
+    )
+    fit.outcome === :probit && throw(
+        NotImplementedError(
+            "potential_outcomes",
+            "a probit fit", "a Gaussian fit"
+        )
+    )
+    fit.treatment_columns == 0 || throw(
+        NotImplementedError(
+            "potential_outcomes",
+            "a fit with a treatment matrix of $(fit.treatment_columns) columns",
+            "one binary treatment"
+        )
+    )
     z = fit.treatment
     bad = findfirst(t -> !(t == 0.0 || t == 1.0), z)
-    bad === nothing || throw(ArgumentError("potential_outcomes needs a binary (0/1) " *
-        "treatment, got Z[$bad] = $(z[bad])"))
+    bad === nothing || throw(
+        ArgumentError(
+            "potential_outcomes needs a binary (0/1) " *
+                "treatment, got Z[$bad] = $(z[bad])"
+        )
+    )
     if fit.rfx_basis !== nothing && !all(==(1.0), fit.rfx_basis)
-        throw(NotImplementedError("potential_outcomes",
-            "a fit with random effects on a custom basis (its rows may depend on the " *
-            "treatment)", "random effects with the default intercept basis"))
+        throw(
+            NotImplementedError(
+                "potential_outcomes",
+                "a fit with random effects on a custom basis (its rows may depend on the " *
+                    "treatment)", "random effects with the default intercept basis"
+            )
+        )
     end
     mu_bins, tau_bins, _, rfx = _bcf_training_rows(fit)
     n = length(z)
@@ -4211,7 +4741,7 @@ function potential_outcomes(fit::BCFFit; rho, rng::AbstractRNG = default_rng())
     variance = fit.variance_trees === nothing ? nothing : _bcf_variance_draws(fit, mu_bins)
     # With a treated variance forest the treated arm's variance differs.
     variance1 = fit.variance_tau_trees === nothing ? variance :
-                _bcf_variance_draws(fit, mu_bins, tau_bins, ones(n, 1))
+        _bcf_variance_draws(fit, mu_bins, tau_bins, ones(n, 1))
     total = length(fit.mu_trees)
     y0 = Matrix{Float64}(undef, n, total)
     y1 = Matrix{Float64}(undef, n, total)
@@ -4248,8 +4778,10 @@ end
 # The noise standard deviations of the two arms of training row i in draw d
 # (`variance1`, the treated arm's variances, is `variance` without a treated
 # variance forest).
-function _bcf_arm_sds(fit::BCFFit, d::Int, i::Int, precision::Vector{Float64}, variance,
-    variance1 = variance)
+function _bcf_arm_sds(
+        fit::BCFFit, d::Int, i::Int, precision::Vector{Float64}, variance,
+        variance1 = variance
+    )
     w = precision[i]
     if variance !== nothing
         return (sqrt(variance[i, d] / w), sqrt(variance1[i, d] / w))

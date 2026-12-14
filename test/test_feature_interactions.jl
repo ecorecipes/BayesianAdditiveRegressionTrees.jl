@@ -21,8 +21,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
     y = o .+ sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, n)
     Xnew = hcat(rand(rng, 4), rand(rng, 4))
     onew = randn(rng, 4)
-    common = (ntrees = 6, nburn = 12, nsave = 10, nchains = 2, seed = 21,
-        retain = (:trees, :fitted), sample_leaf_scale = true)
+    common = (
+        ntrees = 6, nburn = 12, nsave = 10, nchains = 2, seed = 21,
+        retain = (:trees, :fitted), sample_leaf_scale = true,
+    )
 
     with = bart(X, y; offset = o, common...)
     plain = bart(X, y .- o; common...)
@@ -43,7 +45,7 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         @test canonical["offset_sha256"] == with.model.offset_sha256 !== nothing
         @test canonical["leaf_variance_prior"] == "inverse_gamma"
         @test Set(keys(canonical)) ==
-              Set(keys(JSON.parse(BART._canonical_string(plain.model))))
+            Set(keys(JSON.parse(BART._canonical_string(plain.model))))
         @test with.model_fingerprint != plain.model_fingerprint
         @test with.transition_fingerprint == plain.transition_fingerprint
         # Saved and loaded, through both codecs.
@@ -56,8 +58,10 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # A record older than version 4 cannot hold these fields.
         older = deepcopy(document)
         older["version"] = 3
-        @test occursin("older than version 4 has the field",
-            message_of(() -> BART._fit_from_document(older)))
+        @test occursin(
+            "older than version 4 has the field",
+            message_of(() -> BART._fit_from_document(older))
+        )
     end
 
     @testset "keep_burnin with a sampled leaf scale" begin
@@ -73,20 +77,24 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         # The kept training-row draws include the offsets.
         @test size(warm.fitted) == (12, 2, n)
         @test warmup_draws(kept, Xnew; offset = onew).fitted ≈
-              warmup_draws(bart(X, y .- o; keep_burnin = true, common...), Xnew).fitted .+
-              reshape(onew, 1, 1, 4) atol = 1e-12
+            warmup_draws(bart(X, y .- o; keep_burnin = true, common...), Xnew).fitted .+
+            reshape(onew, 1, 1, 4) atol = 1.0e-12
         io = IOBuffer()
         save_fit(io, kept)
         loaded = load_fit(seekstart(io))
         @test loaded == kept
         @test warmup_draws(loaded).leaf_variance == warm.leaf_variance
         # A fixed leaf scale keeps no leaf-variance draws.
-        fixed = bart(X, y; offset = o, keep_burnin = true, common...,
-            sample_leaf_scale = false)
+        fixed = bart(
+            X, y; offset = o, keep_burnin = true, common...,
+            sample_leaf_scale = false
+        )
         @test warmup_draws(fixed).leaf_variance === nothing
         # Grow-from-root sweeps with a sampled leaf scale are refused, kept or not.
-        @test_throws BART.NotImplementedError bart(X, y; offset = o, ngfr = 2,
-            keep_gfr = true, common...)
+        @test_throws BART.NotImplementedError bart(
+            X, y; offset = o, ngfr = 2,
+            keep_gfr = true, common...
+        )
     end
 
     @testset "shared verbs on fits with offsets and sampled leaf scales" begin
@@ -102,40 +110,56 @@ using MCMCDiagnosticTools: MCMCDiagnosticTools
         one = partial_dependence(with, 1; grid = [0.2, 0.8])
         @test one.draws == partial_dependence(plain, 1; grid = [0.2, 0.8]).draws
         two = partial_dependence(with, (1, 2); grid = ([0.2, 0.8], [0.3, 0.6]))
-        @test two.draws == partial_dependence(plain, (1, 2);
-            grid = ([0.2, 0.8], [0.3, 0.6])).draws
+        @test two.draws == partial_dependence(
+            plain, (1, 2);
+            grid = ([0.2, 0.8], [0.3, 0.6])
+        ).draws
         rows = partial_dependence(with, 1; grid = [0.2, 0.8], X = Xnew)
         @test rows.draws == partial_dependence(plain, 1; grid = [0.2, 0.8], X = Xnew).draws
         @test variable_inclusion(with) == variable_inclusion(plain)
         @test credible_interval(with, Xnew; offset = onew).lower ≈
-              credible_interval(plain, Xnew).lower .+ onew atol = 1e-12
+            credible_interval(plain, Xnew).lower .+ onew atol = 1.0e-12
         # The tree deviance of a fit with offsets is that of y - offset; with a
         # sampled leaf scale it is not defined.
-        @test occursin("sampled leaf variance",
-            message_of(() -> tree_deviance(with)))
+        @test occursin(
+            "sampled leaf variance",
+            message_of(() -> tree_deviance(with))
+        )
         fixed = (; common..., sample_leaf_scale = false)
         @test tree_deviance(bart(X, y; offset = o, fixed...)) ==
-              tree_deviance(bart(X, y .- o; fixed...))
+            tree_deviance(bart(X, y .- o; fixed...))
 
         # Basis and causal fits: the sampled scales are among the functionals
         # of convergence_diagnostics and Chains.
         z = repeat([0.0, 1.0], n ÷ 2)
-        basis = bart_basis(X, y .- o, z .+ 0.5; ntrees = 4, nsave = 10, nburn = 10,
-            nchains = 2, seed = 3, sample_leaf_scale = true)
+        basis = bart_basis(
+            X, y .- o, z .+ 0.5; ntrees = 4, nsave = 10, nburn = 10,
+            nchains = 2, seed = 3, sample_leaf_scale = true
+        )
         d = convergence_diagnostics(basis)
         j = findfirst(==("leaf_scale"), d.parameters)
         @test j !== nothing
-        @test isequal(d.rhat[j],
-            only(MCMCDiagnosticTools.rhat(reshape(sqrt.(basis.leaf_variance), 10, 2, 1))))
+        @test isequal(
+            d.rhat[j],
+            only(MCMCDiagnosticTools.rhat(reshape(sqrt.(basis.leaf_variance), 10, 2, 1)))
+        )
         @test vec(Array(Chains(basis)[:leaf_scale])) == vec(sqrt.(basis.leaf_variance))
-        @test !("leaf_scale" in convergence_diagnostics(bart_basis(X, y .- o, z .+ 0.5;
-            ntrees = 4, nsave = 10, nburn = 10, nchains = 2, seed = 3)).parameters)
-        causal = bcf(X, z, y .- o; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
-            nsave = 10, nburn = 10, nchains = 2, seed = 5, sample_leaf_scale_tau = true)
+        @test !(
+            "leaf_scale" in convergence_diagnostics(
+                bart_basis(
+                    X, y .- o, z .+ 0.5;
+                    ntrees = 4, nsave = 10, nburn = 10, nchains = 2, seed = 3
+                )
+            ).parameters
+        )
+        causal = bcf(
+            X, z, y .- o; propensity = nothing, ntrees_mu = 5, ntrees_tau = 3,
+            nsave = 10, nburn = 10, nchains = 2, seed = 5, sample_leaf_scale_tau = true
+        )
         parameters = convergence_diagnostics(causal).parameters
         @test "tau_leaf_scale" in parameters && !("mu_leaf_scale" in parameters)
         @test vec(Array(Chains(causal)[:tau_leaf_scale])) ==
-              vec(sqrt.(causal.tau_leaf_variance))
+            vec(sqrt.(causal.tau_leaf_variance))
         @test length(partial_dependence(causal, 1; grid = [0.2, 0.8]).mean) == 2
     end
 end

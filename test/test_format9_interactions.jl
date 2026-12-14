@@ -24,19 +24,21 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
         @test BART._FIT_FORMAT_VERSION == 16
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test Set(keys(BART._FIELDS_ADDED_V9)) ==
-              Set(["BCFFit", "SoftFit", "MIAFit", "_MIADesign", "BARTFit", "FlexFit"])
+            Set(["BCFFit", "SoftFit", "MIAFit", "_MIADesign", "BARTFit", "FlexFit"])
         for (type, list) in BART._FIELDS_ADDED_V9
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)
             # No field added in version 9 was added before.
             for (version, table) in BART._FIELDS_ADDED
                 version < 9 || continue
-                earlier = Set(first.(get(table, type, Pair{String,Function}[])))
+                earlier = Set(first.(get(table, type, Pair{String, Function}[])))
                 @test isempty(intersect(earlier, Set(first.(list))))
             end
         end
-        @test BART._TYPES_ADDED_V9 == ("SoftVaryingFit", "SoftPartialLinearFit",
-            "_MIAForestImputation", "_HotDeckRecord", "ShardedFit")
+        @test BART._TYPES_ADDED_V9 == (
+            "SoftVaryingFit", "SoftPartialLinearFit",
+            "_MIAForestImputation", "_HotDeckRecord", "ShardedFit",
+        )
         @test all(name -> isdefined(BART, Symbol(name)), BART._TYPES_ADDED_V9)
         for T in (SoftVaryingFit, SoftPartialLinearFit, ShardedFit)
             @test T <: BART._SavableFit
@@ -47,7 +49,7 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
     n = 120
     Xc = rand(rng, n, 3)
     y = 2 .* Xc[:, 1] .- Xc[:, 2] .+ 0.2 .* randn(rng, n)
-    X = Matrix{Union{Missing,Float64}}(Xc)
+    X = Matrix{Union{Missing, Float64}}(Xc)
     for i in 3:11:n
         X[i, 1] = missing
     end
@@ -61,25 +63,39 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
             BART._fit_from_document(document)
         end
         hot = bart(X, y; kw..., nchains = 2, seed = 1, missing_values = :hotdeck)
-        @test occursin("record of version 8 holds a _HotDeckRecord, added in version 9",
-            old_message(hot))
+        @test occursin(
+            "record of version 8 holds a _HotDeckRecord, added in version 9",
+            old_message(hot)
+        )
         labels = Xc[:, 1] .> 0.5
-        sharded = bart_sharded(Xc, labels; nshards = 2, ntrees = 4, nburn = 5, nsave = 4,
-            nchains = 1, seed = 2)
-        @test occursin("record of version 8 holds a ShardedFit, added in version 9",
-            old_message(sharded))
+        sharded = bart_sharded(
+            Xc, labels; nshards = 2, ntrees = 4, nburn = 5, nsave = 4,
+            nchains = 1, seed = 2
+        )
+        @test occursin(
+            "record of version 8 holds a ShardedFit, added in version 9",
+            old_message(sharded)
+        )
         z = randn(rng, n)
         varying = bart_soft_varying(Xc, z, y; ntrees = 3, nburn = 5, nsave = 4, seed = 3)
-        @test occursin("record of version 8 holds a SoftVaryingFit, added in version 9",
-            old_message(varying))
+        @test occursin(
+            "record of version 8 holds a SoftVaryingFit, added in version 9",
+            old_message(varying)
+        )
         Z = randn(rng, n, 2)
         partial = bart_soft_partial_linear(Xc, Z, y; ntrees = 3, nburn = 5, nsave = 4, seed = 4)
-        @test occursin("record of version 8 holds a SoftPartialLinearFit, added in version 9",
-            old_message(partial))
-        forest = bart_mia(X, y; ntrees = 4, nburn = 5, nsave = 4, seed = 5, impute_forest = true,
-            forest_options = (ntree = 20, iterations = 1))
-        @test occursin("record of version 8 holds a _MIAForestImputation, added in version 9",
-            old_message(forest))
+        @test occursin(
+            "record of version 8 holds a SoftPartialLinearFit, added in version 9",
+            old_message(partial)
+        )
+        forest = bart_mia(
+            X, y; ntrees = 4, nburn = 5, nsave = 4, seed = 5, impute_forest = true,
+            forest_options = (ntree = 20, iterations = 1)
+        )
+        @test occursin(
+            "record of version 8 holds a _MIAForestImputation, added in version 9",
+            old_message(forest)
+        )
         # The same fits read back at version 9.
         for fit in (hot, sharded, varying, partial, forest)
             @test typeof(BART._fit_from_document(BART._fit_document(fit))) == typeof(fit)
@@ -87,18 +103,24 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
     end
 
     @testset "the hot deck with row blocks and resume" begin
-        plain = bart(X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
-            retain = (:trees, :fitted))
+        plain = bart(
+            X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
+            retain = (:trees, :fitted)
+        )
         # A block of at least n rows is the sampler without blocks.
-        whole = bart(X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
-            retain = (:trees, :fitted), row_block = n)
+        whole = bart(
+            X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
+            retain = (:trees, :fitted), row_block = n
+        )
         @test whole.imputation == plain.imputation
         @test whole.sigma == plain.sigma && whole.fitted_draws == plain.fitted_draws
         # With blocks, each chain is still blocked bart on its completed
         # matrix with the same grids and sigest, draw for draw, and the
         # imputation does not depend on the blocks.
-        blocked = bart(X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
-            retain = (:trees, :fitted), row_block = 16)
+        blocked = bart(
+            X, y; kw..., nchains = 2, seed = 7, missing_values = :hotdeck,
+            retain = (:trees, :fitted), row_block = 16
+        )
         @test blocked.imputation == plain.imputation
         @test blocked.transition.row_block == 16
         @test blocked.model.missing_predictors === :hotdeck_per_chain
@@ -108,9 +130,11 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
             for (e, (i, j)) in enumerate(zip(record.rows, record.columns))
                 completed[i, j] = record.values[e, chain]
             end
-            reference = bart(completed, y; kw..., nchains = 2, seed = 7, row_block = 16,
+            reference = bart(
+                completed, y; kw..., nchains = 2, seed = 7, row_block = 16,
                 cutpoints = blocked.data.cutpoints, sigest = blocked.sigest,
-                retain = (:trees, :fitted))
+                retain = (:trees, :fitted)
+            )
             @test reference.sigma[:, chain] == blocked.sigma[:, chain]
             @test reference.fitted_draws[:, chain, :] == blocked.fitted_draws[:, chain, :]
         end
@@ -128,11 +152,13 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
     @testset "live updates with row blocks" begin
         x_new = Xc[:, 1] .+ 0.01 .* sin.(1:n)
         y_new = 0.5 .* y .+ 1
-        states(s) = (copy(s.residual), s.sigma2,
+        states(s) = (
+            copy(s.residual), s.sigma2,
             [copy(state.tree.value) for state in s.trees],
-            [copy(state.indices) for state in s.trees])
+            [copy(state.indices) for state in s.trees],
+        )
         run!(s, pool) = pool ? BART._with_row_pool(() -> sample!(s, 15), s.workspace.rowpar, 4) :
-                        sample!(s, 15)
+            sample!(s, 15)
         results = map(((16, false), (16, true), (n, false), (nothing, false))) do (B, pool)
             s = B === nothing ? BARTSampler(Xc, y; ntrees = 6, seed = 12) :
                 BARTSampler(Xc, y; ntrees = 6, seed = 12, row_block = B)
@@ -153,13 +179,17 @@ import DecisionTree   # forest imputation of bart_mia (an extension)
         NIE = BART.NotImplementedError
         # A sampler holds one chain on complete data: the hot deck is bart's.
         @test_throws NIE BARTSampler(Xc, y; missing_values = :hotdeck)
-        @test occursin("missing_values = :hotdeck in BARTSampler is not implemented",
-            message_of(() -> BARTSampler(Xc, y; missing_values = :hotdeck)))
+        @test occursin(
+            "missing_values = :hotdeck in BARTSampler is not implemented",
+            message_of(() -> BARTSampler(Xc, y; missing_values = :hotdeck))
+        )
         data = BARTData(Xc, y)
         @test_throws NIE BARTSampler(data; sigest = 1.0, missing_values = :hotdeck)
         # Sharded probit BART does not run the hot deck.
         labels = Xc[:, 1] .> 0.5
-        @test occursin("missing_values = :hotdeck in bart_sharded is not implemented",
-            message_of(() -> bart_sharded(X, labels; nshards = 2, missing_values = :hotdeck)))
+        @test occursin(
+            "missing_values = :hotdeck in bart_sharded is not implemented",
+            message_of(() -> bart_sharded(X, labels; nshards = 2, missing_values = :hotdeck))
+        )
     end
 end

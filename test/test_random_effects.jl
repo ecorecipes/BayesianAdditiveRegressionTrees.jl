@@ -13,10 +13,14 @@ using LinearAlgebra: Symmetric, diagm, I, det, inv, dot
 using Random: Xoshiro
 
 @testset "random effects (M7)" begin
-    function rfx_state(; basis, group, G, alpha, xi, s, v = 1.0, shape = 1.0, scale = 1.0,
-        scale_move)
-        st = BART._RandomEffectsState(group, basis, G; working_variance = v, shape, scale,
-            scale_move)
+    function rfx_state(;
+            basis, group, G, alpha, xi, s, v = 1.0, shape = 1.0, scale = 1.0,
+            scale_move
+        )
+        st = BART._RandomEffectsState(
+            group, basis, G; working_variance = v, shape, scale,
+            scale_move
+        )
         st.alpha .= alpha
         st.xi .= xi
         st.s .= s
@@ -47,14 +51,14 @@ using Random: Xoshiro
                 Z = basis[rows, :] * diagm(alpha)
                 want_mean, want_cov = conditioned(diagm(s), Z, r[rows], sigma2)
                 mean, cov = BART._rfx_group_conditional(st, r, sigma2, g)
-                @test mean ≈ want_mean rtol = 1e-10 atol = 1e-12
-                @test cov ≈ want_cov rtol = 1e-10 atol = 1e-12
+                @test mean ≈ want_mean rtol = 1.0e-10 atol = 1.0e-12
+                @test cov ≈ want_cov rtol = 1.0e-10 atol = 1.0e-12
             end
             Z = vcat([basis[i:i, :] .* xi[:, group[i]]' for i in 1:n]...)
             want_mean, want_cov = conditioned(v * Matrix(1.0I, k, k), Z, r, sigma2)
             mean, cov = BART._rfx_working_conditional(st, r, sigma2)
-            @test mean ≈ want_mean rtol = 1e-10 atol = 1e-12
-            @test cov ≈ want_cov rtol = 1e-10 atol = 1e-12
+            @test mean ≈ want_mean rtol = 1.0e-10 atol = 1.0e-12
+            @test cov ≈ want_cov rtol = 1.0e-10 atol = 1.0e-12
             # With sigma2 = Inf the data drop out.
             mean, cov = BART._rfx_group_conditional(st, r, Inf, 1)
             @test mean == zeros(k) && cov ≈ diagm(s)
@@ -67,20 +71,24 @@ using Random: Xoshiro
         loginvgamma(x, a, b) = a * log(b) - BART.loggamma(a) - (a + 1) * log(x) - b / x
         lognormal0(x, s) = -0.5 * log(2pi * s) - x^2 / (2s)
         xi = [0.3 -1.2 0.7 2.0 -0.1]
-        st = rfx_state(; basis = ones(5, 1), group = collect(1:5), G = 5, alpha = [1.0],
-            xi, s = [1.0], shape = 2.5, scale = 0.75, scale_move = :none)
+        st = rfx_state(;
+            basis = ones(5, 1), group = collect(1:5), G = 5, alpha = [1.0],
+            xi, s = [1.0], shape = 2.5, scale = 0.75, scale_move = :none
+        )
         shape, scale = BART._rfx_variance_parameters(st, 1)
         @test shape == 2.5 + 5 / 2
         @test scale == 0.75 + sum(abs2, xi) / 2
-        gaps = [loginvgamma(s, shape, scale) - loginvgamma(s, 2.5, 0.75) -
-                sum(lognormal0(x, s) for x in xi) for s in (0.1, 0.5, 1.0, 3.0, 20.0)]
-        @test maximum(gaps) - minimum(gaps) < 1e-10
+        gaps = [
+            loginvgamma(s, shape, scale) - loginvgamma(s, 2.5, 0.75) -
+                sum(lognormal0(x, s) for x in xi) for s in (0.1, 0.5, 1.0, 3.0, 20.0)
+        ]
+        @test maximum(gaps) - minimum(gaps) < 1.0e-10
     end
 
     # Batch means of a scalar series: (mean, standard error).
     function batch_mean(x; batches = 50)
         m = length(x) ÷ batches
-        b = [sum(view(x, (j-1)*m+1:j*m)) / m for j in 1:batches]
+        b = [sum(view(x, ((j - 1) * m + 1):(j * m))) / m for j in 1:batches]
         mu = sum(b) / batches
         return mu, sqrt(sum(abs2, b .- mu) / (batches - 1) / batches)
     end
@@ -92,8 +100,10 @@ using Random: Xoshiro
         for (seed, scale_move) in ((21, :none), (22, :composed))
             rng = Xoshiro(seed)
             group = repeat(1:3, 4)
-            st = rfx_state(; basis = ones(12, 1), group, G = 3, alpha = [1.0],
-                xi = zeros(1, 3), s = [1.0], v = 2.0, shape = 4.0, scale = 3.0, scale_move)
+            st = rfx_state(;
+                basis = ones(12, 1), group, G = 3, alpha = [1.0],
+                xi = zeros(1, 3), s = [1.0], v = 2.0, shape = 4.0, scale = 3.0, scale_move
+            )
             r = randn(rng, 12)
             N = 200_000
             alpha2, s, xi2 = zeros(N), zeros(N), zeros(N)
@@ -111,8 +121,10 @@ using Random: Xoshiro
             end
             @test worst < 5
             get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-                println("  random effects, prior ($scale_move): worst |z| = ",
-                    round(worst; digits = 2))
+                println(
+                "  random effects, prior ($scale_move): worst |z| = ",
+                round(worst; digits = 2)
+            )
         end
     end
 
@@ -131,7 +143,7 @@ using Random: Xoshiro
         sizes = [count(==(g), group) for g in 1:2]
         function quadrature(v)
             alphas = range(-7, 7; length = 1401)
-            logs = range(log(1e-4), log(200); length = 1200)
+            logs = range(log(1.0e-4), log(200); length = 1200)
             total = 0.0
             m_beta = zeros(2)
             m_beta2 = 0.0
@@ -157,16 +169,22 @@ using Random: Xoshiro
                 m_s += w * sv
                 m_alpha2 += w * al^2
             end
-            return (m_beta[1] / total, m_beta[2] / total, m_beta2 / total, m_s / total,
-                m_alpha2 / total)
+            return (
+                m_beta[1] / total, m_beta[2] / total, m_beta2 / total, m_s / total,
+                m_alpha2 / total,
+            )
         end
         wants = Dict(v => quadrature(v) for v in (1.0, 0.3))
-        for (seed, v, scale_move) in ((31, 1.0, :none), (32, 1.0, :composed),
-            (33, 1.0, :held), (34, 1.0, :with_variance), (35, 0.3, :composed),
-            (36, 0.3, :held), (37, 0.3, :with_variance))
+        for (seed, v, scale_move) in (
+                (31, 1.0, :none), (32, 1.0, :composed),
+                (33, 1.0, :held), (34, 1.0, :with_variance), (35, 0.3, :composed),
+                (36, 0.3, :held), (37, 0.3, :with_variance),
+            )
             rng = Xoshiro(seed)
-            st = rfx_state(; basis = ones(5, 1), group, G = 2, alpha = [1.0],
-                xi = zeros(1, 2), s = [1.0], v, shape = a, scale = b, scale_move)
+            st = rfx_state(;
+                basis = ones(5, 1), group, G = 2, alpha = [1.0],
+                xi = zeros(1, 2), s = [1.0], v, shape = a, scale = b, scale_move
+            )
             N = 400_000
             beta1, beta2, beta12, s, alpha2 = zeros(N), zeros(N), zeros(N), zeros(N), zeros(N)
             for t in 1:N
@@ -185,8 +203,10 @@ using Random: Xoshiro
             end
             @test worst < 5
             get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-                println("  random effects, quadrature (v = $v, $scale_move): worst |z| = ",
-                    round(worst; digits = 2))
+                println(
+                "  random effects, quadrature (v = $v, $scale_move): worst |z| = ",
+                round(worst; digits = 2)
+            )
         end
     end
 
@@ -210,8 +230,10 @@ using Random: Xoshiro
         w = repeat([-1.0, 1.0], 40)
         slope = Dict("a" => 1.0, "b" => -1.0, "c" => 1.0, "d" => -1.0)
         y2 = vec(X) .+ [slope[l] for l in g] .* w
-        fit2 = bart_random_effects(X, y2, g; basis = hcat(ones(80), w), ntrees = 10,
-            nsave = 300, nburn = 300, seed = 8)
+        fit2 = bart_random_effects(
+            X, y2, g; basis = hcat(ones(80), w), ntrees = 10,
+            nsave = 300, nburn = 300, seed = 8
+        )
         b2 = dropdims(sum(random_effects(fit2); dims = 3); dims = 3) ./ 300
         @test size(b2) == (2, 4)
         @test all(sign.(b2[2, :]) .== [1, -1, 1, -1])
@@ -226,13 +248,19 @@ using Random: Xoshiro
         @test_throws ArgumentError bart_random_effects(X, y, g; rfx_shape = 0, nsave = 1)
         # Observation weights are supported since M11 (test_m11_uniform.jl);
         # prior_only is not.
-        @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,
-            prior_only = true)
+        @test_throws BART.NotImplementedError bart_random_effects(
+            X, y, g; nsave = 1,
+            prior_only = true
+        )
         @test_throws ArgumentError bart_random_effects(X, y, g; nsave = 1, weights = zeros(80))
-        @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,
-            outcome = ProbitOutcome())
-        @test_throws BART.NotImplementedError bart_random_effects(X, y, g; nsave = 1,
-            float_type = Float32)
+        @test_throws BART.NotImplementedError bart_random_effects(
+            X, y, g; nsave = 1,
+            outcome = ProbitOutcome()
+        )
+        @test_throws BART.NotImplementedError bart_random_effects(
+            X, y, g; nsave = 1,
+            float_type = Float32
+        )
         @test sprint(show, fit) == "RandomEffectsFit(300 draws, 10 trees, 4 groups, 1 basis column)"
     end
 end

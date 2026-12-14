@@ -28,8 +28,10 @@ using StableRNGs: StableRNG
 
 const M5_WEIGHTS = (0.3, 0.2, 0.3, 0.2)
 
-m5_proposal(w = M5_WEIGHTS) = MoveProposal(; grow_weight = w[1], prune_weight = w[2],
-    change_weight = w[3], swap_weight = w[4])
+m5_proposal(w = M5_WEIGHTS) = MoveProposal(;
+    grow_weight = w[1], prune_weight = w[2],
+    change_weight = w[3], swap_weight = w[4]
+)
 
 # Every move available from `state` with a four-move proposal, as
 # (kind, node, variable, cutpoint): the grow and prune moves of
@@ -50,8 +52,10 @@ end
 
 function m5_propose(support, state, workspace, proposal, move)
     kind, node, variable, cutpoint = move
-    args = (state, workspace, support.data, support.prior, proposal, support.r, support.v,
-        support.tau2)
+    args = (
+        state, workspace, support.data, support.prior, proposal, support.r, support.v,
+        support.tau2,
+    )
     kind === :grow && return propose_grow!(args..., node, variable, cutpoint)
     kind === :prune && return propose_prune!(args..., node)
     kind === :change && return propose_change!(args..., node, variable, cutpoint)
@@ -68,7 +72,7 @@ function m5_package_kernel(support, trees, proposal)
     P = zeros(count, count)
     proposed = zeros(count)
     outside = zeros(count)
-    traces = Dict{Tuple{Int,Int,Symbol},ProposalTrace}()
+    traces = Dict{Tuple{Int, Int, Symbol}, ProposalTrace}()
     identity_changes = 0
     for (i, reference_tree) in enumerate(trees)
         state = m2_state(support, reference_tree)
@@ -78,7 +82,7 @@ function m5_package_kernel(support, trees, proposal)
             proposed[i] = 1.0
             continue
         end
-        seen_swaps = Dict{String,ProposalTrace}()
+        seen_swaps = Dict{String, ProposalTrace}()
         for move in moves
             copy_state = deepcopy(state)
             trace = m5_propose(support, copy_state, workspace, proposal, move)
@@ -132,8 +136,10 @@ function m5_package_kernel(support, trees, proposal)
             P[i, i] += q * (1 - accept)
         end
     end
-    return (P = P, traces = traces, proposed = proposed, outside = outside, index = index,
-        identity_changes = identity_changes)
+    return (
+        P = P, traces = traces, proposed = proposed, outside = outside, index = index,
+        identity_changes = identity_changes,
+    )
 end
 
 function m5_check_kernel(support, policy, w = M5_WEIGHTS)
@@ -153,8 +159,8 @@ function m5_check_kernel(support, policy, w = M5_WEIGHTS)
     @test row <= M2_ROW_ATOL
     @test maximum(abs.(kernel.proposed .- 1)) <= M2_ROW_ATOL
     @test maximum(abs.(expected.proposed .- 1)) <= M2_ROW_ATOL
-    @test isapprox(P, expected.P; atol = 1e-13, rtol = 0)
-    @test isapprox(kernel.outside, expected.outside; atol = 1e-13, rtol = 0)
+    @test isapprox(P, expected.P; atol = 1.0e-13, rtol = 0)
+    @test isapprox(kernel.outside, expected.outside; atol = 1.0e-13, rtol = 0)
 
     # Every move, term by term, against the reference.
     @test Set(keys(kernel.traces)) == Set(keys(expected.moves))
@@ -166,13 +172,15 @@ function m5_check_kernel(support, policy, w = M5_WEIGHTS)
         @test m2_close(trace.loglik_delta, move.loglik_delta)
         @test m2_close(trace.log_accept, move.log_accept)
         @test trace.log_q_forward ==
-              trace.log_move_forward + trace.log_node_forward + trace.log_rule_forward
+            trace.log_move_forward + trace.log_node_forward + trace.log_rule_forward
         @test trace.log_q_reverse ==
-              trace.log_move_reverse + trace.log_node_reverse + trace.log_rule_reverse
+            trace.log_move_reverse + trace.log_node_reverse + trace.log_rule_reverse
         @test trace.log_accept == trace.loglik_delta + trace.log_prior_ratio +
-                                  trace.log_q_reverse - trace.log_q_forward
-        @test m2_close(trace.log_prior_ratio,
-            trace.log_subtree_prior_to - trace.log_subtree_prior_from)
+            trace.log_q_reverse - trace.log_q_forward
+        @test m2_close(
+            trace.log_prior_ratio,
+            trace.log_subtree_prior_to - trace.log_subtree_prior_from
+        )
         # The reverse move exists in the package's kernel, and its forward
         # probability is this move's reverse probability.
         back = kernel.traces[(j, i, kind === :grow ? :prune : kind === :prune ? :grow : kind)]
@@ -187,22 +195,28 @@ function m5_check_kernel(support, policy, w = M5_WEIGHTS)
     @test m2_flow_residual(posterior, expected.P) <= M2_FLOW_RTOL
     @test TreeReference.irreducible(P)
     kinds = Set(last.(collect(keys(kernel.traces))))
-    REFERENCE_MODE.progress && println(stderr, "  ", support.name, ": ", count, " states, ",
+    REFERENCE_MODE.progress && println(
+        stderr, "  ", support.name, ": ", count, " states, ",
         length(kernel.traces), " moves (", join(sort([string(k) for k in kinds]), ", "),
         "), outside mass ", round(sum(kernel.outside); sigdigits = 3), "; residuals: row ",
-        row, ", flow (relative) ", flow, ", stationary ", stationary)
-    return (states = count, kinds = kinds, outside = sum(kernel.outside), P = P,
+        row, ", flow (relative) ", flow, ", stationary ", stationary
+    )
+    return (
+        states = count, kinds = kinds, outside = sum(kernel.outside), P = P,
         posterior = posterior, index = kernel.index, row = row, flow = flow,
-        stationary = stationary, identity_changes = kernel.identity_changes)
+        stationary = stationary, identity_changes = kernel.identity_changes,
+    )
 end
 
 # A full 3-by-2 lattice with one row per cell and a depth limit of 2, under
 # the globally conditioned prior: every rule leaves rows on both sides at the
 # root, and swaps of a split on x1 and one on x2 stay inside the support.
-m5_lattice_support() = m4_grid_support("full 3-by-2 lattice, max_depth = 2",
+m5_lattice_support() = m4_grid_support(
+    "full 3-by-2 lattice, max_depth = 2",
     hcat([0.0, 1.0, 2.0, 0.0, 1.0, 2.0], [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]),
     [0.5, -0.4, 0.9, -0.2, 0.3, -0.7]; v = 0.3, tau2 = 0.5, alpha = 0.95, beta = 1.0,
-    max_depth = 2)
+    max_depth = 2
+)
 
 native_move_policy(support) = MoveReference.native_policy(support.reference)
 grid_move_policy(support) = MoveReference.grid_policy(support.reference)
@@ -219,8 +233,10 @@ function m5_chain_batch_means(support, index, proposal, seed)
     current = index[tree_key(state.tree)]
     for batch in 1:M2_BATCHES
         for _ in 1:M2_BATCH_LENGTH
-            trace, accepted = structure_step!(rng, state, workspace, support.data,
-                support.prior, proposal, support.r, support.v, support.tau2)
+            trace, accepted = structure_step!(
+                rng, state, workspace, support.data,
+                support.prior, proposal, support.r, support.v, support.tau2
+            )
             if accepted
                 accepted_by_kind[trace.move] += 1
                 current = index[tree_key(state.tree)]
@@ -236,8 +252,10 @@ end
 
     @testset "move weights, availability and configuration" begin
         proposal = MoveProposal(; change_weight = 0.2, swap_weight = 0.1)
-        @test (proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
-            proposal.swap_weight) == (0.5, 0.5, 0.2, 0.1)
+        @test (
+            proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
+            proposal.swap_weight,
+        ) == (0.5, 0.5, 0.2, 0.1)
         @test_throws ArgumentError MoveProposal(; grow_weight = 0.0)
         @test_throws ArgumentError MoveProposal(; swap_weight = -0.1)
         @test_throws ArgumentError MoveProposal(; change_weight = Inf)
@@ -256,28 +274,36 @@ end
         for (g, p) in ((1, 1), (3, 2), (0, 2), (2, 0))
             @test BART._move_probabilities4(g, p, 3, gp)[1:2] == BART._move_probabilities(g, p, gp)
             @test BART._move_probabilities4(g, p, 3, MoveProposal(gp))[1:2] ==
-                  BART._move_probabilities(g, p, gp)
+                BART._move_probabilities(g, p, gp)
         end
         # A proposal without the weight cannot propose the move.
         data = BARTData(reshape([0.0, 1.0, 2.0, 3.0], 4, 1), collect(1.0:4.0))
-        state = m2_state((data = data, prior = TreePrior(), r = zeros(4)),
-            (1, 2, nothing, nothing))
-        @test_throws ArgumentError propose_change!(state, ProposalWorkspace(data), data,
-            TreePrior(), MoveProposal(), zeros(4), 1.0, 1.0, 1, 1, 1)
-        @test_throws ArgumentError propose_swap!(state, ProposalWorkspace(data), data,
-            TreePrior(), MoveProposal(; swap_weight = 1.0), zeros(4), 1.0, 1.0, 1)
-        @test_throws ArgumentError propose_change!(state, ProposalWorkspace(data), data,
-            TreePrior(), MoveProposal(; change_weight = 1.0), zeros(4), 1.0, 1.0, 2, 1, 1)
+        state = m2_state(
+            (data = data, prior = TreePrior(), r = zeros(4)),
+            (1, 2, nothing, nothing)
+        )
+        @test_throws ArgumentError propose_change!(
+            state, ProposalWorkspace(data), data,
+            TreePrior(), MoveProposal(), zeros(4), 1.0, 1.0, 1, 1, 1
+        )
+        @test_throws ArgumentError propose_swap!(
+            state, ProposalWorkspace(data), data,
+            TreePrior(), MoveProposal(; swap_weight = 1.0), zeros(4), 1.0, 1.0, 1
+        )
+        @test_throws ArgumentError propose_change!(
+            state, ProposalWorkspace(data), data,
+            TreePrior(), MoveProposal(; change_weight = 1.0), zeros(4), 1.0, 1.0, 2, 1, 1
+        )
     end
 
     @testset "exhaustive kernel, default prior: $(support.name)" for support in
-                                                                     vcat([m2_fixture_support()], m2_own_supports())
+        vcat([m2_fixture_support()], m2_own_supports())
         result = m5_check_kernel(support, native_move_policy(support))
         @test result.states == length(TreeReference.enumerate_trees(support.reference))
     end
 
     @testset "exhaustive kernel, globally conditioned prior: $(support.name)" for support in
-                                                                                  m4_grid_supports()
+        m4_grid_supports()
         result = m5_check_kernel(support, grid_move_policy(support))
         # On these small grids every swap leaves a leaf empty or a rule
         # ineligible, so it is proposed and rejected; the lattice support
@@ -308,25 +334,31 @@ end
     @testset "structure chain with four moves visits the exact posterior" begin
         # Only the first and the last support have swaps inside the
         # support; on the other two every swap is proposed and rejected.
-        cases = [(m2_own_supports()[1], native_move_policy, true),
+        cases = [
+            (m2_own_supports()[1], native_move_policy, true),
             (m2_own_supports()[2], native_move_policy, false),
             (m4_grid_supports()[1], grid_move_policy, false),
-            (m5_lattice_support(), grid_move_policy, true)]
+            (m5_lattice_support(), grid_move_policy, true),
+        ]
         proposal = m5_proposal()
         for (support, policy, swaps_expected) in cases
             @testset "$(support.name)" begin
                 trees = first.(MoveReference.enumerate_support(policy(support)))
-                kernel = MoveReference.kernel(policy(support), trees, support.r, support.v,
-                    support.tau2, M5_WEIGHTS)
+                kernel = MoveReference.kernel(
+                    policy(support), trees, support.r, support.v,
+                    support.tau2, M5_WEIGHTS
+                )
                 weights = kernel.logprior .+ kernel.loglik
                 exact = exp.(weights .- maximum(weights))
                 exact ./= sum(exact)
                 moduli = sort(abs.(eigvals(kernel.P)); rev = true)
-                @test isapprox(moduli[1], 1.0; atol = 1e-12)
+                @test isapprox(moduli[1], 1.0; atol = 1.0e-12)
                 @test moduli[2] <= 0.99
                 for seed in 1:2
-                    batch_means, accepted, state = m5_chain_batch_means(support,
-                        kernel.index, proposal, seed)
+                    batch_means, accepted, state = m5_chain_batch_means(
+                        support,
+                        kernel.index, proposal, seed
+                    )
                     @test validate_state(state, support.data, support.prior, support.r)
                     @test accepted[:change] > 100
                     swaps_expected && @test accepted[:swap] > 10
@@ -349,9 +381,11 @@ end
         r = sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, n)
         data = BARTData(X, collect(1.0:n))
         proposal = m5_proposal()
-        for prior in (TreePrior(), TreePrior(; min_leaf_n = 3),
-            TreePrior(; constraint_policy = :globally_conditioned_prior, min_leaf_n = 2),
-            TreePrior(; variable_weights = [1.0, 0.25, 2.0]))
+        for prior in (
+                TreePrior(), TreePrior(; min_leaf_n = 3),
+                TreePrior(; constraint_policy = :globally_conditioned_prior, min_leaf_n = 2),
+                TreePrior(; variable_weights = [1.0, 0.25, 2.0]),
+            )
             state = refresh_leaf_stats!(TreeState(data, prior), r)
             workspace = ProposalWorkspace(data)
             for _ in 1:300

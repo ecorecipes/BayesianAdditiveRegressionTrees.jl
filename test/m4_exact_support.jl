@@ -13,13 +13,19 @@ function m4_tiny_support(problem, policy::Symbol)
     weights = ones(size(X, 2))
     routing = TreeReference.Support(X, cuts, problem.alpha, problem.beta, nothing, 1, weights)
     grid = getfield(M4Tiny.POLICIES, policy).grid
-    grid === nothing && return (routing = routing, grid = nothing,
-        enumerated = TreeReference.enumerate_trees(routing))
-    support = GridTreeReference.Support(X, cuts, problem.alpha, problem.beta, nothing,
+    grid === nothing && return (
+        routing = routing, grid = nothing,
+        enumerated = TreeReference.enumerate_trees(routing),
+    )
+    support = GridTreeReference.Support(
+        X, cuts, problem.alpha, problem.beta, nothing,
         grid.min_leaf_n, weights, grid.all_variables, grid.small_node_n,
-        grid.small_node_factor)
-    return (routing = routing, grid = support,
-        enumerated = GridTreeReference.enumerate_trees(support))
+        grid.small_node_factor
+    )
+    return (
+        routing = routing, grid = support,
+        enumerated = GridTreeReference.enumerate_trees(support),
+    )
 end
 
 # Number of internal nodes of a reference tree that split on each variable.
@@ -49,9 +55,11 @@ function m4_tiny_exact(problem, policy::Symbol, lambda::Float64; intervals::Int 
     t = M4Tiny.transformed(problem.y)
     m = problem.ntrees
     tau2 = 0.25 / (problem.k^2 * m)
-    reference = EnsembleReference.posterior(support.routing, t.ystar, m, tau2, problem.nu,
+    reference = EnsembleReference.posterior(
+        support.routing, t.ystar, m, tau2, problem.nu,
         lambda, Matrix{Float64}(problem.probes); intervals = intervals,
-        enumerated = support.enumerated)
+        enumerated = support.enumerated
+    )
     p = size(problem.X, 2)
     per_tree = [m4_split_counts(tree, p) for tree in reference.trees]
     varcount = zeros(p)
@@ -60,8 +68,10 @@ function m4_tiny_exact(problem, policy::Symbol, lambda::Float64; intervals::Int 
             varcount .+= probability .* per_tree[j]
         end
     end
-    return (reference = reference, support = support, tau2 = tau2, ystar = t.ystar,
+    return (
+        reference = reference, support = support, tau2 = tau2, ystar = t.ystar,
         sigma2 = t.scale^2 * reference.mean_v,
         probe = t.center .+ t.scale .* reference.probe_mean,
-        leaves = sum(varcount) + m, varcount = varcount)
+        leaves = sum(varcount) + m, varcount = varcount,
+    )
 end

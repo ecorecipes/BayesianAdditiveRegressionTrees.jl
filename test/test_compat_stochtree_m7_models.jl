@@ -13,8 +13,10 @@
 #   generating platform with the system library, and are held to the
 #   declared budget elsewhere.
 
-isdefined(Main, :StochTreeM7Layout) || Base.include(Main,
-    joinpath(@__DIR__, "reference", "stochtree", "m7", "m7_layout.jl"))
+isdefined(Main, :StochTreeM7Layout) || Base.include(
+    Main,
+    joinpath(@__DIR__, "reference", "stochtree", "m7", "m7_layout.jl")
+)
 
 # A variate source that hands out given standard normals.
 mutable struct M7GivenNormals <: CompatStochTreeSupport.C.VariateSource
@@ -33,7 +35,7 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
     # One update in the harness's order, returning its outputs in order.
     function rfx_outputs(record::Vector{Float64}, fused::Bool)
         position = Ref(0)
-        take(m) = (out = record[position[]+1:position[]+m]; position[] += m; out)
+        take(m) = (out = record[(position[] + 1):(position[] + m)]; position[] += m; out)
         k, G, n = Int.(take(3))
         sigma2 = take(1)[1]
         X = reshape(take(n * k), n, k)
@@ -89,9 +91,9 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
         blocked = 0
         for case in cases
             c = S.values_of(case["inputs"], set.dir)
-            record = inputs[c["input_offset"]+1:c["input_offset"]+c["input_length"]]
+            record = inputs[(c["input_offset"] + 1):(c["input_offset"] + c["input_length"])]
             e = S.values_of(case["expected"], set.dir)
-            want = outputs[e["output_offset"]+1:e["output_offset"]+e["output_length"]]
+            want = outputs[(e["output_offset"] + 1):(e["output_offset"] + e["output_length"])]
             @test ParitySupport.value_sha256(want) == e["outputs_sha256"]
             got = rfx_outputs(record, c["eigen_fma"])
             S.track!("P0 random-effects kernels", got, want, case["name"])
@@ -102,8 +104,8 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
                 other = rfx_outputs(record, !c["eigen_fma"])
                 ParitySupport.compare_ulp(other, want).n_bit_mismatch > 0 && (flipped += 1)
                 k, G, n = Int.(record[1:3])
-                groups = Int.(record[4+n*k+1:4+n*k+n])
-                any(g -> count(==(g), groups) >= 16, 0:G-1) && (blocked += 1)
+                groups = Int.(record[(4 + n * k + 1):(4 + n * k + n)])
+                any(g -> count(==(g), groups) >= 16, 0:(G - 1)) && (blocked += 1)
             end
         end
         @test failures == 0
@@ -118,8 +120,10 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
             (a.deleted[slot] || a.left[slot] != -1) && continue
             values[1, slot] = a.leaf_value[slot]
         end
-        return L.M7Tree(a.deleted, a.parent, a.left, a.right, a.split_feature, a.threshold,
-            values, a.leaves, a.leaf_parents, a.deleted_stack)
+        return L.M7Tree(
+            a.deleted, a.parent, a.left, a.right, a.split_feature, a.threshold,
+            values, a.leaves, a.leaf_parents, a.deleted_stack
+        )
     end
 
     function run_case(fixture, math)
@@ -128,28 +132,36 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
         decode(key) = ParitySupport.decode_value(ext[key]; root = set.dir)
         X, y = decode("X"), decode("y")
         n = length(y)
-        config = C.StochTreeConfig(num_trees = c["num_trees"], alpha = c["alpha"],
+        config = C.StochTreeConfig(
+            num_trees = c["num_trees"], alpha = c["alpha"],
             beta = c["beta"], min_samples_leaf = c["min_samples_leaf"],
             max_depth = c["max_depth"], standardize = c["standardize"],
             sample_sigma2_global = c["sample_sigma2_global"],
-            sample_sigma2_leaf = c["sample_sigma2_leaf"])
+            sample_sigma2_leaf = c["sample_sigma2_leaf"]
+        )
         fused = set.manifest["extensions"][S.EXTENSION]["eigen_fma"]
         rfx = c["rfx_k"] == 0 ? nothing :
-              C.StochTreeRandomEffects(Int.(decode("rfx_group")),
-            reshape(decode("rfx_basis"), n, c["rfx_k"]); fused)
+            C.StochTreeRandomEffects(
+                Int.(decode("rfx_group")),
+                reshape(decode("rfx_basis"), n, c["rfx_k"]); fused
+            )
         variance = c["num_trees_variance"] == 0 ? nothing :
-                   C.StochTreeVarianceForestConfig(c["num_trees_variance"];
-            alpha = c["alpha_variance"], beta = c["beta_variance"],
-            min_samples_leaf = c["min_samples_leaf_variance"],
-            max_depth = c["max_depth_variance"])
+            C.StochTreeVarianceForestConfig(
+                c["num_trees_variance"];
+                alpha = c["alpha_variance"], beta = c["beta_variance"],
+                min_samples_leaf = c["min_samples_leaf_variance"],
+                max_depth = c["max_depth_variance"]
+            )
         forests = Vector{Any}[]
         variance_forests = Vector{Any}[]
-        chain = C.sample(C.StochTree(v"0.4.5"; math), X, y; num_gfr = c["num_gfr"],
+        chain = C.sample(
+            C.StochTree(v"0.4.5"; math), X, y; num_gfr = c["num_gfr"],
             num_mcmc = c["num_mcmc"], config, rfx, variance,
             source = C.StochTreeGenerator(c["seed"]; math),
             callback = (sweep, state, trace) -> push!(forests, Any[m7_tree(t) for t in state.trees]),
             variance_callback = (sweep, forest) ->
-                push!(variance_forests, Any[m7_tree(t) for t in forest.trees]))
+            push!(variance_forests, Any[m7_tree(t) for t in forest.trees])
+        )
         return chain, forests, variance_forests
     end
 
@@ -165,28 +177,37 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
             @test length(forests) == n_sweeps
             hashes = sweeps["hashes"]
             discrete = S.values_of(sweeps["discrete"], set.dir)
-            structure_ok = all(s -> ParitySupport.value_sha256(L.m7_structure_words(forests[s])) ==
-                                    hashes["structure"]["sha256"][s], 1:n_sweeps)
-            leaves_ok = all(s -> Int64[length(t.leaves) for t in forests[s]] ==
-                                 discrete["num_leaves"][:, s], 1:n_sweeps)
+            structure_ok = all(
+                s -> ParitySupport.value_sha256(L.m7_structure_words(forests[s])) ==
+                    hashes["structure"]["sha256"][s], 1:n_sweeps
+            )
+            leaves_ok = all(
+                s -> Int64[length(t.leaves) for t in forests[s]] ==
+                    discrete["num_leaves"][:, s], 1:n_sweeps
+            )
             float_mismatches = count(1:n_sweeps) do s
                 ParitySupport.value_sha256(L.m7_value_words(forests[s])) !=
-                hashes["tree_values"]["sha256"][s] ||
-                ParitySupport.value_sha256(chain.y_hat[:, s]) !=
-                hashes["y_hat_returned"]["sha256"][s]
+                    hashes["tree_values"]["sha256"][s] ||
+                    ParitySupport.value_sha256(chain.y_hat[:, s]) !=
+                    hashes["y_hat_returned"]["sha256"][s]
             end
             if haskey(hashes, "variance_structure")
                 @test length(variance_forests) == n_sweeps
-                structure_ok &= all(s -> ParitySupport.value_sha256(
-                                             L.m7_structure_words(variance_forests[s])) ==
-                                         hashes["variance_structure"]["sha256"][s], 1:n_sweeps)
-                leaves_ok &= all(s -> Int64[length(t.leaves) for t in variance_forests[s]] ==
-                                      discrete["variance_num_leaves"][:, s], 1:n_sweeps)
+                structure_ok &= all(
+                    s -> ParitySupport.value_sha256(
+                        L.m7_structure_words(variance_forests[s])
+                    ) ==
+                        hashes["variance_structure"]["sha256"][s], 1:n_sweeps
+                )
+                leaves_ok &= all(
+                    s -> Int64[length(t.leaves) for t in variance_forests[s]] ==
+                        discrete["variance_num_leaves"][:, s], 1:n_sweeps
+                )
                 float_mismatches += count(1:n_sweeps) do s
                     ParitySupport.value_sha256(L.m7_value_words(variance_forests[s])) !=
-                    hashes["variance_values"]["sha256"][s] ||
-                    ParitySupport.value_sha256(chain.sigma2_x[:, s]) !=
-                    hashes["sigma2_x_returned"]["sha256"][s]
+                        hashes["variance_values"]["sha256"][s] ||
+                        ParitySupport.value_sha256(chain.sigma2_x[:, s]) !=
+                        hashes["sigma2_x_returned"]["sha256"][s]
                 end
             end
             (structure_ok && leaves_ok) ||
@@ -194,21 +215,27 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
             @test structure_ok
             @test leaves_ok
             gate && @test float_mismatches == 0
-            got = Dict("sigma2_returned" => chain.sigma2, "leaf_scale_returned" => chain.sigma2_leaf,
+            got = Dict(
+                "sigma2_returned" => chain.sigma2, "leaf_scale_returned" => chain.sigma2_leaf,
                 "rfx_beta" => reshape(chain.rfx_beta, :, n_sweeps),
                 "rfx_xi" => reshape(chain.rfx_xi, :, n_sweeps),
                 "rfx_alpha" => reshape(chain.rfx_alpha, :, n_sweeps),
-                "rfx_sigma" => reshape(chain.rfx_sigma, :, n_sweeps))
+                "rfx_sigma" => reshape(chain.rfx_sigma, :, n_sweeps)
+            )
             for (quantity, want) in S.values_of(sweeps["continuous"], set.dir)
                 tolerance = ParitySupport.tolerance_for(set, path, "sweeps.$quantity")
                 result = ParitySupport.check_tolerance(tolerance, got[quantity], want)
-                report = S.track!("P1b seed, random effects, $quantity, $name",
-                    got[quantity], want, "$(fixture["id"])")
+                report = S.track!(
+                    "P1b seed, random effects, $quantity, $name",
+                    got[quantity], want, "$(fixture["id"])"
+                )
                 @test result.pass
                 gate && @test report.n_bit_mismatch == 0
             end
-            push!(S.IDENTITY_NOTES, "P1b seed, $(fixture["id"]), $name: every float " *
-                                    "identical over $n_sweeps sweeps: $(float_mismatches == 0)")
+            push!(
+                S.IDENTITY_NOTES, "P1b seed, $(fixture["id"]), $name: every float " *
+                    "identical over $n_sweeps sweeps: $(float_mismatches == 0)"
+            )
         end
     end
 
@@ -221,24 +248,36 @@ CompatStochTreeSupport.C.draw_standard_normal(s::M7GivenNormals) = (s.i += 1; s.
         @test_throws ArgumentError C.StochTreeRandomEffects(groups, fill(NaN, 60))
         # Two columns and a group of 48 or more rows: Eigen blocks its product.
         rfx = C.StochTreeRandomEffects(vcat(fill(1, 50), fill(2, 10)), hcat(ones(60), X[:, 1]))
-        @test_throws ArgumentError C.sample(C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
+        @test_throws ArgumentError C.sample(
+            C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
             source = C.StochTreeGenerator(1), rfx,
-            config = C.StochTreeConfig(num_trees = 2))
+            config = C.StochTreeConfig(num_trees = 2)
+        )
         ids = Set(d.id for d in C.divergences(C.StochTree(v"0.4.5")))
-        @test issubset([:rfx_prior_means_are_starting_values, :rfx_variance_component_update,
+        @test issubset(
+            [
+                :rfx_prior_means_are_starting_values, :rfx_variance_component_update,
                 :rfx_eigen_blocked_product, :rfx_tracker_reset_rounding,
                 :variance_forest_fixes_global_variance, :variance_weights_round_trip,
-                :variance_forest_lgamma], ids)
+                :variance_forest_lgamma,
+            ], ids
+        )
         # The variance forest: pure MCMC, constant mean leaves, no global variance draw.
         vf = C.StochTreeVarianceForestConfig(2)
         cfg = C.StochTreeConfig(num_trees = 2, sample_sigma2_global = false)
-        @test_throws ArgumentError C.sample(C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
+        @test_throws ArgumentError C.sample(
+            C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
             source = C.StochTreeGenerator(1), variance = vf,
-            config = C.StochTreeConfig(num_trees = 2))
-        @test_throws ArgumentError C.sample(C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
-            num_gfr = 1, source = C.StochTreeGenerator(1), variance = vf, config = cfg)
-        @test_throws ArgumentError C.sample(C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
-            source = C.StochTreeGenerator(1), variance = vf, config = cfg, basis = X[:, 2])
+            config = C.StochTreeConfig(num_trees = 2)
+        )
+        @test_throws ArgumentError C.sample(
+            C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
+            num_gfr = 1, source = C.StochTreeGenerator(1), variance = vf, config = cfg
+        )
+        @test_throws ArgumentError C.sample(
+            C.StochTree(v"0.4.5"), X, X[:, 1]; num_mcmc = 1,
+            source = C.StochTreeGenerator(1), variance = vf, config = cfg, basis = X[:, 2]
+        )
         @test vf.shape ≈ 2 / 2.25 + 0.5 && vf.scale ≈ 2 / 2.25
     end
 end

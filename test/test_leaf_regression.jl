@@ -37,7 +37,7 @@ function lr_tree_loglik(support, tree, r, W, Sigma0, v, rows = collect(axes(supp
     variable, k, left, right = tree
     left_rows, right_rows = TreeReference.split_rows(support, rows, variable, k)
     return lr_tree_loglik(support, left, r, W, Sigma0, v, left_rows) +
-           lr_tree_loglik(support, right, r, W, Sigma0, v, right_rows)
+        lr_tree_loglik(support, right, r, W, Sigma0, v, right_rows)
 end
 
 # The design of one tree: row i carries its basis row in the block of its leaf.
@@ -54,12 +54,12 @@ function lr_design(support, tree, W)
         variable, k, left, right = t
         l, r = TreeReference.split_rows(support, rows, variable, k)
         walk(left, l)
-        walk(right, r)
+        return walk(right, r)
     end
     walk(tree, collect(1:n))
     D = zeros(n, d * count[])
     for i in 1:n
-        D[i, (leaves_of[i]-1)*d+1:leaves_of[i]*d] = W[i, :]
+        D[i, ((leaves_of[i] - 1) * d + 1):(leaves_of[i] * d)] = W[i, :]
     end
     return D, count[]
 end
@@ -88,29 +88,33 @@ end
             W = randn(rng, n, d)
             A = randn(rng, d, d)
             Sigma0 = A * A' + 0.3I
-            s = BasisSampler(X, randn(rng, n), W; ntrees = 1, seed = trial,
-                leaf_covariance = Sigma0, sample_sigma2 = false, initial_sigma2 = 0.4)
+            s = BasisSampler(
+                X, randn(rng, n), W; ntrees = 1, seed = trial,
+                leaf_covariance = Sigma0, sample_sigma2 = false, initial_sigma2 = 0.4
+            )
             v = s.sigma2
             S0 = s.leaf_covariance              # transformed scale
             r = randn(rng, n)
             s.residual .= r
             rows = [1, 3, 4, 6, 7]
             got = BART._basis_log_marginal(s, rows) - length(rows) / 2 * log(2pi * v) -
-                  sum(abs2, r[rows]) / (2v)
+                sum(abs2, r[rows]) / (2v)
             want = lr_dense_logpdf(r[rows], v * I + W[rows, :] * S0 * W[rows, :]')
-            @test got ≈ want rtol = 1e-11
+            @test got ≈ want rtol = 1.0e-11
         end
         # A basis of ones is the constant-leaf model with leaf variance tau2.
         X = reshape(collect(1.0:6.0), 6, 1)
-        s = BasisSampler(X, [0.1, -0.3, 0.7, 0.2, -0.5, 0.9], ones(6); ntrees = 4,
-            seed = 1, sample_sigma2 = false, initial_sigma2 = 0.25)
+        s = BasisSampler(
+            X, [0.1, -0.3, 0.7, 0.2, -0.5, 0.9], ones(6); ntrees = 4,
+            seed = 1, sample_sigma2 = false, initial_sigma2 = 0.25
+        )
         r = [0.4, -0.1, 0.3, -0.8, 0.6, 0.05]
         s.residual .= r
         tau2 = BART._leaf_variance(s.model)
         @test s.leaf_covariance ≈ fill(tau2, 1, 1)
         rows = 1:6
         @test BART._basis_log_marginal(s, rows) - 3 * log(2pi * 0.25) - sum(abs2, r) / 0.5 ≈
-              leaf_log_marginal(leaf_sufficient_stats(r, rows), 0.25, tau2) rtol = 1e-12
+            leaf_log_marginal(leaf_sufficient_stats(r, rows), 0.25, tau2) rtol = 1.0e-12
     end
 
     @testset "conditional of the coefficients" begin
@@ -119,8 +123,10 @@ end
         W = hcat(ones(n), collect(range(-1.0, 1.0; length = n)))
         y = [0.3, -0.2, 0.5, 0.1, 0.4, -0.6, 0.2, 0.8, -0.1]
         Sigma0 = [0.5 0.1; 0.1 0.3]
-        s = BasisSampler(X, y, W; ntrees = 1, seed = 21, leaf_covariance = Sigma0,
-            sample_sigma2 = false, initial_sigma2 = 0.2)
+        s = BasisSampler(
+            X, y, W; ntrees = 1, seed = 21, leaf_covariance = Sigma0,
+            sample_sigma2 = false, initial_sigma2 = 0.2
+        )
         v = s.sigma2
         S0 = s.leaf_covariance
         r = copy(s.residual)                   # the transformed response; the tree is a root
@@ -151,20 +157,24 @@ end
     # A one-predictor problem whose posterior spreads over many trees.
     function lr_problem(; n, d, cutpoints, max_depth, v, seed_data)
         rng = StableRNG(seed_data)
-        X = reshape(collect(0.0:n-1), n, 1)
+        X = reshape(collect(0.0:(n - 1)), n, 1)
         W = d == 1 ? reshape(collect(range(0.5, 1.5; length = n)), n, 1) :
             hcat(ones(n), collect(range(-1.0, 1.0; length = n)))
         y = [0.4 * (i > n / 2 ? 1 : -1) * W[i, end] for i in 1:n] .+ 0.3 .* randn(rng, n)
         kw = (; cutpoints, max_depth, sample_sigma2 = false, initial_sigma2 = v)
         s = BasisSampler(X, y, W; ntrees = 1, seed = 0, kw...)
-        support = TreeReference.Support(Matrix{Float64}(X), deepcopy(s.data.cutpoints),
-            s.prior.alpha, s.prior.beta, s.prior.max_depth, s.prior.min_leaf_n, ones(1))
+        support = TreeReference.Support(
+            Matrix{Float64}(X), deepcopy(s.data.cutpoints),
+            s.prior.alpha, s.prior.beta, s.prior.max_depth, s.prior.min_leaf_n, ones(1)
+        )
         return (; X, y, W, kw, support, r = copy(s.data.y), S0 = s.leaf_covariance)
     end
 
     @testset "exact posterior of one tree, $d basis columns" for d in (1, 2)
-        p = lr_problem(; n = 6, d, cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]], max_depth = 2,
-            v = 0.15, seed_data = 30 + d)
+        p = lr_problem(;
+            n = 6, d, cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]], max_depth = 2,
+            v = 0.15, seed_data = 30 + d
+        )
         trees = TreeReference.enumerate_trees(p.support)
         logp = [log(prior) for (_, prior) in trees]
         ll = [lr_tree_loglik(p.support, tree, p.r, p.W, p.S0, 0.15) for (tree, _) in trees]
@@ -179,9 +189,9 @@ end
             sample!(s, 1)
             index[tree_key(s.trees[1].tree)]
         end
-        z = abs.(mean .- exact) ./ max.(se, 1e-12)
-        @test maximum(z[exact .> 1e-3]) < LR_Z
-        @test all(mean[exact .<= 1e-3] .< 5e-3)
+        z = abs.(mean .- exact) ./ max.(se, 1.0e-12)
+        @test maximum(z[exact .> 1.0e-3]) < LR_Z
+        @test all(mean[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
         # Backlog gap 11: the exact chain started by ten grow-from-root
         # sweeps (and nothing else) targets the same posterior.
@@ -192,18 +202,22 @@ end
             sample!(w, 1)
             index[tree_key(w.trees[1].tree)]
         end
-        z_w = abs.(mean_w .- exact) ./ max.(se_w, 1e-12)
-        @test maximum(z_w[exact .> 1e-3]) < LR_Z
-        @test all(mean_w[exact .<= 1e-3] .< 5e-3)
+        z_w = abs.(mean_w .- exact) ./ max.(se_w, 1.0e-12)
+        @test maximum(z_w[exact .> 1.0e-3]) < LR_Z
+        @test all(mean_w[exact .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se_w) < 0.01
         get(ENV, "BART_TEST_PROGRESS", "false") == "true" &&
-            println("  basis, $d columns, exact chain after grow-from-root: worst |z| = ",
-                round(maximum(z_w[exact .> 1e-3]); digits = 2))
+            println(
+            "  basis, $d columns, exact chain after grow-from-root: worst |z| = ",
+            round(maximum(z_w[exact .> 1.0e-3]); digits = 2)
+        )
     end
 
     @testset "exact joint posterior of two trees" begin
-        p = lr_problem(; n = 6, d = 2, cutpoints = [[1.5, 2.5, 3.5]], max_depth = 1, v = 0.2,
-            seed_data = 50)
+        p = lr_problem(;
+            n = 6, d = 2, cutpoints = [[1.5, 2.5, 3.5]], max_depth = 1, v = 0.2,
+            seed_data = 50
+        )
         trees = TreeReference.enumerate_trees(p.support)
         nt = length(trees)
         # Joint log likelihood with every coefficient of both trees integrated.
@@ -225,9 +239,9 @@ end
             (index[tree_key(s.trees[2].tree)] - 1) * nt + index[tree_key(s.trees[1].tree)]
         end
         want = vec(exact)
-        z = abs.(mean .- want) ./ max.(se, 1e-12)
-        @test maximum(z[want .> 1e-3]) < LR_Z
-        @test all(mean[want .<= 1e-3] .< 5e-3)
+        z = abs.(mean .- want) ./ max.(se, 1.0e-12)
+        @test maximum(z[want .> 1.0e-3]) < LR_Z
+        @test all(mean[want .<= 1.0e-3] .< 5.0e-3)
         @test maximum(se) < 0.01
     end
 
@@ -253,17 +267,19 @@ end
         c = bart_basis(X, y, w; ntrees = 3, nsave = 5, nburn = 5)
         @test c.seed isa UInt64
         @test sigma(bart_basis(X, y, w; ntrees = 3, nsave = 5, nburn = 5, seed = c.seed)) ==
-              sigma(c)
+            sigma(c)
         # A sampler's fit and the fit at the same rows agree.
         s = BasisSampler(X, y, hcat(ones(40), w); ntrees = 4, seed = 9)
         sample!(s, 10)
         @test predict(s, X, hcat(ones(40), w)) ≈ fitted(s)
         @test s.nsweeps == 10
-        r = s.data.y .- BART._basis_forest_fit((t.tree for t in s.trees), s.coefficients,
-            s.data.bins, s.basis)
-        @test s.residual ≈ r atol = 1e-12
+        r = s.data.y .- BART._basis_forest_fit(
+            (t.tree for t in s.trees), s.coefficients,
+            s.data.bins, s.basis
+        )
+        @test s.residual ≈ r atol = 1.0e-12
         @test sprint(show, s) ==
-              "BasisSampler(40 observations, 1 predictors, 2 basis columns, 4 trees, 10 sweeps)"
+            "BasisSampler(40 observations, 1 predictors, 2 basis columns, 4 trees, 10 sweeps)"
     end
 
     @testset "argument errors" begin
@@ -272,8 +288,10 @@ end
         @test_throws ArgumentError BasisSampler(X, y, ones(9))
         @test_throws ArgumentError BasisSampler(X, y, fill(NaN, 10))
         @test_throws ArgumentError BasisSampler(X, y, ones(10); leaf_covariance = [1.0 0; 0 1])
-        @test_throws ArgumentError BasisSampler(X, y, ones(10, 2);
-            leaf_covariance = [1.0 2.0; 2.0 1.0])
+        @test_throws ArgumentError BasisSampler(
+            X, y, ones(10, 2);
+            leaf_covariance = [1.0 2.0; 2.0 1.0]
+        )
         @test_throws ArgumentError BasisSampler(X, y, ones(10); sample_sigma2 = 1)
         @test_throws ArgumentError BasisSampler(X, y, ones(10); seed = 1, rng = StableRNG(1))
         s = BasisSampler(X, y, ones(10); ntrees = 2, seed = 1)

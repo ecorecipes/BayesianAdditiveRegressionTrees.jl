@@ -44,8 +44,10 @@ end
 
 _soft_stump(tau::Float64) = _SoftTree([0], [0.0], [0], [0], [0], [0], [0.0], tau)
 
-Base.copy(t::_SoftTree) = _SoftTree(copy(t.var), copy(t.cut), copy(t.left), copy(t.right),
-    copy(t.parent), copy(t.depth), copy(t.mu), t.tau)
+Base.copy(t::_SoftTree) = _SoftTree(
+    copy(t.var), copy(t.cut), copy(t.left), copy(t.right),
+    copy(t.parent), copy(t.depth), copy(t.mu), t.tau
+)
 
 _soft_isleaf(t::_SoftTree, i::Int) = t.var[i] == 0
 
@@ -69,8 +71,10 @@ _soft_branches(t::_SoftTree) = filter(i -> !_soft_isleaf(t, i), _soft_preorder(t
 _soft_nleaves(t::_SoftTree) = count(iszero, t.var[_soft_preorder(t)])
 
 # Branches whose two children are leaves.
-_soft_nogs(t::_SoftTree) = filter(i -> !_soft_isleaf(t, i) && _soft_isleaf(t, t.left[i]) &&
-                                       _soft_isleaf(t, t.right[i]), _soft_preorder(t))
+_soft_nogs(t::_SoftTree) = filter(
+    i -> !_soft_isleaf(t, i) && _soft_isleaf(t, t.left[i]) &&
+        _soft_isleaf(t, t.right[i]), _soft_preorder(t)
+)
 
 # Split leaf `i` on column `j` at `c`; the children are leaves with value 0.
 function _soft_split!(t::_SoftTree, i::Int, j::Int, c::Float64)
@@ -189,7 +193,7 @@ function _soft_cholesky!(A::Matrix{Float64})
     L = size(A, 1)
     for j in 1:L
         s = A[j, j]
-        for k in 1:j-1
+        for k in 1:(j - 1)
             s -= A[j, k]^2
         end
         # A safepoint per column: the loops below never allocate, so without
@@ -197,18 +201,21 @@ function _soft_cholesky!(A::Matrix{Float64})
         # collect (design note specs/soft-bounded-redraw, "Threads"). It adds
         # no arithmetic.
         GC.safepoint()
-        s > 0 || throw(NumericalStateError(
-            "the leaf precision matrix of a soft tree is not positive definite"))
+        s > 0 || throw(
+            NumericalStateError(
+                "the leaf precision matrix of a soft tree is not positive definite"
+            )
+        )
         d = sqrt(s)
         A[j, j] = d
-        for i in j+1:L
+        for i in (j + 1):L
             v = A[i, j]
-            for k in 1:j-1
+            for k in 1:(j - 1)
                 v -= A[i, k] * A[j, k]
             end
             A[i, j] = v / d
         end
-        for i in 1:j-1
+        for i in 1:(j - 1)
             A[i, j] = 0.0
         end
     end
@@ -242,9 +249,12 @@ function _soft_factor!(A::Matrix{Float64})
             A[j, j] > 0 || (ok = false; break)
         end
     end
-    ok || throw(NumericalStateError(
-        "the leaf precision matrix of a soft tree is not positive definite"))
-    for j in 2:L, i in 1:j-1
+    ok || throw(
+        NumericalStateError(
+            "the leaf precision matrix of a soft tree is not positive definite"
+        )
+    )
+    for j in 2:L, i in 1:(j - 1)
         A[i, j] = 0.0
     end
     return A
@@ -254,8 +264,10 @@ end
 # `sigma` and leaf sd `sigma_mu` (leaf values integrated out), with the
 # Cholesky factor `C` of the leaf precision Q and the whitened vector `v`
 # (C v = Phi' r / sigma^2), from which the conditional mean is C' \ v.
-function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
-    sigma_mu::Float64)
+function _soft_marginal(
+        Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
+        sigma_mu::Float64
+    )
     n, L = size(Phi)
     s2 = sigma^2
     Q = (Phi' * Phi) ./ s2
@@ -271,7 +283,7 @@ function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma:
         logdet += 2 * log(C[l, l])
     end
     logm = -n / 2 * log(2pi * s2) - L / 2 * log(2pi * sigma_mu^2) -
-           (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
+        (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
     return (logm = logm, C = C, v = v)
 end
 
@@ -281,7 +293,7 @@ function _soft_forward(C::Matrix{Float64}, b::Vector{Float64})
     v = similar(b)
     for i in 1:L
         x = b[i]
-        for k in 1:i-1
+        for k in 1:(i - 1)
             x -= C[i, k] * v[k]
         end
         v[i] = x / C[i, i]
@@ -296,8 +308,10 @@ end
 # not enter the likelihood. `logp` is the sum of log p_i over the `m` rows
 # with p_i > 0, so that `logm` is the log density of those rows. An empty `p`
 # is the unweighted, untempered kernel above.
-function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
-    sigma_mu::Float64, p::Vector{Float64}, logp::Float64, m::Int)
+function _soft_marginal(
+        Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma::Float64,
+        sigma_mu::Float64, p::Vector{Float64}, logp::Float64, m::Int
+    )
     isempty(p) && return _soft_marginal(Phi, r, sigma, sigma_mu)
     n, L = size(Phi)
     s2 = sigma^2
@@ -318,7 +332,7 @@ function _soft_marginal(Phi::Matrix{Float64}, r::AbstractVector{Float64}, sigma:
         logdet += 2 * log(C[l, l])
     end
     logm = -m / 2 * log(2pi * s2) + logp / 2 - L / 2 * log(2pi * sigma_mu^2) -
-           (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
+        (logdet - L * log(2pi)) / 2 - rr / (2 * s2) + sum(abs2, v) / 2
     return (logm = logm, C = C, v = v)
 end
 
@@ -329,7 +343,7 @@ function _soft_draw_leaves(rng::AbstractRNG, C::Matrix{Float64}, v::Vector{Float
     mu = similar(w)
     for i in L:-1:1                    # back substitution C' mu = w
         x = w[i]
-        for k in i+1:L
+        for k in (i + 1):L
             x -= C[k, i] * mu[k]
         end
         mu[i] = x / C[i, i]
@@ -354,7 +368,7 @@ struct _SoftSettings
     sparse::Bool
     sparse_start::Int       # first iteration at which s and the concentration move
     concentration_scale::Float64
-    concentration_shape::NTuple{2,Float64}
+    concentration_shape::NTuple{2, Float64}
     sigma_hat::Float64
     sigma_mu_0::Float64     # half-Cauchy scale of sigma_mu at `ntrees` trees
     # Addendum 1 (backlog gap 8): learned tree-prior parameters, the
@@ -373,14 +387,21 @@ end
 
 # The settings of a sampler without the options of addendum 1, and of one
 # without a bound on the proposals.
-_SoftSettings(ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
-    scale, shape, sigma_hat, sigma_mu_0) = _SoftSettings(ntrees, alpha, beta, redraw, bd, step,
+_SoftSettings(
+    ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
+    scale, shape, sigma_hat, sigma_mu_0
+) = _SoftSettings(
+    ntrees, alpha, beta, redraw, bd, step,
     width, rate, ub, us, usm, sparse, start, scale, shape, sigma_hat, sigma_mu_0, false, false,
-    false, false, 0.5, 1.0)
-_SoftSettings(ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
-    scale, shape, sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa) = _SoftSettings(
+    false, false, 0.5, 1.0
+)
+_SoftSettings(
+    ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start,
+    scale, shape, sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa
+) = _SoftSettings(
     ntrees, alpha, beta, redraw, bd, step, width, rate, ub, us, usm, sparse, start, scale, shape,
-    sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa, typemax(Int))
+    sigma_hat, sigma_mu_0, ua, ubeta, urate, untrees, q, kappa, typemax(Int)
+)
 
 # The kinds of event of the bound on the proposals: a redraw proposal over
 # the bound, a redraw skipped because the current tree is over it, and a
@@ -400,7 +421,7 @@ const _SOFT_BETA_SD = 2.0
 mutable struct _SoftSampler
     const X::Matrix{Float64}
     const y::Vector{Float64}             # response (Gaussian) or latent minus offset
-    const labels::Union{Nothing,Vector{Bool}}
+    const labels::Union{Nothing, Vector{Bool}}
     const offset::Float64
     const groups::Vector{Int}
     const members::Vector{Vector{Int}}
@@ -425,13 +446,15 @@ mutable struct _SoftSampler
     beta::Float64
     bandwidth_rate::Float64
     iteration::Int
-    const accepted::Dict{Symbol,Int}
-    const proposed::Dict{Symbol,Int}
-    const cap_events::Dict{Symbol,Int}    # by kind of `_SOFT_CAP_KINDS`
+    const accepted::Dict{Symbol, Int}
+    const proposed::Dict{Symbol, Int}
+    const cap_events::Dict{Symbol, Int}    # by kind of `_SOFT_CAP_KINDS`
 end
 
-function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration = 1.0,
-    precision::Vector{Float64} = Float64[])
+function _SoftSampler(
+        X, y, labels, offset, groups, settings, rng; concentration = 1.0,
+        precision::Vector{Float64} = Float64[]
+    )
     n = size(X, 1)
     T = settings.ntrees
     G = maximum(groups)
@@ -440,14 +463,19 @@ function _SoftSampler(X, y, labels, offset, groups, settings, rng; concentration
     settings.update_alpha && push!(moves, :alpha)
     settings.update_beta && push!(moves, :beta)
     settings.update_ntrees && push!(moves, :ntrees)
-    isempty(precision) || length(precision) == n || throw(ArgumentError(
-        "precision must have one element per row ($n), got $(length(precision))"))
-    s = _SoftSampler(X, y, labels, offset, groups, members, settings, rng,
+    isempty(precision) || length(precision) == n || throw(
+        ArgumentError(
+            "precision must have one element per row ($n), got $(length(precision))"
+        )
+    )
+    s = _SoftSampler(
+        X, y, labels, offset, groups, members, settings, rng,
         [_soft_stump(settings.width) for _ in 1:T], [zeros(n) for _ in 1:T], zeros(n),
         zeros(n), copy(precision), 0.0, n, fill(-log(G), G), Float64(concentration),
         settings.sigma_hat, settings.sigma_mu_0, settings.sigma_mu_0, settings.alpha,
         settings.beta, settings.bandwidth_rate, 0, Dict(m => 0 for m in moves),
-        Dict(m => 0 for m in moves), Dict(k => 0 for k in _SOFT_CAP_KINDS))
+        Dict(m => 0 for m in moves), Dict(k => 0 for k in _SOFT_CAP_KINDS)
+    )
     _soft_set_precision!(s, precision)
     return s
 end
@@ -460,8 +488,11 @@ function _soft_set_precision!(s::_SoftSampler, precision::Vector{Float64})
     s.logprecision = 0.0
     s.nlikelihood = isempty(p) ? length(s.y) : 0
     for x in p
-        (x >= 0 && isfinite(x)) || throw(ArgumentError(
-            "row precisions must be finite and non-negative, got $x"))
+        (x >= 0 && isfinite(x)) || throw(
+            ArgumentError(
+                "row precisions must be finite and non-negative, got $x"
+            )
+        )
         if x > 0
             s.logprecision += log(x)
             s.nlikelihood += 1
@@ -526,8 +557,10 @@ end
 _soft_cap_admissible(Lcur::Int, Lprop::Int, N::Int) = Lcur <= N && Lprop <= N
 
 _soft_move_probabilities(st::_SoftSettings, nleaves::Int) = nleaves == 1 ? (1.0, 0.0, 0.0) :
-    (st.birth_death_probability / 2, st.birth_death_probability / 2,
-    1 - st.birth_death_probability)
+    (
+        st.birth_death_probability / 2, st.birth_death_probability / 2,
+        1 - st.birth_death_probability,
+    )
 
 # Metropolis-Hastings steps for tree t's structure, given its residuals. Each
 # returns the (possibly new) tree, its weights and its integrated likelihood.
@@ -548,8 +581,8 @@ function _soft_birth(s::_SoftSampler, t::_SoftTree, current, r)
     Phi = _soft_phi(proposal, s.X)
     m = _soft_kernel(s, Phi, r)
     log_ratio = m.logm - current.m.logm + log(_soft_q(s, d)) +
-                2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d)) +
-                log(pd / length(_soft_nogs(proposal))) - log(pb / L)
+        2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d)) +
+        log(pd / length(_soft_nogs(proposal))) - log(pb / L)
     return log_ratio, (tree = proposal, Phi = Phi, m = m)
 end
 
@@ -564,9 +597,11 @@ function _soft_death(s::_SoftSampler, t::_SoftTree, current, r)
     pb = _soft_move_probabilities(st, L - 1)[1]
     Phi = _soft_phi(proposal, s.X)
     m = _soft_kernel(s, Phi, r)
-    log_ratio = m.logm - current.m.logm - (log(_soft_q(s, d)) +
-                 2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d))) +
-                log(pb / (L - 1)) - log(pd / length(nogs))
+    log_ratio = m.logm - current.m.logm - (
+        log(_soft_q(s, d)) +
+            2 * log1p(-_soft_q(s, d + 1)) - log1p(-_soft_q(s, d))
+    ) +
+        log(pb / (L - 1)) - log(pd / length(nogs))
     return log_ratio, (tree = proposal, Phi = Phi, m = m)
 end
 
@@ -602,8 +637,11 @@ end
 
 function _soft_accept!(s::_SoftSampler, move::Symbol, log_ratio::Float64)
     s.proposed[move] += 1
-    isnan(log_ratio) && throw(NumericalStateError(
-        "the log acceptance ratio of a soft-tree $(move) is NaN"))
+    isnan(log_ratio) && throw(
+        NumericalStateError(
+            "the log acceptance ratio of a soft-tree $(move) is NaN"
+        )
+    )
     ok = log(rand(s.rng)) < min(0.0, log_ratio)
     ok && (s.accepted[move] += 1)
     return ok
@@ -659,8 +697,8 @@ function _soft_update_tree!(s::_SoftSampler, k::Int; redraw::Symbol = :exact)
     u = rand(rng)
     move = u < pb ? :birth : u < pb + pd ? :death : :change
     log_ratio, proposal = move === :birth ? _soft_birth(s, current.tree, current, r) :
-                          move === :death ? _soft_death(s, current.tree, current, r) :
-                          _soft_change(s, current.tree, current, r)
+        move === :death ? _soft_death(s, current.tree, current, r) :
+        _soft_change(s, current.tree, current, r)
     if _soft_accept!(s, move, log_ratio)
         current = proposal
     end
@@ -673,7 +711,7 @@ function _soft_update_tree!(s::_SoftSampler, k::Int; redraw::Symbol = :exact)
         P = _soft_phi(proposal, s.X)
         m = _soft_kernel(s, P, r)
         log_ratio = m.logm - current.m.logm - s.bandwidth_rate * (tau1 - t0.tau) +
-                    log(tau1) - log(t0.tau)
+            log(tau1) - log(t0.tau)
         if _soft_accept!(s, :bandwidth, log_ratio)
             current = (tree = proposal, Phi = P, m = m)
         end
@@ -720,7 +758,7 @@ function _soft_rho_logdensity(s::_SoftSampler, rho::Float64)
     a = st.concentration_scale * rho / (1 - rho)
     a1, a2 = st.concentration_shape
     return loggamma(a) - G * loggamma(a / G) + (a / G) * sum(s.logs) +
-           (a1 - 1) * log(rho) + (a2 - 1) * log1p(-rho)
+        (a1 - 1) * log(rho) + (a2 - 1) * log1p(-rho)
 end
 
 # The branch and leaf counts of the ensemble by depth (index d + 1).
@@ -742,8 +780,10 @@ end
 # with parameters (alpha, beta): a node at depth d is a branch with
 # probability alpha (1 + d)^-beta. The variable and cutpoint factors of the
 # tree prior do not depend on (alpha, beta) and are left out.
-function _soft_shape_loglik(branches::Vector{Int}, leaves::Vector{Int}, alpha::Float64,
-    beta::Float64)
+function _soft_shape_loglik(
+        branches::Vector{Int}, leaves::Vector{Int}, alpha::Float64,
+        beta::Float64
+    )
     ll = 0.0
     for k in eachindex(branches)
         q = alpha * k^(-beta)
@@ -898,8 +938,10 @@ end
 # unweighted untempered likelihood), and so do `death = :one_sided` (no
 # indicator on the death) and `death = :restricted` (the tree chosen among
 # those within the bound); they are never set by an entry point.
-function _soft_ntrees_move!(s::_SoftSampler; jacobian::Bool = false, unweighted::Bool = false,
-    death::Symbol = :exact)
+function _soft_ntrees_move!(
+        s::_SoftSampler; jacobian::Bool = false, unweighted::Bool = false,
+        death::Symbol = :exact
+    )
     st = s.settings
     rng = s.rng
     T = length(s.trees)
@@ -1016,25 +1058,25 @@ end
 struct _SoftEnsembleDraws
     forests::Matrix{Vector{_SoftTree}}
     sigma_mu::Matrix{Float64}
-    bandwidths::Array{Float64,3}
-    split_proportions::Array{Float64,3}
+    bandwidths::Array{Float64, 3}
+    split_proportions::Array{Float64, 3}
     concentration::Matrix{Float64}
-    varcounts::Array{Int,3}
+    varcounts::Array{Int, 3}
     nleaves::Matrix{Int}
-    tree_alpha::Union{Nothing,Matrix{Float64}}
-    tree_beta::Union{Nothing,Matrix{Float64}}
-    bandwidth_rate::Union{Nothing,Matrix{Float64}}
-    ntrees::Union{Nothing,Matrix{Int}}
-    acceptance::Dict{Symbol,NTuple{2,Int}}
-    proposal_cap_events::Dict{Symbol,Vector{Int}}
+    tree_alpha::Union{Nothing, Matrix{Float64}}
+    tree_beta::Union{Nothing, Matrix{Float64}}
+    bandwidth_rate::Union{Nothing, Matrix{Float64}}
+    ntrees::Union{Nothing, Matrix{Int}}
+    acceptance::Dict{Symbol, NTuple{2, Int}}
+    proposal_cap_events::Dict{Symbol, Vector{Int}}
 end
 
 struct _SoftTrace
     forests::Matrix{Vector{_SoftTree}}
     sigma_mu::Matrix{Float64}
-    props::Array{Float64,3}
+    props::Array{Float64, 3}
     conc::Matrix{Float64}
-    counts::Array{Int,3}
+    counts::Array{Int, 3}
     nleaves::Matrix{Int}
     alpha::Matrix{Float64}
     beta::Matrix{Float64}
@@ -1044,10 +1086,11 @@ end
 
 _SoftTrace(draws::Int, C::Int, G::Int, P::Int) = _SoftTrace(
     Matrix{Vector{_SoftTree}}(undef, draws, C), Matrix{Float64}(undef, draws, C),
-    Array{Float64,3}(undef, draws, C, G), Matrix{Float64}(undef, draws, C),
+    Array{Float64, 3}(undef, draws, C, G), Matrix{Float64}(undef, draws, C),
     zeros(Int, draws, C, P), Matrix{Int}(undef, draws, C), Matrix{Float64}(undef, draws, C),
     Matrix{Float64}(undef, draws, C), Matrix{Float64}(undef, draws, C),
-    Matrix{Int}(undef, draws, C))
+    Matrix{Int}(undef, draws, C)
+)
 
 function _soft_record!(tr::_SoftTrace, s::_SoftSampler, d::Int, c::Int)
     tr.forests[d, c] = [copy(t) for t in s.trees]
@@ -1076,13 +1119,19 @@ function _soft_finish(tr::_SoftTrace, samplers::Vector{_SoftSampler}, st::_SoftS
     for c in 1:C, d in 1:draws, (t, tree) in enumerate(tr.forests[d, c])
         tau[d, c, t] = tree.tau
     end
-    acceptance = Dict(m => (sum(s.proposed[m] for s in samplers),
-        sum(s.accepted[m] for s in samplers)) for m in keys(samplers[1].proposed))
+    acceptance = Dict(
+        m => (
+            sum(s.proposed[m] for s in samplers),
+            sum(s.accepted[m] for s in samplers),
+        ) for m in keys(samplers[1].proposed)
+    )
     events = Dict(k => [s.cap_events[k] for s in samplers] for k in _SOFT_CAP_KINDS)
-    return _SoftEnsembleDraws(tr.forests, tr.sigma_mu, tau, tr.props, tr.conc, tr.counts,
+    return _SoftEnsembleDraws(
+        tr.forests, tr.sigma_mu, tau, tr.props, tr.conc, tr.counts,
         tr.nleaves, st.update_alpha ? tr.alpha : nothing, st.update_beta ? tr.beta : nothing,
         st.update_bandwidth_rate ? tr.rate : nothing, st.update_ntrees ? tr.ntrees : nothing,
-        acceptance, events)
+        acceptance, events
+    )
 end
 
 # Every event count zero, for `nchains` chains (a fit in which the bound never
@@ -1099,25 +1148,29 @@ function _soft_cap_warning(ensembles, N::Int, st::_SoftSettings)
         for k in _SOFT_CAP_KINDS
             counts = events[k]
             any(>(0), counts) || continue
-            push!(lines, (isempty(name) ? "" : "$name ensemble, ") * "$k: " *
-                join(("chain $c: $n" for (c, n) in enumerate(counts)), ", "))
+            push!(
+                lines, (isempty(name) ? "" : "$name ensemble, ") * "$k: " *
+                    join(("chain $c: $n" for (c, n) in enumerate(counts)), ", ")
+            )
         end
     end
     learned = st.update_beta || st.update_alpha
     @warn "proposal_max_leaves = $N rejected prior-redraw or tree-count proposals of trees " *
-          "with more than $N leaves (counts by kind and chain below). The bound changes " *
-          "only the proposals: the posterior is unchanged and the chain is exact, though " *
-          "the affected trees may mix more slowly. " *
-          (learned ? "With update_beta or update_alpha this is expected: the learned " *
-                     "tree-prior parameters visited a region where trees drawn from the " *
-                     "prior can be very large. " : "") *
-          "A larger proposal_max_leaves widens the bound.\n" * join(lines, "\n")
+        "with more than $N leaves (counts by kind and chain below). The bound changes " *
+        "only the proposals: the posterior is unchanged and the chain is exact, though " *
+        "the affected trees may mix more slowly. " *
+        (
+        learned ? "With update_beta or update_alpha this is expected: the learned " *
+            "tree-prior parameters visited a region where trees drawn from the " *
+            "prior can be very large. " : ""
+    ) *
+        "A larger proposal_max_leaves widens the bound.\n" * join(lines, "\n")
     return nothing
 end
 
 # The bound of the keyword `proposal_max_leaves` (`nothing`: none).
 _soft_proposal_bound(v) = v === nothing ? typemax(Int) :
-                          _check_integer("proposal_max_leaves", v; min = 1)
+    _check_integer("proposal_max_leaves", v; min = 1)
 
 # The bound as a fit records it.
 _soft_recorded_bound(N::Int) = N == typemax(Int) ? nothing : N
@@ -1174,13 +1227,19 @@ function _soft_apply(m::_SoftColumnMap, x::Float64)
 end
 
 function _soft_matrix(name, X)
-    X isa AbstractMatrix || throw(ArgumentError(
-        "$name must be a matrix with one row per observation, got $(typeof(X))"))
+    X isa AbstractMatrix || throw(
+        ArgumentError(
+            "$name must be a matrix with one row per observation, got $(typeof(X))"
+        )
+    )
     A = Matrix{Float64}(undef, size(X))
     for idx in eachindex(X)
         v = X[idx]
-        v isa Real || throw(ArgumentError(
-            "$name must hold real numbers, got $(repr(v)) of type $(typeof(v))"))
+        v isa Real || throw(
+            ArgumentError(
+                "$name must hold real numbers, got $(repr(v)) of type $(typeof(v))"
+            )
+        )
         x = Float64(v)
         isfinite(x) || throw(ArgumentError("$name must be finite, got $x"))
         A[idx] = x
@@ -1190,8 +1249,11 @@ end
 
 function _soft_transform(maps::Vector{_SoftColumnMap}, X::AbstractMatrix)
     A = _soft_matrix("X", X)
-    size(A, 2) == length(maps) || throw(ArgumentError(
-        "X must have $(length(maps)) columns, as the training predictors, got $(size(A, 2))"))
+    size(A, 2) == length(maps) || throw(
+        ArgumentError(
+            "X must have $(length(maps)) columns, as the training predictors, got $(size(A, 2))"
+        )
+    )
     for j in axes(A, 2), i in axes(A, 1)
         A[i, j] = _soft_apply(maps[j], A[i, j])
     end
@@ -1212,8 +1274,11 @@ function _soft_predictors(X, groups, predictors::Symbol, concentration_scale)
     n >= 2 || throw(ArgumentError("X must have at least two rows, got $n"))
     P >= 1 || throw(ArgumentError("X must have at least one column"))
     group = groups === nothing ? collect(1:P) : _check_groups(groups)
-    length(group) == P || throw(ArgumentError(
-        "groups must have one entry per column ($P), got $(length(group))"))
+    length(group) == P || throw(
+        ArgumentError(
+            "groups must have one entry per column ($P), got $(length(group))"
+        )
+    )
     A = concentration_scale === nothing ? Float64(P) :
         _check_positive("concentration_scale", concentration_scale)
     maps = [_soft_column_map(view(Xraw, :, j), predictors) for j in 1:P]
@@ -1223,20 +1288,29 @@ end
 # A Gaussian response as finite floats, and its standardisation.
 function _soft_gaussian_response(y, n::Int, standardize::Bool)
     y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
-    length(y) == n || throw(ArgumentError(
-        "y must have one element per row of X ($n), got length $(length(y))"))
+    length(y) == n || throw(
+        ArgumentError(
+            "y must have one element per row of X ($n), got length $(length(y))"
+        )
+    )
     yraw = Float64[]
     for (i, v) in enumerate(y)
-        (v isa Real && !ismissing(v) && isfinite(v)) || throw(ArgumentError(
-            "y must hold finite real numbers, got $(repr(v)) at $i"))
+        (v isa Real && !ismissing(v) && isfinite(v)) || throw(
+            ArgumentError(
+                "y must hold finite real numbers, got $(repr(v)) at $i"
+            )
+        )
         push!(yraw, Float64(v))
     end
     center, scale = 0.0, 1.0
     if standardize
         center = sum(yraw) / n
         scale = sqrt(sum(abs2, yraw .- center) / (n - 1))
-        scale > 0 || throw(ArgumentError(
-            "y is constant (every value equals $(yraw[1])); it cannot be standardized"))
+        scale > 0 || throw(
+            ArgumentError(
+                "y is constant (every value equals $(yraw[1])); it cannot be standardized"
+            )
+        )
     end
     return (yraw .- center) ./ scale, center, scale
 end
@@ -1244,34 +1318,53 @@ end
 # The options of specification addendum 1, checked: the tree-count
 # probability q (a placeholder 0.5 when the count is fixed) and the
 # temperature.
-function _soft_extension_options(T::Int; alpha, update_alpha, update_beta, update_bandwidth,
-    update_bandwidth_rate, update_ntrees, ntrees_probability, temperature)
-    for (name, value) in (("update_alpha", update_alpha), ("update_beta", update_beta),
-                          ("update_bandwidth_rate", update_bandwidth_rate),
-                          ("update_ntrees", update_ntrees))
+function _soft_extension_options(
+        T::Int; alpha, update_alpha, update_beta, update_bandwidth,
+        update_bandwidth_rate, update_ntrees, ntrees_probability, temperature
+    )
+    for (name, value) in (
+            ("update_alpha", update_alpha), ("update_beta", update_beta),
+            ("update_bandwidth_rate", update_bandwidth_rate),
+            ("update_ntrees", update_ntrees),
+        )
         value isa Bool || throw(ArgumentError("$name must be true or false, got $(repr(value))"))
     end
     if update_alpha
         lo, hi = _SOFT_ALPHA_RANGE
-        (lo < alpha < hi) || throw(ArgumentError(
-            "with update_alpha = true, alpha (its initial value) must lie in ($lo, $hi), the " *
-            "support of its Uniform($lo, $hi) prior; got $alpha"))
+        (lo < alpha < hi) || throw(
+            ArgumentError(
+                "with update_alpha = true, alpha (its initial value) must lie in ($lo, $hi), the " *
+                    "support of its Uniform($lo, $hi) prior; got $alpha"
+            )
+        )
     end
-    (update_bandwidth_rate && !update_bandwidth) && throw(ArgumentError(
-        "update_bandwidth_rate = true needs update_bandwidth = true: with fixed bandwidths " *
-        "the rate of the bandwidth prior is not a parameter of the model"))
+    (update_bandwidth_rate && !update_bandwidth) && throw(
+        ArgumentError(
+            "update_bandwidth_rate = true needs update_bandwidth = true: with fixed bandwidths " *
+                "the rate of the bandwidth prior is not a parameter of the model"
+        )
+    )
     q = 0.5
     if ntrees_probability === nothing
-        (update_ntrees && T < 3) && throw(ArgumentError(
-            "the default ntrees_probability = 2 / ntrees needs ntrees >= 3, got ntrees = $T; " *
-            "give ntrees_probability in (0, 1)"))
+        (update_ntrees && T < 3) && throw(
+            ArgumentError(
+                "the default ntrees_probability = 2 / ntrees needs ntrees >= 3, got ntrees = $T; " *
+                    "give ntrees_probability in (0, 1)"
+            )
+        )
         T >= 3 && (q = 2 / T)
     else
-        update_ntrees || throw(ArgumentError(
-            "ntrees_probability = $(repr(ntrees_probability)) applies only with " *
-            "update_ntrees = true"))
-        (ntrees_probability isa Real && 0 < ntrees_probability < 1) || throw(ArgumentError(
-            "ntrees_probability must lie in (0, 1), got $(repr(ntrees_probability))"))
+        update_ntrees || throw(
+            ArgumentError(
+                "ntrees_probability = $(repr(ntrees_probability)) applies only with " *
+                    "update_ntrees = true"
+            )
+        )
+        (ntrees_probability isa Real && 0 < ntrees_probability < 1) || throw(
+            ArgumentError(
+                "ntrees_probability must lie in (0, 1), got $(repr(ntrees_probability))"
+            )
+        )
         q = Float64(ntrees_probability)
     end
     kappa = _check_positive("temperature", temperature)
@@ -1296,15 +1389,19 @@ function _soft_row_precision(omega::Vector{Float64}, kappa::Float64, n::Int)
     return isempty(omega) ? fill(kappa, n) : kappa .* omega
 end
 
-function _soft_settings(T::Int, sparse_start::Int, sigma_hat::Float64, sigma_mu_0::Float64,
-    update_sigma::Bool, q::Float64, kappa::Float64; alpha, beta, width, bandwidth_rate,
-    update_bandwidth, update_sigma_mu, sparse, A, concentration_shape, update_alpha,
-    update_beta, update_bandwidth_rate, update_ntrees, proposal_max_leaves = typemax(Int))
+function _soft_settings(
+        T::Int, sparse_start::Int, sigma_hat::Float64, sigma_mu_0::Float64,
+        update_sigma::Bool, q::Float64, kappa::Float64; alpha, beta, width, bandwidth_rate,
+        update_bandwidth, update_sigma_mu, sparse, A, concentration_shape, update_alpha,
+        update_beta, update_bandwidth_rate, update_ntrees, proposal_max_leaves = typemax(Int)
+    )
     a1, a2 = concentration_shape
-    return _SoftSettings(T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0), Float64(width),
+    return _SoftSettings(
+        T, Float64(alpha), Float64(beta), 0.4, 0.7, log(5.0), Float64(width),
         Float64(bandwidth_rate), update_bandwidth, update_sigma, update_sigma_mu, sparse,
         sparse_start, A, (a1, a2), sigma_hat, sigma_mu_0, update_alpha, update_beta,
-        update_bandwidth_rate, update_ntrees, q, kappa, proposal_max_leaves)
+        update_bandwidth_rate, update_ntrees, q, kappa, proposal_max_leaves
+    )
 end
 
 # The checks of the base options that every soft-tree entry point shares.
@@ -1313,21 +1410,29 @@ end
 # that gives positive probability to infinite trees (design note
 # specs/soft-bounded-redraw, "The model rule"). Under `update_beta` the given
 # `beta` is the starting value, which the first sweep's redraws use.
-function _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
-    concentration_shape, update_alpha = false)
+function _soft_check_base(;
+        alpha, beta, width, bandwidth_rate, concentration,
+        concentration_shape, update_alpha = false
+    )
     (0 < alpha < 1) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
     _check_nonnegative("beta", beta)
-    (iszero(beta) && (alpha > 0.5 || update_alpha === true)) && throw(ArgumentError(
-        "beta = $beta with alpha = $alpha and update_alpha = $(repr(update_alpha)): with " *
-        "beta = 0 and alpha > 1/2 (with update_alpha = true, alpha ranges over (0.5, 1)) " *
-        "the tree prior gives positive probability to infinite trees, so it is not a " *
-        "proper prior on finite trees; use beta > 0"))
+    (iszero(beta) && (alpha > 0.5 || update_alpha === true)) && throw(
+        ArgumentError(
+            "beta = $beta with alpha = $alpha and update_alpha = $(repr(update_alpha)): with " *
+                "beta = 0 and alpha > 1/2 (with update_alpha = true, alpha ranges over (0.5, 1)) " *
+                "the tree prior gives positive probability to infinite trees, so it is not a " *
+                "proper prior on finite trees; use beta > 0"
+        )
+    )
     _check_positive("width", width)
     _check_positive("bandwidth_rate", bandwidth_rate)
     _check_positive("concentration", concentration)
-    (concentration_shape isa Tuple && length(concentration_shape) == 2) || throw(ArgumentError(
-        "concentration_shape must be a tuple of two positive numbers, got " *
-        repr(concentration_shape)))
+    (concentration_shape isa Tuple && length(concentration_shape) == 2) || throw(
+        ArgumentError(
+            "concentration_shape must be a tuple of two positive numbers, got " *
+                repr(concentration_shape)
+        )
+    )
     a1 = _check_positive("concentration_shape[1]", concentration_shape[1])
     a2 = _check_positive("concentration_shape[2]", concentration_shape[2])
     return (Float64(a1), Float64(a2))
@@ -1387,10 +1492,10 @@ struct SoftFit
     forests::Matrix{Vector{_SoftTree}}
     sigma::Matrix{Float64}
     sigma_mu::Matrix{Float64}
-    bandwidths::Array{Float64,3}
-    split_proportions::Array{Float64,3}
+    bandwidths::Array{Float64, 3}
+    split_proportions::Array{Float64, 3}
     concentration::Matrix{Float64}
-    varcounts::Array{Int,3}
+    varcounts::Array{Int, 3}
     nleaves::Matrix{Int}
     groups::Vector{Int}
     response_offset::Float64
@@ -1403,29 +1508,31 @@ struct SoftFit
     nsave::Int
     nthin::Int
     nchains::Int
-    acceptance::Dict{Symbol,NTuple{2,Int}}
+    acceptance::Dict{Symbol, NTuple{2, Int}}
     # Fit format 9 (backlog gap 8, specification addendum 1).
-    tree_alpha::Union{Nothing,Matrix{Float64}}
-    tree_beta::Union{Nothing,Matrix{Float64}}
-    bandwidth_rate::Union{Nothing,Matrix{Float64}}
-    ntrees::Union{Nothing,Matrix{Int}}
-    ntrees_probability::Union{Nothing,Float64}
+    tree_alpha::Union{Nothing, Matrix{Float64}}
+    tree_beta::Union{Nothing, Matrix{Float64}}
+    bandwidth_rate::Union{Nothing, Matrix{Float64}}
+    ntrees::Union{Nothing, Matrix{Int}}
+    ntrees_probability::Union{Nothing, Float64}
     temperature::Float64
-    weights::Union{Nothing,Vector{Float64}}
+    weights::Union{Nothing, Vector{Float64}}
     weight_convention::Symbol
     # Fit format 13 (design note specs/soft-bounded-redraw).
-    proposal_max_leaves::Union{Nothing,Int}
-    proposal_cap_events::Dict{Symbol,Vector{Int}}
+    proposal_max_leaves::Union{Nothing, Int}
+    proposal_cap_events::Dict{Symbol, Vector{Int}}
 end
 
 # ", n proposal-bound events" when the bound acted, for `show`.
 _soft_cap_suffix(total::Int) = total == 0 ? "" : ", $total proposal-bound events"
-_soft_cap_total(events::Dict{Symbol,Vector{Int}}) = sum(sum, values(events); init = 0)
+_soft_cap_total(events::Dict{Symbol, Vector{Int}}) = sum(sum, values(events); init = 0)
 
 function Base.show(io::IO, fit::SoftFit)
-    print(io, "SoftFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
+    print(
+        io, "SoftFit(", fit.outcome, ", ", fit.nsave, " draws x ", fit.nchains,
         " chain", fit.nchains == 1 ? "" : "s", ", ", length(fit.forests[1]), " soft trees",
-        _soft_cap_suffix(_soft_cap_total(fit.proposal_cap_events)), ")")
+        _soft_cap_suffix(_soft_cap_total(fit.proposal_cap_events)), ")"
+    )
     return nothing
 end
 
@@ -1549,19 +1656,24 @@ julia> size(moving.ntrees), all(0.5 .< moving.tree_alpha .< 1)
 ((20, 1), true)
 ```
 """
-function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 20, k = nothing,
-    nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, alpha::Real = 0.95,
-    beta::Real = 2.0, width::Real = 0.1, bandwidth_rate::Real = 10.0,
-    update_bandwidth::Bool = true, sparse::Bool = true, groups = nothing,
-    concentration::Real = 1.0, concentration_scale = nothing,
-    concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
-    update_sigma = nothing, update_sigma_mu::Bool = true, update_alpha = false,
-    update_beta = false, update_bandwidth_rate = false, update_ntrees = false,
-    ntrees_probability = nothing, temperature::Real = 1.0, predictors::Symbol = :ecdf,
-    standardize::Bool = true, seed = nothing, rng = nothing, weights = nothing,
-    weight_convention = :precision, proposal_max_leaves = 256)
-    (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(ArgumentError(
-        "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"))
+function bart_soft(
+        X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 20, k = nothing,
+        nburn = 1000, nsave = 1000, nthin = 1, nchains = 1, alpha::Real = 0.95,
+        beta::Real = 2.0, width::Real = 0.1, bandwidth_rate::Real = 10.0,
+        update_bandwidth::Bool = true, sparse::Bool = true, groups = nothing,
+        concentration::Real = 1.0, concentration_scale = nothing,
+        concentration_shape = (0.5, 1.0), sigma_hat = nothing, sigma_mu = nothing,
+        update_sigma = nothing, update_sigma_mu::Bool = true, update_alpha = false,
+        update_beta = false, update_bandwidth_rate = false, update_ntrees = false,
+        ntrees_probability = nothing, temperature::Real = 1.0, predictors::Symbol = :ecdf,
+        standardize::Bool = true, seed = nothing, rng = nothing, weights = nothing,
+        weight_convention = :precision, proposal_max_leaves = 256
+    )
+    (outcome isa GaussianOutcome || outcome isa ProbitOutcome) || throw(
+        ArgumentError(
+            "bart_soft supports outcome = GaussianOutcome() or ProbitOutcome(), got $(outcome)"
+        )
+    )
     kind = outcome isa GaussianOutcome ? :gaussian : :probit
     T = _check_integer("ntrees", ntrees; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
@@ -1569,10 +1681,14 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     step = _check_integer("nthin", nthin; min = 1)
     C = _check_integer("nchains", nchains; min = 1)
     bound = _soft_proposal_bound(proposal_max_leaves)
-    shape = _soft_check_base(; alpha, beta, width, bandwidth_rate, concentration,
-        concentration_shape, update_alpha)
-    q, kappa = _soft_extension_options(T; alpha, update_alpha, update_beta, update_bandwidth,
-        update_bandwidth_rate, update_ntrees, ntrees_probability, temperature)
+    shape = _soft_check_base(;
+        alpha, beta, width, bandwidth_rate, concentration,
+        concentration_shape, update_alpha
+    )
+    q, kappa = _soft_extension_options(
+        T; alpha, update_alpha, update_beta, update_bandwidth,
+        update_bandwidth_rate, update_ntrees, ntrees_probability, temperature
+    )
     pre = _soft_predictors(X, groups, predictors, concentration_scale)
     Xraw, Xs, maps, group = pre.Xraw, pre.Xs, pre.maps, pre.group
     n, P = size(Xraw)
@@ -1582,27 +1698,47 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
         raw_weights, convention, omega = _soft_weights(weights, weight_convention, n)
         kk = k === nothing ? 2.0 : _check_positive("k", k)
         sh = sigma_hat === nothing ? noise_scale_estimate(Xraw, ys).sigest :
-             _check_positive("sigma_hat", sigma_hat)
+            _check_positive("sigma_hat", sigma_hat)
         offset = 0.0
         upd_sigma = update_sigma === nothing ? true : update_sigma::Bool
     else
         _check_weight_convention(weight_convention)
-        weights === nothing || throw(NotImplementedError("weights",
-            "$(summary(weights)) with ProbitOutcome()", "weights = nothing with a probit outcome"))
-        kappa == 1 || throw(NotImplementedError("temperature",
-            "$(repr(temperature)) with ProbitOutcome()", "temperature = 1 with a probit outcome"))
+        weights === nothing || throw(
+            NotImplementedError(
+                "weights",
+                "$(summary(weights)) with ProbitOutcome()", "weights = nothing with a probit outcome"
+            )
+        )
+        kappa == 1 || throw(
+            NotImplementedError(
+                "temperature",
+                "$(repr(temperature)) with ProbitOutcome()", "temperature = 1 with a probit outcome"
+            )
+        )
         y isa AbstractVector || throw(ArgumentError("y must be a vector, got $(typeof(y))"))
-        length(y) == n || throw(ArgumentError(
-            "y must have one element per row of X ($n), got length $(length(y))"))
+        length(y) == n || throw(
+            ArgumentError(
+                "y must have one element per row of X ($n), got length $(length(y))"
+            )
+        )
         raw_weights, convention, omega = nothing, :none, Float64[]
         labels = _check_binary_labels(y)
         nones = count(labels)
-        (0 < nones < n) || throw(ArgumentError(
-            "a probit outcome needs both labels; got $nones ones among $n"))
-        sigma_hat === nothing || throw(ArgumentError(
-            "sigma_hat is fixed at 1 for a probit outcome, got $(repr(sigma_hat))"))
-        update_sigma === true && throw(ArgumentError(
-            "update_sigma = true does not apply to a probit outcome (sigma is fixed at 1)"))
+        (0 < nones < n) || throw(
+            ArgumentError(
+                "a probit outcome needs both labels; got $nones ones among $n"
+            )
+        )
+        sigma_hat === nothing || throw(
+            ArgumentError(
+                "sigma_hat is fixed at 1 for a probit outcome, got $(repr(sigma_hat))"
+            )
+        )
+        update_sigma === true && throw(
+            ArgumentError(
+                "update_sigma = true does not apply to a probit outcome (sigma is fixed at 1)"
+            )
+        )
         center, scale = 0.0, 1.0
         offset = outcome.offset === nothing ? _normal_quantile(nones / n) : outcome.offset
         ys = zeros(n)
@@ -1611,10 +1747,12 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
         upd_sigma = false
     end
     smu0 = sigma_mu === nothing ? 3 / (kk * sqrt(T)) : _check_positive("sigma_mu", sigma_mu)
-    settings = _soft_settings(T, warmup ÷ 2 + 1, Float64(sh), Float64(smu0), upd_sigma, q,
+    settings = _soft_settings(
+        T, warmup ÷ 2 + 1, Float64(sh), Float64(smu0), upd_sigma, q,
         kappa; alpha, beta, width, bandwidth_rate, update_bandwidth, update_sigma_mu, sparse,
         A = pre.A, concentration_shape = shape, update_alpha, update_beta,
-        update_bandwidth_rate, update_ntrees, proposal_max_leaves = bound)
+        update_bandwidth_rate, update_ntrees, proposal_max_leaves = bound
+    )
     precision = _soft_row_precision(omega, kappa, n)
     realized_seed = _resolve_seed(seed, rng)
     G = maximum(group)
@@ -1622,8 +1760,10 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     sig = Matrix{Float64}(undef, draws, C)
     samplers = Vector{_SoftSampler}(undef, C)
     function run_chain(c)
-        s = _SoftSampler(Xs, copy(ys), labels, offset, group, settings,
-            _chain_rng(realized_seed, c); concentration = concentration, precision = precision)
+        s = _SoftSampler(
+            Xs, copy(ys), labels, offset, group, settings,
+            _chain_rng(realized_seed, c); concentration = concentration, precision = precision
+        )
         for _ in 1:warmup
             _soft_iterate!(s)
         end
@@ -1641,11 +1781,13 @@ function bart_soft(X, y; outcome::AbstractOutcome = GaussianOutcome(), ntrees = 
     e = _soft_finish(trace, samplers, settings)
     _soft_cap_warning(("" => e.proposal_cap_events,), bound, settings)
     yout = kind === :gaussian ? (ys .* scale .+ center) : Float64.(labels)
-    return SoftFit(kind, maps, e.forests, sig, e.sigma_mu, e.bandwidths, e.split_proportions,
+    return SoftFit(
+        kind, maps, e.forests, sig, e.sigma_mu, e.bandwidths, e.split_proportions,
         e.concentration, e.varcounts, e.nleaves, group, center, scale, offset, Xs, yout,
         realized_seed, warmup, draws, step, C, e.acceptance, e.tree_alpha, e.tree_beta,
         e.bandwidth_rate, e.ntrees, update_ntrees ? q : nothing, kappa, raw_weights,
-        convention, _soft_recorded_bound(bound), e.proposal_cap_events)
+        convention, _soft_recorded_bound(bound), e.proposal_cap_events
+    )
 end
 
 """
@@ -1689,7 +1831,7 @@ proposal_cap_events(e::_SoftEnsembleDraws) = deepcopy(e.proposal_cap_events)
 _soft_latent_draws(fit::SoftFit, Z::Matrix{Float64}) = _soft_forest_draws(fit.forests, Z)
 
 
-function _soft_output(fit::SoftFit, latent::Array{Float64,3})
+function _soft_output(fit::SoftFit, latent::Array{Float64, 3})
     fit.outcome === :probit && return _normal_cdf.(latent .+ fit.probit_offset)
     return latent .* fit.response_scale .+ fit.response_offset
 end
@@ -1772,8 +1914,11 @@ julia> length(posterior_inclusion_probabilities(fit))
 function posterior_inclusion_probabilities(fit::SoftFit; groups = fit.groups)
     group = _check_groups(groups)
     nsave, nchains, p = size(fit.varcounts)
-    length(group) == p || throw(ArgumentError(
-        "groups must have one entry per column ($p), got $(length(group))"))
+    length(group) == p || throw(
+        ArgumentError(
+            "groups must have one entry per column ($p), got $(length(group))"
+        )
+    )
     G = maximum(group)
     included = zeros(G)
     for c in 1:nchains, d in 1:nsave

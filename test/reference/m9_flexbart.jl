@@ -67,23 +67,25 @@ end
 function _network_grid(seed)
     rng = StableRNG(seed)
     lev = labels("v", 12)
-    mu = Dict(lev[(r-1)*4+c] => 0.8 * (r - 2) + 0.6 * sin(c) for r in 1:3 for c in 1:4)
+    mu = Dict(lev[(r - 1) * 4 + c] => 0.8 * (r - 2) + 0.6 * sin(c) for r in 1:3 for c in 1:4)
     g = balanced(rng, lev, 240)
     y = [mu[v] + 0.5 * randn(rng) for v in g]
-    return (train = (g = g,), y = y, probes = (g = lev,), Z = nothing, Zprobe = nothing,
-        adjacency = (lev, grid_adjacency(3, 4)))
+    return (
+        train = (g = g,), y = y, probes = (g = lev,), Z = nothing, Zprobe = nothing,
+        adjacency = (lev, grid_adjacency(3, 4)),
+    )
 end
 
 function _missing_level(seed)
     rng = StableRNG(seed)
     lev = labels("g", 6)
     mu = Dict(zip(lev, [1.0, 1.0, -1.0, -1.0, 0.0, 0.5]))
-    g = Vector{Union{Missing,String}}(balanced(rng, lev, 240))
+    g = Vector{Union{Missing, String}}(balanced(rng, lev, 240))
     for i in 1:240
         rand(rng) < 0.15 && (g[i] = missing)
     end
     y = [(ismissing(v) ? 1.5 : mu[v]) + 0.5 * randn(rng) for v in g]
-    probes = Vector{Union{Missing,String}}(vcat(lev, [missing]))
+    probes = Vector{Union{Missing, String}}(vcat(lev, [missing]))
     return (train = (g = g,), y = y, probes = (g = probes,), Z = nothing, Zprobe = nothing)
 end
 
@@ -109,8 +111,10 @@ function _mixed(seed)
     y = [2 * sin(2pi * x[i]) + shift[g[i]] + 0.4 * randn(rng) for i in 1:300]
     px = repeat([0.15, 0.35, 0.6, 0.85], 2)
     pg = vcat(fill("g01", 4), fill("g03", 4))
-    return (train = (x = x, g = g), y = y, probes = (x = px, g = pg), Z = nothing,
-        Zprobe = nothing)
+    return (
+        train = (x = x, g = g), y = y, probes = (x = px, g = pg), Z = nothing,
+        Zprobe = nothing,
+    )
 end
 
 function _nested(seed)
@@ -122,8 +126,10 @@ function _nested(seed)
     f = balanced(rng, fine, 270)
     c = [coarse_of[v] for v in f]
     y = [ceff[c[i]] + feff[f[i]] + 0.5 * randn(rng) for i in 1:270]
-    return (train = (f = f, c = c), y = y,
-        probes = (f = fine, c = [coarse_of[v] for v in fine]), Z = nothing, Zprobe = nothing)
+    return (
+        train = (f = f, c = c), y = y,
+        probes = (f = fine, c = [coarse_of[v] for v in fine]), Z = nothing, Zprobe = nothing,
+    )
 end
 
 # Backlog gap 5 (m9-flexbart-addendum1-manifest.json).
@@ -134,13 +140,17 @@ function _sparse_gaussian(seed)
     n = 300
     xs = [rand(rng, n) for _ in 1:6]
     g = balanced(rng, lev, n)
-    y = [2 * sin(2pi * xs[1][i]) + 2 * (xs[2][i] - 0.5) + shift[g[i]] + 0.5 * randn(rng)
-         for i in 1:n]
+    y = [
+        2 * sin(2pi * xs[1][i]) + 2 * (xs[2][i] - 0.5) + shift[g[i]] + 0.5 * randn(rng)
+            for i in 1:n
+    ]
     px = repeat([0.15, 0.35, 0.6, 0.85], 2)
     half = fill(0.5, 8)
     train = (x1 = xs[1], x2 = xs[2], x3 = xs[3], x4 = xs[4], x5 = xs[5], x6 = xs[6], g = g)
-    probes = (x1 = px, x2 = half, x3 = half, x4 = half, x5 = half, x6 = half,
-        g = vcat(fill("g01", 4), fill("g03", 4)))
+    probes = (
+        x1 = px, x2 = half, x3 = half, x4 = half, x5 = half, x6 = half,
+        g = vcat(fill("g01", 4), fill("g03", 4)),
+    )
     return (train = train, y = y, probes = probes, Z = nothing, Zprobe = nothing)
 end
 
@@ -155,12 +165,16 @@ function _binary(seed, link, scale)
     x1 = rand(rng, n)
     x2 = rand(rng, n)
     g = balanced(rng, lev, n)
-    y = [rand(rng) < link(scale * (-0.3 + 1.2 * sin(2pi * x1[i]) + shift[g[i]])) ? 1.0 : 0.0
-         for i in 1:n]
+    y = [
+        rand(rng) < link(scale * (-0.3 + 1.2 * sin(2pi * x1[i]) + shift[g[i]])) ? 1.0 : 0.0
+            for i in 1:n
+    ]
     px = repeat([0.15, 0.35, 0.6, 0.85], 2)
-    return (train = (x1 = x1, x2 = x2, g = g), y = y,
+    return (
+        train = (x1 = x1, x2 = x2, g = g), y = y,
         probes = (x1 = px, x2 = fill(0.5, 8), g = vcat(fill("g01", 4), fill("g03", 4))),
-        Z = nothing, Zprobe = nothing)
+        Z = nothing, Zprobe = nothing,
+    )
 end
 
 _probit(seed) = _binary(seed, _normal_cdf, 1.0)
@@ -175,15 +189,21 @@ function _hetero(seed)
     x2 = rand(rng, n)
     g = balanced(rng, lev, n)
     y = [2 * sin(2pi * x1[i]) + shift[g[i]] + (0.3 + 1.2 * x2[i]) * randn(rng) for i in 1:n]
-    return (train = (x1 = x1, x2 = x2, g = g), y = y,
-        probes = (x1 = repeat([0.15, 0.6], 3), x2 = repeat([0.1, 0.5, 0.9]; inner = 2),
-            g = fill("g01", 6)), Z = nothing, Zprobe = nothing)
+    return (
+        train = (x1 = x1, x2 = x2, g = g), y = y,
+        probes = (
+            x1 = repeat([0.15, 0.6], 3), x2 = repeat([0.1, 0.5, 0.9]; inner = 2),
+            g = fill("g01", 6),
+        ), Z = nothing, Zprobe = nothing,
+    )
 end
 
-const GENERATORS = Dict("cat_uniform" => _cat_uniform, "network_grid" => _network_grid,
+const GENERATORS = Dict(
+    "cat_uniform" => _cat_uniform, "network_grid" => _network_grid,
     "missing_level" => _missing_level, "vc" => _vc, "mixed" => _mixed, "nested" => _nested,
     "sparse_gaussian" => _sparse_gaussian, "probit" => _probit, "logit" => _logit,
-    "hetero" => _hetero)
+    "hetero" => _hetero
+)
 
 # ─── Tables as the engine reads them ────────────────────────────────────────
 
@@ -191,7 +211,7 @@ cell(x::Missing) = "NA"
 cell(x::AbstractString) = x
 cell(x::Real) = repr(Float64(x))
 
-function table_text(columns::NamedTuple, extra::Vector{Pair{String,Vector{Float64}}} = Pair{String,Vector{Float64}}[])
+function table_text(columns::NamedTuple, extra::Vector{Pair{String, Vector{Float64}}} = Pair{String, Vector{Float64}}[])
     names = vcat([String(k) for k in keys(columns)], first.(extra))
     cols = vcat([collect(v) for v in values(columns)], last.(extra))
     io = IOBuffer()
@@ -203,13 +223,13 @@ function table_text(columns::NamedTuple, extra::Vector{Pair{String,Vector{Float6
 end
 
 function train_text(data)
-    extra = Pair{String,Vector{Float64}}["Y" => data.y]
+    extra = Pair{String, Vector{Float64}}["Y" => data.y]
     data.Z === nothing || push!(extra, "z" => data.Z)
     return table_text(data.train, extra)
 end
 
 function probe_text(data)
-    extra = Pair{String,Vector{Float64}}[]
+    extra = Pair{String, Vector{Float64}}[]
     data.Zprobe === nothing || push!(extra, "z" => data.Zprobe)
     return table_text(data.probes, extra)
 end
@@ -227,8 +247,10 @@ end
 # The standardised sigest both sides use: the package's least-squares
 # estimate on the indicator (and numeric, modifier) design, divided by sd(y).
 function sigest_standardized(data)
-    fit = bart_flex(data.train, data.y; Z = data.Z, missing_level = true, nburn = 0,
-        nsave = 1, ntrees = 1, seed = 1)
+    fit = bart_flex(
+        data.train, data.y; Z = data.Z, missing_level = true, nburn = 0,
+        nsave = 1, ntrees = 1, seed = 1
+    )
     return fit.sigest / BART._flex_sd(data.y)
 end
 
@@ -242,15 +264,17 @@ function julia_series(entry, data, plan; seed)
     R = length(ntrees)
     family = get(model, "family", "gaussian")
     hetero = haskey(model, "variance_ensemble")
-    kw = Dict{Symbol,Any}(:ntrees => R == 1 ? ntrees[1] : ntrees, :alpha => 0.95,
+    kw = Dict{Symbol, Any}(
+        :ntrees => R == 1 ? ntrees[1] : ntrees, :alpha => 0.95,
         :beta => 2.0, :missing_level => true, :nburn => burn, :nsave => nsave,
         :nchains => chains, :seed => seed, :probes => data.probes, :probes_Z => data.Zprobe,
-        :keep_trees => false, :sparse => get(model, "sparse", false))
+        :keep_trees => false, :sparse => get(model, "sparse", false)
+    )
     if family == "gaussian" && !hetero
         ysd = BART._flex_sd(data.y)
         ytil = (data.y .- sum(data.y) / length(data.y)) ./ ysd
         tau = R == 1 ? [(maximum(ytil) - minimum(ytil)) / (4 * sqrt(ntrees[1]))] :
-              [0.5 / sqrt(m) for m in ntrees]
+            [0.5 / sqrt(m) for m in ntrees]
         kw[:leaf_sd] = R == 1 ? tau[1] : tau
         kw[:nu] = 3.0
         kw[:calibration_q] = 0.9
@@ -273,7 +297,7 @@ function julia_series(entry, data, plan; seed)
         kw[:nest_levels] = true
     end
     fit = bart_flex(data.train, data.y; Z = data.Z, kw...)
-    series = Pair{String,Matrix{Float64}}[]
+    series = Pair{String, Matrix{Float64}}[]
     # Draws at the probes recorded during sampling (keep_trees = false keeps
     # the memory of long runs bounded); the same values as predict and
     # varying_coefficients on kept trees.
@@ -304,7 +328,7 @@ function julia_series(entry, data, plan; seed)
 end
 
 function _write_settings(path, pairs)
-    open(path, "w") do io
+    return open(path, "w") do io
         for (k, v) in pairs
             println(io, k, '\t', v)
         end
@@ -320,11 +344,12 @@ function engine_series(entry, data, plan, seed_label::Integer, dir::AbstractStri
     write(joinpath(dir, "probes.tsv"), probe_text(data))
     ntrees = Int.(model["ntrees"])
     engine_ntrees = haskey(model, "variance_ntrees") ? vcat(ntrees, Int(model["variance_ntrees"])) :
-                    ntrees
-    settings = Pair{String,Any}["formula" => model["engine_formula"],
+        ntrees
+    settings = Pair{String, Any}[
+        "formula" => model["engine_formula"],
         "ntrees" => join(engine_ntrees, ","),
         "sigest" => haskey(model, "sigest_standardized") ?
-                    repr(Float64(model["sigest_standardized"])) : "NA",
+            repr(Float64(model["sigest_standardized"])) : "NA",
         "chains" => chains, "burn" => burn, "nsave" => nsave,
         "seed_base" => (seed_label % 2_000_000) * 1000,
         "factors" => join([String(k) for (k, v) in pairs(data.train) if !(eltype(v) <: Real)], ","),
@@ -332,7 +357,8 @@ function engine_series(entry, data, plan, seed_label::Integer, dir::AbstractStri
         "family" => get(model, "family", "gaussian"),
         "sparse" => get(model, "sparse", false) ? "TRUE" : "FALSE",
         "variance_ntrees" => get(model, "variance_ntrees", 0),
-        "variable_counts" => haskey(model, "variable_counts") ? "TRUE" : "FALSE"]
+        "variable_counts" => haskey(model, "variable_counts") ? "TRUE" : "FALSE",
+    ]
     if haskey(data, :adjacency)
         lev, A = data.adjacency
         open(joinpath(dir, "adjacency.tsv"), "w") do io
@@ -347,19 +373,21 @@ function engine_series(entry, data, plan, seed_label::Integer, dir::AbstractStri
     executable = OracleRunner.rscript()
     executable === nothing && error("Rscript was not found on the path")
     log = IOBuffer()
-    cmd = setenv(`$executable --no-save --no-restore $SCRIPT $dir`,
-        OracleRunner.adapter_environment())
+    cmd = setenv(
+        `$executable --no-save --no-restore $SCRIPT $dir`,
+        OracleRunner.adapter_environment()
+    )
     process = run(pipeline(ignorestatus(cmd); stdout = log, stderr = log))
     text = String(take!(log))
     write(joinpath(dir, "adapter.log"), text)
     success(process) || error("the flexBART adapter failed:\n" * text)
     header, rows = _read_tsv(joinpath(dir, "draws.tsv"))
-    realized = Dict{String,String}()
+    realized = Dict{String, String}()
     for line in eachline(joinpath(dir, "realized.tsv"))
         k, v = split(line, '\t'; limit = 2)
         realized[k] = v
     end
-    series = Pair{String,Matrix{Float64}}[]
+    series = Pair{String, Matrix{Float64}}[]
     for (c, name) in enumerate(header)
         name in ("chain", "draw") && continue
         values = zeros(nsave, chains)
@@ -383,8 +411,12 @@ engine_version() = begin
     executable === nothing && return nothing
     script = "cat(tryCatch(as.character(utils::packageVersion('flexBART')), error = function(e) 'NA'))"
     out = try
-        read(setenv(`$executable --no-save --no-restore -e $script`,
-            OracleRunner.adapter_environment()), String)
+        read(
+            setenv(
+                `$executable --no-save --no-restore -e $script`,
+                OracleRunner.adapter_environment()
+            ), String
+        )
     catch
         return nothing
     end
@@ -400,8 +432,10 @@ available() = engine_version() == PINNED
 Run one workload of the manifest on both sides under `plan_name` and apply
 the screen. Returns a Dict for the summary.
 """
-function compare_workload(entry, plan_name::AbstractString, seed_label::Integer,
-    outdir::AbstractString; manifest = manifest())
+function compare_workload(
+        entry, plan_name::AbstractString, seed_label::Integer,
+        outdir::AbstractString; manifest = manifest()
+    )
     plan = merge(manifest[plan_name], get(get(entry, "plan_override", Dict()), plan_name, Dict()))
     data = workload(entry)
     dir = joinpath(outdir, string(entry["id"], "__", plan_name, "__", seed_label))
@@ -411,14 +445,18 @@ function compare_workload(entry, plan_name::AbstractString, seed_label::Integer,
     names = Set(first.(eng))
     jul = [first(s) => permutedims(last(s)) for s in jul if first(s) in names]
     eng = [first(s) => permutedims(last(s)) for s in eng]
-    comparison = OracleRunner.compare(jul, eng, plan["margins"], manifest["policy"];
-        label_a = "julia", label_b = "flexbart")
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    comparison = OracleRunner.compare(
+        jul, eng, plan["margins"], manifest["policy"];
+        label_a = "julia", label_b = "flexbart"
+    )
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "realized" => realized,
         "julia_seed" => string(fit.seed), "nsave" => Int(plan["nsave"]),
         "chains" => Int(plan["chains"]), "burn" => Int(plan["burn"]),
         "julia_acceptance" => Dict(String(k) => v for (k, v) in pairs(fit.acceptance)),
-        "comparison" => comparison)
+        "comparison" => comparison
+    )
 end
 
 end # module

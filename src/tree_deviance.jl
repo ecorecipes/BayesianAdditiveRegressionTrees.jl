@@ -24,18 +24,18 @@
 function _compact_tree(forest::_ForestDraws{T}, index::Int) where {T}
     tree = Tree{T}()
     base = forest.offset[index]
-    nodes = forest.offset[index+1] - base
+    nodes = forest.offset[index + 1] - base
     id = zeros(Int32, nodes)
     id[1] = ROOT_NODE
     for k in 1:nodes
-        variable = forest.variable[base+k]
+        variable = forest.variable[base + k]
         if variable == 0
-            tree.value[id[k]] = forest.value[base+k]
+            tree.value[id[k]] = forest.value[base + k]
         else
-            left, right = grow!(tree, id[k], variable, forest.cutpoint[base+k])
-            child = Int(forest.left[base+k])
+            left, right = grow!(tree, id[k], variable, forest.cutpoint[base + k])
+            child = Int(forest.left[base + k])
             id[child] = left
-            id[child+1] = right
+            id[child + 1] = right
         end
     end
     return tree
@@ -43,8 +43,10 @@ end
 
 # log N(y; 0, σ² D + τ S Sᵀ), with `D = diag(1 ./ precision)` and `S` given
 # by `columns[i]`, the leaf columns of row `i` (one per tree).
-function _tree_marginal_loglik(y::Vector{Float64}, precision::Vector{Float64},
-    columns::Matrix{Int}, ncolumns::Int, sigma2::Float64, tau::Float64)
+function _tree_marginal_loglik(
+        y::Vector{Float64}, precision::Vector{Float64},
+        columns::Matrix{Int}, ncolumns::Int, sigma2::Float64, tau::Float64
+    )
     n = length(y)
     ntrees = size(columns, 2)
     if n <= ncolumns
@@ -130,16 +132,28 @@ julia> d = tree_deviance(fit); size(d), all(isfinite, d)
 """
 function tree_deviance(fit::BARTFit{T}) where {T}
     model = fit.model
-    model isa GaussianModelConfig || throw(NotImplementedError("tree_deviance",
-        "the tree deviance of a $(nameof(typeof(model))) fit", "a Gaussian BARTFit"))
-    model.split_prior isa DirichletSplitPrior && throw(NotImplementedError("tree_deviance",
-        "the tree deviance under a DirichletSplitPrior", "UniformSplitPrior() or " *
-        "FixedSplitPrior"))
+    model isa GaussianModelConfig || throw(
+        NotImplementedError(
+            "tree_deviance",
+            "the tree deviance of a $(nameof(typeof(model))) fit", "a Gaussian BARTFit"
+        )
+    )
+    model.split_prior isa DirichletSplitPrior && throw(
+        NotImplementedError(
+            "tree_deviance",
+            "the tree deviance under a DirichletSplitPrior", "UniformSplitPrior() or " *
+                "FixedSplitPrior"
+        )
+    )
     # BART.jl's deviance has a fixed leaf variance and no term for its prior;
     # with a sampled one (backlog gap 1) it is not defined.
-    _samples_leaf_variance(model) && throw(NotImplementedError("tree_deviance",
-        "the tree deviance with a sampled leaf variance (sample_leaf_scale)",
-        "a fit with a fixed leaf scale"))
+    _samples_leaf_variance(model) && throw(
+        NotImplementedError(
+            "tree_deviance",
+            "the tree deviance with a sampled leaf variance (sample_leaf_scale)",
+            "a fit with a fixed leaf scale"
+        )
+    )
     forests = _forests(fit)
     data = fit.data
     n, p = size(data.bins)
@@ -149,8 +163,10 @@ function tree_deviance(fit::BARTFit{T}) where {T}
     shape, rate = nu / 2, nu * lambda / 2
     y = Float64[data.y[i] for i in 1:n]
     precision = fit.weights === nothing ? ones(n) :
-                Float64[fit.weight_convention === :precision ? w : inv(w * w)
-                        for w in fit.weights]
+        Float64[
+            fit.weight_convention === :precision ? w : inv(w * w)
+            for w in fit.weights
+        ]
     ntrees = forests[1].ntrees
     nsave, nchains = size(fit.sigma)
     columns = Matrix{Int}(undef, n, ntrees)
@@ -166,16 +182,18 @@ function tree_deviance(fit::BARTFit{T}) where {T}
             # Leaf columns: the compact position of the leaf within the tree,
             # numbered after the leaves of the trees before it.
             base = forest.offset[index]
-            position = zeros(Int, forest.offset[index+1] - base)
+            position = zeros(Int, forest.offset[index + 1] - base)
             for k in eachindex(position)
-                forest.variable[base+k] == 0 && (position[k] = (ncolumns += 1))
+                forest.variable[base + k] == 0 && (position[k] = (ncolumns += 1))
             end
             for i in 1:n
                 k = 1
-                while forest.variable[base+k] != 0
-                    left = Int(forest.left[base+k])
-                    k = _routes_left(data.bins[i, forest.variable[base+k]],
-                        forest.cutpoint[base+k]) ? left : left + 1
+                while forest.variable[base + k] != 0
+                    left = Int(forest.left[base + k])
+                    k = _routes_left(
+                            data.bins[i, forest.variable[base + k]],
+                            forest.cutpoint[base + k]
+                        ) ? left : left + 1
                 end
                 columns[i, t] = position[k]
             end
@@ -183,7 +201,7 @@ function tree_deviance(fit::BARTFit{T}) where {T}
         sigma2 = Float64(sigma_to_transformed(data.transform, fit.sigma[draw, chain]))^2
         loglik = _tree_marginal_loglik(y, precision, columns, ncolumns, sigma2, tau)
         log_sigma_prior = shape * log(rate) - loggamma(shape) - (shape + 1) * log(sigma2) -
-                          rate / sigma2
+            rate / sigma2
         out[draw, chain] = -2 * (loglik + log_tree_prior + log_sigma_prior)
     end
     return out

@@ -147,21 +147,30 @@ julia> count(installed) <= 40, validate_sampler(sampler)
 (true, true)
 ```
 """
-function set_predictor!(sampler::BARTSampler, x; column = nothing, mode = :reject,
-    update_cutpoints = false)
+function set_predictor!(
+        sampler::BARTSampler, x; column = nothing, mode = :reject,
+        update_cutpoints = false
+    )
     return _set_predictor!([sampler], x, column, mode, update_cutpoints, false)
 end
 
-function set_predictor!(samplers::AbstractVector{<:BARTSampler}, x; column = nothing,
-    mode = :reject, update_cutpoints = false)
+function set_predictor!(
+        samplers::AbstractVector{<:BARTSampler}, x; column = nothing,
+        mode = :reject, update_cutpoints = false
+    )
     return _set_predictor!(collect(samplers), x, column, mode, update_cutpoints, true)
 end
 
-set_predictor!(sampler, x; kwargs...) = throw(ArgumentError(
-    "set_predictor! takes a BARTSampler or a vector of them, got $(typeof(sampler))"))
+set_predictor!(sampler, x; kwargs...) = throw(
+    ArgumentError(
+        "set_predictor! takes a BARTSampler or a vector of them, got $(typeof(sampler))"
+    )
+)
 
-function _set_predictor!(samplers::Vector, x, column, mode, update_cutpoints,
-    by_name::Bool)
+function _set_predictor!(
+        samplers::Vector, x, column, mode, update_cutpoints,
+        by_name::Bool
+    )
     plan = _plan_predictor_update(samplers, x, column, mode, update_cutpoints, by_name)
     plan.mode === :partial &&
         return _apply_partial!(samplers, plan, randperm(samplers[1].rng, plan.n))
@@ -173,36 +182,58 @@ end
 # Everything an update needs, checked: the columns of each sampler, the new
 # values and, with `update_cutpoints`, the new grid of each replaced column of
 # each sampler. Nothing is changed here.
-function _plan_predictor_update(samplers::Vector, x, column, mode, update_cutpoints,
-    by_name::Bool)
+function _plan_predictor_update(
+        samplers::Vector, x, column, mode, update_cutpoints,
+        by_name::Bool
+    )
     isempty(samplers) && throw(ArgumentError("set_predictor! needs at least one sampler"))
-    allunique(objectid.(samplers)) || throw(ArgumentError(
-        "the samplers passed to set_predictor! must be distinct objects; the same sampler " *
-        "appears more than once"))
-    mode in _PREDICTOR_UPDATE_MODES || throw(ArgumentError(
-        "mode must be one of $(_list_options(_PREDICTOR_UPDATE_MODES)), got $(repr(mode))"))
-    update_cutpoints isa Bool || throw(ArgumentError(
-        "update_cutpoints must be true or false, got $(repr(update_cutpoints))"))
+    allunique(objectid.(samplers)) || throw(
+        ArgumentError(
+            "the samplers passed to set_predictor! must be distinct objects; the same sampler " *
+                "appears more than once"
+        )
+    )
+    mode in _PREDICTOR_UPDATE_MODES || throw(
+        ArgumentError(
+            "mode must be one of $(_list_options(_PREDICTOR_UPDATE_MODES)), got $(repr(mode))"
+        )
+    )
+    update_cutpoints isa Bool || throw(
+        ArgumentError(
+            "update_cutpoints must be true or false, got $(repr(update_cutpoints))"
+        )
+    )
     n = size(samplers[1].data.bins, 1)
     for (s, sampler) in enumerate(samplers)
-        size(sampler.data.bins, 1) == n || throw(ArgumentError(
-            "every sampler must have the same number of training rows: sampler 1 has $n, " *
-            "sampler $s has $(size(sampler.data.bins, 1))"))
+        size(sampler.data.bins, 1) == n || throw(
+            ArgumentError(
+                "every sampler must have the same number of training rows: sampler 1 has $n, " *
+                    "sampler $s has $(size(sampler.data.bins, 1))"
+            )
+        )
     end
-    columns = [_live_columns(sampler, column, s == 1 ? nothing : samplers[1], by_name)
-               for (s, sampler) in enumerate(samplers)]
+    columns = [
+        _live_columns(sampler, column, s == 1 ? nothing : samplers[1], by_name)
+            for (s, sampler) in enumerate(samplers)
+    ]
     k = length(columns[1])
     if mode === :partial
-        k == 1 || throw(ArgumentError(
-            "mode = :partial replaces one column, got $k columns (column = $(repr(column)))"))
-        update_cutpoints && throw(ArgumentError(
-            "mode = :partial keeps the cutpoint grids; update_cutpoints = true is accepted " *
-            "with mode = :reject or :force only"))
+        k == 1 || throw(
+            ArgumentError(
+                "mode = :partial replaces one column, got $k columns (column = $(repr(column)))"
+            )
+        )
+        update_cutpoints && throw(
+            ArgumentError(
+                "mode = :partial keeps the cutpoint grids; update_cutpoints = true is accepted " *
+                    "with mode = :reject or :force only"
+            )
+        )
     end
     values = _live_values(x, n, k)
     grids = update_cutpoints ?
-            [_rebuilt_grids(sampler, cols, values) for (sampler, cols) in zip(samplers, columns)] :
-            nothing
+        [_rebuilt_grids(sampler, cols, values) for (sampler, cols) in zip(samplers, columns)] :
+        nothing
     return (; mode, n, columns, values, grids)
 end
 
@@ -213,68 +244,102 @@ function _live_columns(sampler::BARTSampler, column, reference, by_name::Bool)
     names = sampler.data.feature_names
     p = length(names)
     if column === nothing
-        by_name && throw(ArgumentError(
-            "column must be given when several samplers are updated, which are matched " *
-            "by feature name; got column = nothing"))
+        by_name && throw(
+            ArgumentError(
+                "column must be given when several samplers are updated, which are matched " *
+                    "by feature name; got column = nothing"
+            )
+        )
         return collect(1:p)
     end
-    items = column isa Union{AbstractVector,Tuple} ? collect(column) : [column]
-    isempty(items) && throw(ArgumentError("column must name at least one column, got " *
-                                          "$(repr(column))"))
+    items = column isa Union{AbstractVector, Tuple} ? collect(column) : [column]
+    isempty(items) && throw(
+        ArgumentError(
+            "column must name at least one column, got " *
+                "$(repr(column))"
+        )
+    )
     first_names = reference === nothing ? names : reference.data.feature_names
     cols = Int[]
     for item in items
         name = if item isa Integer && !(item isa Bool)
-            1 <= item <= length(first_names) || throw(ArgumentError(
-                "column must be a column index in 1:$(length(first_names)), got $(repr(item))"))
+            1 <= item <= length(first_names) || throw(
+                ArgumentError(
+                    "column must be a column index in 1:$(length(first_names)), got $(repr(item))"
+                )
+            )
             (by_name || reference !== nothing) ? first_names[item] : nothing
         elseif item isa AbstractString || item isa Symbol
             String(item)
         else
-            throw(ArgumentError("column must be an integer index, a feature name, a vector " *
-                                "of them or nothing, got $(repr(item))"))
+            throw(
+                ArgumentError(
+                    "column must be an integer index, a feature name, a vector " *
+                        "of them or nothing, got $(repr(item))"
+                )
+            )
         end
         if name === nothing
             push!(cols, Int(item))
         else
             j = findfirst(==(name), names)
-            j === nothing && throw(ArgumentError(
-                "column $(repr(name)) is not a feature name of " *
-                (reference === nothing ? "the sampler" : "every sampler") *
-                "; the names are $(repr(names))"))
+            j === nothing && throw(
+                ArgumentError(
+                    "column $(repr(name)) is not a feature name of " *
+                        (reference === nothing ? "the sampler" : "every sampler") *
+                        "; the names are $(repr(names))"
+                )
+            )
             push!(cols, j)
         end
     end
-    allunique(cols) || throw(ArgumentError(
-        "column must not name a column twice, got $(repr(column))"))
+    allunique(cols) || throw(
+        ArgumentError(
+            "column must not name a column twice, got $(repr(column))"
+        )
+    )
     return cols
 end
 
 # The new values as an `n × k` matrix of finite numbers.
 function _live_values(x, n::Int, k::Int)
     M = if x isa AbstractVector
-        k == 1 || throw(ArgumentError(
-            "x must be an n × $k matrix to replace $k columns, got a vector of length " *
-            "$(length(x))"))
+        k == 1 || throw(
+            ArgumentError(
+                "x must be an n × $k matrix to replace $k columns, got a vector of length " *
+                    "$(length(x))"
+            )
+        )
         reshape(x, length(x), 1)
     elseif x isa AbstractMatrix
         x
     else
         throw(ArgumentError("x must be a vector or a matrix, got $(typeof(x))"))
     end
-    size(M) == (n, k) || throw(ArgumentError(
-        "x must have $n rows and $k columns (one per replaced column), got size $(size(M))"))
+    size(M) == (n, k) || throw(
+        ArgumentError(
+            "x must have $n rows and $k columns (one per replaced column), got size $(size(M))"
+        )
+    )
     Base.require_one_based_indexing(M)
     out = Matrix{Float64}(undef, n, k)
     for j in 1:k, i in 1:n
         v = M[i, j]
-        (v isa Real && !(v isa Bool)) || throw(ArgumentError(
-            "x must hold real numbers, got $(repr(v)) at ($i, $j)" *
-            (v === missing ? "; set_predictor! does not accept missing values, which " *
-                             "have no bin on the grid" : "")))
-        isfinite(v) || throw(ArgumentError(
-            "x must be finite, got $(repr(v)) at ($i, $j); set_predictor! does not accept " *
-            "missing values, which have no bin on the grid"))
+        (v isa Real && !(v isa Bool)) || throw(
+            ArgumentError(
+                "x must hold real numbers, got $(repr(v)) at ($i, $j)" *
+                    (
+                    v === missing ? "; set_predictor! does not accept missing values, which " *
+                        "have no bin on the grid" : ""
+                )
+            )
+        )
+        isfinite(v) || throw(
+            ArgumentError(
+                "x must be finite, got $(repr(v)) at ($i, $j); set_predictor! does not accept " *
+                    "missing values, which have no bin on the grid"
+            )
+        )
         out[i, j] = Float64(v)
     end
     return out
@@ -285,11 +350,14 @@ end
 # package did not build by `UniformGrid`.
 function _rebuilt_grids(sampler::BARTSampler{T}, cols::Vector{Int}, values::Matrix{Float64}) where {T}
     data = sampler.data
-    data.cutpoint_source === :training_uniform || throw(NotImplementedError(
-        "update_cutpoints", "a sampler whose grids were built as " *
-        "$(repr(data.cutpoint_source)) (the rule cannot rebuild a grid with its number " *
-        "of cutpoints held fixed)", "update_cutpoints = true with grids built by " *
-        "UniformGrid, or update_cutpoints = false"))
+    data.cutpoint_source === :training_uniform || throw(
+        NotImplementedError(
+            "update_cutpoints", "a sampler whose grids were built as " *
+                "$(repr(data.cutpoint_source)) (the rule cannot rebuild a grid with its number " *
+                "of cutpoints held fixed)", "update_cutpoints = true with grids built by " *
+                "UniformGrid, or update_cutpoints = false"
+        )
+    )
     grids = Vector{Vector{T}}(undef, length(cols))
     for (c, j) in enumerate(cols)
         K = length(data.cutpoints[j])
@@ -298,19 +366,28 @@ function _rebuilt_grids(sampler::BARTSampler{T}, cols::Vector{Int}, values::Matr
             grids[c] = T[]
             continue
         end
-        all(isfinite, column) || throw(ArgumentError(
-            "the new values of column $j are not finite in $T"))
+        all(isfinite, column) || throw(
+            ArgumentError(
+                "the new values of column $j are not finite in $T"
+            )
+        )
         lo, hi = extrema(column)
-        lo < hi || throw(ArgumentError(
-            "update_cutpoints = true needs at least two distinct new values in column $j, " *
-            "which has $K cutpoints; got the constant $lo"))
+        lo < hi || throw(
+            ArgumentError(
+                "update_cutpoints = true needs at least two distinct new values in column $j, " *
+                    "which has $K cutpoints; got the constant $lo"
+            )
+        )
         span = hi - lo
         step = isfinite(span) ? span / (K + 1) : hi / (K + 1) - lo / (K + 1)
         grid = T[lo + k * step for k in 1:K]
-        ok = all(isfinite, grid) && all(grid[k-1] < grid[k] for k in 2:K)
-        ok || throw(ArgumentError(
-            "the $K equally spaced cutpoints of the new range [$lo, $hi] of column $j are " *
-            "not distinct in $T"))
+        ok = all(isfinite, grid) && all(grid[k - 1] < grid[k] for k in 2:K)
+        ok || throw(
+            ArgumentError(
+                "the $K equally spaced cutpoints of the new range [$lo, $hi] of column $j are " *
+                    "not distinct in $T"
+            )
+        )
         grids[c] = grid
     end
     return grids
@@ -321,8 +398,10 @@ end
 # `data` with the columns `cols` binned from `values` (on `grids`, or on the
 # current grids), as a new object: the old one may be shared with other
 # samplers or a fit.
-function _replace_columns(data::BARTData{T,B}, cols::Vector{Int}, values::Matrix{Float64},
-    grids) where {T,B}
+function _replace_columns(
+        data::BARTData{T, B}, cols::Vector{Int}, values::Matrix{Float64},
+        grids
+    ) where {T, B}
     bins = copy(data.bins)
     cutpoints = copy(data.cutpoints)
     lower = copy(data.lower_endpoint_cutpoints)
@@ -339,19 +418,25 @@ function _replace_columns(data::BARTData{T,B}, cols::Vector{Int}, values::Matrix
         end
     end
     sha = grids === nothing ? data.cutpoints_sha256 :
-          bytes2hex(sha256(_cutpoints_canonical_string(cutpoints)))
-    return _data_with(data; bins = bins, cutpoints = cutpoints, lower = lower,
-        cutpoints_sha256 = sha)
+        bytes2hex(sha256(_cutpoints_canonical_string(cutpoints)))
+    return _data_with(
+        data; bins = bins, cutpoints = cutpoints, lower = lower,
+        cutpoints_sha256 = sha
+    )
 end
 
 # A copy of `data` with some of its parts replaced, through the checked
 # reassembly constructor.
-function _data_with(data::BARTData{T,B}; y = data.y, bins = data.bins,
-    cutpoints = data.cutpoints, lower = data.lower_endpoint_cutpoints,
-    transform = data.transform, cutpoints_sha256 = data.cutpoints_sha256) where {T,B}
-    return BARTData{T,B}(Val(:restore), y, bins, cutpoints, lower, transform,
+function _data_with(
+        data::BARTData{T, B}; y = data.y, bins = data.bins,
+        cutpoints = data.cutpoints, lower = data.lower_endpoint_cutpoints,
+        transform = data.transform, cutpoints_sha256 = data.cutpoints_sha256
+    ) where {T, B}
+    return BARTData{T, B}(
+        Val(:restore), y, bins, cutpoints, lower, transform,
         data.feature_names, data.cutpoint_source, cutpoints_sha256, data.features_sha256,
-        data.preprocessing)
+        data.preprocessing
+    )
 end
 
 # Whether every node of `state` other than the root holds `m` rows or more.
@@ -369,8 +454,10 @@ end
 function _apply_whole!(samplers::Vector, plan)
     staged = map(eachindex(samplers)) do s
         sampler = samplers[s]
-        data = _replace_columns(sampler.data, plan.columns[s], plan.values,
-            plan.grids === nothing ? nothing : plan.grids[s])
+        data = _replace_columns(
+            sampler.data, plan.columns[s], plan.values,
+            plan.grids === nothing ? nothing : plan.grids[s]
+        )
         m = sampler.prior.min_leaf_n
         states = map(sampler.trees) do state
             new_state = TreeState(state.tree, data, sampler.prior)
@@ -378,7 +465,7 @@ function _apply_whole!(samplers::Vector, plan)
             # The observation precisions; a logit sampler's working weights are
             # its Polya-Gamma draws, not case weights, and are not used.
             weights = isempty(sampler.raw_weights) ? similar(sampler.residual, 0) :
-                      sampler.workspace.weights
+                sampler.workspace.weights
             return _collapse(new_state, data, sampler.prior, weights, m)
         end
         (data, states)
@@ -400,8 +487,10 @@ end
 # subtree's leaf values weighted by their new occupancy. The counts of the
 # nodes that survive are those of `state`: collapsing a subtree does not
 # change which rows reach any other node.
-function _collapse(state::TreeState{T}, data::BARTData{T}, prior::TreePrior,
-    weights::Vector{T}, m::Int) where {T}
+function _collapse(
+        state::TreeState{T}, data::BARTData{T}, prior::TreePrior,
+        weights::Vector{T}, m::Int
+    ) where {T}
     tree = copy(state.tree)
     stack = Int32[ROOT_NODE]
     while !isempty(stack)
@@ -423,8 +512,10 @@ end
 # The mean of the leaf values below `node`, weighted by the sum of the
 # precision weights of each leaf's rows (its row count without weights); the
 # plain mean when every weight is zero.
-function _occupancy_mean(state::TreeState{T}, tree::Tree{T}, node::Integer,
-    weights::Vector{T}) where {T}
+function _occupancy_mean(
+        state::TreeState{T}, tree::Tree{T}, node::Integer,
+        weights::Vector{T}
+    ) where {T}
     total = 0.0
     mass = 0.0
     plain = 0.0
@@ -504,7 +595,7 @@ function _apply_partial!(samplers::Vector, plan, order::AbstractVector{<:Integer
     counts = [[copy(state.count) for state in sampler.trees] for sampler in samplers]
     minimum_n = [sampler.prior.min_leaf_n for sampler in samplers]
     installed = trues(n)
-    moves = Tuple{Int,Int,Int32}[]
+    moves = Tuple{Int, Int, Int32}[]
     for i in order
         empty!(moves)
         refused = false
@@ -583,28 +674,44 @@ end
 # variance and the scale of its prior are held fixed in original units (so
 # their transformed values change by the square of the ratio of the scales),
 # and the leaf values and the leaf prior are kept on the transformed scale.
-function _rescale_response!(sampler::BARTSampler{T}, response::Vector{T},
-    offsets::Vector{T}) where {T}
-    _is_probit(sampler) && throw(ArgumentError(
-        "a $(_link_name(sampler.model)) model has no response scale; update_scale must be " *
-        "false, got true"))
+function _rescale_response!(
+        sampler::BARTSampler{T}, response::Vector{T},
+        offsets::Vector{T}
+    ) where {T}
+    _is_probit(sampler) && throw(
+        ArgumentError(
+            "a $(_link_name(sampler.model)) model has no response scale; update_scale must be " *
+                "false, got true"
+        )
+    )
     data = sampler.data
-    data.transform.kind === :supplied_affine && throw(NotImplementedError(
-        "update_scale", "a sampler built with a supplied response transform (the caller's " *
-        "map has no rule to refit)", "update_scale = false"))
+    data.transform.kind === :supplied_affine && throw(
+        NotImplementedError(
+            "update_scale", "a sampler built with a supplied response transform (the caller's " *
+                "map has no rule to refit)", "update_scale = false"
+        )
+    )
     shifted = isempty(offsets) ? copy(response) : response .- offsets
-    all(isfinite, shifted) || throw(ArgumentError(
-        "the response minus the offsets must be finite in $T"))
+    all(isfinite, shifted) || throw(
+        ArgumentError(
+            "the response minus the offsets must be finite in $T"
+        )
+    )
     transform = _fit_response_transform(shifted)
     ratio = Float64(data.transform.scale) / Float64(transform.scale)
     model = sampler.model
     sigma2 = T(Float64(sampler.sigma2) * ratio^2)
-    (isfinite(sigma2) && sigma2 > 0) || throw(ArgumentError(
-        "the noise variance $(sampler.sigma2) does not carry to the new scale in $T"))
-    new_model = _with_model_fields(model; lambda = model.lambda * ratio^2,
+    (isfinite(sigma2) && sigma2 > 0) || throw(
+        ArgumentError(
+            "the noise variance $(sampler.sigma2) does not carry to the new scale in $T"
+        )
+    )
+    new_model = _with_model_fields(
+        model; lambda = model.lambda * ratio^2,
         sigest_transformed = model.sigest_transformed * ratio,
         response_offset = Float64(transform.offset),
-        response_scale = Float64(transform.scale), response_transform = transform.kind)
+        response_scale = Float64(transform.scale), response_transform = transform.kind
+    )
     y = T[transform_response(transform, v) for v in shifted]
     new_data = _data_with(data; y = y, transform = transform)
     # Everything is computed; now change the sampler.

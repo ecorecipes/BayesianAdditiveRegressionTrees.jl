@@ -34,8 +34,10 @@ function package_split_prior(spec::AbstractDict)
     if kind == "dirichlet"
         haskey(spec, "concentration") &&
             return DirichletSplitPrior(; concentration = Float64(spec["concentration"]))
-        return DirichletSplitPrior(; a = Float64(spec["a"]), b = Float64(spec["b"]),
-            rho = Float64(spec["rho"]))
+        return DirichletSplitPrior(;
+            a = Float64(spec["a"]), b = Float64(spec["b"]),
+            rho = Float64(spec["rho"])
+        )
     end
     error("unknown split prior kind $kind")
 end
@@ -49,12 +51,12 @@ end
 
 "bartz's options of a workload, added to the `chains` request."
 function bartz_options(spec::AbstractDict, model::AbstractDict, tau2::Real)
-    options = Dict{String,Any}("extra" => true)
+    options = Dict{String, Any}("extra" => true)
     kind = spec["kind"]
     if kind == "fixed"
         options["log_s"] = log.(Float64.(spec["weights"]))
     elseif kind == "dirichlet"
-        sparse = Dict{String,Any}("sparse_on_at" => 0, "augment" => true)
+        sparse = Dict{String, Any}("sparse_on_at" => 0, "augment" => true)
         if haskey(spec, "concentration")
             sparse["theta"] = Float64(spec["concentration"])
         else
@@ -77,11 +79,13 @@ end
 
 # The declared margin of a functional, by name prefix.
 function margin_for(name::AbstractString, margins::AbstractDict)
-    for (prefix, key) in (("sigma2", "sigma2"), ("f(", "mean_function_probe"),
-        ("tree_size", "tree_size"), ("variable_count", "variable_count"),
-        ("split_probability", "split_probability"),
-        ("log_concentration", "log_concentration"),
-        ("log_leaf_variance", "log_leaf_variance"))
+    for (prefix, key) in (
+            ("sigma2", "sigma2"), ("f(", "mean_function_probe"),
+            ("tree_size", "tree_size"), ("variable_count", "variable_count"),
+            ("split_probability", "split_probability"),
+            ("log_concentration", "log_concentration"),
+            ("log_leaf_variance", "log_leaf_variance"),
+        )
         startswith(name, prefix) && return Float64(margins[key])
     end
     error("no margin is declared for the functional $name")
@@ -94,19 +98,25 @@ function screen_all(a::AbstractDict, b::AbstractDict, margins, policy)
         sa = OracleRunner.summarize(a[name])
         sb = OracleRunner.summarize(b[name])
         r = OracleRunner.screen(sa, sb, margin_for(name, margins), policy)
-        push!(rows, Dict{String,Any}("functional" => name,
-            "delta" => OracleRunner._json_number(r.delta),
-            "combined_mcse" => OracleRunner._json_number(r.se), "margin" => r.margin,
-            "bound" => OracleRunner._json_number(r.bound),
-            "statistic" => OracleRunner._json_number(r.statistic), "verdict" => r.verdict,
-            "package" => OracleRunner._summary_dict(sa),
-            "bartz" => OracleRunner._summary_dict(sb)))
+        push!(
+            rows, Dict{String, Any}(
+                "functional" => name,
+                "delta" => OracleRunner._json_number(r.delta),
+                "combined_mcse" => OracleRunner._json_number(r.se), "margin" => r.margin,
+                "bound" => OracleRunner._json_number(r.bound),
+                "statistic" => OracleRunner._json_number(r.statistic), "verdict" => r.verdict,
+                "package" => OracleRunner._summary_dict(sa),
+                "bartz" => OracleRunner._summary_dict(sb)
+            )
+        )
     end
     verdicts = [row["verdict"] for row in rows]
     overall = "fail" in verdicts ? "fail" : all(==("pass"), verdicts) ? "pass" : "inconclusive"
-    return Dict{String,Any}("a" => "package", "b" => "bartz", "verdict" => overall,
+    return Dict{String, Any}(
+        "a" => "package", "b" => "bartz", "verdict" => overall,
         "functionals" => rows,
-        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts)))
+        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts))
+    )
 end
 
 """
@@ -117,7 +127,7 @@ units (the leaf variance on the transformed scale, as bartz's).
 """
 function package_functionals(fit, data, entry::AbstractDict)
     nsave, nchains = size(fit.sigma)
-    out = Dict{String,Matrix{Float64}}()
+    out = Dict{String, Matrix{Float64}}()
     out["sigma2"] = permutedims(Float64.(fit.sigma) .^ 2)
     draws = predict(fit, data.probes; draws = true)
     for q in 1:size(data.probes, 1)
@@ -157,7 +167,7 @@ end
 "bartz's functionals from the adapter's chains, as `package_functionals`."
 function bartz_functionals(chains, center, scale, nprobes, entry::AbstractDict, ntrees)
     rows(f) = permutedims(hcat([Float64.(f(ch)) for ch in chains]...))
-    out = Dict{String,Matrix{Float64}}()
+    out = Dict{String, Matrix{Float64}}()
     out["sigma2"] = rows(ch -> scale^2 .* Float64.(ch["sigma2"]))
     for q in 1:nprobes
         out["f($q)"] = rows(ch -> center .+ scale .* [Float64(f[q]) for f in ch["f"]])
@@ -190,13 +200,15 @@ function package_fit(entry::AbstractDict, nchains, nburn, nsave, nthin, seed)
     data = BartzFixedDepth.workload(entry)
     model = entry["model"]
     start = time()
-    fit = bart_fixed_depth(data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
+    fit = bart_fixed_depth(
+        data.X, data.y; nchains = nchains, nburn = nburn, nsave = nsave,
         nthin = nthin, seed = seed, max_depth = model["max_depth"],
         ntrees = model["ntrees"], min_leaf_n = model["min_leaf_n"], alpha = model["alpha"],
         beta = model["beta"], k = model["k"], nu = model["nu"],
         calibration_q = model["calibration_q"],
         split_prior = package_split_prior(entry["split_prior"]),
-        sample_leaf_scale = package_leaf_scale(model))
+        sample_leaf_scale = package_leaf_scale(model)
+    )
     return fit, data, time() - start
 end
 
@@ -205,8 +217,10 @@ end
 
 Both sides of one workload under one plan, then the screen of the manifest.
 """
-function compare_workload(entry::AbstractDict, plan_name::AbstractString,
-    seed_label::Integer; dir = mktempdir(), manifest = manifest())
+function compare_workload(
+        entry::AbstractDict, plan_name::AbstractString,
+        seed_label::Integer; dir = mktempdir(), manifest = manifest()
+    )
     plan = manifest[plan_name]
     model = entry["model"]
     D = model["max_depth"]
@@ -218,28 +232,34 @@ function compare_workload(entry::AbstractDict, plan_name::AbstractString,
     ystar = (data.y .- center) ./ scale
     tau2 = 0.25 / (model["k"]^2 * model["ntrees"])
     probe_bins = bin_predictors(fit.data, data.probes)
-    request = Dict{String,Any}("X" => [Int.(fit.data.bins[:, v]) for v in axes(fit.data.bins, 2)],
+    request = Dict{String, Any}(
+        "X" => [Int.(fit.data.bins[:, v]) for v in axes(fit.data.bins, 2)],
         "y" => Float32.(ystar), "max_split" => [length(c) for c in fit.data.cutpoints],
         "probes" => [Int.(probe_bins[:, v]) for v in axes(probe_bins, 2)],
         "levels" => D + 1, "alpha" => model["alpha"], "beta" => model["beta"],
         "tau2" => tau2, "nu" => model["nu"], "lambda" => fit.model.lambda,
         "sigma2_init" => fit.model.sigest_transformed^2, "min_leaf_n" => model["min_leaf_n"],
         "ntrees" => model["ntrees"], "nburn" => nburn, "nsave" => nsave, "thin" => nthin,
-        "seeds" => [mod(seed_label, 1_000_000) * 10 + c for c in 1:nchains])
+        "seeds" => [mod(seed_label, 1_000_000) * 10 + c for c in 1:nchains]
+    )
     merge!(request, bartz_options(entry["split_prior"], model, tau2))
     engine = BartzFixedDepth.run_adapter("chains", request; dir = dir)
     package = package_functionals(fit, data, entry)
-    bartz = bartz_functionals(engine["chains"], center, scale, size(data.probes, 1), entry,
-        model["ntrees"])
+    bartz = bartz_functionals(
+        engine["chains"], center, scale, size(data.probes, 1), entry,
+        model["ntrees"]
+    )
     comparison = screen_all(package, bartz, entry["margins"], manifest["policy"])
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "data_sha256" => data.data_sha256,
         "data_sha256_declared" => entry["data_sha256"], "chains" => nchains,
         "burn" => nburn, "thin" => nthin, "nsave" => nsave,
         "package_seconds" => package_seconds,
         "bartz_seconds" => sum(ch["wall_seconds"] for ch in engine["chains"]),
         "bartz_version" => engine["bartz_version"], "jax_version" => engine["jax_version"],
-        "comparison" => comparison)
+        "comparison" => comparison
+    )
 end
 
 end # module

@@ -7,8 +7,10 @@
 # same in every process. With `row_block = 64` most nodes hold several
 # blocks.
 function row_threads_problem(n = 900)
-    X = hcat([sin(0.37 * i) for i in 1:n], [mod(i, 7) / 7 for i in 1:n],
-        [cos(0.11 * i^2) for i in 1:n], [mod(i * 13, 29) / 29 for i in 1:n])
+    X = hcat(
+        [sin(0.37 * i) for i in 1:n], [mod(i, 7) / 7 for i in 1:n],
+        [cos(0.11 * i^2) for i in 1:n], [mod(i * 13, 29) / 29 for i in 1:n]
+    )
     y = 2 .* X[:, 1] .- X[:, 2] .^ 2 .+ X[:, 3] .* X[:, 4] .+
         [0.25 * sin(1.7 * i) for i in 1:n]
     return X, y
@@ -44,8 +46,8 @@ end
 # differ from the serial ones here, so the digest covers their reduction
 # order too.
 function row_threads_cancelling(n)
-    big = [(-1.0)^i * 10.0^(mod(i, 19)) * (1 + 0.1 * sin(i)) for i in 1:n÷2]
-    small = [1e-6 * cos(0.3 * i) for i in 1:n]
+    big = [(-1.0)^i * 10.0^(mod(i, 19)) * (1 + 0.1 * sin(i)) for i in 1:(n ÷ 2)]
+    small = [1.0e-6 * cos(0.3 * i) for i in 1:n]
     r = vcat(big, -big) .+ small
     order = sortperm([sin(1.3 * i) for i in 1:n])
     return r[order]
@@ -72,12 +74,16 @@ function row_threads_digest(block = 64)
         sample!(s, 40)
         row_threads_write_sampler!(io, s)
     end
-    s = BARTSampler(X, y .> 0.3; ntrees = 8, seed = 12, outcome = ProbitOutcome(),
-        row_block = block)
+    s = BARTSampler(
+        X, y .> 0.3; ntrees = 8, seed = 12, outcome = ProbitOutcome(),
+        row_block = block
+    )
     sample!(s, 30)
     row_threads_write_sampler!(io, s)
-    fit = bart(X, y; ntrees = 8, nburn = 20, nsave = 15, nchains = 2, seed = 13,
-        retain = (:trees, :fitted), row_block = block)
+    fit = bart(
+        X, y; ntrees = 8, nburn = 20, nsave = 15, nchains = 2, seed = 13,
+        retain = (:trees, :fitted), row_block = block
+    )
     row_threads_write_fit!(io, fit)
     r = row_threads_cancelling(4000)
     src = Int32.(1:4000)

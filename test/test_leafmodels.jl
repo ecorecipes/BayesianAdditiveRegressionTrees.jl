@@ -23,10 +23,14 @@
 using LinearAlgebra: Symmetric, cholesky, diag, dot
 using StableRNGs: StableRNG
 
-const M1_FIXTURES = JSON.parsefile(joinpath(_REPO, "test", "fixtures", "bart-review",
-    "benchmark-kit", "gaussian-kernel-fixtures.json"))
+const M1_FIXTURES = JSON.parsefile(
+    joinpath(
+        _REPO, "test", "fixtures", "bart-review",
+        "benchmark-kit", "gaussian-kernel-fixtures.json"
+    )
+)
 
-m1_fixture_close(a, b) = isapprox(a, b; atol = 1e-11, rtol = 1e-11)
+m1_fixture_close(a, b) = isapprox(a, b; atol = 1.0e-11, rtol = 1.0e-11)
 
 # Reference 2. Independent of the package: no sufficient statistic, no
 # determinant lemma, no Sherman-Morrison identity.
@@ -58,7 +62,7 @@ function m1_big_log_marginal(r::AbstractVector, v, tau2)
 end
 
 # |x - reference| in units of eps(scale), as a Float64.
-function m1_scaled_error(x::T, reference::BigFloat, scale::BigFloat) where {T<:AbstractFloat}
+function m1_scaled_error(x::T, reference::BigFloat, scale::BigFloat) where {T <: AbstractFloat}
     return setprecision(BigFloat, 512) do
         Float64(abs(BigFloat(x) - reference) / eps(T(scale)))
     end
@@ -81,8 +85,10 @@ end
     @testset "supplied leaf fixtures at atol = rtol = 1e-11" begin
         leaves = M1_FIXTURES["leaf_fixtures"]
         @test length(leaves) == 6
-        @test [f["name"] for f in leaves] == ["empty_leaf", "single_observation",
-            "centered_residuals", "nonzero_sum", "tied_residuals", "weak_leaf_prior"]
+        @test [f["name"] for f in leaves] == [
+            "empty_leaf", "single_observation",
+            "centered_residuals", "nonzero_sum", "tied_residuals", "weak_leaf_prior",
+        ]
         for fixture in leaves
             @testset "$(fixture["name"])" begin
                 r = Float64.(fixture["residuals"])
@@ -101,11 +107,17 @@ end
                 # printed, from the fixture's own n, S and Q.
                 @test m1_fixture_close(leaf_log_marginal(stats, v, tau2), expected)
                 @test m1_fixture_close(leaf_log_marginal_reference(r, v, tau2), expected)
-                @test m1_fixture_close(BART._leaf_log_marginal_sums(fixture["n"],
-                        Float64(fixture["sum"]), Float64(fixture["sum_of_squares"]), v, tau2),
-                    expected)
-                from_sums = LeafSufficientStats(fixture["n"], Float64(fixture["sum"]),
-                    Float64(fixture["sum_of_squares"]))
+                @test m1_fixture_close(
+                    BART._leaf_log_marginal_sums(
+                        fixture["n"],
+                        Float64(fixture["sum"]), Float64(fixture["sum_of_squares"]), v, tau2
+                    ),
+                    expected
+                )
+                from_sums = LeafSufficientStats(
+                    fixture["n"], Float64(fixture["sum"]),
+                    Float64(fixture["sum_of_squares"])
+                )
                 @test m1_fixture_close(leaf_log_marginal(from_sums, v, tau2), expected)
 
                 # Independent dense-covariance reference.
@@ -130,8 +142,10 @@ end
 
     @testset "supplied sigma2 conditional fixture at atol = rtol = 1e-11" begin
         fixture = M1_FIXTURES["sigma2_conditional_fixture"]
-        conditional = noise_variance_conditional(Float64(fixture["nu"]),
-            Float64(fixture["lambda"]), fixture["n"], Float64(fixture["rss"]))
+        conditional = noise_variance_conditional(
+            Float64(fixture["nu"]),
+            Float64(fixture["lambda"]), fixture["n"], Float64(fixture["rss"])
+        )
         @test m1_fixture_close(conditional.shape, fixture["posterior_shape"])
         @test m1_fixture_close(conditional.scale, fixture["posterior_scale"])
         # The prior is the n = 0, rss = 0 case: shape nu/2, scale nu*lambda/2.
@@ -156,10 +170,12 @@ end
                 left = findall(<=(c), x)
                 right = findall(>(c), x)
                 total = leaf_log_marginal(leaf_sufficient_stats(r, left), v, tau2) +
-                        leaf_log_marginal(leaf_sufficient_stats(r, right), v, tau2)
+                    leaf_log_marginal(leaf_sufficient_stats(r, right), v, tau2)
                 @test m1_fixture_close(total, expected)
-                @test m1_fixture_close(leaf_log_marginal_reference(r[left], v, tau2) +
-                                       leaf_log_marginal_reference(r[right], v, tau2), expected)
+                @test m1_fixture_close(
+                    leaf_log_marginal_reference(r[left], v, tau2) +
+                        leaf_log_marginal_reference(r[right], v, tau2), expected
+                )
             end
         end
     end
@@ -190,17 +206,21 @@ end
         cases = [
             # (name, residuals, v, tau2, whether the dense reference is usable)
             ("moderate", 0.3 .* randn(rng, 50), 0.04, 0.25 / (4 * 200), true),
-            ("near-constant, mean 1e6, spread 1e-3",
-                1e6 .+ 1e-3 .* randn(rng, 200), 0.01, 0.25, true),
-            ("near-constant, mean 0.3, spread 1e-9",
-                0.3 .+ 1e-9 .* randn(rng, 1000), 1e-6, 3e-4, true),
-            ("exactly constant", fill(0.1, 64), 1e-4, 0.01, true),
+            (
+                "near-constant, mean 1e6, spread 1e-3",
+                1.0e6 .+ 1.0e-3 .* randn(rng, 200), 0.01, 0.25, true,
+            ),
+            (
+                "near-constant, mean 0.3, spread 1e-9",
+                0.3 .+ 1.0e-9 .* randn(rng, 1000), 1.0e-6, 3.0e-4, true,
+            ),
+            ("exactly constant", fill(0.1, 64), 1.0e-4, 0.01, true),
             ("large n", 0.2 .+ 0.1 .* randn(rng, 200_000), 0.01, 3.125e-4, false),
-            ("tiny scale", 1e-150 .* randn(rng, 40), 1e-300, 1e-290, false),
-            ("huge scale", 1e120 .* randn(rng, 40), 1e240, 1e250, false),
-            ("huge variance ratio", 1.0 .+ 1e-6 .* randn(rng, 500), 1e-8, 1e6, false),
-            ("tiny variance ratio", randn(rng, 30), 1e3, 1e-12, true),
-            ("cancellation-prone", 1e3 .+ 1e-2 .* randn(rng, 1000), 1e-4, 1.0, true),
+            ("tiny scale", 1.0e-150 .* randn(rng, 40), 1.0e-300, 1.0e-290, false),
+            ("huge scale", 1.0e120 .* randn(rng, 40), 1.0e240, 1.0e250, false),
+            ("huge variance ratio", 1.0 .+ 1.0e-6 .* randn(rng, 500), 1.0e-8, 1.0e6, false),
+            ("tiny variance ratio", randn(rng, 30), 1.0e3, 1.0e-12, true),
+            ("cancellation-prone", 1.0e3 .+ 1.0e-2 .* randn(rng, 1000), 1.0e-4, 1.0, true),
         ]
         worst_fast = 0.0
         worst_slow = 0.0
@@ -273,7 +293,7 @@ end
 
         # Large and nearly constant: the centered sum of squares keeps its
         # full relative accuracy although it is 1e-18 of the sum of squares.
-        r = 1e6 .+ 1e-3 .* randn(rng, 500)
+        r = 1.0e6 .+ 1.0e-3 .* randn(rng, 500)
         stats = leaf_sufficient_stats(r)
         m2_big = setprecision(BigFloat, 512) do
             rb = BigFloat.(r)
@@ -285,7 +305,7 @@ end
 
         # Exactly constant residuals have a centered sum of squares of exactly
         # zero, never a small negative number.
-        for value in (0.1, 0.3, 1 / 3, 1e10 / 3, -7.3e-5), n in (1, 2, 3, 7, 64, 1000)
+        for value in (0.1, 0.3, 1 / 3, 1.0e10 / 3, -7.3e-5), n in (1, 2, 3, 7, 64, 1000)
             constant = leaf_sufficient_stats(fill(value, n))
             @test constant.m2 >= 0
             @test constant.m2 <= 4 * eps() * n * value^2
@@ -296,8 +316,10 @@ end
     @testset "indexed path equals the subset" begin
         rng = StableRNG(5)
         r = randn(rng, 200)
-        for indices in (collect(1:200), [7], [3, 3, 3], collect(200:-3:1), 5:60,
-            rand(rng, 1:200, 37), UInt8[1, 9, 200], Int32[4, 5])
+        for indices in (
+                collect(1:200), [7], [3, 3, 3], collect(200:-3:1), 5:60,
+                rand(rng, 1:200, 37), UInt8[1, 9, 200], Int32[4, 5],
+            )
             direct = leaf_sufficient_stats(r, indices)
             copied = leaf_sufficient_stats(r[indices])
             @test direct === copied
@@ -354,8 +376,10 @@ end
             r = randn(rng) .+ exp(2 * randn(rng)) .* randn(rng, n)
             fast = leaf_conditional(leaf_sufficient_stats(r), v, tau2)
             slow = leaf_conditional_reference(r, v, tau2)
-            worst_variance = max(worst_variance,
-                abs(fast.variance - slow.variance) / slow.variance / eps())
+            worst_variance = max(
+                worst_variance,
+                abs(fast.variance - slow.variance) / slow.variance / eps()
+            )
             mean_scale = tau2 * sum(abs, r; init = 0.0) / (v + n * tau2)
             n > 0 && (worst_mean = max(worst_mean, abs(fast.mean - slow.mean) / mean_scale / eps()))
             n == 0 && @test fast.mean == 0 && slow.mean == 0
@@ -380,7 +404,7 @@ end
             slow = leaf_log_marginal_reference(r, v, tau2)
             worst = max(worst, abs(fast - dense) / abs(dense), abs(slow - dense) / abs(dense))
         end
-        @test worst <= 6e-14
+        @test worst <= 6.0e-14
         @info "Dense-covariance reference, maximum relative difference" worst
     end
 
@@ -389,8 +413,8 @@ end
         # Q - tau2 S^2 / (v + n tau2) is about 0.2, the difference of two
         # numbers near 1e9: the naive form keeps about seven digits of it.
         rng = StableRNG(20261127)
-        r = 1e3 .+ 1e-2 .* randn(rng, 1000)
-        v, tau2 = 1e-4, 1.0
+        r = 1.0e3 .+ 1.0e-2 .* randn(rng, 1000)
+        v, tau2 = 1.0e-4, 1.0
         reference, _ = m1_big_log_marginal(r, v, tau2)
         exact = Float64(reference)
         fast = leaf_log_marginal(leaf_sufficient_stats(r), v, tau2)
@@ -403,13 +427,13 @@ end
             abs(slow - exact) naive_error = abs(naive - exact) ulp = eps(exact)
         @test abs(fast - exact) <= 4 * eps(exact)
         @test abs(slow - exact) <= 4 * eps(exact)
-        @test abs(naive - exact) >= 1e4 * eps(exact)
+        @test abs(naive - exact) >= 1.0e4 * eps(exact)
         # The assertion the naive form fails:
         @test !(abs(naive - exact) <= 4 * eps(exact))
         # An error of this size matters: it is compared with log-uniform
         # variates in a Metropolis-Hastings acceptance step.
-        @test abs(naive - exact) > 1e-6
-        @test abs(fast - exact) < 1e-9
+        @test abs(naive - exact) > 1.0e-6
+        @test abs(fast - exact) < 1.0e-9
     end
 
     @testset "a substantially negative bracket is an invalid state, not clamped" begin
@@ -417,7 +441,7 @@ end
         impossible = LeafSufficientStats(4, 4.0, 3.0)
         @test impossible.m2 == -1.0
         @test_throws BART.NumericalStateError leaf_log_marginal(impossible, 1.0, 0.25)
-        @test_throws BART.NumericalStateError BART._leaf_log_marginal_sums(4, 40.0, 3.0, 1e-8, 1.0)
+        @test_throws BART.NumericalStateError BART._leaf_log_marginal_sums(4, 40.0, 3.0, 1.0e-8, 1.0)
         message = try
             leaf_log_marginal(impossible, 1.0, 0.25)
         catch err
@@ -433,10 +457,10 @@ end
         tied = LeafSufficientStats(4, 1.2, 0.36)
         @test abs(tied.m2) <= 4 * eps()
         @test isfinite(leaf_log_marginal(tied, 0.01, 0.5))
-        slightly_negative = BART._leaf_stats_unchecked(4, 1.2, 0.36, 0.3, -1e-17)
+        slightly_negative = BART._leaf_stats_unchecked(4, 1.2, 0.36, 0.3, -1.0e-17)
         zero_m2 = BART._leaf_stats_unchecked(4, 1.2, 0.36, 0.3, 0.0)
         @test leaf_log_marginal(slightly_negative, 0.01, 0.5) ==
-              leaf_log_marginal(zero_m2, 0.01, 0.5)
+            leaf_log_marginal(zero_m2, 0.01, 0.5)
         # The threshold is sqrt(eps) * Q; just beyond it is an error.
         beyond = BART._leaf_stats_unchecked(4, 1.2, 0.36, 0.3, -2 * sqrt(eps()) * 0.36)
         @test_throws BART.NumericalStateError leaf_log_marginal(beyond, 0.01, 0.5)
@@ -444,8 +468,10 @@ end
 
     @testset "argument validation" begin
         stats = leaf_sufficient_stats([0.1, 0.2])
-        for (v, tau2) in ((0.0, 1.0), (-1.0, 1.0), (1.0, 0.0), (1.0, -2.0), (NaN, 1.0),
-            (1.0, NaN), (Inf, 1.0), (1.0, Inf))
+        for (v, tau2) in (
+                (0.0, 1.0), (-1.0, 1.0), (1.0, 0.0), (1.0, -2.0), (NaN, 1.0),
+                (1.0, NaN), (Inf, 1.0), (1.0, Inf),
+            )
             @test_throws ArgumentError leaf_log_marginal(stats, v, tau2)
             @test_throws ArgumentError leaf_log_marginal_reference([0.1, 0.2], v, tau2)
             @test_throws ArgumentError leaf_conditional(stats, v, tau2)
@@ -535,12 +561,12 @@ end
             @test (@inferred leaf_log_marginal(st, v, tau2)) isa T
             @test (@inferred leaf_log_marginal_reference(rt, v, tau2)) isa T
             @test (@inferred leaf_conditional(st, v, tau2)) isa
-                  @NamedTuple{mean::T, variance::T}
+                @NamedTuple{mean::T, variance::T}
             @test (@inferred leaf_conditional_reference(rt, v, tau2)) isa
-                  @NamedTuple{mean::T, variance::T}
+                @NamedTuple{mean::T, variance::T}
             @test (@inferred draw_leaf_mean(StableRNG(1), st, v, tau2)) isa T
             @test (@inferred noise_variance_conditional(T(3), T(0.5), 4, T(2.5))) isa
-                  @NamedTuple{shape::T, scale::T}
+                @NamedTuple{shape::T, scale::T}
             @test (@inferred draw_noise_variance(StableRNG(1), T(3), T(0.5), 4, T(2.5))) isa T
             @test (@inferred BART._rand_gamma(StableRNG(1), T(0.4))) isa T
         end

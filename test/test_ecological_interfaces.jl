@@ -25,8 +25,10 @@ using Tables
         @test sum(w1) ≈ 1.0
 
         # Multi-chain with :fitted and :probes retained
-        fit2 = bart(X, y; ntrees = 5, nburn = 20, nsave = 10, nchains = 2,
-                    retain = (:trees, :fitted, :probes), probes = Xprobe, seed = 12)
+        fit2 = bart(
+            X, y; ntrees = 5, nburn = 20, nsave = 10, nchains = 2,
+            retain = (:trees, :fitted, :probes), probes = Xprobe, seed = 12
+        )
         pd2 = EcologicalInterfaces.parameter_draws(fit2)
         w2 = EcologicalInterfaces.draw_weights(fit2)
         @test length(pd2.sigma) == 20
@@ -44,17 +46,21 @@ using Tables
         @test pd_pred.f_3 == vec(Float64.(pred_arr[:, :, 3]))
 
         # Posterior predictive draws & custom names & subsampling
-        pd_pp = EcologicalInterfaces.parameter_draws(fit1, Xprobe; predictive = true,
-                                                     names = [:low, :mid, :high],
-                                                     n = 7, seed = 42, include_sigma = false)
+        pd_pp = EcologicalInterfaces.parameter_draws(
+            fit1, Xprobe; predictive = true,
+            names = [:low, :mid, :high],
+            n = 7, seed = 42, include_sigma = false
+        )
         @test keys(pd_pp) == (:low, :mid, :high)
         @test length(pd_pp.low) == 7
     end
 
     @testset "Binary Probit BARTFit" begin
         yb = Float64.(vec(X) .> 1.0)
-        fit_p = bart(X, yb; outcome = ProbitOutcome(), ntrees = 5, nburn = 20, nsave = 12,
-                     nchains = 2, seed = 13)
+        fit_p = bart(
+            X, yb; outcome = ProbitOutcome(), ntrees = 5, nburn = 20, nsave = 12,
+            nchains = 2, seed = 13
+        )
         pd_p = EcologicalInterfaces.parameter_draws(fit_p)
         w_p = EcologicalInterfaces.draw_weights(fit_p)
 

@@ -35,8 +35,10 @@ const M3F_LONG_SEEDS = (1:10..., 20261101:20261110...)
 
 function m3_friedman_run(seed)
     d = m3_friedman_data(seed; n = 500, ntest = 500, p = 10, noise_sd = 1.0)
-    fit = bart(d.X, d.y; ntrees = 50, k = 3.0, nburn = 1000, nsave = 1000, nchains = 2,
-        seed = seed)
+    fit = bart(
+        d.X, d.y; ntrees = 50, k = 3.0, nburn = 1000, nsave = 1000, nchains = 2,
+        seed = seed
+    )
     prediction = predict(fit, d.Xtest)
     ntest = length(prediction)
     rmse = sqrt(sum(abs2, prediction .- d.truth_test) / ntest)
@@ -47,12 +49,14 @@ function m3_friedman_run(seed)
     predictive = predictive_interval(fit, d.Xtest; rng = Xoshiro(seed))
     outcomes = d.truth_test .+ d.noise_sd .* randn(Xoshiro(seed + 7), ntest)
     predictive_coverage = count(predictive.lower .<= outcomes .<= predictive.upper) / ntest
-    return (fit = fit, data = d, rmse = rmse, baseline = baseline,
+    return (
+        fit = fit, data = d, rmse = rmse, baseline = baseline,
         sigma_mean = sum(draws) / length(draws),
         sigma_95 = (m3_quantile(draws, 0.025), m3_quantile(draws, 0.975)),
         sigma_99 = (m3_quantile(draws, 0.005), m3_quantile(draws, 0.995)),
         coverage = coverage, predictive_coverage = predictive_coverage,
-        interval = interval, predictive = predictive)
+        interval = interval, predictive = predictive,
+    )
 end
 
 @testset "Friedman data: statistical sanity" begin
@@ -61,10 +65,12 @@ end
     covered_95 = 0
     for seed in seeds
         result = m3_friedman_run(seed)
-        REFERENCE_MODE.progress && println(stderr, "  Friedman seed ", seed, ": rmse = ",
+        REFERENCE_MODE.progress && println(
+            stderr, "  Friedman seed ", seed, ": rmse = ",
             round(result.rmse; digits = 3), ", sigma = ", round(result.sigma_mean; digits = 3),
             " ", round.(result.sigma_95; digits = 3), ", coverage = ", result.coverage,
-            ", predictive coverage = ", result.predictive_coverage)
+            ", predictive coverage = ", result.predictive_coverage
+        )
         # Held-out error of the posterior mean against the true function.
         # The mean predictor has an error of 4.7 to 5.1 here. Observed 0.69 to
         # 0.86: below the noise standard deviation of one observation, and
@@ -84,10 +90,10 @@ end
         @test 0.85 <= result.coverage <= 1.0
         # Coverage of new outcomes by the 95 % predictive interval: observed
         # 0.924 to 0.966.
-        @test 0.90 <= result.predictive_coverage <= 0.99
+        @test 0.9 <= result.predictive_coverage <= 0.99
         # The two kinds of interval are different objects.
         @test sum(result.predictive.upper .- result.predictive.lower) >
-              1.5 * sum(result.interval.upper .- result.interval.lower)
+            1.5 * sum(result.interval.upper .- result.interval.lower)
         # The sampler moved: every predictor got some splits, the relevant
         # ones more than the irrelevant ones in total.
         counts = vec(sum(varcount(result.fit); dims = (1, 2)))

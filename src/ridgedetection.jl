@@ -143,8 +143,10 @@ end
 # every component is. `nothing` when a product is outside the range where
 # TwoProduct is exact (underflow or overflow); the caller then decides in
 # exact rational arithmetic. `terms` and `expansion` are scratch vectors.
-function _ridge_dot_is_zero(row::AbstractVector{Float64}, v::AbstractVector{Float64},
-    terms::Vector{Float64}, expansion::Vector{Float64})
+function _ridge_dot_is_zero(
+        row::AbstractVector{Float64}, v::AbstractVector{Float64},
+        terms::Vector{Float64}, expansion::Vector{Float64}
+    )
     empty!(terms)
     for j in eachindex(row, v)
         x, y = row[j], v[j]
@@ -214,7 +216,7 @@ function _ridge_nullspace(M::AbstractMatrix{Float64}; proposal = nothing)
             row = view(D, i, :)
             for c in eachindex(ints)
                 iz = floats[c] === nothing ? nothing :
-                       _ridge_dot_is_zero(row, floats[c], terms, expansion)
+                    _ridge_dot_is_zero(row, floats[c], terms, expansion)
                 iz === nothing && (iz = _ridge_dot_is_zero_exact(row, ints[c]))
                 if !iz
                     failed = i
@@ -227,6 +229,7 @@ function _ridge_nullspace(M::AbstractMatrix{Float64}; proposal = nothing)
         push!(selected, failed)
         start = failed
     end
+    return
 end
 
 # The exact rank of a Float64 matrix.
@@ -236,8 +239,10 @@ _ridge_rank(M::AbstractMatrix{Float64}) = size(M, 2) - size(_ridge_nullspace(M),
 #
 # Step 7: W u = Phi a exactly on every training row; a failure is a defect of
 # the detection, never a property of the data.
-function _ridge_check(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64},
-    a::Vector{Float64}, u::Vector{Float64})
+function _ridge_check(
+        Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64},
+        a::Vector{Float64}, u::Vector{Float64}
+    )
     D = _ridge_distinct_rows(hcat(Phi, -W))
     v = vcat(a, u)
     terms = Float64[]
@@ -246,8 +251,10 @@ function _ridge_check(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64},
         row = view(D, i, :)
         iz = _ridge_dot_is_zero(row, v, terms, expansion)
         iz === nothing && (iz = _ridge_dot_is_zero_exact(row, _BigQ.(v)))
-        iz || error("internal error in the ridge detection: W u != Phi a on a training " *
-                      "row for a = $a, u = $u")
+        iz || error(
+            "internal error in the ridge detection: W u != Phi a on a training " *
+                "row for a = $a, u = $u"
+        )
     end
     return nothing
 end
@@ -271,10 +278,15 @@ _ridge_equal_column(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64}, r:
 # rank (otherwise nothing else is computed), dim S, the representable
 # directions in RREF order with their kind, and the number dropped as not
 # representable.
-function _ridge_span(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64};
-    proposal = nothing)
-    size(Phi, 1) == size(W, 1) || throw(DimensionMismatch(
-        "Phi has $(size(Phi, 1)) rows and W $(size(W, 1))"))
+function _ridge_span(
+        Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64};
+        proposal = nothing
+    )
+    size(Phi, 1) == size(W, 1) || throw(
+        DimensionMismatch(
+            "Phi has $(size(Phi, 1)) rows and W $(size(W, 1))"
+        )
+    )
     a, k = size(Phi, 2), size(W, 2)
     none = _RidgeDirection[]
     size(_ridge_nullspace(Phi), 2) == 0 ||
@@ -288,7 +300,7 @@ function _ridge_span(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64};
     # W's RREF: a basis of null(W) in RREF with the column order reversed has
     # its pivots at W's non-pivot columns, one per row, zero in the others.
     NW = _ridge_nullspace(W)
-    reducer = Tuple{Int,Vector{_BigQ}}[]
+    reducer = Tuple{Int, Vector{_BigQ}}[]
     if size(NW, 2) > 0
         B = permutedims(NW)[:, k:-1:1]
         for (i, p) in enumerate(_ridge_rref!(B))
@@ -299,7 +311,7 @@ function _ridge_span(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64};
     dropped = 0
     for i in rows
         ai = R[i, 1:a]
-        u0 = R[i, a+1:a+k]
+        u0 = R[i, (a + 1):(a + k)]
         unit = count(!iszero, ai) == 1 ? findfirst(!iszero, ai) : nothing
         j = unit === nothing ? nothing : _ridge_equal_column(Phi, W, unit)
         if j !== nothing
@@ -326,7 +338,7 @@ function _ridge_span(Phi::AbstractMatrix{Float64}, W::AbstractMatrix{Float64};
             dropped += 1
             continue
         end
-        fa, fu = Float64.(f[1:a]), Float64.(f[a+1:a+k])
+        fa, fu = Float64.(f[1:a]), Float64.(f[(a + 1):(a + k)])
         _ridge_check(Phi, W, fa, fu)
         push!(directions, _RidgeDirection(fa, fu, kind))
     end
@@ -360,8 +372,10 @@ end
 # (k x d), `kinds[i]` how direction i was found, and `record` the value of
 # the fit's field: `:translation` when every direction is `:column`, `:span`
 # when one is `:span`, `:none` without a direction.
-function _rfx_ridge_directions(Z::Union{Nothing,AbstractMatrix{Float64}},
-    W::AbstractMatrix{Float64}, rule::Symbol)
+function _rfx_ridge_directions(
+        Z::Union{Nothing, AbstractMatrix{Float64}},
+        W::AbstractMatrix{Float64}, rule::Symbol
+    )
     n, k = size(W)
     Phi = Z === nothing ? ones(n, 1) : Z
     a = size(Phi, 2)
@@ -410,8 +424,10 @@ end
 # without D-2 it adds every RREF vector, but e_1 when M-1 is present. The
 # early exit compares the dimension main's directions span with
 # min(a, rank W).
-function _bcf_span_directions(W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
-    adaptive_coding::Bool, rule::Symbol)
+function _bcf_span_directions(
+        W::AbstractMatrix{Float64}, B::AbstractMatrix{Float64},
+        adaptive_coding::Bool, rule::Symbol
+    )
     rule === :columns && return _RidgeDirection[]
     n = size(W, 1)
     Phi = hcat(ones(n), B)
@@ -429,7 +445,7 @@ function _bcf_span_directions(W::AbstractMatrix{Float64}, B::AbstractMatrix{Floa
     span = _ridge_span(Phi, W)
     added = _RidgeDirection[]
     unit_index(d) = count(!iszero, d.a) == 1 && d.a[findfirst(!iszero, d.a)] == 1.0 ?
-                    findfirst(!iszero, d.a) : nothing
+        findfirst(!iszero, d.a) : nothing
     for d in span.directions
         r = unit_index(d)
         if adaptive_coding && ridge !== nothing

@@ -27,27 +27,31 @@ using Random: AbstractRNG
 # initializes by default, starts from the trees of that draw.
 const _CACHE = 64
 
-struct BARTPriorDistribution{E<:_PGEnsemble} <: ContinuousMultivariateDistribution
+struct BARTPriorDistribution{E <: _PGEnsemble} <: ContinuousMultivariateDistribution
     ensemble::E
-    draws::Vector{Tuple{Vector{Float64},Vector{Any}}}
+    draws::Vector{Tuple{Vector{Float64}, Vector{Any}}}
     lock::ReentrantLock
 end
 
 BARTPriorDistribution(ensemble::_PGEnsemble) =
-    BARTPriorDistribution(ensemble, Tuple{Vector{Float64},Vector{Any}}[], ReentrantLock())
+    BARTPriorDistribution(ensemble, Tuple{Vector{Float64}, Vector{Any}}[], ReentrantLock())
 
 Base.length(d::BARTPriorDistribution) = size(d.ensemble.data.bins, 1)
 Base.eltype(::Type{<:BARTPriorDistribution}) = Float64
 
 function Base.show(io::IO, d::BARTPriorDistribution)
     n, p = size(d.ensemble.data.bins)
-    print(io, "bart_prior(", n, " rows, ", p, " predictors, ", d.ensemble.ntrees,
-        " trees, leaf_sd = ", d.ensemble.leaf_sd, ")")
+    print(
+        io, "bart_prior(", n, " rows, ", p, " predictors, ", d.ensemble.ntrees,
+        " trees, leaf_sd = ", d.ensemble.leaf_sd, ")"
+    )
     return nothing
 end
 
-function Distributions._rand!(rng::AbstractRNG, d::BARTPriorDistribution,
-    x::AbstractVector{<:Real})
+function Distributions._rand!(
+        rng::AbstractRNG, d::BARTPriorDistribution,
+        x::AbstractVector{<:Real}
+    )
     mu, states = _pg_prior_draw(rng, d.ensemble)
     copyto!(x, mu)
     lock(d.lock) do
@@ -63,38 +67,54 @@ Distributions.insupport(d::BARTPriorDistribution, x::AbstractVector{<:Real}) =
     length(x) == length(d)
 
 # The sampler.
-struct PGBARTSampler{D<:BARTPriorDistribution} <: AbstractMCMC.AbstractSampler
+struct PGBARTSampler{D <: BARTPriorDistribution} <: AbstractMCMC.AbstractSampler
     prior::D
     nparticles::Int
-    batch::Union{Nothing,Int}
+    batch::Union{Nothing, Int}
     leaf_refresh::Symbol
     leaf_proposal::Symbol
 end
 
-function PGBARTSampler(prior; nparticles = 10, batch = nothing,
-    leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian)
-    prior isa BARTPriorDistribution || throw(ArgumentError(
-        "PGBART needs the prior made by bart_prior that the model draws the variable " *
-        "from, got $(repr(prior)) of type $(typeof(prior))"))
+function PGBARTSampler(
+        prior; nparticles = 10, batch = nothing,
+        leaf_refresh = :elliptical_slice, leaf_proposal = :local_gaussian
+    )
+    prior isa BARTPriorDistribution || throw(
+        ArgumentError(
+            "PGBART needs the prior made by bart_prior that the model draws the variable " *
+                "from, got $(repr(prior)) of type $(typeof(prior))"
+        )
+    )
     N = _check_integer("nparticles", nparticles; min = 2)
     m = prior.ensemble.ntrees
     b = batch === nothing ? nothing : _check_integer("batch", batch; min = 1)
-    (b === nothing || b <= m) || throw(ArgumentError(
-        "batch must be at most ntrees = $m, got $(repr(batch))"))
-    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(ArgumentError(
-        "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
-        "$(repr(leaf_refresh))"))
-    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(ArgumentError(
-        "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
-        "$(repr(leaf_proposal))"))
+    (b === nothing || b <= m) || throw(
+        ArgumentError(
+            "batch must be at most ntrees = $m, got $(repr(batch))"
+        )
+    )
+    leaf_refresh isa Symbol && leaf_refresh in _PG_LEAF_REFRESH || throw(
+        ArgumentError(
+            "leaf_refresh must be one of $(join(repr.(_PG_LEAF_REFRESH), ", ")), got " *
+                "$(repr(leaf_refresh))"
+        )
+    )
+    leaf_proposal isa Symbol && leaf_proposal in _PG_LEAF_PROPOSAL || throw(
+        ArgumentError(
+            "leaf_proposal must be one of $(join(repr.(_PG_LEAF_PROPOSAL), ", ")), got " *
+                "$(repr(leaf_proposal))"
+        )
+    )
     return PGBARTSampler(prior, N, b, leaf_refresh, leaf_proposal)
 end
 
 function Base.show(io::IO, spl::PGBARTSampler)
-    print(io, "PGBART(", spl.prior, "; nparticles = ", spl.nparticles, ", batch = ",
+    print(
+        io, "PGBART(", spl.prior, "; nparticles = ", spl.nparticles, ", batch = ",
         spl.batch === nothing ? spl.prior.ensemble.ntrees : spl.batch,
         ", leaf_refresh = :", spl.leaf_refresh, ", leaf_proposal = :", spl.leaf_proposal,
-        ")")
+        ")"
+    )
     return nothing
 end
 
@@ -105,9 +125,9 @@ mutable struct PGBARTState{S}
 end
 
 _loglik(model::AbstractMCMC.LogDensityModel) =
-    let density = model.logdensity
-        mu -> LogDensityProblems.logdensity(density, mu)
-    end
+let density = model.logdensity
+    mu -> LogDensityProblems.logdensity(density, mu)
+end
 
 # The trees of an initial vector: a cached prior draw, or a constant split
 # evenly over single-leaf trees.
@@ -119,9 +139,12 @@ function _initial_trees(spl::PGBARTSampler, x)
     if x === nothing
         return nothing
     end
-    length(x) == length(d) || throw(ArgumentError(
-        "the initial parameters have length $(length(x)), the BART variable " *
-        "$(length(d)); PGBART must sample exactly the variable drawn from its prior"))
+    length(x) == length(d) || throw(
+        ArgumentError(
+            "the initial parameters have length $(length(x)), the BART variable " *
+                "$(length(d)); PGBART must sample exactly the variable drawn from its prior"
+        )
+    )
     found = lock(d.lock) do
         index = findlast(entry -> entry[1] == x, d.draws)
         index === nothing && return nothing
@@ -138,33 +161,45 @@ function _initial_trees(spl::PGBARTSampler, x)
         end
         return states
     end
-    throw(ArgumentError(
-        "PGBART can start only from a draw of its prior (Turing's default " *
-        "initialization) or from a constant vector, whose trees are known; the initial " *
-        "parameters are neither"))
+    throw(
+        ArgumentError(
+            "PGBART can start only from a draw of its prior (Turing's default " *
+                "initialization) or from a constant vector, whose trees are known; the initial " *
+                "parameters are neither"
+        )
+    )
 end
 
 function _check_dimension(model::AbstractMCMC.LogDensityModel, spl::PGBARTSampler)
     dim = LogDensityProblems.dimension(model.logdensity)
-    dim == length(spl.prior) || throw(ArgumentError(
-        "the log density has dimension $dim and the BART variable $(length(spl.prior)); " *
-        "PGBART must sample exactly the variable drawn from its prior (in Gibbs, give " *
-        "it that variable alone)"))
+    dim == length(spl.prior) || throw(
+        ArgumentError(
+            "the log density has dimension $dim and the BART variable $(length(spl.prior)); " *
+                "PGBART must sample exactly the variable drawn from its prior (in Gibbs, give " *
+                "it that variable alone)"
+        )
+    )
     return nothing
 end
 
-function AbstractMCMC.step(rng::AbstractRNG, model::AbstractMCMC.LogDensityModel,
-    spl::PGBARTSampler; initial_params = nothing, kwargs...)
+function AbstractMCMC.step(
+        rng::AbstractRNG, model::AbstractMCMC.LogDensityModel,
+        spl::PGBARTSampler; initial_params = nothing, kwargs...
+    )
     _check_dimension(model, spl)
     trees = _initial_trees(spl, initial_params)
-    s = _pg_sampler(spl.prior.ensemble, _loglik(model); nparticles = spl.nparticles,
+    s = _pg_sampler(
+        spl.prior.ensemble, _loglik(model); nparticles = spl.nparticles,
         batch = spl.batch, leaf_refresh = spl.leaf_refresh,
-        leaf_proposal = spl.leaf_proposal, rng = rng, trees = trees)
+        leaf_proposal = spl.leaf_proposal, rng = rng, trees = trees
+    )
     return copy(s.mu), PGBARTState(s)
 end
 
-function AbstractMCMC.step(rng::AbstractRNG, model::AbstractMCMC.LogDensityModel,
-    spl::PGBARTSampler, state::PGBARTState; kwargs...)
+function AbstractMCMC.step(
+        rng::AbstractRNG, model::AbstractMCMC.LogDensityModel,
+        spl::PGBARTSampler, state::PGBARTState; kwargs...
+    )
     s = state.sampler
     set_loglikelihood!(s, _loglik(model))
     _pg_step!(s, rng)
@@ -177,17 +212,25 @@ AbstractMCMC.getstats(state::PGBARTState) = NamedTuple()
 # Gibbs re-conditions the model between sweeps: take the new log density.
 # The vector itself is this sampler's alone; a different one cannot be
 # mapped to trees and is refused.
-function AbstractMCMC.setparams!!(model::AbstractMCMC.LogDensityModel, state::PGBARTState,
-    params)
+function AbstractMCMC.setparams!!(
+        model::AbstractMCMC.LogDensityModel, state::PGBARTState,
+        params
+    )
     s = state.sampler
     mu = s.mu
-    length(params) == length(mu) || throw(ArgumentError(
-        "setparams!! received $(length(params)) values for a BART variable of " *
-        "length $(length(mu))"))
+    length(params) == length(mu) || throw(
+        ArgumentError(
+            "setparams!! received $(length(params)) values for a BART variable of " *
+                "length $(length(mu))"
+        )
+    )
     scale = 1 + maximum(abs, mu; init = 0.0)
-    maximum(abs.(params .- mu); init = 0.0) <= 1e-10 * scale || throw(ArgumentError(
-        "the BART variable was changed outside PGBART; only PGBART may update the " *
-        "variable drawn from bart_prior, because a vector cannot be mapped to trees"))
+    maximum(abs.(params .- mu); init = 0.0) <= 1.0e-10 * scale || throw(
+        ArgumentError(
+            "the BART variable was changed outside PGBART; only PGBART may update the " *
+                "variable drawn from bart_prior, because a vector cannot be mapped to trees"
+        )
+    )
     set_loglikelihood!(s, _loglik(model))
     return state
 end

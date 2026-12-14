@@ -25,7 +25,7 @@ function m4_ar1(rng, chains::Int, draws::Int, rho::Float64)
     for c in 1:chains
         x[c, 1] = randn(rng)
         for t in 2:draws
-            x[c, t] = rho * x[c, t-1] + sqrt(1 - rho^2) * randn(rng)
+            x[c, t] = rho * x[c, t - 1] + sqrt(1 - rho^2) * randn(rng)
         end
     end
     return x
@@ -42,7 +42,7 @@ end
         iid = randn(StableRNG(1), chains, draws)
         s = OR.summarize(iid)
         @test s.status == "ok" && s.tail_applicable
-        @test isapprox(s.mean, sum(iid) / total; atol = 1e-12)
+        @test isapprox(s.mean, sum(iid) / total; atol = 1.0e-12)
         # Independent draws: the effective sample size is the sample size,
         # and the standard error is sd / sqrt(N).
         @test 0.85 * total <= s.ess_bulk <= 1.15 * total
@@ -96,16 +96,18 @@ end
     end
 
     @testset "the screen" begin
-        ok(mean, mcse) = (mean = mean, sd = 1.0, mcse = mcse, rhat = 1.001, ess_bulk = 5000.0,
-            ess_tail = 5000.0, tail_applicable = true, status = "ok", reason = nothing)
+        ok(mean, mcse) = (
+            mean = mean, sd = 1.0, mcse = mcse, rhat = 1.001, ess_bulk = 5000.0,
+            ess_tail = 5000.0, tail_applicable = true, status = "ok", reason = nothing,
+        )
         @test policy["z"] == 4.0 && policy["precision_fraction"] == 0.25
         @test policy["rhat_max"] == 1.01
         @test policy["ess_bulk_min"] == 400 && policy["ess_tail_min"] == 400
         # se = sqrt(0.003^2 + 0.004^2) = 0.005; bound = 4 * 0.005 + 0.05 = 0.07.
         pass = OR.screen(ok(1.06, 0.003), ok(1.0, 0.004), 0.05, policy)
         @test pass.verdict == "pass"
-        @test isapprox(pass.se, 0.005; atol = 1e-12) && isapprox(pass.bound, 0.07; atol = 1e-12)
-        @test isapprox(pass.statistic, 0.06 / 0.07; atol = 1e-9)
+        @test isapprox(pass.se, 0.005; atol = 1.0e-12) && isapprox(pass.bound, 0.07; atol = 1.0e-12)
+        @test isapprox(pass.statistic, 0.06 / 0.07; atol = 1.0e-9)
         @test OR.screen(ok(1.08, 0.003), ok(1.0, 0.004), 0.05, policy).verdict == "fail"
         # Too imprecise: se = 0.05 > 0.25 * 0.05, whatever the difference.
         @test OR.screen(ok(1.0, 0.03), ok(1.0, 0.04), 0.05, policy).verdict == "inconclusive"
@@ -119,22 +121,26 @@ end
         @test OR.screen(discrete, ok(1.0, 0.004), 0.05, policy).verdict == "pass"
         # Against an exact value there is one standard error.
         exact = OR.screen(ok(1.0, 0.01), 1.085, 0.05, policy)
-        @test exact.verdict == "pass" && isapprox(exact.se, 0.01; atol = 1e-12)
+        @test exact.verdict == "pass" && isapprox(exact.se, 0.01; atol = 1.0e-12)
         @test OR.screen(ok(1.0, 0.01), 1.095, 0.05, policy).verdict == "fail"
 
         rng = StableRNG(6)
         a = ["sigma2" => 1 .+ 0.1 .* randn(rng, 4, 5000), "tree_size" => 2 .+ 0.1 .* randn(rng, 4, 5000)]
         margins = Dict("sigma2" => 0.05, "tree_size" => 0.05)
-        @test OR.compare(a, Dict("sigma2" => 1.0, "tree_size" => 2.0), margins, policy;
-            label_a = "a", label_b = "exact")["verdict"] == "pass"
-        failed = OR.compare(a, Dict("sigma2" => 1.0, "tree_size" => 2.2), margins, policy;
-            label_a = "a", label_b = "exact")
+        @test OR.compare(
+            a, Dict("sigma2" => 1.0, "tree_size" => 2.0), margins, policy;
+            label_a = "a", label_b = "exact"
+        )["verdict"] == "pass"
+        failed = OR.compare(
+            a, Dict("sigma2" => 1.0, "tree_size" => 2.2), margins, policy;
+            label_a = "a", label_b = "exact"
+        )
         @test failed["verdict"] == "fail" && failed["counts"] == Dict("pass" => 1, "fail" => 1)
         # Readiness gates met, but a standard error of about 0.016 against a
         # margin of 0.05.
         loose = ["sigma2" => 1 .+ randn(rng, 4, 1000), "tree_size" => a[2][2]]
         @test OR.compare(loose, a, margins, policy; label_a = "a", label_b = "b")["verdict"] ==
-              "inconclusive"
+            "inconclusive"
         @test_throws ErrorException OR.margin_for("outcome_test", margins)
     end
 
@@ -163,21 +169,27 @@ end
         end
         # No seed label is shared between two plans of a workload.
         for entry in values(entries)
-            labels = [plan["seed_labels"] for plan in values(entry)
-                      if plan isa AbstractDict && haskey(plan, "seed_labels")]
+            labels = [
+                plan["seed_labels"] for plan in values(entry)
+                    if plan isa AbstractDict && haskey(plan, "seed_labels")
+            ]
             @test allunique(reduce(vcat, labels))
         end
         # Every change made to the manifest after a run is recorded in it.
         @test length(manifest["amendments"]) == 5
-        @test all(a -> all(haskey(a, key) for key in ("when", "what", "why")),
-            manifest["amendments"])
+        @test all(
+            a -> all(haskey(a, key) for key in ("when", "what", "why")),
+            manifest["amendments"]
+        )
 
         # The declared data are the data: tiny problems and the saved files.
         for id in ("tiny_p1", "tiny_p2")
             loaded = m4_problem(entries[id])
-            workload = OR.prepare_workload(mktempdir(), loaded.problem, "dbarts";
+            workload = OR.prepare_workload(
+                mktempdir(), loaded.problem, "dbarts";
                 kernel = "grow_prune_only", regime = "exact_target_equivalence", chains = 2,
-                burn = 10, nsave = 5, thin = 1, seed_label = "7")
+                burn = 10, nsave = 5, thin = 1, seed_label = "7"
+            )
             for name in ("X_train", "y_train", "X_probe")
                 @test workload.hashes[name] == entries[id]["data_sha256"][name]
             end
@@ -189,9 +201,11 @@ end
 
     @testset "workload preparation" begin
         dir = mktempdir()
-        workload = OR.prepare_workload(dir, M4Tiny.P2, "bart-r"; kernel = "grow_prune_only",
+        workload = OR.prepare_workload(
+            dir, M4Tiny.P2, "bart-r"; kernel = "grow_prune_only",
             regime = "exact_target_equivalence", chains = 3, burn = 20, nsave = 5, thin = 2,
-            seed_label = "2026112703")
+            seed_label = "2026112703"
+        )
         settings = workload.settings
         @test settings["target_profile"] == "wbart_all_variables_min_leaf_5"
         @test settings["constraint_policy"] == "globally_conditioned_prior"
@@ -208,7 +222,7 @@ end
         _, y = OR.read_tsv(joinpath(dir, "y_train.tsv"))
         @test vec(y) == M4Tiny.P2.y
         @test readlines(joinpath(dir, "cutpoints.tsv")) ==
-              ["feature\tindex\tvalue", "1\t1\t0.5", "1\t2\t1.5", "2\t1\t0.5"]
+            ["feature\tindex\tvalue", "1\t1\t0.5", "1\t2\t1.5", "2\t1\t0.5"]
         @test !occursin('\r', read(joinpath(dir, "X_train.tsv"), String))
         # The dataset manifest is valid against the kit's schema.
         schema = OR.output_schema()
@@ -222,15 +236,17 @@ end
         @test parse(Float64, settings["lambda_transformed"]) === model.lambda
         @test parse(Float64, settings["leaf_variance_transformed"]) === 0.25 / (1.5^2 * 1)
         @test parse(Float64, settings["response_scale"]) ===
-              maximum(M4Tiny.P2.y) - minimum(M4Tiny.P2.y)
+            maximum(M4Tiny.P2.y) - minimum(M4Tiny.P2.y)
     end
 
     @testset "stored records: schema and semantic checks" begin
         schema = OR.output_schema()
         directory = joinpath(_TESTDIR, "fixtures", "oracle-records")
         stored = sort!(filter(endswith(".json"), readdir(directory)))
-        @test stored == ["bart-r__ok.json", "bayestree__model_mismatch.json",
-            "bayestree__ok.json", "dbarts__ok.json"]
+        @test stored == [
+            "bart-r__ok.json", "bayestree__model_mismatch.json",
+            "bayestree__ok.json", "dbarts__ok.json",
+        ]
         records = Dict(name => JSON.parsefile(joinpath(directory, name)) for name in stored)
         for (name, record) in records
             @test isempty(OR.validate_record(record; schema = schema))
@@ -248,8 +264,10 @@ end
         @test size(OR.draws_array(record, "sigma2")) == (2, 5)
         @test size(OR.draws_array(record, "mean_function_probe")) == (2, 5, 5)
         series = OR.functionals(record; feature_names = ["x1", "x2"])
-        @test first.(series) == ["sigma2", "f(probe:1)", "f(probe:2)", "f(probe:3)",
-            "f(probe:4)", "f(probe:5)", "tree_size", "variable_count[x1]", "variable_count[x2]"]
+        @test first.(series) == [
+            "sigma2", "f(probe:1)", "f(probe:2)", "f(probe:3)",
+            "f(probe:4)", "f(probe:5)", "tree_size", "variable_count[x1]", "variable_count[x2]",
+        ]
 
         # Each defect below is one the schema alone does not see.
         function broken(change!)
@@ -261,45 +279,71 @@ end
         @test any(contains("declared shape"), broken(d -> pop!(sigma2(d)["data"]["values"][1])))
         @test any(contains("not positive"), broken(d -> (sigma2(d)["data"]["values"][1][1] = -1.0)))
         @test any(contains("chain_seeds"), broken(d -> pop!(d["run_controls"]["chain_seeds"])))
-        @test any(contains("saved counts"),
-            broken(d -> (d["run_controls"]["actual_saved_draws_per_chain"] = [4, 4])))
-        @test any(contains("without the capability"),
-            broken(d -> filter!(c -> c != "draws:sigma2", d["engine"]["implemented_capabilities"])))
-        @test any(contains("accepted exceeds attempted"), broken(d -> push!(d["proposal_counts"],
-            Dict("move" => "grow", "attempted" => 1, "accepted" => 2, "unavailable" => 0,
-                "invalid" => 0))))
-        @test any(contains("verified exactly when"),
-            broken(d -> push!(d["matching"]["unresolved_fields"], "something")))
+        @test any(
+            contains("saved counts"),
+            broken(d -> (d["run_controls"]["actual_saved_draws_per_chain"] = [4, 4]))
+        )
+        @test any(
+            contains("without the capability"),
+            broken(d -> filter!(c -> c != "draws:sigma2", d["engine"]["implemented_capabilities"]))
+        )
+        @test any(
+            contains("accepted exceeds attempted"), broken(
+                d -> push!(
+                    d["proposal_counts"],
+                    Dict(
+                        "move" => "grow", "attempted" => 1, "accepted" => 2, "unavailable" => 0,
+                        "invalid" => 0
+                    )
+                )
+            )
+        )
+        @test any(
+            contains("verified exactly when"),
+            broken(d -> push!(d["matching"]["unresolved_fields"], "something"))
+        )
         @test any(contains("wall unit"), broken(d -> (d["timings"][1]["wall"]["unit"] = "ms")))
-        @test any(contains("axes are"),
-            broken(d -> (sigma2(d)["data"]["axes"] = ["draw", "chain"])))
-        @test any(contains("must not carry draws"), broken(d -> begin
-            d["status"] = "engine_error"
-            d["errors"] = [Dict("code" => "x", "message" => "x", "phase" => "x", "details" => [])]
-        end))
+        @test any(
+            contains("axes are"),
+            broken(d -> (sigma2(d)["data"]["axes"] = ["draw", "chain"]))
+        )
+        @test any(
+            contains("must not carry draws"), broken(
+                d -> begin
+                    d["status"] = "engine_error"
+                    d["errors"] = [Dict("code" => "x", "message" => "x", "phase" => "x", "details" => [])]
+                end
+            )
+        )
         # A defect the schema does see.
         @test !isempty(broken(d -> delete!(d, "hardware")))
         @test !isempty(broken(d -> (d["model"]["noise_prior"]["scale"] = 0.0)))
 
         # Against the request that produced it: the same workload, rebuilt.
-        workload = OR.prepare_workload(mktempdir(), M4Tiny.P2, "dbarts";
+        workload = OR.prepare_workload(
+            mktempdir(), M4Tiny.P2, "dbarts";
             kernel = "grow_prune_only", regime = "exact_target_equivalence", chains = 2,
             burn = 10, nsave = 5, thin = 1, seed_label = "2026112703", run_tag = "fixture",
-            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"])
+            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"]
+        )
         against = OR.semantic_errors(record; workload = workload)
         # The stored record carries the hash of the adapter that wrote it; a
         # later edit of the adapter is the one difference allowed here.
         @test all(contains("adapter_sha256"), against)
-        other = OR.prepare_workload(mktempdir(), M4Tiny.P2, "dbarts";
+        other = OR.prepare_workload(
+            mktempdir(), M4Tiny.P2, "dbarts";
             kernel = "grow_prune_only", regime = "exact_target_equivalence", chains = 2,
             burn = 10, nsave = 5, thin = 1, seed_label = "2026112704", run_tag = "fixture",
-            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"])
+            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"]
+        )
         @test any(contains("chain seeds differ"), OR.semantic_errors(record; workload = other))
-        different_model = OR.prepare_workload(mktempdir(), merge(M4Tiny.P2, (k = 2.0,)),
+        different_model = OR.prepare_workload(
+            mktempdir(), merge(M4Tiny.P2, (k = 2.0,)),
             "dbarts"; kernel = "grow_prune_only", regime = "exact_target_equivalence",
             chains = 2, burn = 10, nsave = 5, thin = 1, seed_label = "2026112703",
             run_tag = "fixture",
-            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"])
+            quantities = ["sigma2", "mean_function_probe", "variable_counts", "tree_size"]
+        )
         mismatches = OR.semantic_errors(record; workload = different_model)
         @test any(contains("model fingerprint differs"), mismatches)
         @test any(contains("leaf variance differs"), mismatches)

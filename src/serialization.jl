@@ -273,11 +273,13 @@ const _FIT_FORMAT_VERSIONS_READ = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 # Type name => the fields added in version 4, each with a function giving the
 # node of its value in a record of version 1 to 3.
 const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
-    fixed = () -> _node("symbol", "v" => "fixed"),
-    # A sampled leaf variance (backlog gap 1); `:fixed` without one.
-    leaf = ("leaf_variance_prior" => fixed, "leaf_variance_shape" => none,
-        "leaf_variance_scale" => none)
-    Dict{String,Vector{Pair{String,Function}}}(
+        fixed = () -> _node("symbol", "v" => "fixed"),
+        # A sampled leaf variance (backlog gap 1); `:fixed` without one.
+        leaf = (
+        "leaf_variance_prior" => fixed, "leaf_variance_shape" => none,
+        "leaf_variance_scale" => none,
+    )
+    Dict{String, Vector{Pair{String, Function}}}(
         # A supplied starting ensemble (gap 15).
         "TransitionConfig" => ["initial_trees_sha256" => none],
         # Per-row offsets of `bart(...; offset)` (gap 18) and the leaf-variance
@@ -289,8 +291,10 @@ const _FIELDS_ADDED_V4 = let none = () -> _node("nothing"),
         # leaf-variance draws.
         "BARTFit" => ["offset" => none, "warmup" => none, "leaf_variance" => none],
         "BasisFit" => ["leaf_variance" => none],
-        "BCFFit" => ["mu_leaf_prior" => none, "tau_leaf_prior" => none,
-            "mu_leaf_variance" => none, "tau_leaf_variance" => none],
+        "BCFFit" => [
+            "mu_leaf_prior" => none, "tau_leaf_prior" => none,
+            "mu_leaf_variance" => none, "tau_leaf_variance" => none,
+        ],
         # Masked response entries of the multivariate model (gap 25).
         "MultivariateFit" => ["missing" => none],
         # Grow and prune counts per chain, read by `acceptance_rates` (M11).
@@ -301,17 +305,19 @@ end
 # Type name => the fields added in version 5, each with a function giving the
 # node of its value in a record of version 1 to 4.
 const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
-    zero = () -> _node("int", "v" => Int64(0)),
-    one = () -> _node("int", "v" => Int64(1)),
-    no = () -> _node("bool", "v" => false),
-    no_weights = () -> _node("symbol", "v" => "none"),
-    # Grow-from-root warm-start sweeps and their feature subsample (gap 11).
-    gfr = ("ngfr" => zero, "num_features_subsample" => none)
-    Dict{String,Vector{Pair{String,Function}}}(
+        zero = () -> _node("int", "v" => Int64(0)),
+        one = () -> _node("int", "v" => Int64(1)),
+        no = () -> _node("bool", "v" => false),
+        no_weights = () -> _node("symbol", "v" => "none"),
+        # Grow-from-root warm-start sweeps and their feature subsample (gap 11).
+        gfr = ("ngfr" => zero, "num_features_subsample" => none)
+    Dict{String, Vector{Pair{String, Function}}}(
         # A run resumed from a fit (gap 12) and the feature subsample of the
         # grow-from-root sweeps (gap 11).
-        "TransitionConfig" => ["parent_transition_sha256" => none,
-            "initial_state_sha256" => none, "num_features_subsample" => none],
+        "TransitionConfig" => [
+            "parent_transition_sha256" => none,
+            "initial_state_sha256" => none, "num_features_subsample" => none,
+        ],
         # The final state of each chain, read by `resume` (gap 12).
         "BARTFit" => ["final_state" => none],
         # Grow-from-root warm starts in the M7 models (gap 11).
@@ -319,17 +325,23 @@ const _FIELDS_ADDED_V5 = let none = () -> _node("nothing"),
         "RandomEffectsFit" => [gfr...],
         "CloglogFit" => [gfr...],
         "HeteroskedasticFit" => [gfr..., "variance_num_features_subsample" => none],
-        "BCFFit" => ["ngfr" => zero, "num_features_subsample_mu" => none,
-            "num_features_subsample_tau" => none],
+        "BCFFit" => [
+            "ngfr" => zero, "num_features_subsample_mu" => none,
+            "num_features_subsample_tau" => none,
+        ],
         # Several outputs with shared or separate trees, a burn-in batch and
         # an adapted split-variable proposal (gap 10).
-        "ParticleGibbsFit" => ["noutputs" => one, "separate_trees" => no,
-            "tuning_batch" => none, "split_proposal" => none],
+        "ParticleGibbsFit" => [
+            "noutputs" => one, "separate_trees" => no,
+            "tuning_batch" => none, "split_proposal" => none,
+        ],
         # The split-variable prior's draws, observation weights and a sampled
         # leaf variance of the fixed-depth model, and observation weights of
         # the multivariate model (gap 7).
-        "FixedDepthFit" => ["split_probabilities" => none, "concentration" => none,
-            "weights" => none, "weight_convention" => no_weights, "leaf_variance" => none],
+        "FixedDepthFit" => [
+            "split_probabilities" => none, "concentration" => none,
+            "weights" => none, "weight_convention" => no_weights, "leaf_variance" => none,
+        ],
         "MultivariateFit" => ["weights" => none, "weight_convention" => no_weights],
     )
 end
@@ -337,25 +349,27 @@ end
 # Type name => the fields added in version 6, each with a function giving the
 # node of its value in a record of version 1 to 5.
 const _FIELDS_ADDED_V6 = let none = () -> _node("nothing"),
-    unit = () -> _node("float", "type" => "Float64", "v" => 1.0),
-    no = () -> _node("bool", "v" => false)
-    Dict{String,Vector{Pair{String,Function}}}(
+        unit = () -> _node("float", "type" => "Float64", "v" => 1.0),
+        no = () -> _node("bool", "v" => false)
+    Dict{String, Vector{Pair{String, Function}}}(
         # XBART's no-split multiplier of the grow-from-root sweeps (gap 22)
         # and the row block of within-chain threading (gap 9).
         "TransitionConfig" => ["nosplit_penalty" => unit, "row_block" => none],
         # The same multiplier for the two forests of a BCF fit, the treatment
         # coding with the draws of b0 and b1, and the variances by arm with
         # the treated arm's noise scale (gap 22).
-        "BCFFit" => ["nosplit_penalty_mu" => unit, "nosplit_penalty_tau" => unit,
+        "BCFFit" => [
+            "nosplit_penalty_mu" => unit, "nosplit_penalty_tau" => unit,
             "adaptive_coding" => no, "b0" => none, "b1" => none,
-            "arm_variances" => no, "sigma1" => none],
+            "arm_variances" => no, "sigma1" => none,
+        ],
     )
 end
 
 # Type name => the fields added in version 7, each with a function giving the
 # node of its value in a record of version 1 to 6.
 const _FIELDS_ADDED_V7 = let none = () -> _node("nothing")
-    Dict{String,Vector{Pair{String,Function}}}(
+    Dict{String, Vector{Pair{String, Function}}}(
         # The saved trees of a particle-Gibbs fit with subset split rules
         # (gap 10); `nothing` for cutpoint rules.
         "ParticleGibbsFit" => ["subset_forests" => none],
@@ -365,35 +379,43 @@ end
 # Type name => the fields added in version 8, each with a function giving the
 # node of its value in a record of version 1 to 7.
 const _FIELDS_ADDED_V8 = let none = () -> _node("nothing"),
-    symbol(v) = () -> _node("symbol", "v" => v)
-    Dict{String,Vector{Pair{String,Function}}}(
+        symbol(v) = () -> _node("symbol", "v" => v)
+    Dict{String, Vector{Pair{String, Function}}}(
         # bartBMA's calibration of lambda, probit, spike-and-tree prior and the
         # transformed response for the post-hoc Gibbs sampler (gap 20).
-        "BMAFit" => ["calibration" => symbol("central"), "outcome" => symbol("gaussian"),
-            "tree_prior" => symbol("cgm"), "spike" => none, "ystar" => none],
+        "BMAFit" => [
+            "calibration" => symbol("central"), "outcome" => symbol("gaussian"),
+            "tree_prior" => symbol("cgm"), "spike" => none, "ystar" => none,
+        ],
     )
 end
 
 # Type name => the fields added in version 9, each with a function giving the
 # node of its value in a record of version 1 to 8.
 const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
-    no = () -> _node("bool", "v" => false),
-    symbol(v) = () -> _node("symbol", "v" => v),
-    float(v) = () -> _node("float", "type" => "Float64", "v" => v),
-    empty(dims...) = () -> _node("array", "type" => "Float64", "dims" => Any[dims...],
-        "data" => Float64[]),
-    no_names = () -> _node("list", "dims" => Any[Int64(0)], "items" => Any[])
-    Dict{String,Vector{Pair{String,Function}}}(
+        no = () -> _node("bool", "v" => false),
+        symbol(v) = () -> _node("symbol", "v" => v),
+        float(v) = () -> _node("float", "type" => "Float64", "v" => v),
+        empty(dims...) = () -> _node(
+        "array", "type" => "Float64", "dims" => Any[dims...],
+        "data" => Float64[]
+    ),
+        no_names = () -> _node("list", "dims" => Any[Int64(0)], "items" => Any[])
+    Dict{String, Vector{Pair{String, Function}}}(
         # bcf's include_pi and x_moderate (gap 3) and its half-Cauchy and
         # half-normal scales with the draws of the parameter expansion (gap 1).
-        "BCFFit" => ["propensity_in_tau" => no, "separate_moderate" => no,
+        "BCFFit" => [
+            "propensity_in_tau" => no, "separate_moderate" => no,
             "half_cauchy_update" => symbol("none"), "mu_multiplier" => none,
-            "mu_precision" => none, "half_normal_tau" => no],
+            "mu_precision" => none, "half_normal_tau" => no,
+        ],
         # SoftBart's addendum (gap 8): learned tree-prior parameters, bandwidth
         # rate and tree count, tempering and observation weights.
-        "SoftFit" => ["tree_alpha" => none, "tree_beta" => none, "bandwidth_rate" => none,
+        "SoftFit" => [
+            "tree_alpha" => none, "tree_beta" => none, "bandwidth_rate" => none,
             "ntrees" => none, "ntrees_probability" => none, "temperature" => float(1.0),
-            "weights" => none, "weight_convention" => symbol("none")],
+            "weights" => none, "weight_convention" => symbol("none"),
+        ],
         # bartMachine's interaction constraints (gap 13).
         "MIAFit" => ["interaction_constraints" => none],
         # Mean imputation and forest-imputed copies of the MIA design (gap 14).
@@ -401,17 +423,19 @@ const _FIELDS_ADDED_V9 = let none = () -> _node("nothing"),
         # The hot-deck imputation of each chain of `bart` (gap 6).
         "BARTFit" => ["imputation" => none],
         # flexBART's binary outcomes, variance ensemble and sparse prior (gap 5).
-        "FlexFit" => ["outcome" => symbol("gaussian"), "variance_ensemble" => no_names,
+        "FlexFit" => [
+            "outcome" => symbol("gaussian"), "variance_ensemble" => no_names,
             "sparse" => no, "sparse_a" => float(0.5), "sparse_b" => float(1.0),
             "split_probabilities" => empty(0, 0, 0, 0), "concentration" => empty(0, 0, 0),
-            "sigma_fitted_mean" => empty(0), "probe_sigma" => empty(0, 0, 0)],
+            "sigma_fitted_mean" => empty(0), "probe_sigma" => empty(0, 0, 0),
+        ],
     )
 end
 
 # Type name => the fields added in version 10, each with a function giving the
 # node of its value in a record of version 1 to 9.
 const _FIELDS_ADDED_V10 = let no = () -> _node("bool", "v" => false)
-    Dict{String,Vector{Pair{String,Function}}}(
+    Dict{String, Vector{Pair{String, Function}}}(
         # DART's data augmentation of the split probabilities (gap 24).
         "DirichletSplitPrior" => ["augment" => no],
         "TransitionConfig" => ["sparse_augment" => no],
@@ -421,16 +445,17 @@ end
 # Type name => the fields added in version 11, each with a function giving the
 # node of its value in a record of version 1 to 10.
 const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
-    symbol(v) = () -> _node("symbol", "v" => v),
-    float(v) = () -> _node("float", "type" => "Float64", "v" => v),
-    int(v) = () -> _node("int", "v" => Int64(v)),
-    unit = float(1.0),
-    host = () -> _node("string", "v" => "host")
-    Dict{String,Vector{Pair{String,Function}}}(
+        symbol(v) = () -> _node("symbol", "v" => v),
+        float(v) = () -> _node("float", "type" => "Float64", "v" => v),
+        int(v) = () -> _node("int", "v" => Int64(v)),
+        unit = float(1.0),
+        host = () -> _node("string", "v" => "host")
+    Dict{String, Vector{Pair{String, Function}}}(
         # The rest of BCF (gap 3, decision 0021): probit outcome, several
         # treatment columns, treatment intercept, random effects and variance
         # forest.
-        "BCFFit" => ["outcome" => symbol("gaussian"), "latent_offset" => float(0.0),
+        "BCFFit" => [
+            "outcome" => symbol("gaussian"), "latent_offset" => float(0.0),
             "treatment_columns" => int(0), "tau0" => none, "tau0_prior_variance" => none,
             "rfx_effects" => none, "rfx_group_variance" => none, "rfx_labels" => none,
             "rfx_groups" => none, "rfx_basis" => none, "variance_trees" => none,
@@ -441,7 +466,8 @@ const _FIELDS_ADDED_V11 = let none = () -> _node("nothing"),
             "variance_nosplit_penalty" => unit, "variance_nosplit_penalty_tau" => unit,
             # XBCF-GP's arm-count rule of the treatment trees (gap 22 item 5,
             # decision 0021 item 4); 0, no rule.
-            "min_arm_n" => int(0)],
+            "min_arm_n" => int(0),
+        ],
         # The leaf coefficients of a particle-Gibbs fit with linear leaves
         # (gap 10); `nothing` for constant leaves.
         "ParticleGibbsFit" => ["leaf_coefficients" => none],
@@ -469,7 +495,7 @@ const _FIELDS_ADDED_V12 = let
         rule = get(tau0, "t", nothing) == "nothing" ? "none" : "conditional"
         return _node("symbol", "v" => rule)
     end
-    Dict{String,Vector{Pair{String,Function}}}("BCFFit" => ["tau0_update" => tau0_update])
+    Dict{String, Vector{Pair{String, Function}}}("BCFFit" => ["tau0_update" => tau0_update])
 end
 
 # Type name => the fields added in version 13, each with a function giving
@@ -489,10 +515,11 @@ const _FIELDS_ADDED_V13 = let none = () -> _node("nothing")
         smu = get(node["fields"], "sigma_mu", nothing)
         dims = smu isa AbstractDict ? get(smu, "dims", nothing) : nothing
         (dims isa AbstractVector && length(dims) == 2) || _throw_corrupt(
-            "a _SoftEnsembleDraws record has no matrix entry \"sigma_mu\"")
+            "a _SoftEnsembleDraws record has no matrix entry \"sigma_mu\""
+        )
         return zero_events(_int_value(Int, dims[2]))
     end
-    Dict{String,Vector{Pair{String,Function}}}(
+    Dict{String, Vector{Pair{String, Function}}}(
         "SoftFit" => ["proposal_max_leaves" => none, "proposal_cap_events" => fit_events],
         "SoftVaryingFit" => ["proposal_max_leaves" => none],
         "SoftPartialLinearFit" => ["proposal_max_leaves" => none],
@@ -503,8 +530,9 @@ end
 # Type name => the fields added in version 14, each with a function giving
 # the node of its value in a record of version 1 to 13. Those fits never ran
 # the ridge translation with random slopes on the treatment: `:none`.
-const _FIELDS_ADDED_V14 = Dict{String,Vector{Pair{String,Function}}}(
-    "BCFFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")])
+const _FIELDS_ADDED_V14 = Dict{String, Vector{Pair{String, Function}}}(
+    "BCFFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none")]
+)
 
 # Type name => the fields added in version 15, each with a function giving
 # the node of its value in a record of version 1 to 14 (of the struct's node
@@ -518,61 +546,78 @@ const _FIELDS_ADDED_V15 = let
             _throw_corrupt("a BCFFit record has no Boolean entry \"adaptive_coding\"")
         return _node("symbol", "v" => _field(flag, "v")::Bool ? "conditional" : "none")
     end
-    Dict{String,Vector{Pair{String,Function}}}("BCFFit" => [
-        "level_translation" => () -> _node("symbol", "v" => "none"),
-        "coding_update" => coding_update])
+    Dict{String, Vector{Pair{String, Function}}}(
+        "BCFFit" => [
+            "level_translation" => () -> _node("symbol", "v" => "none"),
+            "coding_update" => coding_update,
+        ]
+    )
 end
 
 # Type name => the fields added in version 16, each with a function giving
 # the node of its value in a record of version 1 to 15. Those fits never ran
 # the level translation of the random effects nor the scale move of their
 # working parameter: `:none`.
-const _FIELDS_ADDED_V16 = Dict{String,Vector{Pair{String,Function}}}(
-    "RandomEffectsFit" => ["level_translation" => () -> _node("symbol", "v" => "none"),
-        "rfx_scale_move" => () -> _node("symbol", "v" => "none")],
-    "CompositeFit" => ["rfx_translation" => () -> _node("symbol", "v" => "none"),
-        "rfx_scale_move" => () -> _node("symbol", "v" => "none")],
-    "BCFFit" => ["rfx_scale_move" => () -> _node("symbol", "v" => "none")])
+const _FIELDS_ADDED_V16 = Dict{String, Vector{Pair{String, Function}}}(
+    "RandomEffectsFit" => [
+        "level_translation" => () -> _node("symbol", "v" => "none"),
+        "rfx_scale_move" => () -> _node("symbol", "v" => "none"),
+    ],
+    "CompositeFit" => [
+        "rfx_translation" => () -> _node("symbol", "v" => "none"),
+        "rfx_scale_move" => () -> _node("symbol", "v" => "none"),
+    ],
+    "BCFFit" => ["rfx_scale_move" => () -> _node("symbol", "v" => "none")]
+)
 
 # The version that added each list of fields, oldest first.
-const _FIELDS_ADDED = (4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
+const _FIELDS_ADDED = (
+    4 => _FIELDS_ADDED_V4, 5 => _FIELDS_ADDED_V5, 6 => _FIELDS_ADDED_V6,
     7 => _FIELDS_ADDED_V7, 8 => _FIELDS_ADDED_V8, 9 => _FIELDS_ADDED_V9,
     10 => _FIELDS_ADDED_V10, 11 => _FIELDS_ADDED_V11, 12 => _FIELDS_ADDED_V12,
     13 => _FIELDS_ADDED_V13, 14 => _FIELDS_ADDED_V14, 15 => _FIELDS_ADDED_V15,
-    16 => _FIELDS_ADDED_V16)
+    16 => _FIELDS_ADDED_V16,
+)
 
 const _BINARY_MAGIC = UInt8['B', 'A', 'R', 'T', 'F', 'I', 'T', 0x00]
 
-const _ARRAY_ELTYPES = Dict{String,DataType}(
+const _ARRAY_ELTYPES = Dict{String, DataType}(
     "Float64" => Float64, "Float32" => Float32, "Int64" => Int64, "Int32" => Int32,
     "UInt8" => UInt8, "UInt16" => UInt16, "UInt32" => UInt32, "UInt64" => UInt64,
-    "Bool" => Bool)
+    "Bool" => Bool
+)
 
 # ─── Fit to document ────────────────────────────────────────────────────────
 
-_node(tag::String, pairs::Pair{String}...) = Dict{String,Any}("t" => tag, pairs...)
+_node(tag::String, pairs::Pair{String}...) = Dict{String, Any}("t" => tag, pairs...)
 
 _encode_node(::Nothing) = _node("nothing")
 _encode_node(x::Bool) = _node("bool", "v" => x)
 _encode_node(x::Int64) = _node("int", "v" => x)
 _encode_node(x::UInt64) = _node("uint64", "v" => x)
-_encode_node(x::Union{Int32,Int16,Int8,UInt8,UInt16,UInt32}) =
+_encode_node(x::Union{Int32, Int16, Int8, UInt8, UInt16, UInt32}) =
     _node("integer", "type" => string(typeof(x)), "v" => Int64(x))
-_encode_node(x::Union{Float64,Float32}) = _node("float", "type" => string(typeof(x)), "v" => x)
+_encode_node(x::Union{Float64, Float32}) = _node("float", "type" => string(typeof(x)), "v" => x)
 _encode_node(x::String) = _node("string", "v" => x)
 _encode_node(x::Symbol) = _node("symbol", "v" => String(x))
 _encode_node(x::Tuple) = _node("tuple", "items" => Any[_encode_node(item) for item in x])
-_encode_node(x::NamedTuple) = _node("namedtuple",
+_encode_node(x::NamedTuple) = _node(
+    "namedtuple",
     "names" => Any[String(name) for name in keys(x)],
-    "items" => Any[_encode_node(item) for item in values(x)])
+    "items" => Any[_encode_node(item) for item in values(x)]
+)
 _encode_node(x::UnitRange{Int}) = _node("range", "first" => first(x), "last" => last(x))
 function _encode_node(x::Dict)
     ks = sort!(collect(keys(x)))
-    return _node("dict", "keys" => Any[_encode_node(k) for k in ks],
-        "values" => Any[_encode_node(x[k]) for k in ks])
+    return _node(
+        "dict", "keys" => Any[_encode_node(k) for k in ks],
+        "values" => Any[_encode_node(x[k]) for k in ks]
+    )
 end
-_encode_node(x::Cholesky{Float64,Matrix{Float64}}) = _node("cholesky",
-    "factors" => _encode_node(x.factors), "uplo" => String([x.uplo]), "info" => Int64(x.info))
+_encode_node(x::Cholesky{Float64, Matrix{Float64}}) = _node(
+    "cholesky",
+    "factors" => _encode_node(x.factors), "uplo" => String([x.uplo]), "info" => Int64(x.info)
+)
 
 function _encode_node(x::AbstractArray)
     dims = Any[Int64(d) for d in size(x)]
@@ -593,41 +638,56 @@ _serialized_fieldnames(::Type{TreePrior}) = filter(!=(:arm_rule), fieldnames(Tre
 # Every struct of the package that a fit contains is written field by field.
 function _encode_node(x)
     T = typeof(x)
-    (isstructtype(T) && parentmodule(T) === (@__MODULE__)) || throw(ArgumentError(
-        "cannot serialize a value of type $T; the fit format knows the package's own types, " *
-        "numbers, strings, symbols, tuples and arrays"))
-    fields = Dict{String,Any}()
-    x isa TreePrior && x.arm_rule !== nothing && throw(ArgumentError(
-        "cannot serialize a tree prior with an arm-count rule (the treatment forest of " *
-        "bcf(...; min_arm_n) records the rule in the BCFFit, not in a tree prior)"))
+    (isstructtype(T) && parentmodule(T) === (@__MODULE__)) || throw(
+        ArgumentError(
+            "cannot serialize a value of type $T; the fit format knows the package's own types, " *
+                "numbers, strings, symbols, tuples and arrays"
+        )
+    )
+    fields = Dict{String, Any}()
+    x isa TreePrior && x.arm_rule !== nothing && throw(
+        ArgumentError(
+            "cannot serialize a tree prior with an arm-count rule (the treatment forest of " *
+                "bcf(...; min_arm_n) records the rule in the BCFFit, not in a tree prior)"
+        )
+    )
     for name in _serialized_fieldnames(T)
         fields[String(name)] = _encode_node(getfield(x, name))
     end
-    return _node("struct", "type" => String(nameof(T)),
-        "params" => Any[_type_name(P) for P in T.parameters], "fields" => fields)
+    return _node(
+        "struct", "type" => String(nameof(T)),
+        "params" => Any[_type_name(P) for P in T.parameters], "fields" => fields
+    )
 end
 
 function _type_name(P)
     P isa Type || throw(ArgumentError("cannot serialize the type parameter $(repr(P))"))
-    (P in values(_ARRAY_ELTYPES) || parentmodule(P) === (@__MODULE__)) || throw(ArgumentError(
-        "cannot serialize the type parameter $P"))
+    (P in values(_ARRAY_ELTYPES) || parentmodule(P) === (@__MODULE__)) || throw(
+        ArgumentError(
+            "cannot serialize the type parameter $P"
+        )
+    )
     return String(nameof(P))
 end
 
 # The fit types `save_fit` writes (versions 3 and 4). A `ParticleGibbsFit` holds no
 # likelihood (the caller's function is not part of the fit) and is included.
-const _SavableFit = Union{BARTFit,BasisFit,RandomEffectsFit,HeteroskedasticFit,CompositeFit,
-    BCFFit,CloglogFit,MultinomialFit,SurvivalFit,CompetingRisksFit,RecurrentFit,AFTFit,
-    FixedDepthFit,MultivariateFit,SoftFit,SoftVaryingFit,SoftPartialLinearFit,FlexFit,MIAFit,
-    BMAFit,ParticleGibbsFit,ShardedFit,LogLinearMultinomialFit,LogLinearCountFit}
+const _SavableFit = Union{
+    BARTFit, BasisFit, RandomEffectsFit, HeteroskedasticFit, CompositeFit,
+    BCFFit, CloglogFit, MultinomialFit, SurvivalFit, CompetingRisksFit, RecurrentFit, AFTFit,
+    FixedDepthFit, MultivariateFit, SoftFit, SoftVaryingFit, SoftPartialLinearFit, FlexFit, MIAFit,
+    BMAFit, ParticleGibbsFit, ShardedFit, LogLinearMultinomialFit, LogLinearCountFit,
+}
 
 # The types added in version 9, by the name a record gives them. A record of
 # version 1 to 8 that holds a struct of one of them, at any depth, is damaged:
 # SoftBart's two models (gap 8), the forest-imputed copies of an MIA design
 # (gap 14), the hot-deck record of a `BARTFit` (gap 6) and the sharded probit
 # fit (gap 31).
-const _TYPES_ADDED_V9 = ("SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
-    "_HotDeckRecord", "ShardedFit")
+const _TYPES_ADDED_V9 = (
+    "SoftVaryingFit", "SoftPartialLinearFit", "_MIAForestImputation",
+    "_HotDeckRecord", "ShardedFit",
+)
 
 # The types added in version 11, which a record of version 1 to 10 cannot
 # hold (a record that holds one is damaged): the ensemble of a particle-Gibbs
@@ -654,8 +714,10 @@ function _find_struct_type(node, names)
 end
 
 function _fit_document(fit::_SavableFit)
-    return Dict{String,Any}("format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
-        "package_version" => string(pkgversion(@__MODULE__)), "fit" => _encode_node(fit))
+    return Dict{String, Any}(
+        "format" => _FIT_FORMAT, "version" => _FIT_FORMAT_VERSION,
+        "package_version" => string(pkgversion(@__MODULE__)), "fit" => _encode_node(fit)
+    )
 end
 
 # ─── Document to fit ────────────────────────────────────────────────────────
@@ -718,8 +780,10 @@ function _decode_node(node)
         names = Tuple(Symbol(name) for name in _field(node, "names"))
         return NamedTuple{names}(Tuple(_decode_node(item) for item in _field(node, "items")))
     end
-    tag == "range" && return _int_value(Int, _field(node, "first")):_int_value(Int,
-        _field(node, "last"))
+    tag == "range" && return _int_value(Int, _field(node, "first")):_int_value(
+        Int,
+        _field(node, "last")
+    )
     if tag == "array" || tag == "list"
         dims = Tuple(_int_value(Int, d) for d in _field(node, "dims"))
         count = prod(dims; init = 1)
@@ -738,7 +802,7 @@ function _decode_node(node)
         vs = _field(node, "values")
         (ks isa AbstractVector && vs isa AbstractVector && length(ks) == length(vs)) ||
             _throw_corrupt("a dictionary's keys and values do not match")
-        return Dict{Any,Any}(_decode_node(k) => _decode_node(v) for (k, v) in zip(ks, vs))
+        return Dict{Any, Any}(_decode_node(k) => _decode_node(v) for (k, v) in zip(ks, vs))
     end
     if tag == "cholesky"
         factors = _decode_node(_field(node, "factors"))
@@ -764,19 +828,24 @@ function _decode_struct(node)
     names = _serialized_fieldnames(T)
     Set(keys(fields)) == Set(String.(names)) || _throw_corrupt(
         "the fields of $(nameof(T)) are $(sort(collect(keys(fields)))), expected " *
-        "$(sort(String.(collect(names))))")
+            "$(sort(String.(collect(names))))"
+    )
     if inferred
         values = Any[]
         for (i, name) in enumerate(names)
             F = fieldtype(T, i)
             value = _decode_node(fields[String(name)])
-            push!(values, F isa Type && isconcretetype(F) ? _convert_field(F, value) :
-                          _narrow(value))
+            push!(
+                values, F isa Type && isconcretetype(F) ? _convert_field(F, value) :
+                    _narrow(value)
+            )
         end
         return T(values...)
     end
-    values = Any[_convert_field(fieldtype(T, name), _decode_node(fields[String(name)]))
-                 for name in names]
+    values = Any[
+        _convert_field(fieldtype(T, name), _decode_node(fields[String(name)]))
+            for name in names
+    ]
     if T <: Tree
         tree = _tree_unchecked(values...)
         try
@@ -788,10 +857,12 @@ function _decode_struct(node)
         return tree
     elseif T <: TreePrior
         f = NamedTuple{names}(Tuple(values))
-        prior = TreePrior(; alpha = f.alpha, beta = f.beta, max_depth = f.max_depth,
+        prior = TreePrior(;
+            alpha = f.alpha, beta = f.beta, max_depth = f.max_depth,
             min_leaf_n = f.min_leaf_n, variable_weights = f.variable_weights,
             constraint_policy = f.constraint_policy, variable_mass = f.variable_mass,
-            small_node_n = f.small_node_n, small_node_split_factor = f.small_node_split_factor)
+            small_node_n = f.small_node_n, small_node_split_factor = f.small_node_split_factor
+        )
         (prior.grid == f.grid && prior.all_variables == f.all_variables) ||
             _throw_corrupt("a tree prior's flags do not match its policies")
         return _tree_prior_unchecked(prior, f.variable_weights, f.log_weights)
@@ -819,14 +890,20 @@ end
 
 function _fit_from_document(document)
     document isa AbstractDict || _throw_corrupt("the record is not a dictionary")
-    get(document, "format", nothing) == _FIT_FORMAT || throw(ArgumentError(
-        "not a BayesianAdditiveRegressionTrees fit record: format is " *
-        "$(repr(get(document, "format", nothing)))"))
+    get(document, "format", nothing) == _FIT_FORMAT || throw(
+        ArgumentError(
+            "not a BayesianAdditiveRegressionTrees fit record: format is " *
+                "$(repr(get(document, "format", nothing)))"
+        )
+    )
     version = get(document, "version", nothing)
-    version in _FIT_FORMAT_VERSIONS_READ || throw(ArgumentError(
-        "unsupported fit format version $(repr(version)); this version of the package " *
-        "reads versions $(join(_FIT_FORMAT_VERSIONS_READ, " and ")) (the record was written " *
-        "by package version $(repr(get(document, "package_version", "unknown"))))"))
+    version in _FIT_FORMAT_VERSIONS_READ || throw(
+        ArgumentError(
+            "unsupported fit format version $(repr(version)); this version of the package " *
+                "reads versions $(join(_FIT_FORMAT_VERSIONS_READ, " and ")) (the record was written " *
+                "by package version $(repr(get(document, "package_version", "unknown"))))"
+        )
+    )
     root = _field(document, "fit")
     # The types of `_TYPES_ADDED_V9` were added in version 9; this is checked
     # before the fields added since are filled, so that the error names the type.
@@ -855,8 +932,10 @@ function _fit_from_document(document)
         _throw_corrupt("a record of version $version holds a CompositeFit, added in version 6")
     # Subset split rules in particle Gibbs were added in version 7 (gap 10).
     version < 7 && fit isa ParticleGibbsFit && fit.ensemble isa _PGSubsetEnsemble &&
-        _throw_corrupt("a record of version $version holds a particle-Gibbs fit with " *
-                       "subset split rules, added in version 7")
+        _throw_corrupt(
+        "a record of version $version holds a particle-Gibbs fit with " *
+            "subset split rules, added in version 7"
+    )
     _check_loaded(fit)
     return fit
 end
@@ -875,8 +954,10 @@ function _check_loaded(fit::BARTFit)
         fit.model.features_sha256 == fit.data.features_sha256 ||
         _throw_corrupt("the model configuration does not match the stored data")
     fit.final_state === nothing || length(fit.final_state) == fit.transition.nchains ||
-        _throw_corrupt("the fit records $(length(fit.final_state)) final chain states " *
-                       "for $(fit.transition.nchains) chains")
+        _throw_corrupt(
+        "the fit records $(length(fit.final_state)) final chain states " *
+            "for $(fit.transition.nchains) chains"
+    )
     return nothing
 end
 
@@ -885,35 +966,45 @@ end
 function _check_loaded(fit::ParticleGibbsFit)
     subset = fit.ensemble isa _PGSubsetEnsemble
     subset == (fit.subset_forests !== nothing) || _throw_corrupt(
-        "a particle-Gibbs fit's ensemble and its saved trees disagree on the rules")
+        "a particle-Gibbs fit's ensemble and its saved trees disagree on the rules"
+    )
     linear = fit.ensemble isa _PGLinearEnsemble
     linear == (fit.leaf_coefficients !== nothing) || _throw_corrupt(
-        "a particle-Gibbs fit's ensemble and its leaf coefficients disagree on the leaves")
+        "a particle-Gibbs fit's ensemble and its leaf coefficients disagree on the leaves"
+    )
     if linear
         d = size(fit.ensemble.basis, 2)
         size(fit.ensemble.leaf_covariance) == (d, d) || _throw_corrupt(
-            "a particle-Gibbs fit's leaf covariance does not match its basis")
+            "a particle-Gibbs fit's leaf covariance does not match its basis"
+        )
         length(fit.leaf_coefficients) == length(fit.forests) == size(fit.draws, 2) ||
-            _throw_corrupt("a particle-Gibbs fit with linear leaves has " *
-                           "$(length(fit.leaf_coefficients)) coefficient sets and " *
-                           "$(length(fit.forests)) forests for $(size(fit.draws, 2)) draws")
+            _throw_corrupt(
+            "a particle-Gibbs fit with linear leaves has " *
+                "$(length(fit.leaf_coefficients)) coefficient sets and " *
+                "$(length(fit.forests)) forests for $(size(fit.draws, 2)) draws"
+        )
         for (forest, coefs) in zip(fit.forests, fit.leaf_coefficients)
             (length(forest) == length(coefs) == fit.ensemble.ntrees) || _throw_corrupt(
-                "a saved forest of a particle-Gibbs fit does not have ntrees trees")
+                "a saved forest of a particle-Gibbs fit does not have ntrees trees"
+            )
             for (tree, c) in zip(forest, coefs)
                 (size(c, 1) == d && size(c, 2) >= length(tree.value)) || _throw_corrupt(
-                    "the leaf coefficients of a saved tree do not match its nodes")
+                    "the leaf coefficients of a saved tree do not match its nodes"
+                )
             end
         end
     end
     if subset
         isempty(fit.forests) || _throw_corrupt(
-            "a particle-Gibbs fit with subset split rules holds cutpoint trees")
+            "a particle-Gibbs fit with subset split rules holds cutpoint trees"
+        )
         length(fit.subset_forests) == size(fit.draws, 2) || _throw_corrupt(
             "a particle-Gibbs fit has $(length(fit.subset_forests)) saved forests for " *
-            "$(size(fit.draws, 2)) draws")
+                "$(size(fit.draws, 2)) draws"
+        )
         all(f -> length(f) == fit.ensemble.ntrees, fit.subset_forests) || _throw_corrupt(
-            "a saved forest of a particle-Gibbs fit does not have ntrees trees")
+            "a saved forest of a particle-Gibbs fit does not have ntrees trees"
+        )
     end
     return nothing
 end
@@ -928,21 +1019,26 @@ function _check_loaded(fit::RandomEffectsFit)
     # The scale move (fit format 16, design note specs/rfx-scale-move): any
     # of its values, since the fit always has random effects.
     fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
-        "a RandomEffectsFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
+        "a RandomEffectsFit's rfx_scale_move is $(repr(fit.rfx_scale_move))"
+    )
     value = fit.level_translation
     value in (:translation, :span, :none) || _throw_corrupt(
-        "a RandomEffectsFit's level_translation is $(repr(value))")
+        "a RandomEffectsFit's level_translation is $(repr(value))"
+    )
     if value === :translation
         _bcf_level_column(fit.basis) === nothing && _throw_corrupt(
             "a RandomEffectsFit's level_translation is :translation but its basis has no " *
-            "all-ones column")
+                "all-ones column"
+        )
     elseif value === :span
         _bcf_level_column(fit.basis) === nothing || _throw_corrupt(
             "a RandomEffectsFit's level_translation is :span but its basis has an all-ones " *
-            "column")
+                "column"
+        )
         _rfx_ridge_directions(nothing, fit.basis, :span).record === :span || _throw_corrupt(
             "a RandomEffectsFit's level_translation is :span but the column span of its " *
-            "basis gives no direction")
+                "basis gives no direction"
+        )
     end
     return nothing
 end
@@ -959,23 +1055,32 @@ function _check_loaded(fit::CompositeFit)
     # The scale move (fit format 16, design note specs/rfx-scale-move): any
     # of its values with random effects, `:none` without them.
     fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
-        "a CompositeFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
+        "a CompositeFit's rfx_scale_move is $(repr(fit.rfx_scale_move))"
+    )
     (fit.effects === nothing && fit.rfx_scale_move !== :none) && _throw_corrupt(
         "a CompositeFit's rfx_scale_move is $(repr(fit.rfx_scale_move)) but it has no " *
-        "random effects")
+            "random effects"
+    )
     value = fit.rfx_translation
     value in (:translation, :span, :none) || _throw_corrupt(
-        "a CompositeFit's rfx_translation is $(repr(value))")
+        "a CompositeFit's rfx_translation is $(repr(value))"
+    )
     value === :none && return nothing
     (fit.effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
-        "a CompositeFit's rfx_translation is $(repr(value)) but it has no random effects")
+        "a CompositeFit's rfx_translation is $(repr(value)) but it has no random effects"
+    )
     rule = value === :translation ? :columns : :span
     _rfx_ridge_directions(fit.basis, fit.rfx_basis, rule).record === value || _throw_corrupt(
         "a CompositeFit's rfx_translation is $(repr(value)) but " *
-        (value === :translation ? "no column of its random-effects basis equals " *
-                                  (fit.basis === nothing ? "the constant" :
-                                   "a column of its leaf basis") :
-         "the column span of its bases gives no direction beyond the exact-column rule"))
+            (
+            value === :translation ? "no column of its random-effects basis equals " *
+                (
+                    fit.basis === nothing ? "the constant" :
+                    "a column of its leaf basis"
+                ) :
+                "the column span of its bases gives no direction beyond the exact-column rule"
+        )
+    )
     return nothing
 end
 
@@ -991,20 +1096,25 @@ function _check_loaded(fit::BCFFit)
     # 16, design note specs/rfx-scale-move): any of its values with random
     # effects, `:none` without them.
     fit.rfx_scale_move in _RFX_SCALE_MOVES || _throw_corrupt(
-        "a BCFFit's rfx_scale_move is $(repr(fit.rfx_scale_move))")
+        "a BCFFit's rfx_scale_move is $(repr(fit.rfx_scale_move))"
+    )
     (fit.rfx_effects === nothing && fit.rfx_scale_move !== :none) && _throw_corrupt(
         "a BCFFit's rfx_scale_move is $(repr(fit.rfx_scale_move)) but it has no random " *
-        "effects")
+            "effects"
+    )
     fit.tau0_update in (:translation, :conditional, :none) || _throw_corrupt(
-        "a BCFFit's tau0_update is $(repr(fit.tau0_update))")
+        "a BCFFit's tau0_update is $(repr(fit.tau0_update))"
+    )
     (fit.tau0 === nothing) == (fit.tau0_update === :none) || _throw_corrupt(
         "a BCFFit's tau0_update $(repr(fit.tau0_update)) does not match its " *
-        (fit.tau0 === nothing ? "absent" : "sampled") * " treatment intercept")
+            (fit.tau0 === nothing ? "absent" : "sampled") * " treatment intercept"
+    )
     # The ridge translation with random slopes on the treatment (fit format
     # 14) ran only with random effects and a direction, which the detection
     # rerun on the stored basis, treatment and coding flag must find.
     fit.rfx_translation in (:translation, :span, :none) || _throw_corrupt(
-        "a BCFFit's rfx_translation is $(repr(fit.rfx_translation))")
+        "a BCFFit's rfx_translation is $(repr(fit.rfx_translation))"
+    )
     # The directions the column span adds (fit format 16), rerun on the
     # stored basis, treatment and coding flag when a record says `:span`.
     function span_added()
@@ -1012,67 +1122,85 @@ function _check_loaded(fit::BCFFit)
         q = fit.treatment_columns == 0 ? 1 : fit.treatment_columns
         length(fit.treatment) == n * q || _throw_corrupt(
             "a BCFFit's treatment has $(length(fit.treatment)) values for $n rows and " *
-            "$q columns")
-        return _bcf_span_directions(fit.rfx_basis, reshape(fit.treatment, n, q),
-            fit.adaptive_coding, :span)
+                "$q columns"
+        )
+        return _bcf_span_directions(
+            fit.rfx_basis, reshape(fit.treatment, n, q),
+            fit.adaptive_coding, :span
+        )
     end
     is_level(d) = all(iszero, view(d.a, 2:length(d.a)))
     if fit.rfx_translation === :span
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
-            "a BCFFit's rfx_translation is :span but it has no random effects")
+            "a BCFFit's rfx_translation is :span but it has no random effects"
+        )
         any(!is_level, span_added()) || _throw_corrupt(
             "a BCFFit's rfx_translation is :span but the column span of its random-effects " *
-            "basis adds no direction with a treatment part")
+                "basis adds no direction with a treatment part"
+        )
     end
     if fit.rfx_translation === :translation
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
-            "a BCFFit's rfx_translation is :translation but it has no random effects")
+            "a BCFFit's rfx_translation is :translation but it has no random effects"
+        )
         n = size(fit.rfx_basis, 1)
         q = fit.treatment_columns == 0 ? 1 : fit.treatment_columns
         length(fit.treatment) == n * q || _throw_corrupt(
             "a BCFFit's treatment has $(length(fit.treatment)) values for $n rows and " *
-            "$q columns")
+                "$q columns"
+        )
         B = reshape(fit.treatment, n, q)
         _bcf_rfx_ridge(fit.rfx_basis, B, fit.adaptive_coding) === nothing && _throw_corrupt(
             "a BCFFit's rfx_translation is :translation but no column of its random-effects " *
-            "basis gives a direction")
+                "basis gives a direction"
+        )
     end
     # The level translation (fit format 15) ran only with random effects and
     # an all-ones column of their basis, which the detection rerun on the
     # stored basis must find; the coding moves only with adaptive coding.
     fit.level_translation in (:translation, :span, :none) || _throw_corrupt(
-        "a BCFFit's level_translation is $(repr(fit.level_translation))")
+        "a BCFFit's level_translation is $(repr(fit.level_translation))"
+    )
     if fit.level_translation === :span
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
-            "a BCFFit's level_translation is :span but it has no random effects")
+            "a BCFFit's level_translation is :span but it has no random effects"
+        )
         _bcf_level_column(fit.rfx_basis) === nothing || _throw_corrupt(
             "a BCFFit's level_translation is :span but its random-effects basis has an " *
-            "all-ones column")
+                "all-ones column"
+        )
         any(is_level, span_added()) || _throw_corrupt(
             "a BCFFit's level_translation is :span but the column span of its random-effects " *
-            "basis adds no level direction")
+                "basis adds no level direction"
+        )
     end
     if fit.level_translation === :translation
         (fit.rfx_effects !== nothing && fit.rfx_basis !== nothing) || _throw_corrupt(
-            "a BCFFit's level_translation is :translation but it has no random effects")
+            "a BCFFit's level_translation is :translation but it has no random effects"
+        )
         _bcf_level_column(fit.rfx_basis) === nothing && _throw_corrupt(
             "a BCFFit's level_translation is :translation but its random-effects basis has " *
-            "no all-ones column")
+                "no all-ones column"
+        )
     end
-    fit.coding_update in (:scale_subspace_composed, :scale_subspace, :scale_shift_composed,
-        :scale_shift, :conditional, :none) ||
+    fit.coding_update in (
+        :scale_subspace_composed, :scale_subspace, :scale_shift_composed,
+        :scale_shift, :conditional, :none,
+    ) ||
         _throw_corrupt("a BCFFit's coding_update is $(repr(fit.coding_update))")
     (fit.coding_update === :none) == !fit.adaptive_coding || _throw_corrupt(
         "a BCFFit's coding_update $(repr(fit.coding_update)) does not match its " *
-        (fit.adaptive_coding ? "adaptive" : "fixed") * " coding")
+            (fit.adaptive_coding ? "adaptive" : "fixed") * " coding"
+    )
     # The composed coding moves (amendment 1, and with B3) run only with a
     # sampled treatment leaf scale.
     if fit.coding_update in (:scale_shift_composed, :scale_subspace_composed)
         scale = fit.half_normal_tau ? "a half-normal" :
-                fit.tau_leaf_variance === nothing ? "a fixed" : "a sampled"
+            fit.tau_leaf_variance === nothing ? "a fixed" : "a sampled"
         (fit.tau_leaf_variance !== nothing && !fit.half_normal_tau) || _throw_corrupt(
             "a BCFFit's coding_update is $(repr(fit.coding_update)) but its treatment " *
-            "leaf scale is $scale one, not sampled")
+                "leaf scale is $scale one, not sampled"
+        )
     end
     return nothing
 end
@@ -1120,7 +1248,8 @@ function _upgrade_added!(node, added_fields, version::Int)
                 for (name, value) in added
                     haskey(fields, name) && _throw_corrupt(
                         "a record older than version $version has the field " *
-                        "$(repr(name)) of $(node["type"])")
+                            "$(repr(name)) of $(node["type"])"
+                    )
                     # A default may depend on the record: it then takes the
                     # struct's node.
                     fields[name] = applicable(value, node) ? value(node) : value()
@@ -1161,11 +1290,11 @@ end
 # ─── Binary codec ───────────────────────────────────────────────────────────
 
 const _B_NOTHING, _B_FALSE, _B_TRUE, _B_INT, _B_FLOAT64, _B_FLOAT32 = 0x00, 0x01, 0x02,
-0x03, 0x04, 0x05
+    0x03, 0x04, 0x05
 const _B_STRING, _B_LIST, _B_DICT, _B_TYPED, _B_UINT64 = 0x06, 0x07, 0x08, 0x09, 0x0a
 const _B_ELTYPE_CODES = (Float64, Float32, Int64, Int32, UInt8, UInt16, UInt32, UInt64, Bool)
 
-_write_le(io::IO, x::Union{Int64,UInt64,Int32,UInt32,UInt16,UInt8,Float64,Float32}) =
+_write_le(io::IO, x::Union{Int64, UInt64, Int32, UInt32, UInt16, UInt8, Float64, Float32}) =
     write(io, htol(x))
 _write_le(io::IO, x::Bool) = write(io, UInt8(x))
 
@@ -1190,7 +1319,7 @@ function _write_binary(io::IO, x)
         for item in x
             _write_binary(io, item)
         end
-    elseif x isa Dict{String,Any}
+    elseif x isa Dict{String, Any}
         write(io, _B_DICT); _write_le(io, Int64(length(x)))
         for key in sort!(collect(keys(x)))
             _write_binary(io, key)
@@ -1232,12 +1361,12 @@ function _read_binary(io::IO)
         # Every element takes at least one byte, so a length beyond the bytes
         # left is damage, caught before anything is allocated.
         width = tag == _B_TYPED && 1 <= code <= length(_B_ELTYPE_CODES) ?
-                sizeof(_B_ELTYPE_CODES[code]) : 1
+            sizeof(_B_ELTYPE_CODES[code]) : 1
         n <= bytesavailable(io) ÷ width || _throw_corrupt("a length exceeds the record")
         tag == _B_STRING && return String(read(io, n))
         tag == _B_LIST && return Any[_read_binary(io) for _ in 1:n]
         if tag == _B_DICT
-            dict = Dict{String,Any}()
+            dict = Dict{String, Any}()
             for _ in 1:n
                 key = _read_binary(io)
                 key isa String || _throw_corrupt("a dictionary key is not a string")
@@ -1261,7 +1390,7 @@ function _read_json_document end
 # The text form of a float in a JSON record: its shortest decimal, which
 # parses back to the same value, or its bits in hexadecimal when it does not
 # (a NaN with a payload).
-function _json_float_string(x::F) where {F<:Union{Float64,Float32}}
+function _json_float_string(x::F) where {F <: Union{Float64, Float32}}
     s = string(x)
     parsed = tryparse(F, s)
     U = F === Float64 ? UInt64 : UInt32
@@ -1322,8 +1451,11 @@ function save_fit(io::IO, fit::_SavableFit; format = :binary)
         write(io, _BINARY_MAGIC)
         _write_binary(io, document)
     else
-        applicable(_write_json_document, io, document) || throw(ArgumentError(
-            "format = :json needs the JSON package: run `using JSON` first"))
+        applicable(_write_json_document, io, document) || throw(
+            ArgumentError(
+                "format = :json needs the JSON package: run `using JSON` first"
+            )
+        )
         _write_json_document(io, document)
     end
     return nothing
@@ -1360,8 +1492,8 @@ ERROR: ArgumentError: not a fit record: the data start with neither the binary m
 function load_fit(io::IO)
     bytes = read(io)
     if length(bytes) >= length(_BINARY_MAGIC) &&
-       view(bytes, 1:length(_BINARY_MAGIC)) == _BINARY_MAGIC
-        stream = IOBuffer(view(bytes, length(_BINARY_MAGIC)+1:length(bytes)))
+            view(bytes, 1:length(_BINARY_MAGIC)) == _BINARY_MAGIC
+        stream = IOBuffer(view(bytes, (length(_BINARY_MAGIC) + 1):length(bytes)))
         document = try
             _read_binary(stream)
         catch err
@@ -1373,12 +1505,18 @@ function load_fit(io::IO)
     end
     first_byte = findfirst(b -> !(b in (0x20, 0x09, 0x0a, 0x0d)), bytes)
     if first_byte !== nothing && bytes[first_byte] == UInt8('{')
-        applicable(_read_json_document, "") || throw(ArgumentError(
-            "this is a JSON fit record, which needs the JSON package: run `using JSON` first"))
+        applicable(_read_json_document, "") || throw(
+            ArgumentError(
+                "this is a JSON fit record, which needs the JSON package: run `using JSON` first"
+            )
+        )
         return _fit_from_document(_read_json_document(String(bytes)))
     end
-    throw(ArgumentError(
-        "not a fit record: the data start with neither the binary marker nor '{'"))
+    throw(
+        ArgumentError(
+            "not a fit record: the data start with neither the binary marker nor '{'"
+        )
+    )
 end
 
 load_fit(path::AbstractString) = open(load_fit, path, "r")

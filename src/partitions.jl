@@ -84,7 +84,7 @@ julia> state.splittable[2], state.splittable[3], state.ngrowable
 (false, true, 1)
 ```
 """
-mutable struct TreeState{T<:AbstractFloat}
+mutable struct TreeState{T <: AbstractFloat}
     tree::Tree{T}
     indices::Vector{Int32}
     first::Vector{Int32}
@@ -93,14 +93,16 @@ mutable struct TreeState{T<:AbstractFloat}
     splittable::Vector{Bool}
     ngrowable::Int
 
-    global function _tree_state_unchecked(tree::Tree{T}, n::Int) where {T<:AbstractFloat}
+    global function _tree_state_unchecked(tree::Tree{T}, n::Int) where {T <: AbstractFloat}
         cap = _capacity(tree)
-        return new{T}(tree, collect(Int32(1):Int32(n)), zeros(Int32, cap), zeros(Int32, cap),
-            fill(_empty_leaf_stats(T), cap), fill(false, cap), 0)
+        return new{T}(
+            tree, collect(Int32(1):Int32(n)), zeros(Int32, cap), zeros(Int32, cap),
+            fill(_empty_leaf_stats(T), cap), fill(false, cap), 0
+        )
     end
 end
 
-@inline _empty_leaf_stats(::Type{T}) where {T<:AbstractFloat} =
+@inline _empty_leaf_stats(::Type{T}) where {T <: AbstractFloat} =
     _leaf_stats_unchecked(0, zero(T), zero(T), zero(T), zero(T))
 
 # A binary tree whose leaves each hold at least one of `n` rows has at most
@@ -116,8 +118,11 @@ end
 
 function _check_state_inputs(data::BARTData, prior::TreePrior)
     n, p = size(data.bins)
-    n <= typemax(Int32) || throw(ArgumentError(
-        "the number of training rows must be at most $(typemax(Int32)), got $n"))
+    n <= typemax(Int32) || throw(
+        ArgumentError(
+            "the number of training rows must be at most $(typemax(Int32)), got $n"
+        )
+    )
     _check_prior_weights(prior, p)
     return n
 end
@@ -133,9 +138,12 @@ end
 function TreeState(tree::Tree{T}, data::BARTData, prior::TreePrior) where {T}
     # One method with an explicit check: a second, more general method for
     # the mismatch would be preferred by dispatch over a diagonal signature.
-    data isa BARTData{T} || throw(ArgumentError(
-        "the tree and the data must have the same float type, got $(typeof(tree)) and " *
-        "$(typeof(data))"))
+    data isa BARTData{T} || throw(
+        ArgumentError(
+            "the tree and the data must have the same float type, got $(typeof(tree)) and " *
+                "$(typeof(data))"
+        )
+    )
     n = _check_state_inputs(data, prior)
     _check_tree_rules(tree, data.cutpoints)
     state = _tree_state_unchecked(copy(tree), n)
@@ -144,9 +152,11 @@ function TreeState(tree::Tree{T}, data::BARTData, prior::TreePrior) where {T}
 end
 
 function Base.show(io::IO, state::TreeState{T}) where {T}
-    print(io, "TreeState{", T, "}(", length(state.indices), " observations, ",
+    print(
+        io, "TreeState{", T, "}(", length(state.indices), " observations, ",
         state.tree.nleaves, " leaves, ", state.ngrowable, " growable, ",
-        state.tree.ncherries, " prunable, ", tree_key(state.tree), ")")
+        state.tree.ncherries, " prunable, ", tree_key(state.tree), ")"
+    )
     return nothing
 end
 
@@ -155,13 +165,13 @@ function _sync_capacity!(state::TreeState{T}) where {T}
     old = length(state.first)
     cap > old || return state
     resize!(state.first, cap)
-    state.first[old+1:cap] .= 0
+    state.first[(old + 1):cap] .= 0
     resize!(state.count, cap)
-    state.count[old+1:cap] .= 0
+    state.count[(old + 1):cap] .= 0
     resize!(state.stats, cap)
-    state.stats[old+1:cap] .= Ref(_empty_leaf_stats(T))
+    state.stats[(old + 1):cap] .= Ref(_empty_leaf_stats(T))
     resize!(state.splittable, cap)
-    state.splittable[old+1:cap] .= false
+    state.splittable[(old + 1):cap] .= false
     return state
 end
 
@@ -172,7 +182,7 @@ end
 
 @inline function _node_rows(state::TreeState, node::Integer)
     first = Int(state.first[node])
-    return view(state.indices, first:first+Int(state.count[node])-1)
+    return view(state.indices, first:(first + Int(state.count[node]) - 1))
 end
 
 # ─── Legal rules ────────────────────────────────────────────────────────────
@@ -198,8 +208,10 @@ end
 
 # First legal cutpoint index and number of legal cutpoints of variable `v`
 # for the rows `rows`. `hist` is scratch of length (largest grid + 1).
-function _legal_cut_range(bins::AbstractMatrix, v::Integer, rows, m::Int,
-    hist::Vector{Int32})
+function _legal_cut_range(
+        bins::AbstractMatrix, v::Integer, rows, m::Int,
+        hist::Vector{Int32}
+    )
     length(rows) >= 2 * m || return (0, 0)
     lo = typemax(Int)
     hi = -1
@@ -212,21 +224,21 @@ function _legal_cut_range(bins::AbstractMatrix, v::Integer, rows, m::Int,
     # With one row required on each side the order statistics are the extremes.
     m == 1 && return (lo + 1, hi - lo)
     for b in lo:hi
-        hist[b+1] = 0
+        hist[b + 1] = 0
     end
     for i in rows
-        hist[Int(bins[i, v])+1] += Int32(1)
+        hist[Int(bins[i, v]) + 1] += Int32(1)
     end
     # At least `2m` rows lie in `lo:hi`, so both scans stop inside it.
     below = 0
     while true
-        below += hist[lo+1]
+        below += hist[lo + 1]
         below >= m && break
         lo += 1
     end
     above = 0
     while true
-        above += hist[hi+1]
+        above += hist[hi + 1]
         above >= m && break
         hi -= 1
     end
@@ -236,8 +248,10 @@ end
 # The legal range of variable `v` under the policies of `prior`: the rows'
 # count `min_leaf_n` and, with an arm-count rule (XBCF-GP's `Nmin`, design
 # note specs/xbcf-gp), the count of each arm as well.
-@inline function _legal_cut_range(bins::AbstractMatrix, v::Integer, rows, prior::TreePrior,
-    hist::Vector{Int32})
+@inline function _legal_cut_range(
+        bins::AbstractMatrix, v::Integer, rows, prior::TreePrior,
+        hist::Vector{Int32}
+    )
     rule = prior.arm_rule
     rule === nothing && return _legal_cut_range(bins, v, rows, prior.min_leaf_n, hist)
     return _arm_cut_range(bins, v, rows, prior.min_leaf_n, rule, hist)
@@ -248,8 +262,10 @@ end
 # `(1, 0)` (an empty range) when fewer than `2m` rows are kept. As in
 # `_legal_cut_range`, at least `m` of the kept rows go left at cutpoint `k`
 # exactly when `k >= lo + 1`, and at least `m` go right exactly when `k <= hi`.
-function _kept_order_bins(keep, bins::AbstractMatrix, v::Integer, rows, m::Int,
-    hist::Vector{Int32})
+function _kept_order_bins(
+        keep, bins::AbstractMatrix, v::Integer, rows, m::Int,
+        hist::Vector{Int32}
+    )
     lo = typemax(Int)
     hi = -1
     count = 0
@@ -263,20 +279,20 @@ function _kept_order_bins(keep, bins::AbstractMatrix, v::Integer, rows, m::Int,
     count >= 2 * m || return (1, 0)
     hi > lo || return (1, 0)
     for b in lo:hi
-        hist[b+1] = 0
+        hist[b + 1] = 0
     end
     for i in rows
-        keep(i) && (hist[Int(bins[i, v])+1] += Int32(1))
+        keep(i) && (hist[Int(bins[i, v]) + 1] += Int32(1))
     end
     below = 0
     while true
-        below += hist[lo+1]
+        below += hist[lo + 1]
         below >= m && break
         lo += 1
     end
     above = 0
     while true
-        above += hist[hi+1]
+        above += hist[hi + 1]
         above >= m && break
         hi -= 1
     end
@@ -287,8 +303,10 @@ end
 # rows and at least `rule.min_n` rows of each arm. Each condition is a
 # contiguous range of cutpoint indices (the counts on the left only grow with
 # the index), so the legal set is their intersection, again contiguous.
-function _arm_cut_range(bins::AbstractMatrix, v::Integer, rows, m::Int, rule::_ArmRule,
-    hist::Vector{Int32})
+function _arm_cut_range(
+        bins::AbstractMatrix, v::Integer, rows, m::Int, rule::_ArmRule,
+        hist::Vector{Int32}
+    )
     treated = rule.treated
     lo, hi = _kept_order_bins(Returns(true), bins, v, rows, m, hist)
     hi > lo || return (0, 0)
@@ -304,8 +322,10 @@ end
 
 # Whether the node with rows `rows` at `depth` has any legal rule: `A_u` is
 # nonempty. Stops at the first variable that has one.
-function _has_legal_rule(bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer,
-    hist::Vector{Int32})
+function _has_legal_rule(
+        bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer,
+        hist::Vector{Int32}
+    )
     _depth_permits(prior, depth) || return false
     m = prior.min_leaf_n
     length(rows) >= 2 * m || return false
@@ -362,8 +382,10 @@ end
 # the number of variables in `V_u` and their total weight (`_weight_total`).
 # A variable of weight zero is excluded explicitly (AGENTS.md), with count
 # zero.
-function _enumerate_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer)
+function _enumerate_legal!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer
+    )
     m = prior.min_leaf_n
     open = _depth_permits(prior, depth) && length(rows) >= 2 * m
     nvariables = 0
@@ -395,8 +417,10 @@ end
 # are the same, so the sampler's output is unchanged. Under `min_leaf_n > 1`
 # and the globally conditioned prior the full enumeration is used.
 
-function _enumerate_legal_lazy!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer)
+function _enumerate_legal_lazy!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, depth::Integer
+    )
     (prior.min_leaf_n == 1 && prior.arm_rule === nothing) ||
         return _enumerate_legal!(legal_first, legal_count, hist, bins, rows, prior, depth)
     open = _depth_permits(prior, depth) && length(rows) >= 2
@@ -412,8 +436,10 @@ end
 
 # Compute the range of variable `v` if `_enumerate_legal_lazy!` left it
 # unresolved; otherwise nothing changes.
-@inline function _resolve_legal!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, v::Integer)
+@inline function _resolve_legal!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}, bins::AbstractMatrix, rows, prior::TreePrior, v::Integer
+    )
     (legal_count[v] > 0 && legal_first[v] == 0) || return nothing
     first, count = _legal_cut_range(bins, v, rows, prior, hist)
     legal_first[v] = first
@@ -422,12 +448,16 @@ end
 end
 
 # `_enumerate_node!` with the lazy enumeration under the default policy.
-@inline function _enumerate_node_lazy!(legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
-    ncuts::Vector{Int32}, tree::Tree, node::Integer, rows, prior::TreePrior)
+@inline function _enumerate_node_lazy!(
+        legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
+        ncuts::Vector{Int32}, tree::Tree, node::Integer, rows, prior::TreePrior
+    )
     prior.grid && return _enumerate_grid!(legal_first, legal_count, ncuts, tree, node, prior)
-    return _enumerate_legal_lazy!(legal_first, legal_count, hist, bins, rows, prior,
-        tree.depth[node])
+    return _enumerate_legal_lazy!(
+        legal_first, legal_count, hist, bins, rows, prior,
+        tree.depth[node]
+    )
 end
 
 _histogram_scratch(data::BARTData) = zeros(Int32, maximum(length, data.cutpoints; init = 0) + 1)
@@ -452,18 +482,24 @@ _grid_sizes(data::BARTData) = Int32[length(c) for c in data.cutpoints]
 # Fill `legal_first[v]` and `legal_count[v]` with the eligible range of every
 # variable at `node` and return the number of variables that have one and the
 # sum of their weights, as `_enumerate_legal!` does for the default policy.
-_enumerate_grid!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    ncuts::Vector{Int32}, tree::Tree, node::Integer, prior::TreePrior) =
-    _enumerate_grid_rules!(legal_first, legal_count, ncuts, tree, tree.variable,
-        tree.cutpoint, node, prior)
+_enumerate_grid!(
+    legal_first::Vector{Int32}, legal_count::Vector{Int32},
+    ncuts::Vector{Int32}, tree::Tree, node::Integer, prior::TreePrior
+) =
+    _enumerate_grid_rules!(
+    legal_first, legal_count, ncuts, tree, tree.variable,
+    tree.cutpoint, node, prior
+)
 
 # The same with the rules of the tree read from `variable` and `cutpoint`
 # (indexed by node id) instead of the tree's own arrays: the change and swap
 # proposals evaluate the eligible rules of a tree that differs from the
 # current one in the rules of some nodes but not in its shape.
-function _enumerate_grid_rules!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    ncuts::Vector{Int32}, tree::Tree, variable::Vector{Int32}, cutpoint::Vector{Int32},
-    node::Integer, prior::TreePrior)
+function _enumerate_grid_rules!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        ncuts::Vector{Int32}, tree::Tree, variable::Vector{Int32}, cutpoint::Vector{Int32},
+        node::Integer, prior::TreePrior
+    )
     # `legal_count` holds the last eligible index until the final loop.
     for v in eachindex(ncuts)
         legal_first[v] = 1
@@ -499,20 +535,26 @@ end
 
 # The rules that are eligible at `node` under the policy of `prior`. `rows`
 # are the training rows of the node, which only the default policy reads.
-@inline function _enumerate_node!(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32}, bins::AbstractMatrix, ncuts::Vector{Int32}, tree::Tree,
-    node::Integer, rows, prior::TreePrior)
+@inline function _enumerate_node!(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}, bins::AbstractMatrix, ncuts::Vector{Int32}, tree::Tree,
+        node::Integer, rows, prior::TreePrior
+    )
     prior.grid && return _enumerate_grid!(legal_first, legal_count, ncuts, tree, node, prior)
-    return _enumerate_legal!(legal_first, legal_count, hist, bins, rows, prior,
-        tree.depth[node])
+    return _enumerate_legal!(
+        legal_first, legal_count, hist, bins, rows, prior,
+        tree.depth[node]
+    )
 end
 
 # Whether the two children that the rule `(variable, cutpoint)` would give a
 # node have an eligible rule, under the globally conditioned prior, from the
 # enumeration of the node itself in `legal_first` and `legal_count`. A child
 # keeps every other variable's range and one side of the split variable's.
-function _grid_children_splittable(legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    prior::TreePrior, child_depth::Integer, variable::Integer, cutpoint::Integer)
+function _grid_children_splittable(
+        legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        prior::TreePrior, child_depth::Integer, variable::Integer, cutpoint::Integer
+    )
     _depth_permits(prior, child_depth) || return (false, false)
     other = false
     for v in eachindex(legal_count)
@@ -531,8 +573,10 @@ end
 # weight of every variable that has a cutpoint in its grid, at every node;
 # otherwise it is the weight of the variables eligible at the node,
 # `eligible_sum`.
-@inline function _prior_weight_sum(prior::TreePrior, ncuts::Vector{Int32},
-    eligible_sum::Float64)
+@inline function _prior_weight_sum(
+        prior::TreePrior, ncuts::Vector{Int32},
+        eligible_sum::Float64
+    )
     prior.all_variables || return eligible_sum
     lw = prior.log_weights
     lw === nothing || return _log_sum_weights(lw, ncuts)
@@ -556,8 +600,11 @@ function _in_support(state::TreeState, prior::TreePrior)
     return true
 end
 
-@noinline _throw_state_node(node) = throw(ArgumentError(
-    "node must be the id of a node in use in the tree of the state, got $(repr(node))"))
+@noinline _throw_state_node(node) = throw(
+    ArgumentError(
+        "node must be the id of a node in use in the tree of the state, got $(repr(node))"
+    )
+)
 
 """
     legal_rules(state::TreeState, data::BARTData, prior::TreePrior, node)
@@ -615,13 +662,15 @@ function legal_rules(state::TreeState, data::BARTData, prior::TreePrior, node::I
     _check_prior_weights(prior, p)
     legal_first = zeros(Int32, p)
     legal_count = zeros(Int32, p)
-    _enumerate_node!(legal_first, legal_count, _histogram_scratch(data), data.bins,
-        _grid_sizes(data), state.tree, node, _node_rows(state, node), prior)
+    _enumerate_node!(
+        legal_first, legal_count, _histogram_scratch(data), data.bins,
+        _grid_sizes(data), state.tree, node, _node_rows(state, node), prior
+    )
     rules = @NamedTuple{variable::Int, cutpoints::UnitRange{Int}}[]
     for v in 1:p
         legal_count[v] > 0 || continue
         first = Int(legal_first[v])
-        push!(rules, (variable = v, cutpoints = first:first+Int(legal_count[v])-1))
+        push!(rules, (variable = v, cutpoints = first:(first + Int(legal_count[v]) - 1)))
     end
     return rules
 end
@@ -633,8 +682,9 @@ function _passes_through(tree::Tree, bins::AbstractMatrix, i::Integer, node::Int
         current == node && return true
         _is_leaf(tree, current) && return false
         current = _routes_left(bins[i, tree.variable[current]], tree.cutpoint[current]) ?
-                  tree.left[current] : tree.right[current]
+            tree.left[current] : tree.right[current]
     end
+    return
 end
 
 """
@@ -677,18 +727,25 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
     _depth_permits(prior, tree.depth[node]) || return rules
     if prior.grid
         # The path from the root: (variable, cutpoint, went left) per step.
-        steps = Tuple{Int,Int,Bool}[]
+        steps = Tuple{Int, Int, Bool}[]
         child = Int32(node)
         while tree.parent[child] != NO_NODE
             parent = tree.parent[child]
-            pushfirst!(steps, (Int(tree.variable[parent]), Int(tree.cutpoint[parent]),
-                tree.left[parent] == child))
+            pushfirst!(
+                steps, (
+                    Int(tree.variable[parent]), Int(tree.cutpoint[parent]),
+                    tree.left[parent] == child,
+                )
+            )
             child = parent
         end
         for v in 1:p
             _has_weight(prior, v) || continue
-            eligible = [k for k in eachindex(data.cutpoints[v]) if all(
-                step -> step[1] != v || (step[3] ? k < step[2] : k > step[2]), steps)]
+            eligible = [
+                k for k in eachindex(data.cutpoints[v]) if all(
+                        step -> step[1] != v || (step[3] ? k < step[2] : k > step[2]), steps
+                    )
+            ]
             isempty(eligible) || push!(rules, (variable = v, cutpoints = eligible))
         end
         return rules
@@ -705,8 +762,10 @@ function legal_rules_reference(tree::Tree, data::BARTData, prior::TreePrior, nod
             if ok && rule !== nothing
                 # Each arm's rows in each child.
                 for arm in (false, true)
-                    left = count(i -> rule.treated[i] == arm &&
-                                      _routes_left(data.bins[i, v], k), rows)
+                    left = count(
+                        i -> rule.treated[i] == arm &&
+                            _routes_left(data.bins[i, v], k), rows
+                    )
                     right = count(i -> rule.treated[i] == arm, rows) - left
                     ok &= left >= rule.min_n && right >= rule.min_n
                 end
@@ -732,15 +791,17 @@ end
 # row itself at the meeting point, overwrites it. The right rows end up in
 # reverse order and are reversed in place. The result is the same as that of
 # two branching passes.
-function _split_into!(scratch::Vector{Int32}, indices::Vector{Int32}, first::Int, count::Int,
-    bins::AbstractMatrix, variable::Integer, cutpoint::Integer)
+function _split_into!(
+        scratch::Vector{Int32}, indices::Vector{Int32}, first::Int, count::Int,
+        bins::AbstractMatrix, variable::Integer, cutpoint::Integer
+    )
     nleft = 0
     nright = 0
-    for position in first:first+count-1
+    for position in first:(first + count - 1)
         i = indices[position]
         left = _routes_left(bins[i, variable], cutpoint)
-        scratch[nleft+1] = i
-        scratch[count-nright] = i
+        scratch[nleft + 1] = i
+        scratch[count - nright] = i
         nleft += left
         nright += !left
     end
@@ -757,8 +818,10 @@ end
 # ascending. (M6 measured a branch-free form and kept this one: the
 # branch-free loop is bound by the latency of its dependent loads and took
 # twice as long on Apple M3.)
-function _merge_into!(scratch::Vector{Int32}, indices::Vector{Int32},
-    first_a::Int, count_a::Int, first_b::Int, count_b::Int)
+function _merge_into!(
+        scratch::Vector{Int32}, indices::Vector{Int32},
+        first_a::Int, count_a::Int, first_b::Int, count_b::Int
+    )
     a, b = first_a, first_b
     end_a, end_b = first_a + count_a, first_b + count_b
     filled = 0
@@ -787,9 +850,11 @@ end
 
 # Make the leaf `node` internal. `scratch[1:count[node]]` holds its rows as
 # `_split_into!` leaves them. Used by `commit!` and by prior simulation.
-function _apply_grow!(state::TreeState{T}, node::Int32, variable::Integer, cutpoint::Integer,
-    scratch::Vector{Int32}, nleft::Int, left_splittable::Bool, right_splittable::Bool,
-    left_stats::LeafSufficientStats{T}, right_stats::LeafSufficientStats{T}) where {T}
+function _apply_grow!(
+        state::TreeState{T}, node::Int32, variable::Integer, cutpoint::Integer,
+        scratch::Vector{Int32}, nleft::Int, left_splittable::Bool, right_splittable::Bool,
+        left_stats::LeafSufficientStats{T}, right_stats::LeafSufficientStats{T}
+    ) where {T}
     first = Int(state.first[node])
     count = Int(state.count[node])
     copyto!(state.indices, first, scratch, 1, count)
@@ -810,8 +875,10 @@ end
 
 # Make the cherry `node` a leaf. `scratch` holds its rows merged in
 # increasing order.
-function _apply_prune!(state::TreeState{T}, node::Int32, scratch::Vector{Int32},
-    node_stats::LeafSufficientStats{T}) where {T}
+function _apply_prune!(
+        state::TreeState{T}, node::Int32, scratch::Vector{Int32},
+        node_stats::LeafSufficientStats{T}
+    ) where {T}
     tree = state.tree
     l, r = tree.left[node], tree.right[node]
     first = Int(state.first[l])
@@ -848,18 +915,24 @@ function _build_partition!(state::TreeState{T}, data::BARTData, prior::TreePrior
         # The rows of `node` are ascending here: its range has not been
         # partitioned yet.
         state.splittable[node] = prior.grid ?
-                                 _enumerate_grid!(grid_first, grid_count, ncuts, tree, node,
-            prior)[1] > 0 :
-                                 _has_legal_rule(bins, _node_rows(state, node), prior,
-            tree.depth[node], hist)
+            _enumerate_grid!(
+                grid_first, grid_count, ncuts, tree, node,
+                prior
+            )[1] > 0 :
+            _has_legal_rule(
+                bins, _node_rows(state, node), prior,
+                tree.depth[node], hist
+            )
         if _is_leaf(tree, node)
             state.ngrowable += state.splittable[node]
             continue
         end
         first = Int(state.first[node])
         count = Int(state.count[node])
-        nleft = _split_into!(scratch, state.indices, first, count, bins,
-            tree.variable[node], tree.cutpoint[node])
+        nleft = _split_into!(
+            scratch, state.indices, first, count, bins,
+            tree.variable[node], tree.cutpoint[node]
+        )
         copyto!(state.indices, first, scratch, 1, count)
         l, r = tree.left[node], tree.right[node]
         state.first[l] = first
@@ -874,8 +947,11 @@ end
 
 # ─── Sufficient statistics ──────────────────────────────────────────────────
 
-@noinline _throw_residual_length(n, received) = throw(ArgumentError(
-    "the residual vector must have one element per training row ($n), got length $received"))
+@noinline _throw_residual_length(n, received) = throw(
+    ArgumentError(
+        "the residual vector must have one element per training row ($n), got length $received"
+    )
+)
 
 """
     refresh_leaf_stats!(state::TreeState, r::AbstractVector, weights = nothing) -> state
@@ -910,8 +986,10 @@ julia> state.stats[2].n, state.stats[2].sum, state.stats[3].sum
 (2, -1.5, 1.5)
 ```
 """
-function refresh_leaf_stats!(state::TreeState{T}, r::AbstractVector{T},
-    weights::Union{Nothing,AbstractVector{T}} = nothing) where {T}
+function refresh_leaf_stats!(
+        state::TreeState{T}, r::AbstractVector{T},
+        weights::Union{Nothing, AbstractVector{T}} = nothing
+    ) where {T}
     length(r) == length(state.indices) ||
         _throw_residual_length(length(state.indices), length(r))
     (weights === nothing || isempty(weights) || length(weights) == length(r)) ||
@@ -969,9 +1047,11 @@ ERROR: node 1 owns 3 rows but 4 are routed to it
 [...]
 ```
 """
-function validate_state(state::TreeState{T}, data::BARTData{T}, prior::TreePrior,
-    r::Union{Nothing,AbstractVector} = nothing,
-    weights::Union{Nothing,AbstractVector} = nothing) where {T}
+function validate_state(
+        state::TreeState{T}, data::BARTData{T}, prior::TreePrior,
+        r::Union{Nothing, AbstractVector} = nothing,
+        weights::Union{Nothing, AbstractVector} = nothing
+    ) where {T}
     unit = weights === nothing || isempty(weights)
     tree = state.tree
     validate_tree(tree)
@@ -998,7 +1078,8 @@ function validate_state(state::TreeState{T}, data::BARTData{T}, prior::TreePrior
         if _is_leaf(tree, node)
             rows = routed[node]
             state.count[node] == length(rows) || error(
-                "node $node owns $(state.count[node]) rows but $(length(rows)) are routed to it")
+                "node $node owns $(state.count[node]) rows but $(length(rows)) are routed to it"
+            )
             (state.count[node] == 0 || 1 <= state.first[node] <= n - state.count[node] + 1) ||
                 error("node $node has the range start $(state.first[node])")
             _node_rows(state, node) == rows ||
@@ -1006,16 +1087,19 @@ function validate_state(state::TreeState{T}, data::BARTData{T}, prior::TreePrior
             ngrowable += legal
             if r !== nothing
                 expected = unit ? leaf_sufficient_stats(r, rows) :
-                           leaf_sufficient_stats(r, rows; weights = weights)
+                    leaf_sufficient_stats(r, rows; weights = weights)
                 state.stats[node] === expected || error(
                     "the cached statistics of leaf $node are $(state.stats[node]), " *
-                    "recomputed $expected")
+                        "recomputed $expected"
+                )
             end
         else
             l, rgt = tree.left[node], tree.right[node]
-            (state.first[node] == state.first[l] &&
-             state.first[rgt] == state.first[l] + state.count[l] &&
-             state.count[node] == state.count[l] + state.count[rgt]) ||
+            (
+                state.first[node] == state.first[l] &&
+                    state.first[rgt] == state.first[l] + state.count[l] &&
+                    state.count[node] == state.count[l] + state.count[rgt]
+            ) ||
                 error("the range of node $node is not its children's ranges in sequence")
         end
     end

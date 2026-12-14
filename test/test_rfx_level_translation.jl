@@ -38,8 +38,10 @@ using Random: Xoshiro, randperm
 const RL_Z = 5.0
 
 function rl_report(label, z)
-    REFERENCE_MODE.progress && println(stderr, "  rfx level translation, ", label, ": ",
-        z isa Real ? round(z; sigdigits = 3) : z)
+    REFERENCE_MODE.progress && println(
+        stderr, "  rfx level translation, ", label, ": ",
+        z isa Real ? round(z; sigdigits = 3) : z
+    )
     return nothing
 end
 
@@ -61,7 +63,7 @@ const RL_OMZ_Z = hcat(1 .- RL_ZB, RL_ZB)
 # The working parameters away from 0 and +-1, the effects recomputed.
 function rl_fix_alpha!(st, effects)
     for j in eachindex(st.alpha)
-        if abs(st.alpha[j]) < 0.05 || abs(abs(st.alpha[j]) - 1) < 1e-3
+        if abs(st.alpha[j]) < 0.05 || abs(abs(st.alpha[j]) - 1) < 1.0e-3
             st.alpha[j] = isodd(j) ? 0.7 : -1.3
         end
     end
@@ -83,8 +85,10 @@ end
 # A chain of `bart_random_effects` on the six-row problem in a state with
 # unequal leaf counts.
 function rl_rfx_chain(W; weights = nothing, seed = 3, ntrees = 3, rule = :span, kw...)
-    prep = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = W, ntrees, max_depth = 3, weights,
-        rfx_shape = 2.0, seed, _rfx_level_rule = rule, kw...)
+    prep = BART._rfx_prepare(
+        RL_X, RL_Y, RL_G; basis = W, ntrees, max_depth = 3, weights,
+        rfx_shape = 2.0, seed, _rfx_level_rule = rule, kw...
+    )
     ch = BART._rfx_new_chain(prep, 1)
     @test rl_unequal!(() -> BART._rfx_sweep!(ch), ch.sampler.trees)
     rl_fix_alpha!(ch.st, ch.effects)
@@ -95,8 +99,10 @@ end
 # A composite chain on the six-row problem in a state with unequal leaf
 # counts (and alpha away from 0 and +-1).
 function rl_composite_chain(; seed = 5, kw...)
-    opts = merge((groups = RL_G, ntrees = 3, max_depth = 3, rfx_shape = 2.0, seed = seed),
-        (; kw...))
+    opts = merge(
+        (groups = RL_G, ntrees = 3, max_depth = 3, rfx_shape = 2.0, seed = seed),
+        (; kw...)
+    )
     prep = BART._composite_prepare(RL_X, RL_Y, 1; opts...)
     ch = BART._CompositeChain(prep.spec, prep.first)
     @test rl_unequal!(() -> BART._composite_sweep!(ch), ch.mean.trees)
@@ -121,8 +127,12 @@ function rl_forest(s, values)
     end
     return f
 end
-rl_effects(st, xi) = [sum(st.basis[i, j] * st.alpha[j] * xi[j, st.group[i]]
-                          for j in axes(xi, 1)) for i in eachindex(st.group)]
+rl_effects(st, xi) = [
+    sum(
+        st.basis[i, j] * st.alpha[j] * xi[j, st.group[i]]
+            for j in axes(xi, 1)
+    ) for i in eachindex(st.group)
+]
 
 # The dense coordinates of the move (every leaf of every tree, a p-block
 # each; xi[j, g]), their prior precision Lam_0, D and the point x.
@@ -137,7 +147,7 @@ function rl_dense(s, st, ridge, w)
     D = zeros(dim, d)
     x = zeros(dim)
     for (b, (t, l)) in enumerate(blocks)
-        rows = p*(b-1)+1:p*b
+        rows = (p * (b - 1) + 1):(p * b)
         Lam[rows, rows] = Sinv
         D[rows, :] = w[t] .* ridge.A
         x[rows] = rl_leaf(s, t, l)
@@ -162,21 +172,21 @@ function rl_move_check(s, st, effects, partial, ridge; ystar, lambda, v)
     w, h, level, Sinv = BART._rfx_forest_level(s)
     L = rl_counts(s.trees)
     @test length(unique(L)) > 1 && maximum(L) >= 3
-    @test w ≈ (1 ./ L) ./ sum(1 ./ L) rtol = 1e-14
-    @test h ≈ 1 / sum(1 ./ L) rtol = 1e-14
+    @test w ≈ (1 ./ L) ./ sum(1 ./ L) rtol = 1.0e-14
+    @test h ≈ 1 / sum(1 ./ L) rtol = 1.0e-14
     @test all(a -> !(a in (-1.0, 0.0, 1.0)), st.alpha)
     P, r = BART._rfx_ridge_conditional(ridge.A, ridge.U, Sinv, h, level, st)
     dense = rl_dense(s, st, ridge, w)
     Pd = dense.D' * dense.Lam * dense.D
     rd = -(dense.D' * dense.Lam * dense.x)
-    @test P ≈ Pd rtol = 1e-12
-    @test isapprox(r, rd; rtol = 1e-12, atol = 1e-12 * max(1.0, maximum(abs, rd)))
+    @test P ≈ Pd rtol = 1.0e-12
+    @test isapprox(r, rd; rtol = 1.0e-12, atol = 1.0e-12 * max(1.0, maximum(abs, rd)))
     m = P \ r
     k, G = size(st.xi)
     function logpi(c)
         x = dense.x .+ dense.D * c
-        values = [x[dense.p*(b-1)+1:dense.p*b] for b in eachindex(dense.blocks)]
-        xi = [x[dense.off+(j-1)*G+g] for j in 1:k, g in 1:G]
+        values = [x[(dense.p * (b - 1) + 1):(dense.p * b)] for b in eachindex(dense.blocks)]
+        xi = [x[dense.off + (j - 1) * G + g] for j in 1:k, g in 1:G]
         resid = ystar .- rl_forest(s, values) .- rl_effects(st, xi)
         return -dot(x, dense.Lam * x) / 2 - sum(lambda .* resid .^ 2) / (2v)
     end
@@ -186,7 +196,7 @@ function rl_move_check(s, st, effects, partial, ridge; ystar, lambda, v)
     cs = vcat([zeros(d)], [2.0 .* randn(crng, d) for _ in 1:4])
     vals = [logpi(c) - lognormal(c) for c in cs]
     spread = maximum(abs.(vals .- vals[1]))
-    @test spread <= 1e-11 * max(1.0, abs(vals[1]))
+    @test spread <= 1.0e-11 * max(1.0, abs(vals[1]))
     return spread
 end
 
@@ -201,17 +211,19 @@ function rl_bookkeeping_bart(s, st, effects, partial, ridge, scale)
     BART._rfx_level_translate!(s, st, effects, partial, ridge)
     trees = rl_forest(s, [rl_leaf(s, t, l) for (t, l) in rl_blocks(s)])
     big = max(1.0, maximum(abs, before))
-    @test maximum(abs.(Float64.(s.target .- s.residual) .- trees)) <= 1e-12 * big
-    @test maximum(abs.(trees .+ effects .- before)) <= 1e-12 * big
+    @test maximum(abs.(Float64.(s.target .- s.residual) .- trees)) <= 1.0e-12 * big
+    @test maximum(abs.(trees .+ effects .- before)) <= 1.0e-12 * big
     @test effects == BART._rfx_effects!(zeros(length(effects)), st)
     for (t, state) in enumerate(s.trees)
         leafset = Set(BART.leaves(state.tree))
-        @test all(i -> i in leafset || state.tree.value[i] == values0[t][i],
-            eachindex(state.tree.value))
+        @test all(
+            i -> i in leafset || state.tree.value[i] == values0[t][i],
+            eachindex(state.tree.value)
+        )
     end
     @test s.magnitude >= maximum(abs, s.residual)
     BART.set_offset!(s, effects .* scale)
-    @test BART._check_residual!(s, false) <= 1e-12 * big
+    @test BART._check_residual!(s, false) <= 1.0e-12 * big
     return nothing
 end
 
@@ -243,11 +255,11 @@ function rl_iid(model, move!; N = 200_000, seed = 1)
         move!()
         z = F.U * (model.get() .- m)
         s[1:dim] = z
-        s[dim+1:2dim] = z .^ 2
-        s[2dim+1] = (sum(abs2, z) - dim) / sqrt(2dim)
+        s[(dim + 1):2dim] = z .^ 2
+        s[2dim + 1] = (sum(abs2, z) - dim) / sqrt(2dim)
         proj = Dw' * z
-        s[2dim+2:2dim+1+nd] = proj
-        s[2dim+2+nd:end] = proj .^ 2
+        s[(2dim + 2):(2dim + 1 + nd)] = proj
+        s[(2dim + 2 + nd):end] = proj .^ 2
         total .+= s
         total2 .+= s .^ 2
     end
@@ -269,33 +281,37 @@ function rl_rfx_model(s, st, ridge; ystar, lambda, v)
     p = dense.p
     Xd = zeros(n, length(dense.x))
     for (b, (t, l)) in enumerate(dense.blocks), i in BART._node_rows(s.trees[t], l)
-        Xd[i, p*(b-1)+1:p*b] = Z[i, :]
+        Xd[i, (p * (b - 1) + 1):(p * b)] = Z[i, :]
     end
     for i in 1:n, j in 1:k
-        Xd[i, dense.off+(j-1)*G+st.group[i]] = st.basis[i, j] * st.alpha[j]
+        Xd[i, dense.off + (j - 1) * G + st.group[i]] = st.basis[i, j] * st.alpha[j]
     end
     function set!(x)
         for (b, (t, l)) in enumerate(dense.blocks)
             if s isa BARTSampler
                 s.trees[t].tree.value[l] = x[b]
             else
-                s.coefficients[t][:, l] = x[p*(b-1)+1:p*b]
+                s.coefficients[t][:, l] = x[(p * (b - 1) + 1):(p * b)]
             end
         end
         for j in 1:k, g in 1:G
-            st.xi[j, g] = x[dense.off+(j-1)*G+g]
+            st.xi[j, g] = x[dense.off + (j - 1) * G + g]
         end
         return nothing
     end
-    get() = vcat([rl_leaf(s, t, l) for (t, l) in dense.blocks]...,
-        [st.xi[j, g] for j in 1:k for g in 1:G])
+    get() = vcat(
+        [rl_leaf(s, t, l) for (t, l) in dense.blocks]...,
+        [st.xi[j, g] for j in 1:k for g in 1:G]
+    )
     return (; Xd, Lam = dense.Lam, prec = lambda ./ v, ystar, D = dense.D, set!, get)
 end
 
 # Draw c from the level translation's conditional with `transform` applied
 # to its inputs, then apply the move with the given directions.
-function rl_rfx_move!(s, st, effects, partial, ridge; cond_ridge = ridge, tau2_factor = 1.0,
-    no_rfx_prior = false, xi_units = false)
+function rl_rfx_move!(
+        s, st, effects, partial, ridge; cond_ridge = ridge, tau2_factor = 1.0,
+        no_rfx_prior = false, xi_units = false
+    )
     w, h, level, Sinv = BART._rfx_forest_level(s)
     U = no_rfx_prior ? zeros(size(cond_ridge.U)) : cond_ridge.U
     saved = copy(st.alpha)
@@ -324,32 +340,34 @@ function rl_bcf_model(ch)
     for i in 1:n
         dense.n0 > 0 && (Xd[i, 1:q] = B[i, :])
         for j in 1:k
-            Xd[i, dense.n0+dense.nt+dense.nm+(j-1)*G+st.group[i]] = st.basis[i, j] * st.alpha[j]
+            Xd[i, dense.n0 + dense.nt + dense.nm + (j - 1) * G + st.group[i]] = st.basis[i, j] * st.alpha[j]
         end
     end
     for (b, (t, l)) in enumerate(dense.tblocks), i in BART._node_rows(tau.trees[t], l)
-        Xd[i, dense.n0+q*(b-1)+1:dense.n0+q*b] = B[i, :]
+        Xd[i, (dense.n0 + q * (b - 1) + 1):(dense.n0 + q * b)] = B[i, :]
     end
     for (b, (t, l)) in enumerate(dense.mblocks), i in BART._node_rows(mu.trees[t], l)
-        Xd[i, dense.n0+dense.nt+b] = 1.0
+        Xd[i, dense.n0 + dense.nt + b] = 1.0
     end
     function set!(x)
         dense.n0 > 0 && (ch.tau0 .= x[1:q])
         for (b, (t, l)) in enumerate(dense.tblocks)
-            tau.coefficients[t][:, l] = x[dense.n0+q*(b-1)+1:dense.n0+q*b]
+            tau.coefficients[t][:, l] = x[(dense.n0 + q * (b - 1) + 1):(dense.n0 + q * b)]
         end
         for (b, (t, l)) in enumerate(dense.mblocks)
-            mu.trees[t].tree.value[l] = x[dense.n0+dense.nt+b]
+            mu.trees[t].tree.value[l] = x[dense.n0 + dense.nt + b]
         end
         for j in 1:k, g in 1:G
-            st.xi[j, g] = x[dense.n0+dense.nt+dense.nm+(j-1)*G+g]
+            st.xi[j, g] = x[dense.n0 + dense.nt + dense.nm + (j - 1) * G + g]
         end
         return nothing
     end
-    get() = vcat(dense.n0 > 0 ? ch.tau0 : Float64[],
+    get() = vcat(
+        dense.n0 > 0 ? ch.tau0 : Float64[],
         [tau.coefficients[t][:, l] for (t, l) in dense.tblocks]...,
         [Float64(mu.trees[t].tree.value[l]) for (t, l) in dense.mblocks],
-        [st.xi[j, g] for j in 1:k for g in 1:G])
+        [st.xi[j, g] for j in 1:k for g in 1:G]
+    )
     prec = lm_lambda(ch) ./ tau.sigma2
     return (; Xd, Lam = dense.Lam, prec, ystar = copy(ch.ystar), D = dense.D, set!, get)
 end
@@ -363,8 +381,8 @@ function rl_bcf_span_move!(ch; modify = identity, block = 0)
     F, m, w, wm, = BART._bcf_span_conditional(ch; columns = mod)
     if block > 0
         P = Matrix(F)
-        P[1:block, block+1:end] .= 0.0
-        P[block+1:end, 1:block] .= 0.0
+        P[1:block, (block + 1):end] .= 0.0
+        P[(block + 1):end, 1:block] .= 0.0
         Fd = cholesky(Symmetric(P))
         r = Matrix(F) * m
         m = Fd \ r
@@ -397,10 +415,10 @@ function rl_b2_model(ch)
     end
     tau2 = Float64(mu.tau2)
     for (b, (t, l)) in enumerate(mblocks)
-        Lam[2+b, 2+b] = 1 / tau2
-        D[2+b, 2] = wm[t]
+        Lam[2 + b, 2 + b] = 1 / tau2
+        D[2 + b, 2] = wm[t]
         for i in BART._node_rows(mu.trees[t], l)
-            Xd[i, 2+b] = 1.0
+            Xd[i, 2 + b] = 1.0
         end
     end
     for j in 1:k, g in 1:G
@@ -409,7 +427,7 @@ function rl_b2_model(ch)
         D[row, 3] = level.u[j] / st.alpha[j]
     end
     for i in 1:n, j in 1:k
-        Xd[i, 2+nm+(j-1)*G+st.group[i]] = st.basis[i, j] * st.alpha[j]
+        Xd[i, 2 + nm + (j - 1) * G + st.group[i]] = st.basis[i, j] * st.alpha[j]
     end
     function set!(x)
         ch.coding .= x[1:2]
@@ -420,17 +438,19 @@ function rl_b2_model(ch)
             isempty(ch.tau0) || (ch.icpt_fit[i] = b * ch.tau0[1])
         end
         for (b, (t, l)) in enumerate(mblocks)
-            mu.trees[t].tree.value[l] = x[2+b]
+            mu.trees[t].tree.value[l] = x[2 + b]
         end
         ch.mu_fit .= lm_mu_trees(ch)
         for j in 1:k, g in 1:G
-            st.xi[j, g] = x[2+nm+(j-1)*G+g]
+            st.xi[j, g] = x[2 + nm + (j - 1) * G + g]
         end
         BART._rfx_effects!(ch.rfx_fit, st)
         return nothing
     end
-    get() = vcat(ch.coding, [Float64(mu.trees[t].tree.value[l]) for (t, l) in mblocks],
-        [st.xi[j, g] for j in 1:k for g in 1:G])
+    get() = vcat(
+        ch.coding, [Float64(mu.trees[t].tree.value[l]) for (t, l) in mblocks],
+        [st.xi[j, g] for j in 1:k for g in 1:G]
+    )
     prec = lm_lambda(ch) ./ tau.sigma2
     return (; Xd, Lam, prec, ystar = copy(ch.ystar), D, set!, get)
 end
@@ -452,15 +472,21 @@ function rl_stats(s, st, effects, ystar, lambda; probit = false, sampled = false
     p = length(level)
     for (t, state) in enumerate(s.trees)
         ls = collect(BART.leaves(state.tree))
-        push!(out, sum(dot(rl_leaf(s, t, l), Sinv * rl_leaf(s, t, l)) for l in ls) /
-                   (p * length(ls)))
+        push!(
+            out, sum(dot(rl_leaf(s, t, l), Sinv * rl_leaf(s, t, l)) for l in ls) /
+                (p * length(ls))
+        )
     end
     push!(out, dot(level, Sinv * level) / (h * p))
     G = size(st.xi, 2)
     for j in axes(st.xi, 1)
         xb = mean(view(st.xi, j, :))
-        append!(out, [st.alpha[j]^2, 1 / st.s[j], mean(abs2, view(st.xi, j, :)) / st.s[j],
-            xb^2 / (st.s[j] / G)])
+        append!(
+            out, [
+                st.alpha[j]^2, 1 / st.s[j], mean(abs2, view(st.xi, j, :)) / st.s[j],
+                xb^2 / (st.s[j] / G),
+            ]
+        )
         p == 1 && push!(out, level[1] * xb * sqrt(Sinv[1, 1] / (h * st.s[j] / G)))
     end
     sampled && append!(out, [Sinv[1, 1], Sinv[1, 1]^2])
@@ -478,8 +504,12 @@ function rl_exact(s, st; probit = false, sampled = false, shape = 2.0, scale = 1
         append!(out, [1.0, shape / scale, 1.0, 1.0])
         p == 1 && push!(out, 0.0)
     end
-    sampled && append!(out, ls_precision_moments(s.model.leaf_variance_shape,
-        s.model.leaf_variance_scale))
+    sampled && append!(
+        out, ls_precision_moments(
+            s.model.leaf_variance_shape,
+            s.model.leaf_variance_scale
+        )
+    )
     append!(out, ones(length(st.group)))
     return out
 end
@@ -501,11 +531,15 @@ end
 # replaces the move (controls): :correct (the package's sweep), :xi_units,
 # :tau2_doubled, :no_rfx_prior, :stale_residual, or a ridge (`ridge`) used
 # in place of the detected one.
-function rl_rfx_make(W; seed, weights = nothing, ntrees = 2, max_depth = 2, variant = :correct,
-    ridge = nothing)
+function rl_rfx_make(
+        W; seed, weights = nothing, ntrees = 2, max_depth = 2, variant = :correct,
+        ridge = nothing
+    )
     return function ()
-        prep = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = W, ntrees, max_depth, weights,
-            rfx_shape = 2.0, seed)
+        prep = BART._rfx_prepare(
+            RL_X, RL_Y, RL_G; basis = W, ntrees, max_depth, weights,
+            rfx_shape = 2.0, seed
+        )
         ch = BART._rfx_new_chain(prep, 1)
         s, st = ch.sampler, ch.st
         true_ridge = ch.ridge
@@ -531,9 +565,11 @@ function rl_rfx_make(W; seed, weights = nothing, ntrees = 2, max_depth = 2, vari
                 BART._rfx_level_translate!(s, st, ch.effects, ch.partial, moved)
                 s.residual .= saved
             else
-                rl_rfx_move!(s, st, ch.effects, ch.partial, moved;
+                rl_rfx_move!(
+                    s, st, ch.effects, ch.partial, moved;
                     tau2_factor = variant === :tau2_doubled ? 2.0 : 1.0,
-                    no_rfx_prior = variant === :no_rfx_prior, xi_units = variant === :xi_units)
+                    no_rfx_prior = variant === :no_rfx_prior, xi_units = variant === :xi_units
+                )
             end
             BART.set_offset!(s, ch.effects .* ch.scale)
             return nothing
@@ -553,18 +589,38 @@ function rl_rfx_make(W; seed, weights = nothing, ntrees = 2, max_depth = 2, vari
 end
 
 # A composite configuration on the six-row problem.
-function rl_composite_make(; seed, probit = false, variance = false, sampled = false,
-    basis = nothing, kw...)
+function rl_composite_make(;
+        seed, probit = false, variance = false, sampled = false,
+        basis = nothing, kw...
+    )
     return function ()
-        opts = merge((groups = RL_G, ntrees = 2, max_depth = 2, rfx_shape = 2.0, seed = seed,
-                cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]]), (; kw...))
+        opts = merge(
+            (
+                groups = RL_G, ntrees = 2, max_depth = 2, rfx_shape = 2.0, seed = seed,
+                cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]],
+            ), (; kw...)
+        )
         y = probit ? Int.(RL_Y .> 0) : RL_Y
         probit && (opts = merge(opts, (outcome = ProbitOutcome(; offset = 0.1),)))
-        variance && (opts = merge(opts, (ntrees_variance = 1, variance_max_depth = 2,
-            variance_min_leaf_n = 1, variance_shape = 2.5, variance_scale = 1.5,
-            weights = RL_W)))
-        sampled && (opts = merge(opts, (sample_leaf_scale = InverseGammaLeafScale(; shape = 3.0,
-            scale = 0.6),)))
+        variance && (
+            opts = merge(
+                opts, (
+                    ntrees_variance = 1, variance_max_depth = 2,
+                    variance_min_leaf_n = 1, variance_shape = 2.5, variance_scale = 1.5,
+                    weights = RL_W,
+                )
+            )
+        )
+        sampled && (
+            opts = merge(
+                opts, (
+                    sample_leaf_scale = InverseGammaLeafScale(;
+                        shape = 3.0,
+                        scale = 0.6
+                    ),
+                )
+            )
+        )
         basis === nothing || (opts = merge(opts, (basis = basis,)))
         prep = BART._composite_prepare(RL_X, y, 1; opts...)
         @test prep.spec.ridge !== nothing
@@ -585,8 +641,12 @@ function rl_composite_make(; seed, probit = false, variance = false, sampled = f
         function regenerate!()
             f = rl_forest(s, [rl_leaf(s, t, l) for (t, l) in rl_blocks(s)])
             if probit
-                BART.set_response!(s, [Int(0.1 + f[i] + ch.effects[i] + randn(rng) > 0)
-                                       for i in 1:6])
+                BART.set_response!(
+                    s, [
+                        Int(0.1 + f[i] + ch.effects[i] + randn(rng) > 0)
+                            for i in 1:6
+                    ]
+                )
             elseif s isa BasisSampler
                 v = s.sigma2
                 lambda = lam()
@@ -608,10 +668,12 @@ function rl_composite_make(; seed, probit = false, variance = false, sampled = f
         # Probit: y* is the latent less the offset o, target + offset (the
         # forest and effects are on the latent scale without o).
         stats() = probit ?
-                  rl_stats(s, st, ch.effects, ystar, ones(6); probit = true) :
-                  rl_stats(s, st, ch.effects, ystar, lam(); sampled)
-        return (; sweep!, stats, regenerate!,
-            exact = rl_exact(s, st; probit, sampled, shape = 2.0, scale = 1.0))
+            rl_stats(s, st, ch.effects, ystar, ones(6); probit = true) :
+            rl_stats(s, st, ch.effects, ystar, lam(); sampled)
+        return (;
+            sweep!, stats, regenerate!,
+            exact = rl_exact(s, st; probit, sampled, shape = 2.0, scale = 1.0),
+        )
     end
 end
 
@@ -670,11 +732,13 @@ end
         # Table 3.4: the random-effects models (Phi = [1]).
         rfx(W) = BART._rfx_ridge_directions(nothing, W, :span)
         dimS(Phi, W) = BART._ridge_span(Phi, W).dim
-        for (W, U, kind) in ((o[:, :], [1.0], :column), (hcat(o, z), [1.0, 0.0], :column),
-            (hcat(o, x), [1.0, 0.0], :column), (hcat(1 .- z, z, o), [0.0, 0.0, 1.0], :column),
-            (hcat(1 .- z, z), [1.0, 1.0], :span), (hcat(z, 1 .- z), [1.0, 1.0], :span),
-            (hcat(z1 .* (1 .- z2), z2, 1 .- z1 .* (1 .- z2) .- z2), [1.0, 1.0, 1.0], :span),
-            (hcat(x, 1 .- x), [1.0, 1.0], :span))
+        for (W, U, kind) in (
+                (o[:, :], [1.0], :column), (hcat(o, z), [1.0, 0.0], :column),
+                (hcat(o, x), [1.0, 0.0], :column), (hcat(1 .- z, z, o), [0.0, 0.0, 1.0], :column),
+                (hcat(1 .- z, z), [1.0, 1.0], :span), (hcat(z, 1 .- z), [1.0, 1.0], :span),
+                (hcat(z1 .* (1 .- z2), z2, 1 .- z1 .* (1 .- z2) .- z2), [1.0, 1.0, 1.0], :span),
+                (hcat(x, 1 .- x), [1.0, 1.0], :span),
+            )
             found = rfx(W)
             @test found.A == fill(1.0, 1, 1) && vec(found.U) == U && found.kinds == [kind]
             @test found.record === (kind === :column ? :translation : :span)
@@ -694,35 +758,41 @@ end
             @test found.A == fill(a, 1, 1) && found.U == fill(u, 1, 1) && found.kinds == [:span]
         end
         # The reviewer's unrepresentable direction: dropped, the record :none.
-        Wbad = [2.0^30+1 1.0; 1.0 2.0^30+3]
+        Wbad = [2.0^30 + 1 1.0; 1.0 2.0^30 + 3]
         span = BART._ridge_span(ones(2, 1), Wbad)
         @test span.full_rank && span.dim == 1 && span.dropped == 1 && isempty(span.directions)
         @test rfx(Wbad).record === :none
         # bcf with a fixed coding, B = z.
         bcfd(W, B, adaptive) = rl_dirs(BART._bcf_span_directions(W, B, adaptive, :span))
         Phi = hcat(o, z)
-        for (W, want, d) in ((o[:, :], [], 1), (hcat(o, z), [], 2), (Z1, [], 1),
-            (hcat(1 .- z, z), [([1.0, 0.0], [1.0, 1.0], :span)], 2),
-            (hcat(o, 2 .* z), [([0.0, 1.0], [0.0, 0.5], :span)], 2),
-            (hcat(o, 1 .- z), [([0.0, 1.0], [1.0, -1.0], :span)], 2),
-            (reshape(1 .+ z, :, 1), [([1.0, 1.0], [1.0], :span)], 1))
+        for (W, want, d) in (
+                (o[:, :], [], 1), (hcat(o, z), [], 2), (Z1, [], 1),
+                (hcat(1 .- z, z), [([1.0, 0.0], [1.0, 1.0], :span)], 2),
+                (hcat(o, 2 .* z), [([0.0, 1.0], [0.0, 0.5], :span)], 2),
+                (hcat(o, 1 .- z), [([0.0, 1.0], [1.0, -1.0], :span)], 2),
+                (reshape(1 .+ z, :, 1), [([1.0, 1.0], [1.0], :span)], 1),
+            )
             @test bcfd(W, Z1, false) == want
             @test dimS(Phi, W) == d
         end
         B2 = hcat(z1, z2)
-        for (W, want, d) in ((hcat(o, z1, z2), [], 3),
-            (hcat(o, z1 .+ z2), [([0.0, 1.0, 1.0], [0.0, 1.0], :span)], 2),
-            (hcat(1 .- z1, z1), [([1.0, 0.0, 0.0], [1.0, 1.0], :span)], 2))
+        for (W, want, d) in (
+                (hcat(o, z1, z2), [], 3),
+                (hcat(o, z1 .+ z2), [([0.0, 1.0, 1.0], [0.0, 1.0], :span)], 2),
+                (hcat(1 .- z1, z1), [([1.0, 0.0, 0.0], [1.0, 1.0], :span)], 2),
+            )
             @test bcfd(W, B2, false) == want
             @test dimS(hcat(o, B2), W) == d
         end
         # bcf under adaptive coding (coding-free Phi = [1 z]).
-        for (W, want) in ((o[:, :], []), (hcat(o, z), []), (hcat(o, 1 .- z), []),
-            (hcat(1 .- z, z), [([1.0, 0.0], [1.0, 1.0], :span)]),
-            (Z1, [([0.0, 1.0], [1.0], :column)]),
-            (reshape(1 .- z, :, 1), [([1.0, -1.0], [1.0], :span)]),
-            (reshape(1 .+ z, :, 1), [([1.0, 1.0], [1.0], :span)]),
-            (hcat(o, 2 .* z), [([0.0, 1.0], [0.0, 0.5], :span)]))
+        for (W, want) in (
+                (o[:, :], []), (hcat(o, z), []), (hcat(o, 1 .- z), []),
+                (hcat(1 .- z, z), [([1.0, 0.0], [1.0, 1.0], :span)]),
+                (Z1, [([0.0, 1.0], [1.0], :column)]),
+                (reshape(1 .- z, :, 1), [([1.0, -1.0], [1.0], :span)]),
+                (reshape(1 .+ z, :, 1), [([1.0, 1.0], [1.0], :span)]),
+                (hcat(o, 2 .* z), [([0.0, 1.0], [0.0, 0.5], :span)]),
+            )
             @test bcfd(W, Z1, true) == want
         end
         # The leaf basis of the composite.
@@ -747,10 +817,14 @@ end
         perm = randperm(Xoshiro(2), n)
         dup = vcat(perm, perm[1:200])
         @test rl_dirs(BART._ridge_span(o[:, :], W).directions) ==
-              rl_dirs(BART._ridge_span(o[dup, :], W[dup, :]).directions)
+            rl_dirs(BART._ridge_span(o[dup, :], W[dup, :]).directions)
         @test rl_dirs(BART._bcf_span_directions(hcat(1 .- z1, z1, x), B2, false, :span)) ==
-              rl_dirs(BART._bcf_span_directions(hcat(1 .- z1, z1, x)[dup, :], B2[dup, :], false,
-            :span))
+            rl_dirs(
+            BART._bcf_span_directions(
+                hcat(1 .- z1, z1, x)[dup, :], B2[dup, :], false,
+                :span
+            )
+        )
         # A floating-point proposal of dependent rows still converges to the
         # exact null space (its RREF, which is canonical).
         M = hcat(o, -(1 .- z), -z, -x)[1:50, :]
@@ -790,10 +864,12 @@ end
         @test ((row[1] + row[2]) + row[3]) + row[4] != 0.0
         @test BART._ridge_dot_is_zero(row, ones(4), terms, expansion) === true
         # Outside the range of TwoProduct it defers to exact arithmetic.
-        @test BART._ridge_dot_is_zero([1e-200, -1e-200], [1e-200, 1e-200], terms,
-            expansion) === nothing
-        @test BART._ridge_dot_is_zero_exact([1e-200, -1e-200], [1e-200, 1e-200])
-        @test !BART._ridge_dot_is_zero_exact([1e-200, -1e-200], [1e-200, 2e-200])
+        @test BART._ridge_dot_is_zero(
+            [1.0e-200, -1.0e-200], [1.0e-200, 1.0e-200], terms,
+            expansion
+        ) === nothing
+        @test BART._ridge_dot_is_zero_exact([1.0e-200, -1.0e-200], [1.0e-200, 1.0e-200])
+        @test !BART._ridge_dot_is_zero_exact([1.0e-200, -1.0e-200], [1.0e-200, 2.0e-200])
         # In the detection: a column that differs from the constant by less
         # than the rounding of a floating sum is not the constant.
         Wt = reshape([1.0, 1.0, 1.0, 1.0 + 2.0^-52], 4, 1)
@@ -805,27 +881,37 @@ end
         spreads = Float64[]
         # bart_random_effects: [1], [1-z z], the rescaled [3] and [0.1], and
         # weights.
-        for (label, W, weights, wantA) in (("[1]", ones(6, 1), nothing, 1.0),
-            ("[1-z z]", RL_OMZ_Z, nothing, 1.0), ("[3]", fill(3.0, 6, 1), nothing, 1.5),
-            ("[0.1]", fill(0.1, 6, 1), nothing, 0.1), ("[1] weights", ones(6, 1), RL_W, 1.0))
+        for (label, W, weights, wantA) in (
+                ("[1]", ones(6, 1), nothing, 1.0),
+                ("[1-z z]", RL_OMZ_Z, nothing, 1.0), ("[3]", fill(3.0, 6, 1), nothing, 1.5),
+                ("[0.1]", fill(0.1, 6, 1), nothing, 0.1), ("[1] weights", ones(6, 1), RL_W, 1.0),
+            )
             prep, ch = rl_rfx_chain(W; weights)
             s, st = ch.sampler, ch.st
             @test ch.ridge.A == fill(wantA, 1, 1)
             ystar = Float64.(s.target) .+ ch.effects
             lambda = weights === nothing ? ones(6) : copy(RL_W)
-            push!(spreads, rl_move_check(s, st, ch.effects, ch.partial, ch.ridge; ystar, lambda,
-                v = Float64(s.sigma2)))
+            push!(
+                spreads, rl_move_check(
+                    s, st, ch.effects, ch.partial, ch.ridge; ystar, lambda,
+                    v = Float64(s.sigma2)
+                )
+            )
             rl_bookkeeping_bart(s, st, ch.effects, ch.partial, ch.ridge, ch.scale)
         end
         # The composite: constant leaves Gaussian and probit, a variance
         # forest, a sampled leaf scale, and the leaf basis [1 x] / [1 x].
-        for (label, kw) in (("constant", (;)), ("[1-z z]", (rfx_basis = RL_OMZ_Z,)),
-            ("probit", (outcome = ProbitOutcome(; offset = 0.1),)),
-            ("variance", (ntrees_variance = 1, variance_min_leaf_n = 1, weights = RL_W)),
-            ("sampled", (sample_leaf_scale = InverseGammaLeafScale(; shape = 3.0, scale = 0.6),)))
+        for (label, kw) in (
+                ("constant", (;)), ("[1-z z]", (rfx_basis = RL_OMZ_Z,)),
+                ("probit", (outcome = ProbitOutcome(; offset = 0.1),)),
+                ("variance", (ntrees_variance = 1, variance_min_leaf_n = 1, weights = RL_W)),
+                ("sampled", (sample_leaf_scale = InverseGammaLeafScale(; shape = 3.0, scale = 0.6),)),
+            )
             y = label == "probit" ? Int.(RL_Y .> 0) : RL_Y
-            prep = BART._composite_prepare(RL_X, y, 1; groups = RL_G, ntrees = 3, max_depth = 3,
-                rfx_shape = 2.0, seed = 7, kw...)
+            prep = BART._composite_prepare(
+                RL_X, y, 1; groups = RL_G, ntrees = 3, max_depth = 3,
+                rfx_shape = 2.0, seed = 7, kw...
+            )
             ch = BART._CompositeChain(prep.spec, prep.first)
             s = ch.mean
             tau2_initial = Float64(s.tau2)
@@ -840,16 +926,22 @@ end
             lambda = ch.ve === nothing ? ones(6) : RL_W .* exp.(-cm_log_variance(ch))
             v = label == "probit" ? 1.0 : Float64(s.sigma2)
             ystar = Float64.(s.target) .+ ch.effects
-            push!(spreads, rl_move_check(s, ch.rfx, ch.effects, ch.partial, ch.ridge; ystar,
-                lambda, v))
+            push!(
+                spreads, rl_move_check(
+                    s, ch.rfx, ch.effects, ch.partial, ch.ridge; ystar,
+                    lambda, v
+                )
+            )
             label == "probit" && continue
             rl_bookkeeping_bart(s, ch.rfx, ch.effects, ch.partial, ch.ridge, ch.scale)
         end
         # Probit's bookkeeping: the residual keeps -a c and the target is left
         # alone, so target - residual is the moved forest and the latents'
         # mean, target + offset ... + f, is unchanged.
-        prep = BART._composite_prepare(RL_X, Int.(RL_Y .> 0), 1; groups = RL_G, ntrees = 3,
-            max_depth = 3, outcome = ProbitOutcome(; offset = 0.1), seed = 7)
+        prep = BART._composite_prepare(
+            RL_X, Int.(RL_Y .> 0), 1; groups = RL_G, ntrees = 3,
+            max_depth = 3, outcome = ProbitOutcome(; offset = 0.1), seed = 7
+        )
         ch = BART._CompositeChain(prep.spec, prep.first)
         @test rl_unequal!(() -> BART._composite_sweep!(ch), ch.mean.trees)
         s = ch.mean
@@ -859,15 +951,17 @@ end
         BART._composite_set_offsets!(ch)
         @test s.target == target0
         f = rl_forest(s, [rl_leaf(s, t, l) for (t, l) in rl_blocks(s)])
-        @test maximum(abs.(Float64.(s.target .- s.residual) .- f)) <= 1e-12
-        @test maximum(abs.(f .+ ch.effects .- before)) <= 1e-12 * max(1.0, maximum(abs, before))
+        @test maximum(abs.(Float64.(s.target .- s.residual) .- f)) <= 1.0e-12
+        @test maximum(abs.(f .+ ch.effects .- before)) <= 1.0e-12 * max(1.0, maximum(abs, before))
         # The leaf basis [1 x] / [1 x] (two directions), with a non-diagonal
         # leaf covariance.
         xb = [0.3, 0.9, 0.1, 0.7, 0.5, 0.2]
         Zx = hcat(ones(6), xb)
-        prep = BART._composite_prepare(RL_X, RL_Y, 1; groups = RL_G, rfx_basis = Zx, basis = Zx,
+        prep = BART._composite_prepare(
+            RL_X, RL_Y, 1; groups = RL_G, rfx_basis = Zx, basis = Zx,
             ntrees = 3, max_depth = 3, rfx_shape = 2.0, leaf_covariance = [0.5 0.1; 0.1 0.3],
-            seed = 9)
+            seed = 9
+        )
         @test size(prep.spec.ridge.A) == (2, 2) && prep.spec.rfx_translation === :translation
         ch = BART._CompositeChain(prep.spec, prep.first)
         s = ch.mean
@@ -875,22 +969,30 @@ end
         rl_fix_alpha!(ch.rfx, ch.effects)
         BART._composite_set_offsets!(ch)
         ystar = Float64.(s.data.y)
-        push!(spreads, rl_move_check(s, ch.rfx, ch.effects, ch.partial, ch.ridge; ystar,
-            lambda = ones(6), v = s.sigma2))
+        push!(
+            spreads, rl_move_check(
+                s, ch.rfx, ch.effects, ch.partial, ch.ridge; ystar,
+                lambda = ones(6), v = s.sigma2
+            )
+        )
         coefs0 = [copy(b) for b in s.coefficients]
         BART._rfx_level_translate!(s, ch.rfx, ch.effects, ch.partial, ch.ridge)
         f = rl_forest(s, [rl_leaf(s, t, l) for (t, l) in rl_blocks(s)])
         # partial == y* - f with y* from the data, not residual + effects.
-        @test maximum(abs.(ch.partial .- (ystar .- f))) <= 1e-12
+        @test maximum(abs.(ch.partial .- (ystar .- f))) <= 1.0e-12
         for (t, state) in enumerate(s.trees)
             leafset = Set(BART.leaves(state.tree))
-            @test all(j -> j in leafset || s.coefficients[t][:, j] == coefs0[t][:, j],
-                axes(s.coefficients[t], 2))
+            @test all(
+                j -> j in leafset || s.coefficients[t][:, j] == coefs0[t][:, j],
+                axes(s.coefficients[t], 2)
+            )
         end
         # A leaf basis with a sampled (1 x 1) leaf covariance: P reads the
         # current one.
-        prep = BART._composite_prepare(RL_X, RL_Y, 1; groups = RL_G, basis = ones(6),
-            ntrees = 3, max_depth = 3, sample_leaf_scale = true, seed = 11)
+        prep = BART._composite_prepare(
+            RL_X, RL_Y, 1; groups = RL_G, basis = ones(6),
+            ntrees = 3, max_depth = 3, sample_leaf_scale = true, seed = 11
+        )
         ch = BART._CompositeChain(prep.spec, prep.first)
         s = ch.mean
         initial = copy(s.leaf_covariance)
@@ -899,7 +1001,7 @@ end
         end
         @test s.leaf_covariance != initial
         @test BART._rfx_forest_level(s)[4] === s.leaf_precision
-        @test s.leaf_precision[1, 1] ≈ 1 / s.leaf_covariance[1, 1] rtol = 1e-14
+        @test s.leaf_precision[1, 1] ≈ 1 / s.leaf_covariance[1, 1] rtol = 1.0e-14
         rl_report("closed forms along the move (largest spread)", maximum(spreads))
 
         @testset "the leaf-basis residual against the response" begin
@@ -907,8 +1009,12 @@ end
             # y* - u - f with f from the trees and coefficients; without the
             # update of `partial` it drifts.
             function drift(update)
-                prep = BART._composite_prepare(RL_X, RL_Y, 1; groups = RL_G, basis = hcat(ones(6),
-                        RL_V), ntrees = 2, max_depth = 2, seed = 13)
+                prep = BART._composite_prepare(
+                    RL_X, RL_Y, 1; groups = RL_G, basis = hcat(
+                        ones(6),
+                        RL_V
+                    ), ntrees = 2, max_depth = 2, seed = 13
+                )
                 ch = BART._CompositeChain(prep.spec, prep.first)
                 s = ch.mean
                 ridge = ch.ridge
@@ -936,10 +1042,12 @@ end
                 return worst
             end
             good, bad = drift(true), drift(false)
-            rl_report("leaf-basis residual after 200 sweeps (with, without the update)",
-                (good, bad))
-            @test good <= 1e-12
-            @test bad > 1e-3
+            rl_report(
+                "leaf-basis residual after 200 sweeps (with, without the update)",
+                (good, bad)
+            )
+            @test good <= 1.0e-12
+            @test bad > 1.0e-3
         end
 
         @testset "refusals" begin
@@ -952,7 +1060,7 @@ end
                     saved = copy(st.alpha)
                     st.alpha[j] = 0.0
                     xi, values, res = copy(st.xi), [copy(t.tree.value) for t in s.trees],
-                    copy(s.residual)
+                        copy(s.residual)
                     err = try
                         BART._rfx_level_translate!(s, st, ch.effects, ch.partial, ch.ridge)
                         nothing
@@ -962,7 +1070,7 @@ end
                     @test err isa BART.NumericalStateError
                     @test occursin("alpha[$j]", sprint(showerror, err))
                     @test st.xi == xi && s.residual == res &&
-                          all(t -> s.trees[t].tree.value == values[t], eachindex(values))
+                        all(t -> s.trees[t].tree.value == values[t], eachindex(values))
                     st.alpha .= saved
                 end
             end
@@ -970,13 +1078,21 @@ end
 
         @testset "bcf: the joint draw with the span's columns, and B2 along u_L" begin
             bspreads = Float64[]
-            for (label, Z, W, kw) in (("[1-z z] fixed, intercept", LM_Z1, RL_OMZ_Z,
-                    (treatment_intercept = true,)),
-                ("[1-z z] fixed, no intercept", LM_Z1, RL_OMZ_Z, (;)),
-                ("[1-z z] adaptive", LM_Z1, RL_OMZ_Z, (adaptive_coding = true,
-                    treatment_intercept = true)),
-                ("[z] adaptive", LM_Z1, reshape(LM_Z1, :, 1), (adaptive_coding = true,)),
-                ("[1+z] fixed", LM_Z1, reshape(1 .+ LM_Z1, :, 1), (treatment_intercept = true,)))
+            for (label, Z, W, kw) in (
+                    (
+                        "[1-z z] fixed, intercept", LM_Z1, RL_OMZ_Z,
+                        (treatment_intercept = true,),
+                    ),
+                    ("[1-z z] fixed, no intercept", LM_Z1, RL_OMZ_Z, (;)),
+                    (
+                        "[1-z z] adaptive", LM_Z1, RL_OMZ_Z, (
+                            adaptive_coding = true,
+                            treatment_intercept = true,
+                        ),
+                    ),
+                    ("[z] adaptive", LM_Z1, reshape(LM_Z1, :, 1), (adaptive_coding = true,)),
+                    ("[1+z] fixed", LM_Z1, reshape(1 .+ LM_Z1, :, 1), (treatment_intercept = true,)),
+                )
                 prep, ch = lm_chain(Z, LM_Y, StableRNG(31); rfx_basis = W, kw...)
                 @test !isempty(ch.opts.span_columns)
                 @test lm_unequal!(ch)
@@ -987,18 +1103,20 @@ end
                 d = size(P, 1)
                 dense = lm_dense_A(ch, A0, Ab, Am, U, w, wm, V0)
                 Pd = dense.D' * dense.Lam * dense.D
-                @test P ≈ Pd rtol = 1e-12
+                @test P ≈ Pd rtol = 1.0e-12
                 md = -(Pd \ (dense.D' * dense.Lam * dense.x))
-                @test isapprox(m, md; rtol = 1e-10, atol = 1e-12 * max(1.0, maximum(abs, md)))
+                @test isapprox(m, md; rtol = 1.0e-10, atol = 1.0e-12 * max(1.0, maximum(abs, md)))
                 # (N) on the rows: each column of the move leaves the mean
                 # unchanged.
                 B = ch.tau.basis
                 for col in 1:d
                     mu_change = Am[1, col]
-                    tchange = [dot(B[i, :], (isempty(ch.tau0) ? 0.0 : A0[:, col]) .- Ab[:, col])
-                               for i in 1:6]
+                    tchange = [
+                        dot(B[i, :], (isempty(ch.tau0) ? 0.0 : A0[:, col]) .- Ab[:, col])
+                            for i in 1:6
+                    ]
                     uchange = [dot(ch.rfx.basis[i, :], U[:, col]) for i in 1:6]
-                    @test maximum(abs.(mu_change .+ tchange .- uchange)) <= 1e-12
+                    @test maximum(abs.(mu_change .+ tchange .- uchange)) <= 1.0e-12
                 end
                 tau, mu, st = ch.tau, ch.mu, ch.rfx
                 intercept = !isempty(ch.tau0)
@@ -1008,7 +1126,7 @@ end
                 tau2 = Float64(mu.tau2)
                 function logpi(c)
                     t0 = intercept ? ch.tau0 .+ A0 * c : Float64[]
-                    db, du, dm = Ab * c, U * c, (Am*c)[1]
+                    db, du, dm = Ab * c, U * c, (Am * c)[1]
                     coefs = [copy(b) for b in tau.coefficients]
                     lp = intercept ? -sum(abs2, t0) / (2V0) : 0.0
                     for (t, state) in enumerate(tau.trees), leaf in BART.leaves(state.tree)
@@ -1017,13 +1135,15 @@ end
                     end
                     vals = [vt .+ wm[t] * dm for (t, vt) in enumerate(values0)]
                     lp -= sum(sum(abs2, vt) for vt in vals) / (2tau2)
-                    xi = [st.xi[j, g] - du[j] / st.alpha[j] for j in axes(st.xi, 1),
-                          g in axes(st.xi, 2)]
+                    xi = [
+                        st.xi[j, g] - du[j] / st.alpha[j] for j in axes(st.xi, 1),
+                            g in axes(st.xi, 2)
+                    ]
                     for j in axes(xi, 1)
                         lp -= sum(abs2, view(xi, j, :)) / (2 * st.s[j])
                     end
                     resid = ch.ystar .- lm_mu_trees(ch, vals) .- lm_term(ch, t0, coefs) .-
-                            lm_effects(ch, xi)
+                        lm_effects(ch, xi)
                     return lp - sum(lambda .* resid .^ 2) / (2 * tau.sigma2)
                 end
                 lognormal(c) = -dot(c .- m, P * (c .- m)) / 2
@@ -1031,19 +1151,19 @@ end
                 cs = vcat([zeros(d)], [2.0 .* randn(crng, d) for _ in 1:4])
                 vals = [logpi(c) - lognormal(c) for c in cs]
                 spread = maximum(abs.(vals .- vals[1]))
-                @test spread <= 1e-11 * max(1.0, abs(vals[1]))
+                @test spread <= 1.0e-11 * max(1.0, abs(vals[1]))
                 push!(bspreads, spread)
                 # The bookkeeping.
                 before = ch.mu_fit .+ ch.tau_fit .+ ch.rfx_fit
                 big = max(1.0, maximum(abs, before), maximum(abs, ch.mu_fit))
                 BART._bcf_translate_span!(ch)
                 trees = lm_mu_trees(ch)
-                @test maximum(abs.(Float64.(mu.target .- mu.residual) .- trees)) <= 1e-12 * big
-                @test maximum(abs.(ch.mu_fit .- trees)) <= 1e-12 * big
-                @test maximum(abs.(ch.mu_fit .+ ch.tau_fit .+ ch.rfx_fit .- before)) <= 1e-12 * big
+                @test maximum(abs.(Float64.(mu.target .- mu.residual) .- trees)) <= 1.0e-12 * big
+                @test maximum(abs.(ch.mu_fit .- trees)) <= 1.0e-12 * big
+                @test maximum(abs.(ch.mu_fit .+ ch.tau_fit .+ ch.rfx_fit .- before)) <= 1.0e-12 * big
                 @test ch.rfx_fit == BART._rfx_effects!(zeros(6), st)
-                @test maximum(abs.(lm_term(ch, ch.tau0) .- ch.tau_fit)) <= 1e-12 * big
-                @test BART._check_residual!(mu, false) <= 1e-12 * big
+                @test maximum(abs.(lm_term(ch, ch.tau0) .- ch.tau_fit)) <= 1.0e-12 * big
+                @test BART._check_residual!(mu, false) <= 1.0e-12 * big
                 # The refusal on each moved column.
                 for j in axes(U, 1)
                     any(!iszero, view(U, j, :)) || continue
@@ -1057,7 +1177,7 @@ end
                         e
                     end
                     @test err isa BART.NumericalStateError &&
-                          occursin("alpha[$j]", sprint(showerror, err))
+                        occursin("alpha[$j]", sprint(showerror, err))
                     @test st.xi == xi
                     st.alpha[j] = saved
                 end
@@ -1066,8 +1186,10 @@ end
             # B2 along a span-found level, rescaled (a_L = 1.5) and not
             # ((1, 1) on [1-z z]).
             for (W, aL) in ((fill(3.0, 6, 1), 1.5), (RL_OMZ_Z, 1.0))
-                prep, ch = lm_chain(LM_Z1, LM_Y, StableRNG(37); rfx_basis = W,
-                    adaptive_coding = true)
+                prep, ch = lm_chain(
+                    LM_Z1, LM_Y, StableRNG(37); rfx_basis = W,
+                    adaptive_coding = true
+                )
                 @test ch.opts.span_level !== nothing && ch.opts.span_level.a == aL
                 @test prep.level_translation === :span
                 @test lm_unequal!(ch)
@@ -1079,23 +1201,23 @@ end
                 level = ch.opts.span_level
                 model = rl_b2_model(ch)
                 Q = model.Lam .+ model.Xd' * (model.prec .* model.Xd)
-                @test P ≈ model.D' * Q * model.D rtol = 1e-12
+                @test P ≈ model.D' * Q * model.D rtol = 1.0e-12
                 x0 = model.get()
                 rd = model.D' * (model.Xd' * (model.prec .* model.ystar) .- Q * x0)
-                @test isapprox(P * m, rd; rtol = 1e-10, atol = 1e-12 * max(1.0, maximum(abs, rd)))
+                @test isapprox(P * m, rd; rtol = 1.0e-10, atol = 1.0e-12 * max(1.0, maximum(abs, rd)))
                 logpi(x) = -dot(x, model.Lam * x) / 2 -
-                           sum(model.prec .* (model.ystar .- model.Xd * x) .^ 2) / 2
+                    sum(model.prec .* (model.ystar .- model.Xd * x) .^ 2) / 2
                 lognormal(c) = -dot(c .- m, P * (c .- m)) / 2
                 crng = StableRNG(6000)
                 cs = vcat([zeros(3)], [0.8 .* randn(crng, 3) for _ in 1:4])
                 vals = [logpi(x0 .+ model.D * c) - lognormal(c) for c in cs]
-                @test maximum(abs.(vals .- vals[1])) <= 1e-11 * max(1.0, abs(vals[1]))
+                @test maximum(abs.(vals .- vals[1])) <= 1.0e-11 * max(1.0, abs(vals[1]))
                 # B2 through the package, and the refusal on every column of
                 # u_L, before anything changes.
                 BART._bcf_coding_shift!(ch)
-                @test maximum(abs.(lm_mu_trees(ch) .- ch.mu_fit)) <= 1e-12
+                @test maximum(abs.(lm_mu_trees(ch) .- ch.mu_fit)) <= 1.0e-12
                 @test ch.rfx_fit == BART._rfx_effects!(zeros(6), st)
-                @test tau.residual ≈ ch.ystar .- ch.mu_fit .- ch.rfx_fit .- ch.tau_fit atol = 1e-12
+                @test tau.residual ≈ ch.ystar .- ch.mu_fit .- ch.rfx_fit .- ch.tau_fit atol = 1.0e-12
                 for j in eachindex(level.u)
                     level.u[j] == 0 && continue
                     saved = st.alpha[j]
@@ -1108,7 +1230,7 @@ end
                         e
                     end
                     @test err isa BART.NumericalStateError &&
-                          occursin("alpha[$j]", sprint(showerror, err))
+                        occursin("alpha[$j]", sprint(showerror, err))
                     @test ch.coding == coding && st.xi == xi
                     st.alpha[j] = saved
                 end
@@ -1124,15 +1246,23 @@ end
             truth = ch.ridge
             ystar = Float64.(s.target) .+ ch.effects
             model = rl_rfx_model(s, st, truth; ystar, lambda = ones(6), v = Float64(s.sigma2))
-            correct = rl_iid(model, () -> BART._rfx_level_translate!(s, st, ch.effects,
-                ch.partial, truth); seed = seed)
+            correct = rl_iid(
+                model, () -> BART._rfx_level_translate!(
+                    s, st, ch.effects,
+                    ch.partial, truth
+                ); seed = seed
+            )
             out = [correct]
             for control in controls
-                zc = rl_iid(model, () -> rl_rfx_move!(s, st, ch.effects, ch.partial,
+                zc = rl_iid(
+                    model, () -> rl_rfx_move!(
+                        s, st, ch.effects, ch.partial,
                         control === :nonnull ? BART._RfxRidge(fill(1.0, 1, 1), [1.0 0.0]') :
-                        control === :a_as_one ? BART._RfxRidge(fill(1.0, 1, 1), truth.U) : truth;
+                            control === :a_as_one ? BART._RfxRidge(fill(1.0, 1, 1), truth.U) : truth;
                         no_rfx_prior = control === :no_rfx_prior,
-                        xi_units = control === :xi_units); seed = seed + 1)
+                        xi_units = control === :xi_units
+                    ); seed = seed + 1
+                )
                 push!(out, zc)
             end
             return out
@@ -1152,22 +1282,34 @@ end
         # W = [1-z z].
         xb = [0.3, 0.9, 0.1, 0.7, 0.5, 0.2]
         for (label, W) in (("C1", hcat(ones(6), xb)), ("C2", RL_OMZ_Z))
-            prep = BART._composite_prepare(RL_X, RL_Y, 1; groups = RL_G, rfx_basis = W,
+            prep = BART._composite_prepare(
+                RL_X, RL_Y, 1; groups = RL_G, rfx_basis = W,
                 basis = hcat(ones(6), xb), ntrees = 3, max_depth = 3, rfx_shape = 2.0,
-                leaf_covariance = [0.5 0.1; 0.1 0.3], seed = 43)
+                leaf_covariance = [0.5 0.1; 0.1 0.3], seed = 43
+            )
             ch = BART._CompositeChain(prep.spec, prep.first)
             s, st = ch.mean, ch.rfx
             @test rl_unequal!(() -> BART._composite_sweep!(ch), s.trees)
             rl_fix_alpha!(st, ch.effects)
-            model = rl_rfx_model(s, st, ch.ridge; ystar = Float64.(s.data.y), lambda = ones(6),
-                v = s.sigma2)
-            zc = rl_iid(model, () -> BART._rfx_level_translate!(s, st, ch.effects, ch.partial,
-                ch.ridge); seed = 45)
+            model = rl_rfx_model(
+                s, st, ch.ridge; ystar = Float64.(s.data.y), lambda = ones(6),
+                v = s.sigma2
+            )
+            zc = rl_iid(
+                model, () -> BART._rfx_level_translate!(
+                    s, st, ch.effects, ch.partial,
+                    ch.ridge
+                ); seed = 45
+            )
             rl_report("iid ($label) leaf basis", zc)
             @test zc < RL_Z
             if label == "C1"
-                zx = rl_iid(model, () -> rl_rfx_move!(s, st, ch.effects, ch.partial, ch.ridge;
-                        xi_units = true); seed = 46)
+                zx = rl_iid(
+                    model, () -> rl_rfx_move!(
+                        s, st, ch.effects, ch.partial, ch.ridge;
+                        xi_units = true
+                    ); seed = 46
+                )
                 rl_report("iid (C1) control xi units", zx)
                 @test zx > 3 * RL_Z
             end
@@ -1187,22 +1329,30 @@ end
         b1 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 52)
         b1c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = level_10); seed = 53)
         b1d = rl_iid(model, () -> rl_bcf_span_move!(ch; block = nmain(ch)); seed = 54)
-        rl_report("iid (B1) fixed [1-z z]; controls level (1, 0), block-diagonal P",
-            (b1, b1c, b1d))
+        rl_report(
+            "iid (B1) fixed [1-z z]; controls level (1, 0), block-diagonal P",
+            (b1, b1c, b1d)
+        )
         @test b1 < RL_Z && b1c > 3 * RL_Z && b1d > 3 * RL_Z
-        ch, model = bcf_case(reshape(LM_Z1, :, 1); seed = 55, adaptive_coding = true,
-            treatment_intercept = true)
+        ch, model = bcf_case(
+            reshape(LM_Z1, :, 1); seed = 55, adaptive_coding = true,
+            treatment_intercept = true
+        )
         no_amu(cols) = (cols[3][1, end] = 0.0; cols)
         # 800,000 draws: at the state the chain reaches with the scale move of
         # the working parameter (design note specs/rfx-scale-move) the
         # control reached 12.1 at 200,000; lengthened, not dropped.
         b2 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 56, N = 800_000)
-        b2c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = no_amu); seed = 57,
-            N = 800_000)
+        b2c = rl_iid(
+            model, () -> rl_bcf_span_move!(ch; modify = no_amu); seed = 57,
+            N = 800_000
+        )
         rl_report("iid (B2) adaptive [z]; control without A_mu", (b2, b2c))
         @test b2 < RL_Z && b2c > 3 * RL_Z
-        ch, model = bcf_case(RL_OMZ_Z; seed = 58, adaptive_coding = true,
-            treatment_intercept = true)
+        ch, model = bcf_case(
+            RL_OMZ_Z; seed = 58, adaptive_coding = true,
+            treatment_intercept = true
+        )
         b3 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 59)
         b3c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = level_10); seed = 60)
         rl_report("iid (B3) adaptive [1-z z]; control level (1, 0)", (b3, b3c))
@@ -1211,20 +1361,26 @@ end
         flip(cols) = (cols[2][:, 1] .*= -1; cols)
         b4 = rl_iid(model, () -> BART._bcf_translate_span!(ch); seed = 62)
         b4c = rl_iid(model, () -> rl_bcf_span_move!(ch; modify = flip); seed = 63)
-        rl_report("iid (B4) adaptive [1-z z], no intercept; control D-2 leaves' sign",
-            (b4, b4c))
+        rl_report(
+            "iid (B4) adaptive [1-z z], no intercept; control D-2 leaves' sign",
+            (b4, b4c)
+        )
         @test b4 < RL_Z && b4c > 3 * RL_Z
         # B2 along the rescaled span level of [3] (a_L = 1.5), with the
         # control that takes its data term as 1.
-        prep, ch = lm_chain(LM_Z1, LM_Y, StableRNG(64); rfx_basis = fill(3.0, 6, 1),
-            adaptive_coding = true)
+        prep, ch = lm_chain(
+            LM_Z1, LM_Y, StableRNG(64); rfx_basis = fill(3.0, 6, 1),
+            adaptive_coding = true
+        )
         @test lm_unequal!(ch)
         lm_fix_alpha!(ch)
         model = rl_b2_model(ch)
         uL = ch.opts.span_level.u
         b2r = rl_iid(model, () -> BART._bcf_coding_shift!(ch); seed = 65)
-        b2rc = rl_iid(model, () -> BART._bcf_coding_shift!(ch; span_level = (a = 1.0, u = uL));
-            seed = 66)
+        b2rc = rl_iid(
+            model, () -> BART._bcf_coding_shift!(ch; span_level = (a = 1.0, u = uL));
+            seed = 66
+        )
         rl_report("iid (B2r) B2 along the rescaled level; control data term 1", (b2r, b2rc))
         @test b2r < RL_Z && b2rc > 3 * RL_Z
     end
@@ -1233,53 +1389,122 @@ end
         # bart_random_effects.
         rl_assert_correct("(a) [1], M-1", () -> rl_geweke(rl_rfx_make(ones(6, 1); seed = 71)))
         for variant in (:xi_units, :tau2_doubled)
-            rl_assert_control("(a) [1], $variant",
-                () -> rl_geweke(rl_rfx_make(ones(6, 1); seed = 71, variant)))
+            rl_assert_control(
+                "(a) [1], $variant",
+                () -> rl_geweke(rl_rfx_make(ones(6, 1); seed = 71, variant))
+            )
         end
-        @test_throws BART.NumericalStateError rl_geweke(rl_rfx_make(ones(6, 1); seed = 71,
-            variant = :stale_residual))
+        @test_throws BART.NumericalStateError rl_geweke(
+            rl_rfx_make(
+                ones(6, 1); seed = 71,
+                variant = :stale_residual
+            )
+        )
         rl_report("Geweke (a) [1], stale residual", "raised NumericalStateError")
         zp, _ = rl_geweke(rl_rfx_make(ones(6, 1); seed = 71, variant = :no_rfx_prior))
         rl_report("Geweke (a) [1], rfx prior dropped (observed, not asserted)", zp)
         rl_assert_correct("(b) [1-z z], M-2", () -> rl_geweke(rl_rfx_make(RL_OMZ_Z; seed = 73)))
-        rl_assert_control("(b) [1-z z], non-null u = (1, 0)", () -> rl_geweke(rl_rfx_make(
-            RL_OMZ_Z; seed = 73, ridge = BART._RfxRidge(fill(1.0, 1, 1), [1.0 0.0]'))))
-        rl_assert_correct("(c) [1], weights",
-            () -> rl_geweke(rl_rfx_make(ones(6, 1); seed = 75, weights = RL_W)))
-        rl_assert_correct("(d) [3], rescaled (1.5, 0.5), 40 x 20,000",
-            () -> rl_geweke(rl_rfx_make(fill(3.0, 6, 1); seed = 77); len = 20_000))
-        rl_assert_control("(d) [3], a taken as 1", () -> rl_geweke(rl_rfx_make(fill(3.0, 6, 1);
-            seed = 77, ridge = BART._RfxRidge(fill(1.0, 1, 1), fill(0.5, 1, 1)))))
-        rl_assert_correct("(e) [1-z z], three trees of depth up to 3",
-            () -> rl_geweke(rl_rfx_make(RL_OMZ_Z; seed = 79, ntrees = 3, max_depth = 3)))
-        rl_assert_control("(e) [1-z z], three trees, non-null u = (1, 0)",
-            () -> rl_geweke(rl_rfx_make(RL_OMZ_Z; seed = 79, ntrees = 3, max_depth = 3,
-                ridge = BART._RfxRidge(fill(1.0, 1, 1), [1.0 0.0]'))))
+        rl_assert_control(
+            "(b) [1-z z], non-null u = (1, 0)", () -> rl_geweke(
+                rl_rfx_make(
+                    RL_OMZ_Z; seed = 73, ridge = BART._RfxRidge(fill(1.0, 1, 1), [1.0 0.0]')
+                )
+            )
+        )
+        rl_assert_correct(
+            "(c) [1], weights",
+            () -> rl_geweke(rl_rfx_make(ones(6, 1); seed = 75, weights = RL_W))
+        )
+        rl_assert_correct(
+            "(d) [3], rescaled (1.5, 0.5), 40 x 20,000",
+            () -> rl_geweke(rl_rfx_make(fill(3.0, 6, 1); seed = 77); len = 20_000)
+        )
+        rl_assert_control(
+            "(d) [3], a taken as 1", () -> rl_geweke(
+                rl_rfx_make(
+                    fill(3.0, 6, 1);
+                    seed = 77, ridge = BART._RfxRidge(fill(1.0, 1, 1), fill(0.5, 1, 1))
+                )
+            )
+        )
+        rl_assert_correct(
+            "(e) [1-z z], three trees of depth up to 3",
+            () -> rl_geweke(rl_rfx_make(RL_OMZ_Z; seed = 79, ntrees = 3, max_depth = 3))
+        )
+        rl_assert_control(
+            "(e) [1-z z], three trees, non-null u = (1, 0)",
+            () -> rl_geweke(
+                rl_rfx_make(
+                    RL_OMZ_Z; seed = 79, ntrees = 3, max_depth = 3,
+                    ridge = BART._RfxRidge(fill(1.0, 1, 1), [1.0 0.0]')
+                )
+            )
+        )
         # bart_composite.
-        rl_assert_correct("(f) composite, probit, [1]",
-            () -> rl_geweke(rl_composite_make(; seed = 81, probit = true)))
-        rl_assert_correct("(g) composite, variance forest and weights, [1-z z]",
-            () -> rl_geweke(rl_composite_make(; seed = 83, variance = true,
-                rfx_basis = RL_OMZ_Z)))
-        rl_assert_correct("(h) composite, sampled leaf scale, [1]",
-            () -> rl_geweke(rl_composite_make(; seed = 85, sampled = true)))
-        rl_assert_correct("(i) composite, leaf basis [1 v], [1-z z]",
-            () -> rl_geweke(rl_composite_make(; seed = 87, basis = hcat(ones(6), RL_V),
-                rfx_basis = RL_OMZ_Z)))
+        rl_assert_correct(
+            "(f) composite, probit, [1]",
+            () -> rl_geweke(rl_composite_make(; seed = 81, probit = true))
+        )
+        rl_assert_correct(
+            "(g) composite, variance forest and weights, [1-z z]",
+            () -> rl_geweke(
+                rl_composite_make(;
+                    seed = 83, variance = true,
+                    rfx_basis = RL_OMZ_Z
+                )
+            )
+        )
+        rl_assert_correct(
+            "(h) composite, sampled leaf scale, [1]",
+            () -> rl_geweke(rl_composite_make(; seed = 85, sampled = true))
+        )
+        rl_assert_correct(
+            "(i) composite, leaf basis [1 v], [1-z z]",
+            () -> rl_geweke(
+                rl_composite_make(;
+                    seed = 87, basis = hcat(ones(6), RL_V),
+                    rfx_basis = RL_OMZ_Z
+                )
+            )
+        )
         # bcf.
-        level_10!(c) = rl_bcf_span_move!(c; modify = cols -> (cols[4][:, end] .= [1.0, 0.0];
-            cols))
-        rl_assert_correct("(j) bcf, fixed [1-z z], intercept",
-            () -> rl_geweke(rl_bcf_make(RL_OMZ_Z; seed = 91, treatment_intercept = true)))
-        rl_assert_control("(j) bcf, fixed [1-z z], level u = (1, 0)",
-            () -> rl_geweke(rl_bcf_make(RL_OMZ_Z; seed = 91, treatment_intercept = true,
-                translate! = level_10!)))
-        rl_assert_correct("(k) bcf, adaptive [1-z z] (B2 along u_L)",
-            () -> rl_geweke(rl_bcf_make(RL_OMZ_Z; seed = 93, adaptive_coding = true,
-                treatment_intercept = true)))
-        rl_assert_correct("(l) bcf, adaptive [z]",
-            () -> rl_geweke(rl_bcf_make(reshape(LM_Z1, :, 1); seed = 95,
-                adaptive_coding = true)))
+        level_10!(c) = rl_bcf_span_move!(
+            c; modify = cols -> (
+                cols[4][:, end] .= [1.0, 0.0];
+                cols
+            )
+        )
+        rl_assert_correct(
+            "(j) bcf, fixed [1-z z], intercept",
+            () -> rl_geweke(rl_bcf_make(RL_OMZ_Z; seed = 91, treatment_intercept = true))
+        )
+        rl_assert_control(
+            "(j) bcf, fixed [1-z z], level u = (1, 0)",
+            () -> rl_geweke(
+                rl_bcf_make(
+                    RL_OMZ_Z; seed = 91, treatment_intercept = true,
+                    translate! = level_10!
+                )
+            )
+        )
+        rl_assert_correct(
+            "(k) bcf, adaptive [1-z z] (B2 along u_L)",
+            () -> rl_geweke(
+                rl_bcf_make(
+                    RL_OMZ_Z; seed = 93, adaptive_coding = true,
+                    treatment_intercept = true
+                )
+            )
+        )
+        rl_assert_correct(
+            "(l) bcf, adaptive [z]",
+            () -> rl_geweke(
+                rl_bcf_make(
+                    reshape(LM_Z1, :, 1); seed = 95,
+                    adaptive_coding = true
+                )
+            )
+        )
     end
 
     @testset "5. draws unchanged where main's directions span S" begin
@@ -1288,14 +1513,22 @@ end
         z2b = Float64.(repeat([1, 0, 0, 1, 1], 8))
         gb = repeat(1:4, 10)
         yb = sin.(3 .* vec(Xb)) .+ zb .+ [-0.4, 0.1, 0.3, 0.6][gb]
-        base = (propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, nsave = 6, nburn = 6,
-            nchains = 2, seed = 23, groups = gb)
+        base = (
+            propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, nsave = 6, nburn = 6,
+            nchains = 2, seed = 23, groups = gb,
+        )
         fitdoc(Z, kw) = BART._fit_document(lm_fit(Xb, Z, yb; base..., kw...))["fit"]
-        for (Z, kw) in ((zb, (;)), (zb, (rfx_basis = hcat(ones(40), zb),)),
-            (zb, (rfx_basis = hcat(ones(40), 1 .- zb), adaptive_coding = true,
-                treatment_intercept = true)),
-            (hcat(zb, z2b), (rfx_basis = hcat(ones(40), zb, z2b),)),
-            (zb, (rfx_basis = hcat(ones(40), zb, zb),)))
+        for (Z, kw) in (
+                (zb, (;)), (zb, (rfx_basis = hcat(ones(40), zb),)),
+                (
+                    zb, (
+                        rfx_basis = hcat(ones(40), 1 .- zb), adaptive_coding = true,
+                        treatment_intercept = true,
+                    ),
+                ),
+                (hcat(zb, z2b), (rfx_basis = hcat(ones(40), zb, z2b),)),
+                (zb, (rfx_basis = hcat(ones(40), zb, zb),)),
+            )
             a = fitdoc(Z, (; kw..., _ridge_detection = :span))
             b = fitdoc(Z, (; kw..., _ridge_detection = :columns))
             @test isequal(a, b)
@@ -1305,19 +1538,26 @@ end
         Xs = reshape(collect(0.0:0.05:1.95), 40, 1)
         gs = repeat([1, 2, 3, 4], 10)
         ys = vec(Xs) .+ [-1.0, -0.2, 0.3, 1.1][gs] .+ 0.1 .* cos.(7 .* (1:40))
-        kws = (ntrees = 3, nsave = 4, nburn = 3, nchains = 2, seed = 17,
-            basis = hcat(ones(40), Float64.(gs .> 2)))
+        kws = (
+            ntrees = 3, nsave = 4, nburn = 3, nchains = 2, seed = 17,
+            basis = hcat(ones(40), Float64.(gs .> 2)),
+        )
         # Main's kernel of the block (the scale move of the working parameter
         # off, design note specs/rfx-scale-move): the recorded run predates it.
         function short(rule)
-            prep = BART._rfx_prepare(Xs, ys, gs; kws..., _rfx_level_rule = rule,
-                _rfx_scale_move = :none)
+            prep = BART._rfx_prepare(
+                Xs, ys, gs; kws..., _rfx_level_rule = rule,
+                _rfx_scale_move = :none
+            )
             parts = [BART._rfx_run_chain(prep, c) for c in 1:2]
-            return (effects = vec(cat([p.effects for p in parts]...; dims = 3)),
+            return (
+                effects = vec(cat([p.effects for p in parts]...; dims = 3)),
                 sigma = vcat([p.sigma for p in parts]...),
-                group_variance = vec(hcat([p.group_variance for p in parts]...)))
+                group_variance = vec(hcat([p.group_variance for p in parts]...)),
+            )
         end
-        recorded_effects = [-0.48549541930236767, -2.2654588852446493, 0.4719998585968843,
+        recorded_effects = [
+            -0.48549541930236767, -2.2654588852446493, 0.4719998585968843,
             -1.0648592670848307, 0.6524949649765289, 0.27136209303453424, 1.0576312392918352,
             0.602220944833091, -0.43568418854588814, 0.4336336582481695, 0.5993146137871591,
             -1.0285696016046242, -0.9567790239713437, 1.8242302739652392, 0.6901389326291574,
@@ -1333,40 +1573,53 @@ end
             -3.142555886657016, 0.4250277798198547, -0.26367656873858586, 0.535116998313483,
             0.5000337277367154, -1.1123944406127595, 1.2610801817072212, -0.29787201150249254,
             3.9362210059679374, 0.48978245173268586, -0.2649590793577432, 0.9752594007936577,
-            0.05392447263584108]
-        recorded_sigma = [0.19797797925927893, 0.23081336509075023, 0.2047654258866505,
+            0.05392447263584108,
+        ]
+        recorded_sigma = [
+            0.19797797925927893, 0.23081336509075023, 0.2047654258866505,
             0.15077295345722594, 0.31247862256935166, 0.3035020989582039, 0.25056263200099,
-            0.17590609813986163]
-        recorded_group_variance = [3.442326433666108, 1.7634466151417516, 4.91530399945063,
+            0.17590609813986163,
+        ]
+        recorded_group_variance = [
+            3.442326433666108, 1.7634466151417516, 4.91530399945063,
             2.5133849871314755, 4.566526012521803, 3.632841549797652, 5.474457770169462,
             2.009062287640323, 3.035988068174148, 5.308364696882146, 2.5584287753922714,
             2.2395956169731024, 1.0557361316371165, 2.37567000429165, 1.1147912991999234,
-            3.1337988673854094]
+            3.1337988673854094,
+        ]
         off = short(:none)
-        @test isapprox(off.effects, recorded_effects; atol = 1e-11, rtol = 1e-11)
-        @test isapprox(off.sigma, recorded_sigma; atol = 1e-11, rtol = 1e-11)
-        @test isapprox(off.group_variance, recorded_group_variance; atol = 1e-11, rtol = 1e-11)
+        @test isapprox(off.effects, recorded_effects; atol = 1.0e-11, rtol = 1.0e-11)
+        @test isapprox(off.sigma, recorded_sigma; atol = 1.0e-11, rtol = 1.0e-11)
+        @test isapprox(off.group_variance, recorded_group_variance; atol = 1.0e-11, rtol = 1.0e-11)
         @test short(:span).effects != off.effects
         @test short(:columns).effects == short(:span).effects
         # The bcf switches act on what the span finds: _level_translation =
         # :none removes the span level of [1-z z]; _rfx_translation = :none
         # the combined direction of [1+z].
         omz = hcat(1 .- zb, zb)
-        for (W, kw, field) in ((omz, (_level_translation = :none,), :level_translation),
-            (reshape(1 .+ zb, :, 1), (_rfx_translation = :none,), :rfx_translation))
+        for (W, kw, field) in (
+                (omz, (_level_translation = :none,), :level_translation),
+                (reshape(1 .+ zb, :, 1), (_rfx_translation = :none,), :rfx_translation),
+            )
             prep = BART._bcf_prepare(Xb, zb, yb; base..., rfx_basis = W, kw...)
             @test isempty(prep.span_columns) && getfield(prep, field) === :none
             a = BART._fit_document(lm_fit(Xb, zb, yb; base..., rfx_basis = W, kw...))["fit"]
-            b = BART._fit_document(lm_fit(Xb, zb, yb; base..., rfx_basis = W, kw...,
-                _ridge_detection = :columns))["fit"]
+            b = BART._fit_document(
+                lm_fit(
+                    Xb, zb, yb; base..., rfx_basis = W, kw...,
+                    _ridge_detection = :columns
+                )
+            )["fit"]
             @test isequal(a, b)
             on = BART._bcf_prepare(Xb, zb, yb; base..., rfx_basis = W)
             @test getfield(on, field) === :span && !isempty(on.span_columns)
         end
         # The exported functions refuse the internal switches.
-        for f in (() -> bart_random_effects(Xs, ys, gs; nsave = 1, _rfx_level_rule = :none),
-            () -> bart_composite(Xs, ys; groups = gs, nsave = 1, _rfx_level_rule = :none),
-            () -> bcf(Xb, zb, yb; propensity = nothing, nsave = 1, _ridge_detection = :columns))
+        for f in (
+                () -> bart_random_effects(Xs, ys, gs; nsave = 1, _rfx_level_rule = :none),
+                () -> bart_composite(Xs, ys; groups = gs, nsave = 1, _rfx_level_rule = :none),
+                () -> bcf(Xb, zb, yb; propensity = nothing, nsave = 1, _ridge_detection = :columns),
+            )
             err = try
                 f()
                 nothing
@@ -1375,12 +1628,16 @@ end
             end
             @test err isa ArgumentError
             @test occursin("_rfx_level_rule", sprint(showerror, err)) ||
-                  occursin("_ridge_detection", sprint(showerror, err))
+                occursin("_ridge_detection", sprint(showerror, err))
         end
-        @test_throws ArgumentError BART._rfx_prepare(Xs, ys, gs; nsave = 1,
-            _rfx_level_rule = :sometimes)
-        @test_throws ArgumentError BART._composite_prepare(Xs, ys, 1; groups = gs,
-            _rfx_level_rule = :sometimes)
+        @test_throws ArgumentError BART._rfx_prepare(
+            Xs, ys, gs; nsave = 1,
+            _rfx_level_rule = :sometimes
+        )
+        @test_throws ArgumentError BART._composite_prepare(
+            Xs, ys, 1; groups = gs,
+            _rfx_level_rule = :sometimes
+        )
         @test_throws ArgumentError BART._bcf_prepare(Xb, zb, yb; base..., _ridge_detection = :all)
     end
 
@@ -1393,29 +1650,37 @@ end
         roundtrip(fit) = load_fit(seekstart((io = IOBuffer(); save_fit(io, fit); io)))
         doc(fit) = BART._fit_document(fit)
         # The three fits with each value; a round trip keeps every field.
-        rfx_fits = Dict(:translation => bart_random_effects(Xs, ys, gs; small...),
+        rfx_fits = Dict(
+            :translation => bart_random_effects(Xs, ys, gs; small...),
             :span => bart_random_effects(Xs, ys, gs; basis = hcat(1 .- zs, zs), small...),
-            :none => bart_random_effects(Xs, ys, gs; basis = zs, small...))
+            :none => bart_random_effects(Xs, ys, gs; basis = zs, small...)
+        )
         for (value, fit) in rfx_fits
             @test fit.level_translation === value
             back = roundtrip(fit)
             @test isequal(doc(back)["fit"], doc(fit)["fit"])
             @test doc(fit)["version"] == 16 == BART._FIT_FORMAT_VERSION
         end
-        cmp_fits = Dict(:translation => bart_composite(Xs, ys; groups = gs, small...),
-            :span => bart_composite(Xs, ys; groups = gs, rfx_basis = hcat(1 .- zs, zs),
-                small...),
-            :none => bart_composite(Xs, ys; small...))
+        cmp_fits = Dict(
+            :translation => bart_composite(Xs, ys; groups = gs, small...),
+            :span => bart_composite(
+                Xs, ys; groups = gs, rfx_basis = hcat(1 .- zs, zs),
+                small...
+            ),
+            :none => bart_composite(Xs, ys; small...)
+        )
         for (value, fit) in cmp_fits
             @test fit.rfx_translation === value
             @test isequal(doc(roundtrip(fit))["fit"], doc(fit)["fit"])
         end
-        bk = (propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 4, nburn = 3,
-            seed = 29, groups = gs)
+        bk = (
+            propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 4, nburn = 3,
+            seed = 29, groups = gs,
+        )
         bcf_span_level = bcf(Xs, zs, ys; bk..., rfx_basis = hcat(1 .- zs, zs))
         bcf_span_rfx = bcf(Xs, zs, ys; bk..., rfx_basis = 1 .+ zs)
         @test bcf_span_level.level_translation === :span &&
-              bcf_span_level.rfx_translation === :translation
+            bcf_span_level.rfx_translation === :translation
         @test bcf_span_rfx.level_translation === :none && bcf_span_rfx.rfx_translation === :span
         for fit in (bcf_span_level, bcf_span_rfx)
             @test isequal(doc(roundtrip(fit))["fit"], doc(fit)["fit"])
@@ -1425,17 +1690,21 @@ end
         # (The scale move of the working parameter, design note
         # specs/rfx-scale-move, joined format 16 later with `rfx_scale_move`.)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V16) ==
-              Dict("RandomEffectsFit" => ["level_translation", "rfx_scale_move"],
+            Dict(
+            "RandomEffectsFit" => ["level_translation", "rfx_scale_move"],
             "CompositeFit" => ["rfx_translation", "rfx_scale_move"],
-            "BCFFit" => ["rfx_scale_move"])
+            "BCFFit" => ["rfx_scale_move"]
+        )
         # A format-15 record loads with :none (and a BCFFit's values unchanged).
         for fit in (rfx_fits[:translation], cmp_fits[:translation])
             old = deepcopy(doc(fit))
             old["version"] = 15
             BART._strip_added_fields!(old["fit"], 15)
             loaded = BART._fit_from_document(old)
-            @test (loaded isa RandomEffectsFit ? loaded.level_translation :
-                   loaded.rfx_translation) === :none
+            @test (
+                loaded isa RandomEffectsFit ? loaded.level_translation :
+                    loaded.rfx_translation
+            ) === :none
             # A record older than version 16 that has the field is damaged.
             bad = deepcopy(doc(fit))
             bad["version"] = 15
@@ -1454,20 +1723,30 @@ end
         @test prep.level_translation === :none
         push!(switched, BART._rfx_assemble(prep, [BART._rfx_run_chain(prep, 1)]))
         # A leaf-basis composite made with :columns where the span would add.
-        prep = BART._composite_prepare(Xs, ys, 1; groups = gs, basis = hcat(ones(40), zs),
-            rfx_basis = hcat(1 .- zs, zs), _rfx_level_rule = :columns, ntrees = 3, seed = 19)
+        prep = BART._composite_prepare(
+            Xs, ys, 1; groups = gs, basis = hcat(ones(40), zs),
+            rfx_basis = hcat(1 .- zs, zs), _rfx_level_rule = :columns, ntrees = 3, seed = 19
+        )
         @test prep.spec.rfx_translation === :translation
         push!(switched, BART._composite_run(prep, 4, 3, 1, 1))
-        push!(switched, lm_fit(Xs, zs, ys; bk..., rfx_basis = hcat(1 .- zs, zs),
-            _ridge_detection = :columns))
-        push!(switched, lm_fit(Xs, zs, ys; bk..., rfx_basis = hcat(1 .- zs, zs),
-            _level_translation = :none))
+        push!(
+            switched, lm_fit(
+                Xs, zs, ys; bk..., rfx_basis = hcat(1 .- zs, zs),
+                _ridge_detection = :columns
+            )
+        )
+        push!(
+            switched, lm_fit(
+                Xs, zs, ys; bk..., rfx_basis = hcat(1 .- zs, zs),
+                _level_translation = :none
+            )
+        )
         push!(switched, lm_fit(Xs, zs, ys; bk..., _level_translation = :none))
         for fit in switched
             @test isequal(doc(roundtrip(fit))["fit"], doc(fit)["fit"])
         end
         @test switched[3].rfx_translation === :translation &&
-              switched[3].level_translation === :none
+            switched[3].level_translation === :none
         # Each refusal.
         function refuses(fit, field, value)
             bad = deepcopy(doc(fit))
@@ -1492,8 +1771,10 @@ end
         @test refuses(bcf_default, "rfx_translation", "span")                # nothing added
         @test refuses(bcf_span_rfx, "level_translation", "span")             # no level added
         @test refuses(bcf_span_level, "rfx_translation", "span")             # no treatment part
-        @test refuses(bcf(Xs, zs, ys; bk..., rfx_basis = hcat(ones(40), zs)),
-            "rfx_translation", "span")                                       # main covers S
+        @test refuses(
+            bcf(Xs, zs, ys; bk..., rfx_basis = hcat(ones(40), zs)),
+            "rfx_translation", "span"
+        )                                       # main covers S
         @test !refuses(bcf_span_level, "level_translation", "none")          # :none accepted
     end
 
@@ -1512,8 +1793,10 @@ end
         """
         project = Base.active_project()
         digests = map((1, 2)) do threads
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $code`,
-                "JULIA_NUM_THREADS" => string(threads))
+            cmd = addenv(
+                `$(Base.julia_cmd()) --project=$project -e $code`,
+                "JULIA_NUM_THREADS" => string(threads)
+            )
             read(cmd, String)
         end
         @test digests[1] == digests[2] && length(digests[1]) == 64

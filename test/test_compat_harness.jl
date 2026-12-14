@@ -63,7 +63,7 @@ using StableRNGs: StableRNG
         # What was recorded replays.
         tape = C.TapeSource(collect(C.VARIATE_KINDS), recording.kind, recording.value)
         @test (C.draw_uniform(tape), C.draw_standard_normal(tape), C.draw_gamma(tape, 0.0, 0.0)) ===
-              (u, z, g)
+            (u, z, g)
         # The same seed gives the same variates.
         again = C.RNGSource(StableRNG(11))
         @test C.draw_uniform(again) === u
@@ -126,8 +126,10 @@ using StableRNGs: StableRNG
         normals = [C.draw_standard_normal(s) for _ in 1:20000]
         @test abs(sum(normals) / 20000) < 5 / sqrt(20000)
         @test abs(sum(abs2, normals) / 20000 - 1) < 5 * sqrt(2 / 20000)
-        @test_throws ArgumentError C.StochTreeGenerator(1;
-            math = C.ReplayMath(Int[], Float64[], Float64[], Float64[]))
+        @test_throws ArgumentError C.StochTreeGenerator(
+            1;
+            math = C.ReplayMath(Int[], Float64[], Float64[], Float64[])
+        )
     end
 
     @testset "strict arithmetic" begin
@@ -154,7 +156,7 @@ using StableRNGs: StableRNG
 
         @test C.system_libm_name() isa String
         @test C.system_libm_available() == (Sys.isapple() || Sys.islinux()) ||
-              !C.system_libm_available()
+            !C.system_libm_available()
         if !C.system_libm_available()
             @test_throws Exception C.strict_log(C.SystemLibm(), 1.0)
         end
@@ -168,10 +170,14 @@ using StableRNGs: StableRNG
             rng = StableRNG(5)
             for _ in 1:2000
                 v = exp(20 * (rand(rng) - 0.5))
-                @test ParitySupport.ulp_distance(C.strict_log(system, v),
-                    C.strict_log(julia, v)) <= 1
-                @test ParitySupport.ulp_distance(C.strict_pow(system, v, -2.0),
-                    C.strict_pow(julia, v, -2.0)) <= 1
+                @test ParitySupport.ulp_distance(
+                    C.strict_log(system, v),
+                    C.strict_log(julia, v)
+                ) <= 1
+                @test ParitySupport.ulp_distance(
+                    C.strict_pow(system, v, -2.0),
+                    C.strict_pow(julia, v, -2.0)
+                ) <= 1
             end
         end
     end
@@ -221,13 +227,17 @@ using StableRNGs: StableRNG
         register = C.divergences(profile)
         @test length(register) >= 10
         @test allunique(d.id for d in register)
-        @test all(d -> !isempty(d.location) && !isempty(d.reference) && !isempty(d.profile) &&
-                       !isempty(d.native), register)
+        @test all(
+            d -> !isempty(d.location) && !isempty(d.reference) && !isempty(d.profile) &&
+                !isempty(d.native), register
+        )
         @test :initial_residual_accumulation in [d.id for d in register]
 
         config = C.StochTreeConfig()
-        @test (config.num_trees, config.alpha, config.beta, config.min_samples_leaf,
-            config.max_depth) == (200, 0.95, 2.0, 5, 10)
+        @test (
+            config.num_trees, config.alpha, config.beta, config.min_samples_leaf,
+            config.max_depth,
+        ) == (200, 0.95, 2.0, 5, 10)
         @test config.standardize && config.sample_sigma2_global && config.sample_sigma2_leaf
         @test_throws ArgumentError C.StochTreeConfig(alpha = 1.5)
         @test_throws ArgumentError C.StochTreeConfig(num_trees = 0)
@@ -268,10 +278,12 @@ using StableRNGs: StableRNG
             @test getfield(again, field) == getfield(arrays, field)
         end
         @test back.tree.nleaves == t.tree.nleaves && back.tree.ncherries == t.tree.ncherries
-        broken = C.StochTreeTreeArrays(arrays.deleted, arrays.parent, arrays.left, arrays.right,
+        broken = C.StochTreeTreeArrays(
+            arrays.deleted, arrays.parent, arrays.left, arrays.right,
             arrays.split_feature, arrays.threshold, arrays.leaf_value, arrays.node_begin,
             arrays.node_length, arrays.leaves[1:2], arrays.leaf_parents, arrays.deleted_stack,
-            arrays.indices)
+            arrays.indices
+        )
         @test_throws ArgumentError C.stochtree_import_tree(broken)
     end
 
@@ -280,8 +292,10 @@ using StableRNGs: StableRNG
         y = [X[i, 1] - 2X[i, 2] + (i % 5) / 10 for i in 1:24]
         profile = C.StochTree(v"0.4.5")
         config = C.StochTreeConfig(num_trees = 4, min_samples_leaf = 3)
-        run(seed) = C.sample(profile, X, y; num_mcmc = 20, config,
-            source = C.RNGSource(StableRNG(seed)))
+        run(seed) = C.sample(
+            profile, X, y; num_mcmc = 20, config,
+            source = C.RNGSource(StableRNG(seed))
+        )
         a, b = run(1), run(1)
         @test a.sigma2 == b.sigma2 && a.y_hat == b.y_hat
         @test run(2).sigma2 != a.sigma2
@@ -292,29 +306,41 @@ using StableRNGs: StableRNG
         # the rounding of running sums.
         state = a.state
         fitted = sum(state.tree_prediction; dims = 2)
-        @test maximum(abs.(a.calibration.resid .- vec(fitted) .- state.residual)) < 1e-12
+        @test maximum(abs.(a.calibration.resid .- vec(fitted) .- state.residual)) < 1.0e-12
         # Variances that are not sampled keep their starting values.
-        fixed = C.sample(profile, X, y; num_mcmc = 5, source = C.RNGSource(StableRNG(3)),
-            config = C.StochTreeConfig(num_trees = 4, min_samples_leaf = 3,
-                sample_sigma2_global = false, sample_sigma2_leaf = false))
+        fixed = C.sample(
+            profile, X, y; num_mcmc = 5, source = C.RNGSource(StableRNG(3)),
+            config = C.StochTreeConfig(
+                num_trees = 4, min_samples_leaf = 3,
+                sample_sigma2_global = false, sample_sigma2_leaf = false
+            )
+        )
         @test all(==(fixed.calibration.sigma2_leaf_init), fixed.sigma2_leaf)
         @test allequal(fixed.sigma2)
         # A tree that can neither grow nor be pruned stops the engine; so here.
-        @test_throws C.StochTreeInvalidState C.sample(profile, X[1:6, :], y[1:6]; num_mcmc = 1,
-            source = C.RNGSource(StableRNG(1)), config = C.StochTreeConfig(num_trees = 2))
-        @test_throws ArgumentError C.sample(profile, X, y[1:5]; num_mcmc = 1,
-            source = C.RNGSource(StableRNG(1)))
+        @test_throws C.StochTreeInvalidState C.sample(
+            profile, X[1:6, :], y[1:6]; num_mcmc = 1,
+            source = C.RNGSource(StableRNG(1)), config = C.StochTreeConfig(num_trees = 2)
+        )
+        @test_throws ArgumentError C.sample(
+            profile, X, y[1:5]; num_mcmc = 1,
+            source = C.RNGSource(StableRNG(1))
+        )
 
         # The kernel is type-stable for each kind of source and provider.
         calibration = C.stochtree_calibrate(profile, config, y)
         state = C.stochtree_initial_state(profile, config, calibration, X)
         source = C.StochTreeGenerator(5)
         @test (@inferred C.stochtree_sweep!(profile, config, calibration, state, source)) isa
-              C.StochTreeSweepTrace
+            C.StochTreeSweepTrace
         system = C.StochTree(v"0.4.5"; math = C.JuliaMath())
-        @test (@inferred C.stochtree_tree_update!(system, config, state.trees[1], state.X,
-            state.residual, view(state.tree_prediction, :, 1), state.forest_prediction,
-            state.weights, state.sigma2, state.tau, C.RNGSource(StableRNG(1)))) isa
-              C.StochTreeTreeTrace
+        @test (
+            @inferred C.stochtree_tree_update!(
+                system, config, state.trees[1], state.X,
+                state.residual, view(state.tree_prediction, :, 1), state.forest_prediction,
+                state.weights, state.sigma2, state.tau, C.RNGSource(StableRNG(1))
+            )
+        ) isa
+            C.StochTreeTreeTrace
     end
 end

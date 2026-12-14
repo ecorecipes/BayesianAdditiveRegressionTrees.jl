@@ -30,8 +30,10 @@ const GFR_Z = 5.0
 # The probability that the recursion grows `tree` (TreeReference format)
 # for residuals `r`, precision weights `w`, noise variance `v` and leaf
 # variance `tau2`; with `prior_only` every likelihood factor is one.
-function gfr_reference_tree_probability(s::TreeReference.Support, @nospecialize(tree), r, w,
-    v, tau2, prior_only; rows = TreeReference.all_rows(s), depth = 0)
+function gfr_reference_tree_probability(
+        s::TreeReference.Support, @nospecialize(tree), r, w,
+        v, tau2, prior_only; rows = TreeReference.all_rows(s), depth = 0
+    )
     rules = TreeReference.legal(s, rows, depth)
     isempty(rules) && return tree === nothing ? 1.0 : 0.0
     options = gfr_reference_options(s, rows, depth, r, w, v, tau2, prior_only)
@@ -42,10 +44,14 @@ function gfr_reference_tree_probability(s::TreeReference.Support, @nospecialize(
     tree === nothing && return weight / total
     left_rows, right_rows = TreeReference.split_rows(s, rows, tree[1], tree[2])
     return weight / total *
-           gfr_reference_tree_probability(s, tree[3], r, w, v, tau2, prior_only;
-        rows = left_rows, depth = depth + 1) *
-           gfr_reference_tree_probability(s, tree[4], r, w, v, tau2, prior_only;
-        rows = right_rows, depth = depth + 1)
+        gfr_reference_tree_probability(
+        s, tree[3], r, w, v, tau2, prior_only;
+        rows = left_rows, depth = depth + 1
+    ) *
+        gfr_reference_tree_probability(
+        s, tree[4], r, w, v, tau2, prior_only;
+        rows = right_rows, depth = depth + 1
+    )
 end
 
 # The weighted leaf likelihood: observation i has variance v / w[i].
@@ -55,52 +61,70 @@ function gfr_reference_leaf(r, w, rows, v, tau2)
     S = sum(w[i] * r[i] for i in rows)
     Q = sum(w[i] * r[i]^2 for i in rows)
     return -length(rows) / 2 * log(2pi * v) + sum(log(w[i]) for i in rows) / 2 -
-           log1p(W * tau2 / v) / 2 - (Q - tau2 * S^2 / (v + W * tau2)) / (2v)
+        log1p(W * tau2 / v) / 2 - (Q - tau2 * S^2 / (v + W * tau2)) / (2v)
 end
 
 # [(rule or (0, 0), weight)], weights relative to "no split".
 function gfr_reference_options(s, rows, depth, r, w, v, tau2, prior_only)
     p = TreeReference.node_split(s, rows, depth)
     base = prior_only ? 0.0 : gfr_reference_leaf(r, w, rows, v, tau2)
-    out = Tuple{Tuple{Int,Int},Float64}[((0, 0), 1 - p)]
+    out = Tuple{Tuple{Int, Int}, Float64}[((0, 0), 1 - p)]
     for (variable, k) in TreeReference.legal(s, rows, depth)
         left, right = TreeReference.split_rows(s, rows, variable, k)
         ll = prior_only ? 0.0 :
-             gfr_reference_leaf(r, w, left, v, tau2) + gfr_reference_leaf(r, w, right, v, tau2) -
-             base
-        push!(out, ((variable, k),
-            p * TreeReference.rule_mass(s, rows, depth, variable, k) * exp(ll)))
+            gfr_reference_leaf(r, w, left, v, tau2) + gfr_reference_leaf(r, w, right, v, tau2) -
+            base
+        push!(
+            out, (
+                (variable, k),
+                p * TreeReference.rule_mass(s, rows, depth, variable, k) * exp(ll),
+            )
+        )
     end
     return out
 end
 
-function gfr_support(X, cutpoints; alpha = 0.95, beta = 2.0, max_depth = nothing,
-    min_leaf_n = 1, variable_weights = nothing)
+function gfr_support(
+        X, cutpoints; alpha = 0.95, beta = 2.0, max_depth = nothing,
+        min_leaf_n = 1, variable_weights = nothing
+    )
     p = size(X, 2)
-    prior = TreePrior(; alpha, beta, max_depth, min_leaf_n,
-        (variable_weights === nothing ? (;) : (; variable_weights))...)
+    prior = TreePrior(;
+        alpha, beta, max_depth, min_leaf_n,
+        (variable_weights === nothing ? (;) : (; variable_weights))...
+    )
     data = BARTData(X, zeros(size(X, 1)); cutpoints)
     weights = variable_weights === nothing ? ones(p) : Float64.(variable_weights)
-    support = TreeReference.Support(Matrix{Float64}(X), deepcopy(data.cutpoints), alpha, beta,
-        max_depth, min_leaf_n, weights)
+    support = TreeReference.Support(
+        Matrix{Float64}(X), deepcopy(data.cutpoints), alpha, beta,
+        max_depth, min_leaf_n, weights
+    )
     return (; data, prior, support)
 end
 
 const GFR_CASES = [
-    (name = "one predictor, four rows",
+    (
+        name = "one predictor, four rows",
         X = reshape([0.0, 1.0, 2.0, 3.0], 4, 1), cutpoints = [[0.5, 1.5, 2.5]],
-        r = [-0.9, -0.2, 0.4, 1.1], kw = (;)),
-    (name = "two predictors, ties, unequal weights",
+        r = [-0.9, -0.2, 0.4, 1.1], kw = (;),
+    ),
+    (
+        name = "two predictors, ties, unequal weights",
         X = [0.0 1.0; 1.0 1.0; 1.0 2.0; 2.0 3.0; 3.0 3.0],
         cutpoints = [[0.5, 1.5, 2.5], [1.5, 2.5]],
-        r = [0.3, -0.4, 0.8, -1.0, 0.6], kw = (; variable_weights = [2.0, 1.0])),
-    (name = "minimum leaf size 2, depth limit 2",
+        r = [0.3, -0.4, 0.8, -1.0, 0.6], kw = (; variable_weights = [2.0, 1.0]),
+    ),
+    (
+        name = "minimum leaf size 2, depth limit 2",
         X = reshape([0.0, 1.0, 2.0, 3.0, 4.0, 5.0], 6, 1),
         cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]],
-        r = [-1.0, -0.7, 0.1, 0.2, 0.9, 1.3], kw = (; min_leaf_n = 2, max_depth = 2)),
-    (name = "unused cutpoints between rows",
+        r = [-1.0, -0.7, 0.1, 0.2, 0.9, 1.3], kw = (; min_leaf_n = 2, max_depth = 2),
+    ),
+    (
+        name = "unused cutpoints between rows",
         X = reshape([0.0, 0.0, 3.0, 3.0], 4, 1), cutpoints = [[-1.0, 1.0, 2.0, 4.0]],
-        r = [-0.5, -0.4, 0.6, 0.7], kw = (; alpha = 0.6, beta = 1.0)),
+        r = [-0.5, -0.4, 0.6, 0.7], kw = (; alpha = 0.6, beta = 1.0),
+    ),
 ]
 
 @testset "Grow-from-root (M7)" begin
@@ -119,20 +143,30 @@ const GFR_CASES = [
                 state = TreeState(m2_to_tree(tree), g.data, g.prior)
                 for node in BART._node_ids(state.tree)
                     (state.tree.used[node] && state.splittable[node]) || continue
-                    count = BART._gfr_candidates!(ws, state, g.data, g.prior, node, case.r,
-                        observation_weights ? w : Float64[], v, tau2, prior_only)
-                    got = Dict((Int(ws.candidate_variable[k]), Int(ws.candidate_cutpoint[k])) =>
-                        ws.candidate_logweight[k] for k in 1:count)
+                    count = BART._gfr_candidates!(
+                        ws, state, g.data, g.prior, node, case.r,
+                        observation_weights ? w : Float64[], v, tau2, prior_only
+                    )
+                    got = Dict(
+                        (Int(ws.candidate_variable[k]), Int(ws.candidate_cutpoint[k])) =>
+                            ws.candidate_logweight[k] for k in 1:count
+                    )
                     rows = sort(collect(BART._node_rows(state, node)))
-                    options = gfr_reference_options(g.support, rows,
-                        Int(state.tree.depth[node]), case.r, w, v, tau2, prior_only)
+                    options = gfr_reference_options(
+                        g.support, rows,
+                        Int(state.tree.depth[node]), case.r, w, v, tau2, prior_only
+                    )
                     want = Dict(o[1] => o[2] for o in options if o[2] > 0)
                     @test Set(keys(got)) == Set(keys(want))
                     top = maximum(values(got))
                     total_got = sum(exp(x - top) for x in values(got))
                     total_want = sum(values(want))
-                    @test all(isapprox(exp(got[key] - top) / total_got, want[key] / total_want;
-                        atol = 1e-12) for key in keys(want))
+                    @test all(
+                        isapprox(
+                            exp(got[key] - top) / total_got, want[key] / total_want;
+                            atol = 1.0e-12
+                        ) for key in keys(want)
+                    )
                 end
             end
         end
@@ -146,12 +180,12 @@ const GFR_CASES = [
             total = 0.0
             for (tree, prior_probability) in trees
                 q = gfr_reference_tree_probability(g.support, tree, case.r, ones(n), v, tau2, true)
-                @test isapprox(q, prior_probability; atol = 1e-12)
+                @test isapprox(q, prior_probability; atol = 1.0e-12)
                 state = TreeState(m2_to_tree(tree), g.data, g.prior)
-                @test isapprox(q, exp(logprior(state, g.data, g.prior)); atol = 1e-12)
+                @test isapprox(q, exp(logprior(state, g.data, g.prior)); atol = 1.0e-12)
                 total += q
             end
-            @test isapprox(total, 1.0; atol = 1e-12)
+            @test isapprox(total, 1.0; atol = 1.0e-12)
         end
     end
 
@@ -167,12 +201,18 @@ const GFR_CASES = [
         ws = BART._GFRWorkspace(g.data)
         rng = BART.Xoshiro(seed)
         for _ in 1:ndraws
-            state = BART._gfr_tree(rng, g.data, g.prior, case.r,
-                observation_weights ? w : Float64[], v, tau2, prior_only, ws)
+            state = BART._gfr_tree(
+                rng, g.data, g.prior, case.r,
+                observation_weights ? w : Float64[], v, tau2, prior_only, ws
+            )
             counts[index[tree_key(state.tree)]] += 1
         end
-        probabilities = [gfr_reference_tree_probability(g.support, t, case.r, w, v, tau2,
-            prior_only) for (t, _) in trees]
+        probabilities = [
+            gfr_reference_tree_probability(
+                g.support, t, case.r, w, v, tau2,
+                prior_only
+            ) for (t, _) in trees
+        ]
         return counts ./ ndraws, probabilities, ndraws
     end
 
@@ -182,9 +222,11 @@ const GFR_CASES = [
         for case in GFR_CASES, prior_only in (false, true), observation_weights in (false, true)
             prior_only && observation_weights && continue
             seed += 1
-            frequency, probability, ndraws = gfr_frequencies(case, prior_only,
-                observation_weights, seed)
-            @test isapprox(sum(probability), 1.0; atol = 1e-12)
+            frequency, probability, ndraws = gfr_frequencies(
+                case, prior_only,
+                observation_weights, seed
+            )
+            @test isapprox(sum(probability), 1.0; atol = 1.0e-12)
             for k in eachindex(probability)
                 se = sqrt(probability[k] * (1 - probability[k]) / ndraws)
                 if probability[k] == 0
@@ -206,14 +248,20 @@ const GFR_CASES = [
         y4 = [1.0, 2.6, 3.1, 5.0]
         sampler = BARTSampler(x4, y4; ntrees = 1, k = 1.0, sigest = 0.8, seed = 71)
         prior = sampler.prior
-        support = TreeReference.Support(Matrix{Float64}(x4), deepcopy(sampler.data.cutpoints),
-            prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n, ones(1))
+        support = TreeReference.Support(
+            Matrix{Float64}(x4), deepcopy(sampler.data.cutpoints),
+            prior.alpha, prior.beta, prior.max_depth, prior.min_leaf_n, ones(1)
+        )
         lo, hi = extrema(y4)
         ystar = (y4 .- (lo + hi) / 2) ./ (hi - lo)
-        reference = EnsembleReference.posterior(support, ystar, 1, 0.25, sampler.model.nu,
-            sampler.model.lambda, zeros(0, 1))
-        index = Dict(TreeReference.key(only(state)) => i for (i, state) in
-                     enumerate(Tuple(reference.trees[k] for k in s) for s in reference.states))
+        reference = EnsembleReference.posterior(
+            support, ystar, 1, 0.25, sampler.model.nu,
+            sampler.model.lambda, zeros(0, 1)
+        )
+        index = Dict(
+            TreeReference.key(only(state)) => i for (i, state) in
+                enumerate(Tuple(reference.trees[k] for k in s) for s in reference.states)
+        )
         grow_from_root!(sampler, 10)
         @test sampler.nsweeps == 10
         @test validate_sampler(sampler)
@@ -248,7 +296,7 @@ const GFR_CASES = [
         @test warm.transition.adaptation === :grow_from_root_warm_start
         @test warm.transition_fingerprint == transition_fingerprint(warm.transition)
         @test JSON.parse(BART._canonical_string(warm.transition))["format"] ==
-              "bart-transition/2"
+            "bart-transition/2"
         # The sweeps count in nsweeps, and are not saved.
         @test warm.nsweeps == [3 + 5 + 4 * 2, 3 + 5 + 4 * 2]
         @test size(sigma(warm)) == (4, 2)
@@ -272,8 +320,10 @@ const GFR_CASES = [
         @test cold.transition_fingerprint != run(; ngfr = 1).transition_fingerprint
         # Refusals.
         @test_throws ArgumentError run(; ngfr = -1)
-        @test_throws BART.NotImplementedError run(; ngfr = 1,
-            constraint_policy = :globally_conditioned_prior)
+        @test_throws BART.NotImplementedError run(;
+            ngfr = 1,
+            constraint_policy = :globally_conditioned_prior
+        )
         # A warm-started fit is saved and loaded as any other.
         @test BART._fit_from_document(BART._fit_document(warm)) == warm
     end
@@ -310,8 +360,10 @@ const GFR_CASES = [
 
         @test grow_from_root!(BARTSampler(X, y; ntrees = 2, seed = 1), 0).nsweeps == 0
         @test_throws ArgumentError grow_from_root!(a, -1)
-        grid = BARTSampler(X, y; ntrees = 2, seed = 1,
-            constraint_policy = :globally_conditioned_prior)
+        grid = BARTSampler(
+            X, y; ntrees = 2, seed = 1,
+            constraint_policy = :globally_conditioned_prior
+        )
         @test_throws BART.NotImplementedError grow_from_root!(grid, 1)
     end
 end

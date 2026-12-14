@@ -31,27 +31,33 @@ using Statistics: mean, std, var
         build(ref, 1)
         return S._soft_compact!(t)
     end
-    ref3 = SBR.branch(1, 0.5, SBR.branch(2, 0.3, SBR.leaf(), SBR.leaf()),
-        SBR.branch(1, 0.8, SBR.leaf(), SBR.branch(2, 0.6, SBR.leaf(), SBR.leaf())))
+    ref3 = SBR.branch(
+        1, 0.5, SBR.branch(2, 0.3, SBR.leaf(), SBR.leaf()),
+        SBR.branch(1, 0.8, SBR.leaf(), SBR.branch(2, 0.6, SBR.leaf(), SBR.leaf()))
+    )
 
     # Batch-means mean and standard error of `chains x draws`, 25 batches per chain.
     function batch_mean(x::AbstractMatrix)
         nb = 25
         len = size(x, 2) ÷ nb
-        means = [mean(x[c, (b-1)*len+1:b*len]) for c in axes(x, 1) for b in 1:nb]
+        means = [mean(x[c, ((b - 1) * len + 1):(b * len)]) for c in axes(x, 1) for b in 1:nb]
         return mean(means), std(means) / sqrt(length(means))
     end
 
     # Settings of a sampler with the options of the addendum (positional),
     # with the bound `cap` on the redraw and count-birth proposals (design
     # note specs/soft-bounded-redraw; none by default).
-    settings(; T = 3, alpha = 0.95, beta = 2.0, rate = 10.0, update_bandwidth = true,
+    settings(;
+        T = 3, alpha = 0.95, beta = 2.0, rate = 10.0, update_bandwidth = true,
         update_sigma = false, update_sigma_mu = false, sigma = 1.0, sigma_mu = 0.5, P = 2,
         update_alpha = false, update_beta = false, update_rate = false, update_ntrees = false,
-        q = 0.5, kappa = 1.0, cap = typemax(Int)) =
-        S._SoftSettings(T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, update_bandwidth,
-            update_sigma, update_sigma_mu, false, 1, Float64(P), (0.5, 1.0), sigma, sigma_mu,
-            update_alpha, update_beta, update_rate, update_ntrees, q, kappa, cap)
+        q = 0.5, kappa = 1.0, cap = typemax(Int)
+    ) =
+        S._SoftSettings(
+        T, alpha, beta, 0.4, 0.7, log(5.0), 0.1, rate, update_bandwidth,
+        update_sigma, update_sigma_mu, false, 1, Float64(P), (0.5, 1.0), sigma, sigma_mu,
+        update_alpha, update_beta, update_rate, update_ntrees, q, kappa, cap
+    )
 
     @testset "weighted and tempered kernel" begin
         rng = StableRNG(101)
@@ -62,23 +68,35 @@ using Statistics: mean, std, var
             tau = 0.05 + 0.3 * rand(rng)
             sigma, smu = 0.3 + rand(rng), 0.1 + rand(rng)
             p = 0.6 .* (0.2 .+ 3 .* rand(rng, n))
-            tree = package_tree(trial <= 3 ? ref3 : SBR.branch(2, rand(rng), SBR.leaf(),
-                    SBR.leaf()), tau)
+            tree = package_tree(
+                trial <= 3 ? ref3 : SBR.branch(
+                        2, rand(rng), SBR.leaf(),
+                        SBR.leaf()
+                    ), tau
+            )
             Phi = S._soft_phi(tree, X)
             got = S._soft_marginal(Phi, r, sigma, smu, p, sum(log, p), n)
-            @test isapprox(got.logm, SBR.log_marginal(Phi, r, sigma, smu; precision = p);
-                rtol = 1e-11)
+            @test isapprox(
+                got.logm, SBR.log_marginal(Phi, r, sigma, smu; precision = p);
+                rtol = 1.0e-11
+            )
             C = LowerTriangular(got.C)
-            @test isapprox(C' \ got.v, SBR.leaf_mean(Phi, r, sigma, smu; precision = p);
-                rtol = 1e-10, atol = 1e-12)
-            @test isapprox(C * C', Phi' * Diagonal(p) * Phi / sigma^2 + I / smu^2; rtol = 1e-12)
+            @test isapprox(
+                C' \ got.v, SBR.leaf_mean(Phi, r, sigma, smu; precision = p);
+                rtol = 1.0e-10, atol = 1.0e-12
+            )
+            @test isapprox(C * C', Phi' * Diagonal(p) * Phi / sigma^2 + I / smu^2; rtol = 1.0e-12)
             # A zero precision removes the row.
             p0 = copy(p)
             p0[2] = 0.0
             keep = [1; 3:n]
             zero = S._soft_marginal(Phi, r, sigma, smu, p0, sum(log, p0[keep]), n - 1)
-            @test isapprox(zero.logm, SBR.log_marginal(Phi[keep, :], r[keep], sigma, smu;
-                precision = p0[keep]); rtol = 1e-11)
+            @test isapprox(
+                zero.logm, SBR.log_marginal(
+                    Phi[keep, :], r[keep], sigma, smu;
+                    precision = p0[keep]
+                ); rtol = 1.0e-11
+            )
         end
         # The slope ensemble of the varying-coefficient model: the kernel of
         # the pseudo-response (y - alpha) / z with precisions kappa omega z^2
@@ -97,9 +115,11 @@ using Statistics: mean, std, var
         p = kappa .* omega .* z .^ 2
         nz = findall(!iszero, z)
         got = S._soft_marginal(Phi, pseudo, 0.6, 0.4, p, sum(log, p[nz]), length(nz))
-        dense = SBR.log_marginal(Diagonal(z[nz]) * Phi[nz, :], r[nz], 0.6, 0.4;
-            precision = kappa .* omega[nz])
-        @test isapprox(got.logm, dense + sum(log, abs.(z[nz])); rtol = 1e-11)
+        dense = SBR.log_marginal(
+            Diagonal(z[nz]) * Phi[nz, :], r[nz], 0.6, 0.4;
+            precision = kappa .* omega[nz]
+        )
+        @test isapprox(got.logm, dense + sum(log, abs.(z[nz])); rtol = 1.0e-11)
     end
 
     @testset "unit weights and conventions are bit-identical" begin
@@ -108,8 +128,10 @@ using Statistics: mean, std, var
         y = sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, 40)
         run = (ntrees = 4, nburn = 30, nsave = 20, seed = 7)
         plain = bart_soft(X, y; run...)
-        for kw in ((weights = ones(40),), (weights = ones(40), weight_convention = :sd_multiplier),
-                   (temperature = 1.0,))
+        for kw in (
+                (weights = ones(40),), (weights = ones(40), weight_convention = :sd_multiplier),
+                (temperature = 1.0,),
+            )
             other = bart_soft(X, y; run..., kw...)
             @test other.sigma == plain.sigma && other.bandwidths == plain.bandwidths
             @test predict(other, X; draws = true) == predict(plain, X; draws = true)
@@ -128,7 +150,7 @@ using Statistics: mean, std, var
         # sigma | S ~ sigma^-(kappa n) exp(-S / (2 sigma^2)) Cauchy+(sigma; 0, A),
         # kappa n not an integer.
         nk, ss, A = 7 * 0.45, 2.0, 0.5
-        grid = range(1e-4, 20; length = 400_000)
+        grid = range(1.0e-4, 20; length = 400_000)
         logp = @. -nk * log(grid) - ss / (2 * grid^2) - log1p((grid / A)^2)
         w = exp.(logp .- maximum(logp))
         exact = sum(w .* grid) / sum(w)
@@ -145,8 +167,10 @@ using Statistics: mean, std, var
         # The sampler's step uses S = sum kappa omega r^2 and kappa n.
         n = 9
         st = settings(; update_sigma = true, update_bandwidth = false, kappa = 0.45)
-        s = S._SoftSampler(rand(StableRNG(109), n, 2), randn(StableRNG(110), n), nothing, 0.0,
-            [1, 2], st, Xoshiro(111); precision = 0.45 .* (0.5 .+ rand(StableRNG(112), n)))
+        s = S._SoftSampler(
+            rand(StableRNG(109), n, 2), randn(StableRNG(110), n), nothing, 0.0,
+            [1, 2], st, Xoshiro(111); precision = 0.45 .* (0.5 .+ rand(StableRNG(112), n))
+        )
         ssum = sum(s.precision .* s.y .^ 2)
         logq = @. -(0.45 * n) * log(grid) - ssum / (2 * grid^2) - log1p((grid / 1.0)^2)
         wq = exp.(logq .- maximum(logq))
@@ -169,14 +193,18 @@ using Statistics: mean, std, var
         w = 0.3 .+ 2.7 .* rand(rng, n)
         kappa = 0.6
         probes = [0.2 0.5; 0.5 0.5; 0.8 0.5]
-        exact = SBR.one_tree_posterior(X, y, probes; sigma = 0.3, sigma_mu = 0.5, alpha = 0.2,
-            beta = 50.0, tau = 0.1, nc = 2000, precision = kappa .* w)
+        exact = SBR.one_tree_posterior(
+            X, y, probes; sigma = 0.3, sigma_mu = 0.5, alpha = 0.2,
+            beta = 50.0, tau = 0.1, nc = 2000, precision = kappa .* w
+        )
         @test 0.3 < exact.p_stump < 0.7
-        fit = bart_soft(X, y; ntrees = 1, alpha = 0.2, beta = 50.0, sparse = false,
+        fit = bart_soft(
+            X, y; ntrees = 1, alpha = 0.2, beta = 50.0, sparse = false,
             update_sigma = false, update_sigma_mu = false, sigma_hat = 0.3, sigma_mu = 0.5,
             predictors = :identity, standardize = false, nchains = 4, nburn = 500,
             nsave = 25_000, update_bandwidth = false, width = 0.1, weights = w,
-            temperature = kappa, seed = 114)
+            temperature = kappa, seed = 114
+        )
         stump = permutedims(Float64.(fit.nleaves .== 2))
         est, se = batch_mean(stump)
         @test se < 0.01
@@ -194,13 +222,15 @@ using Statistics: mean, std, var
         # 2-d quadrature of Uniform(0.5, 1) x N+(0, 2^2) times the branching
         # likelihood.
         st = settings(; update_alpha = true, update_beta = true, update_bandwidth = false)
-        s = S._SoftSampler(rand(StableRNG(115), 5, 2), zeros(5), nothing, 0.0, [1, 2], st,
-            Xoshiro(116))
+        s = S._SoftSampler(
+            rand(StableRNG(115), 5, 2), zeros(5), nothing, 0.0, [1, 2], st,
+            Xoshiro(116)
+        )
         s.trees[2] = package_tree(SBR.branch(1, 0.5, SBR.leaf(), SBR.leaf()), 0.1)
         s.trees[3] = package_tree(ref3, 0.1)
         branches, leaves = S._soft_depth_counts(s)
         @test branches == [2, 2, 1, 0] && leaves == [1, 2, 3, 2]
-        as = range(0.5, 1; length = 802)[2:end-1]
+        as = range(0.5, 1; length = 802)[2:(end - 1)]
         bs = range(0, 14; length = 1401)[2:end]
         lp = [S._soft_shape_loglik(branches, leaves, a, b) - b^2 / 8 for a in as, b in bs]
         wgt = exp.(lp .- maximum(lp))
@@ -223,8 +253,10 @@ using Statistics: mean, std, var
 
     @testset "bandwidth rate given the bandwidths" begin
         st = settings(; update_rate = true)
-        s = S._SoftSampler(rand(StableRNG(117), 5, 2), zeros(5), nothing, 0.0, [1, 2], st,
-            Xoshiro(118))
+        s = S._SoftSampler(
+            rand(StableRNG(117), 5, 2), zeros(5), nothing, 0.0, [1, 2], st,
+            Xoshiro(118)
+        )
         for (t, tau) in zip(s.trees, (0.05, 0.3, 0.12))
             t.tau = tau
         end
@@ -243,21 +275,27 @@ using Statistics: mean, std, var
 
     # Successive iterations of the full sampler plus a tree-count move of the
     # given variant; the count, the half-Cauchy scale ratio and the leaves.
-    function count_chain(st, X, precision, variant, nchains, warm, nsave, seed; y = nothing,
-        sigma = nothing)
+    function count_chain(
+            st, X, precision, variant, nchains, warm, nsave, seed; y = nothing,
+            sigma = nothing
+        )
         n = size(X, 1)
         out = Dict(k => zeros(nchains, nsave) for k in (:T1, :T2, :T, :ratio, :mu2, :scale0))
         T0 = st.ntrees
         for c in 1:nchains
             rng = S._chain_rng(UInt64(seed), c)
-            s = S._SoftSampler(X, zeros(n), nothing, 0.0, collect(1:size(X, 2)), st, rng;
-                precision = precision)
+            s = S._SoftSampler(
+                X, zeros(n), nothing, 0.0, collect(1:size(X, 2)), st, rng;
+                precision = precision
+            )
             s.proposed[:ntrees] = 0
             s.accepted[:ntrees] = 0
             for d in 1:(warm + nsave)
                 S._soft_iterate!(s)
-                S._soft_ntrees_move!(s; jacobian = variant === :jacobian,
-                    unweighted = variant === :unweighted)
+                S._soft_ntrees_move!(
+                    s; jacobian = variant === :jacobian,
+                    unweighted = variant === :unweighted
+                )
                 if d > warm
                     k = d - warm
                     T = length(s.trees)
@@ -265,8 +303,10 @@ using Statistics: mean, std, var
                     out[:T2][c, k] = T == 2
                     out[:T][c, k] = T
                     out[:ratio][c, k] = s.sigma_mu < s.sigma_mu_0
-                    out[:mu2][c, k] = mean(t.mu[l]^2 for t in s.trees
-                                           for l in S._soft_leaves(t)) / s.sigma_mu^2
+                    out[:mu2][c, k] = mean(
+                        t.mu[l]^2 for t in s.trees
+                            for l in S._soft_leaves(t)
+                    ) / s.sigma_mu^2
                     out[:scale0][c, k] = s.sigma_mu_0 * sqrt(T / T0)
                 end
             end
@@ -278,9 +318,9 @@ using Statistics: mean, std, var
         q, T0, n = 0.5, 4, 10
         law = count_law(q)
         X = rand(StableRNG(119), n, 2)
-        st = settings(; T = T0, sigma = 1e6, sigma_mu = 0.5, update_sigma_mu = true, q = q)
+        st = settings(; T = T0, sigma = 1.0e6, sigma_mu = 0.5, update_sigma_mu = true, q = q)
         exact = Dict(:T1 => law[1], :T2 => law[2], :T => sum((1:200) .* law), :ratio => 0.5)
-        @test isapprox(law[1:5], [1 / 3, 1 / 3, 1 / 6, 1 / 12, 1 / 24]; rtol = 1e-12)
+        @test isapprox(law[1:5], [1 / 3, 1 / 3, 1 / 6, 1 / 12, 1 / 24]; rtol = 1.0e-12)
         good = count_chain(st, X, Float64[], :exact, 4, 200, 60_000, 120)
         for (k, bound) in ((:T1, 0.01), (:T2, 0.01), (:T, 0.03), (:ratio, 0.01))
             est, se = batch_mean(good[k])
@@ -288,21 +328,25 @@ using Statistics: mean, std, var
             @test abs(est - exact[k]) < 4.5 * se
         end
         # sigma_mu_0 follows sigma_mu_0(T0) sqrt(T0 / T) through the moves.
-        @test all(x -> isapprox(x, 0.5; rtol = 1e-10), good[:scale0])
+        @test all(x -> isapprox(x, 0.5; rtol = 1.0e-10), good[:scale0])
         # Negative control: a rescaling Jacobian added to the same move moves
         # the count law far from P~.
         bad = count_chain(st, X, Float64[], :jacobian, 4, 200, 20_000, 120)
         est, se = batch_mean(bad[:T1])
         @test abs(est - exact[:T1]) > 10 * se
         # The entry point: the count of every draw, against P~.
-        fit = bart_soft(X, randn(StableRNG(121), n); ntrees = T0, update_ntrees = true,
-            ntrees_probability = q, update_sigma = false, sigma_hat = 1e6, standardize = false,
-            sparse = false, nchains = 4, nburn = 200, nsave = 20_000, seed = 122)
+        fit = bart_soft(
+            X, randn(StableRNG(121), n); ntrees = T0, update_ntrees = true,
+            ntrees_probability = q, update_sigma = false, sigma_hat = 1.0e6, standardize = false,
+            sparse = false, nchains = 4, nburn = 200, nsave = 20_000, seed = 122
+        )
         @test fit.ntrees_probability == q
         @test fit.ntrees == [length(f) for f in fit.forests]
         @test size(fit.bandwidths, 3) == maximum(fit.ntrees)
-        @test all(isnan(fit.bandwidths[d, c, t]) == (t > fit.ntrees[d, c])
-                  for d in 1:100, c in 1:4, t in axes(fit.bandwidths, 3))
+        @test all(
+            isnan(fit.bandwidths[d, c, t]) == (t > fit.ntrees[d, c])
+                for d in 1:100, c in 1:4, t in axes(fit.bandwidths, 3)
+        )
         est, se = batch_mean(permutedims(Float64.(fit.ntrees .== 1)))
         @test se < 0.01
         @test abs(est - exact[:T1]) < 4.5 * se
@@ -331,9 +375,11 @@ using Statistics: mean, std, var
         X = rand(StableRNG(41), n, p)
         prec = kappa .* (0.25 .+ 3.75 .* rand(StableRNG(42), n))
         law = count_law(q)
-        exact = Dict(:T1 => law[1], :T => sum((1:200) .* law), :alpha => 0.75,
-            :lam => 1 - exp(-1), :taulam => 1.0, :mu2 => 1.0)
-        @test isapprox(exact[:T], 2.875; rtol = 1e-12) && isapprox(exact[:T1], 0.25; rtol = 1e-12)
+        exact = Dict(
+            :T1 => law[1], :T => sum((1:200) .* law), :alpha => 0.75,
+            :lam => 1 - exp(-1), :taulam => 1.0, :mu2 => 1.0
+        )
+        @test isapprox(exact[:T], 2.875; rtol = 1.0e-12) && isapprox(exact[:T1], 0.25; rtol = 1.0e-12)
         # P(L = 1), P(L = 2), P(L = 3) of the branching prior q(d) = a (1 + d)^-b
         # (a tree of at most 3 leaves has depth at most 2), and P(L >= 4).
         function small_leaf_law(a, b)
@@ -352,15 +398,19 @@ using Statistics: mean, std, var
             exact[key] = value
         end
         function geweke(variant; cap = typemax(Int))
-            st = settings(; T = T0, P = p, sigma = sigma, sigma_mu = smu0, update_alpha = true,
-                update_rate = true, q = q, kappa = kappa, cap = cap)
+            st = settings(;
+                T = T0, P = p, sigma = sigma, sigma_mu = smu0, update_alpha = true,
+                update_rate = true, q = q, kappa = kappa, cap = cap
+            )
             nchains, nsave, thin, warm = 4, 30_000, 2, 300
             out = Dict(k => zeros(nchains, nsave) for k in keys(exact))
             events = 0
             for c in 1:nchains
                 rng = S._chain_rng(UInt64(43), c)
-                s = S._SoftSampler(X, zeros(n), nothing, 0.0, collect(1:p), st, rng;
-                    precision = prec)
+                s = S._SoftSampler(
+                    X, zeros(n), nothing, 0.0, collect(1:p), st, rng;
+                    precision = prec
+                )
                 s.proposed[:ntrees] = 0
                 s.accepted[:ntrees] = 0
                 s.y .= sigma ./ sqrt.(prec) .* randn(rng, n)
@@ -376,11 +426,15 @@ using Statistics: mean, std, var
                         out[:alpha][c, k] = s.alpha
                         out[:lam][c, k] = s.bandwidth_rate < 10
                         out[:taulam][c, k] = mean(t.tau for t in s.trees) * s.bandwidth_rate
-                        out[:mu2][c, k] = mean(t.mu[l]^2 for t in s.trees
-                                               for l in S._soft_leaves(t)) / s.sigma_mu^2
+                        out[:mu2][c, k] = mean(
+                            t.mu[l]^2 for t in s.trees
+                                for l in S._soft_leaves(t)
+                        ) / s.sigma_mu^2
                         for (j, key) in enumerate(leaf_keys)
-                            out[key][c, k] = count(t -> min(S._soft_nleaves(t), 4) == j,
-                                s.trees) / T
+                            out[key][c, k] = count(
+                                t -> min(S._soft_nleaves(t), 4) == j,
+                                s.trees
+                            ) / T
                         end
                     end
                 end
@@ -388,8 +442,10 @@ using Statistics: mean, std, var
             end
             return out, events
         end
-        bounds = ((:T1, 0.01), (:T, 0.05), (:alpha, 0.002), (:lam, 0.01), (:taulam, 0.01),
-            (:mu2, 0.01), (:L1, 0.01), (:L2, 0.01), (:L3, 0.01), (:L4, 0.01))
+        bounds = (
+            (:T1, 0.01), (:T, 0.05), (:alpha, 0.002), (:lam, 0.01), (:taulam, 0.01),
+            (:mu2, 0.01), (:L1, 0.01), (:L2, 0.01), (:L3, 0.01), (:L4, 0.01),
+        )
         good, events = geweke(:exact)
         @test events == 0
         worst = 0.0
@@ -399,8 +455,10 @@ using Statistics: mean, std, var
             @test abs(est - exact[k]) < 4.5 * se
             worst = max(worst, abs(est - exact[k]) / se)
         end
-        REFERENCE_MODE.progress && println(stderr, "  soft addendum Geweke without the ",
-            "bound: worst |z| = ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  soft addendum Geweke without the ",
+            "bound: worst |z| = ", round(worst; digits = 2)
+        )
         # With the bound at 3 leaves, which acts, the same stationary law.
         capped, events = geweke(:exact; cap = 3)
         @test events > 0
@@ -411,8 +469,10 @@ using Statistics: mean, std, var
             @test abs(est - exact[k]) < 4.5 * se
             worst = max(worst, abs(est - exact[k]) / se)
         end
-        REFERENCE_MODE.progress && println(stderr, "  soft addendum Geweke with the bound ",
-            "at 3 leaves: $events events, worst |z| = ", round(worst; digits = 2))
+        REFERENCE_MODE.progress && println(
+            stderr, "  soft addendum Geweke with the bound ",
+            "at 3 leaves: $events events, worst |z| = ", round(worst; digits = 2)
+        )
         # Negative control: SoftBart 1.0.3's acceptance (unweighted and
         # untempered) through the same harness is rejected on the count.
         bad, _ = geweke(:unweighted)
@@ -438,11 +498,13 @@ using Statistics: mean, std, var
         Q = Diagonal([1 / sa^2, 1 / sb^2]) + W' * Diagonal(p) * W / sigma^2
         m = Q \ (W' * (p .* y)) / sigma^2
         V = inv(Q)
-        fit = bart_soft_varying(X, z, y; ntrees = 1, alpha = 1e-12, sparse = false,
+        fit = bart_soft_varying(
+            X, z, y; ntrees = 1, alpha = 1.0e-12, sparse = false,
             update_bandwidth = false, update_sigma = false, sigma_hat = sigma,
             update_sigma_mu = false, sigma_mu = sa, sigma_mu_slope = sb, standardize = false,
             predictors = :identity, weights = w, temperature = kappa, nchains = 4, nburn = 200,
-            nsave = 10_000, seed = 131)
+            nsave = 10_000, seed = 131
+        )
         @test all(==(1), fit.intercept.nleaves) && all(==(1), fit.slope.nleaves)
         vc = varying_coefficients(fit, X[1:1, :])
         for j in 1:2
@@ -455,8 +517,10 @@ using Statistics: mean, std, var
         end
         # The regression function is alpha + z beta, draw by draw.
         both = predict(fit, X, z; draws = true)
-        @test isapprox(both[:, :, 3], reshape(vc[:, 1, 1] .+ z[3] .* vc[:, 1, 2], 10_000, 4);
-            rtol = 1e-12)
+        @test isapprox(
+            both[:, :, 3], reshape(vc[:, 1, 1] .+ z[3] .* vc[:, 1, 2], 10_000, 4);
+            rtol = 1.0e-12
+        )
     end
 
     @testset "partial-linear model against a single-leaf closed form" begin
@@ -475,18 +539,20 @@ using Statistics: mean, std, var
         Q = Diagonal([1 / smu^2, 0.0, 0.0]) + W' * Diagonal(p) * W / sigma^2
         m = Q \ (W' * (p .* y)) / sigma^2
         V = inv(Q)
-        fit = bart_soft_partial_linear(X, Z, y; ntrees = 1, alpha = 1e-12, sparse = false,
+        fit = bart_soft_partial_linear(
+            X, Z, y; ntrees = 1, alpha = 1.0e-12, sparse = false,
             update_bandwidth = false, update_sigma = false, sigma_hat = sigma,
             update_sigma_mu = false, sigma_mu = smu, standardize = false,
             predictors = :identity, weights = w, temperature = kappa, nchains = 4, nburn = 200,
-            nsave = 10_000, seed = 133)
+            nsave = 10_000, seed = 133
+        )
         for j in 1:2
             draws = permutedims(fit.coefficients[:, :, j])
             est, se = batch_mean(draws)
             @test se < 0.01
-            @test abs(est - m[j+1]) < 4.5 * se
-            est, se = batch_mean((draws .- m[j+1]) .^ 2)
-            @test abs(est - V[j+1, j+1]) < 4.5 * se
+            @test abs(est - m[j + 1]) < 4.5 * se
+            est, se = batch_mean((draws .- m[j + 1]) .^ 2)
+            @test abs(est - V[j + 1, j + 1]) < 4.5 * se
         end
         level = permutedims(predict(fit, X[1:1, :], [0.0 0.0]; draws = true)[:, :, 1])
         est, se = batch_mean(level)
@@ -499,15 +565,19 @@ using Statistics: mean, std, var
         y = sin.(3 .* X[:, 1]) .+ 0.1 .* randn(rng, 60)
         # SoftSampler with the stream of chain c and bart_soft's sparse start
         # runs bart_soft's chain c.
-        fit = bart_soft(X, y; ntrees = 6, nburn = 40, nsave = 10, nchains = 2, seed = 16,
-            update_ntrees = true, update_alpha = true)
-        s = SoftSampler(X, y; ntrees = 6, seed = 16, chain = 2, sparse_start = 21,
-            update_ntrees = true, update_alpha = true)
+        fit = bart_soft(
+            X, y; ntrees = 6, nburn = 40, nsave = 10, nchains = 2, seed = 16,
+            update_ntrees = true, update_alpha = true
+        )
+        s = SoftSampler(
+            X, y; ntrees = 6, seed = 16, chain = 2, sparse_start = 21,
+            update_ntrees = true, update_alpha = true
+        )
         @test sprint(show, s) == "SoftSampler(60 observations, 3 predictors, 6 trees, 0 sweeps)"
         sample!(s, 50)
         @test predict(s, X) == predict(fit, X; draws = true)[end, 2, :]
         @test sigma(s) == fit.sigma[end, 2]
-        @test isapprox(fitted(s), predict(s, X); rtol = 1e-12)
+        @test isapprox(fitted(s), predict(s, X); rtol = 1.0e-12)
         @test s.nsweeps == 50
         # Weights and responses between sweeps.
         set_weights!(s, fill(2.0, 60); weight_convention = :sd_multiplier)
@@ -536,12 +606,18 @@ using Statistics: mean, std, var
         labels = Int.(y .> 0.5)
         run = (ntrees = 4, nburn = 10, nsave = 6)
         # A chain depends on (seed, chain) only, not on threads or chain count.
-        for f in (kw -> bart_soft(X, y; run..., update_ntrees = true, update_beta = true,
-                        update_bandwidth_rate = true, weights = 1 .+ X[:, 2],
-                        temperature = 0.8, kw...),
-                  kw -> bart_soft_varying(X, z, y; run..., update_ntrees = true, kw...),
-                  kw -> bart_soft_partial_linear(X, Z, y; run..., weights = 1 .+ X[:, 1],
-                        kw...))
+        for f in (
+                kw -> bart_soft(
+                    X, y; run..., update_ntrees = true, update_beta = true,
+                    update_bandwidth_rate = true, weights = 1 .+ X[:, 2],
+                    temperature = 0.8, kw...
+                ),
+                kw -> bart_soft_varying(X, z, y; run..., update_ntrees = true, kw...),
+                kw -> bart_soft_partial_linear(
+                    X, Z, y; run..., weights = 1 .+ X[:, 1],
+                    kw...
+                ),
+            )
             two = f((nchains = 2, seed = 9))
             one = f((nchains = 1, seed = 9))
             @test one.sigma[:, 1] == two.sigma[:, 1]
@@ -556,8 +632,10 @@ using Statistics: mean, std, var
         @test sprint(show, pl) == "SoftPartialLinearFit(2 linear terms, 6 draws x 1 chain)"
         @test length(fitted(pl)) == 50 && size(pl.coefficients) == (6, 1, 2)
         @test_throws ArgumentError predict(pl, X, Z[:, 1])
-        f = bart_soft(X, y; run..., update_ntrees = true, update_alpha = true,
-            update_beta = true, update_bandwidth_rate = true, seed = 2)
+        f = bart_soft(
+            X, y; run..., update_ntrees = true, update_alpha = true,
+            update_beta = true, update_bandwidth_rate = true, seed = 2
+        )
         rates = acceptance_rates(f)
         @test all(k -> haskey(rates, k), (:alpha, :beta, :ntrees))
         @test size(f.tree_alpha) == size(f.tree_beta) == size(f.bandwidth_rate) == (6, 1)
@@ -578,14 +656,16 @@ using Statistics: mean, std, var
         document = BART._fit_document(plain)
         @test document["version"] == 16 == BART._FIT_FORMAT_VERSION
         @test first.(BART._FIELDS_ADDED_V9["SoftFit"]) ==
-              ["tree_alpha", "tree_beta", "bandwidth_rate", "ntrees",
-                  "ntrees_probability", "temperature", "weights", "weight_convention"]
+            [
+            "tree_alpha", "tree_beta", "bandwidth_rate", "ntrees",
+            "ntrees_probability", "temperature", "weights", "weight_convention",
+        ]
         old = deepcopy(document)
         old["version"] = 8
         BART._strip_added_fields!(old["fit"], 8)
         eight = BART._fit_from_document(old)
         @test eight.temperature == 1.0 && eight.weights === nothing &&
-              eight.weight_convention === :none && eight.ntrees === nothing
+            eight.weight_convention === :none && eight.ntrees === nothing
         @test predict(eight, X) == predict(plain, X)
         for fit in (v, pl)
             older = deepcopy(BART._fit_document(fit))
@@ -594,34 +674,46 @@ using Statistics: mean, std, var
         end
         # Refusals name the keyword and the value received.
         NIE = BART.NotImplementedError
-        @test_throws NIE bart_soft(X, labels; outcome = ProbitOutcome(), run...,
-            weights = ones(50))
-        @test_throws "temperature = 0.5 with ProbitOutcome()" bart_soft(X, labels;
-            outcome = ProbitOutcome(), run..., temperature = 0.5)
-        for kw in ((update_bandwidth_rate = true, update_bandwidth = false),
-                   (update_alpha = true, alpha = 0.4), (ntrees_probability = 0.3,),
-                   (update_ntrees = true, ntrees = 2),
-                   (update_ntrees = true, ntrees_probability = 1.0), (temperature = 0.0,),
-                   (temperature = Inf,), (weights = fill(-1.0, 50),), (weights = ones(49),),
-                   (weight_convention = :frequency,), (update_alpha = 1,))
+        @test_throws NIE bart_soft(
+            X, labels; outcome = ProbitOutcome(), run...,
+            weights = ones(50)
+        )
+        @test_throws "temperature = 0.5 with ProbitOutcome()" bart_soft(
+            X, labels;
+            outcome = ProbitOutcome(), run..., temperature = 0.5
+        )
+        for kw in (
+                (update_bandwidth_rate = true, update_bandwidth = false),
+                (update_alpha = true, alpha = 0.4), (ntrees_probability = 0.3,),
+                (update_ntrees = true, ntrees = 2),
+                (update_ntrees = true, ntrees_probability = 1.0), (temperature = 0.0,),
+                (temperature = Inf,), (weights = fill(-1.0, 50),), (weights = ones(49),),
+                (weight_convention = :frequency,), (update_alpha = 1,),
+            )
             @test_throws ArgumentError bart_soft(X, y; run..., kw...)
         end
-        @test_throws "alpha (its initial value) must lie in (0.5, 1.0)" bart_soft(X, y; run...,
-            update_alpha = true, alpha = 0.4)
+        @test_throws "alpha (its initial value) must lie in (0.5, 1.0)" bart_soft(
+            X, y; run...,
+            update_alpha = true, alpha = 0.4
+        )
         @test_throws ArgumentError bart_soft_varying(X, zeros(50), y; run...)
         @test_throws ArgumentError bart_soft_varying(X, Z, y; run...)
         @test_throws ArgumentError bart_soft_varying(X, z[1:10], y; run...)
         @test_throws ArgumentError bart_soft_partial_linear(X, hcat(z, 2 .* z), y; run...)
         @test_throws ArgumentError bart_soft_partial_linear(X, fill(NaN, 50), y; run...)
         # A probit fit with the shape and count options is accepted.
-        pf = bart_soft(X, labels; outcome = ProbitOutcome(), run..., update_ntrees = true,
-            update_alpha = true, seed = 4)
+        pf = bart_soft(
+            X, labels; outcome = ProbitOutcome(), run..., update_ntrees = true,
+            update_alpha = true, seed = 4
+        )
         @test pf.ntrees !== nothing && all(0 .<= predict(pf, X) .<= 1)
         # The shared summaries refuse the two models with a reason.
-        for fit in (v, pl), f in (fit -> partial_dependence(fit, 1),
-                                  fit -> convergence_diagnostics(fit),
-                                  fit -> variable_inclusion(fit), fit -> varcount(fit),
-                                  fit -> acceptance_rates(fit))
+        for fit in (v, pl), f in (
+                    fit -> partial_dependence(fit, 1),
+                    fit -> convergence_diagnostics(fit),
+                    fit -> variable_inclusion(fit), fit -> varcount(fit),
+                    fit -> acceptance_rates(fit),
+                )
             @test_throws ArgumentError f(fit)
         end
     end

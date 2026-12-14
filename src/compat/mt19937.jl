@@ -29,7 +29,7 @@ mutable struct MT19937
         state = Vector{UInt32}(undef, _MT_N)
         state[1] = seed % UInt32
         for i in 2:_MT_N
-            previous = state[i-1]
+            previous = state[i - 1]
             state[i] = UInt32(1812433253) * (previous ⊻ (previous >> 30)) + UInt32(i - 1)
         end
         return new(state, _MT_N)

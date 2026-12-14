@@ -26,7 +26,7 @@ using ..ProbitReference: hermite, leaves_of
 log_normal_sf(z) = log(erfc(z / sqrt(2)) / 2)
 
 function legendre(n, a, b)
-    J = SymTridiagonal(zeros(n), [k / sqrt(4k^2 - 1) for k in 1:n-1])
+    J = SymTridiagonal(zeros(n), [k / sqrt(4k^2 - 1) for k in 1:(n - 1)])
     decomposition = eigen(J)
     x = decomposition.values
     w = decomposition.vectors[1, :] .^ 2 .* 2
@@ -49,15 +49,19 @@ The exact posterior with one tree on support `s` for transformed responses
 `tau2` and noise prior `(nu, lambda)`: tree probabilities, the posterior mean
 of the noise variance and of the function at each probe.
 """
-function posterior(s, y, observed, w, tau2, nu, lambda, probes; nodes = 40, vnodes = 200,
-    logv_range = (log(1e-4), log(1e2)))
+function posterior(
+        s, y, observed, w, tau2, nu, lambda, probes; nodes = 40, vnodes = 200,
+        logv_range = (log(1.0e-4), log(1.0e2))
+    )
     t, wt = hermite(nodes)
     tau = sqrt(tau2)
     u, wu = legendre(vnodes, logv_range...)
     shape, scale = nu / 2, nu * lambda / 2
     # log of the IG density of v = exp(u), times the Jacobian v.
-    logprior_v = [shape * log(scale) - loggamma(shape) - (shape + 1) * ui - scale / exp(ui) + ui
-                  for ui in u]
+    logprior_v = [
+        shape * log(scale) - loggamma(shape) - (shape + 1) * ui - scale / exp(ui) + ui
+            for ui in u
+    ]
     enumerated = TreeReference.enumerate_trees(s)
     trees = first.(enumerated)
     logpost = Float64[]
@@ -75,8 +79,10 @@ function posterior(s, y, observed, w, tau2, nu, lambda, probes; nodes = 40, vnod
             v = exp(ua)
             for leaf in leaves
                 members = findall(==(leaf), row_leaf)
-                values = [loglik(y[members], observed[members], w[members], tau * tk, v)
-                          for tk in t]
+                values = [
+                    loglik(y[members], observed[members], w[members], tau * tk, v)
+                        for tk in t
+                ]
                 top = maximum(values)
                 weights = wt .* exp.(values .- top)
                 marginal = sum(weights)
@@ -90,16 +96,22 @@ function posterior(s, y, observed, w, tau2, nu, lambda, probes; nodes = 40, vnod
         evidence = sum(weights)
         push!(logpost, log(mass) + top + log(evidence))
         push!(mean_v, sum(weights .* exp.(u)) / evidence)
-        push!(probe_mean, [probe_leaf[q] in leaves ?
-                           sum(weights .* leaf_mean[probe_leaf[q]]) / evidence : 0.0
-                           for q in axes(probes, 1)])
+        push!(
+            probe_mean, [
+                probe_leaf[q] in leaves ?
+                    sum(weights .* leaf_mean[probe_leaf[q]]) / evidence : 0.0
+                    for q in axes(probes, 1)
+            ]
+        )
     end
     top = maximum(logpost)
     probabilities = exp.(logpost .- top)
     probabilities ./= sum(probabilities)
-    return (trees = trees, probabilities = probabilities,
+    return (
+        trees = trees, probabilities = probabilities,
         mean_v = sum(probabilities .* mean_v),
-        probe_mean = sum(probabilities[k] .* probe_mean[k] for k in eachindex(trees)))
+        probe_mean = sum(probabilities[k] .* probe_mean[k] for k in eachindex(trees)),
+    )
 end
 
 end # module

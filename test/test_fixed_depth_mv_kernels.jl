@@ -104,14 +104,24 @@ end
     Yb = hcat(Y[:, 1], Float64.(X[:, 2] .+ 0.3 .* randn(rng, n) .> 0.5))
     W = 0.4 .+ 1.5 .* rand(rng, n, 2)
     cpu = MVK_KA.CPU()
-    modes = (("plain", Y, (;), 0),
+    modes = (
+        ("plain", Y, (;), 0),
         ("entries masked", Y, (; missing = rand(Xoshiro(2), n, 2) .< 0.1), 1),
         ("rows masked", Y, (; missing = rand(Xoshiro(3), n) .< 0.1), 1),
-        ("a weight per row, binary", Yb, (; outcome_types = [:continuous, :binary],
-            weights = W[:, 1], sigma_mu_df = 5.0), 1),
-        ("a weight per entry, binary", Yb, (; outcome_types = [:continuous, :binary],
-            weights = W, weight_convention = :sd_multiplier), 1),
-        ("a weight per entry, dense P", Y, (; weights = W), 2))
+        (
+            "a weight per row, binary", Yb, (;
+                outcome_types = [:continuous, :binary],
+                weights = W[:, 1], sigma_mu_df = 5.0,
+            ), 1,
+        ),
+        (
+            "a weight per entry, binary", Yb, (;
+                outcome_types = [:continuous, :binary],
+                weights = W, weight_convention = :sd_multiplier,
+            ), 1,
+        ),
+        ("a weight per entry, dense P", Y, (; weights = W), 2),
+    )
 
     @testset "the sums of a pass: the kernel's order bit for bit, and its bound" begin
         ngroups = MVK_EXT._fd_ngroups(n)
@@ -119,8 +129,10 @@ end
         @test ngroups == 2
         G = ngroups * WG
         for (name, YY, options, mode) in modes, T in (Float64, Float32)
-            s = MultivariateSampler(X, YY; device = cpu, max_depth = 4, ntrees = 6,
-                float_type = T, seed = 3, options...)
+            s = MultivariateSampler(
+                X, YY; device = cpu, max_depth = 4, ntrees = 6,
+                float_type = T, seed = 3, options...
+            )
             sample!(s, 4)
             e = s.engine
             @test e.mode == mode
@@ -159,11 +171,13 @@ end
         for (name, YY, options, mode) in modes
             @testset "$name" begin
                 for T in (Float32, Float64)
-                    keywords = (max_depth = 4, ntrees = 10, float_type = T, refresh_every = 7,
-                        seed = 5, options...)
+                    keywords = (
+                        max_depth = 4, ntrees = 10, float_type = T, refresh_every = 7,
+                        seed = 5, options...,
+                    )
                     a = sample!(MultivariateSampler(X, YY; device = cpu, keywords...), 20)
                     @test occursin("KernelAbstractions", sprint(show, a))
-                    @test BART._mv_check(a) < (T === Float64 ? 1e-12 : 1e-4)
+                    @test BART._mv_check(a) < (T === Float64 ? 1.0e-12 : 1.0e-4)
                     b = sample!(MultivariateSampler(X, YY; device = cpu, keywords...), 20)
                     @test a.cut == b.cut && a.leaf == b.leaf && a.residual == b.residual
                     @test a.error_precision == b.error_precision && a.target == b.target
@@ -172,8 +186,8 @@ end
                     # leaves and precisions to rounding.
                     host = sample!(MultivariateSampler(X, YY; keywords...), 20)
                     @test host.cut == a.cut && host.var == a.var
-                    @test maximum(abs, host.leaf .- a.leaf) < 1e-10
-                    @test isapprox(host.error_precision, a.error_precision; rtol = 1e-10)
+                    @test maximum(abs, host.leaf .- a.leaf) < 1.0e-10
+                    @test isapprox(host.error_precision, a.error_precision; rtol = 1.0e-10)
                 end
             end
         end
@@ -181,18 +195,22 @@ end
 
     @testset "fits and prediction on the CPU backend" begin
         for T in (Float64, Float32)
-            fit = bart_multivariate(X, Yb; outcome_types = [:continuous, :binary],
+            fit = bart_multivariate(
+                X, Yb; outcome_types = [:continuous, :binary],
                 weights = W, max_depth = 3, ntrees = 8, nburn = 5, nsave = 6, nchains = 2,
-                float_type = T, seed = 7, device = cpu)
+                float_type = T, seed = 7, device = cpu
+            )
             @test startswith(fit.device, "KernelAbstractions")
-            again = bart_multivariate(X, Yb; outcome_types = [:continuous, :binary],
+            again = bart_multivariate(
+                X, Yb; outcome_types = [:continuous, :binary],
                 weights = W, max_depth = 3, ntrees = 8, nburn = 5, nsave = 6, nchains = 2,
-                float_type = T, seed = 7, device = cpu)
+                float_type = T, seed = 7, device = cpu
+            )
             @test again.leaf == fit.leaf && again.error_precision == fit.error_precision
             Xnew = rand(Xoshiro(5), 257, 4)
             for scale in (:latent, :response)
                 @test predict(fit, Xnew; draws = true, scale, device = cpu) ==
-                      predict(fit, Xnew; draws = true, scale)
+                    predict(fit, Xnew; draws = true, scale)
             end
             @test fitted(fit; device = cpu) == fitted(fit)
             loaded = BART._fit_from_document(BART._fit_document(fit))
@@ -201,8 +219,10 @@ end
     end
 
     @testset "refusals" begin
-        @test_throws BART.NotImplementedError MultivariateSampler(X, Y; device = [cpu, cpu],
-            seed = 1)
+        @test_throws BART.NotImplementedError MultivariateSampler(
+            X, Y; device = [cpu, cpu],
+            seed = 1
+        )
         @test_throws ArgumentError MultivariateSampler(X, Y; device = :gpu, seed = 1)
         fit = bart_multivariate(X, Y; max_depth = 2, ntrees = 2, nburn = 1, nsave = 1, seed = 1)
         @test_throws BART.NotImplementedError predict(fit, X; device = [cpu])

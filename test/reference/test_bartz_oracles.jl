@@ -21,12 +21,14 @@
 include(joinpath(_TESTDIR, "reference", "bartz_fixed_depth.jl"))
 
 bartz_group(name) = startswith(name, "f(") ? "f" :
-                    startswith(name, "tree_size") ? "tree_size" : name
+    startswith(name, "tree_size") ? "tree_size" : name
 
 @testset "M9 oracles: bartz 0.14.0" begin
     if !BartzFixedDepth.available()
-        REFERENCE_MODE.required && error("bartz 0.14.0 is required but not installed " *
-                                         "(test/reference/setup_bartz.sh)")
+        REFERENCE_MODE.required && error(
+            "bartz 0.14.0 is required but not installed " *
+                "(test/reference/setup_bartz.sh)"
+        )
         @info "bartz 0.14.0 is not installed; the M9 comparisons are skipped"
     else
         output = let dir = get(ENV, "BART_REFERENCE_OUTPUT", "")
@@ -36,10 +38,12 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
             report = BartzFixedDepth.p0_run(; dir = mkpath(joinpath(output, "bartz-p0")))
             @test report["bartz_version"] == "0.14.0"
             kernels = report["kernels"]
-            exact = ("split_range", "num_available", "grow_choice", "grow_num_prunable",
+            exact = (
+                "split_range", "num_available", "grow_choice", "grow_num_prunable",
                 "prune_choice", "prune_prob_choose", "prune_partial_ratio",
                 "grow_partial_ratio_given_prob", "likelihood_variance_terms",
-                "likelihood_given_log_term", "leaf_value", "forest_value", "leaf_index")
+                "likelihood_given_log_term", "leaf_value", "forest_value", "leaf_index",
+            )
             one_log = ("complete_ratio", "log_trans_prior", "likelihood_log_term")
             for name in exact
                 @test kernels[name]["count"] > 0
@@ -57,21 +61,27 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
             # blocked mass of the sparse prior's augmentation. bartz computes
             # the blocked mass in float32 with its top-k bookkeeping, the
             # package in Float64 directly: compared by relative difference.
-            for name in ("weighted_likelihood_variance_terms", "weighted_leaf_value",
-                "blocked_set")
+            for name in (
+                    "weighted_likelihood_variance_terms", "weighted_leaf_value",
+                    "blocked_set",
+                )
                 @test kernels[name]["count"] > 0
                 @test kernels[name]["mismatches"] == 0
             end
             @test kernels["weighted_log_likelihood_ratio"]["count"] > 0
             @test kernels["weighted_log_likelihood_ratio"]["max_ulp"] <= 2
             @test kernels["blocked_mass"]["count"] > 0
-            @test kernels["blocked_mass"]["max_relative_difference"] <= 1e-5
-            println(stderr, "  bartz P0 blocked mass: ", kernels["blocked_mass"]["count"],
+            @test kernels["blocked_mass"]["max_relative_difference"] <= 1.0e-5
+            println(
+                stderr, "  bartz P0 blocked mass: ", kernels["blocked_mass"]["count"],
                 " compared, max relative difference ",
-                kernels["blocked_mass"]["max_relative_difference"])
+                kernels["blocked_mass"]["max_relative_difference"]
+            )
             for (name, k) in sort(collect(kernels); by = first)
-                println(stderr, "  bartz P0 ", rpad(name, 30), k["count"], " compared, ",
-                    k["mismatches"], " differ, max ", k["max_ulp"], " ULP")
+                println(
+                    stderr, "  bartz P0 ", rpad(name, 30), k["count"], " compared, ",
+                    k["mismatches"], " differ, max ", k["max_ulp"], " ULP"
+                )
             end
             open(joinpath(output, "bartz-p0.json"), "w") do io
                 JSON.print(io, report, 1)
@@ -83,9 +93,11 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
             results = Any[]
             for entry in BartzFixedDepth.workloads_for(manifest, "short")
                 @testset "$(entry["id"])" begin
-                    result = BartzFixedDepth.compare_workload(entry, "short", seed_label;
+                    result = BartzFixedDepth.compare_workload(
+                        entry, "short", seed_label;
                         dir = mkpath(joinpath(output, "bartz-p2", entry["id"])),
-                        manifest = manifest)
+                        manifest = manifest
+                    )
                     @test result["data_sha256"] == entry["data_sha256"]
                     @test result["bartz_version"] == "0.14.0"
                     expected = entry["expected"]["short"]
@@ -94,14 +106,20 @@ bartz_group(name) = startswith(name, "f(") ? "f" :
                             @test row["verdict"] != "fail"
                         end
                     end
-                    println(stderr, "  bartz P2 ", entry["id"], ": ",
-                        result["comparison"]["verdict"], " ", result["comparison"]["counts"])
+                    println(
+                        stderr, "  bartz P2 ", entry["id"], ": ",
+                        result["comparison"]["verdict"], " ", result["comparison"]["counts"]
+                    )
                     push!(results, result)
                 end
             end
             open(joinpath(output, "bartz-p2-short.json"), "w") do io
-                JSON.print(io, Dict("manifest" => "test/reference/bartz-equivalence-manifest.json",
-                    "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+                JSON.print(
+                    io, Dict(
+                        "manifest" => "test/reference/bartz-equivalence-manifest.json",
+                        "plan" => "short", "seed_label" => seed_label, "results" => results
+                    ), 1
+                )
             end
         end
     end

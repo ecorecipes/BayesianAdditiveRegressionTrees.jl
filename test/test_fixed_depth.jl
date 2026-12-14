@@ -44,7 +44,7 @@ function fd_load!(s, t, tree, support)
         s.var[node, t] = v
         s.cut[node, t] = k
         walk(left, 2node, vcat(path, [(v, k, true)]))
-        walk(right, 2node + 1, vcat(path, [(v, k, false)]))
+        return walk(right, 2node + 1, vcat(path, [(v, k, false)]))
     end
     walk(tree, 1, [])
     return s
@@ -57,7 +57,7 @@ function fd_key!(key::Vector{Int32}, s, t)
     for node in 1:ninternal
         c = s.cut[node, t]
         key[node] = c
-        key[ninternal+node] = c == 0 ? 0 : s.var[node, t]
+        key[ninternal + node] = c == 0 ? 0 : s.var[node, t]
     end
     return key
 end
@@ -68,9 +68,9 @@ function fd_reference_key(tree, ninternal)
         subtree === nothing && return
         v, k, left, right = subtree
         key[node] = k
-        key[ninternal+node] = v
+        key[ninternal + node] = v
         walk(left, 2node)
-        walk(right, 2node + 1)
+        return walk(right, 2node + 1)
     end
     walk(tree, 1)
     return key
@@ -86,7 +86,7 @@ function fd_grow_probability(support, tree, lr, path, v, k)
     weight(depth) = support.alpha / (1 + depth)^support.beta
     total = sum(weight(length(site[1])) for site in sites)
     return p_grow * weight(length(lr)) / total *
-           GridTreeReference.rule_proposal(support, path, v, k)
+        GridTreeReference.rule_proposal(support, path, v, k)
 end
 
 function fd_prune_probability(support, tree)
@@ -98,25 +98,37 @@ end
 
 # An exact case: a small problem, a fixed-depth support, and its exact
 # posterior with the noise variance integrated.
-function fd_exact_case(name, X, y, probes; m, k, sigest, max_depth, min_leaf_n,
-    joint_states, alpha = 0.5, beta = 2.0, nu = 3.0)
-    sampler = FixedDepthSampler(X, y; ntrees = m, k = k, sigest = sigest, alpha = alpha,
-        beta = beta, nu = nu, max_depth = max_depth, min_leaf_n = min_leaf_n, seed = 0)
+function fd_exact_case(
+        name, X, y, probes; m, k, sigest, max_depth, min_leaf_n,
+        joint_states, alpha = 0.5, beta = 2.0, nu = 3.0
+    )
+    sampler = FixedDepthSampler(
+        X, y; ntrees = m, k = k, sigest = sigest, alpha = alpha,
+        beta = beta, nu = nu, max_depth = max_depth, min_leaf_n = min_leaf_n, seed = 0
+    )
     cuts = deepcopy(sampler.data.cutpoints)
     weights = ones(size(X, 2))
-    grid = GridTreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, max_depth,
-        min_leaf_n, weights, false, 0, 1.0)
-    routing = TreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, max_depth,
-        min_leaf_n, weights)
+    grid = GridTreeReference.Support(
+        Matrix{Float64}(X), cuts, alpha, beta, max_depth,
+        min_leaf_n, weights, false, 0, 1.0
+    )
+    routing = TreeReference.Support(
+        Matrix{Float64}(X), cuts, alpha, beta, max_depth,
+        min_leaf_n, weights
+    )
     enumerated = GridTreeReference.enumerate_trees(grid)
     tau2 = 0.25 / (k^2 * m)
     ystar = M4Tiny.transformed(y).ystar
-    reference = EnsembleReference.posterior(routing, ystar, m, tau2, nu,
-        sampler.model.lambda, Matrix{Float64}(probes); enumerated = enumerated)
-    return (name = name, X = X, y = y, probes = probes, m = m, k = k, sigest = sigest,
+    reference = EnsembleReference.posterior(
+        routing, ystar, m, tau2, nu,
+        sampler.model.lambda, Matrix{Float64}(probes); enumerated = enumerated
+    )
+    return (
+        name = name, X = X, y = y, probes = probes, m = m, k = k, sigest = sigest,
         alpha = alpha, beta = beta, nu = nu, max_depth = max_depth, min_leaf_n = min_leaf_n,
         joint_states = joint_states, reference = reference, tau2 = tau2,
-        nenumerated = length(enumerated))
+        nenumerated = length(enumerated),
+    )
 end
 
 const FD_BATCHES = 60
@@ -124,13 +136,17 @@ const FD_BATCH_LENGTH = 20_000
 const FD_Z = 5.0
 
 function fd_exact_chain(case, seed)
-    sampler = FixedDepthSampler(case.X, case.y; ntrees = case.m, k = case.k,
+    sampler = FixedDepthSampler(
+        case.X, case.y; ntrees = case.m, k = case.k,
         sigest = case.sigest, alpha = case.alpha, beta = case.beta, nu = case.nu,
-        max_depth = case.max_depth, min_leaf_n = case.min_leaf_n, seed = seed)
+        max_depth = case.max_depth, min_leaf_n = case.min_leaf_n, seed = seed
+    )
     reference = case.reference
     ninternal = size(sampler.cut, 1)
-    tree_index = Dict(fd_reference_key(tree, ninternal) => i
-                      for (i, tree) in enumerate(reference.trees))
+    tree_index = Dict(
+        fd_reference_key(tree, ninternal) => i
+            for (i, tree) in enumerate(reference.trees)
+    )
     ntrees_enumerated = length(reference.trees)
     joint = zeros(Int, ntuple(_ -> ntrees_enumerated, case.m))
     for (i, state) in enumerate(reference.states)
@@ -139,12 +155,16 @@ function fd_exact_chain(case, seed)
     nstates = case.joint_states ? length(reference.states) : ntrees_enumerated
     probe_bins = bin_predictors(sampler.data, case.probes)
     sample!(sampler, 2_000)
-    return fd_exact_loop!(sampler, tree_index, joint, case.joint_states, nstates,
-        probe_bins), sampler
+    return fd_exact_loop!(
+            sampler, tree_index, joint, case.joint_states, nstates,
+            probe_bins
+        ), sampler
 end
 
-function fd_exact_loop!(sampler::FixedDepthSampler, tree_index::Dict{Vector{Int32},Int},
-    joint::Array{Int}, joint_states::Bool, nstates::Int, probe_bins::Matrix)
+function fd_exact_loop!(
+        sampler::FixedDepthSampler, tree_index::Dict{Vector{Int32}, Int},
+        joint::Array{Int}, joint_states::Bool, nstates::Int, probe_bins::Matrix
+    )
     m = size(sampler.cut, 2)
     ninternal = size(sampler.cut, 1)
     nprobes = size(probe_bins, 1)
@@ -168,10 +188,10 @@ function fd_exact_loop!(sampler::FixedDepthSampler, tree_index::Dict{Vector{Int3
                 end
                 f += sampler.leaf[node, t]
             end
-            batch_means[batch, nstates+q] += f
-            batch_means[batch, nstates+nprobes+q] += f^2
+            batch_means[batch, nstates + q] += f
+            batch_means[batch, nstates + nprobes + q] += f^2
         end
-        batch_means[batch, columns-1] += sampler.sigma2
+        batch_means[batch, columns - 1] += sampler.sigma2
         batch_means[batch, columns] += 1 / sampler.sigma2
     end
     batch_means ./= FD_BATCH_LENGTH
@@ -189,8 +209,10 @@ function fd_exact_targets(case)
         end
         marginal
     end
-    return vcat(states, reference.probe_mean, reference.probe_second, reference.mean_v,
-        reference.mean_precision)
+    return vcat(
+        states, reference.probe_mean, reference.probe_second, reference.mean_v,
+        reference.mean_precision
+    )
 end
 
 @testset "Fixed-depth model (M9)" begin
@@ -205,12 +227,20 @@ end
         @test s.model.model_id == "fixed_depth_heap_grid_conditioned"
         @test size(s.cut) == (7, 4) && size(s.leaf) == (15, 4)
         @test eltype(BART._fd_leaf_index(s.engine)) == UInt8
-        @test eltype(BART._fd_leaf_index(FixedDepthSampler(X, y; max_depth = 8, ntrees = 1,
-            seed = 1).engine)) == UInt16
+        @test eltype(
+            BART._fd_leaf_index(
+                FixedDepthSampler(
+                    X, y; max_depth = 8, ntrees = 1,
+                    seed = 1
+                ).engine
+            )
+        ) == UInt16
         # The same model as the pointer sampler's matched prior, so the same
         # fingerprint apart from the label.
-        pointer = BARTSampler(X, y; ntrees = 4, max_depth = 3, min_leaf_n = 2, seed = 1,
-            constraint_policy = :globally_conditioned_prior)
+        pointer = BARTSampler(
+            X, y; ntrees = 4, max_depth = 3, min_leaf_n = 2, seed = 1,
+            constraint_policy = :globally_conditioned_prior
+        )
         @test model_fingerprint(s.model) != model_fingerprint(pointer.model)
         @test_throws "max_depth must be at most 15" FixedDepthSampler(X, y; max_depth = 16)
         @test_throws ArgumentError FixedDepthSampler(X, y; max_depth = -1)
@@ -219,8 +249,10 @@ end
         @test_throws "chain is an option of FixedDepthSampler" bart_fixed_depth(X, y; chain = 2)
         @test_throws ArgumentError FixedDepthSampler(X, y; sample_sigma2 = 1)
         @test_throws ArgumentError FixedDepthSampler(X, y; refresh_every = 0)
-        fit = bart_fixed_depth(X, y; max_depth = 2, ntrees = 3, nburn = 2, nsave = 3,
-            seed = 1)
+        fit = bart_fixed_depth(
+            X, y; max_depth = 2, ntrees = 3, nburn = 2, nsave = 3,
+            seed = 1
+        )
         @test_throws "device = :gpu is not supported" predict(fit, X; device = :gpu)
         @test_throws "Xnew must have the 1 columns of X" predict(fit, zeros(2, 2))
         @test occursin("maximum depth 2", sprint(show, fit))
@@ -230,8 +262,10 @@ end
         X = M4Tiny.P2.X
         cuts = M4Tiny.midpoints(Matrix{Float64}(X))
         for D in (1, 2, 3)
-            support = GridTreeReference.Support(Matrix{Float64}(X), cuts, 0.5, 2.0, D, 1,
-                ones(2), false, 0, 1.0)
+            support = GridTreeReference.Support(
+                Matrix{Float64}(X), cuts, 0.5, 2.0, D, 1,
+                ones(2), false, 0, 1.0
+            )
             s = FixedDepthSampler(X, M4Tiny.P2.y; max_depth = D, ntrees = 1, seed = 1)
             @test s.data.cutpoints == cuts
             checked = 0
@@ -241,11 +275,15 @@ end
                 for (lr, path) in sites
                     node = fd_node(lr)
                     for v in 1:2
-                        l, r = BART._fd_split_range(view(s.var, :, 1), view(s.cut, :, 1),
-                            s.ncuts, node, v)
-                        expected = [k for (w, k) in GridTreeReference.eligible(support, path)
-                                    if w == v]
-                        @test collect(l:(r-1)) == expected
+                        l, r = BART._fd_split_range(
+                            view(s.var, :, 1), view(s.cut, :, 1),
+                            s.ncuts, node, v
+                        )
+                        expected = [
+                            k for (w, k) in GridTreeReference.eligible(support, path)
+                                if w == v
+                        ]
+                        @test collect(l:(r - 1)) == expected
                         checked += 1
                     end
                 end
@@ -257,30 +295,42 @@ end
             nl, nr = rand(rng, 0:6), rand(rng, 0:6)
             rl, rr = randn(rng, nl), randn(rng, nr)
             v, tau2 = 0.2 + rand(rng), 0.05 + rand(rng)
-            value = BART._fd_log_likelihood_ratio((sum(rl; init = 0.0), sum(rr; init = 0.0),
-                    sum(rl; init = 0.0) + sum(rr; init = 0.0)), (nl, nr, nl + nr), 1 / v,
-                1 / tau2)
+            value = BART._fd_log_likelihood_ratio(
+                (
+                    sum(rl; init = 0.0), sum(rr; init = 0.0),
+                    sum(rl; init = 0.0) + sum(rr; init = 0.0),
+                ), (nl, nr, nl + nr), 1 / v,
+                1 / tau2
+            )
             expected = TreeReference.leaf_loglik(rl, v, tau2) +
-                       TreeReference.leaf_loglik(rr, v, tau2) -
-                       TreeReference.leaf_loglik(vcat(rl, rr), v, tau2)
+                TreeReference.leaf_loglik(rr, v, tau2) -
+                TreeReference.leaf_loglik(vcat(rl, rr), v, tau2)
             @test m2_close(value, expected)
             var_post, mean_factor = BART._fd_leaf_terms(nl, 1 / v, 1 / tau2)
             @test m2_close(var_post, 1 / (nl / v + 1 / tau2))
-            @test m2_close(mean_factor * sum(rl; init = 0.0),
-                (sum(rl; init = 0.0) / v) / (nl / v + 1 / tau2))
+            @test m2_close(
+                mean_factor * sum(rl; init = 0.0),
+                (sum(rl; init = 0.0) / v) / (nl / v + 1 / tau2)
+            )
         end
     end
 
     @testset "transition and prior terms of every move on enumerated supports" begin
-        cases = [(M4Tiny.P2.X, 1), (M4Tiny.P2.X, 2), (M4Tiny.P2.X, 3), (M4Tiny.P1.X, 2),
-            (M4Tiny.P1.X, 3)]
+        cases = [
+            (M4Tiny.P2.X, 1), (M4Tiny.P2.X, 2), (M4Tiny.P2.X, 3), (M4Tiny.P1.X, 2),
+            (M4Tiny.P1.X, 3),
+        ]
         for (X, D) in cases
             p = size(X, 2)
             cuts = M4Tiny.midpoints(Matrix{Float64}(X))
-            support = GridTreeReference.Support(Matrix{Float64}(X), cuts, 0.8, 1.5, D, 1,
-                ones(p), false, 0, 1.0)
-            s = FixedDepthSampler(X, collect(1.0:size(X, 1)); max_depth = D, ntrees = 1,
-                alpha = 0.8, beta = 1.5, seed = 1)
+            support = GridTreeReference.Support(
+                Matrix{Float64}(X), cuts, 0.8, 1.5, D, 1,
+                ones(p), false, 0, 1.0
+            )
+            s = FixedDepthSampler(
+                X, collect(1.0:size(X, 1)); max_depth = D, ntrees = 1,
+                alpha = 0.8, beta = 1.5, seed = 1
+            )
             nmoves = 0
             for tree in GridTreeReference.all_grid_trees(support)
                 fd_load!(s, 1, tree, support)
@@ -288,10 +338,14 @@ end
                     node = fd_node(lr)
                     for (v, k) in GridTreeReference.eligible(support, path)
                         grown = TreeReference.replace_at(tree, lr, (v, k, nothing, nothing))
-                        expected = log(fd_prune_probability(support, grown) *
-                                       GridTreeReference.product_mass(support, grown)) -
-                                   log(fd_grow_probability(support, tree, lr, path, v, k) *
-                                       GridTreeReference.product_mass(support, tree))
+                        expected = log(
+                            fd_prune_probability(support, grown) *
+                                GridTreeReference.product_mass(support, grown)
+                        ) -
+                            log(
+                            fd_grow_probability(support, tree, lr, path, v, k) *
+                                GridTreeReference.product_mass(support, tree)
+                        )
                         move = BART._fd_move(s, 1, true, node, v, Int32(k), 0.0)
                         @test m2_close(move.log_trans_prior, expected)
                         # The same quantity from the grown tree, for its prune.
@@ -310,33 +364,41 @@ end
     @testset "the chain against exact posteriors" begin
         P1, P2 = M4Tiny.P1, M4Tiny.P2
         cases = [
-            fd_exact_case("tiny_p2, stumps (max_depth = 1)", P2.X, P2.y, P2.probes; m = 1,
+            fd_exact_case(
+                "tiny_p2, stumps (max_depth = 1)", P2.X, P2.y, P2.probes; m = 1,
                 k = P2.k, sigest = P2.sigest, max_depth = 1, min_leaf_n = 1,
-                joint_states = true),
-            fd_exact_case("tiny_p2, max_depth = 2, min_leaf_n = 4", P2.X, P2.y, P2.probes;
+                joint_states = true
+            ),
+            fd_exact_case(
+                "tiny_p2, max_depth = 2, min_leaf_n = 4", P2.X, P2.y, P2.probes;
                 m = 1, k = P2.k, sigest = P2.sigest, max_depth = 2, min_leaf_n = 4,
-                joint_states = true),
-            fd_exact_case("tiny_p2, max_depth = 3 (does not bind)", P2.X, P2.y, P2.probes;
+                joint_states = true
+            ),
+            fd_exact_case(
+                "tiny_p2, max_depth = 3 (does not bind)", P2.X, P2.y, P2.probes;
                 m = 1, k = P2.k, sigest = P2.sigest, max_depth = 3, min_leaf_n = 1,
-                joint_states = true),
-            fd_exact_case("tiny_p1, two trees, max_depth = 2", P1.X, P1.y, P1.probes; m = 2,
+                joint_states = true
+            ),
+            fd_exact_case(
+                "tiny_p1, two trees, max_depth = 2", P1.X, P1.y, P1.probes; m = 2,
                 k = P1.k, sigest = P1.sigest, max_depth = 2, min_leaf_n = 1,
-                joint_states = true),
+                joint_states = true
+            ),
         ]
         worst_z = 0.0
         for case in cases
             @testset "$(case.name)" begin
                 targets = fd_exact_targets(case)
                 nstates = length(targets) - 2 * size(case.probes, 1) - 2
-                @test isapprox(sum(targets[1:nstates]), 1.0; atol = 1e-12)
+                @test isapprox(sum(targets[1:nstates]), 1.0; atol = 1.0e-12)
                 for seed in 1:2
                     batch_means, sampler = fd_exact_chain(case, seed)
-                    @test BART._fd_check(sampler) < 1e-12
+                    @test BART._fd_check(sampler) < 1.0e-12
                     estimate, mcse = m3_batch_summary(batch_means)
-                    @test isapprox(sum(estimate[1:nstates]), 1.0; atol = 1e-12)
+                    @test isapprox(sum(estimate[1:nstates]), 1.0; atol = 1.0e-12)
                     for j in eachindex(targets)
                         scale = j <= nstates ? 0.2 :
-                                max(abs(targets[j]), sqrt(case.tau2 * case.m))
+                            max(abs(targets[j]), sqrt(case.tau2 * case.m))
                         @test mcse[j] < 0.05 * scale
                         if mcse[j] == 0
                             @test j <= nstates
@@ -359,13 +421,17 @@ end
         n = 300
         X = hcat(rand(rng, n, 3), round.(rand(rng, n); digits = 1))
         y = 3 .* X[:, 1] .+ sin.(5 .* X[:, 2]) .+ 0.3 .* randn(rng, n)
-        for (D, minleaf, T) in ((0, 1, Float64), (1, 1, Float64), (4, 5, Float64),
-            (6, 1, Float32), (8, 3, Float32))
-            s = FixedDepthSampler(X, y; max_depth = D, ntrees = 20, min_leaf_n = minleaf,
-                float_type = T, refresh_every = 7, seed = 4)
+        for (D, minleaf, T) in (
+                (0, 1, Float64), (1, 1, Float64), (4, 5, Float64),
+                (6, 1, Float32), (8, 3, Float32),
+            )
+            s = FixedDepthSampler(
+                X, y; max_depth = D, ntrees = 20, min_leaf_n = minleaf,
+                float_type = T, refresh_every = 7, seed = 4
+            )
             sample!(s, 40)
             drift = BART._fd_check(s)
-            @test drift < (T === Float64 ? 1e-12 : 1e-5)
+            @test drift < (T === Float64 ? 1.0e-12 : 1.0e-5)
             @test maximum(tree_depths(s)) <= D
             @test all(isfinite, s.leaf) && s.sigma2 > 0
             if D == 0
@@ -382,10 +448,14 @@ end
         probes = [0.25 0.5 0.5; 0.75 0.2 0.5; 0.4 0.9 0.1]
         keywords = (ntrees = 20, max_depth = 3, min_leaf_n = 3)
         nchains, nburn, nsave = 4, 500, 10_000
-        fd = bart_fixed_depth(X, y; nchains = nchains, nburn = nburn, nsave = nsave,
-            seed = 101, keywords...)
-        pointer = bart(X, y; nchains = nchains, nburn = nburn, nsave = nsave, seed = 202,
-            constraint_policy = :globally_conditioned_prior, keywords...)
+        fd = bart_fixed_depth(
+            X, y; nchains = nchains, nburn = nburn, nsave = nsave,
+            seed = 101, keywords...
+        )
+        pointer = bart(
+            X, y; nchains = nchains, nburn = nburn, nsave = nsave, seed = 202,
+            constraint_policy = :globally_conditioned_prior, keywords...
+        )
         series_fd = Dict("sigma2" => permutedims(sigma(fd) .^ 2))
         series_pt = Dict("sigma2" => permutedims(sigma(pointer) .^ 2))
         draws_fd = predict(fd, probes; draws = true)
@@ -403,9 +473,11 @@ end
             @test a.mcse < 0.05 * a.sd && b.mcse < 0.05 * b.sd
             z = abs(a.mean - b.mean) / sqrt(a.mcse^2 + b.mcse^2)
             REFERENCE_MODE.progress &&
-                println(stderr, "  fixed-depth vs pointer sampler, $name: z = ", z,
-                    ", rhat ", (a.rhat, b.rhat), ", ess ", (a.ess_bulk, b.ess_bulk),
-                    ", mcse ", (a.mcse, b.mcse), ", sd ", (a.sd, b.sd))
+                println(
+                stderr, "  fixed-depth vs pointer sampler, $name: z = ", z,
+                ", rhat ", (a.rhat, b.rhat), ", ess ", (a.ess_bulk, b.ess_bulk),
+                ", mcse ", (a.mcse, b.mcse), ", sd ", (a.sd, b.sd)
+            )
             @test z <= FD_Z
         end
     end
@@ -413,14 +485,20 @@ end
     @testset "fits, prediction and reproducibility" begin
         X = reshape(collect(0.0:0.025:1.975), 80, 1)
         y = ifelse.(vec(X) .< 1, -1.0, 1.0)
-        fit = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
-            nchains = 3, seed = 8)
-        again = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
-            nchains = 3, seed = 8)
+        fit = bart_fixed_depth(
+            X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+            nchains = 3, seed = 8
+        )
+        again = bart_fixed_depth(
+            X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+            nchains = 3, seed = 8
+        )
         @test fit.leaf == again.leaf && fit.cut == again.cut && fit.sigma == again.sigma
         # Chain c is the c-th stream of the seed, whatever the number of chains.
-        single = bart_fixed_depth(X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
-            nchains = 1, seed = 8)
+        single = bart_fixed_depth(
+            X, y; max_depth = 2, ntrees = 6, nburn = 20, nsave = 15,
+            nchains = 1, seed = 8
+        )
         @test single.leaf == fit.leaf[:, :, 1:15]
         draws = predict(fit, X; draws = true)
         @test size(draws) == (15, 3, 80)
@@ -438,7 +516,7 @@ end
                 f += fit.leaf[node, t, d]
             end
             c, k = divrem(d - 1, 15)
-            @test draws[k+1, c+1, i] ≈ mean_to_original(fit.data.transform, f)
+            @test draws[k + 1, c + 1, i] ≈ mean_to_original(fit.data.transform, f)
         end
         s = FixedDepthSampler(X, y; max_depth = 2, ntrees = 6, seed = 8, chain = 2)
         sample!(s, 35)

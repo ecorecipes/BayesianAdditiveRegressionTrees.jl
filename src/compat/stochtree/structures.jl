@@ -72,7 +72,7 @@ function _sync_capacity!(t::StochTreeTree)
             copyto!(view(grown, :, 1:size(t.vectors, 2)), t.vectors)
             t.vectors = grown
         end
-        for node in old+1:capacity
+        for node in (old + 1):capacity
             t.threshold[node] = 0.0
             t.engine_id[node] = -1
             t.first[node] = 0
@@ -94,9 +94,11 @@ function StochTreeTree(n::Integer; leaf_dimension::Integer = 1)
     leaf_dimension >= 1 ||
         throw(ArgumentError("leaf_dimension must be at least 1, got $leaf_dimension"))
     rows = leaf_dimension == 1 ? 0 : Int(leaf_dimension)
-    t = StochTreeTree(Tree{Float64}(), Float64[], Int32[], Int32[ROOT_NODE], Int32[],
+    t = StochTreeTree(
+        Tree{Float64}(), Float64[], Int32[], Int32[ROOT_NODE], Int32[],
         Int32[ROOT_NODE], Int32[], collect(Int32(1):Int32(n)), Int32[], Int32[],
-        Vector{Int32}(undef, n), zeros(rows, 0))
+        Vector{Int32}(undef, n), zeros(rows, 0)
+    )
     _sync_capacity!(t)
     t.engine_id[ROOT_NODE] = 0
     t.first[ROOT_NODE] = 1
@@ -132,8 +134,10 @@ stably: those that go left, in their existing order, then the others. The
 leaf list loses `node` and gains the two children at its end; the list of
 leaf parents gains `node` at its end and loses the parent of `node`.
 """
-function stochtree_expand!(t::StochTreeTree, node::Integer, variable::Integer,
-    threshold::Float64, X::AbstractMatrix{Float64})
+function stochtree_expand!(
+        t::StochTreeTree, node::Integer, variable::Integer,
+        threshold::Float64, X::AbstractMatrix{Float64}
+    )
     u = Int32(node)
     left_slot = _allocate_engine_slot!(t)
     right_slot = _allocate_engine_slot!(t)
@@ -142,8 +146,8 @@ function stochtree_expand!(t::StochTreeTree, node::Integer, variable::Integer,
     t.threshold[u] = threshold
     t.engine_id[left] = left_slot
     t.engine_id[right] = right_slot
-    t.node_of[left_slot+1] = left
-    t.node_of[right_slot+1] = right
+    t.node_of[left_slot + 1] = left
+    t.node_of[right_slot + 1] = right
 
     _remove!(t.leaves, u)
     push!(t.leaf_parents, u)
@@ -192,7 +196,7 @@ function stochtree_collapse!(t::StochTreeTree, node::Integer)
     for child in (left, right)
         slot = t.engine_id[child]
         push!(t.deleted, slot)
-        t.node_of[slot+1] = 0
+        t.node_of[slot + 1] = 0
         t.engine_id[child] = -1
         t.first[child] = 0
         t.count[child] = 0
@@ -247,13 +251,17 @@ arrays are checked for consistency and an `ArgumentError` says what is wrong.
 """
 function stochtree_import_tree(a::StochTreeTreeArrays)
     slots = length(a.deleted)
-    all(v -> length(v) == slots, (a.parent, a.left, a.right, a.split_feature, a.threshold,
-        a.leaf_value, a.node_begin, a.node_length)) ||
+    all(
+        v -> length(v) == slots, (
+            a.parent, a.left, a.right, a.split_feature, a.threshold,
+            a.leaf_value, a.node_begin, a.node_length,
+        )
+    ) ||
         throw(ArgumentError("the per-slot arrays must all have $slots entries"))
     (slots >= 1 && !a.deleted[1] && a.parent[1] == -1) ||
         throw(ArgumentError("slot 0 must be the root"))
     n = length(a.indices)
-    sort(a.indices) == collect(0:n-1) ||
+    sort(a.indices) == collect(0:(n - 1)) ||
         throw(ArgumentError("indices must be a permutation of 0 to $(n - 1)"))
     sort(a.deleted_stack) == [k - 1 for k in 1:slots if a.deleted[k]] ||
         throw(ArgumentError("deleted_stack must list exactly the free slots"))
@@ -268,37 +276,41 @@ function stochtree_import_tree(a::StochTreeTreeArrays)
     stack = [0]
     while !isempty(stack)
         slot = pop!(stack)
-        node = t.node_of[slot+1]
-        l, r = a.left[slot+1], a.right[slot+1]
+        node = t.node_of[slot + 1]
+        l, r = a.left[slot + 1], a.right[slot + 1]
         if l == -1 && r == -1
-            t.tree.value[node] = a.leaf_value[slot+1]
+            t.tree.value[node] = a.leaf_value[slot + 1]
             continue
         end
-        (0 <= l < slots && 0 <= r < slots && l != r && !a.deleted[l+1] && !a.deleted[r+1] &&
-         a.parent[l+1] == slot && a.parent[r+1] == slot && t.node_of[l+1] == 0 &&
-         t.node_of[r+1] == 0) ||
+        (
+            0 <= l < slots && 0 <= r < slots && l != r && !a.deleted[l + 1] && !a.deleted[r + 1] &&
+                a.parent[l + 1] == slot && a.parent[r + 1] == slot && t.node_of[l + 1] == 0 &&
+                t.node_of[r + 1] == 0
+        ) ||
             throw(ArgumentError("slot $slot has inconsistent children ($l, $r)"))
-        a.split_feature[slot+1] >= 0 ||
+        a.split_feature[slot + 1] >= 0 ||
             throw(ArgumentError("internal slot $slot needs a split feature"))
-        left, right = grow!(t.tree, node, a.split_feature[slot+1] + 1, node)
+        left, right = grow!(t.tree, node, a.split_feature[slot + 1] + 1, node)
         _sync_capacity!(t)
-        t.threshold[node] = a.threshold[slot+1]
+        t.threshold[node] = a.threshold[slot + 1]
         for (child, child_slot) in ((left, l), (right, r))
             t.engine_id[child] = child_slot
-            t.node_of[child_slot+1] = child
-            t.first[child] = a.node_begin[child_slot+1] + 1
-            t.count[child] = a.node_length[child_slot+1]
+            t.node_of[child_slot + 1] = child
+            t.first[child] = a.node_begin[child_slot + 1] + 1
+            t.count[child] = a.node_length[child_slot + 1]
         end
-        (t.first[left] == t.first[node] && t.count[left] + t.count[right] == t.count[node] &&
-         t.first[right] == t.first[left] + t.count[left]) ||
+        (
+            t.first[left] == t.first[node] && t.count[left] + t.count[right] == t.count[node] &&
+                t.first[right] == t.first[left] + t.count[left]
+        ) ||
             throw(ArgumentError("the ranges of the children of slot $slot do not tile it"))
         push!(stack, r, l)
     end
     count(!iszero, t.node_of) == count(!, a.deleted) ||
         throw(ArgumentError("a slot in use is not reachable from the root"))
-    node_of(slot, what) = (0 <= slot < slots && t.node_of[slot+1] != 0) ?
-                          t.node_of[slot+1] :
-                          throw(ArgumentError("$what names slot $slot, which is not in use"))
+    node_of(slot, what) = (0 <= slot < slots && t.node_of[slot + 1] != 0) ?
+        t.node_of[slot + 1] :
+        throw(ArgumentError("$what names slot $slot, which is not in use"))
     empty!(t.leaves)
     append!(t.leaves, Int32[node_of(s, "leaves") for s in a.leaves])
     empty!(t.leaf_parents)
@@ -321,13 +333,15 @@ all `-1` and zero.
 """
 function stochtree_export_tree(t::StochTreeTree)
     slots = _engine_slots(t)
-    a = StochTreeTreeArrays(fill(true, slots), fill(-1, slots), fill(-1, slots),
+    a = StochTreeTreeArrays(
+        fill(true, slots), fill(-1, slots), fill(-1, slots),
         fill(-1, slots), fill(-1, slots), zeros(slots), zeros(slots), zeros(Int, slots),
         zeros(Int, slots), Int[t.engine_id[v] for v in t.leaves],
-        Int[t.engine_id[v] for v in t.leaf_parents], Int.(t.deleted), Int.(t.indices) .- 1)
+        Int[t.engine_id[v] for v in t.leaf_parents], Int.(t.deleted), Int.(t.indices) .- 1
+    )
     slot_of(node) = node == NO_NODE ? -1 : Int(t.engine_id[node])
-    for slot in 0:slots-1
-        node = t.node_of[slot+1]
+    for slot in 0:(slots - 1)
+        node = t.node_of[slot + 1]
         node == 0 && continue
         k = slot + 1
         a.deleted[k] = false

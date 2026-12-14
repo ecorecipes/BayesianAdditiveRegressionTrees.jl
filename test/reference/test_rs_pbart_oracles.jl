@@ -25,16 +25,18 @@ include(joinpath(_TESTDIR, "reference", "rs_pbart_equivalence.jl"))
         results = Any[]
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                result = RsPbartEquivalence.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "rs-pbart"); manifest = manifest)
+                result = RsPbartEquivalence.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "rs-pbart"); manifest = manifest
+                )
                 realized = result["realized"]
                 plan = manifest["short"]
                 @test parse(Int, realized["ndraws"]) ==
-                      Int(entry["shards"]) * plan["chains"] * plan["nsave"]
+                    Int(entry["shards"]) * plan["chains"] * plan["nsave"]
                 @test parse(Float64, realized["offset"]) == 0.0
                 @test realized["grids_equal"] == "true"
-                @test parse(Float64, realized["check_prob"]) < 1e-12
-                @test parse(Float64, realized["check_blocks"]) < 1e-12
+                @test parse(Float64, realized["check_prob"]) < 1.0e-12
+                @test parse(Float64, realized["check_blocks"]) < 1.0e-12
                 # stratrs balance: floor or ceiling of n / C per shard.
                 n, C = Int(entry["n"]), Int(entry["shards"])
                 @test all(s -> s in (fld(n, C), cld(n, C)), result["shard_sizes"])
@@ -43,17 +45,25 @@ include(joinpath(_TESTDIR, "reference", "rs_pbart_equivalence.jl"))
                     group = startswith(row["functional"], "f(") ? "f" : "tree_size"
                     get(expected, group, "none") == "pass" && @test row["verdict"] != "fail"
                 end
-                worst = maximum(row -> something(row["statistic"], 0.0),
-                    result["comparison"]["functionals"])
-                println(stderr, "  rs.pbart oracle ", entry["id"], ": ",
+                worst = maximum(
+                    row -> something(row["statistic"], 0.0),
+                    result["comparison"]["functionals"]
+                )
+                println(
+                    stderr, "  rs.pbart oracle ", entry["id"], ": ",
                     result["comparison"]["verdict"], " (worst statistic ",
-                    round(worst; digits = 3), ", ", result["comparison"]["counts"], ")")
+                    round(worst; digits = 3), ", ", result["comparison"]["counts"], ")"
+                )
                 push!(results, result)
             end
         end
         open(joinpath(output, "rs-pbart-oracles-short.json"), "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/rs-pbart-manifest.json",
-                "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/rs-pbart-manifest.json",
+                    "plan" => "short", "seed_label" => seed_label, "results" => results
+                ), 1
+            )
         end
     end
 end

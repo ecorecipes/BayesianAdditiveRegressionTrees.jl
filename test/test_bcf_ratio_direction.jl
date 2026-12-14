@@ -41,10 +41,12 @@ const RD_Z = 5.0
 const RD_EULER = Base.MathConstants.eulergamma
 
 rd_fmt(x::Real) = abs(x) < 0.01 && x != 0 ? string(round(x; sigdigits = 2)) :
-                  string(round(x; digits = 2))
+    string(round(x; digits = 2))
 function rd_report(label, z)
-    REFERENCE_MODE.progress && println(stderr, "  bcf ratio direction, ", label, ": ",
-        z isa Real ? rd_fmt(z) : z isa Tuple ? join(rd_fmt.(z), ", ") : z)
+    REFERENCE_MODE.progress && println(
+        stderr, "  bcf ratio direction, ", label, ": ",
+        z isa Real ? rd_fmt(z) : z isa Tuple ? join(rd_fmt.(z), ", ") : z
+    )
     return nothing
 end
 
@@ -67,16 +69,22 @@ end
 const RD_CONFIGS = [
     "fixed scale" => (;),
     "intercept" => (treatment_intercept = true,),
-    "sampled treatment scale, intercept (composed)" => (treatment_intercept = true,
-        sample_leaf_scale_tau = true),
+    "sampled treatment scale, intercept (composed)" => (
+        treatment_intercept = true,
+        sample_leaf_scale_tau = true,
+    ),
     "sampled prognostic scale" => (sample_leaf_scale_mu = true,),
     "half-Cauchy prognostic scale" => (sample_leaf_scale_mu = :half_cauchy,),
-    "half-normal treatment scale, intercept" => (treatment_intercept = true,
-        sample_leaf_scale_tau = :half_normal),
+    "half-normal treatment scale, intercept" => (
+        treatment_intercept = true,
+        sample_leaf_scale_tau = :half_normal,
+    ),
     "probit" => (outcome = ProbitOutcome(; offset = 0.1),),
     "weights" => (weights = RD_DATA.w,),
-    "variance forest, weights" => (weights = RD_DATA.w, ntrees_variance = 2,
-        variance_max_depth = 2, variance_min_leaf_n = 5),
+    "variance forest, weights" => (
+        weights = RD_DATA.w, ntrees_variance = 2,
+        variance_max_depth = 2, variance_min_leaf_n = 5,
+    ),
     "arm variances" => (arm_variances = true,),
     "rescaled basis [3]" => (rfx_basis = fill(3.0, RD_N, 1),),
 ]
@@ -84,9 +92,13 @@ rd_y(kw) = haskey(kw, :outcome) ? Float64.(RD_DATA.y .> 0.3) : RD_DATA.y
 
 function rd_config_chain(kw; seed)
     d = RD_DATA
-    opts = merge((propensity = nothing, ntrees_mu = 6, ntrees_tau = 3, max_depth_mu = 2,
+    opts = merge(
+        (
+            propensity = nothing, ntrees_mu = 6, ntrees_tau = 3, max_depth_mu = 2,
             max_depth_tau = 2, seed = 1, groups = d.g, rfx_shape = 2.0,
-            adaptive_coding = true), kw)
+            adaptive_coding = true,
+        ), kw
+    )
     prep = BART._bcf_prepare(d.X, d.z, rd_y(kw); opts...)
     mu, tau = prep.make_samplers(StableRNG(seed))
     return prep, BART._bcf_new_chain(prep, mu, tau)
@@ -141,9 +153,9 @@ function rd_model(ch, dirs)
     end
     tau2 = Float64(mu.tau2)
     for (b, (t, l)) in enumerate(cols)
-        Lam[2+b, 2+b] = 1 / tau2
+        Lam[2 + b, 2 + b] = 1 / tau2
         for i in BART._node_rows(mu.trees[t], l)
-            Xd[i, 2+b] = 1.0
+            Xd[i, 2 + b] = 1.0
         end
     end
     for j in 1:k, g in 1:G
@@ -151,19 +163,19 @@ function rd_model(ch, dirs)
         Lam[row, row] = 1 / st.s[j]
     end
     for i in 1:n, j in 1:k
-        Xd[i, 2+K+(j-1)*G+st.group[i]] = st.basis[i, j] * st.alpha[j]
+        Xd[i, 2 + K + (j - 1) * G + st.group[i]] = st.basis[i, j] * st.alpha[j]
     end
     o = level === nothing ? 2 : 3
     kq = size(dirs.Q, 2)
     D = zeros(dim, o + kq)
     D[1, 1] = D[2, 1] = 1.0
-    D[3:2+K, 2] .= dirs.w
+    D[3:(2 + K), 2] .= dirs.w
     if level !== nothing
         for j in 1:k, g in 1:G
-            D[2+K+(j-1)*G+g, 3] = level.u[j] / st.alpha[j]
+            D[2 + K + (j - 1) * G + g, 3] = level.u[j] / st.alpha[j]
         end
     end
-    D[3:2+K, o+1:end] .= dirs.Q
+    D[3:(2 + K), (o + 1):end] .= dirs.Q
     function set!(x)
         ch.coding .= x[1:2]
         for i in 1:n
@@ -173,17 +185,19 @@ function rd_model(ch, dirs)
             isempty(ch.tau0) || (ch.icpt_fit[i] = b * ch.tau0[1])
         end
         for (b, (t, l)) in enumerate(cols)
-            mu.trees[t].tree.value[l] = x[2+b]
+            mu.trees[t].tree.value[l] = x[2 + b]
         end
         ch.mu_fit .= lm_mu_trees(ch)
         for j in 1:k, g in 1:G
-            st.xi[j, g] = x[2+K+(j-1)*G+g]
+            st.xi[j, g] = x[2 + K + (j - 1) * G + g]
         end
         BART._rfx_effects!(ch.rfx_fit, st)
         return nothing
     end
-    get() = vcat(ch.coding, [Float64(mu.trees[t].tree.value[l]) for (t, l) in cols],
-        [st.xi[j, g] for j in 1:k for g in 1:G])
+    get() = vcat(
+        ch.coding, [Float64(mu.trees[t].tree.value[l]) for (t, l) in cols],
+        [st.xi[j, g] for j in 1:k for g in 1:G]
+    )
     prec = lm_lambda(ch) ./ tau.sigma2
     return (; Xd, Lam, prec, ystar = copy(ch.ystar), D, set!, get)
 end
@@ -194,7 +208,7 @@ function rd_logpi(model, x)
     return -sum(model.prec .* res .^ 2) / 2 - dot(x, model.Lam * x) / 2
 end
 
-rd_rel(a, b) = maximum(abs.(a .- b)) / max(maximum(abs.(b)), 1e-300)
+rd_rel(a, b) = maximum(abs.(a .- b)) / max(maximum(abs.(b)), 1.0e-300)
 
 # Item 1 at B3's site: (P, r) against the dense conditional, the log density
 # along D, the bookkeeping of one step through the package, and item 2 (D
@@ -207,7 +221,7 @@ function rd_closed_form!(ch; k)
     Q = model.Lam .+ model.Xd' * (model.prec .* model.Xd)
     beta = model.Xd' * (model.prec .* model.ystar)
     D = model.D
-    out = Dict{String,Float64}()
+    out = Dict{String, Float64}()
     out["P"] = rd_rel(P, D' * Q * D)
     out["r"] = rd_rel(r, D' * (beta .- Q * x))
     out["XD"] = rd_rel(XD, model.Xd * D)
@@ -226,9 +240,13 @@ function rd_closed_form!(ch; k)
     xi = ch.rfx === nothing ? nothing : copy(ch.rfx.xi)
     c = BART._bcf_coding_subspace!(ch; k = k)
     after = BART._bcf_subspace_directions(ch; k = k)
-    out["D bitwise"] = Float64(!(after.Q == dirs.Q && after.PQ == dirs.PQ &&
-                                 after.w == dirs.w && after.cols == dirs.cols &&
-                                 after.hm == dirs.hm))
+    out["D bitwise"] = Float64(
+        !(
+            after.Q == dirs.Q && after.PQ == dirs.PQ &&
+                after.w == dirs.w && after.cols == dirs.cols &&
+                after.hm == dirs.hm
+        )
+    )
     out["moved"] = rd_rel(model.get(), x .+ D * c)
     out["mu_fit"] = maximum(abs.(ch.mu_fit .- lm_mu_trees(ch)))
     mres = Float64.(ch.mu.target .- ch.mu.residual)
@@ -239,8 +257,12 @@ function rd_closed_form!(ch; k)
     out["icpt_fit"] = isempty(ch.tau0) ? 0.0 : maximum(abs.(ch.icpt_fit .- bz .* ch.tau0[1]))
     out["unit_fit"] = Float64(ch.unit_fit != T)
     out["rfx_fit"] = maximum(abs.(ch.rfx_fit .- lm_effects(ch)))
-    out["tau residual"] = maximum(abs.(ch.tau.residual .-
-                                       (ch.ystar .- ch.mu_fit .- ch.rfx_fit .- ch.tau_fit)))
+    out["tau residual"] = maximum(
+        abs.(
+            ch.tau.residual .-
+                (ch.ystar .- ch.mu_fit .- ch.rfx_fit .- ch.tau_fit)
+        )
+    )
     # The residual seed reads the moved state: its D changes.
     s1 = BART._bcf_subspace_directions(ch; k = k, seed = :residual)
     BART._bcf_coding_subspace!(ch; k = k)
@@ -256,19 +278,19 @@ diag_of(P) = [P[i, i] for i in axes(P, 1)]
 # 1e-12 relative against the dense form, 1e-10 for the log density, 1e-12
 # for the bookkeeping; D bitwise equal; the residual seed's D moves.
 function rd_assert_closed(out)
-    @test out["P"] <= 1e-12
-    @test out["r"] <= 1e-12
-    @test out["XD"] <= 1e-12
-    @test out["logpi"] <= 1e-10
-    @test out["moved"] <= 1e-12
-    @test out["mu_fit"] <= 1e-12
-    @test out["mu residual"] <= 1e-12
+    @test out["P"] <= 1.0e-12
+    @test out["r"] <= 1.0e-12
+    @test out["XD"] <= 1.0e-12
+    @test out["logpi"] <= 1.0e-10
+    @test out["moved"] <= 1.0e-12
+    @test out["mu_fit"] <= 1.0e-12
+    @test out["mu residual"] <= 1.0e-12
     @test out["tau_fit"] == 0.0 && out["basis"] == 0.0 && out["icpt_fit"] == 0.0
     @test out["unit_fit"] == 0.0
-    @test out["rfx_fit"] <= 1e-12
+    @test out["rfx_fit"] <= 1.0e-12
     @test out["tau residual"] == 0.0
     @test out["D bitwise"] == 0.0
-    @test out["residual seed moves"] > 1e-3
+    @test out["residual seed moves"] > 1.0e-3
     return nothing
 end
 
@@ -276,10 +298,10 @@ end
 # ─── Item 4 helpers: Geweke on 40 rows ──────────────────────────────────────
 
 const RD_NG = 40
-const RD_GX = reshape(collect(0.0:RD_NG-1), RD_NG, 1)
+const RD_GX = reshape(collect(0.0:(RD_NG - 1)), RD_NG, 1)
 const RD_GZ = repeat([0.0, 1.0, 1.0, 0.0], RD_NG ÷ 4)
-const RD_GY = 0.1 .* (collect(0:RD_NG-1) .- (RD_NG - 1) / 2)
-const RD_GL = Float64.(isodd.(div.(0:RD_NG-1, 3)))
+const RD_GY = 0.1 .* (collect(0:(RD_NG - 1)) .- (RD_NG - 1) / 2)
+const RD_GL = Float64.(isodd.(div.(0:(RD_NG - 1), 3)))
 const RD_GG = repeat([1, 2, 3], cld(RD_NG, 3))[1:RD_NG]
 const RD_GW = repeat([1.0, 2.0, 0.5, 1.5, 1.0, 0.8, 1.2, 0.6], RD_NG ÷ 8)
 
@@ -297,9 +319,13 @@ const RD_GW = repeat([1.0, 2.0, 0.5, 1.5, 1.0, 0.8, 1.2, 0.6], RD_NG ÷ 8)
 # distribution.
 function rd_geweke_make(; seed, recode! = nothing, probit = false, kw...)
     return function ()
-        opts = merge((propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, max_depth_mu = 2,
+        opts = merge(
+            (
+                propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, max_depth_mu = 2,
                 max_depth_tau = 2, seed = 1, groups = RD_GG, rfx_shape = 2.0,
-                rfx_scale = 1.0, adaptive_coding = true), (; kw...))
+                rfx_scale = 1.0, adaptive_coding = true,
+            ), (; kw...)
+        )
         prep = BART._bcf_prepare(RD_GX, RD_GZ, probit ? RD_GL : RD_GY; opts...)
         mu, tau = prep.make_samplers(StableRNG(seed))
         ch = BART._bcf_new_chain(prep, mu, tau)
@@ -314,32 +340,52 @@ function rd_geweke_make(; seed, recode! = nothing, probit = false, kw...)
         omega = isempty(ch.omega) ? ones(n) : copy(ch.omega)
         base = arm ? copy(ch.base) : omega
         exact = Float64[]
-        probit || append!(exact, ls_precision_moments(mu.model.nu / 2,
-            mu.model.nu * mu.model.lambda / 2))
-        arm && append!(exact, ls_precision_moments(mu.model.nu / 2,
-            mu.model.nu * mu.model.lambda / 2))
+        probit || append!(
+            exact, ls_precision_moments(
+                mu.model.nu / 2,
+                mu.model.nu * mu.model.lambda / 2
+            )
+        )
+        arm && append!(
+            exact, ls_precision_moments(
+                mu.model.nu / 2,
+                mu.model.nu * mu.model.lambda / 2
+            )
+        )
         icpt && append!(exact, [1.0, 0.5])
         append!(exact, ones(length(tau.trees)), ones(length(mu.trees)), [1.0])
         for _ in axes(st.xi, 1)
             append!(exact, [1.0, 2.0, 1.0, 1.0, 0.0])
         end
         append!(exact, [0.5, 0.5, 0.0, 0.5, 2.0, -RD_EULER, 1.0])
-        sampled && append!(exact, ls_precision_moments(tau.model.leaf_variance_shape,
-            tau.model.leaf_variance_scale))
+        sampled && append!(
+            exact, ls_precision_moments(
+                tau.model.leaf_variance_shape,
+                tau.model.leaf_variance_scale
+            )
+        )
         hc && append!(exact, [1.0, 1.0])
-        ve === nothing || append!(exact, [prep.vshape / prep.vscale,
-            prep.vshape * (prep.vshape + 1) / prep.vscale^2])
+        ve === nothing || append!(
+            exact, [
+                prep.vshape / prep.vscale,
+                prep.vshape * (prep.vshape + 1) / prep.vscale^2,
+            ]
+        )
         npar = length(exact)
         append!(exact, ones(length(mu.trees)), [0.0, 1.0, 0.0, 1.0])
         # The noise variance of row i in the current state.
         rowvar(i) = probit ? 1.0 :
-                    arm ? ch.arm_sigma2[ch.z[i] == 1.0 ? 2 : 1] / base[i] :
-                    Float64(mu.sigma2) * (ve === nothing ? 1.0 : exp(ve.g[i])) / omega[i]
+            arm ? ch.arm_sigma2[ch.z[i] == 1.0 ? 2 : 1] / base[i] :
+            Float64(mu.sigma2) * (ve === nothing ? 1.0 : exp(ve.g[i])) / omega[i]
         function regenerate!()
             f = Float64.(mu.target .- mu.residual)
             if probit
-                set_response!(mu, [o + f[i] + ch.tau_fit[i] + ch.rfx_fit[i] + randn(rng) > 0 ?
-                                   1.0 : 0.0 for i in 1:n])
+                set_response!(
+                    mu, [
+                        o + f[i] + ch.tau_fit[i] + ch.rfx_fit[i] + randn(rng) > 0 ?
+                            1.0 : 0.0 for i in 1:n
+                    ]
+                )
                 return nothing
             end
             for i in 1:n
@@ -374,22 +420,36 @@ function rd_geweke_make(; seed, recode! = nothing, probit = false, kw...)
                 a, s = st.alpha[j], st.s[j]
                 icm = a * mean(view(st.xi, j, :))
                 vi = a^2 * s / G
-                append!(out, [a^2, 1 / s, mean(abs2, view(st.xi, j, :)) / s, icm^2 / vi,
-                    level * icm / sqrt(h * tau2 * vi)])
+                append!(
+                    out, [
+                        a^2, 1 / s, mean(abs2, view(st.xi, j, :)) / s, icm^2 / vi,
+                        level * icm / sqrt(h * tau2 * vi),
+                    ]
+                )
             end
             b0, b1 = ch.coding
             Bs = b0^2 + b1^2
-            leaves2 = [tau.coefficients[t][1, l]^2 / s2 for (t, s) in enumerate(tau.trees)
-                       for l in BART.leaves(s.tree)]
-            append!(out, [b0^2, b1^2, b0 * b1, b1 > b0, Bs^2, log(Bs),
-                (b1 - b0)^2 * mean(leaves2)])
+            leaves2 = [
+                tau.coefficients[t][1, l]^2 / s2 for (t, s) in enumerate(tau.trees)
+                    for l in BART.leaves(s.tree)
+            ]
+            append!(
+                out, [
+                    b0^2, b1^2, b0 * b1, b1 > b0, Bs^2, log(Bs),
+                    (b1 - b0)^2 * mean(leaves2),
+                ]
+            )
             sampled && append!(out, [1 / s2, 1 / s2^2])
             hc && append!(out, [ch.expansion[1]^2, ch.expansion[2]])
             if ve !== nothing
                 vt = ve.trees[1].tree
                 ls = collect(BART.leaves(vt))
-                append!(out, [sum(exp(-vt.value[l]) for l in ls) / length(ls),
-                    sum(exp(-2vt.value[l]) for l in ls) / length(ls)])
+                append!(
+                    out, [
+                        sum(exp(-vt.value[l]) for l in ls) / length(ls),
+                        sum(exp(-2vt.value[l]) for l in ls) / length(ls),
+                    ]
+                )
             end
             # The residual pivots, from the trees, the coding, T and the
             # random effects recomputed.
@@ -428,14 +488,16 @@ function rd_geweke(make; len = 5_000, burn = 2_000)
         step!()
     end
     estimate, mcse = ls_batch_means(step!, length(cfg.exact); len = len)
-    z = abs.(estimate .- cfg.exact) ./ max.(mcse, 1e-12)
+    z = abs.(estimate .- cfg.exact) ./ max.(mcse, 1.0e-12)
     bound = 0.05 .* max.(1.0, abs.(cfg.exact))
     j = argmax(z)
     over = findall(mcse .> bound)
-    isempty(over) || rd_report("  statistics over their SE bound (SE / bound)",
-        join(["$j ($(round(mcse[j] / bound[j]; digits = 2)))" for j in over], ", "))
+    isempty(over) || rd_report(
+        "  statistics over their SE bound (SE / bound)",
+        join(["$j ($(round(mcse[j] / bound[j]; digits = 2)))" for j in over], ", ")
+    )
     return z[j], isempty(over), j > cfg.npar ? "residual pivot $(j - cfg.npar)" :
-                                          "parameter statistic $j"
+        "parameter statistic $j"
 end
 
 function rd_assert_correct(label, run)
@@ -471,24 +533,32 @@ end
 # three standard errors exceeded their bounds: alpha^2 in (c2), k = 3 (1.36
 # at 20,000) and (g2), k = 8 (1.04 at 20,000), the half-Cauchy expansion's
 # square in (d2), k = 3 (1.96 at 60,000); lengthened.
-const RD_GEWEKE_LEN = Dict{Tuple{String,Int},Int}(("(g1)", 3) => 60_000,
+const RD_GEWEKE_LEN = Dict{Tuple{String, Int}, Int}(
+    ("(g1)", 3) => 60_000,
     ("(c2)", 3) => 60_000, ("(c4)", 8) => 60_000, ("(d2)", 3) => 240_000,
     ("(g2)", 3) => 60_000, ("(g2)", 8) => 60_000, ("(r)", 3) => 100_000,
-    ("(r)", 8) => 160_000)
+    ("(r)", 8) => 160_000
+)
 const RD_AL_LEN = 200_000
 
 # B1 as the chain's default path runs it, with or without the composition.
 rd_scale!(c; composed) = composed ?
-                         (BART._bcf_coding_scale!(c; variant = :with_scale);
-                          BART._bcf_coding_scale!(c; variant = :projected)) :
-                         BART._bcf_coding_scale!(c)
+    (
+        BART._bcf_coding_scale!(c; variant = :with_scale);
+        BART._bcf_coding_scale!(c; variant = :projected)
+    ) :
+    BART._bcf_coding_scale!(c)
 # B1 then B3 (k columns, the keywords the controls pass) through `recode!`.
-rd_b3(k; composed = false, kw...) = c -> (rd_scale!(c; composed);
-    BART._bcf_coding_subspace!(c; k = k, kw...))
+rd_b3(k; composed = false, kw...) = c -> (
+    rd_scale!(c; composed);
+    BART._bcf_coding_subspace!(c; k = k, kw...)
+)
 # The stale-T control (3.6 item 2): X D's e column and tau_fit from the
 # unit_fit before B1.
-rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
-    BART._bcf_coding_subspace!(c; k = k, unit = pre))
+rd_b3_stale(k) = c -> (
+    pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
+    BART._bcf_coding_subspace!(c; k = k, unit = pre)
+)
 
 @testset "bcf: the ratio direction (move B3, fit format 16)" begin
     @testset "1-2. closed forms at B3's site and D bitwise unchanged" begin
@@ -501,9 +571,11 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
                 @test ch.opts.level_column !== nothing
             end
             out = rd_at_site!(ch, c -> rd_closed_form!(c; k = k))
-            rd_report("closed form, $label, k = $k (d = $(Int(out["d"])), " *
-                      "$(Int(out["krylov"])) Krylov columns)",
-                (out["P"], out["r"], out["logpi"], out["mu_fit"]))
+            rd_report(
+                "closed form, $label, k = $k (d = $(Int(out["d"])), " *
+                    "$(Int(out["krylov"])) Krylov columns)",
+                (out["P"], out["r"], out["logpi"], out["mu_fit"])
+            )
             # Fewer than k columns only by deflation on a small leaf set.
             @test 1 <= out["krylov"] <= k
             rd_assert_closed(out)
@@ -513,13 +585,17 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
     @testset "3. iid exact posteriors at frozen states, through the package's move" begin
         # One B3 step from iid draws of the dense conditional of zeta, at B3's
         # site; whitened moments, their squares, |zeta|^2 and D's projections.
-        function iid_at_site(kw, seed, k; N = 150_000,
-            move = c -> () -> BART._bcf_coding_subspace!(c; k = k))
+        function iid_at_site(
+                kw, seed, k; N = 150_000,
+                move = c -> () -> BART._bcf_coding_subspace!(c; k = k)
+            )
             prep, ch = rd_config_chain(kw; seed = seed)
-            return rd_at_site!(ch, c -> begin
-                dirs = BART._bcf_subspace_directions(c; k = k)
-                rl_iid(rd_model(c, dirs), move(c); N = N, seed = seed + 1)
-            end)
+            return rd_at_site!(
+                ch, c -> begin
+                    dirs = BART._bcf_subspace_directions(c; k = k)
+                    rl_iid(rd_model(c, dirs), move(c); N = N, seed = seed + 1)
+                end
+            )
         end
         for (i, (label, kw)) in enumerate(RD_CONFIGS)
             z = iid_at_site(kw, 300 + i, 8; N = 100_000)
@@ -529,19 +605,30 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
         fixed = RD_CONFIGS[1][2]
         z3 = iid_at_site(fixed, 351, 3)
         controls = (
-            iid_at_site(fixed, 352, 8;
-                move = c -> () -> BART._bcf_coding_subspace!(c; seed = :residual)),
-            iid_at_site(fixed, 353, 8;
-                move = c -> () -> BART._bcf_coding_subspace!(c; leaf_prior = 0.5)),
-            iid_at_site(fixed, 354, 8;
-                move = c -> () -> BART._bcf_coding_subspace!(c; unit = 1.3 .* c.unit_fit)))
-        rd_report("iid, fixed scale, k = 3; controls residual seed, leaves' prior halved, " *
-                  "stale T (1.3 T) in X D and tau_fit", (z3, controls...))
+            iid_at_site(
+                fixed, 352, 8;
+                move = c -> () -> BART._bcf_coding_subspace!(c; seed = :residual)
+            ),
+            iid_at_site(
+                fixed, 353, 8;
+                move = c -> () -> BART._bcf_coding_subspace!(c; leaf_prior = 0.5)
+            ),
+            iid_at_site(
+                fixed, 354, 8;
+                move = c -> () -> BART._bcf_coding_subspace!(c; unit = 1.3 .* c.unit_fit)
+            ),
+        )
+        rd_report(
+            "iid, fixed scale, k = 3; controls residual seed, leaves' prior halved, " *
+                "stale T (1.3 T) in X D and tau_fit", (z3, controls...)
+        )
         @test z3 < RD_Z
         @test all(>(3 * RD_Z), controls)
         rescaled = RD_CONFIGS[end][2]
-        za = iid_at_site(rescaled, 355, 8; move = c -> () ->
-            BART._bcf_coding_subspace!(c; level = (a = 1.0, u = c.opts.span_level.u)))
+        za = iid_at_site(
+            rescaled, 355, 8; move = c -> () ->
+            BART._bcf_coding_subspace!(c; level = (a = 1.0, u = c.opts.span_level.u))
+        )
         rd_report("iid, rescaled basis [3]; control a_L taken as 1", za)
         @test za > 3 * RD_Z
     end
@@ -549,70 +636,124 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
     @testset "4. Geweke, 40 rows, residual pivots before the redraw" begin
         configs = [
             ("(g1) W = [1], fixed scale", (;), false, 11),
-            ("(b) half-normal, intercept", (treatment_intercept = true,
-                sample_leaf_scale_tau = :half_normal), false, 13),
-            ("(c2) sampled scale, intercept, V-S1 then B3", (treatment_intercept = true,
-                sample_leaf_scale_tau = true, _coding_update = :scale_subspace), false, 15),
-            ("(c3) sampled scale, no intercept, V-S1, V-S2, B3",
-                (sample_leaf_scale_tau = true,), true, 17),
-            ("(c4) sampled scale, intercept, V-S1, V-S2, B3", (treatment_intercept = true,
-                sample_leaf_scale_tau = true), true, 19),
-            ("(d2) half-Cauchy prognostic scale", (sample_leaf_scale_mu = :half_cauchy,),
-                false, 21),
+            (
+                "(b) half-normal, intercept", (
+                    treatment_intercept = true,
+                    sample_leaf_scale_tau = :half_normal,
+                ), false, 13,
+            ),
+            (
+                "(c2) sampled scale, intercept, V-S1 then B3", (
+                    treatment_intercept = true,
+                    sample_leaf_scale_tau = true, _coding_update = :scale_subspace,
+                ), false, 15,
+            ),
+            (
+                "(c3) sampled scale, no intercept, V-S1, V-S2, B3",
+                (sample_leaf_scale_tau = true,), true, 17,
+            ),
+            (
+                "(c4) sampled scale, intercept, V-S1, V-S2, B3", (
+                    treatment_intercept = true,
+                    sample_leaf_scale_tau = true,
+                ), true, 19,
+            ),
+            (
+                "(d2) half-Cauchy prognostic scale", (sample_leaf_scale_mu = :half_cauchy,),
+                false, 21,
+            ),
             ("(f) probit", (probit = true, outcome = ProbitOutcome(; offset = 0.2)), false, 23),
-            ("(g) weights, a variance forest", (weights = RD_GW, ntrees_variance = 1,
-                variance_min_leaf_n = 1, variance_max_depth = 2), false, 25),
+            (
+                "(g) weights, a variance forest", (
+                    weights = RD_GW, ntrees_variance = 1,
+                    variance_min_leaf_n = 1, variance_max_depth = 2,
+                ), false, 25,
+            ),
             ("(g2) arm variances, weights", (arm_variances = true, weights = RD_GW), false, 27),
             ("(r) rescaled basis [3]", (rfx_basis = fill(3.0, RD_NG, 1),), false, 29),
         ]
         for (label, kw, composed, seed) in configs, k in (3, 8)
             len = get(RD_GEWEKE_LEN, (String(first(split(label))), k), 20_000)
-            rd_assert_correct("$label, k = $k, 40 x $len",
-                () -> rd_geweke(rd_geweke_make(; seed, recode! = rd_b3(k; composed), kw...);
-                    len = len))
+            rd_assert_correct(
+                "$label, k = $k, 40 x $len",
+                () -> rd_geweke(
+                    rd_geweke_make(; seed, recode! = rd_b3(k; composed), kw...);
+                    len = len
+                )
+            )
         end
         # The package's own path (no recode!) with the B3 values.
-        rd_assert_correct("(g1) through the package's sweep, :scale_subspace, 40 x 60000",
-            () -> rd_geweke(rd_geweke_make(; seed = 31, _coding_update = :scale_subspace);
-                len = 60_000))
-        rd_assert_correct("(c4) through the package's sweep, :scale_subspace_composed, " *
-                          "40 x 80000",
-            () -> rd_geweke(rd_geweke_make(; seed = 33, treatment_intercept = true,
-                sample_leaf_scale_tau = true, _coding_update = :scale_subspace_composed);
-                len = 80_000))
+        rd_assert_correct(
+            "(g1) through the package's sweep, :scale_subspace, 40 x 60000",
+            () -> rd_geweke(
+                rd_geweke_make(; seed = 31, _coding_update = :scale_subspace);
+                len = 60_000
+            )
+        )
+        rd_assert_correct(
+            "(c4) through the package's sweep, :scale_subspace_composed, " *
+                "40 x 80000",
+            () -> rd_geweke(
+                rd_geweke_make(;
+                    seed = 33, treatment_intercept = true,
+                    sample_leaf_scale_tau = true, _coding_update = :scale_subspace_composed
+                );
+                len = 80_000
+            )
+        )
         # Controls on (g1) and on the rescaled basis.
-        rd_assert_control("(g1), k = 3, residual seed",
-            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3(3; seed = :residual))))
-        rd_assert_control("(g1), k = 3, leaves' prior halved",
-            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3(3; leaf_prior = 0.5))))
-        rd_assert_control("(g1), k = 3, stale T in X D and tau_fit",
-            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3_stale(3))))
-        rd_assert_control("(r), k = 3, a_L taken as 1, 40 x $(RD_AL_LEN)",
-            () -> rd_geweke(rd_geweke_make(; seed = 29, rfx_basis = fill(3.0, RD_NG, 1),
-                recode! = c -> (BART._bcf_coding_scale!(c); BART._bcf_coding_subspace!(c;
-                    k = 3, level = (a = 1.0, u = c.opts.span_level.u)))); len = RD_AL_LEN))
+        rd_assert_control(
+            "(g1), k = 3, residual seed",
+            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3(3; seed = :residual)))
+        )
+        rd_assert_control(
+            "(g1), k = 3, leaves' prior halved",
+            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3(3; leaf_prior = 0.5)))
+        )
+        rd_assert_control(
+            "(g1), k = 3, stale T in X D and tau_fit",
+            () -> rd_geweke(rd_geweke_make(; seed = 11, recode! = rd_b3_stale(3)))
+        )
+        rd_assert_control(
+            "(r), k = 3, a_L taken as 1, 40 x $(RD_AL_LEN)",
+            () -> rd_geweke(
+                rd_geweke_make(;
+                    seed = 29, rfx_basis = fill(3.0, RD_NG, 1),
+                    recode! = c -> (
+                        BART._bcf_coding_scale!(c); BART._bcf_coding_subspace!(
+                            c;
+                            k = 3, level = (a = 1.0, u = c.opts.span_level.u)
+                        )
+                    )
+                ); len = RD_AL_LEN
+            )
+        )
     end
 
     @testset "6. switches, defaults and refusals" begin
         d = RD_DATA
-        base = (propensity = nothing, ntrees_mu = 6, ntrees_tau = 3, nsave = 5, nburn = 5,
-            seed = 41, groups = d.g, adaptive_coding = true)
+        base = (
+            propensity = nothing, ntrees_mu = 6, ntrees_tau = 3, nsave = 5, nburn = 5,
+            seed = 41, groups = d.g, adaptive_coding = true,
+        )
         prep(; kw...) = BART._bcf_prepare(d.X, d.z, d.y; base..., kw...)
         # The defaults and every value of the switch.
         @test prep().coding_update === BART._BCF_CODING_DEFAULT.single
         @test prep(; sample_leaf_scale_tau = true).coding_update ===
-              BART._BCF_CODING_DEFAULT.composed
+            BART._BCF_CODING_DEFAULT.composed
         @test prep(; sample_leaf_scale_tau = :half_normal).coding_update ===
-              BART._BCF_CODING_DEFAULT.single
+            BART._BCF_CODING_DEFAULT.single
         @test prep(; adaptive_coding = false).coding_update === :none
         for rule in (:scale_subspace, :scale_shift, :conditional)
             @test prep(; _coding_update = rule).coding_update === rule
             @test prep(; _coding_update = rule, sample_leaf_scale_tau = true).coding_update ===
-                  rule
+                rule
         end
         for rule in (:scale_subspace_composed, :scale_shift_composed)
-            @test prep(; _coding_update = rule,
-                sample_leaf_scale_tau = true).coding_update === rule
+            @test prep(;
+                _coding_update = rule,
+                sample_leaf_scale_tau = true
+            ).coding_update === rule
             err = try
                 prep(; _coding_update = rule)
                 nothing
@@ -620,12 +761,16 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
                 e
             end
             @test err isa ArgumentError && occursin(repr(rule), sprint(showerror, err))
-            @test_throws ArgumentError prep(; _coding_update = rule,
-                sample_leaf_scale_tau = :half_normal)
+            @test_throws ArgumentError prep(;
+                _coding_update = rule,
+                sample_leaf_scale_tau = :half_normal
+            )
         end
         @test_throws ArgumentError prep(; _coding_update = :subspace)
-        @test_throws ArgumentError bcf(d.X, d.z, d.y; propensity = nothing, nsave = 1,
-            _coding_update = :scale_subspace)
+        @test_throws ArgumentError bcf(
+            d.X, d.z, d.y; propensity = nothing, nsave = 1,
+            _coding_update = :scale_subspace
+        )
         # The default fit is the fit of its explicit value; B2 and B3 differ.
         fit(; kw...) = lm_fit(d.X, d.z, d.y; base..., kw...)
         same(a, b) = isequal(BART._fit_document(a)["fit"], BART._fit_document(b)["fit"])
@@ -633,16 +778,22 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
         b2, b3 = fit(; _coding_update = :scale_shift), fit(; _coding_update = :scale_subspace)
         @test b2.coding_update === :scale_shift && b3.coding_update === :scale_subspace
         @test b2.b0 != b3.b0
-        @test same(fit(; sample_leaf_scale_tau = true), fit(; sample_leaf_scale_tau = true,
-            _coding_update = BART._BCF_CODING_DEFAULT.composed))
+        @test same(
+            fit(; sample_leaf_scale_tau = true), fit(;
+                sample_leaf_scale_tau = true,
+                _coding_update = BART._BCF_CODING_DEFAULT.composed
+            )
+        )
         @test fit(; adaptive_coding = false).coding_update === :none
         # The refusals, before anything changes: alpha_j = 0 on a moved column
         # names it; a precision that is not positive definite names d and k'.
         # The state is the one main's kernel of the random effects reaches
         # (the scale move off, design note specs/rfx-scale-move): with the
         # move the precision at tau2 -> -tau2 stayed positive definite there.
-        prep3, ch = rd_config_chain(merge(RD_CONFIGS[end][2], (_rfx_scale_move = :none,));
-            seed = 61)
+        prep3, ch = rd_config_chain(
+            merge(RD_CONFIGS[end][2], (_rfx_scale_move = :none,));
+            seed = 61
+        )
         for _ in 1:20
             BART._bcf_sweep!(ch; recode! = c -> (rd_b1!(c); BART._bcf_coding_subspace!(c)))
         end
@@ -670,23 +821,27 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
         end
         ch.mu.tau2 = tau2
         @test err isa BART.NumericalStateError &&
-              occursin("not positive definite", sprint(showerror, err))
+            occursin("not positive definite", sprint(showerror, err))
         @test ch.coding == coding && lm_mu_values(ch) == leaves0
         @test_throws ArgumentError BART._bcf_subspace_directions(ch; seed = :theta)
     end
 
     @testset "7. fit format 16: the values of coding_update and the loader" begin
         d = RD_DATA
-        base = (propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, nsave = 4, nburn = 3,
-            seed = 43, groups = d.g, adaptive_coding = true)
+        base = (
+            propensity = nothing, ntrees_mu = 4, ntrees_tau = 2, nsave = 4, nburn = 3,
+            seed = 43, groups = d.g, adaptive_coding = true,
+        )
         fit(; kw...) = lm_fit(d.X, d.z, d.y; base..., kw...)
         doc(f) = BART._fit_document(f)
         roundtrip(f) = load_fit(seekstart((io = IOBuffer(); save_fit(io, f); io)))
         single = fit(; _coding_update = :scale_subspace)
         composed = fit(; sample_leaf_scale_tau = true, _coding_update = :scale_subspace_composed)
         vs1 = fit(; sample_leaf_scale_tau = true, _coding_update = :scale_subspace)
-        halfnormal = fit(; sample_leaf_scale_tau = :half_normal,
-            _coding_update = :scale_subspace)
+        halfnormal = fit(;
+            sample_leaf_scale_tau = :half_normal,
+            _coding_update = :scale_subspace
+        )
         for f in (single, composed, vs1, halfnormal)
             @test doc(f)["version"] == 16
             back = roundtrip(f)
@@ -731,8 +886,10 @@ rd_b3_stale(k) = c -> (pre = copy(c.unit_fit); BART._bcf_coding_scale!(c);
         """
         project = Base.active_project()
         digests = map((1, 2)) do threads
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $code`,
-                "JULIA_NUM_THREADS" => string(threads))
+            cmd = addenv(
+                `$(Base.julia_cmd()) --project=$project -e $code`,
+                "JULIA_NUM_THREADS" => string(threads)
+            )
             read(cmd, String)
         end
         @test digests[1] == digests[2] && length(digests[1]) == 64

@@ -9,12 +9,15 @@
 # because an extension cannot add bindings to its parent; MLJ finds them
 # through the load path `BayesianAdditiveRegressionTrees._mlj_model_type(:Name)`.
 
-const _MLJ_MODEL_TYPES = Dict{Symbol,Type}()
+const _MLJ_MODEL_TYPES = Dict{Symbol, Type}()
 
 function _mlj_model_type(name::Symbol)
-    haskey(_MLJ_MODEL_TYPES, name) || throw(ArgumentError(
-        "the MLJ model $name needs the MLJModelInterface package: run " *
-        "`using MLJModelInterface` (or `using MLJ`) first"))
+    haskey(_MLJ_MODEL_TYPES, name) || throw(
+        ArgumentError(
+            "the MLJ model $name needs the MLJModelInterface package: run " *
+                "`using MLJModelInterface` (or `using MLJ`) first"
+        )
+    )
     return _MLJ_MODEL_TYPES[name]
 end
 

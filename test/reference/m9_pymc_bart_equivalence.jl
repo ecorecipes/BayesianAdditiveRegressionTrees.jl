@@ -38,8 +38,12 @@ function engine_version()
     executable = python()
     isfile(executable) || return nothing
     try
-        return readchomp(pipeline(`$executable -I -c "import pymc_bart; print(pymc_bart.__version__)"`;
-            stderr = devnull))
+        return readchomp(
+            pipeline(
+                `$executable -I -c "import pymc_bart; print(pymc_bart.__version__)"`;
+                stderr = devnull
+            )
+        )
     catch
         return nothing
     end
@@ -54,9 +58,9 @@ digest(values...) = bytes2hex(sha256(join((join(string.(vec(v)), ',') for v in v
 const PROBES = [0.1 0.5; 0.3 0.2; 0.5 0.5; 0.7 0.8; 0.9 0.5]
 
 latent(kind, x) = kind == "gaussian" ? 2 * sin(pi * x[1]) + (x[2] - 0.5) :
-                  kind == "poisson" ? 1 + 0.8 * sin(2pi * x[1]) + 0.5 * x[2] :
-                  kind == "bernoulli" ? 1.5 * sin(2pi * x[1]) + (x[2] - 0.5) :
-                  error("unknown kind $kind")
+    kind == "poisson" ? 1 + 0.8 * sin(2pi * x[1]) + 0.5 * x[2] :
+    kind == "bernoulli" ? 1.5 * sin(2pi * x[1]) + (x[2] - 0.5) :
+    error("unknown kind $kind")
 
 function _poisson(rng, rate)
     # Inversion; rates here are below 20.
@@ -90,8 +94,10 @@ function workload(entry; check::Bool = true)
     kind = entry["kind"]
     X, y, probes = _data(kind, Int(entry["generator_seed"]), Int(entry["n"]))
     d = digest(X, y, probes)
-    check && d != entry["data_sha256"] && error("the generated data of $(entry["id"]) have " *
-        "digest $d, the manifest declares $(entry["data_sha256"])")
+    check && d != entry["data_sha256"] && error(
+        "the generated data of $(entry["id"]) have " *
+            "digest $d, the manifest declares $(entry["data_sha256"])"
+    )
     return (kind = kind, X = X, y = y, probes = probes, digest = d, model = entry["model"])
 end
 
@@ -115,7 +121,7 @@ end
 function offset(data)
     ybar = sum(data.y) / length(data.y)
     return data.kind == "gaussian" ? ybar :
-           data.kind == "poisson" ? log(ybar) : log(ybar / (1 - ybar))
+        data.kind == "poisson" ? log(ybar) : log(ybar / (1 - ybar))
 end
 
 function loglikelihood(data, sigma2)
@@ -127,10 +133,12 @@ function loglikelihood(data, sigma2)
         return mu -> sum(y[i] * (c + mu[i]) - exp(c + mu[i]) for i in eachindex(y))
     else
         # Bernoulli with a logit link: y eta - log(1 + exp(eta)), stably.
-        return mu -> sum(begin
-            eta = c + mu[i]
-            y[i] * eta - (eta > 0 ? eta + log1p(exp(-eta)) : log1p(exp(eta)))
-        end for i in eachindex(y))
+        return mu -> sum(
+            begin
+                eta = c + mu[i]
+                y[i] * eta - (eta > 0 ? eta + log1p(exp(-eta)) : log1p(exp(eta)))
+            end for i in eachindex(y)
+        )
     end
 end
 
@@ -148,15 +156,17 @@ function run_package(data, plan, seed_label)
     kept = zeros(chains)
     gaussian = data.kind == "gaussian"
     a, b = gaussian ? (Float64(model["sigma2_shape"]), Float64(model["sigma2_scale"])) :
-           (NaN, NaN)
+        (NaN, NaN)
     n = length(data.y)
     Threads.@threads for c in 1:chains
         rng = BART._chain_rng(UInt64(seed_label), c)
         outer = BART._chain_rng(UInt64(seed_label) + UInt64(1_000_003), c)
         v = gaussian ? b / (a + 1) : NaN       # the prior mode
-        s = ParticleGibbsSampler(data.X, loglikelihood(data, v); leaf_sd = sd, ntrees = m,
+        s = ParticleGibbsSampler(
+            data.X, loglikelihood(data, v); leaf_sd = sd, ntrees = m,
             alpha = Float64(model["alpha"]), beta = Float64(model["beta"]),
-            nparticles = Int(model["nparticles"]), rng = rng)
+            nparticles = Int(model["nparticles"]), rng = rng
+        )
         function step!()
             sample!(s, 1)
             if gaussian
@@ -178,7 +188,7 @@ function run_package(data, plan, seed_label)
         end
         kept[c] = s.nkept / s.nupdates
     end
-    series = Dict{String,Matrix{Float64}}()
+    series = Dict{String, Matrix{Float64}}()
     for q in 1:nq
         series["f(probe $q)"] = f[:, :, q]
     end
@@ -193,12 +203,14 @@ function run_engine(data, plan, seed_label, dir)
     model = data.model
     chains = Int(plan["chains"])
     seeds = [(seed_label % 2_000_000) * 1000 + c for c in 1:chains]
-    request = Dict{String,Any}("kind" => data.kind, "X" => [collect(r) for r in eachrow(data.X)],
+    request = Dict{String, Any}(
+        "kind" => data.kind, "X" => [collect(r) for r in eachrow(data.X)],
         "y" => data.y, "probes" => [collect(r) for r in eachrow(data.probes)],
         "ntrees" => model["ntrees"], "alpha" => model["alpha"], "beta" => model["beta"],
         "nparticles" => model["nparticles"], "batch" => model["engine_batch"],
         "chains" => chains, "burn" => plan["burn"], "thin" => plan["thin"],
-        "nsave" => plan["nsave"], "seeds" => seeds)
+        "nsave" => plan["nsave"], "seeds" => seeds
+    )
     if data.kind == "gaussian"
         request["sigma2_shape"] = model["sigma2_shape"]
         request["sigma2_scale"] = model["sigma2_scale"]
@@ -208,14 +220,18 @@ function run_engine(data, plan, seed_label, dir)
     open(io -> JSON.print(io, request), request_path, "w")
     executable = python()
     log = IOBuffer()
-    process = Base.run(pipeline(ignorestatus(`$executable -I $ADAPTER $request_path $result_path`);
-        stdout = log, stderr = log))
+    process = Base.run(
+        pipeline(
+            ignorestatus(`$executable -I $ADAPTER $request_path $result_path`);
+            stdout = log, stderr = log
+        )
+    )
     success(process) || error("pymc_bart.py failed:\n" * String(take!(log)))
     result = JSON.parsefile(result_path)
     nq = size(data.probes, 1)
     nsave = Int(plan["nsave"])
     draws = result["f"]            # chains x draws x probes
-    series = Dict{String,Matrix{Float64}}()
+    series = Dict{String, Matrix{Float64}}()
     for q in 1:nq
         series["f(probe $q)"] = [Float64(draws[c][d][q]) for c in 1:chains, d in 1:nsave]
     end
@@ -231,21 +247,25 @@ settings. Returns a Dict for a summary.
 """
 function compare_workload(entry, plan_name, seed_label, dir; manifest = manifest())
     plan = merge(manifest[plan_name], get(get(entry, "plans", Dict()), plan_name, Dict()))
-    margins = Dict{String,Any}(plan["margins"])
+    margins = Dict{String, Any}(plan["margins"])
     haskey(entry, "margins") && haskey(entry["margins"], plan_name) &&
         merge!(margins, entry["margins"][plan_name])
     data = workload(entry)
-    policy = Dict{String,Any}(manifest["policy"])
+    policy = Dict{String, Any}(manifest["policy"])
     package, info = run_package(data, plan, seed_label)
     engine, realized = run_engine(data, plan, seed_label, joinpath(dir, entry["id"]))
-    comparison = OracleRunner.compare(package, collect(engine), margins, policy;
-        label_a = "package", label_b = "pymc_bart")
-    return Dict{String,Any}("workload" => entry["id"], "plan" => plan_name,
+    comparison = OracleRunner.compare(
+        package, collect(engine), margins, policy;
+        label_a = "package", label_b = "pymc_bart"
+    )
+    return Dict{String, Any}(
+        "workload" => entry["id"], "plan" => plan_name,
         "seed_label" => seed_label, "chains" => plan["chains"], "burn" => plan["burn"],
         "thin" => plan["thin"], "nsave" => plan["nsave"], "realized" => realized,
         "package_leaf_sd" => info.leaf_sd, "package_kept_fraction" => info.kept_fraction,
         "comparisons" => Dict("package_vs_engine" => comparison),
-        "expected" => entry["expected"])
+        "expected" => entry["expected"]
+    )
 end
 
 end # module

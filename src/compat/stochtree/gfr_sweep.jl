@@ -25,20 +25,26 @@ in turn under the state's variances, then
 is built anew for the sweep, so the cached normal variate is discarded
 ([`begin_block!`](@ref)). Returns a [`StochTreeGFRSweepTrace`](@ref).
 """
-function stochtree_gfr_sweep!(profile::StochTree, config::StochTreeConfig,
-    gfr::StochTreeGFRConfig, calibration::StochTreeCalibration, state::StochTreeState,
-    presort::StochTreePresort, source::VariateSource)
+function stochtree_gfr_sweep!(
+        profile::StochTree, config::StochTreeConfig,
+        gfr::StochTreeGFRConfig, calibration::StochTreeCalibration, state::StochTreeState,
+        presort::StochTreePresort, source::VariateSource
+    )
     begin_block!(source)
     sigma2, tau = state.sigma2, state.tau
     traces = Vector{StochTreeGFRTreeTrace}(undef, length(state.trees))
     for j in eachindex(state.trees)
-        tree, traces[j] = stochtree_gfr_tree_update!(profile, config, gfr, state.X, presort,
+        tree, traces[j] = stochtree_gfr_tree_update!(
+            profile, config, gfr, state.X, presort,
             state.residual, view(state.tree_prediction, :, j), state.forest_prediction,
-            state.weights, sigma2, tau, source; model = state.model)
+            state.weights, sigma2, tau, source; model = state.model
+        )
         state.trees[j] = tree
     end
-    return StochTreeGFRSweepTrace(traces,
-        stochtree_variance_updates!(profile, config, calibration, state, source)...)
+    return StochTreeGFRSweepTrace(
+        traces,
+        stochtree_variance_updates!(profile, config, calibration, state, source)...
+    )
 end
 
 """

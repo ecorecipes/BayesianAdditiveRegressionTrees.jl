@@ -50,17 +50,21 @@ function _SplitState(prior::DirichletSplitPrior, p::Int)
     # the value at which alpha / (alpha + rho) equals its prior mean
     # a / (a + b).
     alpha = prior.concentration === nothing ? prior.rho * prior.a / prior.b :
-            prior.concentration
-    return _SplitState(true, log_weights, copy(log_weights), copy(groups), sizes, log_s,
+        prior.concentration
+    return _SplitState(
+        true, log_weights, copy(log_weights), copy(groups), sizes, log_s,
         copy(log_s), zeros(Int, G), zeros(G), alpha, prior.concentration === nothing,
         prior.a, prior.b, prior.rho, 0, 0, prior.augment, zeros(G), [BigInt(0) for _ in 1:G],
-        fill(-Inf, G), fill(-Inf, G))
+        fill(-Inf, G), fill(-Inf, G)
+    )
 end
 
 # A state for the deterministic priors: nothing is updated.
-_SplitState(p::Int) = _SplitState(false, Float64[], Float64[], Int[], Int[], Float64[],
+_SplitState(p::Int) = _SplitState(
+    false, Float64[], Float64[], Int[], Int[], Float64[],
     Float64[], Int[], Float64[], 0.0, false, 0.0, 0.0, 0.0, 0, 0, false, Float64[],
-    BigInt[], Float64[], Float64[])
+    BigInt[], Float64[], Float64[]
+)
 
 # The tree prior a sampler uses for a split prior: the base prior with the
 # split weights. For the Dirichlet prior the log weights are the state's own
@@ -72,9 +76,13 @@ function _tree_prior_with(base::TreePrior, prior::FixedSplitPrior, state::_Split
     return _tree_prior_unchecked(base, copy(prior.weights), Float64[log(w) for w in prior.weights])
 end
 function _tree_prior_with(base::TreePrior, prior::DirichletSplitPrior, state::_SplitState)
-    base.grid && throw(NotImplementedError("split_prior",
-        "DirichletSplitPrior with constraint_policy = :globally_conditioned_prior",
-        "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior"))
+    base.grid && throw(
+        NotImplementedError(
+            "split_prior",
+            "DirichletSplitPrior with constraint_policy = :globally_conditioned_prior",
+            "DirichletSplitPrior with constraint_policy = :local_legal_rule_prior"
+        )
+    )
     return _tree_prior_unchecked(base, nothing, state.log_weights)
 end
 
@@ -105,21 +113,25 @@ end
 
 # The log density of lambda = alpha / (alpha + rho) given log s, up to a
 # constant: Beta(a, b) times Dir(s; alpha/G) with alpha = rho lambda / (1 - lambda).
-function _log_lambda_density(lambda::Float64, a::Float64, b::Float64, rho::Float64, G::Int,
-    sum_log_s::Float64)
+function _log_lambda_density(
+        lambda::Float64, a::Float64, b::Float64, rho::Float64, G::Int,
+        sum_log_s::Float64
+    )
     (0 < lambda < 1) || return -Inf
     alpha = rho * lambda / (1 - lambda)
     (isfinite(alpha) && alpha > 0) || return -Inf
     value = (a - 1) * log(lambda) + (b - 1) * log1p(-lambda) + loggamma(alpha) -
-            G * loggamma(alpha / G) + (alpha / G - 1) * sum_log_s
+        G * loggamma(alpha / G) + (alpha / G - 1) * sum_log_s
     return isnan(value) ? -Inf : value
 end
 
 # One slice-sampling update of lambda on (0, 1) by the shrinkage procedure:
 # the interval starts as (0, 1) and shrinks toward the current point, which
 # is always inside the slice, so the loop ends.
-function _slice_lambda(rng::AbstractRNG, lambda0::Float64, a::Float64, b::Float64,
-    rho::Float64, G::Int, sum_log_s::Float64)
+function _slice_lambda(
+        rng::AbstractRNG, lambda0::Float64, a::Float64, b::Float64,
+        rho::Float64, G::Int, sum_log_s::Float64
+    )
     level = _log_lambda_density(lambda0, a, b, rho, G, sum_log_s) - randexp(rng)
     lo, hi = 0.0, 1.0
     while true
@@ -133,6 +145,7 @@ function _slice_lambda(rng::AbstractRNG, lambda0::Float64, a::Float64, b::Float6
         # The interval has shrunk to the current point in floating point.
         hi - lo <= 4 * eps(lambda0) && return lambda0
     end
+    return
 end
 
 function _update_concentration!(rng::AbstractRNG, state::_SplitState)
@@ -170,17 +183,21 @@ end
 # falls back to the full enumeration under `min_leaf_n > 1`), so the
 # acceptance ratio is the same float. The ranges left unresolved in
 # `legal_first` are scratch: every proposal enumerates its node again.
-function _log_normalizer_ratio(state::_SplitState, trees, bins::AbstractMatrix,
-    prior::TreePrior, legal_first::Vector{Int32}, legal_count::Vector{Int32},
-    hist::Vector{Int32})
+function _log_normalizer_ratio(
+        state::_SplitState, trees, bins::AbstractMatrix,
+        prior::TreePrior, legal_first::Vector{Int32}, legal_count::Vector{Int32},
+        hist::Vector{Int32}
+    )
     p = length(state.log_weights)
     total = 0.0
     for tree_state in trees
         tree = tree_state.tree
         for node in _node_ids(tree)
             (tree.used[node] && !_is_leaf(tree, node)) || continue
-            nvariables, current = _enumerate_legal_lazy!(legal_first, legal_count, hist,
-                bins, _node_rows(tree_state, node), prior, tree.depth[node])
+            nvariables, current = _enumerate_legal_lazy!(
+                legal_first, legal_count, hist,
+                bins, _node_rows(tree_state, node), prior, tree.depth[node]
+            )
             nvariables == p && continue
             total += current - _log_sum_weights(state.proposal_log_weights, legal_count)
         end
@@ -192,12 +209,16 @@ end
 # probabilities by the independence Metropolis-Hastings step, then the
 # concentration. `prior` is the sampler's tree prior, whose log weights are
 # `state.log_weights`.
-function _update_split_state!(rng::AbstractRNG, state::_SplitState, trees,
-    bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, hist::Vector{Int32})
+function _update_split_state!(
+        rng::AbstractRNG, state::_SplitState, trees,
+        bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, hist::Vector{Int32}
+    )
     state.dirichlet || return state
-    state.augment && return _augment_split_state!(rng, state, trees, bins, prior,
-        legal_first, legal_count, hist)
+    state.augment && return _augment_split_state!(
+        rng, state, trees, bins, prior,
+        legal_first, legal_count, hist
+    )
     G = length(state.log_s)
     counts = _split_counts!(state, trees)
     for g in 1:G
@@ -208,8 +229,10 @@ function _update_split_state!(rng::AbstractRNG, state::_SplitState, trees,
         g = state.group[v]
         state.proposal_log_weights[v] = state.proposal_log_s[g] - log(state.group_size[g])
     end
-    log_accept = _log_normalizer_ratio(state, trees, bins, prior, legal_first, legal_count,
-        hist)
+    log_accept = _log_normalizer_ratio(
+        state, trees, bins, prior, legal_first, legal_count,
+        hist
+    )
     state.proposed += 1
     if log(rand(rng)) < min(0.0, log_accept)
         copyto!(state.log_s, state.proposal_log_s)
@@ -280,8 +303,10 @@ end
 # legal rule at the node; `log_p` and `log_q` are the logs of the eligible
 # and blocked weight. `limit` is `_AUGMENT_FLOAT_LIMIT` except in the tests,
 # which lower it to run the BigInt path on small counts.
-function _draw_failed_attempts!(rng::AbstractRNG, state::_SplitState, blocked,
-    log_p::Float64, log_q::Float64; limit::Float64 = _AUGMENT_FLOAT_LIMIT)
+function _draw_failed_attempts!(
+        rng::AbstractRNG, state::_SplitState, blocked,
+        log_p::Float64, log_q::Float64; limit::Float64 = _AUGMENT_FLOAT_LIMIT
+    )
     G = length(state.log_s)
     log_rate = _log_geometric_rate(log_p, log_q)
     log_rate == Inf && return state
@@ -329,7 +354,7 @@ function _draw_failed_attempts!(rng::AbstractRNG, state::_SplitState, blocked,
     # however small they are.
     for g in 1:G
         (mass[g] == -Inf || iszero(remaining)) && continue
-        rest = g == G ? -Inf : tail[g+1]
+        rest = g == G ? -Inf : tail[g + 1]
         count = if rest == -Inf
             remaining
         elseif mass[g] <= rest
@@ -347,9 +372,11 @@ end
 # the concentration. Every internal node at which some predictor has no
 # legal rule contributes failed attempts; the others contribute none
 # (`Q_u = 0`). The draw of `s` is always kept (`accepted == proposed`).
-function _augment_split_state!(rng::AbstractRNG, state::_SplitState, trees,
-    bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, hist::Vector{Int32})
+function _augment_split_state!(
+        rng::AbstractRNG, state::_SplitState, trees,
+        bins::AbstractMatrix, prior::TreePrior, legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, hist::Vector{Int32}
+    )
     G = length(state.log_s)
     p = length(state.log_weights)
     counts = _split_counts!(state, trees)
@@ -362,8 +389,10 @@ function _augment_split_state!(rng::AbstractRNG, state::_SplitState, trees,
         tree = tree_state.tree
         for node in _node_ids(tree)
             (tree.used[node] && !_is_leaf(tree, node)) || continue
-            nvariables, log_p = _enumerate_legal_lazy!(legal_first, legal_count, hist,
-                bins, _node_rows(tree_state, node), prior, tree.depth[node])
+            nvariables, log_p = _enumerate_legal_lazy!(
+                legal_first, legal_count, hist,
+                bins, _node_rows(tree_state, node), prior, tree.depth[node]
+            )
             nvariables == p && continue
             log_q = _log_sum_weights(state.log_weights, blocked)
             _draw_failed_attempts!(rng, state, blocked, log_p, log_q)
@@ -444,7 +473,7 @@ end
 const _BIG_GEOMETRIC_PRECISION = 192
 const _BIG_BINOMIAL_EXTRA_BITS = 160
 
-function _exact_bernoulli(rng::AbstractRNG, p::Union{Float64,BigFloat})
+function _exact_bernoulli(rng::AbstractRNG, p::Union{Float64, BigFloat})
     isnan(p) && throw(NumericalStateError("Bernoulli probability is NaN"))
     p > 0 || return false
     p < 1 || return true
@@ -452,7 +481,7 @@ function _exact_bernoulli(rng::AbstractRNG, p::Union{Float64,BigFloat})
     numerator, power, _ = Base.decompose(p)
     ndigits64 = cld(-power, 64)
     scaled = BigInt(numerator) << (64 * ndigits64 + power)
-    for i in ndigits64-1:-1:0
+    for i in (ndigits64 - 1):-1:0
         digit = UInt64(scaled >> (64 * i) & typemax(UInt64))
         u = rand(rng, UInt64)
         u == digit || return u < digit
@@ -461,8 +490,11 @@ function _exact_bernoulli(rng::AbstractRNG, p::Union{Float64,BigFloat})
 end
 
 function _big_geometric(rng::AbstractRNG, log_rate::Float64)
-    isfinite(log_rate) || throw(NumericalStateError(
-        "geometric log rate is not finite: $log_rate"))
+    isfinite(log_rate) || throw(
+        NumericalStateError(
+            "geometric log rate is not finite: $log_rate"
+        )
+    )
     rate = setprecision(BigFloat, _BIG_GEOMETRIC_PRECISION) do
         exp(BigFloat(log_rate))
     end
@@ -470,12 +502,15 @@ function _big_geometric(rng::AbstractRNG, log_rate::Float64)
 end
 
 function _big_geometric(rng::AbstractRNG, rate::BigFloat)
-    (isfinite(rate) && rate > 0) || throw(NumericalStateError(
-        "geometric rate is not a positive finite number: $rate"))
+    (isfinite(rate) && rate > 0) || throw(
+        NumericalStateError(
+            "geometric rate is not a positive finite number: $rate"
+        )
+    )
     return setprecision(BigFloat, _BIG_GEOMETRIC_PRECISION) do
         # rate is in [2^e, 2^(e + 1)), so 2^j rate < 2^-129 for j < j0.
         j0 = max(0, -129 - exponent(rate))
-        count = j0 == 0 ? BigInt(0) : rand(rng, BigInt(0):(BigInt(1) << j0)-1)
+        count = j0 == 0 ? BigInt(0) : rand(rng, BigInt(0):((BigInt(1) << j0) - 1))
         j = j0
         while true
             x = ldexp(rate, j)
@@ -489,8 +524,11 @@ end
 
 function _big_binomial(rng::AbstractRNG, n::BigInt, p::Float64)
     n >= 0 || throw(NumericalStateError("binomial size is negative: $n"))
-    0 <= p <= 1 || throw(NumericalStateError(
-        "binomial probability is not in [0, 1]: $p"))
+    0 <= p <= 1 || throw(
+        NumericalStateError(
+            "binomial probability is not in [0, 1]: $p"
+        )
+    )
     (iszero(n) || p == 0) && return BigInt(0)
     p == 1 && return n
     return setprecision(BigFloat, ndigits(n; base = 2) + _BIG_BINOMIAL_EXTRA_BITS) do
@@ -507,7 +545,7 @@ function _big_binomial_rejection(rng::AbstractRNG, n::BigInt, p::Float64)
     log_fm = loggamma(BigFloat(m + 1)) + loggamma(BigFloat(n - m + 1))
     # log f(k) - log f(m).
     log_ratio(k) = log_fm - loggamma(BigFloat(k + 1)) - loggamma(BigFloat(n - k + 1)) +
-                   (k - m) * logit
+        (k - m) * logit
     t = max(BigInt(2), BigInt(ceil(sqrt(n * big_p * (1 - big_p)))))
     lo = max(BigInt(0), m - t + 1)
     hi = min(n, m + t - 1)
@@ -534,6 +572,7 @@ function _big_binomial_rejection(rng::AbstractRNG, n::BigInt, p::Float64)
         end
         log(rand(rng, BigFloat)) < log_ratio(k) - log_envelope && return k
     end
+    return
 end
 
 # The predictors without a legal rule at a node, read from the enumeration's

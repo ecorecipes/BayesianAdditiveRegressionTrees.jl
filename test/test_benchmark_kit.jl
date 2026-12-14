@@ -21,10 +21,12 @@
     fixtures = JSON.parsefile(fixtures_path)
 
     @testset "benchmark-spec.json shape" begin
-        for key in ("spec_version", "status", "implemented_adapters", "planned_adapters",
-            "executable_artifacts", "output_schema", "canonical_gaussian_template",
-            "canonical_transition_template", "run_plan", "workloads", "failure_statuses",
-            "equivalence_policy", "diagnostic_policy")
+        for key in (
+                "spec_version", "status", "implemented_adapters", "planned_adapters",
+                "executable_artifacts", "output_schema", "canonical_gaussian_template",
+                "canonical_transition_template", "run_plan", "workloads", "failure_statuses",
+                "equivalence_policy", "diagnostic_policy",
+            )
             @test haskey(spec, key)
         end
         @test spec["spec_version"] == "1.0.0"
@@ -37,8 +39,8 @@
         @test spec["run_plan"]["executed"] == false
         @test all(w -> w["enabled_for_engine_runs"] == false, spec["workloads"])
         @test allunique([w["id"] for w in spec["workloads"]])
-        @test spec["equivalence_policy"]["deterministic_fixture_atol"] == 1e-11
-        @test spec["equivalence_policy"]["deterministic_fixture_rtol"] == 1e-11
+        @test spec["equivalence_policy"]["deterministic_fixture_atol"] == 1.0e-11
+        @test spec["equivalence_policy"]["deterministic_fixture_rtol"] == 1.0e-11
     end
 
     @testset "reference-output.schema.json shape" begin
@@ -79,9 +81,9 @@
 
         # The two fingerprints this package computes have a place in a record.
         @test defs["model"]["properties"]["model_fingerprint_sha256"]["pattern"] ==
-              "^[0-9a-f]{64}\$"
+            "^[0-9a-f]{64}\$"
         @test defs["transition"]["properties"]["transition_fingerprint_sha256"]["pattern"] ==
-              "^[0-9a-f]{64}\$"
+            "^[0-9a-f]{64}\$"
         pattern = Regex(defs["model"]["properties"]["model_fingerprint_sha256"]["pattern"])
         @test occursin(pattern, model_fingerprint(reference_model()))
         @test occursin(pattern, transition_fingerprint(reference_transition()))
@@ -101,14 +103,19 @@
     @testset "gaussian-kernel-fixtures.json is the retained artifact" begin
         expected = "f1a3fdcadba597c5b8d7228e516f60ff68ac300b3751eb2cecc7d631128af596"
         @test bytes2hex(open(sha256, fixtures_path)) == expected
-        recorded = only(filter(
-            a -> a["path"] == basename(fixtures_path), spec["executable_artifacts"]))
+        recorded = only(
+            filter(
+                a -> a["path"] == basename(fixtures_path), spec["executable_artifacts"]
+            )
+        )
         @test recorded["sha256"] == expected
 
         @test length(fixtures["leaf_fixtures"]) == 6
         for fixture in fixtures["leaf_fixtures"]
-            for key in ("name", "residuals", "sigma2", "tau2", "n", "sum", "sum_of_squares",
-                "log_marginal_including_constants", "conditional_mu")
+            for key in (
+                    "name", "residuals", "sigma2", "tau2", "n", "sum", "sum_of_squares",
+                    "log_marginal_including_constants", "conditional_mu",
+                )
                 @test haskey(fixture, key)
             end
             @test fixture["n"] == length(fixture["residuals"])
@@ -143,9 +150,11 @@
             "noise_shape_formula" => ["noise_shape"],
             "noise_scale_formula" => ["noise_scale"],
             "lambda_formula" => ["lambda", "sigest_transformed", "nu", "calibration_q"],
-            "requires_realization" => ["response_offset", "response_scale",
+            "requires_realization" => [
+                "response_offset", "response_scale",
                 "sigest_transformed", "lambda", "noise_shape", "noise_scale",
-                "cutpoints_sha256", "features_sha256"],
+                "cutpoints_sha256", "features_sha256",
+            ],
             "cutpoints" => ["cutpoints", "cutpoints_sha256"],
             "variable_mass" => ["variable_mass", "cutpoint_mass"],
             "labelled_rule_multiplicity" => ["labelled_rule_multiplicity"],
@@ -171,7 +180,7 @@
         end
         # Every serialized entry answers to some template field.
         @test Set(keys(serialized)) ==
-              union(Set(["format"]), Set(Iterators.flatten(values(coverage))))
+            union(Set(["format"]), Set(Iterators.flatten(values(coverage))))
 
         # Defaults agree with the template where it gives a value.
         @test config.model_id == template["model_id"]
@@ -214,7 +223,7 @@
         )
         @test Set(keys(template)) == Set(keys(coverage))
         @test Set(keys(template["proposal_weights"])) ==
-              Set(["grow", "prune", "change", "swap"])
+            Set(["grow", "prune", "change", "swap"])
 
         config = reference_transition()
         serialized = JSON.parse(BART._canonical_string(config))
@@ -224,7 +233,8 @@
         # The schedule and seed come from the run plan, not the template.
         schedule = ["nburn", "nsave", "nthin", "save_schedule", "nchains", "seed"]
         @test Set(keys(serialized)) == union(
-            Set(["format"]), Set(schedule), Set(Iterators.flatten(values(coverage))))
+            Set(["format"]), Set(schedule), Set(Iterators.flatten(values(coverage)))
+        )
 
         @test String(config.algorithm) == template["algorithm"]
         weights = template["proposal_weights"]

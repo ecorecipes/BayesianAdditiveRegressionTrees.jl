@@ -43,8 +43,12 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         added = Dict(t => Set(first.(l)) for (t, l) in BART._FIELDS_ADDED_V6)
         @test Set(keys(added)) == Set(["TransitionConfig", "BCFFit"])
         @test added["TransitionConfig"] == Set(["nosplit_penalty", "row_block"])
-        @test added["BCFFit"] == Set(["nosplit_penalty_mu", "nosplit_penalty_tau",
-            "adaptive_coding", "b0", "b1", "arm_variances", "sigma1"])
+        @test added["BCFFit"] == Set(
+            [
+                "nosplit_penalty_mu", "nosplit_penalty_tau",
+                "adaptive_coding", "b0", "b1", "arm_variances", "sigma1",
+            ]
+        )
         # Version 7 (gap 10, subset split rules in particle Gibbs) follows.
         @test BART._FIT_FORMAT_VERSION == 16
         @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
@@ -52,7 +56,7 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
             T = getfield(BART, Symbol(type))
             @test all(name -> Symbol(first(name)) in fieldnames(T), list)
             for older in (BART._FIELDS_ADDED_V4, BART._FIELDS_ADDED_V5)
-                previous = Set(first.(get(older, type, Pair{String,Function}[])))
+                previous = Set(first.(get(older, type, Pair{String, Function}[])))
                 @test isempty(intersect(previous, Set(first.(list))))
             end
         end
@@ -62,16 +66,22 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
 
     # A fit of each type with the new options set; each round-trips, and the
     # same record labelled with an older version is damaged.
-    parent = bart(X, y; ntrees = 4, seed = 1, ngfr = 2, num_features_subsample = 1,
-        nosplit_penalty = 2.0, row_block = 8, run...)
+    parent = bart(
+        X, y; ntrees = 4, seed = 1, ngfr = 2, num_features_subsample = 1,
+        nosplit_penalty = 2.0, row_block = 8, run...
+    )
     fits = (
         everything = parent,
         resumed = resume(parent; nsave = 5, seed = 2),
-        bcf = bcf(X, z, y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, seed = 3,
+        bcf = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, seed = 3,
             ngfr = 2, nosplit_penalty_mu = 2.0, nosplit_penalty_tau = 0.5,
-            adaptive_coding = true, arm_variances = true, run...),
-        composite = bart_composite(X, y; groups = groups, ntrees = 3, ntrees_variance = 2,
-            seed = 4, run...),
+            adaptive_coding = true, arm_variances = true, run...
+        ),
+        composite = bart_composite(
+            X, y; groups = groups, ntrees = 3, ntrees_variance = 2,
+            seed = 4, run...
+        ),
     )
 
     @testset "a format-6 record round-trips; an older label is damaged: $name" for
@@ -103,8 +113,10 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         older = deepcopy(document)
         older["version"] = 5
         BART._strip_added_fields!(older["fit"], 5)
-        @test occursin("holds a CompositeFit, added in version 6",
-            message_of(() -> BART._fit_from_document(older)))
+        @test occursin(
+            "holds a CompositeFit, added in version 6",
+            message_of(() -> BART._fit_from_document(older))
+        )
     end
 
     # The same types without the options: a record of versions 1 to 5 loads
@@ -112,15 +124,17 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
     plain = (
         bart = bart(X, y; ntrees = 4, seed = 1, run...),
         warm = bart(X, y; ntrees = 4, seed = 1, ngfr = 2, run...),
-        bcf = bcf(X, z, y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, seed = 3,
-            run...),
+        bcf = bcf(
+            X, z, y; propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, seed = 3,
+            run...
+        ),
     )
     @testset "versions 1 to 5 load with the version-6 fields empty: $name" for
         name in keys(plain)
         fit = plain[name]
         document = BART._fit_document(fit)
         versions = fit isa BARTFit ? (name === :warm ? (2, 3, 4, 5) : (1, 2, 3, 4, 5)) :
-                   (3, 4, 5)
+            (3, 4, 5)
         for version in versions
             older = deepcopy(document)
             older["version"] = version
@@ -129,13 +143,15 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
             BART._strip_added_fields!(older["fit"], version)
             previous = BART._fit_from_document(older)
             expected = fit isa BARTFit && version < 5 ? BART._without_final_state(fit) : fit
-            @test isequal(BART._fit_document(previous)["fit"],
-                BART._fit_document(expected)["fit"])
+            @test isequal(
+                BART._fit_document(previous)["fit"],
+                BART._fit_document(expected)["fit"]
+            )
             if previous isa BARTFit
                 @test previous.transition.nosplit_penalty == 1.0
                 @test previous.transition.row_block === nothing
                 @test transition_fingerprint(previous.transition) ==
-                      fit.transition_fingerprint
+                    fit.transition_fingerprint
             else
                 @test previous.nosplit_penalty_mu == previous.nosplit_penalty_tau == 1.0
                 @test !previous.adaptive_coding && !previous.arm_variances
@@ -145,44 +161,64 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
     end
 
     @testset "the stored records of versions 1 and 3" begin
-        for (dir, digest) in (("fit-format-v1",
-                "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a"),
-            ("fit-format-v3",
-                "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637"))
+        for (dir, digest) in (
+                (
+                    "fit-format-v1",
+                    "123420183177b5b17fdbd74a8925d36e092f3b60b77b064e9921f5c24a995b3a",
+                ),
+                (
+                    "fit-format-v3",
+                    "51acf14eba1865ed7889f7008a0f1691ef69cb6053e572de40279967b87b2637",
+                ),
+            )
             old = load_fit(joinpath(_TESTDIR, "fixtures", dir, "small.bart"))
             @test old.transition.nosplit_penalty == 1.0
             @test old.transition.row_block === nothing
             @test old.transition_fingerprint == digest
             @test transition_fingerprint(old.transition) == digest
             @test old.model_fingerprint ==
-                  "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
+                "64c77b27d48dcebaedd23dbff645aebb2576918c933d6d0ad92f65489bdd116e"
         end
     end
 
     @testset "transition formats: one canonical string per configuration" begin
-        f = (; kw...) -> transition_format(TransitionConfig(; seed = 1,
-            initial_sigma2 = 1.0, kw...))
+        f = (; kw...) -> transition_format(
+            TransitionConfig(;
+                seed = 1,
+                initial_sigma2 = 1.0, kw...
+            )
+        )
         @test f() == "bart-transition/1"
         @test f(; ngfr = 2) == "bart-transition/2"
         @test f(; ngfr = 2, num_features_subsample = 1) == "bart-transition/5"
         @test f(; ngfr = 2, num_features_subsample = 1, nosplit_penalty = 1.0) ==
-              "bart-transition/5"
+            "bart-transition/5"
         @test f(; ngfr = 2, nosplit_penalty = 2.0) == "bart-transition/6"
         @test f(; ngfr = 2, num_features_subsample = 1, nosplit_penalty = 2.0) ==
-              "bart-transition/6"
+            "bart-transition/6"
         @test f(; row_block = 8) == "bart-transition/1+row-block-1"
-        @test f(; ngfr = 2, num_features_subsample = 1, nosplit_penalty = 2.0,
-            row_block = 8) == "bart-transition/6+row-block-1"
-        @test f(; initialization = :resumed, parent_transition_sha256 = "c"^64,
-            initial_state_sha256 = "d"^64, row_block = 8) == "bart-transition/4+row-block-1"
-        @test f(; initialization = :supplied_ensemble, initial_trees_sha256 = "b"^64,
-            row_block = 8) == "bart-transition/3+row-block-1"
-        # The configurations that cannot occur are refused.
-        @test_throws ArgumentError TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
-            nosplit_penalty = 2.0)
-        @test_throws ArgumentError TransitionConfig(; seed = 1, initial_sigma2 = 1.0,
+        @test f(;
+            ngfr = 2, num_features_subsample = 1, nosplit_penalty = 2.0,
+            row_block = 8
+        ) == "bart-transition/6+row-block-1"
+        @test f(;
             initialization = :resumed, parent_transition_sha256 = "c"^64,
-            initial_state_sha256 = "d"^64, ngfr = 2, nosplit_penalty = 2.0)
+            initial_state_sha256 = "d"^64, row_block = 8
+        ) == "bart-transition/4+row-block-1"
+        @test f(;
+            initialization = :supplied_ensemble, initial_trees_sha256 = "b"^64,
+            row_block = 8
+        ) == "bart-transition/3+row-block-1"
+        # The configurations that cannot occur are refused.
+        @test_throws ArgumentError TransitionConfig(;
+            seed = 1, initial_sigma2 = 1.0,
+            nosplit_penalty = 2.0
+        )
+        @test_throws ArgumentError TransitionConfig(;
+            seed = 1, initial_sigma2 = 1.0,
+            initialization = :resumed, parent_transition_sha256 = "c"^64,
+            initial_state_sha256 = "d"^64, ngfr = 2, nosplit_penalty = 2.0
+        )
         # The fits record what they ran.
         @test transition_format(fits.everything.transition) == "bart-transition/6+row-block-1"
         @test transition_format(fits.resumed.transition) == "bart-transition/4+row-block-1"
@@ -208,8 +244,10 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
 
     @testset "row_block with ngfr, a subsample and a multiplier" begin
         Xr, yr = row_threads_problem()
-        common = (ntrees = 8, nburn = 6, nsave = 8, nchains = 2, seed = 61, ngfr = 2,
-            num_features_subsample = 2, nosplit_penalty = 3.0, retain = (:trees, :fitted))
+        common = (
+            ntrees = 8, nburn = 6, nsave = 8, nchains = 2, seed = 61, ngfr = 2,
+            num_features_subsample = 2, nosplit_penalty = 3.0, retain = (:trees, :fitted),
+        )
         # A block of at least n rows is the serial sweep, warm start included.
         serial = bart(Xr, yr; common...)
         whole = bart(Xr, yr; common..., row_block = length(yr))
@@ -219,9 +257,11 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         # The same draws for 1, 2 and 4 threads.
         support = joinpath(_TESTDIR, "row_threads_support.jl")
         project = Base.active_project()
-        outputs = [read(`$(Base.julia_cmd()) --project=$project --threads=$threads
+        outputs = [
+            read(`$(Base.julia_cmd()) --project=$project --threads=$threads
             --startup-file=no -e $FORMAT6_THREADS_SCRIPT $support`, String)
-                   for threads in (1, 2, 4)]
+                for threads in (1, 2, 4)
+        ]
         @test [parse(Int, first(split(o))) for o in outputs] == [1, 2, 4]
         digests = [last(split(o)) for o in outputs]
         @test digests[1] == digests[2] == digests[3]
@@ -239,7 +279,7 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         whole = bart(Xr, yr; common..., row_block = length(yr))
         blocked = bart(Xr, yr; common..., row_block = 32)
         @test predict_gp(whole, Xr, Xnew; rng = Xoshiro(5)) ==
-              predict_gp(serial, Xr, Xnew; rng = Xoshiro(5))
+            predict_gp(serial, Xr, Xnew; rng = Xoshiro(5))
         gp = predict_gp(blocked, Xr, Xnew; rng = Xoshiro(5))
         @test all(isfinite, gp)
         @test gp == predict_gp(blocked, Xr, Xnew; rng = Xoshiro(5))
@@ -250,8 +290,10 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
     end
 
     @testset "bart_composite refuses the options it does not implement" begin
-        composite = (; kw...) -> bart_composite(X, y; ntrees = 3, seed = 1, nburn = 1,
-            nsave = 1, kw...)
+        composite = (; kw...) -> bart_composite(
+            X, y; ntrees = 3, seed = 1, nburn = 1,
+            nsave = 1, kw...
+        )
         for (key, value) in ((:row_block, 16), (:nosplit_penalty, 2.0))
             err = try
                 composite(; ngfr = 1, key => value)
@@ -267,8 +309,14 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
             @test occursin(String(key), message_of(() -> composite(; key => value)))
         end
         # bcf takes no row block.
-        @test occursin("row_block", message_of(() -> bcf(X, z, y; propensity = nothing,
-            ntrees_mu = 2, ntrees_tau = 2, seed = 1, nburn = 1, nsave = 1, row_block = 8)))
+        @test occursin(
+            "row_block", message_of(
+                () -> bcf(
+                    X, z, y; propensity = nothing,
+                    ntrees_mu = 2, ntrees_tau = 2, seed = 1, nburn = 1, nsave = 1, row_block = 8
+                )
+            )
+        )
     end
 
     @testset "shared verbs on a CompositeFit" begin
@@ -286,12 +334,14 @@ print(Threads.nthreads(), " ", bytes2hex(sha256(take!(io))))
         dir = joinpath(_TESTDIR, "fixtures", "stochtree-0.4.5-import")
         for case in ("bart_gaussian", "bcf_continuous")
             fit = load_stochtree(joinpath(dir, "$case.model.json"))
-            for (verb, call) in (("partial_dependence", () -> partial_dependence(fit, 1)),
-                ("convergence_diagnostics", () -> convergence_diagnostics(fit)),
-                ("Chains", () -> Chains(fit)),
-                ("varcount", () -> varcount(fit)),
-                ("variable_inclusion", () -> variable_inclusion(fit)),
-                ("acceptance_rates", () -> acceptance_rates(fit)))
+            for (verb, call) in (
+                    ("partial_dependence", () -> partial_dependence(fit, 1)),
+                    ("convergence_diagnostics", () -> convergence_diagnostics(fit)),
+                    ("Chains", () -> Chains(fit)),
+                    ("varcount", () -> varcount(fit)),
+                    ("variable_inclusion", () -> variable_inclusion(fit)),
+                    ("acceptance_rates", () -> acceptance_rates(fit)),
+                )
                 err = try
                     call()
                     nothing

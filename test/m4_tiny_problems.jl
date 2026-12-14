@@ -26,8 +26,10 @@ module M4Tiny
 const P1 = (
     id = "tiny_p1",
     X = reshape(repeat([0.0, 1.0, 2.0, 3.0]; inner = 5), 20, 1),
-    y = [-0.31, -0.77, 0.68, -0.57, 0.81, 0.09, 2.65, 0.98, 1.87, 0.59, -1.16, -0.48, 0.36,
-        0.95, 1.26, 0.66, -2.84, -0.25, -0.18, -2.0],
+    y = [
+        -0.31, -0.77, 0.68, -0.57, 0.81, 0.09, 2.65, 0.98, 1.87, 0.59, -1.16, -0.48, 0.36,
+        0.95, 1.26, 0.66, -2.84, -0.25, -0.18, -2.0,
+    ],
     # Below the range, inside the second interval, inside the last interval.
     # No probe lies on a cutpoint: one engine sends such a value right.
     probes = reshape([-1.0, 1.4, 2.9], 3, 1),
@@ -38,8 +40,10 @@ const P1 = (
 const P2 = (
     id = "tiny_p2",
     X = hcat(vcat(fill(0.0, 6), fill(1.0, 6), fill(2.0, 6)), vcat(fill(0.0, 9), fill(1.0, 9))),
-    y = [-0.1, -2.74, -0.22, -0.31, -0.14, -0.08, 1.52, 0.8, -0.5, 1.8, -0.57, -0.19, 2.56,
-        1.54, 2.79, 1.71, 1.16, 1.94],
+    y = [
+        -0.1, -2.74, -0.22, -0.31, -0.14, -0.08, 1.52, 0.8, -0.5, 1.8, -0.57, -0.19, 2.56,
+        1.54, 2.79, 1.71, 1.16, 1.94,
+    ],
     # One probe in each occupied cell and one in an empty cell.
     probes = [0.0 0.0; 1.0 0.0; 1.0 1.0; 2.0 1.0; 2.0 0.0],
     ntrees = 1, k = 1.5, sigest = 1.0, nu = 3.0, calibration_q = 0.9, alpha = 0.5,
@@ -64,26 +68,41 @@ const POLICIES = (
     native = (keywords = (;), grid = nothing),
     dbarts = (
         keywords = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 1),
-        grid = (min_leaf_n = 1, all_variables = false, small_node_n = 0,
-            small_node_factor = 1.0)),
+        grid = (
+            min_leaf_n = 1, all_variables = false, small_node_n = 0,
+            small_node_factor = 1.0,
+        ),
+    ),
     bart_r = (
-        keywords = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 5,
-            variable_mass = :uniform_all_variables),
-        grid = (min_leaf_n = 5, all_variables = true, small_node_n = 0,
-            small_node_factor = 1.0)),
+        keywords = (
+            constraint_policy = :globally_conditioned_prior, min_leaf_n = 5,
+            variable_mass = :uniform_all_variables,
+        ),
+        grid = (
+            min_leaf_n = 5, all_variables = true, small_node_n = 0,
+            small_node_factor = 1.0,
+        ),
+    ),
     bayestree = (
-        keywords = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 1,
-            small_node_n = 5, small_node_split_factor = 0.001),
-        grid = (min_leaf_n = 1, all_variables = false, small_node_n = 5,
-            small_node_factor = 0.001)),
+        keywords = (
+            constraint_policy = :globally_conditioned_prior, min_leaf_n = 1,
+            small_node_n = 5, small_node_split_factor = 0.001,
+        ),
+        grid = (
+            min_leaf_n = 1, all_variables = false, small_node_n = 5,
+            small_node_factor = 0.001,
+        ),
+    ),
 )
 
 # Adjacent midpoints of the sorted distinct values of each column.
 function midpoints(X::Matrix{Float64})
-    return [begin
-        values = sort(unique(X[:, j]))
-        [(values[i] + values[i+1]) / 2 for i in 1:length(values)-1]
-    end for j in axes(X, 2)]
+    return [
+        begin
+            values = sort(unique(X[:, j]))
+            [(values[i] + values[i + 1]) / 2 for i in 1:(length(values) - 1)]
+        end for j in axes(X, 2)
+    ]
 end
 
 # The transformed response: the training range mapped to [-0.5, 0.5].

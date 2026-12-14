@@ -65,7 +65,7 @@ function mvfd_memberships(tree, cuts, x::AbstractVector)
         end
         v, k, left, right = subtree
         walk(left, [i for i in rows if x[i] <= cuts[v][k]])
-        walk(right, [i for i in rows if x[i] > cuts[v][k]])
+        return walk(right, [i for i in rows if x[i] > cuts[v][k]])
     end
     walk(tree, collect(eachindex(x)))
     return out, nleaves[]
@@ -77,9 +77,9 @@ function mvfd_key(tree, ninternal)
         subtree === nothing && return
         v, k, left, right = subtree
         key[node] = k
-        key[ninternal+node] = v
+        key[ninternal + node] = v
         walk(left, 2node)
-        walk(right, 2node + 1)
+        return walk(right, 2node + 1)
     end
     walk(tree, 1)
     return key
@@ -90,7 +90,7 @@ function mvfd_sampler_key!(key, s, t)
     for node in 1:ninternal
         c = s.cut[node, t]
         key[node] = c
-        key[ninternal+node] = c == 0 ? 0 : s.var[node, t]
+        key[ninternal + node] = c == 0 ? 0 : s.var[node, t]
     end
     return key
 end
@@ -101,8 +101,10 @@ end
 # component of the regression function (forest only) at the probes. The
 # leaves are integrated in closed form: vec of the K x n targets (rows major)
 # is Gaussian with covariance I_n ⊗ Σe + Σ_t (B_t B_t') ⊗ Σμ.
-function mvfd_exact(trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambda, m;
-    observed = trues(size(R)))
+function mvfd_exact(
+        trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambda, m;
+        observed = trues(size(R))
+    )
     K, n = size(R)
     Se, Smu = inv(P), inv(Lambda)
     nq = length(probes)
@@ -140,8 +142,10 @@ function mvfd_exact(trees, masses, cuts, x, probes, R::Matrix{Float64}, P, Lambd
     end
     w = exp.(logpost .- maximum(logpost))
     w ./= sum(w)
-    return (states = states, probabilities = w, mean = sum(w .* means),
-        second = sum(w .* seconds))
+    return (
+        states = states, probabilities = w, mean = sum(w .* means),
+        second = sum(w .* seconds),
+    )
 end
 
 function mvfd_forest_at(s, probe_bins, q)
@@ -163,8 +167,10 @@ end
 # Batch means of the joint-structure indicators and of f, f² and the cross
 # moment f₁f₂ at the probes; `before_sweep!(s)` runs before every sweep (the
 # Geweke data draw), `extra(s)` adds columns.
-function mvfd_batches(s, tree_index, nstates, probe_bins; batches, batch_length,
-    before_sweep! = s -> nothing, extra = s -> Float64[])
+function mvfd_batches(
+        s, tree_index, nstates, probe_bins; batches, batch_length,
+        before_sweep! = s -> nothing, extra = s -> Float64[]
+    )
     m = size(s.cut, 2)
     K = size(s.leaf, 1)
     nq = size(probe_bins, 1)
@@ -181,18 +187,18 @@ function mvfd_batches(s, tree_index, nstates, probe_bins; batches, batch_length,
         for t in m:-1:1
             state = state * ntrees_enumerated + (tree_index[mvfd_sampler_key!(key, s, t)] - 1)
         end
-        out[b, state+1] += 1
+        out[b, state + 1] += 1
         col = nstates
         for q in 1:nq
             f = mvfd_forest_at(s, probe_bins, q)
             for j in 1:K
-                out[b, col+j] += f[j]
-                out[b, col+K+j] += f[j]^2
+                out[b, col + j] += f[j]
+                out[b, col + K + j] += f[j]^2
             end
-            out[b, col+2K+1] += f[1] * f[2]
+            out[b, col + 2K + 1] += f[1] * f[2]
             col += 2K + 1
         end
-        out[b, (col+1):end] .+= extra(s)
+        out[b, (col + 1):end] .+= extra(s)
     end
     out ./= batch_length
     return out
@@ -204,13 +210,15 @@ function mvfd_check_batches(batch_means, targets, scales; label = "")
     for j in eachindex(targets)
         @test mcse[j] < 0.05 * scales[j]
         if mcse[j] == 0
-            @test abs(estimate[j] - targets[j]) < 1e-3
+            @test abs(estimate[j] - targets[j]) < 1.0e-3
             continue
         end
         z = abs(estimate[j] - targets[j]) / mcse[j]
         worst = max(worst, z)
-        z <= MV_Z || println(stderr, "  multivariate $label: column $j estimate ",
-            estimate[j], " target ", targets[j], " mcse ", mcse[j])
+        z <= MV_Z || println(
+            stderr, "  multivariate $label: column $j estimate ",
+            estimate[j], " target ", targets[j], " mcse ", mcse[j]
+        )
         @test z <= MV_Z
     end
     return worst
@@ -218,8 +226,10 @@ end
 
 # Structures in the sampler's state order (tree 1 fastest).
 function mvfd_support(X, cuts, alpha, beta, max_depth)
-    grid = GridTreeReference.Support(Matrix{Float64}(X), cuts, alpha, beta, max_depth, 1,
-        ones(size(X, 2)), false, 0, 1.0)
+    grid = GridTreeReference.Support(
+        Matrix{Float64}(X), cuts, alpha, beta, max_depth, 1,
+        ones(size(X, 2)), false, 0, 1.0
+    )
     enumerated = GridTreeReference.enumerate_trees(grid)
     return first.(enumerated), last.(enumerated)
 end
@@ -235,7 +245,7 @@ function mvfd_state_probabilities(states, probabilities, ntrees_enumerated)
         for t in length(state):-1:1
             index = index * ntrees_enumerated + (state[t] - 1)
         end
-        out[index+1] += p
+        out[index + 1] += p
     end
     return out
 end
@@ -251,8 +261,8 @@ end
             L = zeros(K, K)
             work = zeros(3K + 2K * K)
             BART._mv_chol_gersh!(L, M, work)
-            @test L ≈ cholesky(Symmetric(M)).L rtol = 1e-11
-            @test BART._mv_logdet_from_chol(L) ≈ logdet(cholesky(Symmetric(M))) rtol = 1e-11 atol = 1e-11
+            @test L ≈ cholesky(Symmetric(M)).L rtol = 1.0e-11
+            @test BART._mv_logdet_from_chol(L) ≈ logdet(cholesky(Symmetric(M))) rtol = 1.0e-11 atol = 1.0e-11
             P = mvfd_rand_spd(rng, K)
             Lambda = mvfd_rand_spd(rng, K) .* 10
             n = rand(rng, 0:40)
@@ -261,20 +271,20 @@ end
             scratch = BART._MVScratch{Float64}(K)
             ld = BART._mv_leaf_terms!(mf, Lp, n, P, Lambda, scratch)
             A = Lambda + n * P
-            @test ld ≈ logdet(cholesky(Symmetric(A))) rtol = 1e-11 atol = 1e-11
-            @test mf ≈ P * inv(A) rtol = 1e-11
+            @test ld ≈ logdet(cholesky(Symmetric(A))) rtol = 1.0e-11 atol = 1.0e-11
+            @test mf ≈ P * inv(A) rtol = 1.0e-11
             s = randn(rng, K) .* 3
             z = randn(rng, K)
             leaf = zeros(K)
             BART._mv_leaf_value!(leaf, mf, Lp, s, copy(z))
-            @test leaf ≈ A \ (P * s) + cholesky(Symmetric(A)).U \ z rtol = 1e-11
+            @test leaf ≈ A \ (P * s) + cholesky(Symmetric(A)).U \ z rtol = 1.0e-11
         end
         # A singular matrix takes the shifted factor and stays finite.
         M = [1.0 1.0; 1.0 1.0]
         L = zeros(2, 2)
         BART._mv_chol_gersh!(L, M, zeros(14))
         @test all(isfinite, L)
-        @test L * L' ≈ M atol = 1e-6
+        @test L * L' ≈ M atol = 1.0e-6
     end
 
     @testset "log likelihood ratio against the Gaussian marginal of the rows" begin
@@ -285,22 +295,28 @@ end
             Lambda = mvfd_rand_spd(rng, K) .* 5
             nl, nr = rand(rng, 0:12), rand(rng, 0:12)
             R = randn(rng, K, nl + nr) .+ randn(rng, K)
-            Rl, Rr = R[:, 1:nl], R[:, (nl+1):end]
+            Rl, Rr = R[:, 1:nl], R[:, (nl + 1):end]
             expected = mvfd_leaf_logmarginal(Rl, P, Lambda) +
-                       mvfd_leaf_logmarginal(Rr, P, Lambda) -
-                       mvfd_leaf_logmarginal(R, P, Lambda)
+                mvfd_leaf_logmarginal(Rr, P, Lambda) -
+                mvfd_leaf_logmarginal(R, P, Lambda)
             # The quadratic terms of the rows within each leaf cancel: the
             # package's ratio depends on the sums only.
             sl, sr = vec(sum(Rl; dims = 2)), vec(sum(Rr; dims = 2))
             mfs = [zeros(K, K) for _ in 1:3]
             scratch = BART._MVScratch{Float64}(K)
-            lds = ntuple(q -> BART._mv_leaf_terms!(mfs[q], zeros(K, K), (nl, nr, nl + nr)[q], P,
-                    Lambda, scratch), 3)
+            lds = ntuple(
+                q -> BART._mv_leaf_terms!(
+                    mfs[q], zeros(K, K), (nl, nr, nl + nr)[q], P,
+                    Lambda, scratch
+                ), 3
+            )
             Ll = zeros(K, K)
             BART._mv_chol_gersh!(Ll, Lambda, zeros(3K + 2K * K))
-            value = BART._mv_log_likelihood_ratio((sl, sr, sl + sr), lds, Tuple(mfs), P,
-                BART._mv_logdet_from_chol(Ll))
-            @test value ≈ expected rtol = 1e-11 atol = 1e-11
+            value = BART._mv_log_likelihood_ratio(
+                (sl, sr, sl + sr), lds, Tuple(mfs), P,
+                BART._mv_logdet_from_chol(Ll)
+            )
+            @test value ≈ expected rtol = 1.0e-11 atol = 1.0e-11
             worst = max(worst, abs(value - expected) / max(abs(expected), 1))
         end
         REFERENCE_MODE.progress &&
@@ -318,7 +334,7 @@ end
             W = zeros(K, K)
             BART._mv_wishart_from_bartlett!(W, copy(A), S, zeros(K, K), zeros(3K + 2K * K))
             Linv = inv(cholesky(Symmetric(S)).L)
-            @test W ≈ Linv' * A * A' * Linv rtol = 1e-11
+            @test W ≈ Linv' * A * A' * Linv rtol = 1.0e-11
         end
         # Moments: E W = df S⁻¹, Var W_ij = df (Σ_ij² + Σ_ii Σ_jj), Σ = S⁻¹.
         K = 3
@@ -331,7 +347,7 @@ end
             mom = m3_moments(x)
             @test abs(mom.mean - df * Sigma[i, j]) <= 4.5 * mom.mean_se
             @test abs(mom.variance - df * (Sigma[i, j]^2 + Sigma[i, i] * Sigma[j, j])) <=
-                  4.5 * mom.variance_se
+                4.5 * mom.variance_se
             @test mom.mean_se < 0.02 * df * sqrt(Sigma[i, i] * Sigma[j, j])
         end
     end
@@ -341,13 +357,19 @@ end
         n = 30
         X = rand(rng, n, 2)
         Y = hcat(3 .* randn(rng, n) .+ 1, Float64.(rand(rng, n) .< 0.3), randn(rng, n))
-        s = MultivariateSampler(X, Y; outcome_types = [:continuous, :binary,
-                :continuous], ntrees = 20, max_depth = 3, seed = 1)
+        s = MultivariateSampler(
+            X, Y; outcome_types = [
+                :continuous, :binary,
+                :continuous,
+            ], ntrees = 20, max_depth = 3, seed = 1
+        )
         pr = s.priors
         prop = clamp(sum(Y[:, 2]) / n, 1 / (n + 1), n / (n + 1))
         @test pr.offset ≈ [sum(Y[:, 1]) / n, BART._normal_quantile(prop), sum(Y[:, 3]) / n]
-        tau = [(maximum(Y[:, 1]) - minimum(Y[:, 1])) / 2, 3.0,
-            (maximum(Y[:, 3]) - minimum(Y[:, 3])) / 2]
+        tau = [
+            (maximum(Y[:, 1]) - minimum(Y[:, 1])) / 2, 3.0,
+            (maximum(Y[:, 3]) - minimum(Y[:, 3])) / 2,
+        ]
         @test pr.leaf_precision ≈ Diagonal(1 ./ (tau ./ (2 * sqrt(20))) .^ 2)
         @test pr.leaf_df === nothing
         v = [sum(abs2, Y[:, j] .- sum(Y[:, j]) / n) / n for j in 1:3]
@@ -356,32 +378,48 @@ end
         @test pr.error_precision ≈ Diagonal([1 / v[1], 1.0, 1 / v[3]])
         @test pr.error_df == 3.0 + 2 && pr.error_marginal_df == 3.0
         @test s.target[2, :] == fill(pr.offset[2], n)
-        c = MultivariateSampler(X, Y[:, [1, 3]]; ntrees = 20, sigma_mu_df = 4.0,
-            sigma_scale = [1.0, 2.0], seed = 1).priors
+        c = MultivariateSampler(
+            X, Y[:, [1, 3]]; ntrees = 20, sigma_mu_df = 4.0,
+            sigma_scale = [1.0, 2.0], seed = 1
+        ).priors
         @test c.error_mode === :dense
         @test c.error_rate ≈ Diagonal([3.0, 12.0])
         @test c.leaf_df == 5.0
         @test c.leaf_rate ≈ Diagonal(4.0 .* (tau[[1, 3]] ./ (2 * sqrt(20))) .^ 2)
-        b = MultivariateSampler(X, Y[:, [2, 2]]; outcome_types = :binary, ntrees = 5,
-            seed = 1)
+        b = MultivariateSampler(
+            X, Y[:, [2, 2]]; outcome_types = :binary, ntrees = 5,
+            seed = 1
+        )
         @test b.priors.error_mode === :fixed && b.error_precision == Diagonal(ones(2))
         @test !b.sample_error_precision
         # Errors.
         @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = :binary)
         @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = [:continuous])
         @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types = :count)
-        @test_throws ArgumentError MultivariateSampler(X, Y[:, 2:2];
-            outcome_types = :binary, sigma_init = 1.0)
-        @test_throws ArgumentError MultivariateSampler(X, Y[:, [1, 3]];
-            leaf_precision = [1.0 0.0; 0.0 1.0], sigma_mu_df = 3.0)
-        @test_throws ArgumentError MultivariateSampler(X, Y[:, [1, 3]];
-            error_precision = [1.0 2.0; 2.0 1.0])
-        @test_throws ArgumentError MultivariateSampler(X, Y; outcome_types =
-            [:continuous, :binary, :continuous], error_precision = [1.0 0.1 0; 0.1 1 0; 0 0 1])
+        @test_throws ArgumentError MultivariateSampler(
+            X, Y[:, 2:2];
+            outcome_types = :binary, sigma_init = 1.0
+        )
+        @test_throws ArgumentError MultivariateSampler(
+            X, Y[:, [1, 3]];
+            leaf_precision = [1.0 0.0; 0.0 1.0], sigma_mu_df = 3.0
+        )
+        @test_throws ArgumentError MultivariateSampler(
+            X, Y[:, [1, 3]];
+            error_precision = [1.0 2.0; 2.0 1.0]
+        )
+        @test_throws ArgumentError MultivariateSampler(
+            X, Y; outcome_types =
+                [:continuous, :binary, :continuous], error_precision = [1.0 0.1 0; 0.1 1 0; 0 0 1]
+        )
         @test_throws ArgumentError MultivariateSampler(X, vec(Y[:, 1]))
         @test_throws ArgumentError bart_multivariate(X, Y[:, [1, 3]]; chain = 2)
-        @test_throws ArgumentError predict(bart_multivariate(X, Y[:, [1, 3]]; ntrees = 2,
-            max_depth = 1, nburn = 0, nsave = 1, seed = 1), X; scale = :probability)
+        @test_throws ArgumentError predict(
+            bart_multivariate(
+                X, Y[:, [1, 3]]; ntrees = 2,
+                max_depth = 1, nburn = 0, nsave = 1, seed = 1
+            ), X; scale = :probability
+        )
     end
 
     @testset "the chain against exact posteriors (precisions fixed)" begin
@@ -405,26 +443,34 @@ end
         entry_mask[2, 1] = entry_mask[5, 2] = entry_mask[6, 1] = true
         row_mask = [false, false, true, false, false, false]
         Pdiag = Matrix(Diagonal(diag(P)))
-        for (name, m, D, mask, Pm) in (("one tree, max_depth = 2", 1, 2, nothing, P),
-            ("two trees, max_depth = 1", 2, 1, nothing, P),
-            ("one tree, max_depth = 2, entries masked", 1, 2, entry_mask, Pdiag),
-            ("two trees, max_depth = 1, a row masked", 2, 1, row_mask, P))
+        for (name, m, D, mask, Pm) in (
+                ("one tree, max_depth = 2", 1, 2, nothing, P),
+                ("two trees, max_depth = 1", 2, 1, nothing, P),
+                ("one tree, max_depth = 2, entries masked", 1, 2, entry_mask, Pdiag),
+                ("two trees, max_depth = 1, a row masked", 2, 1, row_mask, P),
+            )
             @testset "$name" begin
                 observed = mask === nothing ? trues(2, 6) :
-                           mask isa AbstractVector ? permutedims(hcat(.!mask, .!mask)) :
-                           permutedims(.!mask)
+                    mask isa AbstractVector ? permutedims(hcat(.!mask, .!mask)) :
+                    permutedims(.!mask)
                 Y = permutedims(R)
                 mask === nothing || (Y[permutedims(.!observed)] .= NaN)
-                options = (; ntrees = m, max_depth = D, alpha = 0.6, beta = 1.0,
+                options = (;
+                    ntrees = m, max_depth = D, alpha = 0.6, beta = 1.0,
                     offset = 0.0, leaf_precision = Lambda, error_precision = Pm,
-                    sample_error_precision = false, missing = mask)
+                    sample_error_precision = false, missing = mask,
+                )
                 s0 = MultivariateSampler(X, Y; seed = 0, options...)
                 cuts = deepcopy(s0.data.cutpoints)
                 trees, masses = mvfd_support(X, cuts, 0.6, 1.0, D)
-                exact = mvfd_exact(trees, masses, cuts, x, probes, R, Pm, Lambda, m;
-                    observed = observed)
-                stateprob = mvfd_state_probabilities(exact.states, exact.probabilities,
-                    length(trees))
+                exact = mvfd_exact(
+                    trees, masses, cuts, x, probes, R, Pm, Lambda, m;
+                    observed = observed
+                )
+                stateprob = mvfd_state_probabilities(
+                    exact.states, exact.probabilities,
+                    length(trees)
+                )
                 targets = copy(stateprob)
                 scales = fill(0.2, length(stateprob))
                 for q in eachindex(probes)
@@ -440,12 +486,18 @@ end
                 for seed in 1:2
                     s = MultivariateSampler(X, Y; seed = seed, options...)
                     sample!(s, 1_000)
-                    batches = mvfd_batches(s, index, length(stateprob), probe_bins;
-                        batches = 50, batch_length = 4_000)
-                    @test BART._mv_check(s) < 1e-12
+                    batches = mvfd_batches(
+                        s, index, length(stateprob), probe_bins;
+                        batches = 50, batch_length = 4_000
+                    )
+                    @test BART._mv_check(s) < 1.0e-12
                     keep = findall(!isnan, targets)
-                    worst = max(worst, mvfd_check_batches(batches[:, keep], targets[keep],
-                        scales[keep]; label = name))
+                    worst = max(
+                        worst, mvfd_check_batches(
+                            batches[:, keep], targets[keep],
+                            scales[keep]; label = name
+                        )
+                    )
                 end
             end
         end
@@ -458,18 +510,28 @@ end
         X = reshape(x, :, 1)
         probes = [0.1, 0.6]
         cases = (
-            (name = "continuous, Wishart error and leaf precisions, two stumps",
-                kinds = [:continuous, :continuous], m = 2, D = 1, sigma_mu_df = 9.0),
-            (name = "continuous + binary, diagonal error precision, Wishart leaves",
-                kinds = [:continuous, :binary], m = 1, D = 2, sigma_mu_df = 9.0),
-            (name = "binary + binary, fixed leaf precision",
-                kinds = [:binary, :binary], m = 1, D = 2, sigma_mu_df = nothing),
-            (name = "continuous, a row masked, Wishart error and leaf precisions",
+            (
+                name = "continuous, Wishart error and leaf precisions, two stumps",
                 kinds = [:continuous, :continuous], m = 2, D = 1, sigma_mu_df = 9.0,
-                missing = [false, false, false, true, false, false]),
-            (name = "continuous + binary, entries masked, Wishart leaves",
+            ),
+            (
+                name = "continuous + binary, diagonal error precision, Wishart leaves",
                 kinds = [:continuous, :binary], m = 1, D = 2, sigma_mu_df = 9.0,
-                missing = Bool[0 0; 1 0; 0 1; 0 0; 0 1; 1 0]),
+            ),
+            (
+                name = "binary + binary, fixed leaf precision",
+                kinds = [:binary, :binary], m = 1, D = 2, sigma_mu_df = nothing,
+            ),
+            (
+                name = "continuous, a row masked, Wishart error and leaf precisions",
+                kinds = [:continuous, :continuous], m = 2, D = 1, sigma_mu_df = 9.0,
+                missing = [false, false, false, true, false, false],
+            ),
+            (
+                name = "continuous + binary, entries masked, Wishart leaves",
+                kinds = [:continuous, :binary], m = 1, D = 2, sigma_mu_df = 9.0,
+                missing = Bool[0 0; 1 0; 0 1; 0 0; 0 1; 1 0],
+            ),
         )
         worst = 0.0
         for case in cases
@@ -477,10 +539,12 @@ end
                 K = 2
                 Y0 = hcat([0.0, 1, 0, 1, 1, 0], [1.0, 0, 0, 1, 0, 1])
                 continuous = case.kinds .=== :continuous
-                options = (; outcome_types = case.kinds, ntrees = case.m, max_depth = case.D,
+                options = (;
+                    outcome_types = case.kinds, ntrees = case.m, max_depth = case.D,
                     alpha = 0.6, beta = 1.0, offset = [0.3, -0.2], tau_num = [1.0, 1.5],
                     k = 1.0, sigma_mu_df = case.sigma_mu_df,
-                    missing = get(case, :missing, nothing))
+                    missing = get(case, :missing, nothing),
+                )
                 observed = s -> s.mask_mode === :none ? trues(K, size(s.y, 2)) : s.observed
                 if any(continuous)
                     options = (; options..., sigma_scale = [0.8, 1.2], sigma_df = 4.0)
@@ -492,11 +556,13 @@ end
                 ntrees_enumerated = length(trees)
                 single = masses ./ sum(masses)
                 states = vec(collect(Iterators.product(ntuple(_ -> eachindex(trees), case.m)...)))
-                stateprob = mvfd_state_probabilities(states,
-                    [prod(single[collect(st)]) for st in states], ntrees_enumerated)
+                stateprob = mvfd_state_probabilities(
+                    states,
+                    [prod(single[collect(st)]) for st in states], ntrees_enumerated
+                )
                 # Prior moments.
                 Smu = pr.leaf_df === nothing ? inv(pr.leaf_precision) :
-                      pr.leaf_rate ./ (pr.leaf_df - K - 1)
+                    pr.leaf_rate ./ (pr.leaf_df - K - 1)
                 targets = copy(stateprob)
                 scales = fill(0.2, length(stateprob))
                 for q in eachindex(probes)
@@ -524,11 +590,19 @@ end
                 extra = function (s)
                     out = Float64[]
                     pr.leaf_df === nothing ||
-                        append!(out, [s.leaf_precision[1, 1], s.leaf_precision[1, 2],
-                            s.leaf_precision[2, 2]])
+                        append!(
+                        out, [
+                            s.leaf_precision[1, 1], s.leaf_precision[1, 2],
+                            s.leaf_precision[2, 2],
+                        ]
+                    )
                     if pr.error_mode === :dense
-                        append!(out, [s.error_precision[1, 1], s.error_precision[1, 2],
-                            s.error_precision[2, 2]])
+                        append!(
+                            out, [
+                                s.error_precision[1, 1], s.error_precision[1, 2],
+                                s.error_precision[2, 2],
+                            ]
+                        )
                     elseif pr.error_mode === :diagonal
                         push!(out, s.error_precision[1, 1])
                     end
@@ -550,7 +624,7 @@ end
                             obs[j, i] || continue
                             s.target[j, i] = target[j, i]
                             s.y[j, i] = continuous[j] ? target[j, i] :
-                                        (target[j, i] > 0 ? 1.0 : 0.0)
+                                (target[j, i] > 0 ? 1.0 : 0.0)
                         end
                         BART._mv_refresh!(s)
                         return nothing
@@ -559,13 +633,19 @@ end
                         draw_data!(s)
                         sample!(s, 1)
                     end
-                    batches = mvfd_batches(s, index, length(stateprob), probe_bins;
+                    batches = mvfd_batches(
+                        s, index, length(stateprob), probe_bins;
                         batches = 50, batch_length = 4_000, before_sweep! = draw_data!,
-                        extra = extra)
-                    @test BART._mv_check(s) < 1e-10
-                    worst = max(worst, mvfd_check_batches(batches,
-                        vcat(targets, extra_targets), vcat(scales, extra_scales);
-                        label = case.name))
+                        extra = extra
+                    )
+                    @test BART._mv_check(s) < 1.0e-10
+                    worst = max(
+                        worst, mvfd_check_batches(
+                            batches,
+                            vcat(targets, extra_targets), vcat(scales, extra_scales);
+                            label = case.name
+                        )
+                    )
                 end
             end
         end
@@ -577,29 +657,39 @@ end
         rng = StableRNG(41)
         n = 120
         X = rand(rng, n, 3)
-        Y = hcat(sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, n),
-            Float64.(X[:, 2] .+ 0.2 .* randn(rng, n) .> 0.5), X[:, 3] .+ 0.1 .* randn(rng, n))
+        Y = hcat(
+            sin.(3 .* X[:, 1]) .+ 0.2 .* randn(rng, n),
+            Float64.(X[:, 2] .+ 0.2 .* randn(rng, n) .> 0.5), X[:, 3] .+ 0.1 .* randn(rng, n)
+        )
         kinds = [:continuous, :binary, :continuous]
         for T in (Float64, Float32)
-            s = MultivariateSampler(X, Y; outcome_types = kinds, ntrees = 10,
-                max_depth = 3, float_type = T, sigma_mu_df = 5.0, seed = 3)
+            s = MultivariateSampler(
+                X, Y; outcome_types = kinds, ntrees = 10,
+                max_depth = 3, float_type = T, sigma_mu_df = 5.0, seed = 3
+            )
             sample!(s, 250)
-            @test BART._mv_check(s) < (T === Float64 ? 1e-10 : 1e-3)
+            @test BART._mv_check(s) < (T === Float64 ? 1.0e-10 : 1.0e-3)
             @test all(<=(3), tree_depths(s))
             @test s.error_precision[2, 2] == 1 && s.error_precision[1, 3] == 0
         end
-        fit = bart_multivariate(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
-            nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9)
+        fit = bart_multivariate(
+            X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
+            nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9
+        )
         # Chain c of the fit is the sampler of (seed, c), threads or not.
         for c in 1:2
-            s = MultivariateSampler(X, Y; outcome_types = kinds, ntrees = 10,
-                max_depth = 3, seed = 9, chain = c)
+            s = MultivariateSampler(
+                X, Y; outcome_types = kinds, ntrees = 10,
+                max_depth = 3, seed = 9, chain = c
+            )
             sample!(s, 30 + 2 * 20)
-            @test fit.leaf[:, :, :, c*20] == s.leaf
+            @test fit.leaf[:, :, :, c * 20] == s.leaf
             @test fit.error_precision[:, :, 20, c] == s.error_precision
         end
-        again = bart_multivariate(X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
-            nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9)
+        again = bart_multivariate(
+            X, Y; outcome_types = kinds, ntrees = 10, max_depth = 3,
+            nburn = 30, nsave = 20, nthin = 2, nchains = 2, seed = 9
+        )
         @test again.leaf == fit.leaf
         p = predict(fit, X)
         @test size(p) == (n, 3)
@@ -637,8 +727,8 @@ end
                 F = cholesky(Symmetric(C))
                 -0.5 * (length(v) * log(2pi) + logdet(F) + v' * (F \ v))
             end
-            left, right = 1:nl, (nl+1):(nl+nr)
-            expected = logmarg(left) + logmarg(right) - logmarg(1:(nl+nr))
+            left, right = 1:nl, (nl + 1):(nl + nr)
+            expected = logmarg(left) + logmarg(right) - logmarg(1:(nl + nr))
             sums(cols) = vec(sum(R[:, cols] .* M[:, cols]; dims = 2))
             counts(cols) = vec(sum(M[:, cols]; dims = 2))
             sl, sr = sums(left), sums(right)
@@ -646,23 +736,31 @@ end
             mfs = [zeros(K, K) for _ in 1:3]
             Ls = [zeros(K, K) for _ in 1:3]
             scratch = BART._MVScratch{Float64}(K)
-            lds = ntuple(q -> BART._mv_leaf_terms!(mfs[q], Ls[q], (cl, cr, cl .+ cr)[q], P,
-                    Lambda, scratch), 3)
+            lds = ntuple(
+                q -> BART._mv_leaf_terms!(
+                    mfs[q], Ls[q], (cl, cr, cl .+ cr)[q], P,
+                    Lambda, scratch
+                ), 3
+            )
             Ll = zeros(K, K)
             BART._mv_chol_gersh!(Ll, Lambda, zeros(3K + 2K * K))
-            value = BART._mv_log_likelihood_ratio((sl, sr, sl + sr), lds, Tuple(mfs), P,
-                BART._mv_logdet_from_chol(Ll))
-            @test value ≈ expected rtol = 1e-11 atol = 1e-11
+            value = BART._mv_log_likelihood_ratio(
+                (sl, sr, sl + sr), lds, Tuple(mfs), P,
+                BART._mv_logdet_from_chol(Ll)
+            )
+            @test value ≈ expected rtol = 1.0e-11 atol = 1.0e-11
             # The leaf conditional: precision Λ + Σ_i diag(m_i) P diag(m_i),
             # mean A⁻¹ Σ_i diag(m_i) P r_i.
-            A = Lambda + sum(Diagonal(M[:, i]) * P * Diagonal(M[:, i]) for i in left;
-                init = zeros(K, K))
-            @test lds[1] ≈ logdet(cholesky(Symmetric(A))) rtol = 1e-11 atol = 1e-11
+            A = Lambda + sum(
+                Diagonal(M[:, i]) * P * Diagonal(M[:, i]) for i in left;
+                init = zeros(K, K)
+            )
+            @test lds[1] ≈ logdet(cholesky(Symmetric(A))) rtol = 1.0e-11 atol = 1.0e-11
             z = randn(rng, K)
             leaf = zeros(K)
             BART._mv_leaf_value!(leaf, mfs[1], Ls[1], sl, copy(z))
             b = sum(Diagonal(M[:, i]) * P * R[:, i] for i in left; init = zeros(K))
-            @test leaf ≈ A \ b + cholesky(Symmetric(A)).U \ z rtol = 1e-11 atol = 1e-11
+            @test leaf ≈ A \ b + cholesky(Symmetric(A)).U \ z rtol = 1.0e-11 atol = 1.0e-11
         end
     end
 
@@ -678,26 +776,34 @@ end
         mask[10:12, 3] .= true
         Ymiss = copy(Y)
         Ymiss[mask] .= NaN
-        s = MultivariateSampler(X, Ymiss; outcome_types = kinds, missing = mask, ntrees = 20,
-            max_depth = 3, seed = 1)
+        s = MultivariateSampler(
+            X, Ymiss; outcome_types = kinds, missing = mask, ntrees = 20,
+            max_depth = 3, seed = 1
+        )
         pr = s.priors
         # The defaults of the observed entries (bartz's interface with `missing`).
         obs = [findall(.!mask[:, j]) for j in 1:3]
         nb = length(obs[2])
         prop = clamp(sum(Y[obs[2], 2]) / nb, 1 / (nb + 1), nb / (nb + 1))
-        @test pr.offset ≈ [sum(Y[obs[1], 1]) / length(obs[1]), BART._normal_quantile(prop),
-            sum(Y[obs[3], 3]) / length(obs[3])]
-        tau = [(maximum(Y[obs[1], 1]) - minimum(Y[obs[1], 1])) / 2, 3.0,
-            (maximum(Y[obs[3], 3]) - minimum(Y[obs[3], 3])) / 2]
+        @test pr.offset ≈ [
+            sum(Y[obs[1], 1]) / length(obs[1]), BART._normal_quantile(prop),
+            sum(Y[obs[3], 3]) / length(obs[3]),
+        ]
+        tau = [
+            (maximum(Y[obs[1], 1]) - minimum(Y[obs[1], 1])) / 2, 3.0,
+            (maximum(Y[obs[3], 3]) - minimum(Y[obs[3], 3])) / 2,
+        ]
         @test pr.leaf_precision ≈ Diagonal(1 ./ (tau ./ (2 * sqrt(20))) .^ 2)
-        v = [sum(abs2, Y[obs[j], j] .- sum(Y[obs[j], j]) / length(obs[j])) / length(obs[j])
-             for j in 1:3]
+        v = [
+            sum(abs2, Y[obs[j], j] .- sum(Y[obs[j], j]) / length(obs[j])) / length(obs[j])
+                for j in 1:3
+        ]
         @test pr.error_rate ≈ Diagonal([3v[1], 0.0, 3v[3]])
         @test pr.error_precision ≈ Diagonal([1 / v[1], 1.0, 1 / v[3]])
         # Masked entries hold the offset; nothing is NaN.
         @test all(isfinite, s.y) && s.y[1, 1] == s.offset[1]
         sample!(s, 100)
-        @test BART._mv_check(s) < 1e-10
+        @test BART._mv_check(s) < 1.0e-10
         @test all(isfinite, s.residual)
         # The error update counts and sums the observed entries only: one
         # update against the gamma draws made by hand from a copy of the stream.
@@ -710,7 +816,7 @@ end
             expected[j, j] = BART._rand_gamma(rng_copy, shape) / rate
         end
         BART._mv_step_error_precision!(s)
-        @test s.error_precision ≈ expected rtol = 1e-14
+        @test s.error_precision ≈ expected rtol = 1.0e-14
         # Under a row mask with a dense precision: the Wishart conditional of
         # the observed rows.
         rmask = falses(n)
@@ -719,10 +825,12 @@ end
         sample!(sr, 20)
         rng_copy = copy(sr.rng)
         Ro = sr.residual[:, .!rmask]
-        W = BART._mv_rand_wishart(rng_copy, sr.priors.error_df + size(Ro, 2),
-            sr.priors.error_rate + Ro * Ro')
+        W = BART._mv_rand_wishart(
+            rng_copy, sr.priors.error_df + size(Ro, 2),
+            sr.priors.error_rate + Ro * Ro'
+        )
         BART._mv_step_error_precision!(sr)
-        @test sr.error_precision ≈ W rtol = 1e-12
+        @test sr.error_precision ≈ W rtol = 1.0e-12
         # A per-entry mask makes an all-continuous error precision diagonal; a
         # row mask keeps it dense.
         Yc = Y[:, [1, 3]]
@@ -733,8 +841,10 @@ end
         @test r.priors.offset ≈ vec(sum(Yc[.!mask[:, 1], :]; dims = 1)) ./ count(.!mask[:, 1])
         # Errors name what was received.
         err = try
-            MultivariateSampler(X, Yc; missing = mask[:, [1, 3]],
-                error_precision = [1.0 0.2; 0.2 1.0])
+            MultivariateSampler(
+                X, Yc; missing = mask[:, [1, 3]],
+                error_precision = [1.0 0.2; 0.2 1.0]
+            )
         catch e
             e
         end
@@ -744,8 +854,10 @@ end
         @test_throws ArgumentError MultivariateSampler(X, Yc; missing = zeros(n))
         @test_throws ArgumentError MultivariateSampler(X, Ymiss; outcome_types = kinds)
         # A mask without a masked entry is the model without a mask, bit for bit.
-        small = (; outcome_types = kinds, ntrees = 5, max_depth = 2, nburn = 20, nsave = 10,
-            nchains = 2, seed = 4)
+        small = (;
+            outcome_types = kinds, ntrees = 5, max_depth = 2, nburn = 20, nsave = 10,
+            nchains = 2, seed = 4,
+        )
         plain = bart_multivariate(X, Y; small...)
         for none in (falses(n), falses(n, 3))
             same = bart_multivariate(X, Y; missing = none, small...)
@@ -758,9 +870,11 @@ end
         @test fit.missing == mask
         @test all(isfinite, fitted(fit))
         @test fit.leaf == bart_multivariate(X, Ymiss; missing = mask, small...).leaf
-        rows = bart_multivariate(X, Y[:, [2, 3]];
+        rows = bart_multivariate(
+            X, Y[:, [2, 3]];
             outcome_types = [:binary, :continuous], missing = mask[:, 1], ntrees = 5,
-            max_depth = 2, nburn = 5, nsave = 5, seed = 2)
+            max_depth = 2, nburn = 5, nsave = 5, seed = 2
+        )
         @test rows.missing == mask[:, 1]
         for f in (fit, rows), format in (:binary, :json)
             io = IOBuffer()
@@ -775,13 +889,19 @@ end
         rng = StableRNG(57)
         n = 60
         X = rand(rng, n, 2)
-        Y = hcat(sin.(3 .* X[:, 1]) .+ 0.3 .* randn(rng, n), X[:, 2] .+ 0.3 .* randn(rng, n),
-            Float64.(X[:, 1] .+ 0.3 .* randn(rng, n) .> 0.5))
+        Y = hcat(
+            sin.(3 .* X[:, 1]) .+ 0.3 .* randn(rng, n), X[:, 2] .+ 0.3 .* randn(rng, n),
+            Float64.(X[:, 1] .+ 0.3 .* randn(rng, n) .> 0.5)
+        )
         rows = X[1:4, :]
-        dense = bart_multivariate(X, Y[:, 1:2]; ntrees = 5, max_depth = 2, nburn = 20,
-            nsave = 3, nchains = 2, seed = 5)
-        mixed = bart_multivariate(X, Y; outcome_types = [:continuous, :continuous, :binary],
-            ntrees = 5, max_depth = 2, nburn = 20, nsave = 3, nchains = 2, seed = 6)
+        dense = bart_multivariate(
+            X, Y[:, 1:2]; ntrees = 5, max_depth = 2, nburn = 20,
+            nsave = 3, nchains = 2, seed = 5
+        )
+        mixed = bart_multivariate(
+            X, Y; outcome_types = [:continuous, :continuous, :binary],
+            ntrees = 5, max_depth = 2, nburn = 20, nsave = 3, nchains = 2, seed = 6
+        )
         # Shape, reproducibility and the formula, element by element.
         for fit in (dense, mixed)
             K = length(fit.outcome_types)
@@ -801,7 +921,7 @@ end
                     end
                 end
             end
-            @test pp ≈ expected rtol = 1e-12
+            @test pp ≈ expected rtol = 1.0e-12
         end
         @test all(in((0.0, 1.0)), posterior_predictive(mixed, rows; rng = StableRNG(2))[:, :, :, 3])
         # Moments: at one point repeated, each draw's outcomes have mean f,

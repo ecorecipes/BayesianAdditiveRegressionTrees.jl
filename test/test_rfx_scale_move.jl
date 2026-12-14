@@ -47,8 +47,10 @@ const SM_Z = 5.0
 const SM_V = 0.3    # the Geweke battery's working variance
 
 function sm_report(label, z)
-    REFERENCE_MODE.progress && println(stderr, "  rfx scale move, ", label, ": ",
-        z isa Real ? round(z; sigdigits = 3) : z)
+    REFERENCE_MODE.progress && println(
+        stderr, "  rfx scale move, ", label, ": ",
+        z isa Real ? round(z; sigdigits = 3) : z
+    )
     return nothing
 end
 
@@ -82,13 +84,17 @@ end
 # perturbed conditional (a control).
 function sm_move!(rng, st, variant; perturb = :none)
     perturb === :none && return BART._rfx_scale_move!(rng, st, variant)
-    return BART._rfx_scale_move!(rng, st, variant; held = sm_held(perturb),
-        with_variance = sm_with_variance(perturb, size(st.xi, 2)))
+    return BART._rfx_scale_move!(
+        rng, st, variant; held = sm_held(perturb),
+        with_variance = sm_with_variance(perturb, size(st.xi, 2))
+    )
 end
 
 sm_state(group, basis, G; v, shape, scale, scale_move = :none) =
-    BART._RandomEffectsState(group, basis, G; working_variance = v, shape, scale,
-        scale_move)
+    BART._RandomEffectsState(
+    group, basis, G; working_variance = v, shape, scale,
+    scale_move
+)
 
 sm_snapshot(st) = (copy(st.alpha), copy(st.xi), copy(st.s))
 
@@ -122,8 +128,12 @@ function sm_iid_stats(st)
         a2, s = st.alpha[j]^2, st.s[j]
         S = sum(abs2, view(st.xi, j, :))
         la, ls = log(a2), log(s)
-        append!(out, [a2 / v, la, la^2, b_s / (a_s * s), ls, ls^2, S / (G * s),
-            (S / (G * s))^2, la + ls, a2 * b_s / (v * a_s * s)])
+        append!(
+            out, [
+                a2 / v, la, la^2, b_s / (a_s * s), ls, ls^2, S / (G * s),
+                (S / (G * s))^2, la + ls, a2 * b_s / (v * a_s * s),
+            ]
+        )
         a_s > 2 && push!(out, a2 * s * (a_s - 1) / (v * b_s))
         append!(out, [a2 * S / (G * v * s), log(abs(st.alpha[j])) * ls])
     end
@@ -135,8 +145,12 @@ function sm_iid_exact(st)
     m_a, m_s = sm_mean_log_alpha2(v), sm_mean_log_s(a_s, b_s)
     out = Float64[]
     for _ in eachindex(st.alpha)
-        append!(out, [1.0, m_a, BART.trigamma(0.5) + m_a^2, 1.0, m_s,
-            BART.trigamma(a_s) + m_s^2, 1.0, 1 + 2 / G, m_a + m_s, 1.0])
+        append!(
+            out, [
+                1.0, m_a, BART.trigamma(0.5) + m_a^2, 1.0, m_s,
+                BART.trigamma(a_s) + m_s^2, 1.0, 1 + 2 / G, m_a + m_s, 1.0,
+            ]
+        )
         a_s > 2 && push!(out, 1.0)
         append!(out, [1.0, m_a * m_s / 2])
     end
@@ -145,8 +159,10 @@ end
 
 # N iid prior draws, one move each: the worst |z| (iid standard errors) and
 # whether every standard error is within its bound.
-function sm_iid(G, k, variant; v = 0.7, a_s = 3.0, b_s = 1.3, perturb = :none, seed,
-    N = 1_000_000)
+function sm_iid(
+        G, k, variant; v = 0.7, a_s = 3.0, b_s = 1.3, perturb = :none, seed,
+        N = 1_000_000
+    )
     st = sm_state(repeat(1:G, 2), ones(2G, k), G; v, shape = a_s, scale = b_s)
     rng = StableRNG(seed)
     exact = sm_iid_exact(st)
@@ -183,8 +199,10 @@ function sm_stats(s, st, effects, ystar, lambda; probit = false, sampled = false
     p = length(level)
     for (t, state) in enumerate(s.trees)
         ls = collect(BART.leaves(state.tree))
-        push!(out, sum(dot(rl_leaf(s, t, l), Sinv * rl_leaf(s, t, l)) for l in ls) /
-                   (p * length(ls)))
+        push!(
+            out, sum(dot(rl_leaf(s, t, l), Sinv * rl_leaf(s, t, l)) for l in ls) /
+                (p * length(ls))
+        )
     end
     push!(out, dot(level, Sinv * level) / (h * p))
     G = size(st.xi, 2)
@@ -215,8 +233,12 @@ function sm_exact(s, st; probit = false, sampled = false)
         p == 1 && push!(out, 0.0)
         append!(out, [m_a, m_s, m_a * m_s, a_s / b_s])
     end
-    sampled && append!(out, ls_precision_moments(s.model.leaf_variance_shape,
-        s.model.leaf_variance_scale))
+    sampled && append!(
+        out, ls_precision_moments(
+            s.model.leaf_variance_shape,
+            s.model.leaf_variance_scale
+        )
+    )
     append!(out, ones(length(st.group)))
     return out
 end
@@ -228,9 +250,11 @@ end
 # the perturbed move at the move's site (the end of the block).
 function sm_rfx_make(W; seed, variant, perturb = :none, weights = nothing)
     return function ()
-        prep = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = W, ntrees = 2, max_depth = 2,
+        prep = BART._rfx_prepare(
+            RL_X, RL_Y, RL_G; basis = W, ntrees = 2, max_depth = 2,
             weights, rfx_shape = 2.0, working_variance = SM_V, seed,
-            _rfx_scale_move = perturb === :none ? variant : :none)
+            _rfx_scale_move = perturb === :none ? variant : :none
+        )
         ch = BART._rfx_new_chain(prep, 1)
         s, st = ch.sampler, ch.st
         @test ch.ridge !== nothing
@@ -272,9 +296,13 @@ end
 # at working variance 0.3, the package's sweep with the move.
 function sm_composite_make(; seed, probit = false, kw...)
     return function ()
-        opts = merge((groups = RL_G, ntrees = 2, max_depth = 2, rfx_shape = 2.0,
+        opts = merge(
+            (
+                groups = RL_G, ntrees = 2, max_depth = 2, rfx_shape = 2.0,
                 working_variance = SM_V, seed = seed,
-                cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]]), (; kw...))
+                cutpoints = [[0.5, 1.5, 2.5, 3.5, 4.5]],
+            ), (; kw...)
+        )
         y = probit ? Int.(RL_Y .> 0) : RL_Y
         probit && (opts = merge(opts, (outcome = ProbitOutcome(; offset = 0.1),)))
         prep = BART._composite_prepare(RL_X, y, 1; opts...)
@@ -293,8 +321,12 @@ function sm_composite_make(; seed, probit = false, kw...)
         function regenerate!()
             f = rl_forest(s, [rl_leaf(s, t, l) for (t, l) in rl_blocks(s)])
             if probit
-                BART.set_response!(s, [Int(0.1 + f[i] + ch.effects[i] + randn(rng) > 0)
-                                       for i in 1:6])
+                BART.set_response!(
+                    s, [
+                        Int(0.1 + f[i] + ch.effects[i] + randn(rng) > 0)
+                            for i in 1:6
+                    ]
+                )
             elseif s isa BasisSampler
                 v = s.sigma2
                 for i in 1:6
@@ -338,7 +370,7 @@ function sm_bcf_make(; seed, kw...)
         exact = copy(cfg.exact)
         for j in 1:k
             i = start + 3 * (j - 1) + 1
-            @test exact[i:i+2] == [1.0, 2.0, 1.0]
+            @test exact[i:(i + 2)] == [1.0, 2.0, 1.0]
             exact[i] = SM_V
         end
         m_a, m_s = sm_mean_log_alpha2(SM_V), sm_mean_log_s(st.shape, st.scale)
@@ -351,8 +383,12 @@ function sm_bcf_make(; seed, kw...)
             out = cfg.stats()
             for j in 1:k
                 a2, sj = st.alpha[j]^2, st.s[j]
-                append!(out, [log(a2), log(sj), log(a2) * log(sj),
-                    a2 / (st.working_variance * sj)])
+                append!(
+                    out, [
+                        log(a2), log(sj), log(a2) * log(sj),
+                        a2 / (st.working_variance * sj),
+                    ]
+                )
             end
             v = Float64(ch.mu.sigma2)
             resid = ch.ystar .- lm_mu_trees(ch) .- lm_term(ch, ch.tau0) .- lm_effects(ch)
@@ -371,8 +407,10 @@ function sm_geweke(make; len = 5_000, burn = 2_000)
         step!()
     end
     estimate, mcse = ls_batch_means(step!, length(cfg.exact); len = len)
-    return ls_worst(estimate, mcse, cfg.exact, 0.05 .* max.(1.0, abs.(cfg.exact));
-        nprob = hasproperty(cfg, :nprob) ? cfg.nprob : 0)
+    return ls_worst(
+        estimate, mcse, cfg.exact, 0.05 .* max.(1.0, abs.(cfg.exact));
+        nprob = hasproperty(cfg, :nprob) ? cfg.nprob : 0
+    )
 end
 
 function sm_assert_correct(label, run)
@@ -413,7 +451,7 @@ function sm_gig_cdf_at_one(eta, a, b)
     total = du * (sum(f) - (f[1] + f[end]) / 2)
     k = searchsortedlast(grid, 0.0)
     below = du * (sum(view(f, 1:k)) - (f[1] + f[k]) / 2) +
-            (0.0 - grid[k]) * (f[k] + exp(h(0.0) - hm)) / 2
+        (0.0 - grid[k]) * (f[k] + exp(h(0.0) - hm)) / 2
     return below / total
 end
 
@@ -438,8 +476,10 @@ end
 # and the PITs taken after the variance draw and before the move.
 function sm_pivot_run(G; nchains = 4, nburn = 500, nsave, seed = 77, ntrees = 50)
     data = lm_simulate(400, G)
-    prep = BART._rfx_prepare(hcat(data.X, data.z), data.y, data.g; ntrees, nchains, seed,
-        _rfx_scale_move = :none)
+    prep = BART._rfx_prepare(
+        hcat(data.X, data.z), data.y, data.g; ntrees, nchains, seed,
+        _rfx_scale_move = :none
+    )
     parts = BART._run_chains(nchains) do c
         ch = BART._rfx_new_chain(prep, c)
         s, st = ch.sampler, ch.st
@@ -547,22 +587,26 @@ end
             for kappa in kappas
                 x = kappa^2
                 # R-1: s held; the Jacobian kappa^(1-G) and the Haar 1/kappa.
-                push!(orbit1, lognorm(kappa * alpha, v) + sum(lognorm(t / kappa, s) for t in xi) +
-                              loginvgamma(s, a_s, b_s) + (1 - G) * log(kappa) - log(kappa))
+                push!(
+                    orbit1, lognorm(kappa * alpha, v) + sum(lognorm(t / kappa, s) for t in xi) +
+                        loginvgamma(s, a_s, b_s) + (1 - G) * log(kappa) - log(kappa)
+                )
                 # x ~ GIG(eta, 2a, 2b): density x^(eta-1) exp(-a/x - b x); x = kappa^2.
                 push!(prop1, (eta - 1) * log(x) - a / x - b * x + log(2kappa))
                 # R-2: s scaled too; the Jacobian kappa^(-1-G).
-                push!(orbit2, lognorm(kappa * alpha, v) +
-                              sum(lognorm(t / kappa, s / kappa^2) for t in xi) +
-                              loginvgamma(s / kappa^2, a_s, b_s) + (-1 - G) * log(kappa) -
-                              log(kappa))
+                push!(
+                    orbit2, lognorm(kappa * alpha, v) +
+                        sum(lognorm(t / kappa, s / kappa^2) for t in xi) +
+                        loginvgamma(s / kappa^2, a_s, b_s) + (-1 - G) * log(kappa) -
+                        log(kappa)
+                )
                 push!(prop2, (shape - 1) * log(x) - rate * x + log(2kappa))
             end
             for (orbit, prop) in ((orbit1, prop1), (orbit2, prop2))
                 d = orbit .- prop
                 spread = (maximum(d) - minimum(d)) / max(1.0, maximum(abs, orbit))
                 worst = max(worst, spread)
-                @test spread <= 1e-11
+                @test spread <= 1.0e-11
                 # Control: the Haar factor omitted (log kappa added back).
                 dc = d .+ log.(collect(kappas))
                 control = min(control, maximum(dc) - minimum(dc))
@@ -592,9 +636,11 @@ end
             @test bounded
         end
         # Controls: the same update fed perturbed conditionals, at v = 0.7.
-        controls = [(:held, :no_haar), (:held, :wrong_G), (:held, :v_as_one),
+        controls = [
+            (:held, :no_haar), (:held, :wrong_G), (:held, :v_as_one),
             (:with_variance, :no_haar), (:with_variance, :v_as_one),
-            (:composed, :no_haar), (:composed, :v_as_one)]
+            (:composed, :no_haar), (:composed, :v_as_one),
+        ]
         for G in (3, 20), (variant, perturb) in controls
             z, _ = sm_iid(G, 1, variant; perturb, seed = next())
             sm_report("iid G = $G, $variant, $perturb (control)", z)
@@ -608,37 +654,65 @@ end
 
     @testset "4. Geweke at working variance 0.3 (statistics before the redraw)" begin
         W1 = ones(6, 1)
-        sm_assert_correct("(a0) [1], :none",
-            () -> sm_geweke(sm_rfx_make(W1; seed = 311, variant = :none)))
-        sm_assert_correct("(a1) [1], :held",
-            () -> sm_geweke(sm_rfx_make(W1; seed = 313, variant = :held)))
-        sm_assert_correct("(a2) [1], :with_variance",
-            () -> sm_geweke(sm_rfx_make(W1; seed = 317, variant = :with_variance)))
-        sm_assert_correct("(a3) [1], :composed",
-            () -> sm_geweke(sm_rfx_make(W1; seed = 319, variant = :composed)))
-        sm_assert_correct("(b3) [1-z z], :composed",
-            () -> sm_geweke(sm_rfx_make(RL_OMZ_Z; seed = 323, variant = :composed)))
-        sm_assert_correct("(c3) [1], weights, :composed",
-            () -> sm_geweke(sm_rfx_make(W1; seed = 329, variant = :composed, weights = RL_W)))
-        sm_assert_correct("composite, leaf basis [1 v], [1-z z], :composed",
-            () -> sm_geweke(sm_composite_make(; seed = 331, basis = hcat(ones(6), RL_V),
-                rfx_basis = RL_OMZ_Z)))
-        sm_assert_correct("composite, probit, [1], :composed",
-            () -> sm_geweke(sm_composite_make(; seed = 337, probit = true)))
-        sm_assert_correct("bcf, groups [1], adaptive coding, :composed",
-            () -> sm_geweke(sm_bcf_make(; seed = 347, ntrees_mu = 1, adaptive_coding = true)))
+        sm_assert_correct(
+            "(a0) [1], :none",
+            () -> sm_geweke(sm_rfx_make(W1; seed = 311, variant = :none))
+        )
+        sm_assert_correct(
+            "(a1) [1], :held",
+            () -> sm_geweke(sm_rfx_make(W1; seed = 313, variant = :held))
+        )
+        sm_assert_correct(
+            "(a2) [1], :with_variance",
+            () -> sm_geweke(sm_rfx_make(W1; seed = 317, variant = :with_variance))
+        )
+        sm_assert_correct(
+            "(a3) [1], :composed",
+            () -> sm_geweke(sm_rfx_make(W1; seed = 319, variant = :composed))
+        )
+        sm_assert_correct(
+            "(b3) [1-z z], :composed",
+            () -> sm_geweke(sm_rfx_make(RL_OMZ_Z; seed = 323, variant = :composed))
+        )
+        sm_assert_correct(
+            "(c3) [1], weights, :composed",
+            () -> sm_geweke(sm_rfx_make(W1; seed = 329, variant = :composed, weights = RL_W))
+        )
+        sm_assert_correct(
+            "composite, leaf basis [1 v], [1-z z], :composed",
+            () -> sm_geweke(
+                sm_composite_make(;
+                    seed = 331, basis = hcat(ones(6), RL_V),
+                    rfx_basis = RL_OMZ_Z
+                )
+            )
+        )
+        sm_assert_correct(
+            "composite, probit, [1], :composed",
+            () -> sm_geweke(sm_composite_make(; seed = 337, probit = true))
+        )
+        sm_assert_correct(
+            "bcf, groups [1], adaptive coding, :composed",
+            () -> sm_geweke(sm_bcf_make(; seed = 347, ntrees_mu = 1, adaptive_coding = true))
+        )
         # Controls on the runs above.
         for perturb in (:no_haar, :v_as_one)
-            sm_assert_control("(a3) [1], :composed, $perturb",
-                () -> sm_geweke(sm_rfx_make(W1; seed = 319, variant = :composed, perturb)))
+            sm_assert_control(
+                "(a3) [1], :composed, $perturb",
+                () -> sm_geweke(sm_rfx_make(W1; seed = 319, variant = :composed, perturb))
+            )
         end
         for perturb in (:no_haar, :wrong_G, :v_as_one)
-            sm_assert_control("(a1) [1], :held, $perturb",
-                () -> sm_geweke(sm_rfx_make(W1; seed = 313, variant = :held, perturb)))
+            sm_assert_control(
+                "(a1) [1], :held, $perturb",
+                () -> sm_geweke(sm_rfx_make(W1; seed = 313, variant = :held, perturb))
+            )
         end
         for perturb in (:no_haar, :xi_norm, :v_as_one)
-            sm_assert_control("(a2) [1], :with_variance, $perturb",
-                () -> sm_geweke(sm_rfx_make(W1; seed = 317, variant = :with_variance, perturb)))
+            sm_assert_control(
+                "(a2) [1], :with_variance, $perturb",
+                () -> sm_geweke(sm_rfx_make(W1; seed = 317, variant = :with_variance, perturb))
+            )
         end
     end
 
@@ -653,8 +727,10 @@ end
             end
             for (col, name) in ((3, "R-1"), (4, "R-2"))
                 z, _ = sm_pit_z(parts, col)
-                sm_report("pivot G = $G, $name Haar omitted (control), |z| (mean, second)",
-                    join(round.(z; sigdigits = 3), ", "))
+                sm_report(
+                    "pivot G = $G, $name Haar omitted (control), |z| (mean, second)",
+                    join(round.(z; sigdigits = 3), ", ")
+                )
                 @test maximum(z) > 3 * SM_Z
             end
         end
@@ -674,19 +750,21 @@ end
             for _ in 1:50
                 sm_move!(rng, st, variant)
                 after = BART._rfx_effects!(zeros(n), st)
-                @test maximum(abs, after .- before) <= 1e-14 * maximum(abs, before)
+                @test maximum(abs, after .- before) <= 1.0e-14 * maximum(abs, before)
             end
         end
         # The sampler's residual check over 300 sweeps of each variant.
         for variant in (:none, :held, :with_variance, :composed)
-            prep = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
-                rfx_shape = 2.0, seed = 607, _rfx_scale_move = variant)
+            prep = BART._rfx_prepare(
+                RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
+                rfx_shape = 2.0, seed = 607, _rfx_scale_move = variant
+            )
             ch = BART._rfx_new_chain(prep, 1)
             @test ch.st.scale_move === variant
             for _ in 1:300
                 BART._rfx_sweep!(ch)
             end
-            @test ch.effects ≈ BART._rfx_effects!(zeros(6), ch.st) rtol = 1e-12
+            @test ch.effects ≈ BART._rfx_effects!(zeros(6), ch.st) rtol = 1.0e-12
         end
         # Refusals with k = 2: each raises NumericalStateError and leaves the
         # whole state unchanged, both columns included.
@@ -697,9 +775,11 @@ end
             st.s .= [0.6, 1.7]
             return st
         end
-        for (inject!, variants) in ((st -> st.alpha[2] = 0.0, (:held, :composed)),
-            (st -> st.xi[2, :] .= 0.0, (:held, :composed)),
-            (st -> st.s[2] = 1e-320, (:with_variance, :composed)))
+        for (inject!, variants) in (
+                (st -> st.alpha[2] = 0.0, (:held, :composed)),
+                (st -> st.xi[2, :] .= 0.0, (:held, :composed)),
+                (st -> st.s[2] = 1.0e-320, (:with_variance, :composed)),
+            )
             for variant in variants
                 st = fresh()
                 inject!(st)
@@ -736,14 +816,18 @@ end
             sm_one_pass!(rb, b)
         end
         @test rand(ra) == rand(rb)
-        @test a.alpha ≈ b.alpha rtol = 1e-12
-        @test a.xi ≈ b.xi rtol = 1e-12
-        @test a.s ≈ b.s rtol = 1e-12
+        @test a.alpha ≈ b.alpha rtol = 1.0e-12
+        @test a.xi ≈ b.xi rtol = 1.0e-12
+        @test a.s ≈ b.s rtol = 1.0e-12
         # The state's kernel is required and checked.
-        @test_throws UndefKeywordError BART._RandomEffectsState(group, B, G;
-            working_variance = 1.0, shape = 1.0, scale = 1.0)
-        @test_throws ArgumentError sm_state(group, B, G; v = 1.0, shape = 1.0, scale = 1.0,
-            scale_move = :both)
+        @test_throws UndefKeywordError BART._RandomEffectsState(
+            group, B, G;
+            working_variance = 1.0, shape = 1.0, scale = 1.0
+        )
+        @test_throws ArgumentError sm_state(
+            group, B, G; v = 1.0, shape = 1.0, scale = 1.0,
+            scale_move = :both
+        )
         @test_throws ArgumentError BART._rfx_scale_move!(rng, fresh(), :both)
     end
 
@@ -768,12 +852,16 @@ end
         end
         # The composed sweep written out (as the controls of item 4 and the
         # pivots of item 5 do) is the package's sweep, draw for draw.
-        prep = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
-            rfx_shape = 2.0, working_variance = SM_V, seed = 721)
+        prep = BART._rfx_prepare(
+            RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
+            rfx_shape = 2.0, working_variance = SM_V, seed = 721
+        )
         @test prep.scale_move === :composed
         ch = BART._rfx_new_chain(prep, 1)
-        off = BART._rfx_prepare(RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
-            rfx_shape = 2.0, working_variance = SM_V, seed = 721, _rfx_scale_move = :none)
+        off = BART._rfx_prepare(
+            RL_X, RL_Y, RL_G; basis = RL_OMZ_Z, ntrees = 3,
+            rfx_shape = 2.0, working_variance = SM_V, seed = 721, _rfx_scale_move = :none
+        )
         by_hand = BART._rfx_new_chain(off, 1)
         for _ in 1:50
             BART._rfx_sweep!(ch)
@@ -794,11 +882,15 @@ end
         X = reshape(collect(0.0:0.05:1.95), 40, 1)
         g = repeat([1, 2, 3, 4], 10)
         y = vec(X) .+ [-1.0, -0.2, 0.3, 1.1][g]
-        p1 = BART._rfx_prepare(X, y, g; ntrees = 3, nsave = 5, nburn = 5, seed = 731,
-            _rfx_scale_move = :none, _rfx_level_rule = :none)
+        p1 = BART._rfx_prepare(
+            X, y, g; ntrees = 3, nsave = 5, nburn = 5, seed = 731,
+            _rfx_scale_move = :none, _rfx_level_rule = :none
+        )
         f1 = BART._rfx_assemble(p1, [BART._rfx_run_chain(p1, 1)])
-        p2 = BART._rfx_prepare(X, y, g; ntrees = 3, nsave = 5, nburn = 5, seed = 731,
-            _rfx_level_rule = :none)
+        p2 = BART._rfx_prepare(
+            X, y, g; ntrees = 3, nsave = 5, nburn = 5, seed = 731,
+            _rfx_level_rule = :none
+        )
         f2 = BART._rfx_assemble(p2, [BART._rfx_run_chain(p2, 1)])
         @test f1.rfx_scale_move === :none && f2.rfx_scale_move === :composed
         @test f1.sigma != f2.sigma
@@ -813,8 +905,10 @@ end
         roundtrip(fit) = load_fit(seekstart((io = IOBuffer(); save_fit(io, fit); io)))
         doc(fit) = BART._fit_document(fit)
         same(a, b) = isequal(doc(a)["fit"], doc(b)["fit"])
-        bk = (propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 4, nburn = 3,
-            seed = 829)
+        bk = (
+            propensity = nothing, ntrees_mu = 3, ntrees_tau = 2, nsave = 4, nburn = 3,
+            seed = 829,
+        )
         rfx = bart_random_effects(Xs, ys, gs; small...)
         cmp = bart_composite(Xs, ys; groups = gs, small...)
         cmp0 = bart_composite(Xs, ys; small...)
@@ -831,16 +925,20 @@ end
             prep = BART._rfx_prepare(Xs, ys, gs; small..., _rfx_scale_move = value)
             fit = BART._rfx_assemble(prep, [BART._rfx_run_chain(prep, 1)])
             @test fit.rfx_scale_move === value && same(roundtrip(fit), fit)
-            prep = BART._composite_prepare(Xs, ys, 1; groups = gs, ntrees = 3, seed = 819,
-                _rfx_scale_move = value)
+            prep = BART._composite_prepare(
+                Xs, ys, 1; groups = gs, ntrees = 3, seed = 819,
+                _rfx_scale_move = value
+            )
             fit = BART._composite_run(prep, 4, 3, 1, 1)
             @test fit.rfx_scale_move === value && same(roundtrip(fit), fit)
             fit = lm_fit(Xs, zs, ys; bk..., groups = gs, _rfx_scale_move = value)
             @test fit.rfx_scale_move === value && same(roundtrip(fit), fit)
         end
         # Without groups the switch's value is not recorded.
-        prep = BART._composite_prepare(Xs, ys, 1; ntrees = 3, seed = 819,
-            _rfx_scale_move = :held)
+        prep = BART._composite_prepare(
+            Xs, ys, 1; ntrees = 3, seed = 819,
+            _rfx_scale_move = :held
+        )
         @test prep.spec.rfx_scale_move === :none
         @test lm_fit(Xs, zs, ys; bk..., _rfx_scale_move = :held).rfx_scale_move === :none
         # A format-15 record loads with :none.
@@ -874,13 +972,19 @@ end
         end
         @test refuses(cmp0, "sometimes") && refuses(bcf0, "sometimes")
         # The exported functions refuse the switch.
-        @test_throws ArgumentError bart_random_effects(Xs, ys, gs; small...,
-            _rfx_scale_move = :none)
-        @test_throws ArgumentError bart_composite(Xs, ys; groups = gs, small...,
-            _rfx_scale_move = :none)
+        @test_throws ArgumentError bart_random_effects(
+            Xs, ys, gs; small...,
+            _rfx_scale_move = :none
+        )
+        @test_throws ArgumentError bart_composite(
+            Xs, ys; groups = gs, small...,
+            _rfx_scale_move = :none
+        )
         @test_throws ArgumentError bcf(Xs, zs, ys; bk..., groups = gs, _rfx_scale_move = :none)
-        @test_throws ArgumentError BART._rfx_prepare(Xs, ys, gs; small...,
-            _rfx_scale_move = :both)
+        @test_throws ArgumentError BART._rfx_prepare(
+            Xs, ys, gs; small...,
+            _rfx_scale_move = :both
+        )
     end
 
     @testset "11. threads" begin
@@ -901,8 +1005,10 @@ end
         """
         project = Base.active_project()
         digests = map((1, 2)) do threads
-            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $code`,
-                "JULIA_NUM_THREADS" => string(threads))
+            cmd = addenv(
+                `$(Base.julia_cmd()) --project=$project -e $code`,
+                "JULIA_NUM_THREADS" => string(threads)
+            )
             read(cmd, String)
         end
         @test digests[1] == digests[2] && length(digests[1]) == 64

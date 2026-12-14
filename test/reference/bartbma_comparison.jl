@@ -19,7 +19,7 @@ const PINNED = "1.0"
 manifest() = JSON.parsefile(MANIFEST_PATH)
 
 friedman(X) = 10 .* sin.(pi .* X[:, 1] .* X[:, 2]) .+ 20 .* (X[:, 3] .- 0.5) .^ 2 .+
-              10 .* X[:, 4] .+ 5 .* X[:, 5]
+    10 .* X[:, 4] .+ 5 .* X[:, 5]
 stepf(X) = 2 .* (X[:, 1] .> 0.5) .+ X[:, 2]
 
 "The data of a workload: training X, y and test X, f (truth) and y (noisy)."
@@ -28,7 +28,7 @@ function workload(entry)
     n, p, nt = Int(entry["n"]), Int(entry["p"]), Int(entry["ntest"])
     id = entry["generator_id"]
     f, sd = id == "friedman" ? (friedman, 1.0) : id == "step" ? (stepf, 0.5) :
-            error("unknown generator $id")
+        error("unknown generator $id")
     X = rand(rng, n, p)
     y = f(X) .+ sd .* randn(rng, n)
     Xt = rand(rng, nt, p)
@@ -50,9 +50,11 @@ end
 function write_workload(dir, entry, d; check = true)
     mkpath(dir)
     names = ["x$j" for j in axes(d.X, 2)]
-    hashes = Dict("X" => _write(joinpath(dir, "X.tsv"), names, d.X),
+    hashes = Dict(
+        "X" => _write(joinpath(dir, "X.tsv"), names, d.X),
         "y" => _write(joinpath(dir, "y.tsv"), ["y"], reshape(d.y, :, 1)),
-        "Xtest" => _write(joinpath(dir, "Xtest.tsv"), names, d.Xt))
+        "Xtest" => _write(joinpath(dir, "Xtest.tsv"), names, d.Xt)
+    )
     if check
         for (k, v) in hashes
             v == entry["data_sha256"][k] ||
@@ -67,8 +69,12 @@ function engine_version()
     exe === nothing && return nothing
     script = "cat(tryCatch(as.character(utils::packageVersion('bartBMA')), error = function(e) 'NA'))"
     out = try
-        read(setenv(`$exe --no-save --no-restore -e $script`,
-            OracleRunner.adapter_environment()), String)
+        read(
+            setenv(
+                `$exe --no-save --no-restore -e $script`,
+                OracleRunner.adapter_environment()
+            ), String
+        )
     catch
         return nothing
     end
@@ -89,13 +95,21 @@ function compare_workload(entry, outdir; manifest = manifest())
     exe = OracleRunner.rscript()
     log = IOBuffer()
     t0 = time()
-    proc = run(pipeline(ignorestatus(setenv(`$exe --no-save --no-restore $ADAPTER $dir`,
-            OracleRunner.adapter_environment())); stdout = log, stderr = log))
+    proc = run(
+        pipeline(
+            ignorestatus(
+                setenv(
+                    `$exe --no-save --no-restore $ADAPTER $dir`,
+                    OracleRunner.adapter_environment()
+                )
+            ); stdout = log, stderr = log
+        )
+    )
     engine_seconds = time() - t0
     success(proc) || error("the bartBMA adapter failed:\n" * String(take!(log)))
     lines = readlines(joinpath(dir, "preds.tsv"))
     E = reduce(vcat, [permutedims(parse.(Float64, split(l, '\t'))) for l in lines[2:end]])
-    realized = Dict{String,String}()
+    realized = Dict{String, String}()
     for l in readlines(joinpath(dir, "realized.tsv"))
         k, v = split(l, '\t'; limit = 2)
         realized[k] = v
@@ -108,7 +122,8 @@ function compare_workload(entry, outdir; manifest = manifest())
     c = manifest["criteria"]
     nt = length(d.ft)
     sdf = sqrt(sum(abs2, d.ft .- sum(d.ft) / nt) / (nt - 1))
-    m = Dict{String,Any}("workload" => entry["id"], "engine_version" => realized["version"],
+    m = Dict{String, Any}(
+        "workload" => entry["id"], "engine_version" => realized["version"],
         "rmse_julia" => rmse(jpred, d.ft), "rmse_engine" => rmse(E[:, 1], d.ft),
         "agreement" => rmse(jpred, E[:, 1]) / sdf,
         "coverage_julia" => count((ci.lower .<= d.yt) .& (d.yt .<= ci.upper)) / nt,
@@ -117,16 +132,18 @@ function compare_workload(entry, outdir; manifest = manifest())
         "best_bic_julia" => minimum(fit.bic),
         "best_bic_engine" => minimum(parse.(Float64, split(realized["bic"], ','))),
         "rounds_julia" => fit.rounds,
-        "engine_seconds" => engine_seconds, "julia_seconds" => julia_seconds)
+        "engine_seconds" => engine_seconds, "julia_seconds" => julia_seconds
+    )
     ratio = m["rmse_julia"] / m["rmse_engine"]
     m["rmse_ratio"] = ratio
     lo, hi = c["coverage_range"]
     m["verdicts"] = Dict(
         "rmse_ratio" => c["rmse_ratio_range"][1] <= ratio <= c["rmse_ratio_range"][2] ?
-                        "pass" : "fail",
+            "pass" : "fail",
         "agreement" => m["agreement"] <= c["agreement_max"] ? "pass" : "fail",
         "coverage" => (lo <= m["coverage_julia"] <= hi && lo <= m["coverage_engine"] <= hi) ?
-                      "pass" : "fail")
+            "pass" : "fail"
+    )
     return m
 end
 
@@ -170,8 +187,10 @@ end
 function write_score_data(dir, entry, d; check = true)
     mkpath(dir)
     names = ["x$j" for j in axes(d.X, 2)]
-    hashes = Dict("X" => _write(joinpath(dir, "X.tsv"), names, d.X),
-        "y" => _write(joinpath(dir, "y.tsv"), ["y"], reshape(d.y, :, 1)))
+    hashes = Dict(
+        "X" => _write(joinpath(dir, "X.tsv"), names, d.X),
+        "y" => _write(joinpath(dir, "y.tsv"), ["y"], reshape(d.y, :, 1))
+    )
     d.Xt === nothing || (hashes["Xtest"] = _write(joinpath(dir, "Xtest.tsv"), names, d.Xt))
     d.z === nothing || (hashes["z"] = _write(joinpath(dir, "z.tsv"), ["z"], reshape(d.z, :, 1)))
     if check
@@ -183,15 +202,17 @@ function write_score_data(dir, entry, d; check = true)
     return hashes
 end
 
-_tsv(path) = (lines = readlines(path);
-              (split(lines[1], '\t'), [split(l, '\t') for l in lines[2:end]]))
+_tsv(path) = (
+    lines = readlines(path);
+    (split(lines[1], '\t'), [split(l, '\t') for l in lines[2:end]])
+)
 
 "The engine's models as package trees, built by routing the training rows."
 function engine_models(path, X)
     _, rows = _tsv(path)
     n = size(X, 1)
     models = Vector{Vector{BART._BMATree}}()
-    groups = Dict{Tuple{Int,Int},Vector{Any}}()
+    groups = Dict{Tuple{Int, Int}, Vector{Any}}()
     for r in rows
         key = (parse(Int, r[1]), parse(Int, r[2]))
         push!(get!(groups, key, Any[]), r)
@@ -240,7 +261,7 @@ function engine_spike_logprior(t, n, p, hyper; ps = 0.5, as = 1.0, bs = 3.0, lam
     D = BART.gamma_inc(q + 1, lam)[1] - BART.gamma_inc(n + 1, lam)[1]
     lbinom = BART.loggamma(p + 1) - BART.loggamma(q + 1) - BART.loggamma(p - q + 1)
     lcount = q == 0 ? 0.0 : BART.loggamma(n) + BART._bma_log_stirling2(k - 1, q) +
-                            BART.loggamma(q + 1) - BART.loggamma(n - k + 1)
+        BART.loggamma(q + 1) - BART.loggamma(n - k + 1)
     return lbinom + lpi + k * log(lam) - lam - BART.loggamma(k + 1) - D - lcount
 end
 
@@ -256,10 +277,18 @@ function score_workload(entry, outdir; manifest = manifest())
     end
     exe = OracleRunner.rscript()
     log = IOBuffer()
-    proc = run(pipeline(ignorestatus(setenv(`$exe --no-save --no-restore $TREE_ADAPTER $dir`,
-            OracleRunner.adapter_environment())); stdout = log, stderr = log))
+    proc = run(
+        pipeline(
+            ignorestatus(
+                setenv(
+                    `$exe --no-save --no-restore $TREE_ADAPTER $dir`,
+                    OracleRunner.adapter_environment()
+                )
+            ); stdout = log, stderr = log
+        )
+    )
     success(proc) || error("the bartBMA tree adapter failed:\n" * String(take!(log)))
-    realized = Dict{String,String}()
+    realized = Dict{String, String}()
     for l in readlines(joinpath(dir, "realized.tsv"))
         k, v = split(l, '\t'; limit = 2)
         realized[k] = v
@@ -270,10 +299,14 @@ function score_workload(entry, outdir; manifest = manifest())
     spike = entry["spike_tree"] == 1
     hyper = entry["s_t_hyperprior"]
     # The package's own fit with the same settings (its search, its models).
-    kw = (ntrees = Int(entry["ntrees"]), rules = Symbol(entry["rules"]),
-        outcome = probit ? ProbitOutcome() : GaussianOutcome())
-    kw = spike ? (; kw..., tree_prior = :spike_and_tree,
-        spike_hyperprior = hyper == 1 ? :beta : :fixed) : kw
+    kw = (
+        ntrees = Int(entry["ntrees"]), rules = Symbol(entry["rules"]),
+        outcome = probit ? ProbitOutcome() : GaussianOutcome(),
+    )
+    kw = spike ? (;
+            kw..., tree_prior = :spike_and_tree,
+            spike_hyperprior = hyper == 1 ? :beta : :fixed,
+        ) : kw
     own = bart_bma(d.X, d.y; kw...)
     ystar = own.ystar
     n, p = size(d.X)
@@ -281,39 +314,51 @@ function score_workload(entry, outdir; manifest = manifest())
     h = BART._BMAHyper(own.a, own.nu, own.lambda, 0.95, 2.0)
     loglik = [BART._bma_loglik(trees, ystar, h) for trees in models]
     bic_package = if spike
-        [-2 * (loglik[k] + sum(t -> engine_spike_logprior(t, n, p, hyper), models[k]))
-         for k in eachindex(models)]
+        [
+            -2 * (loglik[k] + sum(t -> engine_spike_logprior(t, n, p, hyper), models[k]))
+                for k in eachindex(models)
+        ]
     else
         [BART._bma_bic(trees, ystar, h) for trees in models]
     end
-    m = Dict{String,Any}("workload" => entry["id"], "engine_version" => realized["version"],
+    m = Dict{String, Any}(
+        "workload" => entry["id"], "engine_version" => realized["version"],
         "lambda_engine" => lambda_engine, "lambda_package" => own.lambda,
         "lambda_rel" => abs(own.lambda - lambda_engine) / lambda_engine,
         "sigma_rel" => abs(own.sigma_hat - parse(Float64, realized["sigma"])) / own.sigma_hat,
         "nmodels_engine" => length(models), "nmodels_package" => length(own.bic),
         "best_bic_engine" => minimum(bic_engine), "best_bic_package" => minimum(own.bic),
-        "bic_rel" => maximum(abs.(bic_package .- bic_engine) ./ abs.(bic_engine)))
-    verdicts = Dict("lambda" => m["lambda_rel"] <= c["lambda_rtol"] ? "pass" : "fail",
-        "bic" => m["bic_rel"] <= c["bic_rtol"] ? "pass" : "fail")
+        "bic_rel" => maximum(abs.(bic_package .- bic_engine) ./ abs.(bic_engine))
+    )
+    verdicts = Dict(
+        "lambda" => m["lambda_rel"] <= c["lambda_rtol"] ? "pass" : "fail",
+        "bic" => m["bic_rel"] <= c["bic_rtol"] ? "pass" : "fail"
+    )
     if spike
         # The package's proper prior on the engine's models: the size of the
         # recorded divergence on the score scale.
-        hs = BART._BMAHyper(own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree, own.spike,
-            n, p)
+        hs = BART._BMAHyper(
+            own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree, own.spike,
+            n, p
+        )
         m["bic_package_prior_minus_engine"] =
             [BART._bma_bic(trees, ystar, hs) for trees in models] .- bic_engine
     end
     # A fit holding the engine's models, weighted by the engine's scores.
-    hfit = spike ? BART._BMAHyper(own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree,
-        own.spike, n, p) : h
-    efit = BART._bma_fit(models, bic_engine, Int(entry["ntrees"]), copy(own.names), hfit,
+    hfit = spike ? BART._BMAHyper(
+            own.a, own.nu, own.lambda, NaN, NaN, :spike_and_tree,
+            own.spike, n, p
+        ) : h
+    efit = BART._bma_fit(
+        models, bic_engine, Int(entry["ntrees"]), copy(own.names), hfit,
         own.sigma_hat, own.y_min, own.y_range, ystar, :noncentral,
-        probit ? :probit : :gaussian)
+        probit ? :probit : :gaussian
+    )
     tol = c["interval_atol_transformed"]
     if isfile(joinpath(dir, "pi.tsv"))
         _, rows = _tsv(joinpath(dir, "pi.tsv"))
         E = [parse(Float64, r[j]) for r in rows, j in 1:3]
-        ci = predictive_interval(efit, d.Xt; level = 0.95, precision = 1e-9)
+        ci = predictive_interval(efit, d.Xt; level = 0.95, precision = 1.0e-9)
         J = hcat(ci.lower, ci.median, ci.upper)
         m["interval_diff_transformed"] = maximum(abs.(J .- E)) / own.y_range
         verdicts["interval"] = m["interval_diff_transformed"] <= tol ? "pass" : "fail"
@@ -322,7 +367,7 @@ function score_workload(entry, outdir; manifest = manifest())
         Xc = d.X[:, 2:end]
         _, rows = _tsv(joinpath(dir, "ite.tsv"))
         E = [parse(Float64, r[j]) for r in rows, j in 1:4]
-        ite = cate(efit, Xc; level = 0.95, precision = 1e-9)
+        ite = cate(efit, Xc; level = 0.95, precision = 1.0e-9)
         m["ite_estimate_diff_transformed"] =
             maximum(abs.(ite.estimate .- E[:, 1])) / own.y_range
         m["ite_interval_diff_transformed"] =
@@ -331,20 +376,26 @@ function score_workload(entry, outdir; manifest = manifest())
         avg = Dict(r[1] => parse.(Float64, r[2:5]) for r in rows)
         diffs = Float64[]
         idiffs = Float64[]
-        for (name, sel) in (("all", Colon()), ("treated", findall(==(1), d.z)),
-            ("control", findall(==(0), d.z)))
-            a = ate(efit, Xc; rows = sel, level = 0.95, precision = 1e-9)
+        for (name, sel) in (
+                ("all", Colon()), ("treated", findall(==(1), d.z)),
+                ("control", findall(==(0), d.z)),
+            )
+            a = ate(efit, Xc; rows = sel, level = 0.95, precision = 1.0e-9)
             push!(diffs, abs(a.estimate - avg[name][1]) / own.y_range)
-            push!(idiffs, maximum(abs.([a.lower, a.median, a.upper] .- avg[name][2:4])) /
-                          own.y_range)
+            push!(
+                idiffs, maximum(abs.([a.lower, a.median, a.upper] .- avg[name][2:4])) /
+                    own.y_range
+            )
         end
         m["average_estimate_diff_transformed"] = maximum(diffs)
         m["average_interval_diff_transformed"] = maximum(idiffs)
         verdicts["treatment_effects"] =
-            (max(m["ite_estimate_diff_transformed"], m["average_estimate_diff_transformed"]) <=
-             c["estimate_atol_transformed"] &&
-             max(m["ite_interval_diff_transformed"], m["average_interval_diff_transformed"]) <=
-             tol) ? "pass" : "fail"
+            (
+                max(m["ite_estimate_diff_transformed"], m["average_estimate_diff_transformed"]) <=
+                c["estimate_atol_transformed"] &&
+                max(m["ite_interval_diff_transformed"], m["average_interval_diff_transformed"]) <=
+                tol
+            ) ? "pass" : "fail"
     end
     m["verdicts"] = verdicts
     return m

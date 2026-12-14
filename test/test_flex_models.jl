@@ -63,8 +63,10 @@ end
 @testset "Gap 5: flexBART's sparse prior, binary outcomes and variance ensemble" begin
 
     @testset "sparse prior: exact posterior of one tree, theta and eta integrated" begin
-        S = FR.Setting(kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
-            alpha = 0.9, beta = 1.0)
+        S = FR.Setting(
+            kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
+            alpha = 0.9, beta = 1.0
+        )
         codes = Int32[0 0; 1 0; 2 0; 0 1; 1 1; 2 1; 0 2; 1 2; 2 2; 2 2]
         # The categorical predictor carries the signal.
         y = [1.0, 1.1, 0.9, -1.0, -1.1, -0.9, 0.0, 0.1, -0.1, 0.05]
@@ -80,8 +82,12 @@ end
         # and E[t^a (1 - t)^b | eta] = B(eta + a, eta + b) / B(eta, eta). With
         # u = eta / (1 + eta) ~ Beta(1/2, 1), s = sqrt(u) is uniform on (0, 1).
         nodes = [FR.internal_nodes(S, t) for (t, _) in support]
-        ab = [(count(((v, e),) -> length(e) == 2 && v == 1, nd),
-               count(((v, e),) -> length(e) == 2 && v == 2, nd)) for nd in nodes]
+        ab = [
+            (
+                count(((v, e),) -> length(e) == 2 && v == 1, nd),
+                count(((v, e),) -> length(e) == 2 && v == 2, nd),
+            ) for nd in nodes
+        ]
         @test any(nd -> any(((v, e),) -> length(e) == 1, nd), nodes)
         grid = ((1:20_000) .- 0.5) ./ 20_000
         etas = grid .^ 2 ./ (1 .- grid .^ 2)
@@ -120,8 +126,10 @@ end
             @test se <= 0.015
             @test abs(mean(f[:, q]) - exact_f[q]) <= 4.5 * se
         end
-        for (series, exact, bound) in ((nleaves, exact_leaves, 0.03), (t1, exact_theta1, 0.01),
-            (u, exact_u, 0.005))
+        for (series, exact, bound) in (
+                (nleaves, exact_leaves, 0.03), (t1, exact_theta1, 0.01),
+                (u, exact_u, 0.005),
+            )
             se = flex_mcse(series)
             @test se <= bound
             @test abs(mean(series) - exact) <= 4.5 * se
@@ -161,8 +169,10 @@ end
         exact = FR.exact_posterior_leafwise(S, codes, ell, mu0, tau, Xq)
         prior = flex_prior_of(S)
         ens = BART._flex_ensemble(prior, ones(length(labels)), 1, tau, mu0)
-        s = BART._FlexSampler(Xoshiro(31), codes, zeros(length(labels)), [ens], 1.0, 3.0, 1.0;
-            fixed_sigma = true, model = link, labels = labels)
+        s = BART._FlexSampler(
+            Xoshiro(31), codes, zeros(length(labels)), [ens], 1.0, 3.0, 1.0;
+            fixed_sigma = true, model = link, labels = labels
+        )
         for _ in 1:2000
             BART._flex_iterate!(s)
         end
@@ -179,8 +189,10 @@ end
     end
 
     @testset "variance ensemble given the mean: exact posterior of one tree" begin
-        S = FR.Setting(kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
-            alpha = 0.9, beta = 1.0)
+        S = FR.Setting(
+            kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
+            alpha = 0.9, beta = 1.0
+        )
         codes = Int32[0 0; 1 0; 2 0; 0 1; 1 1; 2 1; 0 2; 1 2; 2 2; 2 2; 0 0; 1 2]
         r = [0.3, -0.2, 0.25, 1.5, -2.0, 1.8, 0.1, -0.05, 0.6, -0.7, -0.4, 0.2]
         tau, mu0 = 0.8, -0.3
@@ -192,8 +204,10 @@ end
         mean_ens = BART._flex_ensemble(prior, ones(n), 1, 1.0, 0.0)
         vens = BART._flex_ensemble(prior, ones(n), 1, tau, mu0)
         v = BART._FlexVariance(vens, n)
-        s = BART._FlexSampler(Xoshiro(41), codes, r, [mean_ens], 1.0, 3.0, 1.0;
-            fixed_sigma = true, variance = v)
+        s = BART._FlexSampler(
+            Xoshiro(41), codes, r, [mean_ens], 1.0, 3.0, 1.0;
+            fixed_sigma = true, variance = v
+        )
         for _ in 1:2000
             BART._flex_variance_sweep!(s, v)
         end
@@ -215,17 +229,19 @@ end
         # Every kind of move was proposed and some accepted.
         @test all(v.counts[[1, 3, 5]] .> 0) && all(v.counts[[2, 4, 6]] .> 0)
         # The Laplace approximation is the mode of the leaf's log target.
-        for (nn, SS) in ((0, 0.0), (3, 0.0), (4, 2.5), (7, 40.0), (2, 1e-6))
+        for (nn, SS) in ((0, 0.0), (3, 0.0), (4, 2.5), (7, 40.0), (2, 1.0e-6))
             m, var = BART._flex_laplace(nn, SS, mu0, tau)
             g = -nn / 2 + SS * exp(-m) / 2 - (m - mu0) / tau^2
-            @test abs(g) <= 1e-9 * (1 + nn + SS)
+            @test abs(g) <= 1.0e-9 * (1 + nn + SS)
             @test var ≈ 1 / (1 / tau^2 + SS * exp(-m) / 2)
         end
     end
 
     @testset "mean ensemble given per-row variances: exact posterior of one tree" begin
-        S = FR.Setting(kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
-            alpha = 0.9, beta = 1.0)
+        S = FR.Setting(
+            kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
+            alpha = 0.9, beta = 1.0
+        )
         codes = Int32[0 0; 1 0; 2 0; 0 1; 1 1; 2 1; 0 2; 1 2; 2 2; 2 2]
         y = [0.0, 0.2, 1.0, 0.1, 0.3, 1.2, -1.0, -0.8, 0.5, 0.4]
         variances = [0.5, 2.0, 1.0, 0.3, 1.5, 0.8, 1.2, 0.6, 2.5, 0.9]
@@ -268,8 +284,10 @@ end
         @test fp.leaf_mean ≈ [BART._normal_quantile(ybar) / 8]
         @test fp.leaf_sd ≈ [1 / sqrt(8)]
         @test isnan(fp.nu) && isnan(fp.lambda) && isnan(fp.sigest) && all(isnan, fp.sigma)
-        fl = bart_flex(X, labels; outcome = LogitOutcome(), Z = zc, ntrees = [8, 6],
-            nburn = 20, nsave = 15, seed = 1)
+        fl = bart_flex(
+            X, labels; outcome = LogitOutcome(), Z = zc, ntrees = [8, 6],
+            nburn = 20, nsave = 15, seed = 1
+        )
         @test fl.leaf_mean ≈ [log(ybar / (1 - ybar)) / 8, 0.0]
         @test fl.leaf_sd ≈ [0.5 / sqrt(8), 0.5 / sqrt(6)]
         fh = bart_flex(X, yg; variance_ensemble = ["x2"], short..., seed = 1)
@@ -282,8 +300,10 @@ end
         # Several mean ensembles: 0.5 / sqrt(M_r) and mean zero for each, the
         # variance ensemble's own defaults (flexBART gives the slope ensembles
         # the variance defaults, D16; not copied).
-        fh2 = bart_flex(X, yg; Z = zc, variance_ensemble = :all, ntrees = [8, 6, 4],
-            nburn = 20, nsave = 15, seed = 1)
+        fh2 = bart_flex(
+            X, yg; Z = zc, variance_ensemble = :all, ntrees = [8, 6, 4],
+            nburn = 20, nsave = 15, seed = 1
+        )
         @test fh2.leaf_sd ≈ [0.5 / sqrt(8), 0.5 / sqrt(6), log(2) / 2 / sqrt(4)]
         @test fh2.leaf_mean ≈ [0.0, 0.0, log(0.5) / 8]
         @test fh2.variance_ensemble == ["x1", "x2", "g"]
@@ -301,32 +321,99 @@ end
             sprint(showerror, err)
         end
         kw = (; short..., seed = 1)
-        @test occursin("nu = 4", msg(() -> bart_flex(X, labels; outcome = ProbitOutcome(),
-            nu = 4, kw...)))
-        @test occursin("sigest", msg(() -> bart_flex(X, yg; variance_ensemble = ["x1"],
-            sigest = 0.5, kw...)))
-        @test occursin("calibration_q", msg(() -> bart_flex(X, labels;
-            outcome = LogitOutcome(), calibration_q = 0.5, kw...)))
-        @test occursin("offset = 0.3", msg(() -> bart_flex(X, labels;
-            outcome = ProbitOutcome(; offset = 0.3), kw...)))
-        @test occursin("tau_numerator = 3.0", msg(() -> bart_flex(X, labels;
-            outcome = LogitOutcome(; tau_numerator = 3), kw...)))
-        @test occursin("variance_ensemble needs a Gaussian", msg(() -> bart_flex(X, labels;
-            outcome = ProbitOutcome(), variance_ensemble = ["x1"], kw...)))
-        @test occursin("got :probit", msg(() -> bart_flex(X, labels; outcome = :probit,
-            kw...)))
-        @test occursin("2.0 at 1", msg(() -> bart_flex(X, [2.0; labels[2:end]];
-            outcome = ProbitOutcome(), kw...)))
-        @test occursin("supply leaf_mean", msg(() -> bart_flex(X, zeros(Int, n);
-            outcome = ProbitOutcome(), kw...)))
-        @test bart_flex(X, zeros(Int, n); outcome = ProbitOutcome(), leaf_mean = -0.1,
-            kw...).outcome === :probit
-        @test occursin("nest_variables", msg(() -> bart_flex(
-            (fine = ["a", "b", "c", "d"][1 .+ (0:11) .% 4], coarse = ["u", "u", "v", "v"][1 .+ (0:11) .% 4]),
-            randn(Xoshiro(1), 12); sparse = true, nest_variables = true, kw...)))
+        @test occursin(
+            "nu = 4", msg(
+                () -> bart_flex(
+                    X, labels; outcome = ProbitOutcome(),
+                    nu = 4, kw...
+                )
+            )
+        )
+        @test occursin(
+            "sigest", msg(
+                () -> bart_flex(
+                    X, yg; variance_ensemble = ["x1"],
+                    sigest = 0.5, kw...
+                )
+            )
+        )
+        @test occursin(
+            "calibration_q", msg(
+                () -> bart_flex(
+                    X, labels;
+                    outcome = LogitOutcome(), calibration_q = 0.5, kw...
+                )
+            )
+        )
+        @test occursin(
+            "offset = 0.3", msg(
+                () -> bart_flex(
+                    X, labels;
+                    outcome = ProbitOutcome(; offset = 0.3), kw...
+                )
+            )
+        )
+        @test occursin(
+            "tau_numerator = 3.0", msg(
+                () -> bart_flex(
+                    X, labels;
+                    outcome = LogitOutcome(; tau_numerator = 3), kw...
+                )
+            )
+        )
+        @test occursin(
+            "variance_ensemble needs a Gaussian", msg(
+                () -> bart_flex(
+                    X, labels;
+                    outcome = ProbitOutcome(), variance_ensemble = ["x1"], kw...
+                )
+            )
+        )
+        @test occursin(
+            "got :probit", msg(
+                () -> bart_flex(
+                    X, labels; outcome = :probit,
+                    kw...
+                )
+            )
+        )
+        @test occursin(
+            "2.0 at 1", msg(
+                () -> bart_flex(
+                    X, [2.0; labels[2:end]];
+                    outcome = ProbitOutcome(), kw...
+                )
+            )
+        )
+        @test occursin(
+            "supply leaf_mean", msg(
+                () -> bart_flex(
+                    X, zeros(Int, n);
+                    outcome = ProbitOutcome(), kw...
+                )
+            )
+        )
+        @test bart_flex(
+            X, zeros(Int, n); outcome = ProbitOutcome(), leaf_mean = -0.1,
+            kw...
+        ).outcome === :probit
+        @test occursin(
+            "nest_variables", msg(
+                () -> bart_flex(
+                    (fine = ["a", "b", "c", "d"][1 .+ (0:11) .% 4], coarse = ["u", "u", "v", "v"][1 .+ (0:11) .% 4]),
+                    randn(Xoshiro(1), 12); sparse = true, nest_variables = true, kw...
+                )
+            )
+        )
         @test occursin("sparse_a", msg(() -> bart_flex(X, yg; sparse = true, sparse_a = 0, kw...)))
-        @test occursin("variance_ensemble must be", msg(() -> bart_flex(X, yg;
-            variance_ensemble = "x1", kw...)))
+        @test occursin(
+            "variance_ensemble must be", msg(
+                () -> bart_flex(
+                    X, yg;
+                    variance_ensemble = "x1", kw...
+                )
+            )
+        )
         @test occursin("\"x9\"", msg(() -> bart_flex(X, yg; variance_ensemble = ["x9"], kw...)))
         fp = bart_flex(X, labels; outcome = ProbitOutcome(), kw...)
         fh = bart_flex(X, yg; variance_ensemble = ["x2"], kw...)
@@ -342,13 +429,20 @@ end
         P = (x1 = [0.1, 0.5, 0.9], x2 = [0.2, 0.5, 0.8], g = ["a", "b", "c"])
         Pz = [0.5, -1.0, 0.0]
         for (name, kwargs) in (
-            "probit, sparse, two ensembles" => (y = labels, outcome = ProbitOutcome(),
-                Z = zc, sparse = true, ensembles = [["x1", "g"], ["x2"]]),
-            "logit, sparse, two ensembles" => (y = labels, outcome = LogitOutcome(),
-                Z = zc, sparse = true),
-            "heteroskedastic, sparse" => (y = yg, variance_ensemble = ["x2", "g"],
-                sparse = true, Z = zc),
-            "gaussian, sparse" => (y = yg, sparse = true))
+                "probit, sparse, two ensembles" => (
+                    y = labels, outcome = ProbitOutcome(),
+                    Z = zc, sparse = true, ensembles = [["x1", "g"], ["x2"]],
+                ),
+                "logit, sparse, two ensembles" => (
+                    y = labels, outcome = LogitOutcome(),
+                    Z = zc, sparse = true,
+                ),
+                "heteroskedastic, sparse" => (
+                    y = yg, variance_ensemble = ["x2", "g"],
+                    sparse = true, Z = zc,
+                ),
+                "gaussian, sparse" => (y = yg, sparse = true),
+            )
             @testset "$name" begin
                 kw = Base.structdiff(kwargs, (y = 0,))
                 modifiers = haskey(kw, :Z) ? (; Z = Pz) : (;)
@@ -363,10 +457,12 @@ end
                 @test size(f1.concentration) == (15, 2, Rtot)
                 @test all(>(0), f1.concentration)
                 sums = dropdims(sum(f1.split_probabilities; dims = 3); dims = 3)
-                @test all(x -> isapprox(x, 1; atol = 1e-12), sums)
+                @test all(x -> isapprox(x, 1; atol = 1.0e-12), sums)
                 # theta is zero off an ensemble's predictors, positive on them.
-                sets = vcat(f1.ensembles, isempty(f1.variance_ensemble) ? [] :
-                                          [f1.variance_ensemble])
+                sets = vcat(
+                    f1.ensembles, isempty(f1.variance_ensemble) ? [] :
+                        [f1.variance_ensemble]
+                )
                 # (A probability on an ensemble's predictor is never zero in
                 # the sampler, which works in logarithms, but its stored value
                 # may underflow when eta is small.)
@@ -377,10 +473,10 @@ end
                 end
                 d = predict(f1, P; modifiers..., draws = true)
                 @test size(d) == (15, 2, 3)
-                @test d ≈ f1.probe_draws rtol = 1e-12
-                @test predict(f1, P; modifiers...) ≈ vec(mean(d; dims = (1, 2))) rtol = 1e-12
+                @test d ≈ f1.probe_draws rtol = 1.0e-12
+                @test predict(f1, P; modifiers...) ≈ vec(mean(d; dims = (1, 2))) rtol = 1.0e-12
                 train = haskey(kw, :Z) ? (; Z = zc) : (;)
-                @test predict(f1, X; train...) ≈ f1.fitted_mean rtol = 1e-10
+                @test predict(f1, X; train...) ≈ f1.fitted_mean rtol = 1.0e-10
                 if f1.outcome !== :gaussian
                     @test all(0 .< d .< 1)
                     pp = posterior_predictive(f1, P; modifiers..., rng = Xoshiro(1))
@@ -389,9 +485,9 @@ end
                 if !isempty(f1.variance_ensemble)
                     v = conditional_variance(f1, P)
                     @test size(v) == (3, 30)
-                    @test sqrt.(v) ≈ permutedims(reshape(f1.probe_sigma, 30, 3)) rtol = 1e-12
+                    @test sqrt.(v) ≈ permutedims(reshape(f1.probe_sigma, 30, 3)) rtol = 1.0e-12
                     vt = conditional_variance(f1, X)
-                    @test vec(mean(sqrt.(vt); dims = 2)) ≈ f1.sigma_fitted_mean rtol = 1e-10
+                    @test vec(mean(sqrt.(vt); dims = 2)) ≈ f1.sigma_fitted_mean rtol = 1.0e-10
                     pp = posterior_predictive(f1, P; modifiers..., rng = Xoshiro(2))
                     @test size(pp) == (15, 2, 3) && all(isfinite, pp)
                 end
@@ -399,9 +495,11 @@ end
                 io = IOBuffer()
                 save_fit(io, f1)
                 loaded = load_fit(seekstart(io))
-                for name in (:outcome, :variance_ensemble, :sparse, :sparse_a, :sparse_b,
-                    :split_probabilities, :concentration, :sigma_fitted_mean, :probe_sigma,
-                    :varcounts, :leaf_mean, :leaf_sd)
+                for name in (
+                        :outcome, :variance_ensemble, :sparse, :sparse_a, :sparse_b,
+                        :split_probabilities, :concentration, :sigma_fitted_mean, :probe_sigma,
+                        :varcounts, :leaf_mean, :leaf_sd,
+                    )
                     @test isequal(getfield(loaded, name), getfield(f1, name))
                 end
                 @test predict(loaded, P; modifiers..., draws = true) == d
@@ -414,16 +512,22 @@ end
         @test document["version"] == 16
         @test BART._FIELDS_ADDED[9 - 3] == (9 => BART._FIELDS_ADDED_V9)
         @test first.(BART._FIELDS_ADDED_V9["FlexFit"]) ==
-            ["outcome", "variance_ensemble", "sparse", "sparse_a", "sparse_b",
-             "split_probabilities", "concentration", "sigma_fitted_mean", "probe_sigma"]
+            [
+            "outcome", "variance_ensemble", "sparse", "sparse_a", "sparse_b",
+            "split_probabilities", "concentration", "sigma_fitted_mean", "probe_sigma",
+        ]
         old = deepcopy(document)
         old["version"] = 8
-        @test occursin("older than version 9 has the field",
-            sprint(showerror, try
-                BART._fit_from_document(deepcopy(old))
-            catch err
-                err
-            end))
+        @test occursin(
+            "older than version 9 has the field",
+            sprint(
+                showerror, try
+                    BART._fit_from_document(deepcopy(old))
+                catch err
+                    err
+                end
+            )
+        )
         BART._strip_added_fields!(old["fit"], 8)
         @test !haskey(old["fit"]["fields"], "outcome")
         restored = BART._fit_from_document(old)
@@ -443,9 +547,11 @@ end
         coarse = [v in ("f1", "f2", "f3") ? "c1" : "c2" for v in fine]
         xx = rand(rng3, 120)
         yy = (coarse .== "c1") .+ (0.2 .+ xx) .* randn(rng3, 120)
-        fit = bart_flex((fine = fine, coarse = coarse, x = xx), yy; nest_variables = true,
+        fit = bart_flex(
+            (fine = fine, coarse = coarse, x = xx), yy; nest_variables = true,
             variance_ensemble = ["fine", "coarse", "x"], ntrees = 5, nburn = 20, nsave = 10,
-            seed = 1)
+            seed = 1
+        )
         @test fit.nesting == [("fine", "coarse")]
         @test fit.priors[2].nest_v
         @test all(isfinite, fit.sigma_fitted_mean)
@@ -458,8 +564,10 @@ end
         u2 = rand(rng2, m)
         sd = 0.5 .+ 1.5 .* u2
         yv = 3 .* u1 .+ sd .* randn(rng2, m)
-        fit = bart_flex((x1 = u1, x2 = u2), yv; ensembles = [["x1"]], variance_ensemble = ["x2"],
-            ntrees = 20, nburn = 500, nsave = 500, seed = 4)
+        fit = bart_flex(
+            (x1 = u1, x2 = u2), yv; ensembles = [["x1"]], variance_ensemble = ["x2"],
+            ntrees = 20, nburn = 500, nsave = 500, seed = 4
+        )
         grid = (x1 = fill(0.5, 5), x2 = [0.1, 0.3, 0.5, 0.7, 0.9])
         est = vec(mean(sqrt.(conditional_variance(fit, grid)); dims = 2))
         truth = 0.5 .+ 1.5 .* grid.x2

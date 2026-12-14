@@ -41,15 +41,17 @@ using Statistics
     load_average = round.(Sys.loadavg(); digits = 1))
 ```
 
-    (cpu = "Apple M3 Pro", cores = 12, memory_GiB = 18.0, julia = v"1.13.4", threads = 1, load_average = [29.5, 29.4, 23.1])
+    (cpu = "Apple M5 Max", cores = 18, memory_GiB = 128.0, julia = v"1.13.4", threads = 1, load_average = [13.1, 11.3, 8.4])
 
 ## Data
 
 Friedman’s test function on ten independent uniform predictors, of which
 the first five matter, with unit Gaussian noise and 2,000 rows:
 
-$$f(x) = 10 \sin(\pi x_1 x_2) + 20 (x_3 - 0.5)^2 + 10 x_4 + 5 x_5, \qquad
-y = f(x) + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, 1).$$
+$$
+f(x) = 10 \sin(\pi x_1 x_2) + 20 (x_3 - 0.5)^2 + 10 x_4 + 5 x_5, \qquad
+y = f(x) + \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, 1).
+$$
 
 ``` julia
 df = CSV.read("data.csv", DataFrame)
@@ -98,11 +100,11 @@ retention
 | Row | policy            | seconds |     MiB |
 |----:|:------------------|--------:|--------:|
 |     | String            | Float64 | Float64 |
-|   1 | trees             |    4.66 |   16.02 |
-|   2 | fitted            |     4.6 |   15.71 |
-|   3 | (:trees, :fitted) |    4.79 |   31.28 |
-|   4 | probes            |    4.69 |    0.49 |
-|   5 | summary           |    4.43 |    0.45 |
+|   1 | trees             |    3.57 |   16.04 |
+|   2 | fitted            |    3.58 |   15.72 |
+|   3 | (:trees, :fitted) |     3.0 |   31.29 |
+|   4 | probes            |    3.12 |     0.5 |
+|   5 | summary           |    2.86 |    0.46 |
 
 </div>
 
@@ -153,8 +155,8 @@ DataFrame(float_type = ["Float32", "Float64"], seconds = round.([t32, t64]; digi
 | Row | float_type | seconds |     MiB | rmse_against_f | mean_sigma |
 |----:|:-----------|--------:|--------:|---------------:|-----------:|
 |     | String     | Float64 | Float64 |        Float64 |    Float64 |
-|   1 | Float32    |    6.05 |   13.05 |         0.4804 |      0.954 |
-|   2 | Float64    |    4.71 |   16.02 |         0.4654 |     0.9496 |
+|   1 | Float32    |    4.04 |   13.06 |         0.4804 |      0.954 |
+|   2 | Float64    |    2.74 |   16.04 |         0.4654 |     0.9496 |
 
 </div>
 
@@ -226,22 +228,25 @@ threads
 | Row | threads | seconds | hash_of_sigma      |
 |----:|--------:|--------:|:-------------------|
 |     |   Int64 | Float64 | String             |
-|   1 |       1 |   18.13 | 0x9ee41b674094dfd6 |
-|   2 |       4 |     8.6 | 0x9ee41b674094dfd6 |
+|   1 |       1 |   10.98 | 0x9ee41b674094dfd6 |
+|   2 |       4 |    3.01 | 0x9ee41b674094dfd6 |
 
 </div>
 
-The draws are the same; the four-thread run took less time.
-Threads are used across chains only: a single chain runs on one thread.
+The draws are the same; the four-thread run took less time. By default
+each chain runs on one thread; for large datasets where tree nodes hold
+many thousands of rows, passing `row_block = B` shares each tree’s row
+passes across threads in blocks of `B` rows while remaining
+deterministic for a given `B` regardless of thread count — see [Threads
+Within a Chain](../../docs/src/threading.md).
 
 ## The recorded benchmark
 
 The project’s M6 benchmark report of 2026-11-28
-(`benchmark/reports/m6-2026-11-28.md`) compared the package with
-dbarts and StochTree on Friedman data with 1,000 and 10,000 rows and on
-the Concrete data, four chains per run, on an Apple M3 Pro with one
-thread per engine. Its conclusions, which this vignette does not
-re-measure:
+(`benchmark/reports/m6-2026-11-28.md`) compared the package with dbarts
+and StochTree on Friedman data with 1,000 and 10,000 rows and on the
+Concrete data, four chains per run, on an Apple M3 Pro with one thread
+per engine. Its conclusions, which this vignette does not re-measure:
 
 - On the matched model (the package under the policy that reproduces
   dbarts’ target, and dbarts restricted to grow and prune moves), the

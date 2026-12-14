@@ -33,20 +33,20 @@ end
 # A `Tree` rebuilt from retained tree number `index` of a compact forest.
 function _tree_from_forest(forest::_ForestDraws{T}, index::Int) where {T}
     base = forest.offset[index]
-    count = forest.offset[index+1] - base
+    count = forest.offset[index + 1] - base
     tree = Tree{T}(; capacity = max(count, 1))
     # `ids[k]` is the id in `tree` of stored node `k`.
     ids = zeros(Int32, count)
     ids[1] = ROOT_NODE
     for k in 1:count
-        variable = forest.variable[base+k]
+        variable = forest.variable[base + k]
         if variable == 0
-            tree.value[ids[k]] = forest.value[base+k]
+            tree.value[ids[k]] = forest.value[base + k]
         else
-            left, right = grow!(tree, ids[k], variable, forest.cutpoint[base+k])
-            position = Int(forest.left[base+k])
+            left, right = grow!(tree, ids[k], variable, forest.cutpoint[base + k])
+            position = Int(forest.left[base + k])
             ids[position] = left
-            ids[position+1] = right
+            ids[position + 1] = right
         end
     end
     return tree
@@ -130,20 +130,36 @@ end
 # tree of the model, each valid. A tree is copied, so the caller's objects
 # are never changed by the sampler.
 function _check_initial_trees(initial_trees, ::Type{T}, ntrees::Int) where {T}
-    initial_trees isa AbstractVector{<:Tree} || throw(ArgumentError(
-        "initial_trees must be a vector of Tree, got $(typeof(initial_trees))"))
-    length(initial_trees) == ntrees || throw(ArgumentError(
-        "initial_trees must hold one tree per tree of the model ($ntrees), got " *
-        "$(length(initial_trees))"))
+    initial_trees isa AbstractVector{<:Tree} || throw(
+        ArgumentError(
+            "initial_trees must be a vector of Tree, got $(typeof(initial_trees))"
+        )
+    )
+    length(initial_trees) == ntrees || throw(
+        ArgumentError(
+            "initial_trees must hold one tree per tree of the model ($ntrees), got " *
+                "$(length(initial_trees))"
+        )
+    )
     trees = Tree{T}[]
     for (j, tree) in enumerate(initial_trees)
-        tree isa Tree{T} || throw(ArgumentError(
-            "initial_trees must hold Tree{$T} (the float type of the fit), got " *
-            "$(typeof(tree)) at position $j"))
+        tree isa Tree{T} || throw(
+            ArgumentError(
+                "initial_trees must hold Tree{$T} (the float type of the fit), got " *
+                    "$(typeof(tree)) at position $j"
+            )
+        )
         validate_tree(tree)
-        all(isfinite, (tree.value[node] for node in _node_ids(tree)
-                       if tree.used[node] && _is_leaf(tree, node))) || throw(ArgumentError(
-            "the leaf values of initial_trees must be finite (tree $j)"))
+        all(
+            isfinite, (
+                tree.value[node] for node in _node_ids(tree)
+                    if tree.used[node] && _is_leaf(tree, node)
+            )
+        ) || throw(
+            ArgumentError(
+                "the leaf values of initial_trees must be finite (tree $j)"
+            )
+        )
         push!(trees, copy(tree))
     end
     return trees
@@ -155,21 +171,31 @@ end
 # training rows, a node deeper than `max_depth`), is refused: the chain must
 # start in the support of the posterior.
 function _set_initial_trees!(sampler::BARTSampler{T}, trees::Vector{Tree{T}}) where {T}
-    sampler.nsweeps == 0 || throw(ArgumentError(
-        "a starting ensemble is set before the first sweep"))
+    sampler.nsweeps == 0 || throw(
+        ArgumentError(
+            "a starting ensemble is set before the first sweep"
+        )
+    )
     for (j, tree) in enumerate(trees)
         state = try
             state = TreeState(tree, sampler.data, sampler.prior)
             validate_state(state, sampler.data, sampler.prior)
-            isfinite(logprior(state, sampler.data, sampler.prior)) || throw(ArgumentError(
-                "the tree prior gives it probability zero (a rule that is not legal at " *
-                "its node: too few training rows in a child, or a node at or beyond " *
-                "max_depth)"))
+            isfinite(logprior(state, sampler.data, sampler.prior)) || throw(
+                ArgumentError(
+                    "the tree prior gives it probability zero (a rule that is not legal at " *
+                        "its node: too few training rows in a child, or a node at or beyond " *
+                        "max_depth)"
+                )
+            )
             state
         catch err
             (err isa ArgumentError || err isa ErrorException) || rethrow()
-            throw(ArgumentError("tree $j of initial_trees does not fit this model: " *
-                                sprint(showerror, err)))
+            throw(
+                ArgumentError(
+                    "tree $j of initial_trees does not fit this model: " *
+                        sprint(showerror, err)
+                )
+            )
         end
         sampler.trees[j] = state
     end
@@ -177,20 +203,26 @@ function _set_initial_trees!(sampler::BARTSampler{T}, trees::Vector{Tree{T}}) wh
     for i in eachindex(sampler.residual)
         sampler.residual[i] = sampler.target[i] - f[i]
     end
-    sampler.magnitude = max(sampler.magnitude,
-        maximum(abs, sampler.residual; init = zero(T)))
+    sampler.magnitude = max(
+        sampler.magnitude,
+        maximum(abs, sampler.residual; init = zero(T))
+    )
     return sampler
 end
 
 # ─── Node tables ───────────────────────────────────────────────────────────
 
-const _NODE_COLUMNS = (:tree, :node, :parent, :depth, :is_leaf, :variable, :cutpoint,
-    :threshold, :value, :n)
+const _NODE_COLUMNS = (
+    :tree, :node, :parent, :depth, :is_leaf, :variable, :cutpoint,
+    :threshold, :value, :n,
+)
 
 function _node_table()
-    return (tree = Int[], node = Int[], parent = Int[], depth = Int[], is_leaf = Bool[],
+    return (
+        tree = Int[], node = Int[], parent = Int[], depth = Int[], is_leaf = Bool[],
         variable = Int[], cutpoint = Int[], threshold = Float64[], value = Float64[],
-        n = Int[])
+        n = Int[],
+    )
 end
 
 # The value a leaf contributes, on the scale reported: original units without
@@ -200,8 +232,10 @@ _leaf_report(transform::ResponseTransform, binary::Bool, value) =
 
 # Append the nodes of one tree to `table`. `counts[k]` is the number of rows
 # that reach the `k`-th node in breadth-first order.
-function _push_nodes!(table, tree::Tree, j::Int, data::BARTData, binary::Bool,
-    counts::Vector{Int})
+function _push_nodes!(
+        table, tree::Tree, j::Int, data::BARTData, binary::Bool,
+        counts::Vector{Int}
+    )
     order, parent = _bfs_order(tree)
     for (k, node) in enumerate(order)
         leaf = _is_leaf(tree, node)
@@ -212,8 +246,10 @@ function _push_nodes!(table, tree::Tree, j::Int, data::BARTData, binary::Bool,
         push!(table.is_leaf, leaf)
         push!(table.variable, leaf ? 0 : Int(tree.variable[node]))
         push!(table.cutpoint, leaf ? 0 : Int(tree.cutpoint[node]))
-        push!(table.threshold, leaf ? NaN :
-                               Float64(data.cutpoints[tree.variable[node]][tree.cutpoint[node]]))
+        push!(
+            table.threshold, leaf ? NaN :
+                Float64(data.cutpoints[tree.variable[node]][tree.cutpoint[node]])
+        )
         push!(table.value, leaf ? _leaf_report(data.transform, binary, tree.value[node]) : NaN)
         push!(table.n, counts[k])
     end
@@ -223,14 +259,14 @@ end
 # Rows of `bins` reaching each node of `tree`, in breadth-first order.
 function _node_counts(tree::Tree, bins::AbstractMatrix)
     order, _ = _bfs_order(tree)
-    position = Dict{Int32,Int}(node => k for (k, node) in enumerate(order))
+    position = Dict{Int32, Int}(node => k for (k, node) in enumerate(order))
     counts = zeros(Int, length(order))
     for i in axes(bins, 1)
         node = ROOT_NODE
         counts[1] += 1
         while !_is_leaf(tree, node)
             node = _routes_left(bins[i, tree.variable[node]], tree.cutpoint[node]) ?
-                   tree.left[node] : tree.right[node]
+                tree.left[node] : tree.right[node]
             counts[position[node]] += 1
         end
     end
@@ -243,11 +279,17 @@ _inspection_bins(data::BARTData, X) = X === nothing ? data.bins :
 function _check_inspection_matrix(data::BARTData, X)
     X === nothing && return nothing
     M = _model_matrix(data, X)
-    M isa AbstractMatrix || throw(ArgumentError(
-        "X must be a matrix or a table with the predictors of the fit, got $(typeof(X))"))
-    size(M, 2) == length(data.cutpoints) || throw(ArgumentError(
-        "X must have the $(length(data.cutpoints)) columns of the training data, got size " *
-        "$(size(M))"))
+    M isa AbstractMatrix || throw(
+        ArgumentError(
+            "X must be a matrix or a table with the predictors of the fit, got $(typeof(X))"
+        )
+    )
+    size(M, 2) == length(data.cutpoints) || throw(
+        ArgumentError(
+            "X must have the $(length(data.cutpoints)) columns of the training data, got size " *
+                "$(size(M))"
+        )
+    )
     return M
 end
 
@@ -319,7 +361,7 @@ function tree_nodes(fit::BARTFit; X = nothing, draw = nothing, chain = nothing)
             tree = _tree_from_forest(forest, first + j)
             before = length(table.tree)
             _push_nodes!(table, tree, j, data, binary, _node_counts(tree, rows))
-            for _ in before+1:length(table.tree)
+            for _ in (before + 1):length(table.tree)
                 push!(chain_column, c)
                 push!(draw_column, d)
             end
@@ -350,16 +392,19 @@ end
 
 # The breadth-first number of the leaf that row `i` of `bins` reaches in
 # retained tree `index` of `forest`.
-@inline function _retained_leaf(forest::_ForestDraws, index::Int, bins::AbstractMatrix,
-    i::Integer)
+@inline function _retained_leaf(
+        forest::_ForestDraws, index::Int, bins::AbstractMatrix,
+        i::Integer
+    )
     base = forest.offset[index]
     k = 1
     while true
-        variable = forest.variable[base+k]
+        variable = forest.variable[base + k]
         variable == 0 && return k
-        left = Int(forest.left[base+k])
-        k = _routes_left(bins[i, variable], forest.cutpoint[base+k]) ? left : left + 1
+        left = Int(forest.left[base + k])
+        k = _routes_left(bins[i, variable], forest.cutpoint[base + k]) ? left : left + 1
     end
+    return
 end
 
 """
@@ -412,7 +457,7 @@ function leaf_membership(fit::BARTFit, X = nothing; draw = nothing, chain = 1)
         return out
     end
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
-    out = Array{Int32,4}(undef, nsave, nchains, nrows, ntrees)
+    out = Array{Int32, 4}(undef, nsave, nchains, nrows, ntrees)
     chain_rows = [_chain_rows_bins(fit, X, bins, c) for c in 1:nchains]
     for j in 1:ntrees, i in 1:nrows, c in 1:nchains, d in 1:nsave
         out[d, c, i, j] = _retained_leaf(forests[c], (d - 1) * ntrees + j, chain_rows[c], i)
@@ -428,7 +473,7 @@ function leaf_membership(sampler::BARTSampler, X = nothing)
     for (j, state) in enumerate(sampler.trees)
         tree = state.tree
         order, _ = _bfs_order(tree)
-        position = Dict{Int32,Int32}(node => Int32(k) for (k, node) in enumerate(order))
+        position = Dict{Int32, Int32}(node => Int32(k) for (k, node) in enumerate(order))
         for i in axes(bins, 1)
             out[i, j] = position[leaf_node(tree, bins, i)]
         end
@@ -498,8 +543,8 @@ function projection_weights(fit::BARTFit, X = nothing)
         train = chain_train[c]
         X === nothing && (bins = train)
         index = (d - 1) * ntrees + j
-        nleaf = forest.offset[index+1] - forest.offset[index]
-        length(members) < nleaf && append!(members, [Int[] for _ in 1:nleaf-length(members)])
+        nleaf = forest.offset[index + 1] - forest.offset[index]
+        length(members) < nleaf && append!(members, [Int[] for _ in 1:(nleaf - length(members))])
         for k in 1:nleaf
             empty!(members[k])
         end
@@ -566,8 +611,12 @@ julia> count(==(:gfr), warm.phase), count(==(:burnin), warm.phase), size(warm.fi
 """
 function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {T}
     warm = fit.warmup
-    warm === nothing && throw(ArgumentError("this fit kept no warm-up draws; fit with " *
-        "keep_gfr = true or keep_burnin = true"))
+    warm === nothing && throw(
+        ArgumentError(
+            "this fit kept no warm-up draws; fit with " *
+                "keep_gfr = true or keep_burnin = true"
+        )
+    )
     nwarm = length(warm.phase)
     nchains = fit.transition.nchains
     fitted = if Xnew === nothing
@@ -582,13 +631,17 @@ function warmup_draws(fit::BARTFit{T}, Xnew = nothing; offset = nothing) where {
         warm.forests === nothing && _throw_no_trees(fit)
         M = _model_matrix(fit.data, Xnew)
         nrows = _check_new_matrix(fit, M)
-        _warmup_fitted(fit, warm, bin_predictors(fit.data, M),
-            _prediction_offsets(fit, offset, nrows))
+        _warmup_fitted(
+            fit, warm, bin_predictors(fit.data, M),
+            _prediction_offsets(fit, offset, nrows)
+        )
     end
-    return (phase = copy(warm.phase), sigma = copy(warm.sigma), nleaves = copy(warm.nleaves),
+    return (
+        phase = copy(warm.phase), sigma = copy(warm.sigma), nleaves = copy(warm.nleaves),
         depth_sum = copy(warm.depth_sum), varcounts = copy(warm.varcounts),
         leaf_variance = warm.leaf_variance === nothing ? nothing : copy(warm.leaf_variance),
-        fitted = fitted)
+        fitted = fitted,
+    )
 end
 
 # `bins` is one matrix for every chain, or one per chain (the training rows of
@@ -596,7 +649,7 @@ end
 function _warmup_fitted(fit::BARTFit{T}, warm::_WarmupDraws{T}, bins, offsets) where {T}
     nwarm = length(warm.phase)
     nrows = size(bins isa AbstractMatrix ? bins : bins[1], 1)
-    out = Array{T,3}(undef, nwarm, length(warm.forests), nrows)
+    out = Array{T, 3}(undef, nwarm, length(warm.forests), nrows)
     acc = Vector{T}(undef, nrows)
     for (chain, forest) in enumerate(warm.forests), draw in 1:nwarm
         _retained_fits!(acc, forest, draw, bins isa AbstractMatrix ? bins : bins[chain])

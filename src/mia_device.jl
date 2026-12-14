@@ -43,8 +43,11 @@ end
 function _mia_encode(fit::MIAFit, X::Matrix{Float64}, ::Type{T}) where {T}
     f = fit.forests
     nnodes = length(f.var)
-    nnodes < typemax(Int32) || throw(ArgumentError(
-        "the fit has $nnodes tree nodes, more than device prediction indexes (2^31 - 1)"))
+    nnodes < typemax(Int32) || throw(
+        ArgumentError(
+            "the fit has $nnodes tree nodes, more than device prediction indexes (2^31 - 1)"
+        )
+    )
     p = size(X, 2)
     internal = [k for k in 1:nnodes if f.left[k] != 0]
     # `+ 0.0` turns -0.0 into 0.0; `<=` does not distinguish them, `isless` does.
@@ -63,8 +66,10 @@ function _mia_encode(fit::MIAFit, X::Matrix{Float64}, ::Type{T}) where {T}
         rank[i, j] = isnan(x) ? Int32(0) : Int32(searchsortedfirst(splits[j], x + 0.0))
     end
     start = Matrix{Int32}(reshape(f.start, fit.ntrees, fit.nsave * fit.nchains))
-    return _MIAEncoded{T}(rank, f.var, cutrank, UInt8.(f.missleft), f.left, f.right,
-        Vector{T}(f.value), start)
+    return _MIAEncoded{T}(
+        rank, f.var, cutrank, UInt8.(f.missleft), f.left, f.right,
+        Vector{T}(f.value), start
+    )
 end
 
 # The sum of trees of every draw at every row, `nrows × ndraws` in `T`, on the
@@ -93,15 +98,23 @@ end
 # The extension adds a method for KernelAbstractions backends.
 function _mia_device_values(device, enc::_MIAEncoded)
     device === nothing && return _mia_encoded_values(enc)
-    throw(ArgumentError("device = $(repr(device)) is not supported: pass nothing for the " *
-        "host, or a KernelAbstractions backend after loading its package (for example " *
-        "`using KernelAbstractions` and `device = KernelAbstractions.CPU()`, or `using Metal` " *
-        "and `device = Metal.MetalBackend()` with float_type = Float32)"))
+    throw(
+        ArgumentError(
+            "device = $(repr(device)) is not supported: pass nothing for the " *
+                "host, or a KernelAbstractions backend after loading its package (for example " *
+                "`using KernelAbstractions` and `device = KernelAbstractions.CPU()`, or `using Metal` " *
+                "and `device = Metal.MetalBackend()` with float_type = Float32)"
+        )
+    )
 end
 
 function _mia_check_float_type(float_type)
-    float_type in (Float64, Float32) || throw(NotImplementedError("float_type",
-        repr(float_type), "Float64, Float32"))
+    float_type in (Float64, Float32) || throw(
+        NotImplementedError(
+            "float_type",
+            repr(float_type), "Float64, Float32"
+        )
+    )
     return float_type
 end
 

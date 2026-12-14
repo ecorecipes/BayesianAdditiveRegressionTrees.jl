@@ -76,12 +76,17 @@ struct StochTreeMultivariateLeaf <: StochTreeLeafModel
     basis::Matrix{Float64}
     sigma0::Matrix{Float64}
     fused::Bool
-    function StochTreeMultivariateLeaf(basis::AbstractMatrix{<:Real},
-        sigma0::AbstractMatrix{<:Real}; fused::Bool = Sys.ARCH === :aarch64)
+    function StochTreeMultivariateLeaf(
+            basis::AbstractMatrix{<:Real},
+            sigma0::AbstractMatrix{<:Real}; fused::Bool = Sys.ARCH === :aarch64
+        )
         k = size(basis, 2)
-        k == 2 || throw(ArgumentError(
-            "the StochTree profile reproduces multivariate leaf regression with 2 basis " *
-            "columns only, got $k"))
+        k == 2 || throw(
+            ArgumentError(
+                "the StochTree profile reproduces multivariate leaf regression with 2 basis " *
+                    "columns only, got $k"
+            )
+        )
         size(sigma0) == (k, k) ||
             throw(ArgumentError("sigma0 must be $k x $k, got $(size(sigma0))"))
         return new(collect(Float64, basis), collect(Float64, sigma0), fused)
@@ -105,9 +110,11 @@ end
 stochtree_node_stats(::StochTreeConstantLeaf, residual, indices, range) =
     stochtree_node_stats(residual, indices, range)
 
-function stochtree_node_stats(model::StochTreeUnivariateLeaf,
-    residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        model::StochTreeUnivariateLeaf,
+        residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}
+    )
     n = 0
     w = 0.0
     s = 0.0
@@ -118,13 +125,17 @@ function stochtree_node_stats(model::StochTreeUnivariateLeaf,
     return StochTreeSuffStat(n, w, s)
 end
 
-stochtree_split_stats(::StochTreeConstantLeaf, residual, X, indices, range, variable,
-    threshold) = stochtree_split_stats(residual, X, indices, range, variable, threshold)
+stochtree_split_stats(
+    ::StochTreeConstantLeaf, residual, X, indices, range, variable,
+    threshold
+) = stochtree_split_stats(residual, X, indices, range, variable, threshold)
 
-function stochtree_split_stats(model::StochTreeUnivariateLeaf,
-    residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        model::StochTreeUnivariateLeaf,
+        residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     n = nl = nr = 0
     w = wl = wr = 0.0
     s = sl = sr = 0.0
@@ -138,8 +149,10 @@ function stochtree_split_stats(model::StochTreeUnivariateLeaf,
             nr, wr, sr = _stochtree_add(model, nr, wr, sr, y, i)
         end
     end
-    return (StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
-        StochTreeSuffStat(nr, wr, sr))
+    return (
+        StochTreeSuffStat(n, w, s), StochTreeSuffStat(nl, wl, sl),
+        StochTreeSuffStat(nr, wr, sr),
+    )
 end
 
 """
@@ -160,8 +173,10 @@ StochTreeMultivariateStat(k::Integer) = StochTreeMultivariateStat(0, zeros(k, k)
 
 # The engine's IncrementSuffStat: ytWX(i) += y * b_i, then XtWX(i, j) += b_i * b_j
 # for j, row by row.
-@inline function _stochtree_add!(XtWX::Matrix{Float64}, ytWX::Vector{Float64},
-    basis::Matrix{Float64}, y::Float64, row::Integer)
+@inline function _stochtree_add!(
+        XtWX::Matrix{Float64}, ytWX::Vector{Float64},
+        basis::Matrix{Float64}, y::Float64, row::Integer
+    )
     k = length(ytWX)
     for a in 1:k
         ytWX[a] = ytWX[a] + y * basis[row, a]
@@ -172,9 +187,11 @@ StochTreeMultivariateStat(k::Integer) = StochTreeMultivariateStat(0, zeros(k, k)
     return nothing
 end
 
-function stochtree_node_stats(model::StochTreeMultivariateLeaf,
-    residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
-    range::AbstractUnitRange{<:Integer})
+function stochtree_node_stats(
+        model::StochTreeMultivariateLeaf,
+        residual::AbstractVector{Float64}, indices::AbstractVector{<:Integer},
+        range::AbstractUnitRange{<:Integer}
+    )
     stat = StochTreeMultivariateStat(leaf_dimension(model))
     for position in range
         i = indices[position]
@@ -183,10 +200,12 @@ function stochtree_node_stats(model::StochTreeMultivariateLeaf,
     return StochTreeMultivariateStat(length(range), stat.XtWX, stat.ytWX)
 end
 
-function stochtree_split_stats(model::StochTreeMultivariateLeaf,
-    residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
-    indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
-    variable::Integer, threshold::Float64)
+function stochtree_split_stats(
+        model::StochTreeMultivariateLeaf,
+        residual::AbstractVector{Float64}, X::AbstractMatrix{Float64},
+        indices::AbstractVector{<:Integer}, range::AbstractUnitRange{<:Integer},
+        variable::Integer, threshold::Float64
+    )
     k = leaf_dimension(model)
     node, left, right = (StochTreeMultivariateStat(k) for _ in 1:3)
     nl = 0
@@ -202,25 +221,35 @@ function stochtree_split_stats(model::StochTreeMultivariateLeaf,
         end
     end
     n = length(range)
-    return (StochTreeMultivariateStat(n, node.XtWX, node.ytWX),
+    return (
+        StochTreeMultivariateStat(n, node.XtWX, node.ytWX),
         StochTreeMultivariateStat(nl, left.XtWX, left.ytWX),
-        StochTreeMultivariateStat(n - nl, right.XtWX, right.ytWX))
+        StochTreeMultivariateStat(n - nl, right.XtWX, right.ytWX),
+    )
 end
 
 # The running left statistics of the grow-from-root scan, one observation at a
 # time (`AccumulateCutpointBinSuffStat`).
-_stochtree_empty_stat(::Union{StochTreeConstantLeaf,StochTreeUnivariateLeaf}) =
+_stochtree_empty_stat(::Union{StochTreeConstantLeaf, StochTreeUnivariateLeaf}) =
     StochTreeSuffStat(0, 0.0, 0.0)
 _stochtree_empty_stat(model::StochTreeMultivariateLeaf) =
     StochTreeMultivariateStat(leaf_dimension(model))
-@inline function _stochtree_accumulate(model::Union{StochTreeConstantLeaf,StochTreeUnivariateLeaf},
-    stat::StochTreeSuffStat, residual::AbstractVector{Float64}, i::Integer)
-    return StochTreeSuffStat(_stochtree_add(model, stat.n, stat.sum_w, stat.sum_yw,
-        residual[i], i)...)
+@inline function _stochtree_accumulate(
+        model::Union{StochTreeConstantLeaf, StochTreeUnivariateLeaf},
+        stat::StochTreeSuffStat, residual::AbstractVector{Float64}, i::Integer
+    )
+    return StochTreeSuffStat(
+        _stochtree_add(
+            model, stat.n, stat.sum_w, stat.sum_yw,
+            residual[i], i
+        )...
+    )
 end
 # In place: the arrays of `stat` are updated and returned with the new count.
-@inline function _stochtree_accumulate(model::StochTreeMultivariateLeaf,
-    stat::StochTreeMultivariateStat, residual::AbstractVector{Float64}, i::Integer)
+@inline function _stochtree_accumulate(
+        model::StochTreeMultivariateLeaf,
+        stat::StochTreeMultivariateStat, residual::AbstractVector{Float64}, i::Integer
+    )
     _stochtree_add!(stat.XtWX, stat.ytWX, model.basis, residual[i], i)
     return StochTreeMultivariateStat(stat.n + 1, stat.XtWX, stat.ytWX)
 end
@@ -240,8 +269,10 @@ _stochtree_subtract(a::StochTreeMultivariateStat, b::StochTreeMultivariateStat) 
 # A coefficient-based product of two small dynamic matrices whose result has
 # two rows: each column of the result is one packet, started at zero and
 # accumulated over the inner dimension with a multiply-add.
-function _eigen_lazy_product(fused::Bool, A::AbstractMatrix{Float64},
-    B::AbstractMatrix{Float64})
+function _eigen_lazy_product(
+        fused::Bool, A::AbstractMatrix{Float64},
+        B::AbstractMatrix{Float64}
+    )
     size(A, 1) == 2 || throw(ArgumentError("the packet product path needs two rows"))
     P = Matrix{Float64}(undef, 2, size(B, 2))
     for j in axes(B, 2), i in 1:2
@@ -280,7 +311,7 @@ function _eigen_partial_lu(M::AbstractMatrix{Float64})
     for c in 1:k
         pivot = c
         biggest = abs(lu[c, c])
-        for r in c+1:k
+        for r in (c + 1):k
             if abs(lu[r, c]) > biggest
                 biggest = abs(lu[r, c])
                 pivot = r
@@ -294,11 +325,11 @@ function _eigen_partial_lu(M::AbstractMatrix{Float64})
                 end
                 swaps += 1
             end
-            for r in c+1:k
+            for r in (c + 1):k
                 lu[r, c] = lu[r, c] / lu[c, c]
             end
         end
-        for j in c+1:k, r in c+1:k
+        for j in (c + 1):k, r in (c + 1):k
             lu[r, j] = lu[r, j] - lu[c, j] * lu[r, c]
         end
     end
@@ -334,7 +365,7 @@ function _eigen_inverse(M::AbstractMatrix{Float64})
     for c in 1:k, j in 1:k
         b = X[c, j] * 1.0
         X[c, j] = b
-        for r in c+1:k
+        for r in (c + 1):k
             X[r, j] = X[r, j] - b * lu[r, c]
         end
     end
@@ -344,7 +375,7 @@ function _eigen_inverse(M::AbstractMatrix{Float64})
         for j in 1:k
             X[i, j] = X[i, j] * a
             b = X[i, j]
-            for r in 1:i-1
+            for r in 1:(i - 1)
                 X[r, j] = X[r, j] - b * lu[r, i]
             end
         end
@@ -371,15 +402,20 @@ function _eigen_llt_lower(M::AbstractMatrix{Float64})
     return L
 end
 
-@noinline _throw_llt(M) = throw(StochTreeInvalidState(
-    "the posterior covariance of a leaf is not positive definite in the engine's arithmetic " *
-    "($(repr(M))); the engine's Cholesky factor would be undefined there"))
+@noinline _throw_llt(M) = throw(
+    StochTreeInvalidState(
+        "the posterior covariance of a leaf is not positive definite in the engine's arithmetic " *
+            "($(repr(M))); the engine's Cholesky factor would be undefined there"
+    )
+)
 
 # ─── Multivariate kernels (src/leaf_model.cpp) ───────────────────────────
 
 # Sigma0^-1 + XtWX / sigma2, then its inverse.
-function _stochtree_mv_precision_inverse(model::StochTreeMultivariateLeaf,
-    stat::StochTreeMultivariateStat, sigma2::Float64)
+function _stochtree_mv_precision_inverse(
+        model::StochTreeMultivariateLeaf,
+        stat::StochTreeMultivariateStat, sigma2::Float64
+    )
     inner = _eigen_inverse(model.sigma0) .+ stat.XtWX ./ sigma2
     return _eigen_inverse(inner)
 end
@@ -393,8 +429,10 @@ regression, up to the terms that cancel in a ratio:
 with `a = ytWX / sigma2`, in Eigen's order of operations. One `log` call.
 `tau` is not used.
 """
-function stochtree_log_marginal(profile::StochTree, model::StochTreeMultivariateLeaf,
-    ::Float64, stat::StochTreeMultivariateStat, sigma2::Float64)
+function stochtree_log_marginal(
+        profile::StochTree, model::StochTreeMultivariateLeaf,
+        ::Float64, stat::StochTreeMultivariateStat, sigma2::Float64
+    )
     k = leaf_dimension(model)
     product = _eigen_lazy_product(model.fused, model.sigma0, stat.XtWX)
     M = Matrix{Float64}(undef, k, k)
@@ -412,8 +450,10 @@ function stochtree_log_marginal(profile::StochTree, model::StochTreeMultivariate
     return -0.5 * strict_log(profile.math, determinant) + 0.5 * quadratic
 end
 
-stochtree_log_marginal(profile::StochTree, ::Union{StochTreeConstantLeaf,StochTreeUnivariateLeaf},
-    tau::Float64, stat::StochTreeSuffStat, sigma2::Float64) =
+stochtree_log_marginal(
+    profile::StochTree, ::Union{StochTreeConstantLeaf, StochTreeUnivariateLeaf},
+    tau::Float64, stat::StochTreeSuffStat, sigma2::Float64
+) =
     stochtree_log_marginal(profile, tau, stat, sigma2)
 
 """
@@ -423,8 +463,10 @@ Mean and covariance of the conditional distribution of a leaf vector:
 `V * a'` and `V`, with `V = (Sigma0^-1 + XtWX / sigma2)^-1` and
 `a = ytWX / sigma2`, in Eigen's order of operations.
 """
-function stochtree_mv_leaf_posterior(model::StochTreeMultivariateLeaf,
-    stat::StochTreeMultivariateStat, sigma2::Float64)
+function stochtree_mv_leaf_posterior(
+        model::StochTreeMultivariateLeaf,
+        stat::StochTreeMultivariateStat, sigma2::Float64
+    )
     V = _stochtree_mv_precision_inverse(model, stat, sigma2)
     a = reshape(stat.ytWX ./ sigma2, :, 1)
     mean = vec(_eigen_lazy_product(model.fused, V, a))
@@ -439,8 +481,10 @@ order): the Cholesky factor `L` of the lower triangle of `covariance`, then
 `mean + L * z` with Eigen's matrix-vector product, one packet of two rows
 accumulated column by column with a multiply-add.
 """
-function stochtree_mv_normal(model::StochTreeMultivariateLeaf, mean::AbstractVector{Float64},
-    covariance::AbstractMatrix{Float64}, z::AbstractVector{Float64})
+function stochtree_mv_normal(
+        model::StochTreeMultivariateLeaf, mean::AbstractVector{Float64},
+        covariance::AbstractMatrix{Float64}, z::AbstractVector{Float64}
+    )
     L = _eigen_llt_lower(covariance)
     out = Vector{Float64}(undef, length(mean))
     for i in eachindex(mean)
@@ -456,9 +500,11 @@ end
 # ─── Leaf draws and predictions ──────────────────────────────────────────
 
 # Draw the parameter of every leaf of `t`, in the order of the leaf list.
-function _stochtree_draw_leaves!(t::StochTreeTree,
-    model::Union{StochTreeConstantLeaf,StochTreeUnivariateLeaf},
-    residual::Vector{Float64}, tau::Float64, sigma2::Float64, source::VariateSource)
+function _stochtree_draw_leaves!(
+        t::StochTreeTree,
+        model::Union{StochTreeConstantLeaf, StochTreeUnivariateLeaf},
+        residual::Vector{Float64}, tau::Float64, sigma2::Float64, source::VariateSource
+    )
     for leaf in t.leaves
         stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, leaf))
         mean, variance = stochtree_leaf_posterior(tau, stat, sigma2)
@@ -467,8 +513,10 @@ function _stochtree_draw_leaves!(t::StochTreeTree,
     return t
 end
 
-function _stochtree_draw_leaves!(t::StochTreeTree, model::StochTreeMultivariateLeaf,
-    residual::Vector{Float64}, ::Float64, sigma2::Float64, source::VariateSource)
+function _stochtree_draw_leaves!(
+        t::StochTreeTree, model::StochTreeMultivariateLeaf,
+        residual::Vector{Float64}, ::Float64, sigma2::Float64, source::VariateSource
+    )
     k = leaf_dimension(model)
     for leaf in t.leaves
         stat = stochtree_node_stats(model, residual, t.indices, _node_range(t, leaf))
@@ -483,10 +531,14 @@ end
 # zero over the basis columns.
 @inline _stochtree_leaf_prediction(t::StochTreeTree, ::StochTreeConstantLeaf, leaf, i) =
     t.tree.value[leaf]
-@inline _stochtree_leaf_prediction(t::StochTreeTree, model::StochTreeUnivariateLeaf, leaf,
-    i) = 0.0 + t.tree.value[leaf] * model.basis[i]
-@inline function _stochtree_leaf_prediction(t::StochTreeTree,
-    model::StochTreeMultivariateLeaf, leaf, i)
+@inline _stochtree_leaf_prediction(
+    t::StochTreeTree, model::StochTreeUnivariateLeaf, leaf,
+    i
+) = 0.0 + t.tree.value[leaf] * model.basis[i]
+@inline function _stochtree_leaf_prediction(
+        t::StochTreeTree,
+        model::StochTreeMultivariateLeaf, leaf, i
+    )
     prediction = 0.0
     for c in axes(model.basis, 2)
         prediction += t.vectors[c, leaf] * model.basis[i, c]
@@ -496,9 +548,11 @@ end
 
 # The end of a tree update: store each observation's new prediction, add its
 # change to the running forest prediction and subtract it from the residual.
-function _stochtree_update_predictions!(t::StochTreeTree, model::StochTreeLeafModel,
-    residual::Vector{Float64}, tree_prediction::AbstractVector{Float64},
-    forest_prediction::Vector{Float64})
+function _stochtree_update_predictions!(
+        t::StochTreeTree, model::StochTreeLeafModel,
+        residual::Vector{Float64}, tree_prediction::AbstractVector{Float64},
+        forest_prediction::Vector{Float64}
+    )
     for leaf in t.leaves
         for position in _node_range(t, leaf)
             i = t.indices[position]
@@ -517,8 +571,10 @@ function _stochtree_set_root!(t::StochTreeTree, ::StochTreeLeafModel, value::Flo
     t.tree.value[ROOT_NODE] = value
     return t
 end
-function _stochtree_set_root!(t::StochTreeTree, model::StochTreeMultivariateLeaf,
-    value::Float64)
+function _stochtree_set_root!(
+        t::StochTreeTree, model::StochTreeMultivariateLeaf,
+        value::Float64
+    )
     t.vectors[:, ROOT_NODE] .= value
     return t
 end

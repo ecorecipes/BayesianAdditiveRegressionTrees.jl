@@ -19,8 +19,8 @@ const CFB_SIGNATURE = UInt8[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]
 const END_OF_CHAIN = 0xFFFFFFFE
 const FREE_SECT = 0xFFFFFFFF
 
-u16(b, i) = UInt16(b[i]) | UInt16(b[i+1]) << 8
-u32(b, i) = UInt32(b[i]) | UInt32(b[i+1]) << 8 | UInt32(b[i+2]) << 16 | UInt32(b[i+3]) << 24
+u16(b, i) = UInt16(b[i]) | UInt16(b[i + 1]) << 8
+u32(b, i) = UInt32(b[i]) | UInt32(b[i + 1]) << 8 | UInt32(b[i + 2]) << 16 | UInt32(b[i + 3]) << 24
 f64(b, i) = reinterpret(Float64, UInt64(u32(b, i)) | UInt64(u32(b, i + 4)) << 32)
 
 "The bytes of the stream called `name` (or one of `names`) in a compound file."
@@ -38,7 +38,7 @@ function cfb_stream(bytes::Vector{UInt8}, names)
     sector(s) = begin
         start = (Int(s) + 1) * ssz + 1
         start + ssz - 1 <= length(bytes) || error("sector $s lies outside the file")
-        view(bytes, start:start+ssz-1)
+        view(bytes, start:(start + ssz - 1))
     end
     # The FAT sectors: 109 in the header, the rest in a DIFAT chain.
     fat_sectors = UInt32[]
@@ -51,7 +51,7 @@ function cfb_stream(bytes::Vector{UInt8}, names)
     for _ in 1:ndifat
         (d == END_OF_CHAIN || d == FREE_SECT) && break
         sec = sector(d)
-        for k in 0:(ssz÷4-2)
+        for k in 0:(ssz ÷ 4 - 2)
             s = u32(sec, 4k + 1)
             s == FREE_SECT || push!(fat_sectors, s)
         end
@@ -61,7 +61,7 @@ function cfb_stream(bytes::Vector{UInt8}, names)
     fat = UInt32[]
     for s in fat_sectors
         sec = sector(s)
-        for k in 0:(ssz÷4-1)
+        for k in 0:(ssz ÷ 4 - 1)
             push!(fat, u32(sec, 4k + 1))
         end
     end
@@ -74,16 +74,16 @@ function cfb_stream(bytes::Vector{UInt8}, names)
             push!(seen, s)
             Int(s) + 1 <= length(fat) || error("sector $s outside the FAT")
             append!(out, sector(s))
-            s = fat[Int(s)+1]
+            s = fat[Int(s) + 1]
         end
         return out
     end
     dir = chain(first_dir)
-    for off in 0:128:(length(dir)-128)
+    for off in 0:128:(length(dir) - 128)
         namelen = Int(u16(dir, off + 0x40 + 1))
         namelen < 2 && continue
-        name = transcode(String, [u16(dir, off + 2k + 1) for k in 0:(namelen÷2-2)])
-        dir[off+0x42+1] == 0x02 || continue          # a stream
+        name = transcode(String, [u16(dir, off + 2k + 1) for k in 0:(namelen ÷ 2 - 2)])
+        dir[off + 0x42 + 1] == 0x02 || continue          # a stream
         name in names || continue
         start = u32(dir, off + 0x74 + 1)
         size = Int(u32(dir, off + 0x78 + 1))
@@ -97,13 +97,13 @@ end
 
 # BIFF8 records as (type, payload) pairs.
 function records(stream::Vector{UInt8})
-    out = Tuple{UInt16,Vector{UInt8}}[]
+    out = Tuple{UInt16, Vector{UInt8}}[]
     i = 1
     while i + 3 <= length(stream)
         type = u16(stream, i)
         len = Int(u16(stream, i + 2))
         i + 3 + len <= length(stream) || error("a BIFF record overruns the stream")
-        push!(out, (type, stream[i+4:i+3+len]))
+        push!(out, (type, stream[(i + 4):(i + 3 + len)]))
         i += 4 + len
     end
     return out
@@ -129,7 +129,7 @@ function shared_strings(segments::Vector{Vector{UInt8}})
             pos > length(segments[seg]) && (seg += 1; pos = 1)
             seg <= length(segments) || error("SST ends early")
             k = min(n, length(segments[seg]) - pos + 1)
-            append!(out, segments[seg][pos:pos+k-1])
+            append!(out, segments[seg][pos:(pos + k - 1)])
             pos += k
             n -= k
         end
@@ -181,14 +181,14 @@ function read_first_sheet(bytes::Vector{UInt8})
     recs = records(stream)
     isempty(recs) || recs[1][1] == 0x0809 || error("the stream does not start with a BOF record")
     sst = String[]
-    cells = Dict{Tuple{Int,Int},Union{Float64,String}}()
+    cells = Dict{Tuple{Int, Int}, Union{Float64, String}}()
     i = 1
     # Workbook globals: collect the SST.
     while i <= length(recs)
         type, data = recs[i]
         if type == 0x00FC
             segments = [data]
-            while i + 1 <= length(recs) && recs[i+1][1] == 0x003C
+            while i + 1 <= length(recs) && recs[i + 1][1] == 0x003C
                 i += 1
                 push!(segments, recs[i][2])
             end
@@ -221,7 +221,7 @@ function read_first_sheet(bytes::Vector{UInt8})
         elseif type == 0x00FD                  # LABELSST
             index = Int(u32(d, 7))
             index < length(sst) || error("LABELSST index outside the SST")
-            cells[(Int(u16(d, 1)), Int(u16(d, 3)))] = sst[index+1]
+            cells[(Int(u16(d, 1)), Int(u16(d, 3)))] = sst[index + 1]
         elseif type == 0x0006                  # FORMULA: only a cached number
             u16(d, 13) == 0xFFFF && error("a formula cell holds a non-numeric result")
             cells[(Int(u16(d, 1)), Int(u16(d, 3)))] = f64(d, 7)

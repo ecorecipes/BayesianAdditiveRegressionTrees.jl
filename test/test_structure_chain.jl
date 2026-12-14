@@ -47,8 +47,10 @@ function m2_chain_batch_means(support, index, seed)
     current = index[tree_key(state.tree)]
     for batch in 1:M2_BATCHES
         for _ in 1:M2_BATCH_LENGTH
-            _, accepted = structure_step!(rng, state, workspace, support.data, support.prior,
-                support.proposal, support.r, support.v, support.tau2)
+            _, accepted = structure_step!(
+                rng, state, workspace, support.data, support.prior,
+                support.proposal, support.r, support.v, support.tau2
+            )
             if accepted
                 naccepted += 1
                 current = index[tree_key(state.tree)]
@@ -65,13 +67,15 @@ end
     for support in supports
         @testset "$(support.name)" begin
             trees = first.(TreeReference.enumerate_trees(support.reference))
-            kernel = TreeReference.kernel(support.reference, trees, support.r, support.v,
+            kernel = TreeReference.kernel(
+                support.reference, trees, support.r, support.v,
                 support.tau2; grow_weight = support.grow_weight,
-                prune_weight = support.prune_weight)
+                prune_weight = support.prune_weight
+            )
             exact = TreeReference.posterior(kernel.logprior, kernel.loglik).probabilities
             # The batch length is far beyond the correlation time.
             moduli = sort(abs.(eigvals(kernel.P)); rev = true)
-            @test isapprox(moduli[1], 1.0; atol = 1e-12)
+            @test isapprox(moduli[1], 1.0; atol = 1.0e-12)
             @test moduli[2] <= 0.99
 
             for seed in 1:4
@@ -79,7 +83,7 @@ end
                 @test validate_state(state, support.data, support.prior, support.r)
                 @test naccepted > 1000
                 frequencies = vec(sum(batch_means; dims = 1)) ./ M2_BATCHES
-                @test isapprox(sum(frequencies), 1.0; atol = 1e-12)
+                @test isapprox(sum(frequencies), 1.0; atol = 1.0e-12)
                 for i in eachindex(exact)
                     deviations = batch_means[:, i] .- frequencies[i]
                     mcse = sqrt(sum(abs2, deviations) / (M2_BATCHES - 1) / M2_BATCHES)

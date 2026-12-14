@@ -49,8 +49,10 @@ include(joinpath(@__DIR__, "softbart_addendum1_equivalence.jl"))
 const M = SoftAddendum1Equivalence
 const B = BayesianAdditiveRegressionTrees
 const WORKLOAD = "sb_tree_prior"
-const CHECKED = ["sb_control", "sb_weights", "sb_bandwidth_rate", "forest_ntrees",
-    "embedded_weighted", "gs"]
+const CHECKED = [
+    "sb_control", "sb_weights", "sb_bandwidth_rate", "forest_ntrees",
+    "embedded_weighted", "gs",
+]
 const BUDGET = 2 * 3600.0
 const RESULTS = joinpath(@__DIR__, "results")
 
@@ -80,7 +82,8 @@ function package_chain(c::Int, planname::String, dir::String)
     # The settings of run_package's bart_soft call for this workload; chain c
     # of bart_soft(...; seed = seed_label, nchains) is the stream of
     # SoftSampler(...; seed = seed_label, chain = c, sparse_start = nburn ÷ 2 + 1).
-    s = SoftSampler(data.X, ys; ntrees = T, alpha = Float64(m["gamma"]),
+    s = SoftSampler(
+        data.X, ys; ntrees = T, alpha = Float64(m["gamma"]),
         beta = Float64(m["beta"]), width = Float64(m["width"]),
         bandwidth_rate = Float64(m["tau_rate"]), update_bandwidth = m["update_tau"],
         sparse = true, sigma_hat = M.sigma_hat(data), sigma_mu = Float64(m["sigma_mu"]),
@@ -88,7 +91,8 @@ function package_chain(c::Int, planname::String, dir::String)
         temperature = Float64(m["temperature"]), update_alpha = m["update_gamma"],
         update_beta = m["update_beta"], update_bandwidth_rate = m["update_tau_mean"],
         update_sigma_mu = true, proposal_max_leaves = 256, seed = seed_label, chain = c,
-        sparse_start = nburn ÷ 2 + 1)
+        sparse_start = nburn ÷ 2 + 1
+    )
     out = Matrix{Float64}(undef, nsave, nq + 4 + P)
     progress = joinpath(dir, "package_progress_$c.txt")
     total = nburn + nthin * nsave
@@ -97,15 +101,17 @@ function package_chain(c::Int, planname::String, dir::String)
         if it % 1000 == 0 || it == total
             leaves = sum(B._soft_nleaves(t) for t in s.state.trees)
             open(progress, "w") do io
-                println(io, it, '\t', round(time() - t0; digits = 1), '\t', leaves, '\t',
+                println(
+                    io, it, '\t', round(time() - t0; digits = 1), '\t', leaves, '\t',
                     s.state.alpha, '\t', s.state.beta, '\t',
-                    sum(values(proposal_cap_events(s)); init = 0))
+                    sum(values(proposal_cap_events(s)); init = 0)
+                )
             end
         end
         if it > nburn && (it - nburn) % nthin == 0
             d = (it - nburn) ÷ nthin
             out[d, 1:nq] = predict(s, data.probes)
-            out[d, nq+1] = B.sigma(s)
+            out[d, nq + 1] = B.sigma(s)
             counts = zeros(Int, P)
             leaves = 0
             for t in s.state.trees
@@ -114,14 +120,16 @@ function package_chain(c::Int, planname::String, dir::String)
                 end
                 leaves += B._soft_nleaves(t)
             end
-            out[d, nq+2] = leaves
-            out[d, nq+3:nq+2+P] = counts
-            out[d, nq+3+P] = s.state.alpha
-            out[d, nq+4+P] = s.state.beta
+            out[d, nq + 2] = leaves
+            out[d, (nq + 3):(nq + 2 + P)] = counts
+            out[d, nq + 3 + P] = s.state.alpha
+            out[d, nq + 4 + P] = s.state.beta
         end
     end
-    header = vcat(["probe_$q" for q in 1:nq], ["sigma", "nleaves"], ["count_$j" for j in 1:P],
-        ["alpha", "beta"])
+    header = vcat(
+        ["probe_$q" for q in 1:nq], ["sigma", "nleaves"], ["count_$j" for j in 1:P],
+        ["alpha", "beta"]
+    )
     open(joinpath(dir, "package_draws_$c.tsv"), "w") do io
         println(io, join(header, '\t'))
         for row in eachrow(out)
@@ -129,12 +137,18 @@ function package_chain(c::Int, planname::String, dir::String)
         end
     end
     open(joinpath(dir, "package_chain_$c.json"), "w") do io
-        JSON.print(io, Dict("chain" => c, "seconds" => round(time() - t0; digits = 1),
-            "iterations" => total,
-            "proposal_cap_events" => Dict(String(k) => v for (k, v) in proposal_cap_events(s)),
-            "acceptance" => Dict(String(k) => (s.state.proposed[k], s.state.accepted[k])
-                for k in keys(s.state.proposed)),
-            "blas_threads" => BLAS.get_num_threads(), "julia_threads" => Threads.nthreads()), 1)
+        JSON.print(
+            io, Dict(
+                "chain" => c, "seconds" => round(time() - t0; digits = 1),
+                "iterations" => total,
+                "proposal_cap_events" => Dict(String(k) => v for (k, v) in proposal_cap_events(s)),
+                "acceptance" => Dict(
+                    String(k) => (s.state.proposed[k], s.state.accepted[k])
+                        for k in keys(s.state.proposed)
+                ),
+                "blas_threads" => BLAS.get_num_threads(), "julia_threads" => Threads.nthreads()
+            ), 1
+        )
     end
     return nothing
 end
@@ -146,9 +160,15 @@ function package_series(data, dir, chains)
     P = size(data.X, 2)
     nq = size(data.probes, 1)
     files = [OracleRunner.read_tsv(joinpath(dir, "package_draws_$c.tsv")) for c in chains]
-    col(name) = permutedims(reduce(hcat, [values[:, findfirst(==(name), header)]
-        for (header, values) in files]))
-    series = Dict{String,Matrix{Float64}}()
+    col(name) = permutedims(
+        reduce(
+            hcat, [
+                values[:, findfirst(==(name), header)]
+                    for (header, values) in files
+            ]
+        )
+    )
+    series = Dict{String, Matrix{Float64}}()
     for q in 1:nq
         series["f(probe $q)"] = col("probe_$q") ./ u
     end
@@ -171,9 +191,9 @@ end
 # Run `start(c)` for every chain, at most `slots` at a time, each stopped at
 # `budget` seconds. Returns one record per chain.
 function scheduled(start, chains, slots, budget, label; progress = c -> nothing)
-    records = Dict{Int,Dict{String,Any}}()
+    records = Dict{Int, Dict{String, Any}}()
     queue = collect(chains)
-    running = Dict{Int,Any}()
+    running = Dict{Int, Any}()
     while !isempty(queue) || !isempty(running)
         while length(running) < slots && !isempty(queue)
             c = popfirst!(queue)
@@ -184,24 +204,32 @@ function scheduled(start, chains, slots, budget, label; progress = c -> nothing)
         for (c, job) in collect(running)
             elapsed = time() - job.t0
             if process_exited(job.process)
-                records[c] = Dict{String,Any}("chain" => c, "started" => job.started,
+                records[c] = Dict{String, Any}(
+                    "chain" => c, "started" => job.started,
                     "finished" => now_utc(), "seconds" => round(elapsed; digits = 1),
                     "completed" => success(job.process),
                     "status" => success(job.process) ? "completed" : "process_error",
-                    "exit_code" => job.process.exitcode)
+                    "exit_code" => job.process.exitcode
+                )
                 delete!(running, c)
-                println(stderr, label, " chain ", c, " ", records[c]["status"], " after ",
-                    records[c]["seconds"], " s")
+                println(
+                    stderr, label, " chain ", c, " ", records[c]["status"], " after ",
+                    records[c]["seconds"], " s"
+                )
             elseif elapsed > budget
                 kill(job.process)
                 wait(job.process)
-                records[c] = Dict{String,Any}("chain" => c, "started" => job.started,
+                records[c] = Dict{String, Any}(
+                    "chain" => c, "started" => job.started,
                     "stopped" => now_utc(), "seconds" => round(elapsed; digits = 1),
                     "completed" => false, "status" => "not_completed (budget)",
-                    "at_stop" => progress(c))
+                    "at_stop" => progress(c)
+                )
                 delete!(running, c)
-                println(stderr, label, " chain ", c, " stopped at the budget after ",
-                    records[c]["seconds"], " s")
+                println(
+                    stderr, label, " chain ", c, " stopped at the budget after ",
+                    records[c]["seconds"], " s"
+                )
             end
         end
     end
@@ -212,9 +240,11 @@ function package_progress(dir, c)
     path = joinpath(dir, "package_progress_$c.txt")
     isfile(path) || return nothing
     f = split(strip(read(path, String)), '\t')
-    return Dict("iteration" => parse(Int, f[1]), "seconds" => parse(Float64, f[2]),
+    return Dict(
+        "iteration" => parse(Int, f[1]), "seconds" => parse(Float64, f[2]),
         "forest_leaves" => parse(Int, f[3]), "alpha" => parse(Float64, f[4]),
-        "beta" => parse(Float64, f[5]), "cap_events" => parse(Int, f[6]))
+        "beta" => parse(Float64, f[5]), "cap_events" => parse(Int, f[6])
+    )
 end
 
 function run_both(planname, dir, budget, slots)
@@ -231,15 +261,22 @@ function run_both(planname, dir, budget, slots)
     julia = joinpath(Sys.BINDIR, Base.julia_exename())
     project = Base.active_project()
     script = @__FILE__
-    start_package(c) = Base.run(pipeline(ignorestatus(
-            `$julia --startup-file=no -t 1 --project=$project $script chain $c --plan $planname --dir $dir`);
-        stdout = joinpath(dir, "package_log_$c.txt"), stderr = joinpath(dir, "package_log_$c.txt"));
-        wait = false)
+    start_package(c) = Base.run(
+        pipeline(
+            ignorestatus(
+                `$julia --startup-file=no -t 1 --project=$project $script chain $c --plan $planname --dir $dir`
+            );
+            stdout = joinpath(dir, "package_log_$c.txt"), stderr = joinpath(dir, "package_log_$c.txt")
+        );
+        wait = false
+    )
     start_engine(c) = M.launch_engine(edir, c, c).process
     t0 = time()
     started = now_utc()
-    tp = Threads.@spawn scheduled(start_package, chains, slots, budget, "package";
-        progress = c -> package_progress(dir, c))
+    tp = Threads.@spawn scheduled(
+        start_package, chains, slots, budget, "package";
+        progress = c -> package_progress(dir, c)
+    )
     te = Threads.@spawn scheduled(start_engine, chains, slots, budget, "engine")
     precs, erecs = fetch(tp), fetch(te)
     for r in precs
@@ -249,13 +286,15 @@ function run_both(planname, dir, budget, slots)
         r["acceptance"] = info["acceptance"]
         r["sampling_seconds"] = info["seconds"]
     end
-    record = Dict{String,Any}("workload" => WORKLOAD, "plan" => planname,
+    record = Dict{String, Any}(
+        "workload" => WORKLOAD, "plan" => planname,
         "seed_label" => seed_label, "chains" => plan["chains"], "burn" => plan["burn"],
         "thin" => plan["thin"], "nsave" => plan["nsave"], "data_sha256" => data.digest,
         "budget_seconds" => budget, "slots_per_side" => slots, "started" => started,
         "wall_seconds" => round(time() - t0; digits = 1),
         "package_chains" => precs, "engine_chains" => erecs,
-        "package_commit" => strip(read(`git -C $(@__DIR__) rev-parse --short HEAD`, String)))
+        "package_commit" => strip(read(`git -C $(@__DIR__) rev-parse --short HEAD`, String))
+    )
     open(joinpath(dir, "run.json"), "w") do io
         JSON.print(io, record, 1)
     end
@@ -287,11 +326,13 @@ function check(planname, dir)
         b, _, capsb = M.run_package(data, plan, seed_label; proposal_max_leaves = nothing)
         tb = time() - t
         identical = keys(a) == keys(b) && all(a[k] == b[k] for k in keys(a))
-        row = Dict{String,Any}("workload" => id, "proposal_cap_events" => caps,
+        row = Dict{String, Any}(
+            "workload" => id, "proposal_cap_events" => caps,
             "cap_events_total" => cap_total(caps), "unbounded_cap_events_total" => cap_total(capsb),
             "bitwise_equal_to_unbounded" => identical,
             "seconds_bounded" => round(ta; digits = 1),
-            "seconds_unbounded" => round(tb; digits = 1))
+            "seconds_unbounded" => round(tb; digits = 1)
+        )
         if haskey(previous, id)
             rows = previous[id]["comparisons"]["package_vs_engine"]["functionals"]
             mism = String[]
@@ -313,10 +354,14 @@ function check(planname, dir)
         println(stderr, "  ", row)
         push!(out, row)
         open(joinpath(dir, "check.json"), "w") do io
-            JSON.print(io, Dict("plan" => planname, "seed_label" => seed_label,
-                "threads" => Threads.nthreads(), "written" => now_utc(),
-                "package_commit" => strip(read(`git -C $(@__DIR__) rev-parse --short HEAD`, String)),
-                "workloads" => out), 1)
+            JSON.print(
+                io, Dict(
+                    "plan" => planname, "seed_label" => seed_label,
+                    "threads" => Threads.nthreads(), "written" => now_utc(),
+                    "package_commit" => strip(read(`git -C $(@__DIR__) rev-parse --short HEAD`, String)),
+                    "workloads" => out
+                ), 1
+            )
         end
     end
     return out
@@ -334,18 +379,20 @@ function assemble(planname, dir)
     pc, ec = done(run["package_chains"]), done(run["engine_chains"])
     nchains = Int(plan["chains"])
     all_done = length(pc) == nchains && length(ec) == nchains
-    observations(series) = Dict(name => OracleRunner._summary_dict(OracleRunner.summarize(x))
-        for (name, x) in series)
+    observations(series) = Dict(
+        name => OracleRunner._summary_dict(OracleRunner.summarize(x))
+            for (name, x) in series
+    )
     pkg = isempty(pc) ? nothing : package_series(data, dir, pc)
     eng = isempty(ec) ? nothing :
-          first(M.read_engine(data, plan, joinpath(dir, "engine"), ec, length(ec)))
-    result = Dict{String,Any}(run)
+        first(M.read_engine(data, plan, joinpath(dir, "engine"), ec, length(ec)))
+    result = Dict{String, Any}(run)
     result["package_completed_chains"] = pc
     result["engine_completed_chains"] = ec
     result["expected"] = Dict("amendment_2" => "inconclusive", "full" => entry["expected"]["full"])
     if all_done
-        margins = Dict{String,Any}(manifest["margins"])
-        policy = Dict{String,Any}(manifest["policy"])
+        margins = Dict{String, Any}(manifest["margins"])
+        policy = Dict{String, Any}(manifest["policy"])
         cmp = M.compare(pkg, eng, margins, policy)
         result["comparisons"] = Dict("package_vs_engine" => cmp)
         result["verdict"] = cmp["verdict"]
@@ -357,17 +404,20 @@ function assemble(planname, dir)
         result["observations"] = Dict(
             "package" => pkg === nothing ? nothing : observations(pkg),
             "softbart_completed_chains" => eng === nothing ? nothing : observations(eng),
-            "note" => "summaries of each side's completed chains, for the record only; not a comparison")
+            "note" => "summaries of each side's completed chains, for the record only; not a comparison"
+        )
     end
     checkpath = joinpath(dir, "check.json")
-    summary = Dict{String,Any}("manifest" => "test/reference/softbart-addendum1-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/softbart-addendum1-manifest.json",
         "amendment" => 2, "plan" => planname, "seed_label" => run["seed_label"],
         "written" => now_utc(), "julia" => string(VERSION), "engine" => "SoftBart 1.0.3",
         "results" => [result],
-        "zero_cap_check" => isfile(checkpath) ? JSON.parsefile(checkpath) : nothing)
+        "zero_cap_check" => isfile(checkpath) ? JSON.parsefile(checkpath) : nothing
+    )
     path = planname == "full_long" ?
-           joinpath(RESULTS, "summary-softbart-addendum1-full_long-amendment2.json") :
-           joinpath(dir, "summary.json")
+        joinpath(RESULTS, "summary-softbart-addendum1-full_long-amendment2.json") :
+        joinpath(dir, "summary.json")
     open(path, "w") do io
         JSON.print(io, summary, 1)
     end
@@ -386,13 +436,13 @@ function main(args)
     end
     while i <= length(args)
         if args[i] == "--plan"
-            planname = args[i+1]
+            planname = args[i + 1]
         elseif args[i] == "--budget"
-            budget = parse(Float64, args[i+1])
+            budget = parse(Float64, args[i + 1])
         elseif args[i] == "--slots"
-            slots = parse(Int, args[i+1])
+            slots = parse(Int, args[i + 1])
         elseif args[i] == "--dir"
-            dir = args[i+1]
+            dir = args[i + 1]
         else
             error("unknown option $(args[i])")
         end
@@ -400,7 +450,7 @@ function main(args)
     end
     dir === nothing &&
         (dir = joinpath(RESULTS, "records", "softbart-addendum1-amendment2", planname))
-    if command == "chain"
+    return if command == "chain"
         package_chain(chain, planname, dir)
     elseif command == "run"
         run_both(planname, dir, budget, slots)

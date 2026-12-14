@@ -66,10 +66,12 @@ end
 function rfx_record(st, scale, sigma, means)
     a, s = st.alpha[1], st.s[1]
     u = scale .* a .* vec(st.xi[1, :])
-    return Dict{String,Float64}("log|alpha|" => log(abs(a)), "log s" => log(s),
+    return Dict{String, Float64}(
+        "log|alpha|" => log(abs(a)), "log s" => log(s),
         "log(alpha^2 s)" => log(a^2 * s), "intercept 1" => u[1], "intercept 2" => u[2],
         "intercepts' mean" => mean(u), "sigma" => sigma, "mean, row 1" => means[1],
-        "mean, row 2" => means[2])
+        "mean, row 2" => means[2]
+    )
 end
 
 function forest_at(trees, bins, i)
@@ -82,8 +84,10 @@ end
 
 function run_arm(data, arm; seed)
     if MODEL == "rfx"
-        prep = B._rfx_prepare(hcat(data.X, data.z), data.y, data.g; nchains = NCH,
-            nburn = NBURN, nsave = NSAVE, seed, _rfx_scale_move = arm)
+        prep = B._rfx_prepare(
+            hcat(data.X, data.z), data.y, data.g; nchains = NCH,
+            nburn = NBURN, nsave = NSAVE, seed, _rfx_scale_move = arm
+        )
         prep.scale_move === arm || error("scale_move $(prep.scale_move)")
         res = B._run_chains(NCH) do c
             ch = B._rfx_new_chain(prep, c)
@@ -92,18 +96,26 @@ function run_arm(data, arm; seed)
             end
             s = ch.sampler
             tr = s.data.transform
-            [begin
-                B._rfx_sweep!(ch)
-                means = [Float64(tr.offset) + ch.scale * (forest_at(s.trees, s.data.bins, i) +
-                         ch.effects[i]) for i in 1:2]
-                rfx_record(ch.st, ch.scale, ch.scale * sqrt(Float64(s.sigma2)), means)
-            end for _ in 1:NSAVE]
+            [
+                begin
+                    B._rfx_sweep!(ch)
+                    means = [
+                        Float64(tr.offset) + ch.scale * (
+                            forest_at(s.trees, s.data.bins, i) +
+                                ch.effects[i]
+                        ) for i in 1:2
+                    ]
+                    rfx_record(ch.st, ch.scale, ch.scale * sqrt(Float64(s.sigma2)), means)
+                end for _ in 1:NSAVE
+            ]
         end
         return prep.scale_move, res
     else
-        prep = B._bcf_prepare(data.X, data.z, data.y; propensity = data.pihat,
+        prep = B._bcf_prepare(
+            data.X, data.z, data.y; propensity = data.pihat,
             groups = data.g, nchains = NCH, nburn = NBURN, nsave = NSAVE, seed,
-            _rfx_scale_move = arm)
+            _rfx_scale_move = arm
+        )
         prep.rfx_scale_move === arm || error("rfx_scale_move $(prep.rfx_scale_move)")
         res = B._run_chains(NCH) do c
             ch = B._bcf_new_chain(prep, c)
@@ -111,47 +123,67 @@ function run_arm(data, arm; seed)
                 B._bcf_sweep!(ch)
             end
             off = Float64(ch.mu.data.transform.offset)
-            [begin
-                B._bcf_sweep!(ch)
-                # The mean at a row: mu(x) + b'(tau_0 + tau(x)) + random effect.
-                means = [off + ch.scale * (Float64(ch.mu.target[i] - ch.mu.residual[i]) +
-                         ch.tau_fit[i] + ch.rfx_fit[i]) for i in 1:2]
-                rfx_record(ch.rfx, ch.scale, ch.scale * sqrt(Float64(ch.mu.sigma2)), means)
-            end for _ in 1:NSAVE]
+            [
+                begin
+                    B._bcf_sweep!(ch)
+                    # The mean at a row: mu(x) + b'(tau_0 + tau(x)) + random effect.
+                    means = [
+                        off + ch.scale * (
+                            Float64(ch.mu.target[i] - ch.mu.residual[i]) +
+                                ch.tau_fit[i] + ch.rfx_fit[i]
+                        ) for i in 1:2
+                    ]
+                    rfx_record(ch.rfx, ch.scale, ch.scale * sqrt(Float64(ch.mu.sigma2)), means)
+                end for _ in 1:NSAVE
+            ]
         end
         return prep.rfx_scale_move, res
     end
 end
 
-const ORDER = ["log|alpha|", "log s", "log(alpha^2 s)", "intercept 1", "intercept 2",
-    "intercepts' mean", "sigma", "mean, row 1", "mean, row 2"]
+const ORDER = [
+    "log|alpha|", "log s", "log(alpha^2 s)", "intercept 1", "intercept 2",
+    "intercepts' mean", "sigma", "mean, row 1", "mean, row 2",
+]
 
 function report(label, res, secs)
     println("\n=== ", label, "  (", round(secs; digits = 1), " s wall)")
-    @printf("%-18s %8s %8s %8s %8s %8s %9s %8s\n", "functional", "bulk/1k", "min/1k",
-        "tail/1k", "min/1k", "R-hat", "mean", "sd")
-    rows = Dict{String,Any}[]
+    @printf(
+        "%-18s %8s %8s %8s %8s %8s %9s %8s\n", "functional", "bulk/1k", "min/1k",
+        "tail/1k", "min/1k", "R-hat", "mean", "sd"
+    )
+    rows = Dict{String, Any}[]
     for name in ORDER
         x = reduce(hcat, [[d[name] for d in chain] for chain in res])
         bulk = [ess(reshape(x[:, c], :, 1, 1); kind = :bulk)[1] for c in 1:NCH] .*
-               (1000 / NSAVE)
+            (1000 / NSAVE)
         tail = [ess(reshape(x[:, c], :, 1, 1); kind = :tail)[1] for c in 1:NCH] .*
-               (1000 / NSAVE)
+            (1000 / NSAVE)
         r = rhat(reshape(x, NSAVE, NCH, 1); kind = :rank)[1]
-        @printf("%-18s %8.1f %8.1f %8.1f %8.1f %8.4f %9.4f %8.4f\n", name, mean(bulk),
-            minimum(bulk), mean(tail), minimum(tail), r, mean(x), std(x))
-        push!(rows, Dict{String,Any}("functional" => name, "bulk_per_1k_mean" => mean(bulk),
-            "bulk_per_1k_min" => minimum(bulk), "tail_per_1k_mean" => mean(tail),
-            "tail_per_1k_min" => minimum(tail), "rhat" => r, "mean" => mean(x),
-            "sd" => std(x), "chain_means" => vec(mean(x; dims = 1))))
+        @printf(
+            "%-18s %8.1f %8.1f %8.1f %8.1f %8.4f %9.4f %8.4f\n", name, mean(bulk),
+            minimum(bulk), mean(tail), minimum(tail), r, mean(x), std(x)
+        )
+        push!(
+            rows, Dict{String, Any}(
+                "functional" => name, "bulk_per_1k_mean" => mean(bulk),
+                "bulk_per_1k_min" => minimum(bulk), "tail_per_1k_mean" => mean(tail),
+                "tail_per_1k_min" => minimum(tail), "rhat" => r, "mean" => mean(x),
+                "sd" => std(x), "chain_means" => vec(mean(x; dims = 1))
+            )
+        )
     end
     flush(stdout)
-    return Dict{String,Any}("arm" => label, "seconds" => secs, "rows" => rows,
-        "threads" => Threads.nthreads())
+    return Dict{String, Any}(
+        "arm" => label, "seconds" => secs, "rows" => rows,
+        "threads" => Threads.nthreads()
+    )
 end
 
-println("model ", MODEL, ", G = ", G, "; julia threads: ", Threads.nthreads(), "; ", NCH,
-    " chains x ", NSAVE, " kept after ", NBURN)
+println(
+    "model ", MODEL, ", G = ", G, "; julia threads: ", Threads.nthreads(), "; ", NCH,
+    " chains x ", NSAVE, " kept after ", NBURN
+)
 flush(stdout)
 data = simulate(1000, G)
 results = Any[]
@@ -160,7 +192,11 @@ for arm in ARMS
     t = @elapsed recorded, res = run_arm(data, arm; seed = 1000 * G + 5)
     push!(results, report("$MODEL, G = $G, _rfx_scale_move = $(repr(recorded))", res, t))
 end
-open(joinpath(OUT, SMOKE ? "mixing_$(MODEL)_G$(G)_smoke.json" :
-                       "mixing_$(MODEL)_G$(G).json"), "w") do io
+open(
+    joinpath(
+        OUT, SMOKE ? "mixing_$(MODEL)_G$(G)_smoke.json" :
+            "mixing_$(MODEL)_G$(G).json"
+    ), "w"
+) do io
     JSON.print(io, results, 1)
 end

@@ -133,11 +133,15 @@ julia> small.nsweeps, validate_sampler(small)
 (5, true)
 ```
 """
-function grow_from_root!(sampler::BARTSampler, nsweeps::Integer = 1;
-    num_features_subsample = nothing, nosplit_penalty = 1.0)
+function grow_from_root!(
+        sampler::BARTSampler, nsweeps::Integer = 1;
+        num_features_subsample = nothing, nosplit_penalty = 1.0
+    )
     nsweeps >= 0 || throw(ArgumentError("nsweeps must be nonnegative, got $nsweeps"))
-    subsample = _check_features_subsample("num_features_subsample", num_features_subsample,
-        size(sampler.data.bins, 2))
+    subsample = _check_features_subsample(
+        "num_features_subsample", num_features_subsample,
+        size(sampler.data.bins, 2)
+    )
     penalty = _check_nosplit_penalty("nosplit_penalty", nosplit_penalty)
     _check_gfr_sampler(sampler)
     workspace = _GFRWorkspace(sampler.data; nosplit_penalty = penalty)
@@ -151,13 +155,20 @@ end
 # that run them also check before any chain starts.
 function _check_gfr_sampler(sampler::BARTSampler)
     prior = sampler.prior
-    prior.grid && throw(NotImplementedError("constraint_policy of grow_from_root!",
-        repr(prior.constraint_policy), ":local_legal_rule_prior"))
+    prior.grid && throw(
+        NotImplementedError(
+            "constraint_policy of grow_from_root!",
+            repr(prior.constraint_policy), ":local_legal_rule_prior"
+        )
+    )
     # The warm start is derived for a fixed leaf variance; a sampled one would
     # need its own derivation (design note provenance/sampled-leaf-variance).
-    _samples_leaf_variance(sampler.model) && throw(NotImplementedError(
-        "sample_leaf_scale with grow_from_root!",
-        "an InverseGammaLeafScale leaf prior", "a fixed leaf scale (sample_leaf_scale = false)"))
+    _samples_leaf_variance(sampler.model) && throw(
+        NotImplementedError(
+            "sample_leaf_scale with grow_from_root!",
+            "an InverseGammaLeafScale leaf prior", "a fixed leaf scale (sample_leaf_scale = false)"
+        )
+    )
     return nothing
 end
 
@@ -165,19 +176,28 @@ end
 # grow-from-root sweep is grown from.
 function _check_features_subsample(name::AbstractString, value, p::Integer)
     value === nothing && return nothing
-    (value isa Integer && !(value isa Bool)) || throw(ArgumentError(
-        "$name must be nothing or a positive integer, got $(repr(value))"))
-    1 <= value <= p || throw(ArgumentError(
-        "$name must be between 1 and the number of predictors ($p), got $value"))
+    (value isa Integer && !(value isa Bool)) || throw(
+        ArgumentError(
+            "$name must be nothing or a positive integer, got $(repr(value))"
+        )
+    )
+    1 <= value <= p || throw(
+        ArgumentError(
+            "$name must be between 1 and the number of predictors ($p), got $value"
+        )
+    )
     return Int(value)
 end
 
 # A subsample acts on grow-from-root sweeps only: refuse one given without
 # them rather than ignore it.
 function _check_subsample_needs_gfr(name::AbstractString, value, ngfr::Integer)
-    value === nothing || ngfr > 0 || throw(ArgumentError(
-        "$name applies to grow-from-root sweeps only and needs ngfr > 0, got " *
-        "$name = $(repr(value)) with ngfr = $ngfr"))
+    value === nothing || ngfr > 0 || throw(
+        ArgumentError(
+            "$name applies to grow-from-root sweeps only and needs ngfr > 0, got " *
+                "$name = $(repr(value)) with ngfr = $ngfr"
+        )
+    )
     return nothing
 end
 
@@ -194,8 +214,10 @@ end
 
 # The tree prior restricted to a subsample of `m` predictors, or `prior`
 # itself (and no random number drawn) when at most `m` have positive weight.
-function _gfr_subsample_prior(rng::AbstractRNG, prior::TreePrior, m::Int, p::Int,
-    scratch::Vector{Float64})
+function _gfr_subsample_prior(
+        rng::AbstractRNG, prior::TreePrior, m::Int, p::Int,
+        scratch::Vector{Float64}
+    )
     eligible = count(v -> _has_weight(prior, v), 1:p)
     eligible > m || return prior
     # `scratch[v]`: the weight of an undrawn eligible predictor relative to
@@ -236,10 +258,14 @@ function _gfr_subsample_prior(rng::AbstractRNG, prior::TreePrior, m::Int, p::Int
 end
 
 # The tree prior one tree of a sweep is grown under.
-@inline _gfr_tree_prior(::AbstractRNG, prior::TreePrior, ::Nothing, ::Int,
-    ::Vector{Float64}) = prior
-@inline _gfr_tree_prior(rng::AbstractRNG, prior::TreePrior, subsample::Int, p::Int,
-    scratch::Vector{Float64}) = _gfr_subsample_prior(rng, prior, subsample, p, scratch)
+@inline _gfr_tree_prior(
+    ::AbstractRNG, prior::TreePrior, ::Nothing, ::Int,
+    ::Vector{Float64}
+) = prior
+@inline _gfr_tree_prior(
+    rng::AbstractRNG, prior::TreePrior, subsample::Int, p::Int,
+    scratch::Vector{Float64}
+) = _gfr_subsample_prior(rng, prior, subsample, p, scratch)
 
 # A tree grown under a restricted prior has a partition that is legal under
 # the full one, but its flags (which nodes have a legal rule) are those of the
@@ -273,9 +299,11 @@ end
 function _GFRWorkspace(data::BARTData; nosplit_penalty::Real = 1.0)
     n, p = size(data.bins)
     ncodes = maximum(length, data.cutpoints; init = 0) + 1
-    return _GFRWorkspace(zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data),
+    return _GFRWorkspace(
+        zeros(Int32, p), zeros(Int32, p), _histogram_scratch(data),
         zeros(ncodes), zeros(ncodes), Int32[], Int32[], Float64[], Int32[],
-        Vector{Int32}(undef, n), Float64[], log(Float64(nosplit_penalty)))
+        Vector{Int32}(undef, n), Float64[], log(Float64(nosplit_penalty))
+    )
 end
 
 # The log weight of "no split" at a node whose split probability is `split`:
@@ -298,9 +326,12 @@ end
 # A multiplier other than one acts on grow-from-root sweeps only: refuse one
 # given without them rather than ignore it.
 function _check_penalty_needs_gfr(name::AbstractString, value::Float64, ngfr::Integer)
-    value == 1.0 || ngfr > 0 || throw(ArgumentError(
-        "$name applies to grow-from-root sweeps only and needs ngfr > 0, got " *
-        "$name = $value with ngfr = $ngfr"))
+    value == 1.0 || ngfr > 0 || throw(
+        ArgumentError(
+            "$name applies to grow-from-root sweeps only and needs ngfr > 0, got " *
+                "$name = $value with ngfr = $ngfr"
+        )
+    )
     return nothing
 end
 
@@ -312,8 +343,10 @@ end
 @inline _gfr_leaf_term(W::Float64, S::Float64, v::Float64, tau2::Float64) =
     -log1p(W * tau2 / v) / 2 + tau2 * S * S / (2 * v * (v + W * tau2))
 
-function _gfr_sweep!(sampler::BARTSampler{T}, workspace::_GFRWorkspace,
-    subsample::Union{Nothing,Int} = nothing) where {T}
+function _gfr_sweep!(
+        sampler::BARTSampler{T}, workspace::_GFRWorkspace,
+        subsample::Union{Nothing, Int} = nothing
+    ) where {T}
     _draw_latents!(sampler)
     r = sampler.residual
     v = sampler.sigma2
@@ -324,8 +357,10 @@ function _gfr_sweep!(sampler::BARTSampler{T}, workspace::_GFRWorkspace,
     for j in eachindex(sampler.trees)
         _restore_fit!(r, sampler.trees[j], weights)
         prior = _gfr_tree_prior(rng, sampler.prior, subsample, p, workspace.subsample_weights)
-        state = _gfr_tree(rng, sampler.data, prior, r, weights, Float64(v),
-            Float64(tau2), sampler.prior_only, workspace)
+        state = _gfr_tree(
+            rng, sampler.data, prior, r, weights, Float64(v),
+            Float64(tau2), sampler.prior_only, workspace
+        )
         state = _gfr_restate(state, sampler.data, prior, sampler.prior)
         refresh_leaf_stats!(state, r, weights)
         _draw_leaves!(rng, r, state, v, tau2, sampler.prior_only)
@@ -333,8 +368,10 @@ function _gfr_sweep!(sampler::BARTSampler{T}, workspace::_GFRWorkspace,
     end
     _draw_sigma2!(sampler)
     proposal_workspace = sampler.workspace
-    _update_split_state!(rng, sampler.split, sampler.trees, sampler.data.bins, sampler.prior,
-        proposal_workspace.legal_first, proposal_workspace.legal_count, proposal_workspace.hist)
+    _update_split_state!(
+        rng, sampler.split, sampler.trees, sampler.data.bins, sampler.prior,
+        proposal_workspace.legal_first, proposal_workspace.legal_count, proposal_workspace.hist
+    )
     sampler.nsweeps += 1
     sampler.sweeps_since_check += 1
     if sampler.check_every > 0 && sampler.sweeps_since_check >= sampler.check_every
@@ -345,14 +382,16 @@ end
 
 # Grow one tree from the root for the residual `r` and return its state. The
 # leaf statistics are not filled in.
-function _gfr_tree(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior, r::Vector{T},
-    weights::Vector{T}, v::Float64, tau2::Float64, prior_only::Bool,
-    ws::_GFRWorkspace) where {T}
+function _gfr_tree(
+        rng::AbstractRNG, data::BARTData{T}, prior::TreePrior, r::Vector{T},
+        weights::Vector{T}, v::Float64, tau2::Float64, prior_only::Bool,
+        ws::_GFRWorkspace
+    ) where {T}
     return _gfr_grow(rng, data, prior, _GFRGaussianKernel(r, weights, v, tau2, prior_only), ws)
 end
 
 # The constant Gaussian leaf of `_gfr_candidates!`, as a kernel of `_gfr_grow`.
-struct _GFRGaussianKernel{V<:AbstractVector,W<:AbstractVector}
+struct _GFRGaussianKernel{V <: AbstractVector, W <: AbstractVector}
     r::V
     weights::W
     v::Float64
@@ -360,15 +399,19 @@ struct _GFRGaussianKernel{V<:AbstractVector,W<:AbstractVector}
     prior_only::Bool
 end
 
-@inline _gfr_choose(rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
-    node::Integer, k::_GFRGaussianKernel, ws::_GFRWorkspace) =
+@inline _gfr_choose(
+    rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
+    node::Integer, k::_GFRGaussianKernel, ws::_GFRWorkspace
+) =
     _gfr_choose(rng, state, data, prior, node, k.r, k.weights, k.v, k.tau2, k.prior_only, ws)
 
 # Grow one tree from the root, drawing at every node among the options whose
 # weights `kernel` gives (`_gfr_choose`), and return its state; the leaf
 # statistics are not filled in.
-function _gfr_grow(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior, kernel,
-    workspace) where {T}
+function _gfr_grow(
+        rng::AbstractRNG, data::BARTData{T}, prior::TreePrior, kernel,
+        workspace
+    ) where {T}
     ws = _gfr_base(workspace)
     state = TreeState(data, prior)
     tree = state.tree
@@ -383,14 +426,18 @@ function _gfr_grow(rng::AbstractRNG, data::BARTData{T}, prior::TreePrior, kernel
         variable == 0 && continue
         depth = Int(tree.depth[node])
         count = Int(state.count[node])
-        nleft = _split_into!(ws.scratch, state.indices, Int(state.first[node]), count, bins,
-            variable, cutpoint)
+        nleft = _split_into!(
+            ws.scratch, state.indices, Int(state.first[node]), count, bins,
+            variable, cutpoint
+        )
         left_splittable =
             _has_legal_rule(bins, view(ws.scratch, 1:nleft), prior, depth + 1, ws.hist)
         right_splittable =
-            _has_legal_rule(bins, view(ws.scratch, nleft+1:count), prior, depth + 1, ws.hist)
-        l, rr = _apply_grow!(state, node, variable, cutpoint, ws.scratch, nleft,
-            left_splittable, right_splittable, empty, empty)
+            _has_legal_rule(bins, view(ws.scratch, (nleft + 1):count), prior, depth + 1, ws.hist)
+        l, rr = _apply_grow!(
+            state, node, variable, cutpoint, ws.scratch, nleft,
+            left_splittable, right_splittable, empty, empty
+        )
         push!(stack, rr)
         push!(stack, l)
     end
@@ -401,16 +448,20 @@ end
 # `node` and its unnormalized log weight: first "no split" (variable 0), then
 # every legal rule in increasing variable and cutpoint. Returns the number of
 # options. The tests compare it with an independent enumeration.
-function _gfr_candidates!(ws::_GFRWorkspace, state::TreeState{T}, data::BARTData{T},
-    prior::TreePrior, node::Integer, r::AbstractVector{T}, weights::AbstractVector{T},
-    v::Float64, tau2::Float64, prior_only::Bool) where {T}
+function _gfr_candidates!(
+        ws::_GFRWorkspace, state::TreeState{T}, data::BARTData{T},
+        prior::TreePrior, node::Integer, r::AbstractVector{T}, weights::AbstractVector{T},
+        v::Float64, tau2::Float64, prior_only::Bool
+    ) where {T}
     tree = state.tree
     bins = data.bins
     depth = Int(tree.depth[node])
     count = Int(state.count[node])
     rows = _node_rows(state, node)
-    _, weight_sum = _enumerate_legal!(ws.legal_first, ws.legal_count, ws.hist, bins, rows,
-        prior, depth)
+    _, weight_sum = _enumerate_legal!(
+        ws.legal_first, ws.legal_count, ws.hist, bins, rows,
+        prior, depth
+    )
     split = _node_split(prior, depth, count)
     variables = empty!(ws.candidate_variable)
     cutpoints = empty!(ws.candidate_cutpoint)
@@ -453,12 +504,12 @@ function _gfr_candidates!(ws::_GFRWorkspace, state::TreeState{T}, data::BARTData
                     S_left += w * Float64(r[i])
                 elseif code < last
                     # Codes are zero-based; bin `code` sits at `code + 1`.
-                    hw[code+1] += w
-                    hs[code+1] += w * Float64(r[i])
+                    hw[code + 1] += w
+                    hs[code + 1] += w * Float64(r[i])
                 end
             end
         end
-        for cutpoint in first:first+legal-1
+        for cutpoint in first:(first + legal - 1)
             loglik = 0.0
             if !prior_only
                 if cutpoint > first
@@ -466,7 +517,7 @@ function _gfr_candidates!(ws::_GFRWorkspace, state::TreeState{T}, data::BARTData
                     S_left += hs[cutpoint]
                 end
                 loglik = _gfr_leaf_term(W_left, S_left, v, tau2) +
-                         _gfr_leaf_term(W - W_left, S - S_left, v, tau2) - node_term
+                    _gfr_leaf_term(W - W_left, S - S_left, v, tau2) - node_term
             end
             push!(variables, variable)
             push!(cutpoints, cutpoint)
@@ -478,8 +529,10 @@ end
 
 # Draw one option of `_gfr_candidates!` in proportion to its weight. Returns
 # `(variable, cutpoint)`, `(0, 0)` for "no split".
-function _gfr_choose(rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
-    node::Integer, r, weights, v::Float64, tau2::Float64, prior_only::Bool, ws::_GFRWorkspace)
+function _gfr_choose(
+        rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
+        node::Integer, r, weights, v::Float64, tau2::Float64, prior_only::Bool, ws::_GFRWorkspace
+    )
     count = _gfr_candidates!(ws, state, data, prior, node, r, weights, v, tau2, prior_only)
     return _gfr_draw_option(rng, ws, count)
 end
@@ -544,8 +597,10 @@ end
 function _GFRKernelWorkspace(data::BARTData, nstats::Integer; nosplit_penalty::Real = 1.0)
     base = _GFRWorkspace(data; nosplit_penalty = nosplit_penalty)
     ncodes = length(base.code_weight)
-    return _GFRKernelWorkspace(base, zeros(nstats, ncodes), zeros(nstats), zeros(nstats),
-        zeros(nstats))
+    return _GFRKernelWorkspace(
+        base, zeros(nstats, ncodes), zeros(nstats), zeros(nstats),
+        zeros(nstats)
+    )
 end
 
 _gfr_base(ws::_GFRWorkspace) = ws
@@ -570,8 +625,10 @@ struct _GFRBasisKernel <: _GFRLeafKernel
     z::Vector{Float64}
 end
 
-function _GFRBasisKernel(W::Matrix{Float64}, r::Vector{Float64}, omega::Vector{Float64},
-    v::Float64, precision::Matrix{Float64}, logdet_covariance::Float64)
+function _GFRBasisKernel(
+        W::Matrix{Float64}, r::Vector{Float64}, omega::Vector{Float64},
+        v::Float64, precision::Matrix{Float64}, logdet_covariance::Float64
+    )
     d = size(W, 2)
     return _GFRBasisKernel(W, r, omega, v, precision, logdet_covariance, zeros(d, d), zeros(d))
 end
@@ -585,9 +642,9 @@ _gfr_nstats(k::_GFRBasisKernel) = (d = size(k.W, 2); d * d + d)
     ri = k.r[i]
     @inbounds for a in 1:d
         wa = wi * W[i, a]
-        acc[d*d+a] += wa * ri
+        acc[d * d + a] += wa * ri
         for c in 1:d
-            acc[(c-1)*d+a] += wa * W[i, c]
+            acc[(c - 1) * d + a] += wa * W[i, c]
         end
     end
     return acc
@@ -603,15 +660,18 @@ function _gfr_log_ml(k::_GFRBasisKernel, s::AbstractVector{Float64})
     end
     P = k.P
     for c in 1:d, a in 1:d
-        P[a, c] = k.precision[a, c] + s[(c-1)*d+a] / v
+        P[a, c] = k.precision[a, c] + s[(c - 1) * d + a] / v
     end
     factor = cholesky!(Symmetric(P); check = false)
-    issuccess(factor) || throw(NumericalStateError(
-        "the posterior precision of a leaf's coefficients is not positive definite in a " *
-        "grow-from-root sweep"))
+    issuccess(factor) || throw(
+        NumericalStateError(
+            "the posterior precision of a leaf's coefficients is not positive definite in a " *
+                "grow-from-root sweep"
+        )
+    )
     z = k.z
     for a in 1:d
-        z[a] = s[d*d+a] / v
+        z[a] = s[d * d + a] / v
     end
     ldiv!(factor.L, z)
     return -0.5 * (k.logdet_covariance + logdet(factor)) + 0.5 * sum(abs2, z)
@@ -641,8 +701,10 @@ struct _GFRGammaKernel <: _GFRLeafKernel
     prior_term::Float64
 end
 
-_GFRGammaKernel(x::Vector{Float64}, y::Vector{Float64}, xscale::Float64, yscale::Float64,
-    a::Float64, b::Float64) =
+_GFRGammaKernel(
+    x::Vector{Float64}, y::Vector{Float64}, xscale::Float64, yscale::Float64,
+    a::Float64, b::Float64
+) =
     _GFRGammaKernel(x, y, xscale, yscale, a, b, a * log(b) - loggamma(a))
 
 _gfr_nstats(::_GFRGammaKernel) = 2
@@ -662,15 +724,19 @@ end
 # unnormalized log weight, as `_gfr_candidates!` does for the constant leaf:
 # "no split" first, then every legal rule in increasing variable and
 # cutpoint. Returns the number of options.
-function _gfr_kernel_candidates!(kws::_GFRKernelWorkspace, state::TreeState,
-    data::BARTData, prior::TreePrior, node::Integer, kernel::_GFRLeafKernel)
+function _gfr_kernel_candidates!(
+        kws::_GFRKernelWorkspace, state::TreeState,
+        data::BARTData, prior::TreePrior, node::Integer, kernel::_GFRLeafKernel
+    )
     ws = kws.base
     bins = data.bins
     depth = Int(state.tree.depth[node])
     count = Int(state.count[node])
     rows = _node_rows(state, node)
-    _, weight_sum = _enumerate_legal!(ws.legal_first, ws.legal_count, ws.hist, bins, rows,
-        prior, depth)
+    _, weight_sum = _enumerate_legal!(
+        ws.legal_first, ws.legal_count, ws.hist, bins, rows,
+        prior, depth
+    )
     split = _node_split(prior, depth, count)
     variables = empty!(ws.candidate_variable)
     cutpoints = empty!(ws.candidate_cutpoint)
@@ -724,8 +790,10 @@ function _gfr_kernel_candidates!(kws::_GFRKernelWorkspace, state::TreeState,
     return length(logweights)
 end
 
-function _gfr_choose(rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
-    node::Integer, kernel::_GFRLeafKernel, kws::_GFRKernelWorkspace)
+function _gfr_choose(
+        rng::AbstractRNG, state::TreeState, data::BARTData, prior::TreePrior,
+        node::Integer, kernel::_GFRLeafKernel, kws::_GFRKernelWorkspace
+    )
     count = _gfr_kernel_candidates!(kws, state, data, prior, node, kernel)
     return _gfr_draw_option(rng, kws.base, count)
 end
@@ -734,11 +802,15 @@ end
 # any), the tree grown under `prior` (or its restriction) with `kernel`, its
 # state rebuilt under `prior` and its leaf statistics those of
 # `zero_residual`, as the model's grow and prune steps keep them.
-function _gfr_model_tree(rng::AbstractRNG, data::BARTData{Float64}, prior::TreePrior,
-    kernel::_GFRLeafKernel, kws::_GFRKernelWorkspace, subsample::Union{Nothing,Int},
-    zero_residual::Vector{Float64})
-    grown = _gfr_tree_prior(rng, prior, subsample, size(data.bins, 2),
-        kws.base.subsample_weights)
+function _gfr_model_tree(
+        rng::AbstractRNG, data::BARTData{Float64}, prior::TreePrior,
+        kernel::_GFRLeafKernel, kws::_GFRKernelWorkspace, subsample::Union{Nothing, Int},
+        zero_residual::Vector{Float64}
+    )
+    grown = _gfr_tree_prior(
+        rng, prior, subsample, size(data.bins, 2),
+        kws.base.subsample_weights
+    )
     state = _gfr_restate(_gfr_grow(rng, data, grown, kernel, kws), data, grown, prior)
     refresh_leaf_stats!(state, zero_residual)
     return state

@@ -128,11 +128,15 @@ struct LogLinearMultinomialFit
     leaf_rate::Float64
     alpha::Float64
     beta::Float64
-    move_weights::NTuple{4,Float64}
-    acceptance::NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
+    move_weights::NTuple{4, Float64}
+    acceptance::NamedTuple{
+        (
+            :grow_proposed, :grow_accepted, :prune_proposed,
             :prune_accepted, :change_proposed, :change_accepted, :swap_proposed,
-            :swap_accepted),NTuple{8,Int}}
-    seed::Union{Nothing,UInt64}
+            :swap_accepted,
+        ), NTuple{8, Int},
+    }
+    seed::Union{Nothing, UInt64}
     nsave::Int
     nburn::Int
     nthin::Int
@@ -140,8 +144,10 @@ struct LogLinearMultinomialFit
 end
 
 function Base.show(io::IO, fit::LogLinearMultinomialFit)
-    print(io, "LogLinearMultinomialFit(", _draws_label(fit.nsave, fit.nchains), ", ",
-        fit.ntrees, " trees per category, ", length(fit.categories), " categories)")
+    print(
+        io, "LogLinearMultinomialFit(", _draws_label(fit.nsave, fit.nchains), ", ",
+        fit.ntrees, " trees per category, ", length(fit.categories), " categories)"
+    )
     return nothing
 end
 
@@ -160,8 +166,10 @@ end
 
 # The trapezoidal sum with step h over the grid points k h in [lo, hi] of
 # exp(g - g(tm)) for the even extension of g: the point t = 0 has weight 1/2.
-function _llm_trapezoid(h::Float64, lo::Float64, hi::Float64, tm::Float64, v::Float64,
-    z::Float64)
+function _llm_trapezoid(
+        h::Float64, lo::Float64, hi::Float64, tm::Float64, v::Float64,
+        z::Float64
+    )
     k0 = max(0, floor(Int, lo / h))
     k1 = ceil(Int, hi / h)
     total = 0.0
@@ -177,9 +185,12 @@ end
 function _llm_log_besselk(nu::Real, x::Real)
     v = abs(Float64(nu))
     z = Float64(x)
-    (isfinite(v) && isfinite(z) && z > 0) || throw(ArgumentError(
-        "log K_nu(x) needs a finite order and a positive finite argument, got nu = $nu, " *
-        "x = $x"))
+    (isfinite(v) && isfinite(z) && z > 0) || throw(
+        ArgumentError(
+            "log K_nu(x) needs a finite order and a positive finite argument, got nu = $nu, " *
+                "x = $x"
+        )
+    )
     # The mode of the integrand on t >= 0: 0 when nu^2 <= x (then g is
     # decreasing), else the root of nu tanh(nu t) = x sinh(t), bracketed by
     # [0, asinh(nu / x)].
@@ -200,11 +211,11 @@ function _llm_log_besselk(nu::Real, x::Real)
     gm = -z * cosh(tm) + _llm_log_cosh(v * tm)
     # A width over which the integrand falls by a factor between e and e^4.
     curvature = z * cosh(tm) - v * v / cosh(v * tm)^2
-    w = curvature > 0 ? clamp(1 / sqrt(curvature), 1e-12, 1e3) : 1.0
-    while _llm_drop(tm + w, tm, v, z) < 1 && w < 1e3
+    w = curvature > 0 ? clamp(1 / sqrt(curvature), 1.0e-12, 1.0e3) : 1.0
+    while _llm_drop(tm + w, tm, v, z) < 1 && w < 1.0e3
         w *= 2
     end
-    while _llm_drop(tm + w, tm, v, z) > 4 && w > 1e-12
+    while _llm_drop(tm + w, tm, v, z) > 4 && w > 1.0e-12
         w /= 2
     end
     # The range outside which every term is below exp(-60) of the largest.
@@ -229,8 +240,11 @@ function _llm_log_besselk(nu::Real, x::Real)
         abs(current - previous) <= 64 * eps(current) && return gm + log(current)
         previous = current
     end
-    throw(NumericalStateError(
-        "the trapezoidal rule for log K_$nu($x) did not converge"))
+    throw(
+        NumericalStateError(
+            "the trapezoidal rule for log K_$nu($x) did not converge"
+        )
+    )
 end
 
 # log Z(r - c, 2d, 2s) and log Z(r + c, 0, 2(d + s)) of the leaf conditional
@@ -251,8 +265,11 @@ end
 # with no rows (`r = s = 0`) has log M = 0.
 function _llm_leaf_log_marginal(r::Float64, s::Float64, c::Float64, d::Float64)
     if s == 0
-        r == 0 || throw(NumericalStateError(
-            "a leaf of the log-linear multinomial model has count $r and rate 0"))
+        r == 0 || throw(
+            NumericalStateError(
+                "a leaf of the log-linear multinomial model has count $r and rate 0"
+            )
+        )
         return 0.0
     end
     log_z1, log_z2 = _llm_log_z_pair(r, s, c, d)
@@ -279,11 +296,17 @@ end
 # d = exp(digamma(c)).
 function _llm_calibrate(a0::Float64, m::Int)
     v = a0^2 / m
-    (isfinite(v) && v > 0) || throw(ArgumentError(
-        "a0^2 / ntrees must be positive and finite, got $v"))
+    (isfinite(v) && v > 0) || throw(
+        ArgumentError(
+            "a0^2 / ntrees must be positive and finite, got $v"
+        )
+    )
     lo, hi = -50.0, 50.0           # log c; trigamma(exp(-50)) and trigamma(exp(50)) bracket
-    trigamma(exp(lo)) > v > trigamma(exp(hi)) || throw(ArgumentError(
-        "a0^2 / ntrees = $v is outside the range of the leaf prior's calibration"))
+    trigamma(exp(lo)) > v > trigamma(exp(hi)) || throw(
+        ArgumentError(
+            "a0^2 / ntrees = $v is outside the range of the leaf prior's calibration"
+        )
+    )
     for _ in 1:2000
         mid = (lo + hi) / 2
         (mid <= lo || mid >= hi) && break
@@ -298,17 +321,23 @@ end
 # Labels: one observation per row. The categories are the sorted distinct
 # labels; the counts have one 1 per row.
 function _llm_counts(y::AbstractVector, categories)
-    categories === nothing || throw(ArgumentError(
-        "categories is a keyword of the count-matrix form only; with a vector of labels " *
-        "the categories are its sorted distinct values, got categories = $(repr(categories))"))
+    categories === nothing || throw(
+        ArgumentError(
+            "categories is a keyword of the count-matrix form only; with a vector of labels " *
+                "the categories are its sorted distinct values, got categories = $(repr(categories))"
+        )
+    )
     isempty(y) && throw(ArgumentError("y must not be empty"))
     for (i, v) in enumerate(y)
         (v === missing || v === nothing || (v isa AbstractFloat && isnan(v))) &&
             throw(ArgumentError("y must not hold missing, nothing or NaN, got $(repr(v)) at $i"))
     end
     labels = sort!(unique(y))
-    length(labels) >= 2 || throw(ArgumentError(
-        "a multinomial response needs at least two categories, got $(repr(labels))"))
+    length(labels) >= 2 || throw(
+        ArgumentError(
+            "a multinomial response needs at least two categories, got $(repr(labels))"
+        )
+    )
     index = Dict(label => k for (k, label) in enumerate(labels))
     counts = zeros(Float64, length(y), length(labels))
     for (i, v) in enumerate(y)
@@ -321,23 +350,36 @@ end
 function _llm_counts(Y::AbstractMatrix, categories)
     n, K = size(Y)
     n >= 1 || throw(ArgumentError("the count matrix must have at least one row"))
-    K >= 2 || throw(ArgumentError(
-        "a multinomial response needs at least two categories (columns), got $K"))
+    K >= 2 || throw(
+        ArgumentError(
+            "a multinomial response needs at least two categories (columns), got $K"
+        )
+    )
     counts = zeros(Float64, n, K)
     for j in 1:K, i in 1:n
         v = Y[i, j]
         (v isa Real && !(v isa Bool) && isfinite(v) && isinteger(v) && v >= 0) ||
-            throw(ArgumentError("the counts must be nonnegative integers, got " *
-                                "$(repr(v)) at row $i, column $j"))
+            throw(
+            ArgumentError(
+                "the counts must be nonnegative integers, got " *
+                    "$(repr(v)) at row $i, column $j"
+            )
+        )
         counts[i, j] = Float64(v)
     end
     for i in 1:n
-        sum(view(counts, i, :)) >= 1 || throw(ArgumentError(
-            "every row must hold at least one observation, got all-zero counts at row $i"))
+        sum(view(counts, i, :)) >= 1 || throw(
+            ArgumentError(
+                "every row must hold at least one observation, got all-zero counts at row $i"
+            )
+        )
     end
     labels = categories === nothing ? collect(1:K) : collect(categories)
-    length(labels) == K || throw(ArgumentError(
-        "categories must name the $K columns, got $(length(labels)) labels"))
+    length(labels) == K || throw(
+        ArgumentError(
+            "categories must name the $K columns, got $(length(labels)) labels"
+        )
+    )
     allunique(labels) || throw(ArgumentError("categories must be distinct, got $(repr(labels))"))
     return counts, labels
 end
@@ -348,7 +390,7 @@ end
 # `eta[i, j] = log f_j(x_i)`; `w` is the per-row rate of the tree being
 # updated, phi_i f_(h)(x_i). `moves` counts the proposed and accepted moves in
 # the order of `LogLinearMultinomialFit.acceptance`.
-mutable struct _LLMState{R<:AbstractRNG}
+mutable struct _LLMState{R <: AbstractRNG}
     const data::BARTData{Float64}
     const prior::TreePrior
     const proposal::MoveProposal
@@ -366,8 +408,10 @@ mutable struct _LLMState{R<:AbstractRNG}
     const rng::R
 end
 
-function _LLMState(data::BARTData{Float64}, prior::TreePrior, proposal::MoveProposal,
-    counts::Matrix{Float64}, m::Int, c::Float64, d::Float64, rng::AbstractRNG)
+function _LLMState(
+        data::BARTData{Float64}, prior::TreePrior, proposal::MoveProposal,
+        counts::Matrix{Float64}, m::Int, c::Float64, d::Float64, rng::AbstractRNG
+    )
     n, K = size(counts)
     zero_residual = zeros(n)
     trees = [[TreeState(data, prior) for _ in 1:m] for _ in 1:K]
@@ -376,8 +420,10 @@ function _LLMState(data::BARTData{Float64}, prior::TreePrior, proposal::MoveProp
         t.tree.value[1] = 0.0
     end
     trials = vec(sum(counts; dims = 2))
-    return _LLMState(data, prior, proposal, trees, ProposalWorkspace(data), zero_residual,
-        counts, trials, c, d, zeros(n, K), zeros(n), zeros(n), zeros(Int, 8), rng)
+    return _LLMState(
+        data, prior, proposal, trees, ProposalWorkspace(data), zero_residual,
+        counts, trials, c, d, zeros(n, K), zeros(n), zeros(n), zeros(Int, 8), rng
+    )
 end
 
 # phi_i | y, f ~ Gamma(n_i, rate sum_j f_j(x_i)) (section 4.3, step 1).
@@ -388,9 +434,12 @@ function _llm_latents!(st::_LLMState)
         for j in 1:K
             rate += exp(st.eta[i, j])
         end
-        (isfinite(rate) && rate > 0) || throw(NumericalStateError(
-            "the rate of the latent variable of row $i of the log-linear multinomial " *
-            "model is $rate"))
+        (isfinite(rate) && rate > 0) || throw(
+            NumericalStateError(
+                "the rate of the latent variable of row $i of the log-linear multinomial " *
+                    "model is $rate"
+            )
+        )
         st.phi[i] = _rand_gamma(st.rng, st.trials[i]) / rate
     end
     return st
@@ -413,18 +462,22 @@ _llm_rows_log_marginal(st::_LLMState, j::Int, rows) =
 # (`proposed = false`) or with the rows of a pending change or swap, routed
 # into the workspace (`proposed = true`; `base` is the position before the
 # subtree root's first row).
-function _llm_subtree_log_marginal(st::_LLMState, j::Int, state::TreeState, node::Int32,
-    proposed::Bool, base::Int)
+function _llm_subtree_log_marginal(
+        st::_LLMState, j::Int, state::TreeState, node::Int32,
+        proposed::Bool, base::Int
+    )
     tree = state.tree
     if _is_leaf(tree, node)
         proposed || return _llm_rows_log_marginal(st, j, _node_rows(state, node))
         ws = st.workspace
         a = Int(ws.proposed_first[node]) - base
-        return _llm_rows_log_marginal(st, j,
-            view(ws.scratch, a:a+Int(ws.proposed_count[node])-1))
+        return _llm_rows_log_marginal(
+            st, j,
+            view(ws.scratch, a:(a + Int(ws.proposed_count[node]) - 1))
+        )
     end
     return _llm_subtree_log_marginal(st, j, state, tree.left[node], proposed, base) +
-           _llm_subtree_log_marginal(st, j, state, tree.right[node], proposed, base)
+        _llm_subtree_log_marginal(st, j, state, tree.right[node], proposed, base)
 end
 
 const _LLM_MOVE_SLOT = Dict(:grow => 1, :prune => 3, :change => 5, :swap => 7)
@@ -434,8 +487,10 @@ const _LLM_MOVE_SLOT = Dict(:grow => 1, :prune => 3, :change => 5, :swap => 7)
 function _llm_structure_step!(st::_LLMState, j::Int, h::Int)
     state = st.trees[j][h]
     ws = st.workspace
-    trace = propose!(st.rng, state, ws, st.data, st.prior, st.proposal, st.zero_residual,
-        1.0, 1.0)
+    trace = propose!(
+        st.rng, state, ws, st.data, st.prior, st.proposal, st.zero_residual,
+        1.0, 1.0
+    )
     trace.move === :none && return false
     node = trace.node
     if trace.move === :grow
@@ -443,11 +498,11 @@ function _llm_structure_step!(st::_LLMState, j::Int, h::Int)
         nleft = ws.nleft
         from = _llm_rows_log_marginal(st, j, _node_rows(state, node))
         to = _llm_rows_log_marginal(st, j, view(ws.scratch, 1:nleft)) +
-             _llm_rows_log_marginal(st, j, view(ws.scratch, nleft+1:count))
+            _llm_rows_log_marginal(st, j, view(ws.scratch, (nleft + 1):count))
     elseif trace.move === :prune
         tree = state.tree
         from = _llm_rows_log_marginal(st, j, _node_rows(state, tree.left[node])) +
-               _llm_rows_log_marginal(st, j, _node_rows(state, tree.right[node]))
+            _llm_rows_log_marginal(st, j, _node_rows(state, tree.right[node]))
         to = _llm_rows_log_marginal(st, j, _node_rows(state, node))
     elseif trace.log_prior_ratio == -Inf
         # A change or swap outside the support of the tree prior.
@@ -458,14 +513,17 @@ function _llm_structure_step!(st::_LLMState, j::Int, h::Int)
         to = _llm_subtree_log_marginal(st, j, state, node, true, base)
     end
     log_accept = (to - from) + trace.log_prior_ratio + trace.log_q_reverse - trace.log_q_forward
-    isnan(log_accept) && throw(NumericalStateError(
-        "the log acceptance ratio of a $(trace.move) of the log-linear multinomial model " *
-        "is NaN"))
+    isnan(log_accept) && throw(
+        NumericalStateError(
+            "the log acceptance ratio of a $(trace.move) of the log-linear multinomial model " *
+                "is NaN"
+        )
+    )
     accepted = -randexp(st.rng) < min(0.0, log_accept)
     accepted ? commit!(state, ws) : rollback!(state, ws)
     slot = _LLM_MOVE_SLOT[trace.move]
     st.moves[slot] += 1
-    st.moves[slot+1] += accepted
+    st.moves[slot + 1] += accepted
     return accepted
 end
 
@@ -596,14 +654,18 @@ julia> p[1, 1] > 0.5, p[2, 2] > 0.5, p[3, 3] > 0.5
 (true, true, true)
 ```
 """
-function bart_loglinear_multinomial(X::AbstractMatrix, y::AbstractVecOrMat;
-    categories = nothing, ntrees = 100, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
-    a0::Real = _LLM_DEFAULT_A0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
-    max_depth = nothing, grow_weight = 0.25, prune_weight = 0.25, change_weight = 0.4,
-    swap_weight = 0.1, cutpoints = nothing, seed = nothing, rng = nothing,
-    weights = nothing, weight_convention = nothing)
-    _refuse_observation_weights("bart_loglinear_multinomial", weights, weight_convention;
-        planned = false, reason = "a row's counts are the model's own replication")
+function bart_loglinear_multinomial(
+        X::AbstractMatrix, y::AbstractVecOrMat;
+        categories = nothing, ntrees = 100, nsave = 1000, nburn = 1000, nthin = 1, nchains = 1,
+        a0::Real = _LLM_DEFAULT_A0, alpha = 0.95, beta = 2.0, min_leaf_n = 1,
+        max_depth = nothing, grow_weight = 0.25, prune_weight = 0.25, change_weight = 0.4,
+        swap_weight = 0.1, cutpoints = nothing, seed = nothing, rng = nothing,
+        weights = nothing, weight_convention = nothing
+    )
+    _refuse_observation_weights(
+        "bart_loglinear_multinomial", weights, weight_convention;
+        planned = false, reason = "a row's counts are the model's own replication"
+    )
     draws = _check_integer("nsave", nsave; min = 1)
     warmup = _check_integer("nburn", nburn; min = 0)
     step = _check_integer("nthin", nthin; min = 1)
@@ -612,14 +674,21 @@ function bart_loglinear_multinomial(X::AbstractMatrix, y::AbstractVecOrMat;
     scale = _check_positive("a0", a0)
     counts, labels = _llm_counts(y, categories)
     n, K = size(counts)
-    size(X, 1) == n || throw(DimensionMismatch(
-        "X has $(size(X, 1)) rows and the response $n"))
+    size(X, 1) == n || throw(
+        DimensionMismatch(
+            "X has $(size(X, 1)) rows and the response $n"
+        )
+    )
     c, d = _llm_calibrate(scale, m)
-    proposal = MoveProposal(; grow_weight = grow_weight, prune_weight = prune_weight,
-        change_weight = change_weight, swap_weight = swap_weight)
+    proposal = MoveProposal(;
+        grow_weight = grow_weight, prune_weight = prune_weight,
+        change_weight = change_weight, swap_weight = swap_weight
+    )
     data = BARTData(X, vec(sum(counts; dims = 2)); cutpoints = cutpoints)
-    prior = TreePrior(; alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
-        max_depth = max_depth)
+    prior = TreePrior(;
+        alpha = alpha, beta = beta, min_leaf_n = min_leaf_n,
+        max_depth = max_depth
+    )
     streams, realized_seed = _chain_streams(seed, rng, chains)
     function run_chain(chain)
         st = _LLMState(data, prior, proposal, counts, m, c, d, streams[chain])
@@ -637,13 +706,21 @@ function bart_loglinear_multinomial(X::AbstractMatrix, y::AbstractVecOrMat;
     end
     parts = _run_chains(run_chain, chains)
     moves = reduce(+, [p.moves for p in parts])
-    acceptance = NamedTuple{(:grow_proposed, :grow_accepted, :prune_proposed,
-        :prune_accepted, :change_proposed, :change_accepted, :swap_proposed,
-        :swap_accepted)}(Tuple(moves))
-    return LogLinearMultinomialFit(data, _pool_chains([p.trees for p in parts]), labels, m,
+    acceptance = NamedTuple{
+        (
+            :grow_proposed, :grow_accepted, :prune_proposed,
+            :prune_accepted, :change_proposed, :change_accepted, :swap_proposed,
+            :swap_accepted,
+        ),
+    }(Tuple(moves))
+    return LogLinearMultinomialFit(
+        data, _pool_chains([p.trees for p in parts]), labels, m,
         scale, c, d, prior.alpha, prior.beta,
-        (proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
-            proposal.swap_weight), acceptance, realized_seed, draws, warmup, step, chains)
+        (
+            proposal.grow_weight, proposal.prune_weight, proposal.change_weight,
+            proposal.swap_weight,
+        ), acceptance, realized_seed, draws, warmup, step, chains
+    )
 end
 
 # ─── Reading the fit ────────────────────────────────────────────────────────
@@ -775,7 +852,7 @@ function _llm_varcounts(fit::LogLinearMultinomialFit)
     for (k, forest) in enumerate(fit.trees)
         c, d = divrem(k - 1, fit.nsave)
         for category in forest, tree in category, node in internal_nodes(tree)
-            counts[d+1, c+1, tree.variable[node]] += 1
+            counts[d + 1, c + 1, tree.variable[node]] += 1
         end
     end
     return counts

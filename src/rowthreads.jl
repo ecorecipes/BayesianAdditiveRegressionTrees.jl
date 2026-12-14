@@ -54,13 +54,15 @@ mutable struct _RowPool
     refs::Vector{Any}
 end
 
-_RowPool() = _RowPool(0, Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
+_RowPool() = _RowPool(
+    0, Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
     Threads.Atomic{Int}(0), Threads.Atomic{Int}(0), Threads.Atomic{Int}(0),
-    Threads.Atomic{Int}(0), Threads.Condition(), nothing, Task[], nothing, Any[])
+    Threads.Atomic{Int}(0), Threads.Condition(), nothing, Task[], nothing, Any[]
+)
 
 # The settings and scratch of one chain. `block == 0`: the option is off and
 # none of this is used.
-mutable struct _RowParallel{T<:AbstractFloat}
+mutable struct _RowParallel{T <: AbstractFloat}
     block::Int
     # Upper bound on the tasks of a pool that `_with_row_pool` starts by
     # default (`typemax(Int)`: one per thread).
@@ -81,8 +83,8 @@ mutable struct _RowParallel{T<:AbstractFloat}
     item_hi::Vector{Int}
     # Per-item results: the four lanes of the first pass, the two of the
     # second, and integers (left counts of a partition, extremes of bins).
-    p1::Vector{NTuple{4,_Pair{T}}}
-    p2::Vector{NTuple{2,_Pair{T}}}
+    p1::Vector{NTuple{4, _Pair{T}}}
+    p2::Vector{NTuple{2, _Pair{T}}}
     ints::Vector{Int}
     ints2::Vector{Int}
     pool::_RowPool
@@ -92,11 +94,13 @@ function _RowParallel{T}(n::Int, block::Int) where {T}
     nitems = block == 0 ? 0 : cld(n, block) + 64
     nseg = block == 0 ? 0 : 64
     z = _pair(zero(T), zero(T))
-    return _RowParallel{T}(block, typemax(Int), zeros(Int, nseg), zeros(Int, nseg),
+    return _RowParallel{T}(
+        block, typemax(Int), zeros(Int, nseg), zeros(Int, nseg),
         zeros(T, nseg), zeros(Int, nseg), zeros(Int, nseg), zeros(T, nseg),
         fill(_empty_leaf_stats(T), nseg), zeros(Int, nitems), zeros(Int, nitems),
         zeros(Int, nitems), fill((z, z, z, z), nitems), fill((z, z), nitems),
-        zeros(Int, nitems), zeros(Int, nitems), _RowPool())
+        zeros(Int, nitems), zeros(Int, nitems), _RowPool()
+    )
 end
 
 _RowParallel{T}() where {T} = _RowParallel{T}(0, 0)
@@ -138,8 +142,10 @@ end
     return nothing
 end
 
-@inline function _set_segment!(par::_RowParallel{T}, s::Int, lo::Int, hi::Int,
-    value::T) where {T}
+@inline function _set_segment!(
+        par::_RowParallel{T}, s::Int, lo::Int, hi::Int,
+        value::T
+    ) where {T}
     par.seg_lo[s] = lo
     par.seg_hi[s] = hi
     par.seg_value[s] = value
@@ -214,13 +220,16 @@ end
         k > tag & _ITEM_MASK && return 0
         Threads.atomic_cas!(counter, c, c + 1) === c && return k
     end
+    return
 end
 
 # A worker's share of generation `gen[]`, with the kernel read from `ref`
 # after each claim. (`gen` is a `Ref` so that the dynamic call that reaches
 # this method boxes no integer.)
-function _drain_generation!(ref::Base.RefValue{F}, pool::_RowPool,
-    generation::Base.RefValue{Int}) where {F}
+function _drain_generation!(
+        ref::Base.RefValue{F}, pool::_RowPool,
+        generation::Base.RefValue{Int}
+    ) where {F}
     gen = generation[]
     while true
         k = _claim!(pool, gen)
@@ -232,6 +241,7 @@ function _drain_generation!(ref::Base.RefValue{F}, pool::_RowPool,
         end
         Threads.atomic_add!(pool.done, 1)
     end
+    return
 end
 
 _drain_generation!(::Any, ::_RowPool, ::Base.RefValue{Int}) = nothing
@@ -277,6 +287,7 @@ function _pool_worker(pool::_RowPool, seen::Int)
         spins = 0
         idle_since = time_ns()
     end
+    return
 end
 
 # `seen` is the generation when the pool starts, read before the workers are
@@ -321,8 +332,10 @@ end
 # calling task is the last one. Does nothing more than `f()` when the option
 # is off, a pool is already running (an outer scope started it) or there is
 # one task.
-function _with_row_pool(f::F, par::_RowParallel,
-    ntasks::Int = min(Threads.nthreads(), par.maxtasks)) where {F}
+function _with_row_pool(
+        f::F, par::_RowParallel,
+        ntasks::Int = min(Threads.nthreads(), par.maxtasks)
+    ) where {F}
     (par.block == 0 || par.pool.nworkers > 0 || ntasks <= 1) && return f()
     _start_pool!(par.pool, ntasks - 1)
     try
@@ -404,8 +417,10 @@ end
 # The first pass over one block, from zero: the lanes (sum of w r, sum of
 # w r^2) and (sum of w, sum of log w), or (sum of r, sum of r^2) without
 # weights, each with its compensation; `shift` as in `_leaf_sufficient_stats`.
-@inline function _block_pass1!(r::AbstractVector{T}, w::AbstractVector{T}, rows,
-    shift::Union{Nothing,T}) where {T}
+@inline function _block_pass1!(
+        r::AbstractVector{T}, w::AbstractVector{T}, rows,
+        shift::Union{Nothing, T}
+    ) where {T}
     z = _pair(zero(T), zero(T))
     a, a_err, b, b_err = z, z, z, z
     if isempty(w)
@@ -427,8 +442,10 @@ end
 
 # The second pass over one block: the deviations from `mean` and their
 # squares (weighted when there are weights), with compensation.
-@inline function _block_pass2(r::AbstractVector{T}, w::AbstractVector{T}, rows,
-    mean::T) where {T}
+@inline function _block_pass2(
+        r::AbstractVector{T}, w::AbstractVector{T}, rows,
+        mean::T
+    ) where {T}
     z = _pair(zero(T), zero(T))
     d, d_err = z, z
     if isempty(w)
@@ -448,28 +465,28 @@ end
 
 # Item `k` of the first phase: the whole statistics of a one-item segment
 # (the serial kernel), or the first pass over one block.
-struct _StatsPass1{T,S,R<:AbstractVector{T}}
+struct _StatsPass1{T, S, R <: AbstractVector{T}}
     par::_RowParallel{T}
     r::R
     w::Vector{T}
     src::Vector{Int32}
 end
 
-@inline function (f::_StatsPass1{T,S})(k::Int) where {T,S}
+@inline function (f::_StatsPass1{T, S})(k::Int) where {T, S}
     par = f.par
     s = par.item_seg[k]
     rows = view(f.src, par.item_lo[k]:par.item_hi[k])
     shift = S ? par.seg_value[s] : nothing
     if par.seg_nitems[s] == 1
         par.seg_stats[s] = isempty(f.w) ? _leaf_sufficient_stats(f.r, rows, shift) :
-                           _leaf_sufficient_stats(f.r, f.w, rows, shift)
+            _leaf_sufficient_stats(f.r, f.w, rows, shift)
     else
         par.p1[k] = _block_pass1!(f.r, f.w, rows, shift)
     end
     return nothing
 end
 
-struct _StatsPass2{T,R<:AbstractVector{T}}
+struct _StatsPass2{T, R <: AbstractVector{T}}
     par::_RowParallel{T}
     r::R
     w::Vector{T}
@@ -490,14 +507,16 @@ end
 # (the add-back of the restore, fused into the first pass as in the serial
 # kernel). A segment of more than `block` rows is summed block by block and
 # the blocks are combined in block order (see the top of the file).
-function _segment_stats!(par::_RowParallel{T}, r::AbstractVector{T}, w::Vector{T},
-    src::Vector{Int32}, nseg::Int, shift::Bool) where {T}
+function _segment_stats!(
+        par::_RowParallel{T}, r::AbstractVector{T}, w::Vector{T},
+        src::Vector{Int32}, nseg::Int, shift::Bool
+    ) where {T}
     nitems, nrows = _plan_items!(par, nseg)
     weighted = !isempty(w)
     if shift
-        _parallel_items!(_StatsPass1{T,true,typeof(r)}(par, r, w, src), par, nitems, nrows)
+        _parallel_items!(_StatsPass1{T, true, typeof(r)}(par, r, w, src), par, nitems, nrows)
     else
-        _parallel_items!(_StatsPass1{T,false,typeof(r)}(par, r, w, src), par, nitems, nrows)
+        _parallel_items!(_StatsPass1{T, false, typeof(r)}(par, r, w, src), par, nitems, nrows)
     end
     blocked = false
     for s in 1:nseg
@@ -506,7 +525,7 @@ function _segment_stats!(par::_RowParallel{T}, r::AbstractVector{T}, w::Vector{T
         blocked = true
         k0 = par.seg_first_item[s]
         a, a_err, b, b_err = par.p1[k0]
-        for k in k0+1:k0+K-1
+        for k in (k0 + 1):(k0 + K - 1)
             ak, ak_err, bk, bk_err = par.p1[k]
             a, a_err = _compensated_add2(a, a_err, ak)
             a_err = _pair_add(a_err, ak_err)
@@ -521,13 +540,13 @@ function _segment_stats!(par::_RowParallel{T}, r::AbstractVector{T}, w::Vector{T
         par.p1[k0] = (a, a_err, b, b_err)
     end
     blocked || return nothing
-    _parallel_items!(_StatsPass2{T,typeof(r)}(par, r, w, src), par, nitems, nrows)
+    _parallel_items!(_StatsPass2{T, typeof(r)}(par, r, w, src), par, nitems, nrows)
     for s in 1:nseg
         K = par.seg_nitems[s]
         K == 1 && continue
         k0 = par.seg_first_item[s]
         d, d_err = par.p2[k0]
-        for k in k0+1:k0+K-1
+        for k in (k0 + 1):(k0 + K - 1)
             dk, dk_err = par.p2[k]
             d, d_err = _compensated_add2(d, d_err, dk)
             d_err = _pair_add(d_err, dk_err)
@@ -554,8 +573,10 @@ end
 
 # The statistics of the rows `src[lo:hi]` under the option: the serial
 # kernel for at most `block` rows (and whenever the option is off).
-@inline function _rows_stats(par::_RowParallel{T}, r::AbstractVector{T},
-    w::Vector{T}, src::Vector{Int32}, lo::Int, hi::Int) where {T}
+@inline function _rows_stats(
+        par::_RowParallel{T}, r::AbstractVector{T},
+        w::Vector{T}, src::Vector{Int32}, lo::Int, hi::Int
+    ) where {T}
     _row_parallel(par, hi - lo + 1) || return _stats_of(r, w, view(src, lo:hi))
     _ensure_segments!(par, 1)
     _set_segment!(par, 1, lo, hi, zero(T))
@@ -564,10 +585,12 @@ end
 end
 
 # The statistics of two adjacent ranges (the children of a grow).
-@inline function _rows_stats2(par::_RowParallel{T}, r::AbstractVector{T},
-    w::Vector{T}, src::Vector{Int32}, lo::Int, mid::Int, hi::Int) where {T}
+@inline function _rows_stats2(
+        par::_RowParallel{T}, r::AbstractVector{T},
+        w::Vector{T}, src::Vector{Int32}, lo::Int, mid::Int, hi::Int
+    ) where {T}
     if !(_row_parallel(par, mid - lo + 1) || _row_parallel(par, hi - mid))
-        return (_stats_of(r, w, view(src, lo:mid)), _stats_of(r, w, view(src, mid+1:hi)))
+        return (_stats_of(r, w, view(src, lo:mid)), _stats_of(r, w, view(src, (mid + 1):hi)))
     end
     _ensure_segments!(par, 2)
     _set_segment!(par, 1, lo, mid, zero(T))
@@ -596,7 +619,7 @@ end
 end
 
 # Stable partition, phase 1: the number of rows of each block that go left.
-struct _CountLeft{T,M<:AbstractMatrix}
+struct _CountLeft{T, M <: AbstractMatrix}
     par::_RowParallel{T}
     src::Vector{Int32}
     bins::M
@@ -619,7 +642,7 @@ end
 
 # Phase 2: block `k` writes its left rows from `scratch[ints[k] + 1]` and its
 # right rows from `scratch[nleft + ints2[k] + 1]`, in their order.
-struct _WriteSplit{T,M<:AbstractMatrix}
+struct _WriteSplit{T, M <: AbstractMatrix}
     par::_RowParallel{T}
     scratch::Vector{Int32}
     src::Vector{Int32}
@@ -652,8 +675,10 @@ end
 
 # `_split_into!` under the option: the same output (the left rows in their
 # order, then the right rows in theirs), computed block by block.
-function _split_rows!(par::_RowParallel, scratch::Vector{Int32}, indices::Vector{Int32},
-    first::Int, count::Int, bins::AbstractMatrix, variable::Integer, cutpoint::Integer)
+function _split_rows!(
+        par::_RowParallel, scratch::Vector{Int32}, indices::Vector{Int32},
+        first::Int, count::Int, bins::AbstractMatrix, variable::Integer, cutpoint::Integer
+    )
     _row_shared(par, count) ||
         return _split_into!(scratch, indices, first, count, bins, variable, cutpoint)
     _ensure_segments!(par, 1)
@@ -679,8 +704,10 @@ end
 # run starts at output position `o` (0-based) with the first `i` rows of run
 # `a` and the first `o - i` of run `b`, where `i` is the co-rank of `o`
 # (rows are distinct, so the merged run, the sorted union, is unique).
-@inline function _co_rank(indices::Vector{Int32}, first_a::Int, count_a::Int, first_b::Int,
-    count_b::Int, o::Int)
+@inline function _co_rank(
+        indices::Vector{Int32}, first_a::Int, count_a::Int, first_b::Int,
+        count_b::Int, o::Int
+    )
     lo = max(0, o - count_b)
     hi = min(o, count_a)
     # Smallest i in lo:hi with a[i] (1-based, the (i+1)-th of a) > b[o - i]
@@ -690,7 +717,7 @@ end
         j = o - i
         # a[i+1] vs b[j]: if a's next row is smaller than b's j-th, take more
         # of a.
-        if indices[first_a+i] < indices[first_b+j-1]
+        if indices[first_a + i] < indices[first_b + j - 1]
             lo = i + 1
         else
             hi = i
@@ -720,7 +747,7 @@ end
     b = f.first_b + (o - i)
     end_a = f.first_a + f.count_a
     end_b = f.first_b + f.count_b
-    for position in o+1:last
+    for position in (o + 1):last
         if b >= end_b || (a < end_a && indices[a] < indices[b])
             scratch[position] = indices[a]
             a += 1
@@ -733,8 +760,10 @@ end
 end
 
 # `_merge_into!` under the option.
-function _merge_rows!(par::_RowParallel, scratch::Vector{Int32}, indices::Vector{Int32},
-    first_a::Int, count_a::Int, first_b::Int, count_b::Int)
+function _merge_rows!(
+        par::_RowParallel, scratch::Vector{Int32}, indices::Vector{Int32},
+        first_a::Int, count_a::Int, first_b::Int, count_b::Int
+    )
     count = count_a + count_b
     _row_shared(par, count) ||
         return _merge_into!(scratch, indices, first_a, count_a, first_b, count_b)
@@ -742,13 +771,15 @@ function _merge_rows!(par::_RowParallel, scratch::Vector{Int32}, indices::Vector
     par.seg_lo[1] = 1
     par.seg_hi[1] = count
     nitems, nrows = _plan_items!(par, 1)
-    _parallel_items!(_MergeBlock(par, scratch, indices, first_a, count_a, first_b, count_b),
-        par, nitems, nrows)
+    _parallel_items!(
+        _MergeBlock(par, scratch, indices, first_a, count_a, first_b, count_b),
+        par, nitems, nrows
+    )
     return count
 end
 
 # The smallest and largest bin of variable `v` over each block.
-struct _BinExtremes{T,M<:AbstractMatrix}
+struct _BinExtremes{T, M <: AbstractMatrix}
     par::_RowParallel{T}
     src::Vector{Int32}
     bins::M
@@ -774,15 +805,19 @@ end
 # `_resolve_legal!` for rows that are a contiguous range of a vector, under
 # the option: with `min_leaf_n = 1` the legal range comes from the extremes
 # of the bins, which are found block by block; otherwise the serial code.
-@inline _resolve_legal_rows!(par::_RowParallel, legal_first::Vector{Int32},
+@inline _resolve_legal_rows!(
+    par::_RowParallel, legal_first::Vector{Int32},
     legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix, rows,
-    prior::TreePrior, v::Integer) =
+    prior::TreePrior, v::Integer
+) =
     _resolve_legal!(legal_first, legal_count, hist, bins, rows, prior, v)
 
-function _resolve_legal_rows!(par::_RowParallel, legal_first::Vector{Int32},
-    legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
-    rows::SubArray{Int32,1,Vector{Int32},Tuple{UnitRange{Int}},true}, prior::TreePrior,
-    v::Integer)
+function _resolve_legal_rows!(
+        par::_RowParallel, legal_first::Vector{Int32},
+        legal_count::Vector{Int32}, hist::Vector{Int32}, bins::AbstractMatrix,
+        rows::SubArray{Int32, 1, Vector{Int32}, Tuple{UnitRange{Int}}, true}, prior::TreePrior,
+        v::Integer
+    )
     if !(_row_shared(par, length(rows)) && prior.min_leaf_n == 1 && prior.arm_rule === nothing)
         return _resolve_legal!(legal_first, legal_count, hist, bins, rows, prior, v)
     end
@@ -810,8 +845,10 @@ end
 
 # Step 1 and 2 of a tree (`_restore_fit!`): the add-back and the statistics
 # of every leaf, all leaves in one region.
-function _restore_fit!(r::Vector{T}, state::TreeState{T}, weights::Vector{T},
-    par::_RowParallel{T}) where {T}
+function _restore_fit!(
+        r::Vector{T}, state::TreeState{T}, weights::Vector{T},
+        par::_RowParallel{T}
+    ) where {T}
     par.block == 0 && return _restore_fit!(r, state, weights)
     tree = state.tree
     nseg = 0
@@ -820,8 +857,10 @@ function _restore_fit!(r::Vector{T}, state::TreeState{T}, weights::Vector{T},
         nseg += 1
         _ensure_segments!(par, nseg)
         first = Int(state.first[node])
-        _set_segment!(par, nseg, first, first + Int(state.count[node]) - 1,
-            tree.value[node])
+        _set_segment!(
+            par, nseg, first, first + Int(state.count[node]) - 1,
+            tree.value[node]
+        )
     end
     _segment_stats!(par, r, weights, state.indices, nseg, true)
     s = 0
@@ -836,15 +875,17 @@ end
 # Steps 4 and 5 (`_draw_leaves!`): the leaf values are drawn in increasing
 # node id on the calling task, as in the serial code, then subtracted from
 # the residual of their rows in one region.
-function _draw_leaves!(rng::AbstractRNG, r::Vector{T}, state::TreeState{T}, v::T, tau2::T,
-    prior_only::Bool, par::_RowParallel{T}) where {T}
+function _draw_leaves!(
+        rng::AbstractRNG, r::Vector{T}, state::TreeState{T}, v::T, tau2::T,
+        prior_only::Bool, par::_RowParallel{T}
+    ) where {T}
     par.pool.nworkers == 0 && return _draw_leaves!(rng, r, state, v, tau2, prior_only)
     tree = state.tree
     nseg = 0
     for node in _node_ids(tree)
         (tree.used[node] && _is_leaf(tree, node)) || continue
         value = prior_only ? sqrt(tau2) * randn(rng, T) :
-                draw_leaf_mean(rng, state.stats[node], v, tau2)
+            draw_leaf_mean(rng, state.stats[node], v, tau2)
         tree.value[node] = value
         nseg += 1
         _ensure_segments!(par, nseg)

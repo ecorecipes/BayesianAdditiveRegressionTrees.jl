@@ -22,7 +22,8 @@
 # sampled by rejection from a three-tangent envelope (file header).
 function _rand_log_gig(rng::AbstractRNG, eta::Float64, a::Float64, b::Float64)
     (a > 0 && b > 0 && isfinite(a) && isfinite(b) && isfinite(eta)) || throw(
-        NumericalStateError("a GIG draw needs a, b > 0, got eta = $eta, a = $a, b = $b"))
+        NumericalStateError("a GIG draw needs a, b > 0, got eta = $eta, a = $a, b = $b")
+    )
     h(u) = eta * u - a * exp(-u) - b * exp(u)
     dh(u) = eta + a * exp(-u) - b * exp(u)
     root = sqrt(eta * eta + 4 * a * b)
@@ -31,8 +32,11 @@ function _rand_log_gig(rng::AbstractRNG, eta::Float64, a::Float64, b::Float64)
     delta = sqrt(2.0) * sigma
     u1, u3 = m - delta, m + delta
     g1, g3 = dh(u1), dh(u3)
-    (g1 > 0 && g3 < 0) || throw(NumericalStateError(
-        "the GIG envelope is degenerate (eta = $eta, a = $a, b = $b)"))
+    (g1 > 0 && g3 < 0) || throw(
+        NumericalStateError(
+            "the GIG envelope is degenerate (eta = $eta, a = $a, b = $b)"
+        )
+    )
     hm = h(m)
     z1 = u1 + (hm - h(u1)) / g1
     z2 = u3 + (hm - h(u3)) / g3
@@ -54,4 +58,5 @@ function _rand_log_gig(rng::AbstractRNG, eta::Float64, a::Float64, b::Float64)
         end
         -randexp(rng) <= h(u) - envelope && return u
     end
+    return
 end

@@ -55,14 +55,20 @@ end
 function _FlexSparse(vars::Vector{Int}, p::Int, a::Float64, b::Float64)
     S = sort(vars)
     pr = length(S)
-    pr >= 1 || throw(ArgumentError("the sparse prior needs an ensemble with at least one " *
-        "predictor"))
+    pr >= 1 || throw(
+        ArgumentError(
+            "the sparse prior needs an ensemble with at least one " *
+                "predictor"
+        )
+    )
     log_theta = fill(-Inf, p)
     for j in S
         log_theta[j] = -log(pr)
     end
-    return _FlexSparse(S, log_theta, copy(log_theta), zeros(pr), zeros(pr), zeros(Int, p),
-        1 / pr, a, b, 0, 0)
+    return _FlexSparse(
+        S, log_theta, copy(log_theta), zeros(pr), zeros(pr), zeros(Int, p),
+        1 / pr, a, b, 0, 0
+    )
 end
 
 # The variable of a rule among the eligible ones.
@@ -113,8 +119,10 @@ end
 # One update of the sparse prior of `ens` given its current trees.
 _flex_sparse_update!(::AbstractRNG, ::_FlexContext, ::Nothing, trees, prior) = nothing
 
-function _flex_sparse_update!(rng::AbstractRNG, ctx::_FlexContext, sp::_FlexSparse,
-    trees::Vector{_FlexTree}, prior::_FlexRulePrior)
+function _flex_sparse_update!(
+        rng::AbstractRNG, ctx::_FlexContext, sp::_FlexSparse,
+        trees::Vector{_FlexTree}, prior::_FlexRulePrior
+    )
     pr = length(sp.vars)
     if pr > 1
         fill!(sp.counts, 0)
@@ -135,7 +143,7 @@ function _flex_sparse_update!(rng::AbstractRNG, ctx::_FlexContext, sp::_FlexSpar
             _flex_context!(ctx, tree, id, prior)
             length(ctx.eligible) == pr && continue
             log_accept += _flex_log_total(sp.log_theta, ctx.eligible) -
-                          _flex_log_total(sp.proposal, ctx.eligible)
+                _flex_log_total(sp.proposal, ctx.eligible)
         end
         sp.theta_proposed += 1
         if log_accept >= 0 || log(rand(rng)) < log_accept
@@ -149,7 +157,7 @@ function _flex_sparse_update!(rng::AbstractRNG, ctx::_FlexContext, sp::_FlexSpar
         sumlog += sp.log_theta[j]
     end
     log_accept = _flex_log_dirichlet(eta_new, pr, sumlog) -
-                 _flex_log_dirichlet(sp.eta, pr, sumlog)
+        _flex_log_dirichlet(sp.eta, pr, sumlog)
     if isfinite(eta_new) && eta_new > 0 && (log_accept >= 0 || log(rand(rng)) < log_accept)
         sp.eta = eta_new
     end

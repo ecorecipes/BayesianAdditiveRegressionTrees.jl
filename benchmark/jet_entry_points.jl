@@ -27,31 +27,47 @@ short = (; nburn = 2, nsave = 2)
 calls = [
     "bart" => () -> bart(X, y; ntrees = 5, seed = 1, short...),
     "bart ngfr" => () -> bart(X, y; ntrees = 5, ngfr = 2, seed = 1, short...),
-    "bart probit" => () -> bart(X, binary; outcome = ProbitOutcome(), ntrees = 5, seed = 1,
-        short...),
+    "bart probit" => () -> bart(
+        X, binary; outcome = ProbitOutcome(), ntrees = 5, seed = 1,
+        short...
+    ),
     "bart_basis" => () -> bart_basis(X, y, ones(60, 1); ntrees = 5, seed = 1, short...),
-    "bart_random_effects" => () -> bart_random_effects(X, y, groups; ntrees = 5, seed = 1,
-        short...),
-    "bart_heteroskedastic" => () -> bart_heteroskedastic(X, y; ntrees = 5,
-        ntrees_variance = 3, seed = 1, short...),
-    "bcf" => () -> bcf(X, treat, y; propensity = fill(0.5, 60), ntrees_mu = 5,
-        ntrees_tau = 3, seed = 1, short...),
+    "bart_random_effects" => () -> bart_random_effects(
+        X, y, groups; ntrees = 5, seed = 1,
+        short...
+    ),
+    "bart_heteroskedastic" => () -> bart_heteroskedastic(
+        X, y; ntrees = 5,
+        ntrees_variance = 3, seed = 1, short...
+    ),
+    "bcf" => () -> bcf(
+        X, treat, y; propensity = fill(0.5, 60), ntrees_mu = 5,
+        ntrees_tau = 3, seed = 1, short...
+    ),
     "bart_cloglog" => () -> bart_cloglog(X, binary; ntrees = 5, seed = 1, short...),
-    "bart_multinomial" => () -> bart_multinomial(X, repeat([1, 2, 3], 20); ntrees = 5,
-        seed = 1, short...),
+    "bart_multinomial" => () -> bart_multinomial(
+        X, repeat([1, 2, 3], 20); ntrees = 5,
+        seed = 1, short...
+    ),
     "bart_survival" => () -> bart_survival(times, status, X; ntrees = 5, seed = 1, short...),
-    "bart_competing_risks" => () -> bart_competing_risks(times, cause, X; ntrees = 5,
-        seed = 1, short...),
+    "bart_competing_risks" => () -> bart_competing_risks(
+        times, cause, X; ntrees = 5,
+        seed = 1, short...
+    ),
     "bart_aft" => () -> bart_aft(times, status, X; ntrees = 5, seed = 1, short...),
     "bart_fixed_depth" => () -> bart_fixed_depth(X, y; ntrees = 5, seed = 1, short...),
-    "bart_multivariate" => () -> bart_multivariate(X, [y X[:, 3]]; ntrees = 5, seed = 1,
-        short...),
+    "bart_multivariate" => () -> bart_multivariate(
+        X, [y X[:, 3]]; ntrees = 5, seed = 1,
+        short...
+    ),
     "bart_soft" => () -> bart_soft(X, y; ntrees = 3, seed = 1, short...),
     "bart_flex" => () -> bart_flex(X, y; ntrees = 3, seed = 1, short...),
     "bart_mia" => () -> bart_mia(X, y; ntrees = 3, seed = 1, short...),
     "bart_bma" => () -> bart_bma(X, y; ntrees = 1),
-    "bart_particle_gibbs" => () -> bart_particle_gibbs(X, mu -> -sum(abs2, y .- mu) / 2;
-        leaf_sd = 0.5, ntrees = 3, seed = 1, short...),
+    "bart_particle_gibbs" => () -> bart_particle_gibbs(
+        X, mu -> -sum(abs2, y .- mu) / 2;
+        leaf_sd = 0.5, ntrees = 3, seed = 1, short...
+    ),
 ]
 
 for (label, f) in calls

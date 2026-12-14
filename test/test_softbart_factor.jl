@@ -26,7 +26,7 @@ using Base.ScopedValues: with
 @testset "soft trees: the size-dispatched leaf factor" begin
     S = BART
     hand_everywhere(f) = with(f, S._SOFT_HAND_FACTOR_LIMIT => typemax(Int))
-    agree(a, b) = isapprox(a, b; rtol = 1e-10)
+    agree(a, b) = isapprox(a, b; rtol = 1.0e-10)
 
     # A tree with `L` leaves: leaves are split in breadth-first order on random
     # columns at cutpoints inside their cells, as the prior draw places them.
@@ -52,8 +52,8 @@ using Base.ScopedValues: with
             A = Matrix((A + A') / 2)
             # Garbage in the strict upper triangle: both factors read the lower.
             Ag = copy(A)
-            for j in 2:L, i in 1:j-1
-                Ag[i, j] = 1e3 * randn(rng)
+            for j in 2:L, i in 1:(j - 1)
+                Ag[i, j] = 1.0e3 * randn(rng)
             end
             H = S._soft_cholesky!(copy(A))
             D = copy(Ag)
@@ -61,7 +61,7 @@ using Base.ScopedValues: with
             @test out === D                                  # in place
             @test istril(D)                                  # zero strict upper triangle
             @test agree(D, H)
-            @test isapprox(LowerTriangular(D) * LowerTriangular(D)', A; rtol = 1e-12)
+            @test isapprox(LowerTriangular(D) * LowerTriangular(D)', A; rtol = 1.0e-12)
             # At or below the threshold the dispatched factor is the hand-written one.
             B64 = A[1:64, 1:64]
             @test S._soft_factor!(copy(B64)) == S._soft_cholesky!(copy(B64))
@@ -131,28 +131,39 @@ using Base.ScopedValues: with
         same_tree(t, u) = all(getfield(t, f) == getfield(u, f) for f in fieldnames(S._SoftTree))
         function same_value(x, y)
             x isa Matrix{Vector{S._SoftTree}} &&
-                return size(x) == size(y) && all(length(a) == length(b) &&
-                                                 all(same_tree.(a, b)) for (a, b) in zip(x, y))
+                return size(x) == size(y) && all(
+                length(a) == length(b) &&
+                    all(same_tree.(a, b)) for (a, b) in zip(x, y)
+            )
             x isa S._SoftEnsembleDraws &&
-                return all(f -> same_value(getfield(x, f), getfield(y, f)),
-                    fieldnames(S._SoftEnsembleDraws))
+                return all(
+                f -> same_value(getfield(x, f), getfield(y, f)),
+                fieldnames(S._SoftEnsembleDraws)
+            )
             x isa Vector{S._SoftColumnMap} &&
                 return all(u.kind == v.kind && u.sorted == v.sorted for (u, v) in zip(x, y))
             return isequal(x, y)
         end
-        same_fit(a, b) = all(f -> same_value(getfield(a, f), getfield(b, f)),
-            fieldnames(typeof(a)))
+        same_fit(a, b) = all(
+            f -> same_value(getfield(a, f), getfield(b, f)),
+            fieldnames(typeof(a))
+        )
         maxleaves(fit) = maximum(S._soft_nleaves, Iterators.flatten(fit.forests))
         small = (
             () -> bart_soft(X, y; run...),
             () -> bart_soft(X, y; run..., update_ntrees = true, update_alpha = true),
-            () -> bart_soft(X, y; run..., update_beta = true, update_alpha = true,
-                update_ntrees = true),
+            () -> bart_soft(
+                X, y; run..., update_beta = true, update_alpha = true,
+                update_ntrees = true
+            ),
             () -> bart_soft(X, y .> 5; outcome = ProbitOutcome(), run...),
-            () -> bart_soft(X, y; run..., weights = rand(StableRNG(2), n) .+ 0.5,
-                temperature = 0.7),
+            () -> bart_soft(
+                X, y; run..., weights = rand(StableRNG(2), n) .+ 0.5,
+                temperature = 0.7
+            ),
             () -> bart_soft_varying(X, z, y; run..., update_ntrees = true),
-            () -> bart_soft_partial_linear(X, Z, y; run..., update_ntrees = true))
+            () -> bart_soft_partial_linear(X, Z, y; run..., update_ntrees = true),
+        )
         for f in small
             fit = f()
             @test same_fit(fit, hand_everywhere(f))
@@ -161,8 +172,10 @@ using Base.ScopedValues: with
         # Power: near-critical fixed prior, whose redraws propose trees of up to
         # 256 leaves; the factor above 64 leaves changes the last bits, and a
         # change in an accepted tree's leaf draw moves the chain.
-        big = () -> bart_soft(X, y; ntrees = 20, alpha = 0.58, beta = 0.0215, nburn = 50,
-            nsave = 50, seed = 702)
+        big = () -> bart_soft(
+            X, y; ntrees = 20, alpha = 0.58, beta = 0.0215, nburn = 50,
+            nsave = 50, seed = 702
+        )
         dispatched = @test_logs (:warn, r"proposal_max_leaves = 256") match_mode = :any big()
         hand = @test_logs (:warn, r"proposal_max_leaves = 256") match_mode = :any hand_everywhere(big)
         @test maxleaves(dispatched) > 64

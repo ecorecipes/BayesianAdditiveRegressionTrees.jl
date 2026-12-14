@@ -146,7 +146,7 @@ variable_inclusion(fit::BARTFit; by = :variable) =
 
 # The summaries of `nsave × nchains × p` split counts of the model columns of
 # `data` (shared with the fixed-depth and particle Gibbs fits).
-function _variable_inclusion(column_counts::Array{Int,3}, data::BARTData, by)
+function _variable_inclusion(column_counts::Array{Int, 3}, data::BARTData, by)
     _check_choice("by", by, _INCLUSION_LEVELS)
     map = data.preprocessing
     nsave, nchains, p = size(column_counts)
@@ -168,7 +168,7 @@ end
 
 # The inclusion summaries of `nsave × nchains × V` split counts of the
 # variables `names`.
-function _inclusion_summary(names::Vector{String}, counts::Array{Int,3})
+function _inclusion_summary(names::Vector{String}, counts::Array{Int, 3})
     nsave, nchains, V = size(counts)
     proportions = fill(NaN, nsave, nchains, V)
     used = zeros(Int, V)
@@ -189,28 +189,39 @@ function _inclusion_summary(names::Vector{String}, counts::Array{Int,3})
     end
     ndraws = nsave * nchains
     mean_count = [sum(view(counts, :, :, v)) / ndraws for v in 1:V]
-    return (names = names, counts = counts, proportions = proportions,
+    return (
+        names = names, counts = counts, proportions = proportions,
         inclusion_probability = used ./ ndraws, mean_count = mean_count,
-        mean_proportion = nonempty == 0 ? fill(NaN, V) : proportion_sum ./ nonempty)
+        mean_proportion = nonempty == 0 ? fill(NaN, V) : proportion_sum ./ nonempty,
+    )
 end
 
 # ─── Partial dependence and ICE ─────────────────────────────────────────────
 
 function _input_variable(map::PredictorMap, variable)
     index = if variable isa Integer && !(variable isa Bool)
-        1 <= variable <= length(map.variables) || throw(ArgumentError(
-            "variable must be between 1 and $(length(map.variables)), got $variable"))
+        1 <= variable <= length(map.variables) || throw(
+            ArgumentError(
+                "variable must be between 1 and $(length(map.variables)), got $variable"
+            )
+        )
         Int(variable)
-    elseif variable isa Union{AbstractString,Symbol}
+    elseif variable isa Union{AbstractString, Symbol}
         name = String(variable)
         k = findfirst(v -> v.name == name, map.variables)
-        k === nothing && throw(ArgumentError(
-            "the fit has no input variable $(repr(name)); its variables are " *
-            "$(repr([v.name for v in map.variables]))"))
+        k === nothing && throw(
+            ArgumentError(
+                "the fit has no input variable $(repr(name)); its variables are " *
+                    "$(repr([v.name for v in map.variables]))"
+            )
+        )
         k
     else
-        throw(ArgumentError(
-            "variable must be an index or a name of an input variable, got $(repr(variable))"))
+        throw(
+            ArgumentError(
+                "variable must be an index or a name of an input variable, got $(repr(variable))"
+            )
+        )
     end
     return index, map.variables[index]
 end
@@ -224,11 +235,17 @@ end
 
 function _check_rows(rows, n::Int)
     rows === nothing && return collect(1:n)
-    (rows isa AbstractVector{<:Integer} && !isempty(rows)) || throw(ArgumentError(
-        "rows must be a nonempty vector of training row indices, got $(repr(rows))"))
+    (rows isa AbstractVector{<:Integer} && !isempty(rows)) || throw(
+        ArgumentError(
+            "rows must be a nonempty vector of training row indices, got $(repr(rows))"
+        )
+    )
     for i in rows
-        1 <= i <= n || throw(ArgumentError(
-            "rows must be between 1 and the number of training rows $n, got $i"))
+        1 <= i <= n || throw(
+            ArgumentError(
+                "rows must be between 1 and the number of training rows $n, got $i"
+            )
+        )
     end
     return collect(Int, rows)
 end
@@ -322,14 +339,20 @@ julia> pd2.variables, size(pd2.mean)
 (("x1", "x2"), (2, 2))
 ```
 """
-function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = nothing,
-    level = 0.95, ice = false, rows = nothing, X = nothing) where {T}
+function partial_dependence(
+        fit::BARTFit{T}, variable; grid = nothing, ngrid = nothing,
+        level = 0.95, ice = false, rows = nothing, X = nothing
+    ) where {T}
     # Two variables, or rows supplied by the caller: the generic computation
     # over `predict` (shared_verbs.jl).
-    variable isa Tuple && return _bart_partial_dependence2(fit, variable; grid = grid,
-        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X)
-    X === nothing || return _bart_partial_dependence_rows(fit, variable; grid = grid,
-        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X)
+    variable isa Tuple && return _bart_partial_dependence2(
+        fit, variable; grid = grid,
+        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X
+    )
+    X === nothing || return _bart_partial_dependence_rows(
+        fit, variable; grid = grid,
+        ngrid = ngrid, level = level, ice = ice, rows = rows, X = X
+    )
     ngrid = something(ngrid, 20)
     forests = _forests(fit)
     map = fit.data.preprocessing
@@ -338,8 +361,11 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
     probability = _check_level(level)
     ice isa Bool || throw(ArgumentError("ice must be true or false, got $(repr(ice))"))
     values = grid === nothing ? _default_grid(input, ngrid_checked) : grid
-    (values isa AbstractVector && !isempty(values)) || throw(ArgumentError(
-        "grid must be a nonempty vector of values of $(input.name), got $(repr(grid))"))
+    (values isa AbstractVector && !isempty(values)) || throw(
+        ArgumentError(
+            "grid must be a nonempty vector of values of $(input.name), got $(repr(grid))"
+        )
+    )
     data = fit.data
     row_indices = _check_rows(rows, size(data.bins, 1))
     G = length(values)
@@ -351,7 +377,7 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
     grid_bins = Matrix{eltype(data.bins)}(undef, G, length(columns))
     for (c, j) in enumerate(columns), g in 1:G
         grid_bins[g, c] = _bin_index(data.cutpoints[j], T(encoded[g, j])) %
-                          eltype(data.bins)
+            eltype(data.bins)
     end
 
     nsave, nchains = fit.transition.nsave, fit.transition.nchains
@@ -359,8 +385,8 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
     # Each chain's own training rows: they differ between chains only when
     # the hot deck imputed them (gap 6).
     chain_bins = fit.imputation === nothing ? [data.bins[row_indices, :]] :
-                 [_chain_data(fit, c).bins[row_indices, :] for c in 1:nchains]
-    draws = Array{T,3}(undef, nsave, nchains, G)
+        [_chain_data(fit, c).bins[row_indices, :] for c in 1:nchains]
+    draws = Array{T, 3}(undef, nsave, nchains, G)
     tail = (1 - probability) / 2
     ice_mean = ice ? Matrix{T}(undef, nrows, G) : nothing
     ice_lower = ice ? Matrix{T}(undef, nrows, G) : nothing
@@ -406,9 +432,15 @@ function partial_dependence(fit::BARTFit{T}, variable; grid = nothing, ngrid = n
         lower[g] = _sorted_quantile(column, tail)
         upper[g] = _sorted_quantile(column, 1 - tail)
     end
-    result = (variable = input.name, grid = collect(values), draws = draws, mean = mean,
-        lower = lower, upper = upper)
+    result = (
+        variable = input.name, grid = collect(values), draws = draws, mean = mean,
+        lower = lower, upper = upper,
+    )
     ice || return result
-    return merge(result, (rows = row_indices, ice_mean = ice_mean, ice_lower = ice_lower,
-        ice_upper = ice_upper))
+    return merge(
+        result, (
+            rows = row_indices, ice_mean = ice_mean, ice_lower = ice_lower,
+            ice_upper = ice_upper,
+        )
+    )
 end

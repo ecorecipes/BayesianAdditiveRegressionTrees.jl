@@ -79,43 +79,63 @@ mutable struct StochTreeRandomEffects
     cached::Float64
 end
 
-function StochTreeRandomEffects(groups::AbstractVector, basis;
-    working_mean = nothing, group_mean = nothing, working_cov::Real = 1.0,
-    group_cov::Real = 1.0, shape::Real = 1.0, scale::Real = 1.0,
-    fused::Bool = Sys.ARCH === :aarch64)
+function StochTreeRandomEffects(
+        groups::AbstractVector, basis;
+        working_mean = nothing, group_mean = nothing, working_cov::Real = 1.0,
+        group_cov::Real = 1.0, shape::Real = 1.0, scale::Real = 1.0,
+        fused::Bool = Sys.ARCH === :aarch64
+    )
     B = basis isa AbstractVector ? reshape(collect(Float64, basis), :, 1) :
         collect(Float64, basis)
     n, k = size(B)
-    length(groups) == n || throw(ArgumentError(
-        "groups has $(length(groups)) labels for a basis of $n rows"))
-    1 <= k <= 2 || throw(ArgumentError(
-        "the profile's random effects cover one or two basis columns, got $k"))
+    length(groups) == n || throw(
+        ArgumentError(
+            "groups has $(length(groups)) labels for a basis of $n rows"
+        )
+    )
+    1 <= k <= 2 || throw(
+        ArgumentError(
+            "the profile's random effects cover one or two basis columns, got $k"
+        )
+    )
     all(isfinite, B) || throw(ArgumentError("the random-effects basis must be finite"))
     any(ismissing, groups) && throw(ArgumentError("the group labels must not be missing"))
     labels = sort!(unique(collect(groups)))
     G = length(labels)
-    G >= 2 || throw(ArgumentError(
-        "the engine requires at least two random-effect groups, got $G"))
-    number = Dict{Any,Int}(label => g for (g, label) in enumerate(labels))
+    G >= 2 || throw(
+        ArgumentError(
+            "the engine requires at least two random-effect groups, got $G"
+        )
+    )
+    number = Dict{Any, Int}(label => g for (g, label) in enumerate(labels))
     group = Int[number[label] for label in groups]
     members = [Int[] for _ in 1:G]
     for i in 1:n
         push!(members[group[i]], i)
     end
     alpha0 = working_mean === nothing ? zeros(k) :
-             (working_mean isa Real ? fill(Float64(working_mean), k) :
-              collect(Float64, working_mean))
+        (
+            working_mean isa Real ? fill(Float64(working_mean), k) :
+            collect(Float64, working_mean)
+        )
     length(alpha0) == k || throw(ArgumentError("working_mean must have $k entries"))
     xi0 = group_mean === nothing ? repeat(alpha0, 1, G) :
-          (group_mean isa Real ? fill(Float64(group_mean), k, G) :
-           collect(Float64, group_mean))
+        (
+            group_mean isa Real ? fill(Float64(group_mean), k, G) :
+            collect(Float64, group_mean)
+        )
     size(xi0) == (k, G) || throw(ArgumentError("group_mean must be $k x $G"))
-    (working_cov > 0 && group_cov > 0 && shape > 0 && scale > 0) || throw(ArgumentError(
-        "the prior covariances, shape and scale must be positive"))
+    (working_cov > 0 && group_cov > 0 && shape > 0 && scale > 0) || throw(
+        ArgumentError(
+            "the prior covariances, shape and scale must be positive"
+        )
+    )
     eye(v) = [i == j ? Float64(v) : 0.0 for i in 1:k, j in 1:k]
-    return StochTreeRandomEffects(B, group, members, labels, copy(alpha0), copy(xi0),
+    return StochTreeRandomEffects(
+        B, group, members, labels, copy(alpha0), copy(xi0),
         eye(working_cov), eye(group_cov), alpha0, xi0, eye(working_cov), eye(group_cov),
-        Float64(shape), Float64(scale), zeros(n), fused, false, 0.0)
+        Float64(shape), Float64(scale), zeros(n), fused, false, 0.0
+    )
 end
 
 num_groups(rfx::StochTreeRandomEffects) = size(rfx.xi, 2)
@@ -156,7 +176,7 @@ element. With `n == 1` it is `f(1)`.
         end
     end
     total = a0 + a1
-    for index in aligned+1:n
+    for index in (aligned + 1):n
         total += f(index)
     end
     return total
@@ -172,16 +192,21 @@ end
 # row of the group; the profile reproduces that while the group has fewer
 # than 48 rows, below which Eigen does not split the inner dimension into
 # blocks.
-function _rfx_gram(B::Matrix{Float64}, rows::Vector{Int}, d::AbstractVector{Float64},
-    sigma2::Float64, fused::Bool)
+function _rfx_gram(
+        B::Matrix{Float64}, rows::Vector{Int}, d::AbstractVector{Float64},
+        sigma2::Float64, fused::Bool
+    )
     k = length(d)
     m = length(rows)
     out = Matrix{Float64}(undef, k, k)
     blocked = k > 1 && m + 2k >= 20
-    blocked && m >= 48 && throw(ArgumentError(
-        "a group of $m observations with a two-column random-effects basis: the engine's " *
-        "Eigen then splits its matrix product into blocks whose sizes depend on the cache, " *
-        "which the profile does not reproduce (groups of at most 47 observations are covered)"))
+    blocked && m >= 48 && throw(
+        ArgumentError(
+            "a group of $m observations with a two-column random-effects basis: the engine's " *
+                "Eigen then splits its matrix product into blocks whose sizes depend on the cache, " *
+                "which the profile does not reproduce (groups of at most 47 observations are covered)"
+        )
+    )
     for j in 1:k, i in 1:k
         di = d[i]
         s = if blocked
@@ -199,14 +224,16 @@ function _rfx_gram(B::Matrix{Float64}, rows::Vector{Int}, d::AbstractVector{Floa
 end
 
 # `diag(d) * Xg' * yg / sigma2`.
-function _rfx_cross(B::Matrix{Float64}, rows::Vector{Int}, d::AbstractVector{Float64},
-    y::Vector{Float64}, sigma2::Float64)
+function _rfx_cross(
+        B::Matrix{Float64}, rows::Vector{Int}, d::AbstractVector{Float64},
+        y::Vector{Float64}, sigma2::Float64
+    )
     k = length(d)
     out = Vector{Float64}(undef, k)
     for i in 1:k
         di = d[i]
         out[i] = stochtree_eigen_sum(l -> (di * B[rows[l], i]) * y[rows[l]], length(rows)) /
-                 sigma2
+            sigma2
     end
     return out
 end
@@ -229,8 +256,10 @@ end
 
 # `SampleEigen`: the Cholesky factor of the lower triangle, standard normals in
 # order from the model's own sampler, then `mean + L * z`.
-function _rfx_normal_draw!(rfx::StochTreeRandomEffects, source::VariateSource,
-    mean::Vector{Float64}, covariance::Matrix{Float64})
+function _rfx_normal_draw!(
+        rfx::StochTreeRandomEffects, source::VariateSource,
+        mean::Vector{Float64}, covariance::Matrix{Float64}
+    )
     L = _eigen_llt_lower(covariance)
     k = length(mean)
     z = Float64[_rfx_standard_normal!(rfx, source) for _ in 1:k]
@@ -272,12 +301,14 @@ Mean and covariance of the conditional distribution of the group parameter
 order of operations. `residual` is the partial residual with the random
 effects added back.
 """
-function stochtree_rfx_group_posterior(rfx::StochTreeRandomEffects,
-    residual::Vector{Float64}, sigma2::Float64, g::Integer)
+function stochtree_rfx_group_posterior(
+        rfx::StochTreeRandomEffects,
+        residual::Vector{Float64}, sigma2::Float64, g::Integer
+    )
     rows = rfx.members[g]
     precision = _eigen_inverse(rfx.group_cov) .+ _rfx_gram(rfx.basis, rows, rfx.alpha, sigma2, rfx.fused)
     numerator = zeros(num_components(rfx)) .+
-                _rfx_cross(rfx.basis, rows, rfx.alpha, residual, sigma2)
+        _rfx_cross(rfx.basis, rows, rfx.alpha, residual, sigma2)
     V = _eigen_inverse(precision)
     return (_rfx_matvec(rfx.fused, V, numerator), V)
 end
@@ -291,8 +322,10 @@ parameter `alpha` given the group parameters: the precision
 numerator `sum_g diag(xi_g) Xg' rg / sigma2`, accumulated over the groups in
 order.
 """
-function stochtree_rfx_working_posterior(rfx::StochTreeRandomEffects,
-    residual::Vector{Float64}, sigma2::Float64)
+function stochtree_rfx_working_posterior(
+        rfx::StochTreeRandomEffects,
+        residual::Vector{Float64}, sigma2::Float64
+    )
     precision = _eigen_inverse(rfx.working_cov)
     numerator = zeros(num_components(rfx))
     for g in 1:num_groups(rfx)
@@ -340,8 +373,10 @@ diagonal of `Sigma_xi`, and the new predictions are subtracted from the
 residual and kept by the tracker. `sigma2` is the error variance the engine
 passes (`bart()`'s current value, after the variance updates of the sweep).
 """
-function stochtree_rfx_sample!(rfx::StochTreeRandomEffects, residual::Vector{Float64},
-    sigma2::Float64, source::VariateSource)
+function stochtree_rfx_sample!(
+        rfx::StochTreeRandomEffects, residual::Vector{Float64},
+        sigma2::Float64, source::VariateSource
+    )
     for i in eachindex(residual)
         residual[i] = residual[i] + rfx.prediction[i]
     end

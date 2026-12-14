@@ -18,14 +18,22 @@ const _KINDS = (:sigma, :fitted, :inclusion, :partial_dependence)
 
 # `pd_grid`, not `grid`: `grid` is a Plots attribute (axis grid lines) and
 # would never reach the recipe.
-@recipe function f(fit::BARTFit; kind = :sigma, variable = 1, pd_grid = nothing, ngrid = nothing,
-    level = 0.95, ice = false, rows = nothing, by = :variable)
-    kind in _KINDS || throw(ArgumentError(
-        "kind must be one of $(join(repr.(_KINDS), ", ")), got $(repr(kind))"))
+@recipe function f(
+        fit::BARTFit; kind = :sigma, variable = 1, pd_grid = nothing, ngrid = nothing,
+        level = 0.95, ice = false, rows = nothing, by = :variable
+    )
+    kind in _KINDS || throw(
+        ArgumentError(
+            "kind must be one of $(join(repr.(_KINDS), ", ")), got $(repr(kind))"
+        )
+    )
     if kind === :sigma
         sigma = fit.sigma
-        isempty(sigma) && throw(ArgumentError(
-            "this model has no noise standard deviation to plot; use another kind"))
+        isempty(sigma) && throw(
+            ArgumentError(
+                "this model has no noise standard deviation to plot; use another kind"
+            )
+        )
         xguide --> "saved draw"
         yguide --> "sigma"
         legend --> (size(sigma, 2) > 1 ? :best : false)
@@ -78,7 +86,7 @@ struct _PartialDependencePlot
     fit::BARTFit
     variable::Any
     grid::Any
-    ngrid::Union{Nothing,Int}
+    ngrid::Union{Nothing, Int}
     level::Float64
     ice::Bool
     rows::Any
@@ -93,8 +101,10 @@ end
     fit = plot_data.fit
     variable = plot_data.variable
     ice = plot_data.ice
-    pd = partial_dependence(fit, variable; grid = plot_data.grid, ngrid = plot_data.ngrid,
-        level = plot_data.level, ice = ice, rows = plot_data.rows)
+    pd = partial_dependence(
+        fit, variable; grid = plot_data.grid, ngrid = plot_data.ngrid,
+        level = plot_data.level, ice = ice, rows = plot_data.rows
+    )
     _, input = BART._input_variable(fit.data.preprocessing, variable)
     xguide --> pd.variable
     yguide --> "partial dependence"
@@ -138,16 +148,21 @@ struct _PartialDependence2Plot
 end
 
 _axis(grid) = all(x -> x isa Real, grid) ? (Float64.(grid), nothing) :
-              (collect(1.0:length(grid)), (collect(1.0:length(grid)), string.(grid)))
+    (collect(1.0:length(grid)), (collect(1.0:length(grid)), string.(grid)))
 
 @recipe function f(wrapper::_PartialDependence2Plot)
     plot_data = wrapper.data
-    plot_data.ice && throw(ArgumentError(
-        "ice curves are offered for one variable only, got ice = true with the variables " *
-        "$(repr(plot_data.variable))"))
-    pd = partial_dependence(plot_data.fit, plot_data.variable; grid = plot_data.grid,
+    plot_data.ice && throw(
+        ArgumentError(
+            "ice curves are offered for one variable only, got ice = true with the variables " *
+                "$(repr(plot_data.variable))"
+        )
+    )
+    pd = partial_dependence(
+        plot_data.fit, plot_data.variable; grid = plot_data.grid,
         ngrid = plot_data.ngrid, level = plot_data.level,
-        rows = plot_data.rows)
+        rows = plot_data.rows
+    )
     x, xticks_value = _axis(pd.grids[1])
     y, yticks_value = _axis(pd.grids[2])
     xguide --> pd.variables[1]

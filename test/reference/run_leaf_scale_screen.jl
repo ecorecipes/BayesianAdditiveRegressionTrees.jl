@@ -44,10 +44,12 @@ chain_means(draws::AbstractMatrix) = vec(mean(draws; dims = 1))   # nsave x ncha
 
 function package_arm(data)
     X = hcat(data.x1, data.x2)
-    fit = bart(X, data.y; ntrees = NTREES, nburn = NBURN, nsave = NSAVE, nchains = NCHAINS,
-        seed = 20261201, sample_leaf_scale = true)
+    fit = bart(
+        X, data.y; ntrees = NTREES, nburn = NBURN, nsave = NSAVE, nchains = NCHAINS,
+        seed = 20261201, sample_leaf_scale = true
+    )
     f = predict(fit, probe_matrix(); draws = true)
-    values = Dict{String,Vector{Float64}}()
+    values = Dict{String, Vector{Float64}}()
     for q in eachindex(PROBES)
         values["f_x$(PROBES[q])"] = chain_means(f[:, :, q])
     end
@@ -65,9 +67,11 @@ function engine_settings(fit, data)
     conv = Float64(fit.data.transform.scale)^2 / var(data.y)
     nu, lambda = model.nu, model.lambda
     tau0 = 0.25 / (model.k^2 * model.ntrees)
-    return ["ntrees" => NTREES, "leaf_shape" => 2 * model.leaf_variance_shape,
+    return [
+        "ntrees" => NTREES, "leaf_shape" => 2 * model.leaf_variance_shape,
         "leaf_scale" => 2 * model.leaf_variance_scale * conv, "leaf_init" => tau0 * conv,
-        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * conv / 2]
+        "sigma2_shape" => nu / 2, "sigma2_scale" => nu * lambda * conv / 2,
+    ]
 end
 
 function run_engine(work, settings, data)
@@ -99,9 +103,13 @@ function run_engine(work, settings, data)
     env["R_LIBS_SITE"] = reference_library()
     delete!(env, "R_LIBS")
     env["OMP_NUM_THREADS"] = "1"
-    run(setenv(`Rscript $(joinpath(HERE, "adapters", "stochtree_leaf_scale.R")) $work $out`,
-        env))
-    values = Dict{String,Vector{Float64}}()
+    run(
+        setenv(
+            `Rscript $(joinpath(HERE, "adapters", "stochtree_leaf_scale.R")) $work $out`,
+            env
+        )
+    )
+    values = Dict{String, Vector{Float64}}()
     for line in readlines(out)[2:end]
         _, f, v = split(line, '\t')
         push!(get!(values, String(f), Float64[]), parse(Float64, v))
@@ -120,9 +128,11 @@ function compare(p::Vector{Float64}, e::Vector{Float64}, m::Float64)
     d = mean(p) - mean(e)
     se = sqrt(var(p) / length(p) + var(e) / length(e))
     verdict = (abs(d) + 2se <= m && se <= m / 4) ? "pass" :
-              (abs(d) - 2se > m ? "fail" : "inconclusive")
-    return Dict("package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
-        "margin" => m, "verdict" => verdict)
+        (abs(d) - 2se > m ? "fail" : "inconclusive")
+    return Dict(
+        "package" => mean(p), "engine" => mean(e), "difference" => d, "se" => se,
+        "margin" => m, "verdict" => verdict
+    )
 end
 
 function main()
@@ -131,8 +141,10 @@ function main()
     data = screen_data()
     P, fit = package_arm(data)
     settings = engine_settings(fit, data)
-    E = run_engine(joinpath(HERE, "results", "records", "leaf-scale", workload["id"]), settings,
-        data)
+    E = run_engine(
+        joinpath(HERE, "results", "records", "leaf-scale", workload["id"]), settings,
+        data
+    )
     comparisons = Any[]
     for c in MANIFEST["comparisons"]
         rows = Any[]
@@ -140,26 +152,34 @@ function main()
             r = compare(P[f["id"]], E[f["id"]], margin(f["margin"], mean(P[f["id"]])))
             r["functional"] = f["id"]
             push!(rows, r)
-            println(stderr, "    ", rpad(f["id"], 8), " package ", round(r["package"]; digits = 4),
+            println(
+                stderr, "    ", rpad(f["id"], 8), " package ", round(r["package"]; digits = 4),
                 " engine ", round(r["engine"]; digits = 4), " D ",
                 round(r["difference"]; digits = 4), " SE ", round(r["se"]; digits = 4),
-                " margin ", round(r["margin"]; digits = 4), " ", r["verdict"])
+                " margin ", round(r["margin"]; digits = 4), " ", r["verdict"]
+            )
         end
         verdicts = [r["verdict"] for r in rows]
         verdict = any(==("fail"), verdicts) ? "fail" :
-                  all(==("pass"), verdicts) ? "pass" : "inconclusive"
+            all(==("pass"), verdicts) ? "pass" : "inconclusive"
         println(stderr, c["id"], ": ", verdict, " (predicted ", c["predicted"], ")")
-        push!(comparisons, Dict("id" => c["id"], "predicted" => c["predicted"],
-            "verdict" => verdict, "functionals" => rows))
+        push!(
+            comparisons, Dict(
+                "id" => c["id"], "predicted" => c["predicted"],
+                "verdict" => verdict, "functionals" => rows
+            )
+        )
     end
-    summary = Dict{String,Any}("manifest" => "test/reference/leaf-scale-manifest.json",
+    summary = Dict{String, Any}(
+        "manifest" => "test/reference/leaf-scale-manifest.json",
         "engine" => "stochtree 0.4.5", "julia" => string(VERSION),
         "threads" => Threads.nthreads(), "engine_settings" => Dict(settings),
         "package_model_fingerprint" => fit.model_fingerprint, "arms" => Dict("P" => P, "E" => E),
-        "comparisons" => comparisons)
+        "comparisons" => comparisons
+    )
     path = joinpath(HERE, "results", "summary-leaf-scale-amendment1.json")
     open(io -> JSON.print(io, summary, 2), path, "w")
-    println(stderr, "wrote ", path)
+    return println(stderr, "wrote ", path)
 end
 
 main()

@@ -17,8 +17,10 @@ include(joinpath(_TESTDIR, "reference", "bartbma_comparison.jl"))
         end
         for entry in manifest["workloads"]
             @testset "$(entry["id"])" begin
-                r = BMAComparison.compare_workload(entry, joinpath(output, "bartbma");
-                    manifest = manifest)
+                r = BMAComparison.compare_workload(
+                    entry, joinpath(output, "bartbma");
+                    manifest = manifest
+                )
                 @test r["engine_version"] == "1.0"
                 for (criterion, prediction) in entry["expected"]
                     prediction == "pass" && @test r["verdicts"][criterion] == "pass"
@@ -39,31 +41,44 @@ include(joinpath(_TESTDIR, "reference", "bartbma_comparison.jl"))
         # the engine stops without a model.
         recorded = Dict(
             "sp_step_n60" => Dict("lambda" => "pass", "bic" => "pass", "interval" => "fail"),
-            "sp_friedman_grid_n100" => Dict("lambda" => "pass", "bic" => "pass",
-                "interval" => "fail"),
+            "sp_friedman_grid_n100" => Dict(
+                "lambda" => "pass", "bic" => "pass",
+                "interval" => "fail"
+            ),
             "sp_probit_n80" => Dict("lambda" => "pass", "bic" => "fail"),
             "sp_spike_beta_n60" => nothing,
-            "sp_spike_fixed_n60" => Dict("lambda" => "pass", "bic" => "pass",
-                "interval" => "pass"),
-            "sp_ite_n100" => Dict("lambda" => "pass", "bic" => "pass",
-                "treatment_effects" => "pass"),
-            "sp_spike_beta_grid_n60" => Dict("lambda" => "pass", "bic" => "pass",
-                "interval" => "pass"))
+            "sp_spike_fixed_n60" => Dict(
+                "lambda" => "pass", "bic" => "pass",
+                "interval" => "pass"
+            ),
+            "sp_ite_n100" => Dict(
+                "lambda" => "pass", "bic" => "pass",
+                "treatment_effects" => "pass"
+            ),
+            "sp_spike_beta_grid_n60" => Dict(
+                "lambda" => "pass", "bic" => "pass",
+                "interval" => "pass"
+            )
+        )
         for entry in manifest["score_parity"]["workloads"]
             @testset "score parity $(entry["id"])" begin
                 expected = recorded[entry["id"]]
                 if expected === nothing
                     err = try
-                        BMAComparison.score_workload(entry, joinpath(output, "bartbma");
-                            manifest = manifest)
+                        BMAComparison.score_workload(
+                            entry, joinpath(output, "bartbma");
+                            manifest = manifest
+                        )
                         nothing
                     catch e
                         sprint(showerror, e)
                     end
                     @test err !== nothing && occursin("No trees can be grown", err)
                 else
-                    r = BMAComparison.score_workload(entry, joinpath(output, "bartbma");
-                        manifest = manifest)
+                    r = BMAComparison.score_workload(
+                        entry, joinpath(output, "bartbma");
+                        manifest = manifest
+                    )
                     @test r["verdicts"] == expected
                     println(stderr, "  bartBMA score parity ", entry["id"], ": ", r["verdicts"])
                 end

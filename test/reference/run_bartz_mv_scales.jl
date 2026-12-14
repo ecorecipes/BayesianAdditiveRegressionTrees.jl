@@ -33,9 +33,11 @@ if which == "summary"
         isfile(path) || error("no result for workload $(entry["id"]) at $path")
         append!(results, JSON.parsefile(path)["results"])
     end
-    summary = Dict("manifest" => MANIFEST_NAME, "plan" => plan, "results" => results,
+    summary = Dict(
+        "manifest" => MANIFEST_NAME, "plan" => plan, "results" => results,
         "machine" => Sys.MACHINE, "cpu" => Sys.cpu_info()[1].model,
-        "julia" => string(VERSION))
+        "julia" => string(VERSION)
+    )
     results_dir = mkpath(joinpath(_TESTDIR, "reference", "results"))
     path = joinpath(results_dir, "summary-bartz-mv-scales-$plan.json")
     open(io -> JSON.print(io, summary, 1), path, "w")
@@ -44,24 +46,30 @@ else
     BartzMultivariate.available() ||
         error("bartz 0.14.0 is not installed (test/reference/setup_bartz.sh)")
     entries = which == "all" ? manifest["workloads"] :
-              filter(e -> e["id"] == which, manifest["workloads"])
+        filter(e -> e["id"] == which, manifest["workloads"])
     isempty(entries) && error("no workload $(repr(which)) in the manifest")
     for entry in entries
         local results = Any[]
         for label in manifest[plan]["seed_labels"]
-            result = BartzMVScales.compare_workload(entry, plan, parse(Int, label);
-                dir = mkpath(joinpath(output, entry["id"])), manifest = manifest)
+            result = BartzMVScales.compare_workload(
+                entry, plan, parse(Int, label);
+                dir = mkpath(joinpath(output, entry["id"])), manifest = manifest
+            )
             result["data_sha256"] == entry["data_sha256"] ||
                 error("the data of $(entry["id"]) do not match the declared digest")
             c = result["comparison"]
-            println(entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
+            println(
+                entry["id"], " seed ", label, ": ", c["verdict"], " ", c["counts"],
                 " (package ", round(result["package_seconds"]; digits = 1), " s, bartz ",
-                round(result["bartz_seconds"]; digits = 1), " s)")
+                round(result["bartz_seconds"]; digits = 1), " s)"
+            )
             for row in c["functionals"]
-                println("  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
+                println(
+                    "  ", rpad(row["functional"], 24), rpad(row["verdict"], 20), "delta ",
                     row["delta"], ", bound ", row["bound"], ", rhat ",
                     (row["package"]["rhat_rank_split"], row["bartz"]["rhat_rank_split"]),
-                    ", ess ", (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"]))
+                    ", ess ", (row["package"]["ess_bulk"], row["bartz"]["ess_bulk"])
+                )
             end
             push!(results, result)
         end

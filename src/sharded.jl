@@ -28,18 +28,24 @@ function _strata(y::AbstractVector, bands::Int)
     n = length(y)
     for (i, value) in enumerate(y)
         ismissing(value) && throw(ArgumentError("y must not hold missing values, got missing at $i"))
-        value isa Real && !isfinite(value) && throw(ArgumentError(
-            "y must hold finite values, got $(repr(value)) at $i"))
+        value isa Real && !isfinite(value) && throw(
+            ArgumentError(
+                "y must hold finite values, got $(repr(value)) at $i"
+            )
+        )
     end
     if bands == 0
         levels = sort!(unique(y))
         index = Dict(level => k for (k, level) in enumerate(levels))
         return [index[value] for value in y], length(levels)
     end
-    all(value -> value isa Real, y) || throw(ArgumentError(
-        "bands = $bands needs a real-valued y, got an element type $(eltype(y))"))
+    all(value -> value isa Real, y) || throw(
+        ArgumentError(
+            "bands = $bands needs a real-valued y, got an element type $(eltype(y))"
+        )
+    )
     sorted = sort!(Float64[value for value in y])
-    cuts = [_quantile_type7(sorted, b / bands) for b in 1:bands-1]
+    cuts = [_quantile_type7(sorted, b / bands) for b in 1:(bands - 1)]
     # Band b holds the rows with Q_{(b-1)/P} < y <= Q_{b/P}; the first band
     # includes the minimum and the last the maximum.
     return [searchsortedfirst(cuts, Float64(value)) for value in y], bands
@@ -94,7 +100,7 @@ function stratified_shards(y, nshards; bands = 0, seed = nothing, rng = nothing)
     isempty(y) && throw(ArgumentError("y must not be empty"))
     stratum, nstrata = _strata(y, P)
     generator = Xoshiro(_resolve_seed(seed, rng))
-    turn = rand(generator, 0:C-1)
+    turn = rand(generator, 0:(C - 1))
     shards = Vector{Int}(undef, length(y))
     for s in 1:nstrata
         rows = findall(==(s), stratum)
@@ -136,7 +142,7 @@ julia> fit isa ShardedFit, length(fit.fits), fit.fits[1].data.cutpoints == fit.f
 (true, 2, true)
 ```
 """
-struct ShardedFit{F<:BARTFit}
+struct ShardedFit{F <: BARTFit}
     fits::Vector{F}
     shards::Vector{Int}
     offset::Float64
@@ -207,43 +213,66 @@ julia> size(predict(fit, [0.2; 0.8;;]; draws = true))   # nsave × (nchains · n
 (10, 6, 2)
 ```
 """
-function bart_sharded(X::AbstractMatrix, y::AbstractVector; nshards = nothing,
-    shards = nothing, outcome::AbstractOutcome = ProbitOutcome(),
-    cutpoints = UniformGrid(100), nchains = 2, nburn = 100, nsave = 500, nthin = 1,
-    seed = nothing, rng = nothing, retain = :trees, float_type = Float64, kwargs...)
-    outcome isa ProbitOutcome || throw(NotImplementedError("outcome",
-        repr(outcome), "ProbitOutcome() (R BART's rs.pbart is a probit model)"))
+function bart_sharded(
+        X::AbstractMatrix, y::AbstractVector; nshards = nothing,
+        shards = nothing, outcome::AbstractOutcome = ProbitOutcome(),
+        cutpoints = UniformGrid(100), nchains = 2, nburn = 100, nsave = 500, nthin = 1,
+        seed = nothing, rng = nothing, retain = :trees, float_type = Float64, kwargs...
+    )
+    outcome isa ProbitOutcome || throw(
+        NotImplementedError(
+            "outcome",
+            repr(outcome), "ProbitOutcome() (R BART's rs.pbart is a probit model)"
+        )
+    )
     for key in (:preprocessing, :weights, :offset, :initial_trees)
-        haskey(kwargs, key) && throw(NotImplementedError(String(key),
-            repr(kwargs[key]), "$key = nothing in bart_sharded"))
+        haskey(kwargs, key) && throw(
+            NotImplementedError(
+                String(key),
+                repr(kwargs[key]), "$key = nothing in bart_sharded"
+            )
+        )
     end
     # The hot deck of `bart` (gap 6) imputes from the rows of one fit; with
     # shards its grids and donors would have to be shared, which is not
     # specified.
-    haskey(kwargs, :missing_values) && throw(NotImplementedError("missing_values",
-        repr(kwargs[:missing_values]) * " in bart_sharded",
-        "complete predictors (impute them first, for example with hotdeck_impute)"))
+    haskey(kwargs, :missing_values) && throw(
+        NotImplementedError(
+            "missing_values",
+            repr(kwargs[:missing_values]) * " in bart_sharded",
+            "complete predictors (impute them first, for example with hotdeck_impute)"
+        )
+    )
     n = length(y)
-    size(X, 1) == n || throw(ArgumentError(
-        "X must have one row per label ($n), got $(size(X, 1)) rows"))
+    size(X, 1) == n || throw(
+        ArgumentError(
+            "X must have one row per label ($n), got $(size(X, 1)) rows"
+        )
+    )
     labels = _check_binary_labels(y)
     _check_keeps_trees(retain, kwargs)
     realized = _resolve_seed(seed, rng)
     assignment, C = if shards === nothing
         C = nshards === nothing ? fld(n, 2000) : nshards
-        (C isa Integer && !(C isa Bool) && C >= 2) || throw(ArgumentError(
-            "nshards must be an integer >= 2, got $(repr(C))" *
-            (nshards === nothing ? " (the default floor(n / 2000) with n = $n)" : "")))
-        C > n && throw(ArgumentError(
-            "nshards must not exceed the number of rows ($n), got $C"))
+        (C isa Integer && !(C isa Bool) && C >= 2) || throw(
+            ArgumentError(
+                "nshards must be an integer >= 2, got $(repr(C))" *
+                    (nshards === nothing ? " (the default floor(n / 2000) with n = $n)" : "")
+            )
+        )
+        C > n && throw(
+            ArgumentError(
+                "nshards must not exceed the number of rows ($n), got $C"
+            )
+        )
         stratified_shards(labels, C; seed = _component_seed(realized, 0)), Int(C)
     else
         _check_shards(shards, n, nshards)
     end
     F = _check_float_type(float_type)
     offset = outcome.offset === nothing ?
-             first(_probit_offset(outcome, labels)) : outcome.offset
-    grids = if cutpoints === nothing || cutpoints isa Union{MidpointGrid,QuantileGrid,UniformGrid}
+        first(_probit_offset(outcome, labels)) : outcome.offset
+    grids = if cutpoints === nothing || cutpoints isa Union{MidpointGrid, QuantileGrid, UniformGrid}
         BARTData(X, zeros(F, n); float_type = F, cutpoints = cutpoints).cutpoints
     else
         _supplied_cutpoints(F, cutpoints, size(X, 2))
@@ -251,33 +280,53 @@ function bart_sharded(X::AbstractMatrix, y::AbstractVector; nshards = nothing,
     shard_outcome = ProbitOutcome(; offset = offset)
     fits = map(1:C) do h
         rows = findall(==(h), assignment)
-        bart(X[rows, :], labels[rows]; outcome = shard_outcome, cutpoints = grids,
+        bart(
+            X[rows, :], labels[rows]; outcome = shard_outcome, cutpoints = grids,
             nchains = nchains, nburn = nburn, nsave = nsave, nthin = nthin,
-            seed = _component_seed(realized, h), retain = retain, float_type = F, kwargs...)
+            seed = _component_seed(realized, h), retain = retain, float_type = F, kwargs...
+        )
     end
     return ShardedFit(fits, assignment, offset, realized)
 end
 
-bart_sharded(X, y; kwargs...) = throw(ArgumentError(
-    "bart_sharded takes a numeric matrix X and a vector of 0/1 labels y, got " *
-    "$(typeof(X)) and $(typeof(y))"))
+bart_sharded(X, y; kwargs...) = throw(
+    ArgumentError(
+        "bart_sharded takes a numeric matrix X and a vector of 0/1 labels y, got " *
+            "$(typeof(X)) and $(typeof(y))"
+    )
+)
 
 function _check_shards(shards, n::Int, nshards)
-    shards isa AbstractVector || throw(ArgumentError(
-        "shards must be a vector of shard labels, got $(typeof(shards))"))
-    length(shards) == n || throw(ArgumentError(
-        "shards must have one label per row ($n), got $(length(shards))"))
+    shards isa AbstractVector || throw(
+        ArgumentError(
+            "shards must be a vector of shard labels, got $(typeof(shards))"
+        )
+    )
+    length(shards) == n || throw(
+        ArgumentError(
+            "shards must have one label per row ($n), got $(length(shards))"
+        )
+    )
     for (i, s) in enumerate(shards)
-        (s isa Integer && !(s isa Bool) && s >= 1) || throw(ArgumentError(
-            "shards must hold positive integer labels, got $(repr(s)) at $i"))
+        (s isa Integer && !(s isa Bool) && s >= 1) || throw(
+            ArgumentError(
+                "shards must hold positive integer labels, got $(repr(s)) at $i"
+            )
+        )
     end
     C = Int(maximum(shards))
     C >= 2 || throw(ArgumentError("shards must name at least 2 shards, got $C"))
-    nshards === nothing || nshards == C || throw(ArgumentError(
-        "nshards = $(repr(nshards)) disagrees with the $C shards of the supplied assignment"))
+    nshards === nothing || nshards == C || throw(
+        ArgumentError(
+            "nshards = $(repr(nshards)) disagrees with the $C shards of the supplied assignment"
+        )
+    )
     for h in 1:C
-        any(==(h), shards) || throw(ArgumentError(
-            "shards must give every shard in 1:$C at least one row; shard $h has none"))
+        any(==(h), shards) || throw(
+            ArgumentError(
+                "shards must give every shard in 1:$C at least one row; shard $h has none"
+            )
+        )
     end
     return Int[s for s in shards], C
 end
@@ -285,21 +334,25 @@ end
 nobs(fit::ShardedFit) = length(fit.shards)
 
 function Base.show(io::IO, fit::ShardedFit)
-    print(io, "ShardedFit(probit, ", length(fit.fits), " shards, ", length(fit.shards),
+    print(
+        io, "ShardedFit(probit, ", length(fit.fits), " shards, ", length(fit.shards),
         " rows, ", sum(f -> f.transition.nsave * f.transition.nchains, fit.fits),
-        " pooled draws)")
+        " pooled draws)"
+    )
     return nothing
 end
 
 # The draws of every shard side by side: nsave × (nchains · nshards) × nrows,
 # shard by shard and chain by chain.
 function _pooled_draws(fit::ShardedFit, Xnew, latent::Bool)
-    parts = [latent ? predict_latent(f, Xnew; draws = true) : predict(f, Xnew; draws = true)
-             for f in fit.fits]
+    parts = [
+        latent ? predict_latent(f, Xnew; draws = true) : predict(f, Xnew; draws = true)
+            for f in fit.fits
+    ]
     return cat(parts...; dims = 2)
 end
 
-function _pooled_mean(draws::Array{<:Real,3})
+function _pooled_mean(draws::Array{<:Real, 3})
     m = size(draws, 1) * size(draws, 2)
     return vec(sum(draws; dims = (1, 2))) ./ m
 end

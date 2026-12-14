@@ -38,7 +38,7 @@ const PGSR = FlexReference
 function pgs_graph(K, edges)
     G = falses(K, K)
     for (a, b) in edges
-        G[a+1, b+1] = G[b+1, a+1] = true
+        G[a + 1, b + 1] = G[b + 1, a + 1] = true
     end
     return Matrix(G)
 end
@@ -47,13 +47,19 @@ end
 function pgs_prior_of(S::PGSR.Setting)
     p = length(S.kinds)
     cut = [S.kinds[j] === :numeric ? collect(1.0:S.ncut[j]) : Float64[] for j in 1:p]
-    lev = [S.kinds[j] === :categorical ? string.(0:S.K[j]-1) : String[] for j in 1:p]
-    adj = Union{Nothing,BitMatrix}[S.adj[j] === nothing ? nothing : BitMatrix(S.adj[j])
-                                   for j in 1:p]
-    layout = BART._FlexLayout(["x$j" for j in 1:p], copy(S.kinds), cut, lev,
-        [String[] for _ in 1:p], fill(-1, p), adj, copy(S.nest))
-    return BART._FlexRulePrior(layout, S.vars; alpha = S.alpha, beta = S.beta,
-        graph_cut = S.cut, nest_v = S.nest_v, nest_option = S.option, nest_c = S.nest_c)
+    lev = [S.kinds[j] === :categorical ? string.(0:(S.K[j] - 1)) : String[] for j in 1:p]
+    adj = Union{Nothing, BitMatrix}[
+        S.adj[j] === nothing ? nothing : BitMatrix(S.adj[j])
+            for j in 1:p
+    ]
+    layout = BART._FlexLayout(
+        ["x$j" for j in 1:p], copy(S.kinds), cut, lev,
+        [String[] for _ in 1:p], fill(-1, p), adj, copy(S.nest)
+    )
+    return BART._FlexRulePrior(
+        layout, S.vars; alpha = S.alpha, beta = S.beta,
+        graph_cut = S.cut, nest_v = S.nest_v, nest_option = S.option, nest_c = S.nest_c
+    )
 end
 
 # The exact posterior of `m` trees from the subset rule prior of `S`, leaves
@@ -85,8 +91,10 @@ function pgs_exact(S, m::Int, codes, y, v, tau, Xq)
     end
     w = exp.(logw .- maximum(logw))
     w ./= sum(w)
-    return (trees = trees, keys = PGSR.key.(trees), states = states, probabilities = w,
-        probe_mean = vec(w' * means), probe_second = vec(w' * seconds))
+    return (
+        trees = trees, keys = PGSR.key.(trees), states = states, probabilities = w,
+        probe_mean = vec(w' * means), probe_second = vec(w' * seconds),
+    )
 end
 
 pgs_count_leaves(t) = t === nothing ? 1 : pgs_count_leaves(t[5]) + pgs_count_leaves(t[6])
@@ -109,17 +117,23 @@ function pgs_targets(reference, m::Int)
     other_count = 1 - sum(leaf_total[counts])
     pool_tree = other_tree >= PGS_TRACK
     pool_count = other_count >= PGS_TRACK
-    target = vcat(first_tree[tracked], pool_tree ? [other_tree] : Float64[],
+    target = vcat(
+        first_tree[tracked], pool_tree ? [other_tree] : Float64[],
         leaf_total[counts], pool_count ? [other_count] : Float64[], reference.probe_mean,
-        reference.probe_second)
+        reference.probe_second
+    )
     nprob = length(tracked) + length(counts) + pool_tree + pool_count
-    return (target = target, nprob = nprob, tracked = reference.keys[tracked],
-        counts = counts, pool_tree = pool_tree, pool_count = pool_count)
+    return (
+        target = target, nprob = nprob, tracked = reference.keys[tracked],
+        counts = counts, pool_tree = pool_tree, pool_count = pool_count,
+    )
 end
 
 # Batch means of the same functionals along a chain of the subset sampler.
-function pgs_chain(s, targets, Xq; burn = 500, batches = PGS_BATCHES,
-    length = PGS_BATCH_LENGTH)
+function pgs_chain(
+        s, targets, Xq; burn = 500, batches = PGS_BATCHES,
+        length = PGS_BATCH_LENGTH
+    )
     # Column of each tracked structure and number of leaves, of the pooled
     # rest (0: not compared).
     ntracked = Base.length(targets.tracked)
@@ -144,8 +158,8 @@ function pgs_chain(s, targets, Xq; burn = 500, batches = PGS_BATCHES,
             for tree in s.trees
                 f += tree.value[BART._flex_leaf(tree, Xq, q, numeric)]
             end
-            bm[b, targets.nprob+q] += f
-            bm[b, targets.nprob+nq+q] += f^2
+            bm[b, targets.nprob + q] += f
+            bm[b, targets.nprob + nq + q] += f^2
         end
     end
     bm ./= length
@@ -164,8 +178,10 @@ function pgs_compare(bm, targets)
         worst_se = max(worst_se, mcse[c] / bound)
     end
     if get(ENV, "BART_TEST_PROGRESS", "false") == "true"
-        println(stderr, "  particle Gibbs, subset rules: worst |z| ", round(worst_z; digits = 2),
-            ", worst se / bound ", round(worst_se; digits = 2))
+        println(
+            stderr, "  particle Gibbs, subset rules: worst |z| ", round(worst_z; digits = 2),
+            ", worst se / bound ", round(worst_se; digits = 2)
+        )
     end
     return (worst_z = worst_z, worst_se = worst_se)
 end
@@ -190,30 +206,52 @@ end
     codes4 = collect(Int32[0 0 0 1 1 1 2 2 2 3 3 3]')
     y4 = [1.0, 1.3, 0.8, 1.1, 0.9, 1.2, -1, -0.7, -1.2, 0.1, 0.3, -0.1]
     cases = [
-        ("uniform K=4, CSMC alone, prior proposal", PGSR.Setting(kinds = [:categorical],
-            K = [4]), 1, codes4, y4, (leaf_refresh = :none, leaf_proposal = :prior),
-            2026120101),
-        ("uniform K=4, CSMC alone, local Gaussian proposal",
+        (
+            "uniform K=4, CSMC alone, prior proposal", PGSR.Setting(
+                kinds = [:categorical],
+                K = [4]
+            ), 1, codes4, y4, (leaf_refresh = :none, leaf_proposal = :prior),
+            2026120101,
+        ),
+        (
+            "uniform K=4, CSMC alone, local Gaussian proposal",
             PGSR.Setting(kinds = [:categorical], K = [4]), 1, codes4, y4,
-            (leaf_refresh = :none, leaf_proposal = :local_gaussian), 2026120102),
-        ("numeric and categorical, elliptical slice refresh",
-            PGSR.Setting(kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
-                alpha = 0.9, beta = 1.0),
+            (leaf_refresh = :none, leaf_proposal = :local_gaussian), 2026120102,
+        ),
+        (
+            "numeric and categorical, elliptical slice refresh",
+            PGSR.Setting(
+                kinds = [:numeric, :categorical], ncut = [2, 0], K = [0, 3],
+                alpha = 0.9, beta = 1.0
+            ),
             1, Int32[0 0; 1 0; 2 0; 0 1; 1 1; 2 1; 0 2; 1 2; 2 2; 2 2],
-            [0.0, 0.2, 1.0, 0.1, 0.3, 1.2, -1.0, -0.8, 0.5, 0.4], NamedTuple(), 2026120103),
-        ("network path, uniform edge", PGSR.Setting(kinds = [:categorical], K = [4],
-            adj = Any[pgs_graph(4, [(0, 1), (1, 2), (2, 3)])]), 1, codes4,
+            [0.0, 0.2, 1.0, 0.1, 0.3, 1.2, -1.0, -0.8, 0.5, 0.4], NamedTuple(), 2026120103,
+        ),
+        (
+            "network path, uniform edge", PGSR.Setting(
+                kinds = [:categorical], K = [4],
+                adj = Any[pgs_graph(4, [(0, 1), (1, 2), (2, 3)])]
+            ), 1, codes4,
             [1.0, 1.3, 0.8, -1.1, -0.9, -1.2, 1, 0.7, 1.2, 0.1, 0.3, -0.1], NamedTuple(),
-            2026120104),
-        ("nested, option 1, nest_c", PGSR.Setting(kinds = [:categorical, :categorical],
-            K = [4, 2], nest = [(1, 2, [0, 0, 1, 1])], nest_v = true, option = 1,
-            nest_c = true, alpha = 0.8, beta = 1.0), 1,
+            2026120104,
+        ),
+        (
+            "nested, option 1, nest_c", PGSR.Setting(
+                kinds = [:categorical, :categorical],
+                K = [4, 2], nest = [(1, 2, [0, 0, 1, 1])], nest_v = true, option = 1,
+                nest_c = true, alpha = 0.8, beta = 1.0
+            ), 1,
             Int32[0 0; 1 0; 2 1; 3 1; 0 0; 1 0; 2 1; 3 1],
-            [1.0, 0.0, -1.0, -1.2, 1.1, 0.1, -0.9, -1.0], NamedTuple(), 2026120105),
-        ("two trees, uniform K=3", PGSR.Setting(kinds = [:categorical], K = [3],
-            alpha = 0.9, beta = 1.0), 2, collect(Int32[0 0 0 0 1 1 1 1 2 2 2 2]'),
+            [1.0, 0.0, -1.0, -1.2, 1.1, 0.1, -0.9, -1.0], NamedTuple(), 2026120105,
+        ),
+        (
+            "two trees, uniform K=3", PGSR.Setting(
+                kinds = [:categorical], K = [3],
+                alpha = 0.9, beta = 1.0
+            ), 2, collect(Int32[0 0 0 0 1 1 1 1 2 2 2 2]'),
             [1.0, 1.2, 0.9, 1.1, -0.5, -0.4, -0.6, -0.5, 0.3, 0.1, 0.2, 0.4], NamedTuple(),
-            2026120106),
+            2026120106,
+        ),
     ]
     @testset "exact posterior: $name" for (name, S, m, codes, y, options, seed) in cases
         Xq = unique(codes; dims = 1)
@@ -243,7 +281,7 @@ end
 
     # A small problem with a table: a categorical and a numeric predictor.
     n = 48
-    groups = ["a", "b", "c", "d"][1 .+ (0:n-1) .% 4]
+    groups = ["a", "b", "c", "d"][1 .+ (0:(n - 1)) .% 4]
     x = collect(range(0, 1; length = n))
     X = (g = groups, x = x)
     y = [g in ("a", "c") ? 1.0 : -1.0 for g in groups] .+ 0.5 .* x .+ 0.1 .* sin.(1:n)
@@ -256,8 +294,10 @@ end
         @test s.nsteps == 30 && s.nupdates == 120
         numeric = ens.prior.numeric
         for (j, tree) in enumerate(s.trees)
-            @test all(s.fits[i, j] == tree.value[BART._flex_leaf(tree, ens.codes, i, numeric)]
-                      for i in 1:n)
+            @test all(
+                s.fits[i, j] == tree.value[BART._flex_leaf(tree, ens.codes, i, numeric)]
+                    for i in 1:n
+            )
             @test isempty(tree.free)
         end
         @test s.mu ≈ vec(sum(s.fits; dims = 2))
@@ -272,16 +312,18 @@ end
     end
 
     @testset "fit, prediction and threads" begin
-        fit = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 30, nsave = 20,
-            nchains = 2, seed = 11)
-        @test fit isa ParticleGibbsFit{Float64,UInt8}
+        fit = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 30, nsave = 20,
+            nchains = 2, seed = 11
+        )
+        @test fit isa ParticleGibbsFit{Float64, UInt8}
         @test BART._pg_is_subset(fit) && isempty(fit.forests)
         @test length(fit.subset_forests) == 40 && size(fit.draws) == (n, 40)
         @test sprint(show, fit) ==
-              "ParticleGibbsFit(20 draws x 2 chains, 6 trees, subset rules, 10 particles, Float64)"
+            "ParticleGibbsFit(20 draws x 2 chains, 6 trees, subset rules, 10 particles, Float64)"
         D = predict(fit, X; draws = true)
         @test size(D) == (20, 2, n)
-        @test all(D[d, c, :] == fit.draws[:, (c-1)*20+d] for d in 1:20, c in 1:2)
+        @test all(D[d, c, :] == fit.draws[:, (c - 1) * 20 + d] for d in 1:20, c in 1:2)
         @test predict(fit, X) ≈ fitted(fit)
         ci = credible_interval(fit, X)
         @test all(ci.lower .<= ci.upper)
@@ -293,22 +335,28 @@ end
             BART._pg_advance!(s, 30)
             for d in 1:20
                 BART._pg_advance!(s, 1)
-                @test s.mu == fit.draws[:, (c-1)*20+d]
+                @test s.mu == fit.draws[:, (c - 1) * 20 + d]
             end
         end
-        again = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 30,
-            nsave = 20, nchains = 2, seed = 11)
+        again = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 30,
+            nsave = 20, nchains = 2, seed = 11
+        )
         @test again.draws == fit.draws
         # The same for the adapted split proposal of a cutpoint fit. (Each
         # chain's weights were one variable shared by the chains' tasks before
         # this change; the window of that race is too short for this check to
         # have caught it, so it checks the result, not the fix.)
         Xn = hcat(x, cos.(1:n))
-        adapted = bart_particle_gibbs(Xn, ll; leaf_sd = 0.4, ntrees = 4, nburn = 10,
-            nsave = 2, nchains = 2, adapt_split_variables = true, seed = 13)
+        adapted = bart_particle_gibbs(
+            Xn, ll; leaf_sd = 0.4, ntrees = 4, nburn = 10,
+            nsave = 2, nchains = 2, adapt_split_variables = true, seed = 13
+        )
         for c in 1:2
-            s = BART._particle_gibbs_sampler(Xn, ll; leaf_sd = 0.4, ntrees = 4,
-                adapt_split_variables = true, rng = BART._chain_rng(UInt64(13), c))
+            s = BART._particle_gibbs_sampler(
+                Xn, ll; leaf_sd = 0.4, ntrees = 4,
+                adapt_split_variables = true, rng = BART._chain_rng(UInt64(13), c)
+            )
             sample!(s, 10)
             @test adapted.split_proposal[:, c] == 1 .+ s.rule_counts
         end
@@ -319,29 +367,37 @@ end
         # column with the same level order does.
         codes = [findfirst(==(g), ["a", "b", "c", "d"]) for g in groups]
         Xm = hcat(Float64.(codes), x)
-        fm = bart_particle_gibbs(Xm, ll; categorical = ["x1"], leaf_sd = 0.4, ntrees = 6,
-            nburn = 30, nsave = 20, seed = 12)
-        ft = bart_particle_gibbs((x1 = groups, x2 = x), ll; leaf_sd = 0.4, ntrees = 6,
-            nburn = 30, nsave = 20, seed = 12)
+        fm = bart_particle_gibbs(
+            Xm, ll; categorical = ["x1"], leaf_sd = 0.4, ntrees = 6,
+            nburn = 30, nsave = 20, seed = 12
+        )
+        ft = bart_particle_gibbs(
+            (x1 = groups, x2 = x), ll; leaf_sd = 0.4, ntrees = 6,
+            nburn = 30, nsave = 20, seed = 12
+        )
         @test fm.draws == ft.draws
         @test fm.ensemble.prior.layout.kind == [:categorical, :numeric]
         # The burn-in batch and both leaf options.
-        fb = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 4, nburn = 3, nsave = 2,
-            batch = (4, 1), leaf_refresh = :none, leaf_proposal = :prior, seed = 3)
+        fb = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.4, ntrees = 4, nburn = 3, nsave = 2,
+            batch = (4, 1), leaf_refresh = :none, leaf_proposal = :prior, seed = 3
+        )
         @test fb.batch == 1 && fb.tuning_batch == 4 && fb.leaf_refresh === :none
         # An unseen level is an error.
         @test_throws ArgumentError predict(fit, (g = ["e"], x = [0.5]))
     end
 
     @testset "shared verbs and submodel importance" begin
-        fit = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 50, nsave = 30,
-            nchains = 2, seed = 21)
+        fit = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.4, ntrees = 6, nburn = 50, nsave = 30,
+            nchains = 2, seed = 21
+        )
         counts = varcount(fit)
         @test size(counts) == (30, 2, 2)
         for c in 1:2, d in 1:30
-            forest = fit.subset_forests[(c-1)*30+d]
+            forest = fit.subset_forests[(c - 1) * 30 + d]
             @test sum(counts[d, c, :]) ==
-                  sum(BART._flex_nleaves(tree) - 1 for tree in forest)
+                sum(BART._flex_nleaves(tree) - 1 for tree in forest)
         end
         inclusion = variable_inclusion(fit)
         @test inclusion.names == ["g", "x"] && inclusion.counts == counts
@@ -366,11 +422,13 @@ end
         c = [BART._submodel_node_counts(t, codes, numeric) for t in forest]
         out = zeros(n)
         BART._submodel_predict!(out, forest, c, codes, trues(2), numeric)
-        @test out ≈ fit.draws[:, 7] atol = 1e-12
+        @test out ≈ fit.draws[:, 7] atol = 1.0e-12
         BART._submodel_predict!(out, forest, c, codes, falses(2), numeric)
-        means = sum(sum(t.value[BART._flex_leaf(t, codes, i, numeric)] for i in 1:n) / n
-                    for t in forest)
-        @test all(o -> isapprox(o, means; atol = 1e-12), out)
+        means = sum(
+            sum(t.value[BART._flex_leaf(t, codes, i, numeric)] for i in 1:n) / n
+                for t in forest
+        )
+        @test all(o -> isapprox(o, means; atol = 1.0e-12), out)
         vi = submodel_importance(fit)
         @test vi.names == ["g", "x"] && vi.ranking[1] == 1
         @test size(vi.r2) == (50, 2) && vi.r2_mean[2] > 0.5
@@ -379,13 +437,15 @@ end
     end
 
     @testset "fit format 7" begin
-        fit = bart_particle_gibbs(X, ll; leaf_sd = 0.4, ntrees = 3, nburn = 5, nsave = 4,
-            seed = 31)
+        fit = bart_particle_gibbs(
+            X, ll; leaf_sd = 0.4, ntrees = 3, nburn = 5, nsave = 4,
+            seed = 31
+        )
         @test BART._FIT_FORMAT_VERSION == 16
         @test BART._FIT_FORMAT_VERSIONS_READ == (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)
         @test BART._FIELDS_ADDED[7 - 3] == (7 => BART._FIELDS_ADDED_V7)
         @test Dict(t => first.(l) for (t, l) in BART._FIELDS_ADDED_V7) ==
-              Dict("ParticleGibbsFit" => ["subset_forests"])
+            Dict("ParticleGibbsFit" => ["subset_forests"])
         document = BART._fit_document(fit)
         @test document["version"] == BART._FIT_FORMAT_VERSION
         loaded = BART._fit_from_document(deepcopy(document))
@@ -402,14 +462,20 @@ end
         # A record older than version 7 cannot hold subset rules.
         old = deepcopy(document)
         old["version"] = 6
-        @test occursin("older than version 7 has the field",
-            pgs_message(() -> BART._fit_from_document(deepcopy(old))))
+        @test occursin(
+            "older than version 7 has the field",
+            pgs_message(() -> BART._fit_from_document(deepcopy(old)))
+        )
         BART._strip_added_fields!(old["fit"], 6)
-        @test occursin("subset split rules, added in version 7",
-            pgs_message(() -> BART._fit_from_document(old)))
+        @test occursin(
+            "subset split rules, added in version 7",
+            pgs_message(() -> BART._fit_from_document(old))
+        )
         # A cutpoint fit of version 6 loads without subset trees.
-        plain = bart_particle_gibbs(hcat(x), ll; leaf_sd = 0.4, ntrees = 2, nburn = 2,
-            nsave = 2, seed = 32)
+        plain = bart_particle_gibbs(
+            hcat(x), ll; leaf_sd = 0.4, ntrees = 2, nburn = 2,
+            nsave = 2, seed = 32
+        )
         six = BART._fit_document(plain)
         six["version"] = 6
         BART._strip_added_fields!(six["fit"], 6)
@@ -419,37 +485,57 @@ end
         # Damaged: the trees do not match the ensemble.
         bad = deepcopy(document)
         bad["fit"]["fields"]["subset_forests"] = BART._node("nothing")
-        @test occursin("disagree on the rules",
-            pgs_message(() -> BART._fit_from_document(bad)))
+        @test occursin(
+            "disagree on the rules",
+            pgs_message(() -> BART._fit_from_document(bad))
+        )
     end
 
     @testset "refusals" begin
         kw = (leaf_sd = 0.4, ntrees = 2, nburn = 2, nsave = 2, seed = 1)
         @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll; noutputs = 2, kw...)
-        @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll; separate_trees = true,
-            kw...)
-        @test_throws BART.NotImplementedError bart_particle_gibbs(X, ll;
-            adapt_split_variables = true, kw...)
-        for (key, value) in ((:max_depth, 3), (:min_leaf_n, 1), (:variable_weights, [1, 2]),
-            (:feature_names, ["a", "b"]), (:trees, []))
+        @test_throws BART.NotImplementedError bart_particle_gibbs(
+            X, ll; separate_trees = true,
+            kw...
+        )
+        @test_throws BART.NotImplementedError bart_particle_gibbs(
+            X, ll;
+            adapt_split_variables = true, kw...
+        )
+        for (key, value) in (
+                (:max_depth, 3), (:min_leaf_n, 1), (:variable_weights, [1, 2]),
+                (:feature_names, ["a", "b"]), (:trees, []),
+            )
             message = pgs_message(() -> bart_particle_gibbs(X, ll; key => value, kw...))
             @test occursin("$key = ", message) && occursin("cutpoint rule prior", message)
         end
-        @test occursin("no keyword sparse",
-            pgs_message(() -> bart_particle_gibbs(X, ll; sparse = true, kw...)))
+        @test occursin(
+            "no keyword sparse",
+            pgs_message(() -> bart_particle_gibbs(X, ll; sparse = true, kw...))
+        )
         @test_throws ArgumentError bart_particle_gibbs(X, ll; ntrees = 2, nsave = 2)  # leaf_sd
         @test_throws ArgumentError bart_particle_gibbs(X, ll; weights = ones(n), kw...)
         # Options of the subset rules with a matrix and no categorical.
-        message = pgs_message(() -> bart_particle_gibbs(hcat(x), ll; adjacency = nothing,
-            kw...))
+        message = pgs_message(
+            () -> bart_particle_gibbs(
+                hcat(x), ll; adjacency = nothing,
+                kw...
+            )
+        )
         @test occursin("adjacency = nothing is an option of the subset split rules", message)
         # The sampler and Turing's prior use cutpoint rules.
-        @test_throws BART.NotImplementedError ParticleGibbsSampler(hcat(x), ll; leaf_sd = 0.4,
-            categorical = ["x1"])
-        @test_throws BART.NotImplementedError bart_prior(hcat(x); leaf_sd = 0.4,
-            categorical = ["x1"])
-        @test occursin("selected by the keyword categorical",
-            pgs_message(() -> ParticleGibbsSampler(X, ll; leaf_sd = 0.4)))
+        @test_throws BART.NotImplementedError ParticleGibbsSampler(
+            hcat(x), ll; leaf_sd = 0.4,
+            categorical = ["x1"]
+        )
+        @test_throws BART.NotImplementedError bart_prior(
+            hcat(x); leaf_sd = 0.4,
+            categorical = ["x1"]
+        )
+        @test occursin(
+            "selected by the keyword categorical",
+            pgs_message(() -> ParticleGibbsSampler(X, ll; leaf_sd = 0.4))
+        )
         # The rule prior's own checks.
         @test_throws ArgumentError bart_particle_gibbs(X, ll; nest_variables = true, kw...)
         @test_throws ArgumentError bart_particle_gibbs(X, ll; graph_cut = :spectral, kw...)

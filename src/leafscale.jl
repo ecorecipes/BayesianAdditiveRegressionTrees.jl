@@ -73,7 +73,7 @@ ERROR: ArgumentError: shape must be positive, got 0
 """
 struct InverseGammaLeafScale
     shape::Float64
-    scale::Union{Nothing,Float64}
+    scale::Union{Nothing, Float64}
     function InverseGammaLeafScale(; shape = 1.5, scale = nothing)
         a = _check_positive("shape", shape)
         b = scale === nothing ? nothing : _check_positive("scale", scale)
@@ -82,8 +82,10 @@ struct InverseGammaLeafScale
 end
 
 function Base.show(io::IO, prior::InverseGammaLeafScale)
-    print(io, "InverseGammaLeafScale(shape = ", prior.shape, ", scale = ",
-        prior.scale === nothing ? "nothing" : prior.scale, ")")
+    print(
+        io, "InverseGammaLeafScale(shape = ", prior.shape, ", scale = ",
+        prior.scale === nothing ? "nothing" : prior.scale, ")"
+    )
     return nothing
 end
 
@@ -97,20 +99,29 @@ function _leaf_scale_option(name::AbstractString, value)
     value === false && return nothing
     value === true && return InverseGammaLeafScale()
     value isa InverseGammaLeafScale && return value
-    throw(ArgumentError("$name must be true, false or an InverseGammaLeafScale, got " *
-                        "$(repr(value)) of type $(typeof(value))"))
+    throw(
+        ArgumentError(
+            "$name must be true, false or an InverseGammaLeafScale, got " *
+                "$(repr(value)) of type $(typeof(value))"
+        )
+    )
 end
 
 # The realized hyperparameters (shape, scale) on the transformed scale:
 # `response_scale` is the factor `s` of the response transform (one on a
 # latent scale), `tau2_fixed` the leaf variance of the fixed-scale model.
-function _realize_leaf_scale(prior::InverseGammaLeafScale, tau2_fixed::Float64,
-    response_scale::Float64)
+function _realize_leaf_scale(
+        prior::InverseGammaLeafScale, tau2_fixed::Float64,
+        response_scale::Float64
+    )
     b = prior.scale === nothing ? prior.shape * tau2_fixed :
         prior.scale / (response_scale * response_scale)
-    (isfinite(b) && b > 0) || throw(ArgumentError(
-        "the leaf-scale prior must have a positive finite scale on the transformed scale, " *
-        "got $b from $(repr(prior)) with response scale $response_scale"))
+    (isfinite(b) && b > 0) || throw(
+        ArgumentError(
+            "the leaf-scale prior must have a positive finite scale on the transformed scale, " *
+                "got $b from $(repr(prior)) with response scale $response_scale"
+        )
+    )
     return (prior.shape, b)
 end
 
@@ -147,9 +158,12 @@ function leaf_variance_conditional(shape::Real, scale::Real, nleaves::Integer, s
         throw(ArgumentError("sumsq must be nonnegative and finite, got $(repr(sumsq))"))
     post_shape = a + nleaves / 2
     post_scale = b + s / 2
-    (isfinite(post_shape) && isfinite(post_scale)) || throw(ArgumentError(
-        "shape, scale, nleaves and sumsq must give a finite conditional, got shape = " *
-        "$(repr(shape)), scale = $(repr(scale)), nleaves = $nleaves, sumsq = $(repr(sumsq))"))
+    (isfinite(post_shape) && isfinite(post_scale)) || throw(
+        ArgumentError(
+            "shape, scale, nleaves and sumsq must give a finite conditional, got shape = " *
+                "$(repr(shape)), scale = $(repr(scale)), nleaves = $nleaves, sumsq = $(repr(sumsq))"
+        )
+    )
     return (shape = post_shape, scale = post_scale)
 end
 
@@ -173,14 +187,19 @@ julia> draw > 0 && isfinite(draw)
 true
 ```
 """
-function draw_leaf_variance(rng::AbstractRNG, shape::Real, scale::Real, nleaves::Integer,
-    sumsq::Real)
+function draw_leaf_variance(
+        rng::AbstractRNG, shape::Real, scale::Real, nleaves::Integer,
+        sumsq::Real
+    )
     conditional = leaf_variance_conditional(shape, scale, nleaves, sumsq)
     g = _rand_gamma(rng, conditional.shape)
     draw = conditional.scale / g
-    (isfinite(draw) && draw > 0) || throw(NumericalStateError(
-        "leaf variance draw is not a positive finite number: $draw from shape = " *
-        "$(conditional.shape), scale = $(conditional.scale), gamma variate = $g"))
+    (isfinite(draw) && draw > 0) || throw(
+        NumericalStateError(
+            "leaf variance draw is not a positive finite number: $draw from shape = " *
+                "$(conditional.shape), scale = $(conditional.scale), gamma variate = $g"
+        )
+    )
     return draw
 end
 

@@ -10,7 +10,7 @@ m2_rules(rules) = [(rule.variable, collect(rule.cutpoints)) for rule in rules]
 
 # The same from tree_reference.jl, which routes the raw values.
 function m2_independent_rules(reference::TreeReference.Support, rows, depth)
-    grouped = Tuple{Int,Vector{Int}}[]
+    grouped = Tuple{Int, Vector{Int}}[]
     for (v, k) in TreeReference.legal(reference, rows, depth)
         if !isempty(grouped) && grouped[end][1] == v
             push!(grouped[end][2], k)
@@ -40,7 +40,7 @@ response(n) = collect(1.0:n)
         @test length(TreeState(data, TreePrior(; max_depth = 1)).tree.parent) == 3
         @test length(TreeState(data, prior; capacity = 40).first) == 40
         @test sprint(show, state) ==
-              "TreeState{Float64}(4 observations, 1 leaves, 1 growable, 0 prunable, .)"
+            "TreeState{Float64}(4 observations, 1 leaves, 1 growable, 0 prunable, .)"
 
         big = BARTData(one_column(1:200), response(200))
         @test length(TreeState(big, prior).tree.parent) == 63     # default cap
@@ -53,16 +53,20 @@ response(n) = collect(1.0:n)
         X = hcat(rand(rng, 0:6, n), rand(rng, 0:3, n), fill(1, n), round.(randn(rng, n); digits = 1))
         data = BARTData(X, randn(rng, n))
         r = randn(rng, n)
-        for prior in (TreePrior(), TreePrior(; min_leaf_n = 3), TreePrior(; max_depth = 2),
-            TreePrior(; variable_weights = [1.0, 0.0, 2.0, 0.5]))
+        for prior in (
+                TreePrior(), TreePrior(; min_leaf_n = 3), TreePrior(; max_depth = 2),
+                TreePrior(; variable_weights = [1.0, 0.0, 2.0, 0.5]),
+            )
             for trial in 1:25
                 # Any tree whose rules exist in the grids, legal or not: a
                 # leaf may even be empty.
                 tree = Tree()
                 for _ in 1:rand(rng, 0:7)
                     variable = rand(rng, [1, 2, 4])
-                    grow!(tree, rand(rng, collect(leaves(tree))), variable,
-                        rand(rng, eachindex(data.cutpoints[variable])))
+                    grow!(
+                        tree, rand(rng, collect(leaves(tree))), variable,
+                        rand(rng, eachindex(data.cutpoints[variable]))
+                    )
                 end
                 state = TreeState(tree, data, prior)
                 refresh_leaf_stats!(state, r)
@@ -71,20 +75,24 @@ response(n) = collect(1.0:n)
                 routed = leaf_nodes(tree, data)
                 for node in leaves(state.tree)
                     rows = findall(==(node), routed)
-                    @test state.indices[state.first[node]:state.first[node]+state.count[node]-1] == rows
+                    @test state.indices[state.first[node]:(state.first[node] + state.count[node] - 1)] == rows
                     # Bit-identical to a fresh computation over the routed rows.
                     @test state.stats[node] === leaf_sufficient_stats(r, rows)
                     # And equal, to rounding, to a plain sum in another order.
-                    @test isapprox(state.stats[node].sum, sum(r[reverse(rows)]; init = 0.0);
-                        atol = 1e-12)
-                    @test isapprox(state.stats[node].sumsq, sum(abs2, r[reverse(rows)]; init = 0.0);
-                        atol = 1e-12)
+                    @test isapprox(
+                        state.stats[node].sum, sum(r[reverse(rows)]; init = 0.0);
+                        atol = 1.0e-12
+                    )
+                    @test isapprox(
+                        state.stats[node].sumsq, sum(abs2, r[reverse(rows)]; init = 0.0);
+                        atol = 1.0e-12
+                    )
                 end
                 @test sum(state.count[node] for node in leaves(state.tree)) == n
                 # The efficient enumeration equals the reference at every node.
                 for node in vcat(collect(leaves(state.tree)), collect(internal_nodes(state.tree)))
                     @test m2_rules(legal_rules(state, data, prior, node)) ==
-                          m2_rules(legal_rules_reference(state.tree, data, prior, node))
+                        m2_rules(legal_rules_reference(state.tree, data, prior, node))
                 end
             end
         end
@@ -104,7 +112,7 @@ response(n) = collect(1.0:n)
                     @test m2_rules(legal_rules(state, support.data, support.prior, node)) == expected
                     @test m2_rules(legal_rules_reference(state.tree, support.data, support.prior, node)) == expected
                     @test state.splittable[node] == !isempty(expected)
-                    @test sort(state.indices[state.first[node]:state.first[node]+state.count[node]-1]) == rows
+                    @test sort(state.indices[state.first[node]:(state.first[node] + state.count[node] - 1)]) == rows
                     subtree === nothing && continue
                     v, k, left, right = subtree
                     left_rows, right_rows = TreeReference.split_rows(reference, rows, v, k)
@@ -116,8 +124,10 @@ response(n) = collect(1.0:n)
     end
 
     @testset "no legal rule: p = 0, constant columns, n = 1" begin
-        for (X, n) in ((zeros(3, 0), 3), (ones(4, 2), 4), (one_column([7]), 1),
-            (hcat([2.0], [3.0]), 1))
+        for (X, n) in (
+                (zeros(3, 0), 3), (ones(4, 2), 4), (one_column([7]), 1),
+                (hcat([2.0], [3.0]), 1),
+            )
             data = BARTData(X, n == 1 ? [1.0] : response(n))
             for prior in (TreePrior(), TreePrior(; min_leaf_n = 2), TreePrior(; max_depth = 3))
                 state = TreeState(data, prior)
@@ -145,14 +155,20 @@ response(n) = collect(1.0:n)
 
     @testset "maximum depth" begin
         data = BARTData(one_column(0:7), response(8))
-        @test isempty(legal_rules(TreeState(data, TreePrior(; max_depth = 0)), data,
-            TreePrior(; max_depth = 0), 1))
+        @test isempty(
+            legal_rules(
+                TreeState(data, TreePrior(; max_depth = 0)), data,
+                TreePrior(; max_depth = 0), 1
+            )
+        )
         tree = Tree()
         l, r = grow!(tree, 1, 1, 4)
         grow!(tree, l, 1, 2)
-        for (max_depth, expected) in ((nothing, [true, true, true, true, true]),
-            (3, [true, true, true, true, true]), (2, [true, true, true, false, false]),
-            (1, [true, false, false, false, false]), (0, [false, false, false, false, false]))
+        for (max_depth, expected) in (
+                (nothing, [true, true, true, true, true]),
+                (3, [true, true, true, true, true]), (2, [true, true, true, false, false]),
+                (1, [true, false, false, false, false]), (0, [false, false, false, false, false]),
+            )
             prior = TreePrior(; max_depth = max_depth)
             state = TreeState(tree, data, prior)
             @test validate_state(state, data, prior)
@@ -169,14 +185,16 @@ response(n) = collect(1.0:n)
                 state = TreeState(data, prior)
                 @test [last(rule) for rule in m2_rules(legal_rules(state, data, prior, 1))] == expected
                 @test m2_rules(legal_rules(state, data, prior, 1)) ==
-                      m2_rules(legal_rules_reference(state.tree, data, prior, 1))
+                    m2_rules(legal_rules_reference(state.tree, data, prior, 1))
             end
         end
 
         # Ties: values 0,0,0,1,2,2 with cuts 0.5 and 1.5.
         data = BARTData(one_column([0, 0, 0, 1, 2, 2]), response(6))
-        for (m, expected) in ((1, [(1, [1, 2])]), (2, [(1, [1, 2])]), (3, [(1, [1])]),
-            (4, Tuple{Int,Vector{Int}}[]))
+        for (m, expected) in (
+                (1, [(1, [1, 2])]), (2, [(1, [1, 2])]), (3, [(1, [1])]),
+                (4, Tuple{Int, Vector{Int}}[]),
+            )
             prior = TreePrior(; min_leaf_n = m)
             state = TreeState(data, prior)
             @test m2_rules(legal_rules(state, data, prior, 1)) == expected
@@ -188,15 +206,17 @@ response(n) = collect(1.0:n)
     @testset "duplicate partitions are distinct labelled rules" begin
         # Two cutpoints between the same pair of training values, and
         # cutpoints outside the training range, in a supplied grid.
-        data = BARTData(one_column([0, 1, 2]), response(3);
-            cutpoints = [[-1.0, 0.5, 0.7, 1.5, 9.0]])
+        data = BARTData(
+            one_column([0, 1, 2]), response(3);
+            cutpoints = [[-1.0, 0.5, 0.7, 1.5, 9.0]]
+        )
         prior = TreePrior()
         state = TreeState(data, prior)
         @test m2_rules(legal_rules(state, data, prior, 1)) == [(1, [2, 3, 4])]
         @test m2_rules(legal_rules_reference(state.tree, data, prior, 1)) == [(1, [2, 3, 4])]
         # Cutpoints 2 and 3 give the same two children.
         @test leaf_nodes(m2_to_tree((1, 2, nothing, nothing)), data) ==
-              leaf_nodes(m2_to_tree((1, 3, nothing, nothing)), data)
+            leaf_nodes(m2_to_tree((1, 3, nothing, nothing)), data)
 
         # A second variable that is an increasing function of the first:
         # same partitions, counted again.
@@ -208,8 +228,10 @@ response(n) = collect(1.0:n)
         # Within a node: after x <= 0.5 | x > 0.5 on 0,1,5,6 with a dense
         # supplied grid, the right child {1,5,6} has four cuts between 1 and
         # 5 that all split it the same way.
-        data = BARTData(one_column([0, 1, 5, 6]), response(4);
-            cutpoints = [[0.5, 2.0, 3.0, 4.0, 4.5, 5.5]])
+        data = BARTData(
+            one_column([0, 1, 5, 6]), response(4);
+            cutpoints = [[0.5, 2.0, 3.0, 4.0, 4.5, 5.5]]
+        )
         tree = Tree()
         _, right = grow!(tree, 1, 1, 1)
         state = TreeState(tree, data, prior)
@@ -235,9 +257,11 @@ response(n) = collect(1.0:n)
         @test validate_state(state, data, none)
 
         @test_throws ArgumentError(
-            "variable_weights must have one weight per predictor (3), got 2 weights") TreeState(data, TreePrior(; variable_weights = [1.0, 1.0]))
+            "variable_weights must have one weight per predictor (3), got 2 weights"
+        ) TreeState(data, TreePrior(; variable_weights = [1.0, 1.0]))
         @test_throws ArgumentError(
-            "variable_weights[2] must be nonnegative, got -1.0") TreePrior(; variable_weights = [1.0, -1.0])
+            "variable_weights[2] must be nonnegative, got -1.0"
+        ) TreePrior(; variable_weights = [1.0, -1.0])
         @test_throws ArgumentError TreePrior(; variable_weights = [1.0, Inf])
         @test_throws ArgumentError TreePrior(; variable_weights = 1.0)
     end
@@ -247,14 +271,17 @@ response(n) = collect(1.0:n)
         prior = TreePrior()
         state = TreeState(data, prior)
         @test_throws ArgumentError(
-            "node must be the id of a node in use in the tree of the state, got 2") legal_rules(state, data, prior, 2)
+            "node must be the id of a node in use in the tree of the state, got 2"
+        ) legal_rules(state, data, prior, 2)
         @test_throws ArgumentError("node must be the id of a node in use, got 5") legal_rules_reference(state.tree, data, prior, 5)
         @test_throws ArgumentError(
-            "the residual vector must have one element per training row (4), got length 3") refresh_leaf_stats!(state, zeros(3))
+            "the residual vector must have one element per training row (4), got length 3"
+        ) refresh_leaf_stats!(state, zeros(3))
         wrong = Tree()
         grow!(wrong, 1, 1, 9)
         @test_throws ArgumentError(
-            "the rule of node 1 names cutpoint 9 of variable 1, which has 3 cutpoints") TreeState(wrong, data, prior)
+            "the rule of node 1 names cutpoint 9 of variable 1, which has 3 cutpoints"
+        ) TreeState(wrong, data, prior)
         @test_throws ArgumentError TreeState(Tree{Float32}(), data, prior)
     end
 
@@ -301,7 +328,7 @@ response(n) = collect(1.0:n)
             rows = BART._node_rows(state, 1)
             @test (@inferred BART._has_legal_rule(data.bins, rows, prior, 0, hist)) isa Bool
             @test (@inferred BART._legal_cut_range(data.bins, 1, rows, prior.min_leaf_n, hist)) isa
-                  Tuple{Int,Int}
+                Tuple{Int, Int}
             refresh_allocations(state, r) = @allocated refresh_leaf_stats!(state, r)
             legal_allocations(bins, rows, prior, hist) =
                 @allocated BART._has_legal_rule(bins, rows, prior, 0, hist)

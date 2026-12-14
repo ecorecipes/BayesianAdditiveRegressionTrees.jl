@@ -44,24 +44,36 @@ const MANIFEST_PATH = joinpath(REFERENCE_DIR, "equivalence-manifest.json")
 # derived in the parity design notes from the "Differences from the Julia MVP
 # contract" tables of the three approved specifications.
 const ENGINES = Dict(
-    "dbarts" => (adapter = "dbarts.R", package = "dbarts", pinned = "0.9-34",
+    "dbarts" => (
+        adapter = "dbarts.R", package = "dbarts", pinned = "0.9-34",
         target_profile = "dbarts_grid_conditioned",
         policy = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 1),
-        kernels = ("grow_prune_only", "engine_default")),
-    "bart-r" => (adapter = "bart-r.R", package = "BART", pinned = "2.9.10",
+        kernels = ("grow_prune_only", "engine_default"),
+    ),
+    "bart-r" => (
+        adapter = "bart-r.R", package = "BART", pinned = "2.9.10",
         target_profile = "wbart_all_variables_min_leaf_5",
-        policy = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 5,
-            variable_mass = :uniform_all_variables),
-        kernels = ("grow_prune_only",)),
-    "bayestree" => (adapter = "bayestree.R", package = "BayesTree", pinned = "0.3-1.5",
+        policy = (
+            constraint_policy = :globally_conditioned_prior, min_leaf_n = 5,
+            variable_mass = :uniform_all_variables,
+        ),
+        kernels = ("grow_prune_only",),
+    ),
+    "bayestree" => (
+        adapter = "bayestree.R", package = "BayesTree", pinned = "0.3-1.5",
         target_profile = "bayestree_grid_conditioned_small_node",
-        policy = (constraint_policy = :globally_conditioned_prior, min_leaf_n = 1,
-            small_node_n = 5, small_node_split_factor = 0.001),
-        kernels = ("engine_default",)),
+        policy = (
+            constraint_policy = :globally_conditioned_prior, min_leaf_n = 1,
+            small_node_n = 5, small_node_split_factor = 0.001,
+        ),
+        kernels = ("engine_default",),
+    ),
 )
 
-const QUANTITIES = ["sigma2", "mean_function_probe", "variable_counts", "tree_size",
-    "log_likelihood"]
+const QUANTITIES = [
+    "sigma2", "mean_function_probe", "variable_counts", "tree_size",
+    "log_likelihood",
+]
 
 # ─── Canonical files ────────────────────────────────────────────────────────
 # UTF-8 TSV with LF newlines, no index column, an explicit header and floats
@@ -99,9 +111,11 @@ The model keywords of `problem` under the tree-prior policy of `engine`
 (`"native"` for the package's default).
 """
 function model_keywords(problem, engine::AbstractString)
-    base = (ntrees = problem.ntrees, k = problem.k, nu = problem.nu,
+    base = (
+        ntrees = problem.ntrees, k = problem.k, nu = problem.nu,
         calibration_q = problem.calibration_q, alpha = problem.alpha, beta = problem.beta,
-        sigest = problem.sigest)
+        sigest = problem.sigest,
+    )
     engine == "native" && return base
     profile = ENGINES[engine]
     return merge(base, profile.policy, (model_id = profile.target_profile,))
@@ -119,14 +133,16 @@ function realize(problem, engine::AbstractString)
 end
 
 feature_names(problem) = hasproperty(problem, :feature_names) ? collect(problem.feature_names) :
-                         ["x$(j)" for j in axes(problem.X, 2)]
+    ["x$(j)" for j in axes(problem.X, 2)]
 
 # ─── Workload directory ─────────────────────────────────────────────────────
 
 function _artifact(path, file, shape, axes, units)
-    return ["path" => file, "format" => "tsv", "sha256" => sha256_file(joinpath(path, file)),
+    return [
+        "path" => file, "format" => "tsv", "sha256" => sha256_file(joinpath(path, file)),
         "shape" => collect(shape), "axes" => collect(axes), "dtype" => "float64",
-        "units" => units]
+        "units" => units,
+    ]
 end
 
 """
@@ -138,10 +154,12 @@ the settings, the file hashes and the realized model. `problem` has the
 fields of `M4Tiny.P1` (`id`, `X`, `y`, `probes` and the model numbers), and
 optionally `feature_names`, `Xtest` and `ytest`.
 """
-function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
-    kernel::AbstractString, regime::AbstractString, chains::Int, burn::Int, nsave::Int,
-    thin::Int, seed_label::AbstractString, quantities = QUANTITIES, time_limit_s::Int = 7200,
-    run_tag::AbstractString = "run")
+function prepare_workload(
+        dir::AbstractString, problem, engine::AbstractString;
+        kernel::AbstractString, regime::AbstractString, chains::Int, burn::Int, nsave::Int,
+        thin::Int, seed_label::AbstractString, quantities = QUANTITIES, time_limit_s::Int = 7200,
+        run_tag::AbstractString = "run"
+    )
     mkpath(dir)
     profile = ENGINES[engine]
     realized = realize(problem, engine)
@@ -154,15 +172,17 @@ function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
     Xtest = hasproperty(problem, :Xtest) ? Matrix{Float64}(problem.Xtest) : zeros(0, p)
     ytest = hasproperty(problem, :ytest) ? Vector{Float64}(problem.ytest) : Float64[]
 
-    hashes = Dict{String,String}()
+    hashes = Dict{String, String}()
     hashes["X_train"] = write_tsv(joinpath(dir, "X_train.tsv"), names, X)
     hashes["y_train"] = write_tsv(joinpath(dir, "y_train.tsv"), ["y"], reshape(y, :, 1))
     hashes["X_probe"] = write_tsv(joinpath(dir, "X_probe.tsv"), names, probes)
     write_tsv(joinpath(dir, "X_test.tsv"), names, Xtest)
     write_tsv(joinpath(dir, "y_test.tsv"), ["y"], reshape(ytest, :, 1))
     write_tsv(joinpath(dir, "train_row_ids.tsv"), ["row"], reshape(collect(1.0:n), :, 1))
-    write_tsv(joinpath(dir, "test_row_ids.tsv"), ["row"],
-        reshape(collect(1.0:length(ytest)), :, 1))
+    write_tsv(
+        joinpath(dir, "test_row_ids.tsv"), ["row"],
+        reshape(collect(1.0:length(ytest)), :, 1)
+    )
     open(joinpath(dir, "cutpoints.tsv"), "w") do io
         println(io, "feature\tindex\tvalue")
         for (j, grid) in enumerate(data.cutpoints), (i, value) in enumerate(grid)
@@ -171,10 +191,12 @@ function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
     end
     hashes["cutpoints"] = sha256_file(joinpath(dir, "cutpoints.tsv"))
 
-    transform = ["kind" => "affine", "offset" => model.response_offset,
+    transform = [
+        "kind" => "affine", "offset" => model.response_offset,
         "scale" => model.response_scale, "fit_on" => "training_only",
-        "constant_response_policy" => "constant responses are not used in the comparison"]
-    manifest = Pair{String,Any}[
+        "constant_response_policy" => "constant responses are not used in the comparison",
+    ]
+    manifest = Pair{String, Any}[
         "dataset_id" => problem.id, "task" => "synthetic_gaussian_correctness",
         "sources" => Any[], "parser_revision" => "test/reference/oracle_runner.jl",
         "cleaning_log" => String[], "n_source_rows" => n + length(ytest),
@@ -186,16 +208,26 @@ function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
         "preprocessing_fit_on" => "training_only",
         "split_rule" => "fixed saved rows; nothing is split or resampled at run time",
         "train_row_ids" => _artifact(dir, "train_row_ids.tsv", (n, 1), ("row", "column"), "row index"),
-        "test_row_ids" => _artifact(dir, "test_row_ids.tsv", (length(ytest), 1),
-            ("row", "column"), "row index"),
-        "X_train" => _artifact(dir, "X_train.tsv", (n, p), ("observation", "feature"),
-            "predictor units"),
-        "y_train" => _artifact(dir, "y_train.tsv", (n, 1), ("observation", "column"),
-            "original response units"),
-        "X_test" => _artifact(dir, "X_test.tsv", (size(Xtest, 1), p),
-            ("observation", "feature"), "predictor units"),
-        "y_test" => _artifact(dir, "y_test.tsv", (length(ytest), 1),
-            ("observation", "column"), "original response units"),
+        "test_row_ids" => _artifact(
+            dir, "test_row_ids.tsv", (length(ytest), 1),
+            ("row", "column"), "row index"
+        ),
+        "X_train" => _artifact(
+            dir, "X_train.tsv", (n, p), ("observation", "feature"),
+            "predictor units"
+        ),
+        "y_train" => _artifact(
+            dir, "y_train.tsv", (n, 1), ("observation", "column"),
+            "original response units"
+        ),
+        "X_test" => _artifact(
+            dir, "X_test.tsv", (size(Xtest, 1), p),
+            ("observation", "feature"), "predictor units"
+        ),
+        "y_test" => _artifact(
+            dir, "y_test.tsv", (length(ytest), 1),
+            ("observation", "column"), "original response units"
+        ),
         "response_transform" => transform,
         "canonicalization" => "UTF-8 TSV, LF, no index column, header row, shortest round-trip Float64",
     ]
@@ -206,7 +238,7 @@ function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
     seeds = [chain_seed(seed_label, chain) for chain in 1:chains]
     probe_ids = ["probe:$(i)" for i in axes(probes, 1)]
     run_id = join((problem.id, engine, kernel, seed_label, run_tag), "__")
-    settings = Pair{String,String}[
+    settings = Pair{String, String}[
         "run_id" => run_id, "workload_id" => problem.id, "regime" => regime,
         "seed_label" => seed_label, "engine_id" => engine,
         "target_profile" => profile.target_profile, "kernel" => kernel,
@@ -255,9 +287,11 @@ function prepare_workload(dir::AbstractString, problem, engine::AbstractString;
     # The same request as one JSON document, for the record. The adapters
     # read settings.tsv.
     write(joinpath(dir, "workload.json"), JSON.json(Dict(settings), 2))
-    return (dir = dir, engine = engine, settings = Dict(settings), hashes = hashes,
+    return (
+        dir = dir, engine = engine, settings = Dict(settings), hashes = hashes,
         realized = realized, run_id = run_id, chains = chains, nsave = nsave,
-        nprobe = size(probes, 1), p = p)
+        nprobe = size(probes, 1), p = p,
+    )
 end
 
 # JSON with the member order of the pairs, written without a JSON package so
@@ -273,7 +307,7 @@ _write_ordered(io, x::Integer) = print(io, x)
 _write_ordered(io, x::AbstractFloat) =
     isfinite(x) ? print(io, x) : error("non-finite number in a manifest")
 _write_ordered(io, ::Nothing) = print(io, "null")
-function _write_ordered(io, x::Union{AbstractVector,Tuple})
+function _write_ordered(io, x::Union{AbstractVector, Tuple})
     if x isa AbstractVector{<:Pair}
         print(io, '{')
         for (i, (key, value)) in enumerate(x)
@@ -306,8 +340,10 @@ function adapter_environment()
         env["R_LIBS_SITE"] = library
         delete!(env, "R_LIBS")
     end
-    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-        "RCPP_PARALLEL_NUM_THREADS")
+    for name in (
+            "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+            "RCPP_PARALLEL_NUM_THREADS",
+        )
         env[name] = "1"
     end
     env["TZ"] = "Etc/UTC"
@@ -321,15 +357,19 @@ The installed version of each classic engine as R reports it from the
 package's DESCRIPTION, or `nothing` where R or the package is missing.
 """
 function engine_versions()
-    versions = Dict{String,Union{Nothing,String}}(id => nothing for id in keys(ENGINES))
+    versions = Dict{String, Union{Nothing, String}}(id => nothing for id in keys(ENGINES))
     executable = rscript()
     executable === nothing && return versions
     script = "for (p in commandArgs(TRUE)) cat(p, tryCatch(utils::packageDescription(p)\$Version, " *
-             "warning = function(w) NA, error = function(e) NA), '\\n')"
+        "warning = function(w) NA, error = function(e) NA), '\\n')"
     packages = [ENGINES[id].package for id in sort!(collect(keys(ENGINES)))]
     output = try
-        read(setenv(`$executable --no-save --no-restore -e $script $packages`,
-                adapter_environment()), String)
+        read(
+            setenv(
+                `$executable --no-save --no-restore -e $script $packages`,
+                adapter_environment()
+            ), String
+        )
     catch
         return versions
     end
@@ -362,13 +402,16 @@ function run_adapter(workload; output = joinpath(workload.dir, "record.json"))
     adapter = joinpath(ADAPTER_DIR, ENGINES[workload.engine].adapter)
     isfile(output) && rm(output)
     log = IOBuffer()
-    command = setenv(`$executable --no-save --no-restore $adapter $(workload.dir) $output`,
-        adapter_environment())
+    command = setenv(
+        `$executable --no-save --no-restore $adapter $(workload.dir) $output`,
+        adapter_environment()
+    )
     process = run(pipeline(ignorestatus(command); stdout = log, stderr = log))
     text = String(take!(log))
     (success(process) && isfile(output)) || error(
         "the $(workload.engine) adapter did not write a record (exit status " *
-        "$(process.exitcode)):\n$text")
+            "$(process.exitcode)):\n$text"
+    )
     return (record = JSON.parsefile(output), path = output, log = text)
 end
 
@@ -377,8 +420,12 @@ function adapter_capabilities(engine::AbstractString)
     executable = rscript()
     executable === nothing && error("Rscript was not found on the path")
     adapter = joinpath(ADAPTER_DIR, ENGINES[engine].adapter)
-    output = read(setenv(`$executable --no-save --no-restore $adapter --capabilities`,
-            adapter_environment()), String)
+    output = read(
+        setenv(
+            `$executable --no-save --no-restore $adapter --capabilities`,
+            adapter_environment()
+        ), String
+    )
     return JSON.parse(output)["engine"]
 end
 
@@ -387,7 +434,7 @@ end
 output_schema() = JSON.parsefile(SCHEMA_PATH)
 
 _nested_shape(x) = x isa AbstractVector ?
-                   (isempty(x) ? (0,) : (length(x), _nested_shape(first(x))...)) : ()
+    (isempty(x) ? (0,) : (length(x), _nested_shape(first(x))...)) : ()
 
 function _nested_regular(x, shape)
     isempty(shape) && return x isa Real && !(x isa Bool) && isfinite(x)
@@ -400,7 +447,8 @@ const _DRAW_AXES = Dict(
     "sigma2" => ["chain", "draw"], "tree_size" => ["chain", "draw"],
     "log_likelihood" => ["chain", "draw"],
     "mean_function_probe" => ["chain", "draw", "observation"],
-    "variable_counts" => ["chain", "draw", "feature"])
+    "variable_counts" => ["chain", "draw", "feature"]
+)
 
 """
     semantic_errors(record; workload = nothing) -> Vector{String}
@@ -432,8 +480,10 @@ function semantic_errors(record::AbstractDict; workload = nothing)
         haskey(_DRAW_AXES, quantity) && data["axes"] != _DRAW_AXES[quantity] &&
             push!(errors, "$quantity: axes are $(data["axes"]), expected $(_DRAW_AXES[quantity])")
         _nested_regular(data["values"], shape) ||
-            push!(errors, "$quantity: inline values do not have the declared shape $(shape) " *
-                          "or hold a non-finite or non-numeric entry")
+            push!(
+            errors, "$quantity: inline values do not have the declared shape $(shape) " *
+                "or hold a non-finite or non-numeric entry"
+        )
         "draws:$quantity" in capabilities ||
             push!(errors, "$quantity: emitted without the capability draws:$quantity")
         if quantity == "sigma2"
@@ -501,7 +551,7 @@ function semantic_errors(record::AbstractDict; workload = nothing)
         model = record["model"]
         model["leaf_prior"]["variance"] > 0 || push!(errors, "leaf variance must be positive")
         weights = record["transition"]["proposal_weights"]
-        isapprox(sum(values(weights)), 1.0; atol = 1e-9) ||
+        isapprox(sum(values(weights)), 1.0; atol = 1.0e-9) ||
             push!(errors, "proposal weights do not sum to one")
     end
 
@@ -529,7 +579,7 @@ function semantic_errors(record::AbstractDict; workload = nothing)
         push!(errors, "cutpoint grid hash differs")
     model["cutpoints"]["ordered_feature_names_sha256"] == settings["features_sha256"] ||
         push!(errors, "feature-name hash differs")
-    close(a, b) = isapprox(a, b; rtol = 1e-12)
+    close(a, b) = isapprox(a, b; rtol = 1.0e-12)
     model["m"] == realized.ntrees || push!(errors, "m differs")
     close(model["tree_prior"]["alpha"], realized.alpha) || push!(errors, "alpha differs")
     close(model["tree_prior"]["beta"], realized.beta) || push!(errors, "beta differs")
@@ -550,8 +600,10 @@ function semantic_errors(record::AbstractDict; workload = nothing)
     all(==(workload.nsave), controls["actual_saved_draws_per_chain"]) ||
         push!(errors, "saved draws differ from the request")
     transition = record["transition"]
-    (transition["burnin_sweeps"] == parse(Int, settings["burnin_sweeps"]) &&
-     transition["thin_sweeps"] == parse(Int, settings["thin_sweeps"])) ||
+    (
+        transition["burnin_sweeps"] == parse(Int, settings["burnin_sweeps"]) &&
+            transition["thin_sweeps"] == parse(Int, settings["thin_sweeps"])
+    ) ||
         push!(errors, "burn-in or thinning differs from the request")
     Set(seen) == Set(split(settings["requested_quantities"], ',')) ||
         push!(errors, "the emitted quantities are not the requested ones")
@@ -600,9 +652,9 @@ function functionals(source; feature_names)
     # A record holds its draws under "draws"; `julia_draws` returns them by
     # quantity name.
     get_draws(q) = haskey(source, "draws") ?
-                   (any(d -> d["quantity"] == q, source["draws"]) ? draws_array(source, q) : nothing) :
-                   get(source, q, nothing)
-    series = Pair{String,Matrix{Float64}}[]
+        (any(d -> d["quantity"] == q, source["draws"]) ? draws_array(source, q) : nothing) :
+        get(source, q, nothing)
+    series = Pair{String, Matrix{Float64}}[]
     sigma2 = get_draws("sigma2")
     sigma2 === nothing || push!(series, "sigma2" => sigma2)
     probe = get_draws("mean_function_probe")
@@ -631,12 +683,16 @@ Fit `problem` with the package under the tree-prior policy of `engine`
 (`"native"` for the default) and return the draws of the predeclared
 quantities in the layout of the adapters, with the fit.
 """
-function julia_draws(problem, engine::AbstractString; chains::Int, burn::Int, nsave::Int,
-    thin::Int, seed::Integer)
+function julia_draws(
+        problem, engine::AbstractString; chains::Int, burn::Int, nsave::Int,
+        thin::Int, seed::Integer
+    )
     keywords = model_keywords(problem, engine)
-    fit = bart(problem.X, problem.y; nburn = burn, nsave = nsave, nthin = thin,
+    fit = bart(
+        problem.X, problem.y; nburn = burn, nsave = nsave, nthin = thin,
         nchains = chains, seed = seed, retain = (:fitted, :probes),
-        probes = problem.probes, feature_names = feature_names(problem), keywords...)
+        probes = problem.probes, feature_names = feature_names(problem), keywords...
+    )
     sigma2 = permutedims(Float64.(sigma(fit)) .^ 2)
     probe = permutedims(Float64.(fit.probe_draws), (2, 1, 3))
     counts = permutedims(Float64.(varcount(fit)), (2, 1, 3))
@@ -652,8 +708,10 @@ function julia_draws(problem, engine::AbstractString; chains::Int, burn::Int, ns
         v = sigma2[c, d]
         loglik[c, d] = -n / 2 * log(2 * pi * v) - rss / (2 * v)
     end
-    draws = Dict{String,Any}("sigma2" => sigma2, "mean_function_probe" => probe,
-        "variable_counts" => counts, "tree_size" => sizes, "log_likelihood" => loglik)
+    draws = Dict{String, Any}(
+        "sigma2" => sigma2, "mean_function_probe" => probe,
+        "variable_counts" => counts, "tree_size" => sizes, "log_likelihood" => loglik
+    )
     return (draws = draws, fit = fit)
 end
 
@@ -676,13 +734,17 @@ function summarize(x::AbstractMatrix{<:Real})
     estimate = mean(draws)
     spread = std(draws)
     if !(spread > 0)
-        return (mean = estimate, sd = 0.0, mcse = NaN, rhat = NaN, ess_bulk = NaN,
+        return (
+            mean = estimate, sd = 0.0, mcse = NaN, rhat = NaN, ess_bulk = NaN,
             ess_tail = NaN, tail_applicable = false, status = "not_available",
-            reason = "the series is constant")
+            reason = "the series is constant",
+        )
     end
-    values = (mean = estimate, sd = spread, mcse = mcse(draws; kind = mean),
+    values = (
+        mean = estimate, sd = spread, mcse = mcse(draws; kind = mean),
         rhat = rhat(draws; kind = :rank), ess_bulk = ess(draws; kind = :bulk),
-        ess_tail = ess(draws; kind = :tail))
+        ess_tail = ess(draws; kind = :tail),
+    )
     # The tail effective sample size is the smaller of the effective sample
     # sizes of the indicators of the 5 % and 95 % quantiles. For a discrete
     # functional with at least 5 % of its draws at an extreme value one of
@@ -690,17 +752,25 @@ function summarize(x::AbstractMatrix{<:Real})
     # is recorded as not applicable, and is not a failed diagnostic.
     at_extreme = max(mean(==(minimum(draws)), draws), mean(==(maximum(draws)), draws))
     tail_applicable = !(isnan(values.ess_tail) && at_extreme >= 0.05)
-    finite = all(isfinite, (values.mean, values.sd, values.mcse, values.rhat,
-        values.ess_bulk)) && (!tail_applicable || isfinite(values.ess_tail))
-    return merge(values, (tail_applicable = tail_applicable,
-        status = finite ? "ok" : "not_available",
-        reason = finite ? nothing : "a diagnostic is not finite"))
+    finite = all(
+        isfinite, (
+            values.mean, values.sd, values.mcse, values.rhat,
+            values.ess_bulk,
+        )
+    ) && (!tail_applicable || isfinite(values.ess_tail))
+    return merge(
+        values, (
+            tail_applicable = tail_applicable,
+            status = finite ? "ok" : "not_available",
+            reason = finite ? nothing : "a diagnostic is not finite",
+        )
+    )
 end
 
 "Whether a summary passes the readiness gates of the screen."
 diagnostics_ok(s, policy) = s.status == "ok" && s.rhat <= policy["rhat_max"] &&
-                            s.ess_bulk >= policy["ess_bulk_min"] &&
-                            (!s.tail_applicable || s.ess_tail >= policy["ess_tail_min"])
+    s.ess_bulk >= policy["ess_bulk_min"] &&
+    (!s.tail_applicable || s.ess_tail >= policy["ess_tail_min"])
 
 """
     screen(a, b, margin, policy) -> NamedTuple
@@ -726,17 +796,21 @@ function screen(a, b, margin::Real, policy)
     bound = policy["z"] * se + margin
     ready = diagnostics_ok(a, policy) && (exact || diagnostics_ok(b, policy))
     verdict = !ready ? "diagnostics_failed" :
-              !(se <= policy["precision_fraction"] * margin) ? "inconclusive" :
-              abs(delta) <= bound ? "pass" : "fail"
-    return (delta = delta, se = se, bound = bound, margin = Float64(margin),
-        statistic = abs(delta) / bound, verdict = verdict)
+        !(se <= policy["precision_fraction"] * margin) ? "inconclusive" :
+        abs(delta) <= bound ? "pass" : "fail"
+    return (
+        delta = delta, se = se, bound = bound, margin = Float64(margin),
+        statistic = abs(delta) / bound, verdict = verdict,
+    )
 end
 
 "The margin of a functional from the manifest's margins by name prefix."
 function margin_for(name::AbstractString, margins::AbstractDict)
-    for (prefix, key) in (("sigma2", "sigma2"), ("f(", "mean_function_probe"),
-        ("tree_size", "tree_size"), ("variable_count", "variable_counts"),
-        ("log_likelihood", "log_likelihood"))
+    for (prefix, key) in (
+            ("sigma2", "sigma2"), ("f(", "mean_function_probe"),
+            ("tree_size", "tree_size"), ("variable_count", "variable_counts"),
+            ("log_likelihood", "log_likelihood"),
+        )
         startswith(name, prefix) && return Float64(margins[key])
     end
     error("no margin is declared for the functional $name")
@@ -760,26 +834,34 @@ function compare(a, b, margins, policy; label_a::AbstractString, label_b::Abstra
         sa = summarize(series)
         sb = exact ? Float64(other[name]) : summarize(other[name])
         result = screen(sa, sb, margin_for(name, margins), policy)
-        push!(rows, Dict{String,Any}("functional" => name, "delta" => _json_number(result.delta),
-            "combined_mcse" => _json_number(result.se), "margin" => result.margin,
-            "bound" => _json_number(result.bound), "statistic" => _json_number(result.statistic),
-            "verdict" => result.verdict, label_a => _summary_dict(sa),
-            label_b => exact ? Dict("exact" => sb) : _summary_dict(sb)))
+        push!(
+            rows, Dict{String, Any}(
+                "functional" => name, "delta" => _json_number(result.delta),
+                "combined_mcse" => _json_number(result.se), "margin" => result.margin,
+                "bound" => _json_number(result.bound), "statistic" => _json_number(result.statistic),
+                "verdict" => result.verdict, label_a => _summary_dict(sa),
+                label_b => exact ? Dict("exact" => sb) : _summary_dict(sb)
+            )
+        )
     end
     verdicts = [row["verdict"] for row in rows]
     overall = isempty(rows) ? "inconclusive" :
-              "fail" in verdicts ? "fail" :
-              all(==("pass"), verdicts) ? "pass" : "inconclusive"
-    return Dict{String,Any}("a" => label_a, "b" => label_b, "verdict" => overall,
+        "fail" in verdicts ? "fail" :
+        all(==("pass"), verdicts) ? "pass" : "inconclusive"
+    return Dict{String, Any}(
+        "a" => label_a, "b" => label_b, "verdict" => overall,
         "functionals" => rows,
-        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts)))
+        "counts" => Dict(v => count(==(v), verdicts) for v in unique(verdicts))
+    )
 end
 
 _json_number(x::Real) = isfinite(x) ? Float64(x) : nothing
-_summary_dict(s) = Dict{String,Any}("mean" => _json_number(s.mean), "sd" => _json_number(s.sd),
+_summary_dict(s) = Dict{String, Any}(
+    "mean" => _json_number(s.mean), "sd" => _json_number(s.sd),
     "mcse_mean" => _json_number(s.mcse), "rhat_rank_split" => _json_number(s.rhat),
     "ess_bulk" => _json_number(s.ess_bulk), "ess_tail" => _json_number(s.ess_tail),
-    "ess_tail_applicable" => s.tail_applicable, "status" => s.status)
+    "ess_tail_applicable" => s.tail_applicable, "status" => s.status
+)
 
 """
 The `diagnostics` entries of the output schema for the functionals of a
@@ -790,19 +872,23 @@ function diagnostic_entries(series, policy)
     for (name, x) in series
         s = summarize(x)
         ok = diagnostics_ok(s, policy)
-        push!(entries, Dict{String,Any}("functional" => name,
-            "units" => startswith(name, "sigma2") ? "original response units squared" :
-                       startswith(name, "f(") ? "original response units" :
-                       startswith(name, "log_likelihood") ? "nats" : "count",
-            "mean" => _json_number(s.mean), "sd" => _json_number(s.sd),
-            "mcse_mean" => _json_number(s.mcse), "rhat_rank_split" => _json_number(s.rhat),
-            "ess_bulk" => _json_number(s.ess_bulk), "ess_tail" => _json_number(s.ess_tail),
-            "ess_per_sampling_wall_s" => nothing, "ess_per_sampling_cpu_s" => nothing,
-            "quantile_mcse" => Any[],
-            "diagnostic_method" => "rank-normalized split R-hat, bulk and tail ESS, MCSE of the mean (Vehtari et al. 2021; MCMCDiagnosticTools.jl)",
-            "status" => s.status != "ok" ? "not_available" : ok ? "ok" : "failed",
-            "reason" => s.status != "ok" ? s.reason :
-                        ok ? nothing : "a readiness gate of the screen is not met"))
+        push!(
+            entries, Dict{String, Any}(
+                "functional" => name,
+                "units" => startswith(name, "sigma2") ? "original response units squared" :
+                    startswith(name, "f(") ? "original response units" :
+                    startswith(name, "log_likelihood") ? "nats" : "count",
+                "mean" => _json_number(s.mean), "sd" => _json_number(s.sd),
+                "mcse_mean" => _json_number(s.mcse), "rhat_rank_split" => _json_number(s.rhat),
+                "ess_bulk" => _json_number(s.ess_bulk), "ess_tail" => _json_number(s.ess_tail),
+                "ess_per_sampling_wall_s" => nothing, "ess_per_sampling_cpu_s" => nothing,
+                "quantile_mcse" => Any[],
+                "diagnostic_method" => "rank-normalized split R-hat, bulk and tail ESS, MCSE of the mean (Vehtari et al. 2021; MCMCDiagnosticTools.jl)",
+                "status" => s.status != "ok" ? "not_available" : ok ? "ok" : "failed",
+                "reason" => s.status != "ok" ? s.reason :
+                    ok ? nothing : "a readiness gate of the screen is not met"
+            )
+        )
     end
     return entries
 end

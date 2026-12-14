@@ -14,8 +14,10 @@ m9p_group(name) = startswith(name, "f(") ? "f" : name
 
 @testset "M9 oracles: PyMC-BART 0.13.1 (short plan)" begin
     if !M9PyMCEquivalence.available()
-        REFERENCE_MODE.required && error("PyMC-BART 0.13.1 is required but not installed " *
-                                         "(test/reference/setup_pymc_bart.sh)")
+        REFERENCE_MODE.required && error(
+            "PyMC-BART 0.13.1 is required but not installed " *
+                "(test/reference/setup_pymc_bart.sh)"
+        )
         @info "PyMC-BART 0.13.1 is not installed; the M9 particle-Gibbs comparisons are skipped"
     else
         manifest = M9PyMCEquivalence.manifest()
@@ -27,8 +29,10 @@ m9p_group(name) = startswith(name, "f(") ? "f" : name
         for entry in manifest["workloads"]
             haskey(entry["margins"], "short") || continue
             @testset "$(entry["id"])" begin
-                result = M9PyMCEquivalence.compare_workload(entry, "short", seed_label,
-                    joinpath(output, "m9-pymc-bart"); manifest = manifest)
+                result = M9PyMCEquivalence.compare_workload(
+                    entry, "short", seed_label,
+                    joinpath(output, "m9-pymc-bart"); manifest = manifest
+                )
                 realized = result["realized"]
                 model = entry["model"]
                 @test realized["version"] == "0.13.1"
@@ -46,14 +50,20 @@ m9p_group(name) = startswith(name, "f(") ? "f" : name
                         @test row["verdict"] != "fail"
                     end
                 end
-                println(stderr, "  M9 oracle ", entry["id"], " package_vs_engine: ",
-                    comparison["verdict"], " ", comparison["counts"])
+                println(
+                    stderr, "  M9 oracle ", entry["id"], " package_vs_engine: ",
+                    comparison["verdict"], " ", comparison["counts"]
+                )
                 push!(results, result)
             end
         end
         open(joinpath(output, "m9-pymc-bart-oracles-short.json"), "w") do io
-            JSON.print(io, Dict("manifest" => "test/reference/m9-pymc-bart-manifest.json",
-                "plan" => "short", "seed_label" => seed_label, "results" => results), 1)
+            JSON.print(
+                io, Dict(
+                    "manifest" => "test/reference/m9-pymc-bart-manifest.json",
+                    "plan" => "short", "seed_label" => seed_label, "results" => results
+                ), 1
+            )
         end
     end
 end

@@ -105,6 +105,8 @@ Vignette 04 reads `04_classification/binary.csv`, `binary_test.csv`,
 Vignette 19 reads `19_categorical_subsets/data.csv` (missing values are empty
 fields) and `network.csv`, from the same script. Vignette 13 reads `13_soft_trees/data.csv` and `data_test.csv` (rendered on
 2026-11-29 with SoftBart 1.0.3 from the project-local library).
+Vignette 14 reads `14_bart_in_turing/data.csv` (300 training rows) and
+`14_bart_in_turing/data_test.csv` (200 test rows), from the same script.
 
 Vignette 22 reads `22_multivariate/data.csv` and `data_test.csv` from the same
 script; it and its Python companion (bartz 0.14.0 with jax 0.12.1, from the
