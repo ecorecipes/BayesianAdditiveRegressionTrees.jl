@@ -18,7 +18,7 @@
   },
   "generator": {
     "script": "test/fixtures/parity_example_generator.jl",
-    "sha256": "f10e066abd191ec000cfd09f4be6abed791d5fc13af377123fc6d1641bfad76f"
+    "sha256": "6b1a2b7d2b4abef2fa81e362fe213d5884c96c54c36b7b3ba4690c5b013fe03a"
   },
   "platform": {
     "os": "any",
