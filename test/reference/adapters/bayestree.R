@@ -5,7 +5,7 @@
 #   Rscript bayestree.R <workload directory> <output.json>
 #   Rscript bayestree.R --capabilities
 #
-# Written from lab/wiki/specs/bayestree-gaussian.md (approved), sections
+# Written from design note specs/bayestree-gaussian (approved), sections
 # "Observable behaviour for black-box matching" and "Differences from the
 # Julia MVP contract". The engine is run, not read.
 #
@@ -73,7 +73,7 @@ validate <- function(w) {
   if (identical(w$regime, "exact_target_equivalence")) {
     adapter_stop("model_mismatch", "kernel_target",
       "the change and swap moves cannot be switched off and the specification does not establish that they leave the stated target invariant, so the target cannot be reported as verified",
-      "validation", "lab/wiki/specs/bayestree-gaussian.md, Not established, item 2")
+      "validation", "design note specs/bayestree-gaussian, Not established, item 2")
   }
   if (w$burn %% w$thin != 0L) {
     adapter_stop("unsupported_configuration", "schedule",
@@ -90,13 +90,13 @@ validate <- function(w) {
     tie_policy = "x <= c goes left",
     variable_mass = "uniform_eligible_variables",
     blocked_rule_normalization = "uniform over variables with a grid cutpoint left at the node, then uniform over those cutpoints; training rows do not enter",
-    evidence = c("lab/wiki/specs/bayestree-gaussian.md, sections Tree prior, Minimum leaf size and support, Cutpoints",
+    evidence = c("design note specs/bayestree-gaussian, sections Tree prior, Minimum leaf size and support, Cutpoints",
                  "cutoffs printed by the engine compared with the requested grid"))
   kernel <- list(engine_tag = "BayesTree-0.3-1.5/engine_default",
     weights = c(grow = 0.25, prune = 0.25, change = 0.4, swap = 0.1),
     unavailable_moves = "a move with nothing to propose leaves the tree unchanged; no redraw of the move type",
     rule_proposal = "grow: the prior rule measure; change and swap as the engine defines them, accepted on prior times likelihood with no proposal-density term",
-    evidence = "lab/wiki/specs/bayestree-gaussian.md, section Transition",
+    evidence = "design note specs/bayestree-gaussian, section Transition",
     initialization = "root-only trees; sigma starts at sigest")
   matching <- list(target_match = "unverified", transition_match = "unverified",
     checked_fields = c("data hashes", "feature order", "response transform (training range)",

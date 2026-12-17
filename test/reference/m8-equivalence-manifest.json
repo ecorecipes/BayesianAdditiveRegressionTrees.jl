@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-11-28T23:20:00Z",
-  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M8 statistical-equivalence screen of the package against BART 2.9.10 (pbart, gbart type lbart, mbart, mbart2, surv.bart, abart, wbart with w). Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specifications lab/wiki/specs/bart-r-pbart-lbart.md, bart-r-multinomial.md, bart-r-survival.md, bart-r-hotdeck-and-weights.md and the wbart page with addendum 1; the formals of the R functions; black-box runs of surv.pre.bart, crisk.pre.bart and recur.pre.bart on toy inputs (no sampling); the generated data (class balance, event counts, grid), whose digests are below.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M8 statistical-equivalence screen of the package against BART 2.9.10 (pbart, gbart type lbart, mbart, mbart2, surv.bart, abart, wbart with w). Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specifications design note specs/bart-r-pbart-lbart, bart-r-multinomial.md, bart-r-survival.md, bart-r-hotdeck-and-weights.md and the wbart page with addendum 1; the formals of the R functions; black-box runs of surv.pre.bart, crisk.pre.bart and recur.pre.bart on toy inputs (no sampling); the generated data (class balance, event counts, grid), whose digests are below.",
   "amendments": [
     {
       "when": "2026-11-29T00:45:00Z, after the full plan of the eight original workloads (results/summary-m8-full.json) and before any engine run on the three workloads added here",
@@ -148,7 +148,7 @@
     "margins": {"mean_function_probe": 0.05, "sigma2": 0.02, "tree_size": 0.1}
   },
   "full": {
-    "purpose": "run outside Pkg.test by test/reference/run_m8_equivalence.jl; results in test/reference/results/summary-m8-full.json and lab/wiki/parity/bart-r-m8.md",
+    "purpose": "run outside Pkg.test by test/reference/run_m8_equivalence.jl; results in test/reference/results/summary-m8-full.json and design note parity/bart-r-m8",
     "chains": 8, "burn": 2000, "thin": 5, "nsave": 2000,
     "seed_labels": ["2026112912"],
     "margins": {"mean_function_probe": 0.02, "sigma2": 0.005, "tree_size": 0.02}

@@ -17,7 +17,7 @@
     "version": "0.9-34",
     "kernel": "grow_prune_only (proposalprobs birth_death = 1 - 1e-12, change = swap = 5e-13, birth = 0.5)",
     "regime": "exact_target_equivalence",
-    "target": "dbarts_grid_conditioned (lab/wiki/specs/dbarts-gaussian.md): rule measure normalized over the grid cutpoints the ancestors leave available, every leaf non-empty; probit as documented in the dbarts help page: P(y = 1) = Phi(f(x) + binaryOffset), leaf standard deviation 3 / (k sqrt(ntree)), no residual variance; weights as documented: y | x ~ N(f(x), sigma^2 / w)"
+    "target": "dbarts_grid_conditioned (design note specs/dbarts-gaussian): rule measure normalized over the grid cutpoints the ancestors leave available, every leaf non-empty; probit as documented in the dbarts help page: P(y = 1) = Phi(f(x) + binaryOffset), leaf standard deviation 3 / (k sqrt(ntree)), no residual variance; weights as documented: y | x ~ N(f(x), sigma^2 / w)"
   },
   "workloads": [
     {

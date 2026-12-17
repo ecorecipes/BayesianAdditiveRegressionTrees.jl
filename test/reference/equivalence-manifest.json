@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-11-27",
-  "declaration": "Workloads, functionals, margins, chains, run lengths and seeds for the statistical-equivalence screen of the native sampler against the classic R engines (milestone M4). Written before any comparison was computed on the Friedman workload and before any run with the seed labels below. What was looked at beforehand (adapter smoke runs on the tiny problems, pilot runs on a separate Friedman data set) is listed in lab/wiki/parity/index.md.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths and seeds for the statistical-equivalence screen of the native sampler against the classic R engines (milestone M4). Written before any comparison was computed on the Friedman workload and before any run with the seed labels below. What was looked at beforehand (adapter smoke runs on the tiny problems, pilot runs on a separate Friedman data set) is listed in design note parity/index.",
   "amendments": [
     {
       "when": "2026-11-27, after the first run of the short plans (seed label 2026112703) and before any run of a full plan",
@@ -24,7 +24,7 @@
       "why": "in the first full run they ended in engine_error before sampling: with thinning above 100 the engine refuses its default print interval. The adapter now passes a print interval of 100 thinning intervals. No draw had been produced, so no result was seen before the correction."
     },
     {
-      "when": "2026-11-28, after the maintainer approved the three addenda (lab/wiki/specs/*-gaussian-addendum-1.md) and before any engine run on the workloads of this section",
+      "when": "2026-11-28, after the maintainer approved the three addenda (design note specs/*-gaussian-addendum-1) and before any engine run on the workloads of this section",
       "what": "this section is added: each engine against the exact stationary law of the structure kernel its addendum specifies, at a nearly fixed noise variance, on one-tree versions of the two tiny problems; plans short (reference suite) and full (run_equivalence.jl --suite kernels). Nothing outside this section is changed. Recorded here rather than in the top-level amendments list, which lists changes made after a run to plans already declared.",
       "why": "the addenda explain the M4 mismatches of wbart, dbarts' default mixture and BayesTree as properties of their kernels; the prediction to test is that each engine agrees with the stationary law of its specified kernel. Seen before this declaration: the black-box tables of the addenda (the specifier's runs, other seeds and lengths, no standard errors); the exact laws, separations and asymptotic variances computed by test/reference/engine_kernels.jl; engine timings on unrelated synthetic data. No engine output on these workloads or with these seed labels.",
       "section": "kernel_stationary"

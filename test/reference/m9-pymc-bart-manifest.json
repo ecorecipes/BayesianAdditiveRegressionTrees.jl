@@ -88,7 +88,7 @@
     "margins": {"mean_function_probe": 0.3, "sigma2": 0.05}
   },
   "full": {
-    "purpose": "run outside Pkg.test by test/reference/run_m9_pymc_bart_equivalence.jl; results in test/reference/results/summary-m9-pymc-bart-full.json and lab/wiki/parity/pymc-bart.md",
+    "purpose": "run outside Pkg.test by test/reference/run_m9_pymc_bart_equivalence.jl; results in test/reference/results/summary-m9-pymc-bart-full.json and design note parity/pymc-bart",
     "chains": 4, "burn": 1000, "thin": 2, "nsave": 2000,
     "seed_labels": ["2026113021"],
     "margins": {"mean_function_probe": 0.15, "sigma2": 0.02}

@@ -5,7 +5,7 @@
 #   Rscript dbarts.R <workload directory> <output.json>
 #   Rscript dbarts.R --capabilities
 #
-# Written from lab/wiki/specs/dbarts-gaussian.md (approved), sections
+# Written from design note specs/dbarts-gaussian (approved), sections
 # "Observable behaviour for black-box matching" and "Differences from the
 # Julia MVP contract". The engine is run, not read.
 #
@@ -87,7 +87,7 @@ validate <- function(w) {
     tie_policy = "x <= c goes left",
     variable_mass = "uniform_eligible_variables",
     blocked_rule_normalization = "uniform over variables with a grid cutpoint left at the node, then uniform over those cutpoints; training rows do not enter",
-    evidence = c("lab/wiki/specs/dbarts-gaussian.md, sections Tree prior, Minimum leaf size and support, Cutpoints",
+    evidence = c("design note specs/dbarts-gaussian, sections Tree prior, Minimum leaf size and support, Cutpoints",
                  "realized settings read back from the sampler's documented control, model and data fields"))
   if (identical(w$kernel, "grow_prune_only")) {
     kernel <- list(engine_tag = "dbarts-0.9-34/grow_prune_only",
@@ -96,7 +96,7 @@ validate <- function(w) {
                   change = unname(GROW_PRUNE["change"]), swap = unname(GROW_PRUNE["swap"])),
       unavailable_moves = "grow with probability one at a root-only tree, prune with probability one when no leaf is eligible; a move with nothing to propose leaves the tree unchanged",
       rule_proposal = "variable uniform over grid-available variables, cutpoint uniform over its available cutpoints (the prior rule measure)",
-      evidence = c("lab/wiki/specs/dbarts-gaussian.md, section Transition",
+      evidence = c("design note specs/dbarts-gaussian, section Transition",
                    "proposal.probs birth_death = 1 - 1e-12: the engine refuses exactly one"),
       initialization = "root-only trees; sigma starts at sigest",
       proposalprobs = GROW_PRUNE)
@@ -110,13 +110,13 @@ validate <- function(w) {
     if (identical(w$regime, "exact_target_equivalence")) {
       adapter_stop("model_mismatch", "kernel_target",
         "with the default move mixture the change and swap moves are active; the specification does not establish that they leave the stated target invariant, so the target cannot be reported as verified",
-        "validation", "lab/wiki/specs/dbarts-gaussian.md, Not established, item 1")
+        "validation", "design note specs/dbarts-gaussian, Not established, item 1")
     }
     kernel <- list(engine_tag = "dbarts-0.9-34/engine_default",
       weights = c(grow = 0.25, prune = 0.25, change = 0.4, swap = 0.1),
       unavailable_moves = "a move with nothing to propose leaves the tree unchanged; no redraw of the move type",
       rule_proposal = "grow: the prior rule measure; change and swap as the engine defines them, accepted on prior times likelihood with no proposal-density term",
-      evidence = "lab/wiki/specs/dbarts-gaussian.md, sections Move types and default probabilities, Change, Swap",
+      evidence = "design note specs/dbarts-gaussian, sections Move types and default probabilities, Change, Swap",
       initialization = "root-only trees; sigma starts at sigest",
       proposalprobs = NULL)
     matching <- list(target_match = "unverified", transition_match = "unverified",

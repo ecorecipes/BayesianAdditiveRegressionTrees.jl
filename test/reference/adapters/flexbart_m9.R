@@ -2,7 +2,7 @@
 # Black-box runs of flexBART 2.0.6 for the M9 equivalence screen
 # (test/reference/m9-flexbart-manifest.json). Public interface only; the
 # engine is run, not read. The settings are those the approved specification
-# lab/wiki/specs/flexbart.md documents.
+# design note specs/flexbart documents.
 #
 #   Rscript flexbart_m9.R <workload directory>
 #

@@ -3,7 +3,7 @@
 # (test/reference/m9-softbart-manifest.json). Public interface only
 # (Hypers, Opts, MakeForest and its documented methods, softbart_probit);
 # the engine is run, not read. The settings passed are those the approved
-# specification lists (lab/wiki/specs/softbart.md).
+# specification lists (design note specs/softbart).
 #
 #   Rscript softbart.R <workload directory>
 #

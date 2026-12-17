@@ -7,7 +7,7 @@
 # NA-padded, and tx_test.tsv receives the engine's prediction design).
 # Public interface only; the engine is run, not read. The
 # settings passed are those the approved specifications list
-# (lab/wiki/specs/bart-r-*.md).
+# (design note specs/bart-r-*).
 #
 #   Rscript bart_r_m8.R <workload directory>
 #

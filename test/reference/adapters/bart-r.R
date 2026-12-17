@@ -5,7 +5,7 @@
 #   Rscript bart-r.R <workload directory> <output.json>
 #   Rscript bart-r.R --capabilities
 #
-# Written from lab/wiki/specs/bart-r-wbart-gaussian.md (approved), sections
+# Written from design note specs/bart-r-wbart-gaussian (approved), sections
 # "Observable behaviour for black-box matching" and "Differences from the
 # Julia MVP contract". The engine is run, not read.
 #
@@ -26,7 +26,7 @@
 #
 # The target is never reported as verified. On the two exactly enumerable
 # problems of the test suite the tree structures the engine visits do not
-# have the frequencies of the target above (lab/wiki/parity/bart-r.md): trees
+# have the frequencies of the target above (design note parity/bart-r): trees
 # with three or more leaves are about half as frequent, relative to the root
 # and the stumps. The specification does not account for this. A request in
 # the exact-target regime is therefore answered with `model_mismatch`, and a
@@ -77,7 +77,7 @@ validate <- function(w) {
   if (identical(w$regime, "exact_target_equivalence")) {
     adapter_stop("model_mismatch", "target_unverified",
       "black-box runs on exactly enumerable problems show that the engine does not produce the tree frequencies of the specification's target; the target cannot be reported as verified",
-      "validation", "lab/wiki/parity/bart-r.md")
+      "validation", "design note parity/bart-r")
   }
   if (value_on_cutpoint(w)) {
     adapter_stop("model_mismatch", "routing",
@@ -98,13 +98,13 @@ validate <- function(w) {
     tie_policy = "the engine sends x < c left and x >= c right; the adapter verified that no training or probe value equals a cutpoint of its feature, so the rule agrees with x <= c on every row used",
     variable_mass = "explicit_profile",
     blocked_rule_normalization = "variable mass 1/p over all retained columns at every node, cutpoint uniform over the available grid cutpoints; the masses of a node sum to less than one where a variable has none left",
-    evidence = c("lab/wiki/specs/bart-r-wbart-gaussian.md, sections Rule measure at a node, Minimum leaf size and support, Cutpoints",
+    evidence = c("design note specs/bart-r-wbart-gaussian, sections Rule measure at a node, Minimum leaf size and support, Cutpoints",
                  "cutpoints, centre and retained columns read back from the fitted object"))
   kernel <- list(engine_tag = "BART-2.9.10/wbart",
     weights = c(grow = 0.5, prune = 0.5, change = 0, swap = 0),
     unavailable_moves = "grow with probability one at a root-only tree, prune with probability one when no leaf is eligible",
     rule_proposal = "variable uniform over all p columns, cutpoint uniform over its available grid cutpoints; a variable with none left gives a rejected proposal",
-    evidence = "lab/wiki/specs/bart-r-wbart-gaussian.md, section Transition",
+    evidence = "design note specs/bart-r-wbart-gaussian, section Transition",
     initialization = "root-only trees with value zero; sigma starts at sqrt(lambda)")
   matching <- list(target_match = "unverified", transition_match = "unverified",
     checked_fields = c("data hashes", "feature order", "response centre fmean and unit scale",

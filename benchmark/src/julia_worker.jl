@@ -575,7 +575,7 @@ function build_record(
                 "variable_weights" => ones(p), "cutpoint_mass" => "uniform_eligible_cuts",
                 "labelled_rule_multiplicity" => "every grid cutpoint is a separate labelled rule",
                 "blocked_rule_normalization" => "per the package's tree-prior policy $(s["constraint_policy"])",
-                "profile_evidence" => ["lab/wiki/parity/dbarts.md", "test/reference/oracle_runner.jl ENGINES policy"]
+                "profile_evidence" => ["design note parity/dbarts", "test/reference/oracle_runner.jl ENGINES policy"]
             ),
             "weights_semantics" => "none", "sparsity" => "off",
             "categorical_semantics" => "numeric matrix only", "missing_semantics" => "no missing values",
@@ -666,7 +666,7 @@ function build_record(
         "matching" => Dict{String, Any}(
             "target_match" => "unverified", "transition_match" => "unverified",
             "checked_fields" => ["model fingerprint equals the workload's", "data hashes"],
-            "unresolved_fields" => ["benchmark record: the matched-target screen of milestone M4 (lab/wiki/parity/) is the evidence for the target, not this run"],
+            "unresolved_fields" => ["benchmark record: the matched-target screen of milestone M4 (the design notes under parity/) is the evidence for the target, not this run"],
             "reference_run_ids" => String[]
         ),
         "warnings" => vcat(

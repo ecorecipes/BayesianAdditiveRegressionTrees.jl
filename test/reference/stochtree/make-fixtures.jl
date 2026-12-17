@@ -1,6 +1,6 @@
 # Turn the event streams of the instrumented StochTree 0.4.5 into golden
 # parity fixtures in the format bart-parity-fixture/1
-# (lab/wiki/specs/parity-fixture-format.md).
+# (design note specs/parity-fixture-format).
 #
 #   julia --project=test/reference/stochtree test/reference/stochtree/make-fixtures.jl \
 #       <work directory> <output directory> <compact|full>

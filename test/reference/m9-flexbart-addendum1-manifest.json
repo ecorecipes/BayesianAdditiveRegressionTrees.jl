@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-12-01T19:11:29Z",
-  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the statistical-equivalence screen of backlog gap 5: bart_flex's sparse Dirichlet prior, probit and logit outcomes and variance ensemble against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/flexbart.md and its approved addendum lab/wiki/specs/flexbart-addendum-1.md (with their black-box observations); the package's own analytic tests (test/test_flex_models.jl). The data digests were computed by the generators in test/reference/m9_flexbart.jl without the engine. The policy, the chain-seed mapping and the margins of the functional groups f, sigma2 and tree_size are those of m9-flexbart-manifest.json; variable_count margins are new.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the statistical-equivalence screen of backlog gap 5: bart_flex's sparse Dirichlet prior, probit and logit outcomes and variance ensemble against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification design note specs/flexbart and its approved addendum design note specs/flexbart-addendum-1 (with their black-box observations); the package's own analytic tests (test/test_flex_models.jl). The data digests were computed by the generators in test/reference/m9_flexbart.jl without the engine. The policy, the chain-seed mapping and the margins of the functional groups f, sigma2 and tree_size are those of m9-flexbart-manifest.json; variable_count margins are new.",
   "amendments": [
     {
       "when": "2026-12-01T19:18:00Z, after the full plan of the four original workloads (results/summary-m9-flexbart-addendum1-full.json) and before any run of the plan added here",
@@ -186,7 +186,7 @@
     }
   },
   "full": {
-    "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl --manifest addendum1; results in test/reference/results/summary-m9-flexbart-addendum1-full.json and lab/wiki/parity/flexbart.md",
+    "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl --manifest addendum1; results in test/reference/results/summary-m9-flexbart-addendum1-full.json and design note parity/flexbart",
     "chains": 8,
     "burn": 2000,
     "nsave": 4000,

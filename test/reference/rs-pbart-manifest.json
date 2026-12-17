@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-12-01T19:10:00Z",
-  "declaration": "Workload, functionals, margins, chains, run lengths, seeds and predicted verdicts for the gap-31 statistical-equivalence screen of bart_sharded against BART 2.9.10's rs.pbart. Written before any run of rs.pbart or bart_sharded on this workload or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/bart-r-rs-pbart-srstepwise.md and its review (black-box observations of rs.pbart's outputs on other data); the M8 manifest and its pbart results (lab/wiki/parity/bart-r-m8.md: probe probabilities pass, tree size fails in the full plan); the generated data (318 ones in 600 rows) and its digest below.",
+  "declaration": "Workload, functionals, margins, chains, run lengths, seeds and predicted verdicts for the gap-31 statistical-equivalence screen of bart_sharded against BART 2.9.10's rs.pbart. Written before any run of rs.pbart or bart_sharded on this workload or with these seed labels. Seen beforehand: the approved specification design note specs/bart-r-rs-pbart-srstepwise and its review (black-box observations of rs.pbart's outputs on other data); the M8 manifest and its pbart results (design note parity/bart-r-m8: probe probabilities pass, tree size fails in the full plan); the generated data (318 ones in 600 rows) and its digest below.",
   "amendments": [],
   "policy": {
     "source": "m8-equivalence-manifest.json, key policy: the same rule, z, precision fraction and readiness gates",
@@ -76,7 +76,7 @@
     }
   },
   "full": {
-    "purpose": "run outside Pkg.test by test/reference/run_rs_pbart_equivalence.jl; results in test/reference/results/summary-rs-pbart-full.json and lab/wiki/parity/bart-r-rs-pbart.md",
+    "purpose": "run outside Pkg.test by test/reference/run_rs_pbart_equivalence.jl; results in test/reference/results/summary-rs-pbart-full.json and design note parity/bart-r-rs-pbart",
     "chains": 8,
     "burn": 2000,
     "thin": 5,

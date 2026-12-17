@@ -2,7 +2,7 @@
 # Black-box run of BART 2.9.10's rs.pbart for the gap-31 equivalence screen
 # (test/reference/rs-pbart-manifest.json). Public interface only; the engine
 # is run, not read. Behaviour relied on is that of the approved specification
-# lab/wiki/specs/bart-r-rs-pbart-srstepwise.md and is checked here:
+# design note specs/bart-r-rs-pbart-srstepwise and is checked here:
 #
 # - the shard assignment is stratrs(y, C) right after the generator is set to
 #   L'Ecuyer-CMRG and seeded with `seed` (observation 1). It is reproduced and

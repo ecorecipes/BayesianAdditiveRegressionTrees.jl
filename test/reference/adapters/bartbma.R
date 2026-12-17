@@ -1,7 +1,7 @@
 #!/usr/bin/env Rscript
 # Black-box runs of bartBMA 1.0 for the M9 predictive comparison
 # (test/reference/bartbma-comparison-manifest.json). Public interface only;
-# the engine is run, not read; defaults as in lab/wiki/specs/bartbma.md.
+# the engine is run, not read; defaults as in design note specs/bartbma.
 #
 #   Rscript bartbma.R <workload directory>
 #

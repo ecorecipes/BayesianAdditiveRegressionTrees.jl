@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-11-29T02:20:00Z",
-  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model (FixedDepthSampler, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; lab/wiki/provenance/fixed-depth-heap-sampler.md), the P0 kernel comparison on unrelated random inputs (lab/wiki/parity/bartz-fixed-depth.md), and the generated data (cutpoint counts and response ranges), whose digests are below.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model (FixedDepthSampler, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; design note provenance/fixed-depth-heap-sampler), the P0 kernel comparison on unrelated random inputs (design note parity/bartz-fixed-depth), and the generated data (cutpoint counts and response ranges), whose digests are below.",
   "amendments": [
     {
       "when": "2026-11-29T03:05:00Z, after the full plan (results/summary-bartz-full.json) and before any run of the plan added here",
@@ -184,7 +184,7 @@
     ]
   },
   "full": {
-    "purpose": "the screen, by test/reference/run_bartz_equivalence.jl outside Pkg.test; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "purpose": "the screen, by test/reference/run_bartz_equivalence.jl outside Pkg.test; reported in design note parity/bartz-fixed-depth",
     "chains": 4,
     "burn": 1000,
     "nsave": 4000,
@@ -194,7 +194,7 @@
   },
   "expectation_rule": "a predicted 'pass' means the screen is expected to pass that functional group; 'none' means no prediction (the short plan is too short for the readiness gates on that group). The short-plan test fails only on a 'fail' verdict for a group predicted to pass; every verdict is reported.",
   "long": {
-    "purpose": "the screen after amendment 1, by test/reference/run_bartz_equivalence.jl long; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "purpose": "the screen after amendment 1, by test/reference/run_bartz_equivalence.jl long; reported in design note parity/bartz-fixed-depth",
     "chains": 4,
     "burn": 5000,
     "thin": 25,
@@ -204,7 +204,7 @@
     ]
   },
   "long2": {
-    "purpose": "the screen after amendment 2, by test/reference/run_bartz_equivalence.jl long2; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "purpose": "the screen after amendment 2, by test/reference/run_bartz_equivalence.jl long2; reported in design note parity/bartz-fixed-depth",
     "chains": 8,
     "burn": 20000,
     "thin": 2000,
@@ -214,7 +214,7 @@
     ]
   },
   "amendment3": {
-    "purpose": "the screen of the workload added by amendment 3, alone, by test/reference/run_bartz_equivalence.jl amendment3; reported in lab/wiki/parity/bartz-fixed-depth.md",
+    "purpose": "the screen of the workload added by amendment 3, alone, by test/reference/run_bartz_equivalence.jl amendment3; reported in design note parity/bartz-fixed-depth",
     "workloads": ["friedman_n200_p10_d5_sd3"],
     "chains": 8,
     "burn": 10000,

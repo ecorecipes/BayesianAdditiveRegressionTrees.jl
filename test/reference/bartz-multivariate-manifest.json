@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-11-29T04:27:00Z",
-  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model with vector leaves (fixed_depth_mvbart, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels, and before any P0 comparison of the multivariate kernels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; lab/wiki/provenance/fixed-depth-multivariate.md), the package's own tests (exact posteriors and Geweke tests, test/test_fixed_depth_mv.jl), and the generated data (cutpoint counts, response ranges and means), whose digests are below.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen (P2) of the package's fixed-depth model with vector leaves (fixed_depth_mvbart, Float64, host loops) against bartz 0.14.0, driven at the level of bartz.mcmcstep.init and step. Written before any chain of either side was run on these workloads or with these seed labels, and before any P0 comparison of the multivariate kernels. Seen beforehand: the bartz 0.14.0 source (MIT, ported; design note provenance/fixed-depth-multivariate), the package's own tests (exact posteriors and Geweke tests, test/test_fixed_depth_mv.jl), and the generated data (cutpoint counts, response ranges and means), whose digests are below.",
   "amendments": [
     {
       "when": "2026-11-29T04:35:00Z, after the full plan (results/summary-bartz-mv-full.json) and before any run of the plan added here",
@@ -123,7 +123,7 @@
     "seed_labels": ["2026112981"]
   },
   "full": {
-    "purpose": "the screen, by test/reference/run_bartz_multivariate.jl outside Pkg.test; reported in lab/wiki/parity/bartz-multivariate.md",
+    "purpose": "the screen, by test/reference/run_bartz_multivariate.jl outside Pkg.test; reported in design note parity/bartz-multivariate",
     "chains": 4,
     "burn": 2000,
     "thin": 5,
@@ -131,7 +131,7 @@
     "seed_labels": ["2026112991"]
   },
   "long": {
-    "purpose": "the screen after amendment 1, by test/reference/run_bartz_multivariate.jl long; reported in lab/wiki/parity/bartz-multivariate.md",
+    "purpose": "the screen after amendment 1, by test/reference/run_bartz_multivariate.jl long; reported in design note parity/bartz-multivariate",
     "chains": 4,
     "burn": 5000,
     "thin": 25,
@@ -139,7 +139,7 @@
     "seed_labels": ["2026112971"]
   },
   "long2": {
-    "purpose": "the screen after amendment 2, by test/reference/run_bartz_multivariate.jl long2; reported in lab/wiki/parity/bartz-multivariate.md",
+    "purpose": "the screen after amendment 2, by test/reference/run_bartz_multivariate.jl long2; reported in design note parity/bartz-multivariate",
     "chains": 8,
     "burn": 10000,
     "thin": 250,

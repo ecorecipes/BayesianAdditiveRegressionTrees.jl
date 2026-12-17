@@ -1,6 +1,6 @@
 # Turn what StochTree 0.4.5 returned on the M7 (part 2) cases into golden
 # parity fixtures in the format bart-parity-fixture/1
-# (lab/wiki/specs/parity-fixture-format.md).
+# (design note specs/parity-fixture-format).
 #
 #   julia --project=test/reference/stochtree \
 #       test/reference/stochtree/m7/make-m7-fixtures.jl <work directory> <output directory> <kernel harness>

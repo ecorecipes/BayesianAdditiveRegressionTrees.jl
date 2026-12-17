@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:bart-parity-fixture:1",
   "title": "BART parity fixture set, format bart-parity-fixture/1",
-  "description": "One schema for the four documents of a golden parity fixture set: the manifest and the kernel (P0), step (P1a) and trajectory (P1b) fixture files. The document's `kind` selects the definition. Specified in lab/wiki/specs/parity-fixture-format.md. Only the keywords that test/parity_support.jl implements are used.",
+  "description": "One schema for the four documents of a golden parity fixture set: the manifest and the kernel (P0), step (P1a) and trajectory (P1b) fixture files. The document's `kind` selects the definition. Specified in design note specs/parity-fixture-format. Only the keywords that test/parity_support.jl implements are used.",
   "type": "object",
   "required": ["format", "kind"],
   "properties": {

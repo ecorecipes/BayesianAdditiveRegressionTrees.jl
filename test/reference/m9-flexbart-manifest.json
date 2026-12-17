@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "declared": "2026-11-29T02:47:00Z",
-  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen of the package's categorical-subset model (bart_flex) against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification lab/wiki/specs/flexbart.md; the R help page of flexBART(); one black-box smoke run of flexBART on a toy categorical varying-coefficient problem (seed 1, 200 rows, six levels, two ensembles of 20 trees; only the output names, shapes and scaling_info were looked at); the package's analytic tests (test/test_flex.jl); the generated data, whose digests and least-squares sigest values are below. No package run on these workloads was made before this declaration.",
+  "declaration": "Workloads, functionals, margins, chains, run lengths, seeds and predicted verdicts for the M9 statistical-equivalence screen of the package's categorical-subset model (bart_flex) against flexBART 2.0.6. Written before any engine run on these workloads or with these seed labels. Seen beforehand: the approved specification design note specs/flexbart; the R help page of flexBART(); one black-box smoke run of flexBART on a toy categorical varying-coefficient problem (seed 1, 200 rows, six levels, two ensembles of 20 trees; only the output names, shapes and scaling_info were looked at); the package's analytic tests (test/test_flex.jl); the generated data, whose digests and least-squares sigest values are below. No package run on these workloads was made before this declaration.",
   "amendments": [
     {
       "when": "2026-11-29T03:20:00Z, after the full plan of the seven original workloads (results/summary-m9-flexbart-full.json) and before any run of the plan added here",
@@ -282,7 +282,7 @@
     }
   },
   "full": {
-    "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl; results in test/reference/results/summary-m9-flexbart-full.json and lab/wiki/parity/flexbart.md",
+    "purpose": "run outside Pkg.test by test/reference/run_m9_flexbart.jl; results in test/reference/results/summary-m9-flexbart-full.json and design note parity/flexbart",
     "chains": 8,
     "burn": 2000,
     "nsave": 4000,

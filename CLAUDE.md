@@ -2,17 +2,17 @@
 
 BayesianAdditiveRegressionTrees.jl is an MIT-licensed Julia package for
 Bayesian additive regression trees. Milestones M0 to M9 of
-`lab/wiki/plan/roadmap.md` are merged: the classic model and its sampler
+`wiki/plan/roadmap.md` are merged: the classic model and its sampler
 (`bart`, `BARTSampler`), the interface and sampler-core work of M5, the
 performance work of M6, StochTree's models (M7), R BART's outcomes (M8) and
 the specialist engines of M9 (flexBART, bartMachine, bartBMA, SoftBart,
-bartz, PyMC-BART). M10 (completion, `lab/wiki/milestones/m10-completion.md`)
+bartz, PyMC-BART). M10 (completion, `wiki/milestones/m10-completion.md`)
 is in progress: one naming scheme for the API (decision 0016: `bart`, `bcf`
 and `bart_<model>` returning a `<Model>Fit`), release readiness without a
 release (decision 0011). What is still open, engine by engine and milestone
-by milestone, is on `lab/wiki/plan/open-items.md`. Julia 1.13 is the
+by milestone, is on `wiki/plan/open-items.md`. Julia 1.13 is the
 minimum (`Project.toml`). Read the
-roadmap and the design pages under `lab/wiki/plan/` before changing anything;
+roadmap and the design pages under `wiki/plan/` before changing anything;
 `lab/reviews/bart-review/AGENTS.md` holds the mathematics and the MVP
 contract.
 
@@ -22,7 +22,9 @@ contract.
 and the reference engines' source under `lab/code/`) is the maintainer's
 working folder on the development Mac. It is git-ignored and is not part of
 the repository; there is no separate repository for it. Every path under
-`lab/` in this file refers to that local folder. An agent working in a git
+`lab/` in this file refers to that local folder, and a path written
+`wiki/...` is the `wiki` folder inside it (tracked files never spell out
+that full path: the org's public-sources check rejects it). An agent working in a git
 worktree reaches it through a symlink from the worktree's `lab` to the main
 checkout's `lab/` (`ln -s <main checkout>/lab lab`). The `.gitignore` entry
 `/lab` ignores both the folder and the link; never force-add anything under
@@ -34,9 +36,10 @@ tests read live under `test/fixtures/` (the review's benchmark kit is in
 `test/fixtures/bart-review/`). Docstrings, error messages, the docs, the
 README and the vignettes never send a reader to a `lab/` path; cite the
 decision number (`decision 0019`), the paper, a file that is in the
-repository or the docs page. A code comment names a wiki page as
+repository or the docs page. A code comment, a manifest, an adapter or a
+stored record names a wiki page as
 `design note <section>/<name>`, for example `design note specs/flexbart` for
-`lab/wiki/specs/flexbart.md`.
+`wiki/specs/flexbart.md`.
 
 Correctness here means, in this order: **the analytic and exhaustive tests
 pass** (closed-form kernels, complete enumeration of small state spaces,
@@ -110,7 +113,7 @@ report, never a pass, and a recorded divergence of an engine from its
 specification is not a defect to fix in the package. The long runs are made
 by `test/reference/run_equivalence.jl`, outside `Pkg.test()`; their
 summaries are tracked under `test/reference/results/`, and the reports are
-under `lab/wiki/parity/` (local only).
+under `wiki/parity/` (local only).
 
 Deterministic fixtures are compared at `atol = rtol = 1e-11`. That is not a
 sampling tolerance. An assertion is not loosened to make it pass and not
@@ -171,7 +174,7 @@ the two engines sample the same posterior; matched comparisons are M4.
 
 The benchmark kit is in `benchmark/` (its README describes it); reports with
 their hardware and software manifests are in `benchmark/reports/`
-(decision 0020; the local originals are under `lab/wiki/benchmarks/`, and a
+(decision 0020; the local originals are under `wiki/benchmarks/`, and a
 change to one is made to its copy in the same change). A number goes into
 the README, docs or wiki only from such a report, cited by name, date and
 file. JET is
@@ -182,13 +185,13 @@ run in a temporary environment.
 ## Clean-room roles
 
 The package is MIT. Several reference engines are GPL or have an unconfirmed
-licence. `lab/wiki/plan/licensing-and-clean-room.md` is the policy; the route
+licence. `wiki/plan/licensing-and-clean-room.md` is the policy; the route
 table there says, engine by engine, whether code may be ported or must be
 reimplemented from published material. **Declare your role at the start of a
 session**, and do not hold both roles in one session.
 
 - **Implementer** (the default for any session that edits `src/`). Works from
-  specifications under `lab/wiki/specs/`, papers, manuals and black-box runs
+  specifications under `wiki/specs/`, papers, manuals and black-box runs
   of the engines. Does not open `lab/code/restricted/`, and does not download
   or read the source of a restricted engine (R BART, dbarts, BayesTree,
   SoftBart, bcf, flexBART, bartBMA, bartMachine, XBART; PyMC-BART is
@@ -229,17 +232,17 @@ added as new versioned files elsewhere under `test/fixtures/`.
 
 ## Wiki upkeep
 
-`lab/wiki/` is the project's working memory (`lab/wiki/conventions.md`). It
+`wiki/` is the project's working memory (`wiki/conventions.md`). It
 is local only and never committed, but its upkeep is still required. Every
 session that changes code or evidence ends with three actions in the main
-checkout's `lab/wiki/` (through the symlink from a worktree):
+checkout's `wiki/` (through the symlink from a worktree):
 
-1. Update the milestone page under `lab/wiki/milestones/` with what was
+1. Update the milestone page under `wiki/milestones/` with what was
    implemented, which tests were run and their output, what is unresolved and
    the next work item.
 2. Add or update the pages the work touched, including a provenance record
    for every new algorithm.
-3. Add a dated line to `lab/wiki/log.md`.
+3. Add a dated line to `wiki/log.md`.
 
 ## Randomness
 

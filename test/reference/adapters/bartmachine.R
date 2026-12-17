@@ -2,7 +2,7 @@
 # Black-box runs of bartMachine 1.4.2 for the M9 equivalence screen
 # (test/reference/bartmachine-equivalence-manifest.json). Public interface
 # only; the engine is run, not read. The settings passed are those the
-# approved specification lab/wiki/specs/bartmachine.md lists.
+# approved specification design note specs/bartmachine lists.
 #
 #   Rscript bartmachine.R <workload directory>
 #
