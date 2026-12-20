@@ -27,7 +27,8 @@ This vignette fits the same model on the host and on the GPU, checks that
 the GPU chain is the same chain, bit for bit, as the same kernels run on
 the CPU, and measures where the GPU saves time and where it does not. It
 was rendered on an Apple M3 Pro (18-core GPU) with Metal; on a machine
-without a working Metal device the GPU cells say so and are skipped.
+without a working Metal device (including any machine other than a Mac,
+where Metal.jl is not loaded) the GPU cells say so and are skipped.
 
 The maximum depth is part of the model, not a speed setting: nodes at depth
 `max_depth` are always leaves, so the posterior differs from that of
@@ -45,12 +46,12 @@ using BayesianAdditiveRegressionTrees
 using CSV
 using DataFrames
 using KernelAbstractions
-using Metal
 using Plots
 using Printf
 using Statistics
+Sys.isapple() && @eval using Metal   # Metal.jl loads only on macOS
 
-gpu = Metal.functional() ? MetalBackend() : nothing
+gpu = Sys.isapple() && Metal.functional() ? MetalBackend() : nothing
 gpu === nothing ? println("No working Metal device: the GPU cells are skipped.") :
     println("Metal device: ", Metal.device().name)
 ```
@@ -178,10 +179,10 @@ p
 ```
 
 At 10,000 rows the host is faster: the GPU's time is the floor of one round
-trip per tree. At 100,000 rows the two are close, and at a million rows the
-GPU is
-clearly faster, though under this render's load by less than in the
-recorded benchmark below. The repeated rows do not change the cost of a
+trip per tree. At 100,000 rows the two are within a small factor of each
+other, and at a million rows the GPU is clearly faster; how much faster
+depends on the load at the time (compare the recorded benchmark below).
+The repeated rows do not change the cost of a
 pass over the rows; they make the posterior more concentrated than that of
 a million independent rows would be, which only matters for the trees the
 chain visits.

@@ -22,7 +22,8 @@ This vignette fits the same model on the host and on the GPU, checks
 that the GPU chain is the same chain, bit for bit, as the same kernels
 run on the CPU, and measures where the GPU saves time and where it does
 not. It was rendered on an Apple M3 Pro (18-core GPU) with Metal; on a
-machine without a working Metal device the GPU cells say so and are
+machine without a working Metal device (including any machine other than
+a Mac, where Metal.jl is not loaded) the GPU cells say so and are
 skipped.
 
 The maximum depth is part of the model, not a speed setting: nodes at
@@ -41,12 +42,12 @@ using BayesianAdditiveRegressionTrees
 using CSV
 using DataFrames
 using KernelAbstractions
-using Metal
 using Plots
 using Printf
 using Statistics
+Sys.isapple() && @eval using Metal   # Metal.jl loads only on macOS
 
-gpu = Metal.functional() ? MetalBackend() : nothing
+gpu = Sys.isapple() && Metal.functional() ? MetalBackend() : nothing
 gpu === nothing ? println("No working Metal device: the GPU cells are skipped.") :
     println("Metal device: ", Metal.device().name)
 ```
@@ -183,16 +184,16 @@ timings.host_over_gpu = timings.host_s ./ timings.gpu_s
 timings
 ```
 
-    load average at the time: 31.8 (12 CPU cores)
+    load average at the time: 2.1 (12 CPU cores)
 
 <div><div style = "float: left;"><span>3×4 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
 
-| Row |       n |    host_s |     gpu_s | host_over_gpu |
-|----:|--------:|----------:|----------:|--------------:|
-|     |   Int64 |   Float64 |  Float64? |       Float64 |
-|   1 |   10000 | 0.0132625 | 0.0831918 |       0.15942 |
-|   2 |  100000 |  0.105386 |  0.100851 |       1.04497 |
-|   3 | 1000000 |  0.753874 |  0.283506 |       2.65911 |
+| Row |       n |     host_s |     gpu_s | host_over_gpu |
+|----:|--------:|-----------:|----------:|--------------:|
+|     |   Int64 |    Float64 |  Float64? |       Float64 |
+|   1 |   10000 | 0.00584624 | 0.0279466 |      0.209193 |
+|   2 |  100000 |  0.0439578 |  0.034105 |        1.2889 |
+|   3 | 1000000 |   0.405456 | 0.0661845 |       6.12615 |
 
 </div>
 
@@ -207,13 +208,13 @@ p
 ![](15_gpu_sampling_files/figure-commonmark/cell-11-output-1.svg)
 
 At 10,000 rows the host is faster: the GPU’s time is the floor of one
-round trip per tree. At 100,000 rows the two are close, and at a million
-rows the GPU is
-clearly faster, though under this render's load by less than in the
-recorded benchmark below. The repeated rows do not change
-the cost of a pass over the rows; they make the posterior more
-concentrated than that of a million independent rows would be, which
-only matters for the trees the chain visits.
+round trip per tree. At 100,000 rows the two are within a small factor
+of each other, and at a million rows the GPU is clearly faster; how much
+faster depends on the load at the time (compare the recorded benchmark
+below). The repeated rows do not change the cost of a pass over the
+rows; they make the posterior more concentrated than that of a million
+independent rows would be, which only matters for the trees the chain
+visits.
 
 Prediction has no per-tree synchronization, so the GPU is faster for it
 even at moderate sizes. The time of one call for the 200 draws at the
@@ -231,20 +232,19 @@ else
 end
 ```
 
-    host 3.237 s, GPU 0.056 s
+    host 1.103 s, GPU 0.039 s
 
 These are single runs on one machine, shared with other work when the
 page was rendered (the load average printed above); they show the shape
-of the trade-off, not a benchmark. The project’s recorded benchmark
-of the same configuration (report
-`benchmark/reports/m9-gpu-2026-11-28.md` of 2026-11-28, the same model on fresh
-Friedman data, Apple M3 Pro, one Julia thread) measured a host sweep 8
-times faster than the GPU at 10,000 rows, the two equal at 100,000, and
-the GPU 4.9 times faster at 1,000,000; prediction of 100 draws at 10,000
-rows was 29 times faster on the GPU. It also recorded that kernel
-compilation costs about a second, once per process, and that moving the
-training data to the GPU takes a few milliseconds even at a million
-rows.
+of the trade-off, not a benchmark. The project’s recorded benchmark of
+the same configuration (report `benchmark/reports/m9-gpu-2026-11-28.md`
+of 2026-11-28, the same model on fresh Friedman data, Apple M3 Pro, one
+Julia thread) measured a host sweep 8 times faster than the GPU at
+10,000 rows, the two equal at 100,000, and the GPU 4.9 times faster at
+1,000,000; prediction of 100 draws at 10,000 rows was 29 times faster on
+the GPU. It also recorded that kernel compilation costs about a second,
+once per process, and that moving the training data to the GPU takes a
+few milliseconds even at a million rows.
 
 ## Notes
 
