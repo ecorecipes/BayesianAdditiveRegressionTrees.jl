@@ -21,3 +21,6 @@ jobs:
     with:
       run-docs: true
       run-readme-doctest: false
+      # The full suite took up to 334 minutes on macOS (run of 0d00b1f); the
+      # shared workflow's default of 60 cancels every test job.
+      timeout-minutes: 360

@@ -184,16 +184,16 @@ timings.host_over_gpu = timings.host_s ./ timings.gpu_s
 timings
 ```
 
-    load average at the time: 2.1 (12 CPU cores)
+    load average at the time: 2.9 (12 CPU cores)
 
 <div><div style = "float: left;"><span>3×4 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;">
 
 | Row |       n |     host_s |     gpu_s | host_over_gpu |
 |----:|--------:|-----------:|----------:|--------------:|
 |     |   Int64 |    Float64 |  Float64? |       Float64 |
-|   1 |   10000 | 0.00584624 | 0.0279466 |      0.209193 |
-|   2 |  100000 |  0.0439578 |  0.034105 |        1.2889 |
-|   3 | 1000000 |   0.405456 | 0.0661845 |       6.12615 |
+|   1 |   10000 | 0.00581385 | 0.0319506 |      0.181964 |
+|   2 |  100000 |  0.0423296 | 0.0315559 |       1.34142 |
+|   3 | 1000000 |   0.404458 | 0.0686806 |       5.88897 |
 
 </div>
 
@@ -205,7 +205,7 @@ gpu === nothing || plot!(p, timings.n, timings.gpu_s; marker = :square, label = 
 p
 ```
 
-![](15_gpu_sampling_files/figure-commonmark/cell-11-output-1.svg)
+![](15_gpu_sampling_files/figure-commonmark/cell-12-output-1.svg)
 
 At 10,000 rows the host is faster: the GPU’s time is the floor of one
 round trip per tree. At 100,000 rows the two are within a small factor
@@ -232,7 +232,7 @@ else
 end
 ```
 
-    host 1.103 s, GPU 0.039 s
+    host 1.109 s, GPU 0.040 s
 
 These are single runs on one machine, shared with other work when the
 page was rendered (the load average printed above); they show the shape

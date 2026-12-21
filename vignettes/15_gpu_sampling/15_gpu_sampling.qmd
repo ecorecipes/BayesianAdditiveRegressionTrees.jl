@@ -42,6 +42,14 @@ directory), because Metal.jl cannot be installed alongside the versions of
 the other vignettes' packages.
 
 ```{julia}
+#| echo: false
+#| output: false
+# This vignette's own environment is not the shared one, so install it here.
+using Pkg
+Pkg.instantiate()
+```
+
+```{julia}
 using BayesianAdditiveRegressionTrees
 using CSV
 using DataFrames
